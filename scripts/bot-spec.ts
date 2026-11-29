@@ -17,6 +17,9 @@ import type { Bot, BotLevel, Weights } from '@arcs/engine'
 import { readFileSync } from 'node:fs'
 import { declarerBot, menuBot, menuDeclarerBot } from '@arcs/engine'
 
+/** The `--seats` suffix that turns `settleKeepsDice` on for the bot it follows. */
+const KEEP = '+keep'
+
 /** Where `npm run fit` writes, and what `heuristic:fitted` reads. */
 const FITTED = 'packages/engine/src/ai/fitted-weights.json'
 
@@ -42,6 +45,8 @@ export type BotSpec =
   | { readonly kind: 'threat' }
   /** A ladder rung by name, so the arena measures exactly what the app ships. */
   | { readonly kind: 'level'; readonly level: BotLevel }
+  /** Any bot with `settleKeepsDice` on: its probes keep the dice at a reroll (docs/19 section 27). */
+  | { readonly kind: 'keep'; readonly of: BotSpec }
   | {
       readonly kind: 'heuristic'
       /** Evaluator weights; omitted means the hand-set ones. Sent as data so a shard can rebuild it. */
@@ -106,6 +111,10 @@ export function buildBot(spec: BotSpec): Bot {
       return trivialBot
     case 'level':
       return botForLevel(spec.level)
+    case 'keep': {
+      const of = buildBot(spec.of)
+      return { ...of, id: `${of.id}${KEEP}`, settleKeepsDice: true }
+    }
     case 'heuristic':
       return spec.weights === undefined
         ? heuristicBot
@@ -134,9 +143,13 @@ export function buildBot(spec: BotSpec): Bot {
  * `standard` is the bot the game ships; the rest are the measurement ladder behind it, in the order
  * they were built: `baseline` (frozen), `goal`, `feasible`, `declare`, `contest`, then the three
  * measured additions `guard`, `lore` and `cost`. Plus `trivial`, `heuristic[:weights]` and
- * `rollout[:samples:turns]`.
+ * `rollout[:samples:turns]`. A `+keep` suffix on any of them turns `settleKeepsDice` on.
  */
 export function parseSpec(name: string): BotSpec {
+  // `level:hard+keep`, `declarer+keep` — the bot before the suffix, its probes keeping the dice.
+  if (name.trim().endsWith(KEEP)) {
+    return { kind: 'keep', of: parseSpec(name.trim().slice(0, -KEEP.length)) }
+  }
   const [kind, ...rest] = name.trim().split(':')
   if (kind === 'trivial') return { kind: 'trivial' }
   if (kind === 'baseline') return { kind: 'baseline' }
@@ -222,7 +235,7 @@ export function parseSpec(name: string): BotSpec {
   throw new Error(
     `Unknown bot "${name}" — known: level:<easy|normal|hard>, standard, mobile, declarer, menu, menu-declarer, rival, weapon, baseline, ` +
       `goal, feasible, declare, contest, guard, lore, cost, easy, hand, threat, trivial, heuristic, ` +
-      `rollout[:samples:turns], search[:width:depth][:mobile]`,
+      `rollout[:samples:turns], search[:width:depth][:mobile]; any of them with ${KEEP}`,
   )
 }
 

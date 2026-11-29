@@ -169,6 +169,52 @@ export interface BotStep {
  */
 const DECLINE = ['ambition/skip-declare', 'turn/prelude-done']
 
+/** "Keep the dice": the reroll that rerolls nothing (`offerReroll` in `rules/battle.ts`). */
+const keepsDice = (action: Action): boolean =>
+  action.type === 'battle/reroll' && (action['indices'] as readonly unknown[] | undefined)?.length === 0
+
+/** A roll is offered one reroll for each source in `rerollSources`, and there are four. */
+const REROLL_SOURCES = 4
+
+/**
+ * A hypothetical position moved past any reroll its faction is offered, with the dice kept
+ * (`Bot.settleKeepsDice`).
+ *
+ * **A reroll is an optional step, and a probe took it for something else each time it met one.**
+ * Skirmishers, Seeker Torpedoes, Tricky and Empath's Vision put an ask between a roll and its hits,
+ * and its options carry the turn's pips. Three probes land on it:
+ *
+ *   - **`settle`, for a bot that stops at the first ask with pips ahead**, read it as that horizon.
+ *     A pool the holder could reroll was scored before a hit landed, beside pools scored on what
+ *     they did: holding Skirmishers, normal chose two assault dice where, the dice kept, it chooses
+ *     five skirmish.
+ *   - **`settle`, settling through actions**, answered it by one-ply probes in every sample, each
+ *     landing before a hit is placed, so on nothing: about 26,000 probes at one 153-pool menu, 8 s.
+ *   - **The one-ply probe inside a sub-flow** (`resolve`) counted the pips those options carry. With
+ *     pips left, the pool a Battle was imagined with was the first the holder could reroll, not the
+ *     first offered.
+ *
+ * Keeping the dice is declining, as `DECLINE` declines: the bot is asked the real question when it
+ * really rolls and answers it then, on a settled lookahead. A holder's probe then takes the steps a
+ * probe without the card takes, and scores every pool the same (`battle-dice.test.ts`,
+ * `menu.test.ts`). Not one of `settle`'s counted steps: the hits behind a kept roll get the budget
+ * any roll's do. And a kept roll is one log line past the decision's position, which is what
+ * `BattleMemo` shares.
+ *
+ * The same knowing coupling to a rule module's action type as `DECLINE`, degraded the same way: a
+ * renamed type leaves a probe where it used to stop. Measured in docs/19 section 27.
+ */
+function diceKept(result: RuleResult, faction: FactionId, reg: RuleRegistry): RuleResult {
+  let current = result
+  for (let i = 0; i < REROLL_SOURCES; i++) {
+    const c = current.continue
+    const keep = c.kind === 'ask' && c.faction === faction ? c.actions.find(keepsDice) : undefined
+    if (keep === undefined) break
+    current = advance(current.state, keep, reg)
+  }
+  return current
+}
+
 /**
  * Advance a hypothetical position to the point where this turn's actions actually begin.
  *
@@ -450,6 +496,8 @@ interface SettleOptions {
   readonly declares?: boolean
   /** `Bot.settleActions`: play a pip-funded action through to the next pip menu. */
   readonly actions?: boolean
+  /** `Bot.settleKeepsDice`: pass a reroll the faction is offered, the dice kept (`diceKept`). */
+  readonly keepDice?: boolean
   /** The prompt being decided, counted as already answered (`actions` only). */
   readonly from?: string
   /** The turn being decided (`turnKey`); a line stops where it ends (`actions` only). */
@@ -488,6 +536,8 @@ function settle(
   let shared: { readonly path: string[]; readonly rng: GameState['rng'] } | null | undefined
 
   for (let i = 0; i < SETTLE_LIMIT; i++) {
+    // Before the horizon below, which a reroll ask would otherwise be read as.
+    if (opts.keepDice === true) current = diceKept(current, faction, reg)
     const c = current.continue
     if (c.kind !== 'ask' || c.faction !== faction) return current
     /*
@@ -817,6 +867,7 @@ export function stepBot(
     ...(bot.settleDeclares === true ? { declares: true } : {}),
     ...(through ? { actions: true, turn } : {}),
     ...(through && asking.prompt !== undefined ? { from: asking.prompt } : {}),
+    ...(bot.settleKeepsDice === true ? { keepDice: true } : {}),
   }
   const resolve = (at: RuleResult, options: readonly Action[]): Action => {
     /*
@@ -828,7 +879,9 @@ export function stepBot(
     const shallow = (action: Action): Probe | undefined => {
       try {
         const samples = sampleOutcomes(at.state, action, reg, faction)
-        const after = advance(probeFrom(at.state, 0), action, reg)
+        const landed = advance(probeFrom(at.state, 0), action, reg)
+        // A pool the holder could reroll counts the pips a pool it could not does: none, at a hit.
+        const after = settling.keepDice === true ? diceKept(landed, faction, reg) : landed
         return {
           observed: samples[0]!,
           samples,

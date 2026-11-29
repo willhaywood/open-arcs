@@ -3318,3 +3318,263 @@ the pool chosen is the same in every row:
 - **A raid that steals into full slots** was the slowest menu left when this was first built on
   #55's base, at 3.6 s: each probe arranges the slots on its own board, which sharing cannot reach.
   It was not looked for again here.
+
+## 27. A reroll inside a probe: the dice are kept, on every rung (`Bot.settleKeepsDice`, #61)
+
+**A probe that meets a reroll its bot holds now keeps the dice and goes on to the hits, behind a
+flag that all three rungs of the ladder set. With the flag, the dice menus section 26 left at
+1.5-8.7 s take 0.1-0.7 s, and every level scores a pool it could reroll on what the roll does. In
+the arena it is level: eighteen gates — three levels, base game and lore, two to four players — and
+none separates a bot with the flag from the same bot without it.** The flag removes a defect and
+hard's slowest dice menus. It is not shown to win games. The owner chose to turn it on for every
+level; "On the ladder" below has what that did to the steps between them.
+
+### The defect, counted
+
+Section 26 left this under "What stays slow". Skirmishers (in the base court deck), Seeker
+Torpedoes, Tricky and Empath's Vision put a `battle/reroll` ask between a roll and its hits
+(`offerReroll`, `rules/battle.ts`), and that ask's options carry the turn's pips. A counting
+registry at step 744 of the Board4MixUp1 lore game (seed 11), where red holds Seeker Torpedoes and
+114 of the 153 pools put that ask before their hits, with each bot seated as red for the one
+decision:
+
+| bot | actions performed | of them `battle/reroll` | hits placed | distinct scores | time |
+| --- | --- | --- | --- | --- | --- |
+| hard, `menuBot` | 39,068 | 26,202 (25,062 rerolling, 1,140 keeping) | 4,396 | 146 | 8.0 s |
+| normal, easy | 3,380 | 0 | 884 | 38 | 0.5 s |
+
+Three probes land on the ask, and each takes it for something else:
+
+- **`settle`, for a bot that stops at the first ask with pips ahead** — easy and normal — reads it
+  as that horizon. The 114 pools end there, on the board as it was: 38 distinct scores among 153
+  pools, and the 884 hits are the other 39 pools'.
+- **`settle`, settling through actions** — hard and `menuBot` — answers it through `resolve`, by
+  one-ply probes in every sample. Each lands before a hit is placed, so the reroll is chosen on
+  nothing, 26,202 times for one decision.
+- **The one-ply probe inside a sub-flow** (`shallow`) counts the pips those options carry. This one
+  was not in section 26. With pips left, a pool the holder could reroll scores `PIP_VALUE` a pip
+  over a pool that lands on a hit, so when hard imagines a pip-menu Battle it imagines the first
+  pool it could reroll, not the first offered. In `menu.test.ts`'s fixture the Battle scores 1.2477
+  without the card and 1.0877 with it. At step 390 of the game above, hard and `menuBot` choose
+  Move; with the dice kept they choose Battle.
+
+### What changed
+
+- **`diceKept`** (`play.ts`) moves a hypothetical position past any reroll its faction is offered by
+  taking the option that rerolls nothing, as `settle` declines the other optional steps (`DECLINE`).
+  `settle` calls it at the top of every step, before the horizon check; the one-ply probe calls it
+  on the position it lands on. It is not one of `settle`'s ten counted steps, so the hits behind a
+  kept roll get the budget any roll's do.
+- **A holder's probe then takes the steps a probe without the card takes.** Every pool scores what
+  it scores without the card, exactly, on the dice menu and on the pip menu (`battle-dice.test.ts`,
+  `menu.test.ts`). The kept roll is one log line past the decision's position, which is what
+  `BattleMemo` shares (section 26), so the time goes with the rerolls.
+- **The real reroll is still the bot's.** When it really rolls it is asked, and answers by its own
+  settled lookahead as before.
+- **`Bot.settleKeepsDice`** turns it on. The three rungs set it (`levels.ts`): a level is its named
+  bot with the flag, and `mobileBot`, `declarerBot` and `menuDeclarerBot` themselves stay as they
+  were measured. `scripts/bot-spec.ts` takes a `+keep` suffix on any `--seats` entry, which is how
+  the gates below were run, before the rungs carried it: there `level:hard` is the bot without the
+  flag.
+
+**Why a flag.** Every bot shares `settle`, the frozen baseline included. With the dice kept for
+every bot, the golden game on seed 1 ends [34,12,21] where it is pinned at [35,16,18]; seeds 2 and 3
+do not move. That is section 22's case for `settleDeclares` and `settleActions`, so this is opt-in
+the same way and the baseline stands.
+
+**With the flag off nothing moved.** Section 26's 120 games, replayed on this tree, give 120
+journals byte-identical to #59's: 76,659 decisions.
+
+**Tests.** With Seeker Torpedoes and the flag, mobile and `menuBot` score all 55 pools of the
+reinforced gather as they do without the card, reroll nothing and keep 175 times (35 pools, five
+samples); without the flag mobile performs no `battle/reroll` and `menuBot` over a thousand, and
+neither scores the pools as without the card. Three mutations each fail one of them: `settle` not
+keeping, the one-ply probe not keeping, and "keep" taking the first reroll offered.
+
+### Measured
+
+**The positions, re-timed.** Each decision alone on an idle machine, once, with the bot seated for
+that one decision. Flag off is #59's behavior. Pools in brackets put the reroll ask before their
+hits.
+
+| position | pools | bot | flag off | flag on | pool chosen |
+| --- | --- | --- | --- | --- | --- |
+| Board4MixUp1, seed 11, step 744, lore | 153 (114) | hard, `menuBot` | 8.0 s | 0.7 s | 3S 0A 5R both |
+| | | normal, easy | 0.47 s | 0.56 s | 3S 0A 5R both |
+| Board4MixUp1, seed 11, step 894, lore | 153 (114) | hard, `menuBot` | 8.6 s, 8.7 s | 0.6 s | 1S 0A 6R both |
+| | | normal, easy | 0.39 s | 0.44 s | 1S 0A 6R both |
+| Board4MixUp3, seed 11, step 787, lore | 117 (83) | hard, `menuBot` | 4.5 s | 0.4 s | 5S 1A 0R → 4S 3A 0R |
+| | | normal, easy | 0.3 s | 0.4 s | 6S 0A 0R → 4S 3A 0R |
+| Board3CoreConflict, seed 33, step 565 | 46 (39) | hard, `menuBot` | 1.5 s | 0.09 s | 6S 0A 0R both |
+| | | normal | 0.10 s | 0.14 s | 0S 2A 0R → 5S 0A 0R |
+| | | easy | 0.09 s | 0.12 s | 0S 4A 0R → 5S 0A 0R |
+
+At step 744 with the flag, hard performs 12,582 actions and normal 9,082; both keep 570 times (114
+pools, five samples), reroll nothing and place the same 4,420 hits, and normal's 153 pools carry 142
+distinct scores where they carried 38. Easy and normal pay about a tenth of a second for the hits
+they now place.
+
+**Under load.** Section 26's 120 games again, twelve at once, with the flag off and with it on in
+every seat. With it on, 9 of the 120 journals differ, 7 of them the lore games at four players, so
+the two sides of that row are not the same decisions:
+
+| set | players | games | compute, s | dice menus of 1 s or more | journals that differ |
+| --- | --- | --- | --- | --- | --- |
+| base | 2 | 36 | 88 → 90 | 0 → 0 | 1 |
+| base | 3 | 24 | 147 → 148 | 1 → 1 | 1 |
+| base | 4 | 24 | 261 → 268 | 1 → 1 | 0 |
+| lore | 2 | 12 | 70 → 70 | 0 → 0 | 0 |
+| lore | 3 | 12 | 105 → 106 | 1 → 1 | 0 |
+| lore | 4 | 12 | 247 → 230 | 6 → 1 | 7 |
+
+The six were all `menuBot`'s with a reroll in hand, 4.5 to 9.1 s. None is left, and the four dice
+menus still at a second or more take 1.0 to 1.9 s. The slowest decisions are now not dice: in two
+of the lore games that changed course, a Move of hard's took 7.7 s under load. Alone it takes 7.3 s
+with the flag on or off, performing 28,280 actions and no reroll, so it is hard's and not the
+flag's.
+
+**Gates.** One seat with the flag against the same bot without it at two and three players
+(`--seats level:hard+keep,level:hard`, 800 games; `…+keep,level:hard,level:hard`, 600), two seats
+each at four (400), `--board all`, from seed 1, the lore rows with `--lore 1`. Win rate ± the
+arena's 95% interval over seed units, mean power in brackets. The last column is the flag's seat on
+each board: Frontiers, Homelands, MixUp1, MixUp2 at two players; CoreConflict, Frontiers,
+Homelands, MixUp at three; Frontiers, MixUp1, MixUp2, MixUp3 at four.
+
+| level | game | players | finished | flag on | flag off | chance | flag on, by board |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hard | lore | 2 | 800 | 50.0 ± 1.4 (30.5) | 50.0 ± 1.4 (30.3) | 50 | 50.5 / 49.0 / 50.0 / 50.5 |
+| hard | lore | 3 | 600 | 33.2 ± 1.8 (24.2) | 33.4 ± 0.9 (24.2) | 33.3 | 33.3 / 30.7 / 33.3 / 35.3 |
+| hard | lore | 4 | 400 | 24.5 ± 1.1 (18.5) | 25.5 ± 1.1 (18.7) | 25 | 26.0 / 23.0 / 24.5 / 24.5 |
+| hard | base | 2 | 800 | 50.0 ± 0.7 (30.6) | 50.0 ± 0.7 (30.6) | 50 | 49.5 / 50.0 / 51.0 / 49.5 |
+| hard | base | 3 | 600 | 32.3 ± 0.9 (23.9) | 33.8 ± 0.5 (24.1) | 33.3 | 32.0 / 32.7 / 33.3 / 31.3 |
+| hard | base | 4 | 400 | 25.0 ± 0.3 (19.0) | 25.0 ± 0.3 (19.0) | 25 | 25.5 / 25.0 / 25.0 / 24.5 |
+| normal | lore | 2 | 797 of 800 | 48.9 ± 1.4 (27.9) | 51.1 ± 1.4 (27.8) | 50 | 47.0 / 48.0 / 52.5 / 48.2 |
+| normal | lore | 3 | 597 of 600 | 33.5 ± 1.6 (22.9) | 33.2 ± 0.8 (22.9) | 33.3 | 32.7 / 34.0 / 32.7 / 34.7 |
+| normal | lore | 4 | 400 | 23.6 ± 1.6 (17.7) | 26.4 ± 1.6 (18.1) | 25 | 25.0 / 21.5 / 23.0 / 25.0 |
+| normal | base | 2 | 800 | 50.0 ± 0.6 (28.5) | 50.0 ± 0.6 (28.6) | 50 | 49.5 / 50.5 / 50.0 / 50.0 |
+| normal | base | 3 | 600 | 32.8 ± 0.7 (22.1) | 33.6 ± 0.4 (22.1) | 33.3 | 30.7 / 34.0 / 33.3 / 33.3 |
+| normal | base | 4 | 400 | 24.8 ± 0.3 (17.3) | 25.3 ± 0.3 (17.4) | 25 | 25.0 / 24.5 / 25.0 / 24.5 |
+| easy | lore | 2 | 798 of 800 | 49.6 ± 1.3 (23.4) | 50.4 ± 1.3 (23.4) | 50 | 49.0 / 50.5 / 50.0 / 49.0 |
+| easy | lore | 3 | 594 of 600 | 33.3 ± 1.6 (19.5) | 33.3 ± 0.8 (19.6) | 33.3 | 36.1 / 31.3 / 32.7 / 33.3 |
+| easy | lore | 4 | 398 of 400 | 24.6 ± 1.6 (12.9) | 25.4 ± 1.6 (13.4) | 25 | 24.5 / 23.5 / 25.5 / 25.0 |
+| easy | base | 2 | 800 | 49.9 ± 0.7 (23.1) | 50.1 ± 0.7 (23.1) | 50 | 50.0 / 50.5 / 49.0 / 50.0 |
+| easy | base | 3 | 597 of 600 | 34.0 ± 0.8 (17.1) | 33.0 ± 0.4 (17.0) | 33.3 | 34.7 / 34.7 / 33.3 / 33.3 |
+| easy | base | 4 | 400 | 25.5 ± 0.5 (12.2) | 24.5 ± 0.5 (12.0) | 25 | 25.5 / 25.5 / 26.0 / 25.0 |
+
+**It is level, and the little it leans, it leans down.** One gate of eighteen has chance outside
+the flag's interval — hard, base game, three players, 32.3 ± 0.9 — and one has it on the edge the
+other way (easy, base game, four players, 25.5 ± 0.5), which is about what eighteen 95% intervals
+leave to chance. The flag's seat is above chance in three gates, on it in five and below it in ten,
+by 1.4 points at most (normal, lore, four players); the plain mean over the eighteen is 0.3 points
+below chance. No board stands apart: the arena prints no interval for a board, a board is a quarter
+of a gate's games, and the widest departures from chance are 3.5 points at four players (21.5,
+normal, lore, MixUp1), 3.0 at two (47.0, normal, lore, Frontiers) and 2.8 at three (36.1, easy,
+lore, CoreConflict). Mean power is within 0.5 in every gate.
+
+**Why the intervals are narrow.** Seeds are held across the seat rotation, so a seed on which the
+flag changes no decision is one game played with the seats relabeled, and adds exactly chance. The
+interval is carried only by seeds where a holder met a reroll in a probe that mattered, which is
+also why the base rows, with one source in the court deck, are tighter than the lore rows.
+
+**How often it changes a game at all.** Each unit is one game played twice from the same seed:
+every seat the level's bot, then the same table with one seat's flag on, the two journals compared
+(seeds from 5000, boards and the flagged seat rotating):
+
+| level | game | players | games that differ | flagged seat's wins in those, off → on |
+| --- | --- | --- | --- | --- |
+| hard | base | 2 | 16 of 240 (6.7% ± 3.2) | 11 → 10 |
+| hard | base | 4 | 13 of 120 (10.8% ± 5.6) | 3 → 3 |
+| hard | lore | 2 | 28 of 240 (11.7% ± 4.1) | 16 → 17 |
+| hard | lore | 4 | 15 of 120 (12.5% ± 5.9) | 3 → 7 |
+| normal | base | 4 | 5 of 120 (4.2% ± 3.6) | 1 → 2 |
+| normal | lore | 4 | 21 of 120 (17.5% ± 6.8) | 8 → 6 |
+
+About one game in ten, first parting at a median step of 282 to 709 in games of 430 to 990
+decisions. Across the 98 games that differ the flagged seat won 42 without the flag and 45 with it.
+
+**With every seat holding a reroll all game.** A rigged table: the base game with every seat given
+Seeker Torpedoes at the start, seats, seeds and boards rotating as the arena's do. This is the
+largest effect the flag could have, not a game anyone plays:
+
+| level | players | finished | flag on | flag off | chance |
+| --- | --- | --- | --- | --- | --- |
+| hard | 2 | 800 | 49.4 ± 2.7 (30.2) | 50.6 ± 2.7 (30.4) | 50 |
+| hard | 4 | 400 | 24.9 ± 2.1 (18.5) | 25.1 ± 2.1 (18.3) | 25 |
+| normal | 2 | 799 of 800 | 48.3 ± 2.9 (28.6) | 51.7 ± 2.9 (29.1) | 50 |
+| normal | 4 | 400 | 25.6 ± 2.1 (18.0) | 24.4 ± 2.1 (17.9) | 25 |
+| easy | 2 | 800 | 48.9 ± 2.8 (23.0) | 51.1 ± 2.8 (24.0) | 50 |
+
+Still inside every interval. The three two-player tables all sit below 50, and pooled after the
+fact they give 48.9 ± 1.6, which still spans it; the four-player tables do not lean. So even here
+the flag is not shown to help, and the likeliest reading of the lean is the one under "What this
+does not cover": a pool scored with the dice kept is scored as if the card were not held, so the
+reroll's own worth is in no score.
+
+### On the ladder
+
+**All three rungs carry the flag, and the steps between them are where they were.** Section 25's
+tables again, from the same seeds, each level now its bot with the flag; without it → with it, the
+interval the second's:
+
+| players | games | table | hard | normal | easy | `easyBot` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | 800 | head to head | 75.9 → 76.1 ± 2.7 | 24.1 → 23.9 | — | — |
+| 2 | 800 | head to head | — | 57.8 → 57.8 ± 2.8 | 42.3 → 42.3 | — |
+| 3 | 999 | one table | 68.6 → 68.4 ± 2.8 | 19.8 → 20.1 ± 2.4 | 11.6 → 11.5 ± 2.0 | — |
+| 4 | 600 | one table, section 25's seating | 60.2 → 60.5 ± 3.6 | 30.0 → 29.8 ± 3.6 | 7.7 → 7.3 ± 1.9 | 2.2 → 2.3 ± 1.2 |
+| 4 | 600 | one table, hard next after `easyBot` | 75.3 → 75.8 ± 3.4 | 18.0 → 18.3 ± 3.0 | 6.2 → 5.3 ± 1.8 | 0.5 → 0.5 ± 0.6 |
+
+The first row's figure without the flag was run again here and is section 24's gate to the decimal
+(75.9 ± 2.7, power 36.8 to 22.1), so the seeds are the same; the next three are section 25's own,
+and the last row's was run here. All 3,799 games with the flag finished and no seat stalled.
+
+**Section 25's four-player row is one seating.** The arena rotates the seats and keeps their order
+round the table. Section 25 seated `easyBot`, normal, hard, easy; the last row seats hard, normal,
+easy, `easyBot`, so hard and not normal acts next after `easyBot`. The same four bots then give
+hard 75% where they gave 60% and normal 18% where they gave 30%, with the flag or without. The
+order of the levels holds in both seatings; the size of the step from normal to hard at four
+players does not, and section 25's "60.2% to 30.0%" is one of the two.
+
+### Games that did not finish
+
+Hard finished all 3,600 gate games. Normal left 6 of 3,600 and easy 13 of 3,600 at the stuck cap,
+on six tables, and **every one of those tables loops with the flag off in every seat**, so the
+loops are not this change. Section 25 had seen no level on the ladder loop; these are tables of one
+level against itself. Three loops, each in a Prelude, and the one of each kind checked against
+`main`'s engine (#58) loops there the same:
+
+- **Tycoon's Charm traded back and forth** — Fuel for Material, then Material for Fuel, or Material
+  for Material: easy (Board3CoreConflict seed 87 and Board4MixUp3 seed 48, lore), normal
+  (Board2MixUp2 seed 180, lore), and hard once in the census (Board2MixUp1 seed 5030, lore, with
+  and without the flag).
+- **Tycoon's Ambition declared with no Guild card to give** — the declare is forfeit and the
+  Prelude offers it again: normal (Board2MixUp1 seed 175, lore).
+- **A Material spent on Build and the Build answered with Manufacture**, which gains it back, in
+  the base game: easy (Board3MixUp seed 25).
+
+Seed 175 also stopped easy at two players and both levels at three, and one rigged normal game
+stopped (Board2MixUp2 seed 200); those four were not traced. With the flag on in every seat,
+seeds 180 and 48 finish, because the game turns elsewhere before the loop. None of this is fixed
+here.
+
+### What this does not cover
+
+- **Easy and normal carry it with no gain shown.** Hard is the case for the flag: its gates are the
+  flattest and its slow menus go. For easy and normal there is no time to win, and normal's lore
+  gates sit furthest below chance (48.9 at two players, 23.6 at four, both inside their intervals).
+  They carry it so that every level scores a pool it could reroll on what the roll does.
+- **The reroll's worth is in no score.** With the dice kept a holder scores every pool as if it did
+  not hold the card. Choosing inside a probe which dice to reroll, on a settled position, was not
+  attempted.
+- **The real reroll decision** is as it was, and was not measured on its own.
+- **A `settle` that spends its ten steps and ends on a reroll ask** returns it unkept. A pool's roll
+  is the probe's own action and a pip-menu Battle's is three asks in, so no such exit is expected;
+  it was not instrumented.
+- **Rollouts** (`playoutChoice`, `rolloutBot`) still take the first option at a reroll, which
+  rerolls something. Not on the ladder, not touched.
+- **The rig is Seeker Torpedoes only**, with no three-player table and no four-player easy table.
+  Skirmishers, Tricky and Empath's Vision are covered only as the gates dealt them.
+- **The census** has no easy row and no three-player row, and normal only at four players.
+- **The ladder's tables above are the base game**, as section 25's were, and at four players two
+  seatings of the twenty-four.
+- **Lore** is one card a player. **Each one-at-a-time timing is a single run.**

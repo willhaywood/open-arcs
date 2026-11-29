@@ -123,6 +123,23 @@ describe('menuBot', () => {
     expect(one(menu, 'Move').probe.samples).toHaveLength(1)
   })
 
+  it('imagines a Battle with the same pool when it holds a reroll and keeps the dice', () => {
+    /*
+     * The same pip menu with yellow given Seeker Torpedoes (lore14): a roll with an assault die in
+     * it now asks for a reroll before its hits, and that ask's options carry the turn's pips. The
+     * one-ply probe that picks the Battle's pool counted them — one pip left, so half a point to
+     * any pool with an assault die — and the Battle was imagined with the first of those, not the
+     * first offered. With the dice kept (`Bot.settleKeepsDice`) the card changes nothing a probe
+     * sees, and the Battle scores what it does without it.
+     */
+    const lores = { ...pipMenu.cur.state.lores, yellow: ['lore14'] }
+    const armed = { ...pipMenu, cur: { ...pipMenu.cur, state: { ...pipMenu.cur.state, lores } } }
+    const plain = one(seenAt(pipMenu, menuBot), 'Battle').score
+
+    expect(one(seenAt(armed, menuBot), 'Battle').score).not.toBe(plain)
+    expect(one(seenAt(armed, { ...menuBot, settleKeepsDice: true }), 'Battle').score).toBe(plain)
+  })
+
   it('prices an Arrange in the Prelude with its pips, and rules it out when it changes nothing', () => {
     /*
      * Seed 1 step 2, red's first Prelude. Normal scores Arrange with no pips ahead — its probe stops
