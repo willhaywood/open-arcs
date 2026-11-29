@@ -35,6 +35,8 @@ import { Session } from './multiplayer/session.js'
 import type { SeatView } from './multiplayer/seat.js'
 import { remember } from './multiplayer/link.js'
 import type { GameLink } from './multiplayer/link.js'
+import { actionKey } from './bot-decision.js'
+import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
 import { buildChapterReport, buildGameHistory, chapterEnded } from './chapter-report.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
@@ -138,6 +140,27 @@ class GameStore {
   private nextEventId = 1
 
   private timer: ReturnType<typeof setTimeout> | null = null
+
+  /**
+   * Where a bot's decision is computed: a Worker, so the page goes on animating and answering
+   * clicks while a bot thinks. Most decisions take milliseconds, but a dice menu can take a bot
+   * many seconds, and on this thread each of those was a frozen page.
+   *
+   * Made at the first decision, so a game with no bot seats never loads it, and ended whenever a
+   * decision is dropped (`cancelBotStep`). One Worker, one decision at a time.
+   */
+  private worker: Worker | null = null
+
+  /**
+   * Set once the Worker has let the store down: its script did not load (a tab opened before a
+   * deploy asks for a file the deploy replaced), it threw, or it named an action this position
+   * does not offer. Bots then think here for the rest of the session — a page that freezes while
+   * a bot thinks is a worse game, and one whose bots never move is not a game.
+   */
+  private workerFailed = false
+
+  /** The decision the Worker is on, and the position it is for. */
+  private thinking: { readonly prev: RuleResult; readonly faction: FactionId } | null = null
 
   /**
    * Questions already put to the seat currently acting, so a bot can tell re-entry from progress.
@@ -257,7 +280,7 @@ class GameStore {
     if (prev.state.chapter >= 1 && chapterEnded(prev.state, next.state)) {
       // The hold is enforced here, not left to the caller: any timer already armed when the
       // boundary is crossed would play a move under the screen.
-      this.clearBotTimer()
+      this.cancelBotStep()
       this.openInterlude({
         kind: 'chapter',
         report: buildChapterReport(prev.state, next.state),
@@ -271,7 +294,7 @@ class GameStore {
   /**
    * Whether bot seats may run at all.
    *
-   * **False in a joined game, deliberately.** Bot moves are applied by `stepBotOnce`, which sets
+   * **False in a joined game, deliberately.** Bot moves are applied by `playBot`, which sets
    * state directly rather than going through `apply` — so they would never reach the publish hook.
    * Every client would compute its own bot move, keep it locally, and then append the server's
    * entries on top of it: divergence, silently, with no error anywhere.
@@ -289,37 +312,66 @@ class GameStore {
     return this.session === null
   }
 
+  /**
+   * One bot decision, taken on this thread and applied before this returns.
+   *
+   * The pacing timer hands the same step to the Worker; this is that step where there is none —
+   * under Node, which is how the store is tested.
+   */
   stepBotOnce(): void {
+    this.takeBotStep(false)
+  }
+
+  private takeBotStep(offThread: boolean): void {
     if (this.result === null || !this.botsAvailable()) return
     const faction = this.botTurn()
     if (faction === undefined) return
     const prev = this.result
-    // The log lines appended by this one action are the event's own narration (bot-events.ts).
-    const logBefore = prev.state.log.length
     const turn = turnKey(prev.state)
     const steps = this.botTurnSteps.turn === turn ? this.botTurnSteps.steps + 1 : 1
     this.botTurnSteps = { turn, steps }
     const exit = steps > BOT_TURN_CAP ? stuckExit(prev) : undefined
-    let action: Action
-    if (exit === undefined) {
-      const out = stepBot(prev, botForLevel(this.options?.botLevel), faction, this.registry, this.botAsked)
-      this.result = out.result
-      this.botAsked = out.asked
-      action = out.decision.action
-    } else {
+    if (exit !== undefined) {
       if (steps === BOT_TURN_CAP + 1) {
         console.warn(`${faction}'s bot took ${BOT_TURN_CAP} decisions in one turn; taking exits until it ends`)
       }
-      this.result = applyExternal(prev, exit, this.registry)
-      action = exit
+      this.playBot(prev, faction, exit, applyExternal(prev, exit, this.registry))
+      return
     }
+    const worker = offThread ? this.botWorker() : null
+    if (worker === null || this.options === null) {
+      this.decideHere(prev, faction)
+      return
+    }
+    // The journal, not the position: a `GameState` cannot be posted (bot-decision.ts).
+    const request: BotRequest = {
+      options: this.options,
+      journal: prev.state.journal,
+      faction,
+      asked: this.botAsked,
+    }
+    this.thinking = { prev, faction }
+    worker.postMessage(request)
+  }
+
+  /** Decide on this thread: the call the Worker makes, on the position already held here. */
+  private decideHere(prev: RuleResult, faction: FactionId): void {
+    const out = stepBot(prev, botForLevel(this.options?.botLevel), faction, this.registry, this.botAsked)
+    this.botAsked = out.asked
+    this.playBot(prev, faction, out.decision.action, out.result)
+  }
+
+  /** Put a bot's action on the board: the position, its event, the autosave and the next beat. */
+  private playBot(prev: RuleResult, faction: FactionId, action: Action, next: RuleResult): void {
+    this.result = next
     this.botEvents = [
       ...this.botEvents.slice(-7),
       {
         id: this.nextEventId++,
         faction,
         action,
-        lines: this.result.state.log.slice(logBefore),
+        // The log lines appended by this one action are the event's own narration (bot-events.ts).
+        lines: next.state.log.slice(prev.state.log.length),
         at: performance.now(),
       },
     ]
@@ -327,6 +379,62 @@ class GameStore {
     this.persist()
     // A chapter interlude holds the game: the timer re-arms when it is dismissed.
     if (!this.detectInterlude(prev)) this.scheduleBot()
+  }
+
+  /** The Worker to hand a decision to, or `null` to decide here. */
+  private botWorker(): Worker | null {
+    if (this.workerFailed || typeof Worker === 'undefined') return null
+    if (this.worker === null) {
+      const worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' })
+      // A Worker the store has ended may still deliver what it had already sent; only the
+      // current one is listened to.
+      worker.onmessage = (event: MessageEvent<BotReply>) => {
+        if (this.worker === worker) this.onBotReply(event.data)
+      }
+      worker.onerror = (event) => {
+        if (this.worker === worker) this.failBotWorker(event.message || 'its script did not load')
+      }
+      this.worker = worker
+    }
+    return this.worker
+  }
+
+  private onBotReply(reply: BotReply): void {
+    const thinking = this.thinking
+    if (thinking === null) return
+    /*
+     * An answer about a position that is no longer the game is dropped. Every path that moves the
+     * position ends the decision in flight first (`cancelBotStep`), so this should never fire —
+     * but applying a bot's action to a position the player has since left would put the old game
+     * back on the board, and one comparison rules that out.
+     */
+    if (this.result !== thinking.prev) {
+      this.thinking = null
+      return
+    }
+    const { prev, faction } = thinking
+    // The action is taken from this position's own offers, so the journal only ever gains one
+    // the engine on this thread put up.
+    const offered = prev.continue.kind === 'ask' ? prev.continue.actions : []
+    const action = 'action' in reply ? offered.find((a) => actionKey(a) === reply.action) : undefined
+    if (!('action' in reply) || action === undefined) {
+      this.failBotWorker('error' in reply ? reply.error : `${reply.action} is not on offer`)
+      return
+    }
+    this.thinking = null
+    this.botAsked = reply.asked
+    this.playBot(prev, faction, action, applyExternal(prev, action, this.registry))
+  }
+
+  /** Stop using the Worker, and take the decision it was on here instead. */
+  private failBotWorker(reason: string): void {
+    console.warn(`The bot Worker failed (${reason}); bots now think on the page's own thread`)
+    this.workerFailed = true
+    const thinking = this.thinking
+    this.thinking = null
+    this.worker?.terminate()
+    this.worker = null
+    if (thinking !== null && this.result === thinking.prev) this.decideHere(thinking.prev, thinking.faction)
   }
 
   /**
@@ -337,20 +445,32 @@ class GameStore {
    * you already took back.
    */
   private scheduleBot(delay: number = BOT_PACE): void {
-    this.clearBotTimer()
+    this.cancelBotStep()
     // See `botsAvailable` — a bot seat in a joined game would diverge silently.
     if (!this.botsAvailable()) return
     if (this.botTurn() === undefined) return
     this.timer = setTimeout(() => {
       this.timer = null
-      this.stepBotOnce()
+      this.takeBotStep(true)
     }, delay)
   }
 
-  private clearBotTimer(): void {
+  /**
+   * Drop the bot step that is pending: the pacing timer, or the decision the Worker is on.
+   *
+   * A decision in flight cannot be interrupted, so its Worker is ended and the next decision
+   * starts another. Nothing then waits behind an answer nobody wants, and a slow decision the
+   * player undid stops costing them a core.
+   */
+  private cancelBotStep(): void {
     if (this.timer !== null) {
       clearTimeout(this.timer)
       this.timer = null
+    }
+    if (this.thinking !== null) {
+      this.thinking = null
+      this.worker?.terminate()
+      this.worker = null
     }
   }
 
@@ -361,7 +481,7 @@ class GameStore {
    */
   async joinSession(baseUrl: string, link: GameLink): Promise<void> {
     this.leaveSession()
-    this.clearBotTimer()
+    this.cancelBotStep()
     const session = new Session(baseUrl, link, {
       current: () => this.result,
       adopt: (options, result) => {
@@ -451,7 +571,7 @@ class GameStore {
   start(options: NewGameOptions): void {
     // Starting a local game abandons any joined one; they are different games by definition.
     this.leaveSession()
-    this.clearBotTimer()
+    this.cancelBotStep()
     this.forgetBotTurn()
     this.options = options
     this.generation += 1
@@ -466,7 +586,7 @@ class GameStore {
   apply(action: Action): void {
     if (this.result === null) return
     if (!this.mayAct(action)) return
-    this.clearBotTimer()
+    this.cancelBotStep()
     /*
      * The first hook. Read the length *before* applying: that is what the server compares against,
      * and it is what makes a double-tap or a stale tab a no-op rather than a duplicated action.
@@ -494,7 +614,7 @@ class GameStore {
      * rescheduled with a grace delay: long enough to undo again (each undo re-arms it), no button
      * needed.
      */
-    this.clearBotTimer()
+    this.cancelBotStep()
     this.forgetBotTurn()
     this.result = engineUndo(this.options, this.result, this.registry)
     this.botEvents = []
@@ -544,7 +664,7 @@ class GameStore {
 
   /** Load a save file's JSON. Throws (with a clear message) on a bad file. */
   load(json: string): void {
-    this.clearBotTimer()
+    this.cancelBotStep()
     this.forgetBotTurn()
     const { options, result } = loadGame(json, this.registry)
     this.options = options
@@ -564,7 +684,7 @@ class GameStore {
   }
 
   reset(): void {
-    this.clearBotTimer()
+    this.cancelBotStep()
     this.forgetBotTurn()
     this.botEvents = []
     this.clearInterlude()
