@@ -290,6 +290,16 @@ than each Rival (other player). On a tie, no one controls the system."* Ships on
 
 ## 5. Smaller known items
 
+- **Bots think in a Web Worker — built.** docs/02 put the bots in a Worker from the start and the
+  web app had not: `store.ts` took each bot decision on the page's own thread, so a slow one froze
+  the page (docs/19 section 26). The pacing timer now hands the step to `bot-worker.ts`. A
+  `GameState` cannot be posted — its trackers hold rule functions — so the Worker is sent the
+  game's options and journal, replays them, and names the action it chose; the store applies that
+  action from its own offers. A decision in flight is dropped when the position moves (an undo, an
+  action, a load, a new game, joining a session), and a Worker that fails hands its decision back
+  to the page's thread for the rest of the session. Not covered: the deployed site and browsers
+  other than Chromium were not tried, and a bot's ask stays clickable while it thinks, with
+  nothing on screen to say a bot is thinking.
 - **Ancient Holdings' resource slot — fixed.** Kept here because the shape of the bug is worth
   remembering: the engine had the slot all along (`control.ts` adds a `cardslot:<faction>:lore13`,
   `slotKeys` prices it at four keys, `slotsOf` returns it) and the UI never drew it, because
