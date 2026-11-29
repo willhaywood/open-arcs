@@ -309,6 +309,16 @@ export interface Bot {
    */
   readonly settleActions?: boolean
   /**
+   * Let the harness pass a reroll offered inside a probe, keeping the dice.
+   *
+   * Off for every bot unless set, for the same reason: with it on, one of the frozen baseline's
+   * three golden games ends differently. Without it, a reroll the bot holds between a roll and its
+   * hits — Skirmishers, Seeker Torpedoes, Tricky, Empath's Vision — ends the probe before a hit
+   * lands, or, settling through actions, is answered on nothing in every sample (docs/19 section
+   * 27). The bot still decides the reroll itself when it really rolls.
+   */
+  readonly settleKeepsDice?: boolean
+  /**
    * `lookahead` is absent for callers that cannot supply it. A bot that needs it must degrade
    * rather than throw: an evaluator with no lookahead is a worse bot, not a broken game.
    */

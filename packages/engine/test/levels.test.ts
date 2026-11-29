@@ -28,7 +28,7 @@ import {
 } from '../src/index.js'
 import { NO_ASKS, stepBot } from '../src/ai/play.js'
 import type { AskedThisTurn } from '../src/ai/play.js'
-import type { FactionId, RuleResult } from '../src/index.js'
+import type { Bot, FactionId, RuleResult } from '../src/index.js'
 
 const registry = defaultRegistry()
 const THREE: readonly FactionId[] = ['red', 'yellow', 'blue']
@@ -39,12 +39,16 @@ describe('the ladder', () => {
       expect(typeof botForLevel(level).decide, `${level} resolves`).toBe('function')
     }
     expect(botForLevel(undefined)).toBe(botForLevel('normal'))
+    // Every rung is its bot keeping the dice at a reroll inside a probe (docs/19 section 27).
+    const rung = (bot: Bot): Bot => ({ ...bot, id: `${bot.id}+keep`, settleKeepsDice: true })
     // Easy is standard plus the move-reversal penalty — the anti-circling bot (mobile.ts).
-    expect(botForLevel('easy')).toBe(mobileBot)
+    expect(botForLevel('easy')).toEqual(rung(mobileBot))
     // Normal is easy seeing the ambition its lead would declare (declarer.ts).
-    expect(botForLevel('normal')).toBe(declarerBot)
+    expect(botForLevel('normal')).toEqual(rung(declarerBot))
     // Hard is normal seeing what a pip-funded action does (menu.ts).
-    expect(botForLevel('hard')).toBe(menuDeclarerBot)
+    expect(botForLevel('hard')).toEqual(rung(menuDeclarerBot))
+    // And a level names one object, however often it is asked for.
+    expect(botForLevel('hard')).toBe(botForLevel('hard'))
   })
 
   it('adjacent levels are different opponents in a real game', () => {

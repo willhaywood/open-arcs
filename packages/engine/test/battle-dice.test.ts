@@ -24,6 +24,8 @@ import {
   botToAct,
   contentsOf,
   defaultRegistry,
+  menuBot,
+  mobileBot,
   move,
   parseFigureId,
   standardBot,
@@ -31,7 +33,7 @@ import {
 } from '../src/index.js'
 import { NO_ASKS, stepBot } from '../src/ai/play.js'
 import type { AskedThisTurn } from '../src/ai/play.js'
-import type { ColorId, FactionId, Piece, RuleResult } from '../src/index.js'
+import type { Bot, BotDecision, ColorId, FactionId, Piece, RuleResult } from '../src/index.js'
 
 const registry = defaultRegistry()
 const THREE: readonly FactionId[] = ['red', 'yellow', 'blue']
@@ -95,6 +97,81 @@ function countingRegistry(unshared: boolean): { registry: RuleRegistry; hits: ()
   }
   return { registry: counting, hits: () => hits }
 }
+
+/** The default rules, counting the rerolls any probe performs: dice rerolled, and dice kept. */
+function countingRerolls(): { registry: RuleRegistry; rerolled: () => number; kept: () => number } {
+  let rerolled = 0
+  let kept = 0
+  const inner = defaultRegistry()
+  const counting = new RuleRegistry()
+  for (const id of inner.ids()) {
+    const module = inner.get(id)
+    counting.register({
+      id,
+      perform: (state, action) => {
+        const out = module.perform(state, action)
+        if (action.type === 'battle/reroll' && out.continue.kind !== 'unhandled') {
+          if ((action['indices'] as readonly number[]).length === 0) kept++
+          else rerolled++
+        }
+        return out
+      },
+    })
+  }
+  return { registry: counting, rerolled: () => rerolled, kept: () => kept }
+}
+
+const scoresOf = (d: BotDecision): unknown =>
+  d.considered?.map((c) => [c.action['label'], c.score])
+
+describe('a reroll the attacker holds, inside a probe', () => {
+  /*
+   * `Bot.settleKeepsDice`, at the reinforced gather with yellow given Seeker Torpedoes (lore14):
+   * 35 of the 55 pools hold an assault die, and each of those rolls now asks yellow for a reroll
+   * before its hits. Every pool is probed five times.
+   */
+  const { cur, asked } = reinforcedGather()
+  const lores = { ...cur.state.lores, yellow: ['lore14'] }
+  const armed: RuleResult = { ...cur, state: { ...cur.state, lores } }
+  const keeping = (bot: Bot): Bot => ({ ...bot, settleKeepsDice: true })
+
+  it.each([mobileBot, menuBot])('scores every pool as without the card: $id', (bot) => {
+    /*
+     * The pin on `diceKept` in `play.ts`. With the dice kept a holder's probe takes the steps a
+     * probe without the card takes, so the card moves no score — and no probe rerolls anything.
+     */
+    const plain = stepBot(cur, bot, 'yellow', registry, asked).decision
+    const count = countingRerolls()
+    const kept = stepBot(armed, keeping(bot), 'yellow', count.registry, asked).decision
+
+    expect(plain.considered).toHaveLength(55)
+    expect(scoresOf(kept)).toEqual(scoresOf(plain))
+    expect(count.rerolled()).toBe(0)
+    expect(count.kept()).toBe(35 * 5)
+  })
+
+  it('without the flag, ends the probe at the reroll or answers it in every sample', () => {
+    /*
+     * What the flag is off for, and what every bot without it still does. A bot that stops at the
+     * first ask with pips ahead performs no reroll at all, not even the one that keeps the dice:
+     * its probe ended there, before a hit landed. A bot that settles through actions rerolls in
+     * its probes, thousands of times. Neither scores the pools as it would without the card.
+     */
+    const stops = countingRerolls()
+    const stopped = stepBot(armed, mobileBot, 'yellow', stops.registry, asked).decision
+    expect(stops.rerolled() + stops.kept()).toBe(0)
+    expect(scoresOf(stopped)).not.toEqual(
+      scoresOf(stepBot(cur, mobileBot, 'yellow', registry, asked).decision),
+    )
+
+    const blind = countingRerolls()
+    const answered = stepBot(armed, menuBot, 'yellow', blind.registry, asked).decision
+    expect(blind.rerolled()).toBeGreaterThan(1000)
+    expect(scoresOf(answered)).not.toEqual(
+      scoresOf(stepBot(cur, menuBot, 'yellow', registry, asked).decision),
+    )
+  })
+})
 
 describe('the dice pool the bot collects', () => {
   it('shares hit assignments across pools and samples without changing a score', () => {

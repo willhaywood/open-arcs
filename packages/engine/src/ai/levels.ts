@@ -36,6 +36,11 @@
  * steps are not even: easy to normal is the small one at two and three players — at parity on
  * Board2MixUp1 — and normal to hard the large one everywhere.
  *
+ * Every rung also keeps the dice at a reroll inside a probe (`settleKeepsDice`, section 27). The
+ * figures above are the named bots', without it; the same tables with it give 57.8% and 76.1%,
+ * then 68.4/20.1/11.5 and 60.5/29.8/7.3/2.3. The four-player figures are one seating: with hard,
+ * not normal, next after `easyBot`, the same four bots give hard 75% and normal 18%.
+ *
  * ## Off the ladder: `easyBot` and the v3 beam
  *
  * `easyBot` — standard's evaluator fumbling close calls deterministically (`easy.ts`) — was easy
@@ -70,15 +75,26 @@ import type { Bot } from './bot.js'
 export const BOT_LEVELS = ['easy', 'normal', 'hard'] as const
 export type BotLevel = (typeof BOT_LEVELS)[number]
 
+/**
+ * A rung: its bot with `settleKeepsDice` on, so a probe that meets a reroll the bot holds keeps the
+ * dice and goes on to the hits (docs/19 section 27). The named bots stay as they were measured, so
+ * the arena can still seat a rung beside its own bot without the flag (`level:hard,menu-declarer`).
+ */
+const rung = (bot: Bot): Bot => ({ ...bot, id: `${bot.id}+keep`, settleKeepsDice: true })
+
+const EASY = rung(mobileBot)
+const NORMAL = rung(declarerBot)
+const HARD = rung(menuDeclarerBot)
+
 /** The bot a level names. `undefined` — no level chosen, as in an older save — is normal. */
 export function botForLevel(level: BotLevel | undefined): Bot {
   switch (level) {
     case 'easy':
-      return mobileBot
+      return EASY
     case 'hard':
-      return menuDeclarerBot
+      return HARD
     case 'normal':
     case undefined:
-      return declarerBot
+      return NORMAL
   }
 }
