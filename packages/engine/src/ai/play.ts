@@ -23,6 +23,7 @@ import type { FactionId } from '../ids.js'
 import type { Action } from '../action.js'
 import type { Continue } from '../continue.js'
 import type { GameState } from '../state.js'
+import type { Tracker } from '../tracker.js'
 import type { ObservedState } from '../observe.js'
 import type { Bot, BotDecision, Explore, Foresee, PathProbe, Probe, RolloutOptions } from './bot.js'
 
@@ -113,9 +114,79 @@ export interface AskedThisTurn {
    * legs too (`legOf`).
    */
   readonly moves: readonly { from: string; to: string }[]
+  /**
+   * What this seat did from each position it came *back* to this turn: the position (`positionKey`)
+   * to the actions taken from it, by name. A position met a second time has gone full circle, and
+   * `stepBot` does not offer the bot the way round again.
+   *
+   * Optional so a caller holding an older value — a Worker's request, a test's literal — still
+   * means "nothing yet".
+   */
+  readonly taken?: ReadonlyMap<string, readonly string[]>
 }
 
 export const NO_ASKS: AskedThisTurn = { turn: '', prompts: new Map(), moves: [] }
+
+/** The parts of the state that only record how the position was reached. */
+const NOT_THE_POSITION = new Set<string>(['log', 'journal'])
+
+/** A tracker's locations and what each holds, both sorted. */
+function trackerKey(tracker: Tracker): string {
+  return [...tracker.contents.entries()]
+    .filter(([, held]) => held.length > 0)
+    .map(([location, held]) => `${location}=${[...held].sort().join(',')}`)
+    .sort()
+    .join('|')
+}
+
+/**
+ * A question and the position it is asked in, as one string: equal for two asks exactly when the
+ * game is in the same place — the same state, the same question, the same answers on offer.
+ *
+ * **Everything the game goes on from is in it.** The state, less the log and the journal, which
+ * only record how it got here; and the answers, because the pips a turn has left ride in them and
+ * not in the state. A first version read the board alone, and a battle whose dice all missed left
+ * the board as it was: the battle after it was not on offer, with a pip to spend and new dice to
+ * roll. That changed 762 games in 2,848 (docs/19 section 28). So the generator is in the key, and
+ * a turn that has rolled since is somewhere new.
+ *
+ * Trackers are read as what each location holds, in no order, because a ship that left a system
+ * and came back sits last in its list and is the same fleet. **Tokens keep their names**: reading a
+ * resource token as its resource would call two arrangements of the same resources one position,
+ * and a bot shuffling like tokens between slots — which the bots do, a few times, and then stop —
+ * would be cut short, in a turn that was going to end. A real cycle comes back token for token: a
+ * trade through the supply returns the token it sent.
+ *
+ * Hashed (cyrb53) so the turn's memory stays a few bytes a position: it crosses to the web app's
+ * Worker with every decision. Two positions sharing a hash would cost a bot one option for the
+ * rest of one turn, at odds of one in 2^53.
+ */
+function positionKey(prompt: string, offered: readonly Action[], state: GameState): string {
+  const parts: string[] = [prompt, JSON.stringify(offered)]
+  for (const [field, value] of Object.entries(state)) {
+    if (NOT_THE_POSITION.has(field)) continue
+    const tracker = value as Partial<Tracker> | null | undefined
+    if (tracker?.contents instanceof Map) {
+      parts.push(field, trackerKey(tracker as Tracker))
+    } else {
+      parts.push(field, JSON.stringify(value) ?? '')
+    }
+  }
+  const text = parts.join('\u0000')
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
+
+/** What an action is called in the turn's memory: its label, which names what it does. */
+const nameOf = (action: Action): string => String(action['label'] ?? action.type)
 
 /**
  * The movement leg an action chooses, or undefined: a Move's destination (`action/move-pick`) or a
@@ -1157,9 +1228,34 @@ export function stepBot(
       return undefined
     }
   }
+  /*
+   * **A turn that has come full circle does not go round again.**
+   *
+   * The repeat gate in the bots asks whether a repeating action gained anything, and three turns
+   * got past it and never ended (docs/19 section 28): a line read at the end of a one-pip turn was
+   * credited with the action after it; a trade worth nothing came out 7e-15 ahead in the sum; and
+   * a forfeit the turn had already met read as unwinding. Each is a way of misjudging a repeat, and
+   * there will be others. This does not judge: when the seat is back in a position it has already
+   * been back in this turn (`positionKey`), whatever it did from there last time is not on offer.
+   * Every return costs an option, so a cycle runs out of ways round, and nothing changes for a turn
+   * that never returns to a position — which is every turn but those.
+   *
+   * Only for a question already put this turn, so the key is not computed otherwise, and the first
+   * return is only recorded: the second is the one that is barred. Unprompted asks abstain, as
+   * they do from `repeats`. If everything on offer has been tried, everything is offered.
+   */
+  const offered = result.continue.actions
+  const before: ReadonlyMap<string, readonly string[]> =
+    (asked.turn === turn ? asked.taken : undefined) ?? new Map()
+  const here =
+    asking.prompt !== undefined && history.has(asking.prompt)
+      ? positionKey(asking.prompt, offered, result.state)
+      : undefined
+  const tried = here === undefined ? undefined : before.get(here)
+  const open = tried === undefined ? offered : offered.filter((a) => !tried.includes(nameOf(a)))
   const decision = bot.decide(
     observe(result.state, faction),
-    result.continue.actions,
+    open.length > 0 ? open : offered,
     lookahead,
     rollout,
     explore,
@@ -1167,10 +1263,19 @@ export function stepBot(
   )
   const moves = asked.turn === turn ? asked.moves : []
   const leg = legOf(result.state, decision.action)
+  const taken =
+    here === undefined
+      ? before
+      : new Map([...before, [here, [...(tried ?? []), nameOf(decision.action)]] as const])
   return {
     result: applyExternal(result, decision.action, registry),
     decision,
-    asked: { turn, prompts: seen, moves: leg === undefined ? moves : [...moves, leg] },
+    asked: {
+      turn,
+      prompts: seen,
+      moves: leg === undefined ? moves : [...moves, leg],
+      ...(taken.size === 0 ? {} : { taken }),
+    },
   }
 }
 

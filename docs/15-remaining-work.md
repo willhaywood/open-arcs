@@ -227,7 +227,9 @@ one invariant still worth adding.
   section 22 records the harness defects that put a caveat on several of those dead ends, and
   section 23 the first fix to one of them, which took hard from the v3 beam, and section 24 the
   second; section 25 builds the ladder from the two, section 26 makes the dice menu fast without
-  changing a decision, and section 27 keeps the dice at a reroll inside a probe, on every rung.
+  changing a decision, section 27 keeps the dice at a reroll inside a probe, on every rung, and
+  section 28 ends the turns that never ended: three Prelude loops, and an Elder who declined
+  Beloved and took the attacker's actions.
 
   What is genuinely left here is narrower than "AI": the token-pricing feature in `ai/value.ts`
   counts resource *tokens* only and ignores Guild-card icons, while `courtSecured` counts the cards

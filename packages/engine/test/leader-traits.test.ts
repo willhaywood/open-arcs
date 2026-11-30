@@ -1275,6 +1275,21 @@ describe('Ransack the Court, and Beloved (Elder)', () => {
     ).toBe(before - 1)
   })
 
+  it('and declining hands the turn back to the attacker, not to the Elder', () => {
+    const { state, system } = siege({ elder: true })
+    const out = raze(state, system)
+    const decline = ask(out.continue).actions.find((a) => a['label'] === 'Decline')!
+    // The Elder is the one asked, so the answer is theirs to give...
+    expect(decline['faction']).toBe('yellow')
+    /*
+     * ...and what resumes is red's turn. Declining used to be that turn's continuation relabelled
+     * as the Elder's, so the Elder took whatever red had left — here red's lead, in a game its
+     * remaining pips — and red was then asked to follow a second time (docs/19 section 28).
+     */
+    const after = advance(out.state, decline, registry)
+    expect(ask(after.continue).faction).toBe('red')
+  })
+
   it('gives no such step to a defender without the leader', () => {
     const { state, system } = siege()
     const out = raze(state, system)

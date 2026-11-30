@@ -411,6 +411,13 @@ With that in place **Beloved works in full**:
   the battle left it. "Took any Trophies" means the attacker destroyed something *of the
   defender's* — its own losses go home to reserve and do not count, and there are tests for both.
 
+**Declining it was wrong until docs/19 section 28.** "Decline" was built as the attacker's
+continuation with the Elder's name on it, the way an acting player's "Done" is built — so an Elder
+who declined took whatever actions the attacker had left, and the attacker was then asked to follow
+the same lead again. It is now its own action (`leaders/beloved-decline`), which hands the turn
+back as it was. A save with the old decline in it replays as it was played: the journal holds the
+action itself.
+
 **Paranoid's "Ignore this if you Ransack the Court" needed no wiring** — it holds by construction,
 and that is worth stating rather than leaving as an accident. The restriction lives in `canSecure`,
 which only the pip-action Secure offer consults; `offerRansack` builds its own list from the cards

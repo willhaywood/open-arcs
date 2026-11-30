@@ -168,9 +168,20 @@ describe('a catapult chain cannot bounce between two gates', () => {
   })
 
   it('and the position does bounce without the reversal term', () => {
-    // Not vacuous: the same chain under `standardBot` is still going at the cap.
+    /*
+     * Not vacuous: the same chain under `standardBot` goes back and forth between the two gates,
+     * undoing its own legs. It used to be still going at the cap. It ends now, because a seat
+     * back in a position it has already come back to is not offered the same way round again
+     * (docs/19 section 28) — twice round, and then on, undoing more legs as it goes.
+     */
     const r = drive(standardBot)
-    expect(r.going).toBe(true)
-    expect(new Set(r.legs.slice(1))).toEqual(new Set(['2-Gate->4-Gate', '4-Gate->2-Gate']))
+    expect(r.legs.slice(1, 5)).toEqual([
+      '2-Gate->4-Gate',
+      '4-Gate->2-Gate',
+      '2-Gate->4-Gate',
+      '4-Gate->2-Gate',
+    ])
+    expect(r.undone, r.legs.join(' ')).toBeGreaterThan(0)
+    expect(r.going, r.legs.join(' ')).toBe(false)
   })
 })
