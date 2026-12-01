@@ -50,6 +50,9 @@ import type {
   Tracker,
 } from '@arcs/engine'
 
+import { CAMPAIGN_HOOKS } from './laws.js'
+import { withCampaignState } from './state.js'
+
 /** The campaign is always played on all six clusters. */
 export const CAMPAIGN_BOARD = 'BoardFull'
 
@@ -151,10 +154,12 @@ export function performStart(state: GameState, action: Action): RuleResult {
     figures = place(figures, held, Location.reserve(color))
   }
 
-  return {
-    state: { ...base.state, colors: state.colors, act: 1, figures },
-    continue: C.then(RollEmpire()),
-  }
+  // The laws are in force from the first roll, and everyone begins inside the Empire.
+  const started = withCampaignState(
+    { ...base.state, colors: state.colors, act: 1, figures, hooks: CAMPAIGN_HOOKS },
+    { regents: [...state.factions], firstRegent: undefined, imperialClusters: [], escorting: false },
+  )
+  return { state: started, continue: C.then(RollEmpire()) }
 }
 
 /** Step 3. */
@@ -173,18 +178,19 @@ export function performEmpire(state: GameState): RuleResult {
     }
   }
 
+  const next: GameState = {
+    ...state,
+    figures,
+    damaged,
+    rng,
+    log: [
+      ...state.log,
+      `The Empire controls clusters ${clusters[0]} and ${clusters[1]}`,
+      'Blight spreads through the rest of the map',
+    ],
+  }
   return {
-    state: {
-      ...state,
-      figures,
-      damaged,
-      rng,
-      log: [
-        ...state.log,
-        `The Empire controls clusters ${clusters[0]} and ${clusters[1]}`,
-        'Blight spreads through the rest of the map',
-      ],
-    },
+    state: withCampaignState(next, { imperialClusters: [...clusters] }),
     continue: C.then(RollFreeCities()),
   }
 }
@@ -300,12 +306,15 @@ export function performFillFreeCities(state: GameState): RuleResult {
     }
   }
 
-  const log =
-    filled.length > 0
-      ? [...state.log, `Free cities fill the open slots in ${filled.join(', ')}`]
-      : state.log
+  // The first player speaks for the Empire until someone takes the seat from them.
+  const first = state.factions[0]
+  const log = [
+    ...state.log,
+    ...(filled.length > 0 ? [`Free cities fill the open slots in ${filled.join(', ')}`] : []),
+    ...(first === undefined ? [] : [`${first} became the First Regent`]),
+  ]
   return {
-    state: { ...state, figures, log },
+    state: withCampaignState({ ...state, figures, log }, { firstRegent: first }),
     continue: C.milestone('setup complete', StartChapter()),
   }
 }

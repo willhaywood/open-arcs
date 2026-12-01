@@ -15,12 +15,84 @@ import type { BoardVariant } from './board.js'
 import type { DieRoll } from './dice.js'
 import type { LeadersAndLoreOptions } from './leaders.js'
 import type { Suit } from './cards.js'
-import type { ColorId, FactionId, SystemId } from './ids.js'
+import type { ColorId, FactionId, FigureId, SystemId } from './ids.js'
 import type { Resource } from './resources.js'
 import type { Rng } from './rng.js'
 import type { Tracker } from './tracker.js'
 
 export type RuleModuleId = string
+
+/**
+ * The places a mode other than the base game changes a base rule (docs/23 section 3).
+ *
+ * Each hook is optional and answers `undefined` for "the base rule applies", so a base game —
+ * whose hooks are `{}` — runs the base rule everywhere, and no base rule names the mode that
+ * might be listening. They are functions held in state, as a tracker's location rules are: a
+ * game is rebuilt from its journal, never from a serialized state.
+ */
+export interface RuleHooks {
+  /** What `color` is worth toward controlling `system`. Base: its fresh ships there. */
+  readonly ruleValue?: (state: GameState, color: ColorId, system: SystemId) => number | undefined
+  /** Whether `attacker` may battle or fire on `target`'s pieces in `system`. Base: yes. */
+  readonly mayHarm?: (
+    state: GameState,
+    attacker: FactionId,
+    target: ColorId,
+    system: SystemId,
+  ) => boolean | undefined
+  /**
+   * Whether gate `gate` ends `faction`'s catapult run. Base: when a rival controls it. Asked of
+   * the board as it stands before the fleet moves in, like the base rule.
+   */
+  readonly endsCatapult?: (
+    state: GameState,
+    faction: FactionId,
+    gate: SystemId,
+  ) => boolean | undefined
+  /**
+   * For an enemy piece that is neither a ship nor a building: how many ship-hits it takes to
+   * damage it when fresh, or to destroy it when damaged. Base: such a piece cannot be hit.
+   */
+  readonly hitsToHarm?: (state: GameState, piece: FigureId) => number | undefined
+  /**
+   * The ships that fight as `color`'s in a battle in `system`: they give it dice and interception,
+   * and take the hits meant for its ships. Base: its own ships there.
+   */
+  readonly battleFleet?: (
+    state: GameState,
+    color: ColorId,
+    system: SystemId,
+  ) => readonly FigureId[] | undefined
+  /**
+   * When the defender is not a player: who takes the attacker's destroyed pieces as trophies.
+   * Base: nobody, and they return to their reserve.
+   */
+  readonly takesLosses?: (state: GameState, defender: ColorId) => FactionId | undefined
+  /** Whether `faction` may repair a damaged piece that is not its own. Base: no. */
+  readonly mayRepair?: (state: GameState, faction: FactionId, piece: FigureId) => boolean | undefined
+  /**
+   * Whether `faction` may build a ship at, or catapult from, a starport that is not its own.
+   * Base: no.
+   */
+  readonly mayUseStarport?: (
+    state: GameState,
+    faction: FactionId,
+    starport: FigureId,
+    system: SystemId,
+  ) => boolean | undefined
+  /**
+   * What the two-player game's out-of-play resources hold for an ambition. Base: the planets of
+   * the clusters the board leaves out.
+   */
+  readonly phantomHolding?: (state: GameState, ambition: Ambition) => number | undefined
+  /** Whether `faction` may tax a city it does not own. Base: a rival's, in a system it rules. */
+  readonly mayTax?: (
+    state: GameState,
+    faction: FactionId,
+    city: FigureId,
+    system: SystemId,
+  ) => boolean | undefined
+}
 
 /** The card currently leading the round, with the suit it was declared as. */
 export interface Lead {
@@ -72,6 +144,10 @@ export interface GameState {
   readonly colors: readonly ColorId[]
 
   readonly ruleChain: readonly RuleModuleId[]
+  /** Where a mode other than the base game changes a base rule. Empty in a base game. */
+  readonly hooks: RuleHooks
+  /** State a rule module owns, keyed by its id. The engine never reads it. Empty in a base game. */
+  readonly ext: Readonly<Record<RuleModuleId, unknown>>
 
   readonly act: number
   readonly chapter: number

@@ -11,7 +11,9 @@ import {
   areConnected,
   board,
   boardNames,
+  battleFleet,
   boardsFor,
+  canBattle,
   connected,
   contentsOf,
   createGame,
@@ -25,10 +27,14 @@ import {
   nextInt,
   observe,
   parseFigureId,
+  phantomHolding,
   prependRuleModule,
   rng,
+  ruleValue,
+  rules,
   shuffle,
   startGame,
+  targetsAt,
   unhandled,
 } from '../src/index.js'
 import type { Action, FactionId, GameState, RuleModule } from '../src/index.js'
@@ -423,3 +429,214 @@ describe('observed state is the bot boundary', () => {
     expect(observe(state, 'yellow').self).toBe('yellow')
   })
 })
+
+describe('rule hooks: where a mode changes a base rule', () => {
+  const { state } = startGame({ board: 'Board3MixUp', factions: THREE, seed: 1 })
+  const fleetOf = (st: GameState, faction: FactionId, s: string): string[] =>
+    contentsOf(st.figures, Location.system(s)).filter((id) => {
+      const f = parseFigureId(id)
+      return f.color === faction && f.piece === 'Ship'
+    })
+  // A system red controls at the start: its ships and nobody else's.
+  const home = state.board.systems.find((s) => fleetOf(state, 'red', s).length > 0)!
+
+  it('a base game has no hooks and no module state', () => {
+    expect(state.hooks).toEqual({})
+    expect(state.ext).toEqual({})
+  })
+
+  it('ruleValue: a hook answers for a color, and undefined leaves the base rule', () => {
+    const hooked: GameState = {
+      ...state,
+      hooks: { ruleValue: (_state, color) => (color === 'yellow' ? 50 : undefined) },
+    }
+    expect(rules(state, 'red', home)).toBe(true)
+    expect(ruleValue(hooked, 'yellow', home)).toBe(50)
+    // Red is still worth its fresh ships; it is outranked, not changed.
+    expect(ruleValue(hooked, 'red', home)).toBe(ruleValue(state, 'red', home))
+    expect(rules(hooked, 'red', home)).toBe(false)
+    expect(rules(hooked, 'yellow', home)).toBe(true)
+  })
+
+  it('mayHarm: a protected color is not a target, and a battle with no target is not offered', () => {
+    // Put one yellow ship beside red's fleet, so there is a battle to offer.
+    const yellowShip = state.board.systems.flatMap((s) => fleetOf(state, 'yellow', s))[0]!
+    const met: GameState = {
+      ...state,
+      figures: move(state.figures, yellowShip, Location.system(home)),
+    }
+    expect(targetsAt(met, home, 'red')).toEqual(['yellow'])
+    expect(canBattle(met, 'red')).toBe(true)
+
+    const asked: string[] = []
+    const truce: GameState = {
+      ...met,
+      hooks: {
+        mayHarm: (_state, attacker, target, s) => {
+          asked.push(`${attacker} on ${target} in ${s}`)
+          return target === 'yellow' ? false : undefined
+        },
+      },
+    }
+    expect(targetsAt(truce, home, 'red')).toEqual([])
+    expect(canBattle(truce, 'red')).toBe(false)
+    expect(asked).toContain(`red on yellow in ${home}`)
+    // The other way round is not protected by this hook, and undefined means the base rule.
+    expect(targetsAt(truce, home, 'yellow')).toEqual(['red'])
+  })
+
+  it('hitsToHarm: a mode may name a piece that takes ship-hits, and what it costs', () => {
+    /*
+     * A yellow agent standing in red's system: neither a ship nor a building, so the base rules
+     * have nothing to hit. Each run starts with one self-hit, because assigning a hit is what
+     * asks the next question.
+     */
+    const agent = contentsOf(state.figures, Location.reserve('yellow')).find((id) =>
+      id.startsWith('yellow/Agent/'),
+    )!
+    const field: GameState = {
+      ...state,
+      figures: move(state.figures, agent, Location.system(home)),
+    }
+    const mine = fleetOf(field, 'red', home)[0]!
+    const ctx = (ships: number) => ({
+      faction: 'red',
+      system: home,
+      enemy: 'yellow',
+      self: 1,
+      ships,
+      buildings: 0,
+      keys: 0,
+      razed: false,
+      then: { type: 'turn/lead-main', faction: 'red' },
+    })
+    const afterSelfHit = (st: GameState, ships: number) =>
+      advance(st, { type: 'battle/hit', ctx: ctx(ships), phase: 'self', target: mine }, defaultRegistry())
+    const hitsOn = (c: Continue): string[] =>
+      c.kind === 'ask' ? c.actions.filter((a) => a.type === 'battle/hit').map((a) => String(a['target'])) : []
+
+    // Base rule: nothing to hit, so the ship-hits go nowhere.
+    expect(hitsOn(afterSelfHit(field, 2).continue)).toEqual([])
+
+    const tough: GameState = {
+      ...field,
+      hooks: { hitsToHarm: (_state, piece) => (piece === agent ? 2 : undefined) },
+    }
+    // Two hits reach it; one does not.
+    expect(hitsOn(afterSelfHit(tough, 1).continue)).toEqual([])
+    const offered = afterSelfHit(tough, 3)
+    expect(hitsOn(offered.continue)).toEqual([agent])
+
+    // Taking it spends two of the three, and the one left cannot harm it again.
+    const hit = offered.continue.kind === 'ask' ? offered.continue.actions[0]! : undefined
+    const after = advance(offered.state, hit!, defaultRegistry())
+    expect(after.state.damaged).toContain(agent)
+    expect(hitsOn(after.continue)).toEqual([])
+    expect(after.continue.kind === 'ask' && after.continue.actions[0]!.type).toBe('battle/finish')
+  })
+
+  describe('the later hooks', () => {
+    const STOP = { type: 'turn/lead-main', faction: 'red' } as const
+    const reserveOf = (st: GameState, color: string, piece: string): string =>
+      contentsOf(st.figures, Location.reserve(color as FactionId)).find((id) => id.startsWith(`${color}/${piece}/`))!
+    // Red's fleet at home, joined by one yellow ship and one blue ship.
+    const yellowShip = reserveOf(state, 'yellow', 'Ship')
+    const blueShip = reserveOf(state, 'blue', 'Ship')
+    const crowd: GameState = {
+      ...state,
+      figures: move(move(state.figures, yellowShip, Location.system(home)), blueShip, Location.system(home)),
+    }
+    const mine = fleetOf(crowd, 'red', home)
+
+    it('battleFleet: a mode may add ships to a side, for its dice and for the hits it takes', () => {
+      const allied: GameState = {
+        ...crowd,
+        hooks: { battleFleet: (_state, color, s) => (color === 'red' && s === home ? [...mine, blueShip] : undefined) },
+      }
+      expect(battleFleet(crowd, home, 'red')).toEqual(mine)
+      expect(battleFleet(allied, home, 'red')).toEqual([...mine, blueShip])
+      // Yellow's side is not the hook's business, and stays its own ship.
+      expect(battleFleet(allied, home, 'yellow')).toEqual([yellowShip])
+
+      const most = (st: GameState): number => {
+        const c = advance(st, { type: 'battle/target', faction: 'red', system: home, enemy: 'yellow', then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask'
+          ? Math.max(...c.actions.filter((a) => a.type === 'battle/roll').map((a) => (a['skirmish'] as number) + (a['assault'] as number) + (a['raid'] as number)))
+          : 0
+      }
+      expect(most(allied)).toBe(most(crowd) + 1)
+
+      // A self-hit may land on the added ship. Destroyed, it is the defender's trophy like any other.
+      const ctx = { faction: 'red', system: home, enemy: 'yellow', self: 2, ships: 0, buildings: 0, keys: 0, razed: false, then: STOP }
+      const hurt: GameState = { ...allied, damaged: [...allied.damaged, blueShip] }
+      const opened = advance(hurt, { type: 'battle/hit', ctx, phase: 'self', target: mine[0]! }, defaultRegistry())
+      const onAlly = opened.continue.kind === 'ask' ? opened.continue.actions.find((a) => a['target'] === blueShip) : undefined
+      expect(onAlly).toBeDefined()
+      const after = advance(opened.state, onAlly!, defaultRegistry())
+      expect(contentsOf(after.state.figures, Location.trophies('yellow'))).toContain(blueShip)
+    })
+
+    it('a destroyed ally goes home to its own reserve when the defender is not a player', () => {
+      // The defender is a color with no seat, so nobody takes trophies: the base rule sends the
+      // piece home, and home is the piece's own reserve, not the attacker's.
+      const game = startGame({ board: 'Board3MixUp', factions: THREE, seed: 1, npcColors: ['empire'] }).state
+      const sys = game.board.systems.find((s) => fleetOf(game, 'red', s).length > 0)!
+      const ally = reserveOf(game, 'blue', 'Ship')
+      const field: GameState = {
+        ...game,
+        figures: move(move(game.figures, ally, Location.system(sys)), reserveOf(game, 'empire', 'Ship'), Location.system(sys)),
+        damaged: [...game.damaged, ally],
+        hooks: { battleFleet: (st, color, s) => (color === 'red' && s === sys ? [...fleetOf(st, 'red', s), ally] : undefined) },
+      }
+      const ctx = { faction: 'red', system: sys, enemy: 'empire', self: 1, ships: 0, buildings: 0, keys: 0, razed: false, then: STOP }
+      const after = advance(field, { type: 'battle/hit', ctx, phase: 'self', target: ally }, defaultRegistry()).state
+      expect(contentsOf(after.figures, Location.reserve('blue'))).toContain(ally)
+      expect(contentsOf(after.figures, Location.reserve('red'))).not.toContain(ally)
+
+      // takesLosses: a mode may name a player who takes them instead.
+      const taken = advance(
+        { ...field, hooks: { ...field.hooks, takesLosses: (_st, defender) => (defender === 'empire' ? 'yellow' : undefined) } },
+        { type: 'battle/hit', ctx, phase: 'self', target: ally },
+        defaultRegistry(),
+      ).state
+      expect(contentsOf(taken.figures, Location.trophies('yellow'))).toContain(ally)
+    })
+
+    it('mayRepair: a mode may let a faction repair a piece that is not its own', () => {
+      const hurt: GameState = { ...crowd, damaged: [...crowd.damaged, yellowShip] }
+      const repairs = (st: GameState): string[] => {
+        const c = advance(st, { type: 'action/take', faction: 'red', action: 'Repair', then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask' ? c.actions.filter((a) => a.type === 'action/repair').map((a) => String(a['figure'])) : []
+      }
+      expect(repairs(hurt)).not.toContain(yellowShip)
+      expect(repairs({ ...hurt, hooks: { mayRepair: (_st, faction, piece) => faction === 'red' && piece === yellowShip } })).toContain(yellowShip)
+    })
+
+    it('mayUseStarport: a mode may open another color\'s starport', () => {
+      const port = reserveOf(state, 'yellow', 'Starport')
+      const withPort: GameState = { ...state, figures: move(state.figures, port, Location.system(home)) }
+      const shipAt = (st: GameState): Action | undefined => {
+        const c = advance(st, { type: 'action/take', faction: 'red', action: 'Build', then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask'
+          ? c.actions.find((a) => a.type === 'action/build' && a['piece'] === 'Ship' && a['starport'] === port)
+          : undefined
+      }
+      expect(shipAt(withPort)).toBeUndefined()
+      expect(shipAt({ ...withPort, hooks: { mayUseStarport: (_st, _f, starport) => starport === port } })).toBeDefined()
+    })
+
+    it('phantomHolding: a mode may lay out the two-player tokens itself', () => {
+      const two = startGame({ board: 'Board2Frontiers', factions: ['red', 'yellow'], seed: 1 }).state
+      const base = phantomHolding(two, 'Tycoon')
+      const laidOut: GameState = {
+        ...two,
+        hooks: { phantomHolding: (_st, a) => (a === 'Tycoon' ? 5 : undefined) },
+      }
+      expect(phantomHolding(laidOut, 'Tycoon')).toBe(5)
+      // `undefined` is the base rule, for the ambitions the mode says nothing about.
+      const silent: GameState = { ...two, hooks: { phantomHolding: () => undefined } }
+      expect(phantomHolding(silent, 'Tycoon')).toBe(base)
+    })
+  })
+})
+

@@ -48,5 +48,5 @@ export function setupLabel(board: string): string {
 
 /** Boards no setup card deals. The campaign's full map is set up by rolls, not by a card. */
 const UNCARDED: Record<string, string> = {
-  BoardFull: 'The Blighted Reach',
+  BoardFull: 'Blighted Reach',
 }

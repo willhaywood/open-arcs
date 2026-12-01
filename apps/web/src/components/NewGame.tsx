@@ -257,9 +257,10 @@ export function NewGame(): JSX.Element {
           {campaign ? (
             <em className="ng-mode-note">
               The Blighted Reach on the full map. The Empire&rsquo;s clusters, the Blight and the
-              Free cities are rolled from the seed, and each player then places two buildings. In
-              this preview those pieces are on the map and do not act yet, and there are no fates,
-              no Council and no bots.
+              Free cities are rolled from the seed, and each player then places two buildings.
+              Every player is a regent: the Empire holds its systems and you command its ships
+              where you have pieces of your own. Not in this preview yet: fates, the Council
+              and bots.
             </em>
           ) : null}
         </div>

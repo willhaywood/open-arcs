@@ -122,8 +122,8 @@ have no art mapping; the surfaces test sweeps only base and Leaders & Lore confi
   and 1 are built.
 - **The rules were first read from the reference code.** Since 2026-12-01 they are checked
   against the campaign rulebook (the publisher's `Arcs_Campaign_Rulebook_for_web.pdf`, linked
-  from docs/01), and each slice must be before it is called done. Section 7 says what the check
-  changed.
+  from docs/01), and each slice must be before it is called done. Sections 7 and 8 say what the
+  check changed.
 - **How summits ask.** The reference has one multi-ask call site in `game-summit.scala`. Whether
   a summit works on one shared screen has not been checked.
 
@@ -165,7 +165,7 @@ of slice 0 alone:
 - **Imperial ships** counted toward control as one more fleet, and were the most common battle
   target: 128 battles against the Empire, with its ships taken as trophies. Every player is a
   regent in Act I and a regent may not harm the Empire, so each of those was illegal. Slice 1
-  closes this.
+  closes this (section 8).
 - **Free cities** could be battled and destroyed for a trophy, and could not be taxed.
 - **Blight** could be named as a battle target, and the hits did nothing.
 - The court is the **base court**. No lore is dealt into it, and there are no event cards, no
@@ -205,4 +205,130 @@ without measuring it, and it was wrong.
 - Event cards in the action deck, the edicts, and the fates.
 - **Two players only:** the six resource tokens matching the planets in the Empire's clusters go
   on the ambition boxes. The base game's two-player rule reads out-of-play clusters, and the
-  campaign has none, so a two-player campaign has no such tokens.
+  campaign has none, so slice 0 had no such tokens. Slice 1 adds them (section 8).
+
+## 8. Slice 1: the Empire, the Blight and the Free States
+
+The rules here are the game's own law cards, which the repo holds as art
+(`assets/images/empire/aid14`, `aid15` and `aid16`), and the campaign rulebook's pages on setup
+(p4-6), the Empire (p10-11), the Free States (p15) and the Blight (p19).
+
+**Built.**
+
+- **Regents.** Every player starts inside the Empire, and the first player becomes First Regent
+  when setup ends. The player boards mark the First Regent, and will mark an outlaw.
+- **Imperial Control & Command (law 14).** The Empire controls every system holding a fresh
+  Imperial ship. On its own turn a regent commands the Imperial fleet wherever it has a piece of
+  its own, and so controls those systems, for every base rule that asks who controls a system:
+  taxing, building, the catapult and the cards.
+- **Imperial Movement (law 15).** A regent's fleet may bring Imperial ships along, one for each
+  of its own ships that move, asked again at every leg of a catapult run. A gate the Empire
+  controls ends an outlaw's run and not a regent's; a rival regent's gate ends a regent's run
+  alone and not a mixed regent and Imperial fleet; an outlaw's gate ends both. Blight in a gate,
+  fresh or damaged, ends anyone's.
+- **Imperial Truce (law 16).** A regent cannot battle the Empire, and cannot battle or tax a
+  rival regent in a system holding Imperial ships. In a battle, a regent's fleet is its own ships
+  and the Imperial ships beside them, attacking or defending: they give it dice, they intercept
+  with it, and they take the hits meant for its ships, so its buildings are safe until all of
+  them are gone. An outlaw may battle the Empire itself, and the First Regent takes the
+  outlaw's losses as trophies.
+- **Repairs.** A regent repairs Imperial ships where it has a piece. Whoever controls a system
+  repairs the Free buildings in it.
+- **The Free States.** A Free city is taxed by whoever controls its system, with no captive
+  taken. A Free starport builds ships and launches catapults for whoever controls its system. A
+  battle against the Free States may raid them: one key buys one resource of the planet's
+  type, once a battle. Free buildings take hits as a player's would, a destroyed one is a
+  trophy, and destroying a Free city still provokes outrage — all of which the base battle
+  already did.
+- **The Blight.** It may be chosen as the defender. It is Tough: two hits damage a fresh one,
+  two more destroy a damaged one, and a single hit does nothing. Building hits do not land on
+  it, it does not intercept, and a destroyed Blight is the attacker's trophy.
+- **Building under another's control.** A piece built where any other color controls arrives
+  damaged. The base rule read rival players only; rulebook 7.2.2 says "anyone other than you",
+  and in a base game the two are the same set.
+- **Two players.** The six resource tokens matching the planets of the Empire's two clusters
+  sit on the ambition boxes and score as the base game's two-player tokens do.
+
+**"May add" has no question of its own.** The card says a regent *may* add Imperial ships to
+its attack. The attacker already chooses how many dice to roll and which ships take its
+self-hits, and adding the Imperial ships only widens both choices, so they are simply part of
+the fleet.
+
+**What the engine gained.** Two fields on the game state, both empty in a base game:
+
+- `hooks` — optional functions a mode supplies, each answering `undefined` for "the base rule
+  applies". They are functions in state, as a tracker's location rules already are; a game is
+  rebuilt from its journal, never from a serialized state.
+- `ext` — state a rule module owns, keyed by its id. The campaign keeps its regents there.
+
+| Hook | The base rule it stands beside |
+| --- | --- |
+| `ruleValue` | A color is worth its fresh ships toward control |
+| `mayHarm` | Any other color in the system may be battled, or fired on by Galactic Rifles |
+| `mayTax` | A rival's city may be taxed in a system the taxer controls |
+| `endsCatapult` | A gate a rival controls ends a catapult run |
+| `hitsToHarm` | A piece that is neither ship nor building cannot be hit |
+| `battleFleet` | A color fights with its own ships |
+| `takesLosses` | When the defender is not a player, the attacker's losses go home |
+| `mayRepair` | A faction repairs its own pieces |
+| `mayUseStarport` | A faction builds at, and catapults from, its own starports |
+| `phantomHolding` | The two-player tokens are the planets of the clusters left out |
+
+Two base rules were widened rather than hooked, and are the same in a base game: a build is
+damaged under *any* color's control, and a destroyed piece with no one to take it as a trophy
+goes home to *its own* reserve.
+
+No base rule names the campaign. Each hook is one line at the point the base rule decides, and
+the campaign's side of all ten is `packages/campaign/src/laws.ts`. Two rules needed no engine
+change at all, because the campaign module asks its question ahead of the base step and then
+hands the original action to the base rules untouched: Imperial ships travelling with a fleet
+(`movement.ts`) and the raid on the Free States (`raid.ts`). Nothing in the base rules was copied.
+
+**Nobody can become an outlaw yet.** A regent leaves the Empire by calling a summit, by an
+edict's expulsion or by the choice between acts. None of those exists, so every player is a
+regent for the whole game. The outlaw side of each law is built and tested on positions set up
+by hand, and nothing in play reaches it. The same goes for Free starports: the rules for using
+one are built, and nothing puts one on the map before the events do.
+
+**Not built, or not as the rulebook has it.**
+
+- **Harm that is not a battle.** The truce is checked where a battle or Galactic Rifles picks its
+  target. Court cards that damage or destroy a rival's pieces do not ask.
+- **The First Regent's control** of Empire systems "for the purpose of ambitions, objectives, and
+  events" (law 14): no base ambition reads control, and objectives and events are not built.
+- **When the Blight supply runs out**, a Blight is taken from the player with the most Blight
+  trophies. Nothing places Blight after setup yet, so the supply cannot run out.
+- **Which Imperial ships travel** is not a choice: fresh ones go first, the order the base rules
+  move a player's own fleet in.
+- **Lore that says "Loyal" ships** counts the holder's own ships and not the Imperial ships
+  fighting beside them. No lore reaches a campaign game until the campaign Court is built.
+- **The Presence Law's "build at them"** (p10) is not interpreted. Building still needs a piece
+  of the builder's own in the system, which is the base rule.
+- **Names on screen.** The battle and raid windows name the Empire, the Blight and the Free
+  States; the log and some tooltips still print the color ids ("blights", "free", "empire").
+
+**Checks.**
+
+- `packages/campaign/test` — 89 tests: the boundary (4), setup and the act (19), the laws (23),
+  movement (13), the Blight (7), and battles, repairs, starports, the raid and the two-player
+  tokens (23).
+- Seventy-two deliberate breakages of these rules and of the engine lines that consult them
+  were each run against the tests. Seventy-one fail one; the other cannot be observed, because
+  the engine never asks the toughness hook about a ship.
+- Engine tests for every hook with no campaign involved, and for a build under a non-player
+  color.
+- `npm run same-seed`, on the engine with all ten hooks and both widened rules, against the
+  engine as of #62: **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore,
+  two to four players. All 2,850 finished; none stuck.
+- Whole games: 24 in which every battle and tax offer is checked against the truce, 16 in
+  which the fifteen Imperial ships are counted after every action, 20 in which Blight is
+  battled and all 24 are counted, and 80 leaning on the new rules with no error.
+- In the browser, with real clicks: a Free city taxed from the map; two Imperial ships brought
+  along from the move's ship picker; two hits assigned to a Blight; a self-hit placed on an
+  Imperial ship in the attacker's force; a resource taken from the Free States in the raid
+  window; an Imperial ship repaired from the map.
+
+**Art.** The Blight is drawn with the real token, both sides, cut from a 300 dpi scan of the
+physical pieces and given the white rim the other pieces have
+(`assets/images/figure/blight*.webp`, 244 px). It replaces the reference site's green
+silhouette.

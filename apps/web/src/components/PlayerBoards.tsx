@@ -28,6 +28,8 @@ import {
 } from '@arcs/engine'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
+import { standing } from '@arcs/campaign'
+import type { Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
@@ -70,6 +72,8 @@ interface FactionBoard {
   captives: number
   /** Court cards this faction has secured and now holds — live abilities, not just score. */
   secured: readonly string[]
+  /** Campaign only: where this player stands with the Empire. Undefined in a base game. */
+  standing: Standing | undefined
   /** Leaders and Lore: the drafted leader and lore, if the variant is on. */
   leader: string | undefined
   lore: readonly string[]
@@ -117,6 +121,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     captives: contentsOf(state.figures, Location.captives(faction)).length,
     secured: securedCards(state, faction),
     handSize: contentsOf(state.cards, CardLocation.hand(faction)).length,
+    standing: standing(state, faction),
     leader: state.leaders[faction],
     lore: state.lores[faction] ?? [],
   }
@@ -153,6 +158,7 @@ function FullBoard({ board }: { board: FactionBoard }): JSX.Element {
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} />
+        <StandingTag standing={board.standing} />
         <Supply board={board} />
         <HandCount board={board} />
         <span className="pb-power">
@@ -224,6 +230,7 @@ function MiniBoard({ board }: { board: FactionBoard }): JSX.Element {
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} mini />
+        <StandingTag standing={board.standing} />
         <Supply board={board} mini />
         <HandCount board={board} mini />
         <span className="pb-power">
@@ -656,6 +663,24 @@ function Supply({ board, mini = false }: { board: FactionBoard; mini?: boolean }
  * same gold hairline as everything else, with the corner radii deliberately uneven so the edge
  * reads as cut by hand rather than by a border-radius.
  */
+/**
+ * Where a player stands with the Empire, in a campaign.
+ *
+ * An ordinary regent gets no tag: it is the default, and a tag on every board says nothing. The
+ * First Regent and an outlaw are the two standings that change what the table may do, so those
+ * are the two that are drawn. It is a mark with the words as its tooltip, not the words: the
+ * header has no width to spare, and spelling it out pushed the boards 100px wider.
+ */
+function StandingTag({ standing }: { standing: Standing | undefined }): JSX.Element | null {
+  if (standing === undefined || standing === 'Regent') return null
+  const first = standing === 'First Regent'
+  return (
+    <span className={`pb-standing${first ? ' first' : ' outlaw'}`} title={standing} aria-label={standing}>
+      {first ? '★' : '✕'}
+    </span>
+  )
+}
+
 function NamePlate({ faction, mini = false }: { faction: FactionId; mini?: boolean }): JSX.Element {
   const ship = figureArt(faction, 'ship')
   return (
