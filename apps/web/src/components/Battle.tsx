@@ -26,7 +26,7 @@ import { useMemo, useState } from 'react'
 import { dieArt } from '../dice-art.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
-import { colorOf, textOn } from '../theme.js'
+import { colorName, colorOf, textOn } from '../theme.js'
 import { owns } from '../surfaces.js'
 import { DamageAssign, Forces } from './DamageAssign.js'
 import { Die3D } from './Dice3D.js'
@@ -188,7 +188,7 @@ function Shell({
 function Swatch({ color }: { color: string }): JSX.Element {
   return (
     <span className="da-swatch" style={{ background: colorOf(color), color: textOn(color) }}>
-      {color}
+      {colorName(color)}
     </span>
   )
 }
@@ -423,7 +423,7 @@ function TargetChooser({ targets, cancel }: { targets: readonly Action[]; cancel
               style={{ background: colorOf(enemy), color: textOn(enemy) }}
               onClick={() => store.apply(a)}
             >
-              {enemy}
+              {colorName(enemy)}
             </button>
           )
         })}

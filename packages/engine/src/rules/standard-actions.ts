@@ -188,7 +188,7 @@ function canCatapult(
   const anyPort = loreActive(state, faction, EMPATHS_BOND)
   const hasStarport = contentsOf(state.figures, Location.system(from)).some((id) => {
     const f = parseFigureId(id)
-    return (anyPort || f.color === faction) && f.piece === 'Starport'
+    return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, from))
   })
   /*
    * Ancient (Shaper, leader14): "You cannot Catapult **move** from starports, but you can
@@ -198,7 +198,29 @@ function canCatapult(
    */
   const launches = hasTrait(state, faction, 'Ancient') ? systemInfo(from).isGate : hasStarport
   if (!launches || !systemInfo(to).isGate) return false
-  return !state.factions.some((e) => e !== faction && rules(state, e, to))
+  return !endsCatapult(state, faction, to)
+}
+
+/**
+ * May this faction build a ship at, and catapult from, this starport? The base rule: its own.
+ * A mode may open others (`RuleHooks.mayUseStarport`).
+ */
+function usesStarport(state: GameState, faction: FactionId, starport: string, s: SystemId): boolean {
+  if (parseFigureId(starport).color === faction) return true
+  return state.hooks.mayUseStarport?.(state, faction, starport, s) === true
+}
+
+/**
+ * Does gate `gate` end this faction's catapult run? The base rule: when a rival controls it.
+ *
+ * One function for the opening leg, each further leg and the "and further" label, so the three
+ * cannot disagree — and one place for a mode to add its own stops (`RuleHooks.endsCatapult`).
+ * Always asked of the board before the fleet moves in; see `performMoveMoreGo`.
+ */
+function endsCatapult(state: GameState, faction: FactionId, gate: SystemId): boolean {
+  const hooked = state.hooks.endsCatapult?.(state, faction, gate)
+  if (hooked !== undefined) return hooked
+  return state.factions.some((e) => e !== faction && rules(state, e, gate))
 }
 
 /** Ships this faction can move out of `system`, fresh ones first. */
@@ -714,9 +736,7 @@ function offerMoveMore(
   for (const dest of connectedSystems(state.board, from)) {
     // The must-Battle rider re-checks every catapult leg from the fleet's current position.
     if (mustFollowBattle(then) && !mustBattleLegOk(state, faction, from, dest)) continue
-    const onward =
-      systemInfo(dest).isGate &&
-      !state.factions.some((e) => e !== faction && rules(state, e, dest))
+    const onward = systemInfo(dest).isGate && !endsCatapult(state, faction, dest)
     options.push({
       ...MoveMore(faction, dest, alive, then),
       faction,
@@ -822,8 +842,7 @@ function performMoveMoreGo(
    * `state` is the pre-move board, which is also what `canCatapult` uses for the opening leg, so
    * both ends of the chain now agree about when control is counted.
    */
-  const onward =
-    systemInfo(to).isGate && !state.factions.some((e) => e !== faction && rules(state, e, to))
+  const onward = systemInfo(to).isGate && !endsCatapult(state, faction, to)
   if (onward) return { state: next, continue: offerMoveMore(next, faction, to, going, then) }
   return { state: next, continue: C.then(then as Action) }
 }
@@ -888,6 +907,9 @@ function taxableAt(state: GameState, faction: FactionId, s: SystemId): string[] 
       if (hasTrait(state, faction, 'Principled')) return false
       return !hasTrait(state, faction, 'Callow') || ruled
     }
+    // A mode may rule on a city that is not this faction's own (docs/23); the base rule is below.
+    const hooked = state.hooks.mayTax?.(state, faction, id, s)
+    if (hooked !== undefined) return hooked
     // Only a rival's — an unowned or Empire city is not a faction and cannot be taxed for a captive.
     return (ruled || inspired || bonded) && state.factions.includes(f.color as FactionId)
   })
@@ -1317,7 +1339,7 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
       const anyPort = loreActive(state, faction, EMPATHS_BOND)
       const starports = contentsOf(state.figures, Location.system(s)).filter((id) => {
         const f = parseFigureId(id)
-        return (anyPort || f.color === faction) && f.piece === 'Starport'
+        return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, s))
       })
       const available = starports.filter((id) => !state.workedThisTurn.includes(id))
       if (available.length > 0) {
@@ -1545,8 +1567,9 @@ function performBuild(
    * exemption from 7.2.2 — the holder's buildings still arrive damaged. docs/14 once recorded
    * this clause as a no-op; it was only ever a no-op because 7.2.2 was missing.
    */
+  // "Anyone other than you" is every color, not only the players; in a base game they are the same.
   const contested =
-    state.factions.some((f) => f !== faction && rules(state, f, system)) &&
+    state.colors.some((c) => c !== faction && rules(state, c, system)) &&
     !(piece === 'Ship' && hasLore(state, faction, HIDDEN_HARBORS))
   // The Starport that produced this Ship is spent for the rest of the turn.
   const workedThisTurn =
@@ -1794,7 +1817,11 @@ const RepairPiece = (faction: FactionId, figure: string, then: PipReturn): Actio
 
 /** Repair un-damages one of the faction's damaged pieces. Unblocked by the battle damage state. */
 function offerRepair(state: GameState, faction: FactionId, then: PipReturn): Continue {
-  const mine = state.damaged.filter((id) => parseFigureId(id).color === faction)
+  // Its own damaged pieces, and any other a mode lets it repair (`RuleHooks.mayRepair`).
+  const mine = state.damaged.filter(
+    (id) =>
+      parseFigureId(id).color === faction || state.hooks.mayRepair?.(state, faction, id) === true,
+  )
   const options: Action[] = mine.map((id) => {
     /*
      * The label names the piece and where it stands — `Repair red/Ship/3` told the player which

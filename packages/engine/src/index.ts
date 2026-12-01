@@ -58,10 +58,16 @@ export {
   StartSetup,
 } from './rules/setup.js'
 export { TurnModule, StartChapter } from './rules/turn.js'
-export { ARRANGE_MOVE_CAP, StandardActionsModule, canTake } from './rules/standard-actions.js'
+export {
+  ARRANGE_MOVE_CAP,
+  StandardActionsModule,
+  canTake,
+  overflowThen,
+} from './rules/standard-actions.js'
 export {
   AmbitionsModule,
   MARKERS,
+  PHANTOM_AMBITION,
   ScoreAmbitions,
   chapterAmbitionable,
   ambitionsForStrength,
@@ -69,7 +75,7 @@ export {
   phantomHolding,
   rivalHoldings,
 } from './rules/ambitions.js'
-export { BattleModule, canBattle, interceptionRisk } from './rules/battle.js'
+export { BattleModule, battleFleet, canBattle, interceptionRisk, targetsAt } from './rules/battle.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule } from './rules/vox.js'
 
@@ -164,6 +170,8 @@ export function createGame(options: NewGameOptions): GameState {
       'battle',
       'vox',
     ],
+    hooks: {},
+    ext: {},
     act: 0,
     chapter: 0,
     round: 0,

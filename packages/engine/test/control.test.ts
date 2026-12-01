@@ -261,4 +261,60 @@ describe('the catapult stops where the rules say it must', () => {
   it('carries on through an empty gate', () => {
     expect(stillCatapulting(continueInto(gateWith(0)).continue)).toBe(true)
   })
+
+  it('a mode may end the run at a gate the base rule leaves open, or open one it closes', () => {
+    const withHook = (
+      setup: ReturnType<typeof gateWith>,
+      endsCatapult: NonNullable<GameState['hooks']['endsCatapult']>,
+    ) => ({ ...setup, state: { ...setup.state, hooks: { endsCatapult } } })
+
+    const open = gateWith(0)
+    const asked: string[] = []
+    const closed = withHook(open, (_state, faction, gate) => {
+      asked.push(`${faction} at ${gate}`)
+      return true
+    })
+    expect(stillCatapulting(continueInto(closed).continue)).toBe(false)
+    expect(asked).toContain(`red at ${open.gate}`)
+
+    const held = gateWith(2)
+    expect(stillCatapulting(continueInto(withHook(held, () => false)).continue)).toBe(true)
+    // `undefined` is "the base rule applies": the rival's two ships still end the run.
+    expect(stillCatapulting(continueInto(withHook(held, () => undefined)).continue)).toBe(false)
+  })
+})
+
+describe('building where anyone other than you controls', () => {
+  /*
+   * Rulebook 7.2.2 says "controlled by anyone other than you", and anyone is every color on the
+   * board. In a base game the colors are the players, so this could not be told from "a rival";
+   * with a color that is not a player it can.
+   */
+  it('a piece built under a non-player color arrives damaged', () => {
+    const base = startGame(
+      { board: 'Board3MixUp', factions: [...THREE], seed: 1, npcColors: ['empire'] },
+      registry,
+    ).state
+    const system = base.board.systems[0]!
+    let s = clearSystem(base, system)
+    s = place(s, 'red', system, 'Ship', 1)
+    s = place(s, 'empire', system, 'Ship', 2)
+    expect(rules(s, 'empire', system)).toBe(true)
+
+    const then = { type: 'turn/lead-main', faction: 'red' } as const
+    const c = advance(s, { type: 'action/take', faction: 'red', action: 'Build', then }, registry)
+      .continue
+    const offer =
+      c.kind === 'ask'
+        ? c.actions.find(
+            (a) => a['system'] === system && a.type === 'action/build' && a['piece'] === 'City',
+          )
+        : undefined
+    expect(offer).toBeDefined()
+    const built = advance(s, offer!, registry).state
+    const city = contentsOf(built.figures, Location.system(system)).find((id) =>
+      id.startsWith('red/City/'),
+    )!
+    expect(built.damaged).toContain(city)
+  })
 })

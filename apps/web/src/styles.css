@@ -1725,6 +1725,20 @@ button {
   justify-content: space-between;
   gap: 10px;
 }
+/* Campaign: the First Regent, or an outlaw. Imperial purple for the one, plain for the other. */
+.pb-standing {
+  font-size: 11px;
+  line-height: 1.3;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid #8a6bd6;
+  color: #c9b8f5;
+  cursor: help;
+}
+.pb-standing.outlaw {
+  border-color: var(--line);
+  color: var(--muted);
+}
 /* --- initiative marker ---
    The real piece standing at the left edge — no plate, no divider, so it reads as a token
    resting against the board rather than as another panel. Held is the plain token; a seize

@@ -45,6 +45,8 @@ export function present(state: GameState, color: ColorId, s: SystemId): boolean 
  * `l.diff(damaged).count(Ship)` (game.scala:943), minus the campaign flagship bonus.
  */
 export function ruleValue(state: GameState, color: ColorId, s: SystemId): number {
+  const hooked = state.hooks.ruleValue?.(state, color, s)
+  if (hooked !== undefined) return hooked
   return contentsOf(state.figures, Location.system(s)).filter((id) => {
     const f = parseFigureId(id)
     return f.color === color && f.piece === 'Ship' && !state.damaged.includes(id)

@@ -22,12 +22,12 @@
  * buildings) and the Cities-only-when-buildings-are-hit rule honest.
  */
 
-import { Location, RAILGUN_ARRAYS, contentsOf, parseFigureId } from '@arcs/engine'
-import type { Action, FactionId, GameState } from '@arcs/engine'
+import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, parseFigureId } from '@arcs/engine'
+import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
 
 import { store } from '../store.js'
-import { colorOf, figureArt } from '../theme.js'
+import { colorOf, figureArt, piecesName } from '../theme.js'
 import { useRoll } from './Dice3D.js'
 import { CardPill } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
@@ -58,6 +58,7 @@ const PIECE_ART: Record<string, string> = {
   City: 'city',
   Starport: 'starport',
   Agent: 'agent',
+  Blight: 'blight',
 }
 
 /**
@@ -69,6 +70,7 @@ const EMPTY_ART: Record<string, string> = {
   City: 'building-empty',
   Starport: 'building-empty',
   Agent: 'agent-empty',
+  Blight: 'blight-empty',
 }
 
 /** Ships first, then the buildings behind them, then anything else. */
@@ -79,28 +81,47 @@ const ORDER: Record<string, number> = { Ship: 0, Starport: 1, City: 2, Agent: 3 
  * newest last. Their targets are how destroyed pieces are recovered for the roster: the figure
  * has left the system by then, but the action that killed it names it.
  */
-function hitsThisBattle(journal: readonly string[]): string[] {
-  const targets: string[] = []
+function hitsThisBattle(journal: readonly string[]): PlacedHit[] {
+  const placed: PlacedHit[] = []
   for (let i = journal.length - 1; i >= 0; i--) {
     const entry = journal[i]!
     if (!entry.startsWith('battle/hit(')) break
-    const m = /target="([^"]+)"/.exec(entry)
-    if (m !== null) targets.unshift(m[1]!)
+    const target = /target="([^"]+)"/.exec(entry)
+    // The hit's own phase, not the context's fields: it is the last `phase=` in the entry.
+    const phase = /,phase="([^"]+)"/.exec(entry)
+    if (target !== null) placed.unshift({ target: target[1]!, self: phase?.[1] === 'self' })
   }
-  return targets
+  return placed
 }
 
-/** Everything of `color` involved in this battle: still in the system, or already hit in it. */
+/** A hit already placed this battle: what it landed on, and whether it was the attacker's own. */
+interface PlacedHit {
+  target: string
+  self: boolean
+}
+
+/**
+ * Everything fighting on one side of this battle: still in the system, or already hit in it.
+ *
+ * A side is its color's pieces and whatever else fights in its fleet — in the campaign, the
+ * Imperial ships beside a regent — so the roster asks the engine for the fleet instead of
+ * filtering by color. A piece already destroyed has left the system and the fleet with it; the
+ * hit that killed it says which side it stood on, the attacker's own for a self-hit.
+ */
 function rosterFor(
   state: GameState,
   system: string,
   color: string,
-  touched: readonly string[],
+  attacking: boolean,
+  placed: readonly PlacedHit[],
 ): RosterPiece[] {
-  const ids = new Set([...contentsOf(state.figures, Location.system(system)), ...touched])
-  return [...ids]
+  const fleet = new Set(battleFleet(state, system, color as ColorId))
+  const here = contentsOf(state.figures, Location.system(system)).filter(
+    (id) => parseFigureId(id).color === color || fleet.has(id),
+  )
+  const hit = placed.filter((p) => p.self === attacking).map((p) => p.target)
+  return [...new Set([...here, ...hit])]
     .map((id) => ({ id, ...parseFigureId(id) }))
-    .filter((f) => f.color === color)
     .map((f) => ({ id: f.id, color: f.color, piece: f.piece }))
     .sort((a, b) => (ORDER[a.piece] ?? 9) - (ORDER[b.piece] ?? 9) || a.id.localeCompare(b.id))
 }
@@ -133,8 +154,8 @@ export function DamageAssign({
    * usable rather than waiting on a tumble that will never come.
    */
   const { rolling, row } = useRoll(lastRoll, String(rollAt))
-  const mine = rosterFor(state, ctx.system, ctx.faction, placed)
-  const theirs = rosterFor(state, ctx.system, ctx.enemy, placed)
+  const mine = rosterFor(state, ctx.system, ctx.faction, true, placed)
+  const theirs = rosterFor(state, ctx.system, ctx.enemy, false, placed)
 
   const onBoard = new Set(contentsOf(state.figures, Location.system(ctx.system)))
   const byTarget = new Map(hits.map((a) => [a['target'] as string, a]))
@@ -156,11 +177,11 @@ export function DamageAssign({
 
   const prompt =
     phase === 'self'
-      ? `Assign ${ctx.self} self-hit${ctx.self === 1 ? '' : 's'} — pick your own ships`
+      ? `Assign ${ctx.self} self-hit${ctx.self === 1 ? '' : 's'} — pick ships from your force`
       : phase === 'ships'
-        ? `Assign ${ctx.ships} hit${ctx.ships === 1 ? '' : 's'} to ${ctx.enemy} ships`
+        ? `Assign ${ctx.ships} hit${ctx.ships === 1 ? '' : 's'} to ${piecesName(ctx.enemy, 'ships')}`
         : phase === 'buildings'
-          ? `Assign ${ctx.buildings} hit${ctx.buildings === 1 ? '' : 's'} to ${ctx.enemy} buildings`
+          ? `Assign ${ctx.buildings} hit${ctx.buildings === 1 ? '' : 's'} to ${piecesName(ctx.enemy, 'buildings')}`
           : assigned > 0
             ? 'Damage assigned — confirm, or start over'
             : 'No effect — the dice came up empty'
@@ -206,7 +227,7 @@ export function DamageAssign({
             active={phase === 'self'}
           />
           <Force
-            label={`${ctx.enemy} force`}
+            label={piecesName(ctx.enemy, 'force')}
             color={ctx.enemy}
             pieces={theirs}
             onBoard={onBoard}
@@ -261,16 +282,16 @@ export function Forces({
       <Force
         label="Your force"
         color={faction}
-        pieces={rosterFor(state, system, faction, [])}
+        pieces={rosterFor(state, system, faction, true, [])}
         onBoard={onBoard}
         damaged={state.damaged}
         byTarget={none}
         active
       />
       <Force
-        label={`${enemy} force`}
+        label={piecesName(enemy, 'force')}
         color={enemy}
-        pieces={rosterFor(state, system, enemy, [])}
+        pieces={rosterFor(state, system, enemy, false, [])}
         onBoard={onBoard}
         damaged={state.damaged}
         byTarget={none}

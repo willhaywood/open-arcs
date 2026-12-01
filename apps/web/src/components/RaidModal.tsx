@@ -19,7 +19,7 @@ import { createPortal } from 'react-dom'
 import { dieArt } from '../dice-art.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
-import { colorOf } from '../theme.js'
+import { colorName, colorOf } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
 
@@ -111,7 +111,7 @@ export function RaidModal({ cont }: { cont: Continue }): JSX.Element | null {
           <span className="da-title">Raid</span>
           <span className="da-prompt">
             <span style={{ color: colorOf(ctx.faction as never) }}>{ctx.faction}</span> is raiding{' '}
-            <span style={{ color: colorOf(ctx.enemy as never) }}>{ctx.enemy}</span>
+            <span style={{ color: colorOf(ctx.enemy as never) }}>{colorName(ctx.enemy)}</span>
           </span>
           <span className="raid-purse">
             <Purse dice={ctx.dice ?? []} keys={ctx.keys} />

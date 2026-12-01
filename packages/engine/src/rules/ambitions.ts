@@ -150,7 +150,7 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
  * Psionics go on Empath.* Tyrant is absent from that list and so from this table — captives come
  * from taxing and securing, and no resource stands in for them.
  */
-const PHANTOM_AMBITION: Readonly<Partial<Record<Resource, Ambition>>> = {
+export const PHANTOM_AMBITION: Readonly<Partial<Record<Resource, Ambition>>> = {
   Material: 'Tycoon',
   Fuel: 'Tycoon',
   Weapon: 'Warlord',
@@ -182,6 +182,10 @@ export interface PhantomView {
  * and quietly change every ambition in the game.
  */
 export function phantomHolding(state: PhantomView, ambition: Ambition): number {
+  // A mode may lay the tokens out by its own setup (`RuleHooks.phantomHolding`). Only a full game
+  // state carries hooks; an observed one has none and takes the base rule.
+  const hooked = (state as Partial<GameState>).hooks?.phantomHolding?.(state as GameState, ambition)
+  if (hooked !== undefined) return hooked
   if (state.factions.length !== 2) return 0
   const inPlay = new Set(state.board.clusters)
   return allSystems().filter(

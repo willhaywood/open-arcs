@@ -200,6 +200,8 @@ const MAP = [
    * Build — the systems ring, and the popover offers City or Starport.
    */
   'campaign/place',
+  // Campaign: how many Imperial ships a regent's fleet brings along. The move's own ship picker.
+  'campaign/escort',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

@@ -15,6 +15,28 @@ export function colorOf(color: ColorId | string): string {
   return FACTION_COLOR[color] ?? '#8a8f98'
 }
 
+/*
+ * What to call a color on screen. A player goes by their color; the campaign's other three are
+ * not colors to anyone at the table, and "blights ships" is not a thing.
+ */
+const COLOR_NAME: Record<string, string> = {
+  empire: 'the Empire',
+  blights: 'the Blight',
+  free: 'the Free States',
+}
+
+export function colorName(color: ColorId | string): string {
+  return COLOR_NAME[color] ?? color
+}
+
+/** A color's pieces of a kind, for a sentence: "red ships", "Imperial ships", "the Blight". */
+export function piecesName(color: ColorId | string, kind: 'ships' | 'buildings' | 'force'): string {
+  if (color === 'blights') return 'the Blight'
+  if (color === 'empire') return `Imperial ${kind}`
+  if (color === 'free') return `Free ${kind}`
+  return `${color} ${kind}`
+}
+
 /** Readable text color against a faction swatch. */
 export function textOn(color: ColorId | string): string {
   return color === 'white' ? '#111' : '#fff'

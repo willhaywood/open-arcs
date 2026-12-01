@@ -159,10 +159,21 @@ export function interceptionRisk(
   raid: number,
 ): { readonly chance: number; readonly hits: number } {
   const chance = 1 - (5 / 6) ** assault * (4 / 6) ** raid
-  const hits = piecesAt(state, system, enemy, isShip).filter(
-    (id) => !state.damaged.includes(id),
-  ).length
+  const hits = battleFleet(state, system, enemy).filter((id) => !state.damaged.includes(id)).length
   return { chance, hits }
+}
+
+/**
+ * The ships that fight as `color`'s in `system`: its dice, its interception, and what takes the
+ * hits meant for its ships. In the base game, its own ships there; a mode may add to them
+ * (`RuleHooks.battleFleet`).
+ *
+ * Not every count of ships in this file goes through here. The lore cards that say **Loyal**
+ * ships mean the holder's own color and read the board directly.
+ */
+export function battleFleet(state: Battlefield, system: SystemId, color: ColorId): readonly string[] {
+  const hooked = (state as Partial<GameState>).hooks?.battleFleet?.(state as GameState, color, system)
+  return hooked ?? piecesAt(state, system, color, isShip)
 }
 
 export function enemiesAt(state: Battlefield, s: SystemId, self: FactionId): ColorId[] {
@@ -174,6 +185,20 @@ export function enemiesAt(state: Battlefield, s: SystemId, self: FactionId): Col
   return [...colors]
 }
 
+/**
+ * The colors `self` may battle in `s`: every other color with pieces there, less any a mode
+ * protects (`RuleHooks.mayHarm`).
+ *
+ * Takes the narrow `Battlefield` because the bot asks `canBattle` of an observed state. A hook is
+ * only ever present on a full game state — an observed one carries none — so the cast is sound.
+ */
+export function targetsAt(state: Battlefield, s: SystemId, self: FactionId): ColorId[] {
+  const enemies = enemiesAt(state, s, self)
+  const mayHarm = (state as Partial<GameState>).hooks?.mayHarm
+  if (mayHarm === undefined) return enemies
+  return enemies.filter((e) => mayHarm(state as GameState, self, e, s) ?? true)
+}
+
 // --- declare / target / gather ---------------------------------------------
 
 /**
@@ -183,15 +208,15 @@ export function enemiesAt(state: Battlefield, s: SystemId, self: FactionId): Col
 export function canBattle(state: Battlefield, faction: FactionId): boolean {
   return state.board.systems.some(
     (s) =>
-      piecesAt(state, s, faction, isShip).length > 0 && enemiesAt(state, s, faction).length > 0,
+      battleFleet(state, s, faction).length > 0 && targetsAt(state, s, faction).length > 0,
   )
 }
 
 function offerDeclare(state: GameState, faction: FactionId, then: PipReturn): Continue {
   const options: Action[] = []
   for (const s of state.board.systems) {
-    if (piecesAt(state, s, faction, isShip).length === 0) continue
-    if (enemiesAt(state, s, faction).length === 0) continue
+    if (battleFleet(state, s, faction).length === 0) continue
+    if (targetsAt(state, s, faction).length === 0) continue
     options.push({ type: 'battle/system', faction, system: s, then, label: `Battle in ${s}` })
   }
   if (options.length === 0) return C.then(then as Action)
@@ -199,7 +224,7 @@ function offerDeclare(state: GameState, faction: FactionId, then: PipReturn): Co
 }
 
 function offerTarget(state: GameState, faction: FactionId, system: SystemId, then: PipReturn): Continue {
-  const enemies = enemiesAt(state, system, faction)
+  const enemies = targetsAt(state, system, faction)
   if (enemies.length === 1) {
     return openBattle(state, faction, system, enemies[0]!, then)
   }
@@ -382,7 +407,7 @@ function openBattleArmed(
   if (!armed) return offerGather(state, faction, system, enemy, then)
 
   // Nothing of the attacker's to hit: the volley simply has no target.
-  if (standing(state, system, faction, isShip).length === 0) {
+  if (battleFleet(state, system, faction).length === 0) {
     return offerGather(state, faction, system, enemy, then)
   }
 
@@ -417,7 +442,7 @@ function offerGather(
   enemy: ColorId,
   then: PipReturn,
 ): Continue {
-  const ships = piecesAt(state, system, faction, isShip).length
+  const ships = battleFleet(state, system, faction).length
   /*
    * Committed (Rebel) raises the *limit*, not the fleet: HRF adds it to the same total the
    * ships feed (game-battle.scala:148), so you may roll two dice more than you have ships.
@@ -847,7 +872,7 @@ function resolveRoll(
    * is the price, paid once per intercepted battle rather than once per hit.
    */
   const irregular = defender !== undefined && hasTrait(state, defender, 'Irregular')
-  const defenderFresh = piecesAt(state, system, enemy, isShip).filter(
+  const defenderFresh = battleFleet(state, system, enemy).filter(
     (id) => !state.damaged.includes(id),
   ).length
   const strike = irregular && defender !== undefined ? weaponReach(state, defender) : defenderFresh
@@ -900,6 +925,15 @@ function discardOneWeapon(state: GameState, faction: FactionId): GameState {
   }
 }
 
+/** A color's battle fleet still standing in the system, damaged ships first, like `standing`. */
+function standingFleet(state: GameState, system: SystemId, color: ColorId): string[] {
+  const all = battleFleet(state, system, color)
+  return [
+    ...all.filter((id) => state.damaged.includes(id)),
+    ...all.filter((id) => !state.damaged.includes(id)),
+  ]
+}
+
 /** Pieces of a colour still standing in the system, damaged ones first (finishing is cheaper). */
 function standing(state: GameState, system: SystemId, color: ColorId, kind: (p: string) => boolean) {
   const all = piecesAt(state, system, color, kind)
@@ -907,6 +941,25 @@ function standing(state: GameState, system: SystemId, color: ColorId, kind: (p: 
     ...all.filter((id) => state.damaged.includes(id)),
     ...all.filter((id) => !state.damaged.includes(id)),
   ]
+}
+
+/**
+ * The enemy pieces a ship-hit can land on, and how many hits each takes.
+ *
+ * In the base game that is the enemy's ships, one hit each. A mode may name other pieces that
+ * take ship-hits and what they cost (`RuleHooks.hitsToHarm`); the base rule for a ship is not
+ * the hook's to change.
+ */
+function shipHitTargets(state: GameState, ctx: Resolve): { id: string; hits: number }[] {
+  const targets = standingFleet(state, ctx.system, ctx.enemy).map((id) => ({ id, hits: 1 }))
+  const hitsToHarm = state.hooks.hitsToHarm
+  if (hitsToHarm === undefined) return targets
+  const others = standing(state, ctx.system, ctx.enemy, (p) => !isShip(p) && !isBuilding(p))
+  for (const id of others) {
+    const hits = hitsToHarm(state, id)
+    if (hits !== undefined) targets.push({ id, hits })
+  }
+  return targets
 }
 
 /**
@@ -918,18 +971,21 @@ function standing(state: GameState, system: SystemId, color: ColorId, kind: (p: 
 function offerAssign(state: GameState, ctx: Resolve): Continue {
   // Self-damage: the attacker sacrifices their own ships.
   if (ctx.self > 0) {
-    const targets = standing(state, ctx.system, ctx.faction, isShip)
+    const targets = standingFleet(state, ctx.system, ctx.faction)
     if (targets.length === 0) return offerAssign(state, { ...ctx, self: 0 })
     return hitAsk(state, ctx, 'self', targets, `${ctx.faction} — assign ${ctx.self} self-hit(s)`)
   }
 
   // Enemy ships; overflow to buildings once none remain.
   if (ctx.ships > 0) {
-    const targets = standing(state, ctx.system, ctx.enemy, isShip)
+    const targets = shipHitTargets(state, ctx)
     if (targets.length === 0) {
       return offerAssign(state, { ...ctx, ships: 0, buildings: ctx.buildings + ctx.ships })
     }
-    return hitAsk(state, ctx, 'ships', targets, `${ctx.faction} — assign ${ctx.ships} hit(s) to ${ctx.enemy}`)
+    // A piece that takes more hits than are left cannot be harmed by them, and they are spent.
+    const within = targets.filter((t) => t.hits <= ctx.ships).map((t) => t.id)
+    if (within.length === 0) return offerAssign(state, { ...ctx, ships: 0 })
+    return hitAsk(state, ctx, 'ships', within, `${ctx.faction} — assign ${ctx.ships} hit(s) to ${ctx.enemy}`)
   }
 
   // Enemy buildings.
@@ -1008,8 +1064,13 @@ function performHit(
      * reserve — the only case where the old routing was right.
      */
     damaged = damaged.filter((id) => id !== target)
-    const taker = phase === 'self' ? defendingFaction(state, ctx.enemy) : ctx.faction
-    const home = taker === undefined ? Location.reserve(ctx.faction) : Location.trophies(taker)
+    const taker =
+      phase === 'self'
+        ? (defendingFaction(state, ctx.enemy) ?? state.hooks.takesLosses?.(state, ctx.enemy))
+        : ctx.faction
+    // Home is the piece's own reserve: in a base game the attacker's, since only its own ships
+    // take self-hits there.
+    const home = taker === undefined ? Location.reserve(p.color) : Location.trophies(taker)
     figures = move(figures, target, home)
     log.push(
       phase === 'self'
@@ -1030,7 +1091,10 @@ function performHit(
    * off. Losing your own ships is not that.
    */
   const tookTrophies = ctx.tookTrophies === true || (wasDamaged && phase !== 'self')
-  const next = { ...ctx, razed, tookTrophies, [phase]: ctx[phase] - 1 }
+  // One hit, unless a mode says this piece takes more (see `shipHitTargets`).
+  const cost =
+    phase === 'ships' && !isShip(p.piece) ? (state.hooks.hitsToHarm?.(state, target) ?? 1) : 1
+  const next = { ...ctx, razed, tookTrophies, [phase]: ctx[phase] - cost }
   // A destroyed piece leaves the board, so it must stop counting as a Cloud City — otherwise the
   // stale id would make the *next* city built from that same piece unslotted by accident.
   const state2: GameState = {
@@ -1407,7 +1471,7 @@ export function riflesSources(state: GameState, faction: FactionId): SystemId[] 
   return state.board.systems.filter((s) => {
     const fresh = piecesAt(state, s, faction, isShip).filter((id) => !state.damaged.includes(id))
     if (fresh.length === 0) return false
-    return connectedSystems(state.board, s).some((t) => enemiesAt(state, t, faction).length > 0)
+    return connectedSystems(state.board, s).some((t) => targetsAt(state, t, faction).length > 0)
   })
 }
 
@@ -1431,7 +1495,7 @@ function offerRiflesTarget(
 ): Continue {
   const options: Action[] = []
   for (const t of connectedSystems(state.board, from)) {
-    for (const e of enemiesAt(state, t, faction)) {
+    for (const e of targetsAt(state, t, faction)) {
       options.push({
         type: 'rifles/roll',
         faction,

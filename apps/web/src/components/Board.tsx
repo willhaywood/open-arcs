@@ -293,9 +293,26 @@ function moveGraph(cont: Continue): {
 function fleetChoice(cont: Continue): {
   to: string
   faction: string
+  /** The campaign's "how many Imperial ships come too", rather than a count of your own. */
+  escort: boolean
   options: { count: number; action: Action }[]
 } | null {
   if (cont.kind !== 'ask') return null
+  /*
+   * The campaign's escort question is the same picture — rows of ships at the destination, pick a
+   * row — so it rides the same picker, drawn with the Empire's ships and with a row for none.
+   */
+  const escorts = cont.actions.filter((a) => a.type === 'campaign/escort')
+  if (escorts.length > 0) {
+    return {
+      to: escorts[0]!['to'] as string,
+      faction: 'empire',
+      escort: true,
+      options: escorts
+        .map((a) => ({ count: a['imperial'] as number, action: a }))
+        .sort((a, b) => b.count - a.count),
+    }
+  }
   const opts = cont.actions.filter(
     (a) => a.type === 'action/move-ships' || a.type === 'action/move-more-go',
   )
@@ -303,6 +320,7 @@ function fleetChoice(cont: Continue): {
   return {
     to: opts[0]!['to'] as string,
     faction: opts[0]!['faction'] as string,
+    escort: false,
     options: opts
       .map((a) => ({ count: a['count'] as number, action: a }))
       .sort((a, b) => b.count - a.count),
@@ -876,7 +894,9 @@ export function Board({ state, cont }: Props): JSX.Element {
       </svg>
       {fleet !== null ? (
         <div className="board-hint">
-          Click the ships that carry on to {fleet.to} — the rest stay behind
+          {fleet.escort
+            ? `Imperial ships to bring along to ${fleet.to} — one for each of your own`
+            : `Click the ships that carry on to ${fleet.to} — the rest stay behind`}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}
@@ -1108,7 +1128,12 @@ function FleetPicker({
   scale,
 }: {
   state: GameState
-  choice: { to: string; faction: string; options: { count: number; action: Action }[] }
+  choice: {
+    to: string
+    faction: string
+    escort: boolean
+    options: { count: number; action: Action }[]
+  }
   /** Map units per CSS pixel, so this chrome keeps a fixed on-screen size. */
   scale: number
 }): JSX.Element {
@@ -1160,7 +1185,11 @@ function FleetPicker({
             className="fp-row"
             onClick={() => store.apply(o.action)}
           >
-            <title>{`Continue with ${o.count} ship${o.count === 1 ? '' : 's'}`}</title>
+            <title>
+              {choice.escort
+                ? String(o.action['label'] ?? '')
+                : `Continue with ${o.count} ship${o.count === 1 ? '' : 's'}`}
+            </title>
             {/* Full-width hit area, so the gap beside a short row is still clickable. */}
             <rect
               className="fp-hit"
@@ -1353,7 +1382,8 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   City: { w: 122, h: 122 },
   Starport: { w: 122, h: 122 },
   Agent: { w: 42, h: 68 },
-  Blight: { w: 71, h: 90 },
+  // The Blight is a round token, about the size of a city on the table.
+  Blight: { w: 116, h: 116 },
 }
 
 const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing

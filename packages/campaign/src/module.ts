@@ -9,6 +9,9 @@
 import { Continue as C, StartChapter, unhandled } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
+import { escortAsk, performEscort } from './movement.js'
+import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
+import { CAMPAIGN_MODULE } from './state.js'
 import {
   performEmpire,
   performFillFreeCities,
@@ -18,7 +21,7 @@ import {
   performStart,
 } from './setup.js'
 
-export const CAMPAIGN_MODULE = 'campaign'
+export { CAMPAIGN_MODULE } from './state.js'
 
 /** Act I is three chapters. Acts II and III are not built (docs/23 decision 3). */
 export const ACT_ONE_CHAPTERS = 3
@@ -72,6 +75,21 @@ export const CampaignModule: RuleModule = {
         return performFillFreeCities(state)
       case 'ambition/check-win':
         return performCheckAct(state)
+      case 'action/move-ships':
+      case 'action/move-more-go': {
+        // A regent leaving Imperial ships behind is asked whether they come; else the base moves.
+        const ask = escortAsk(state, action)
+        return ask === undefined ? unhandled(state) : { state, continue: ask }
+      }
+      case 'campaign/escort':
+        return performEscort(state, action)
+      case 'battle/settle': {
+        // Before a battle against the Free States settles, the raider may spend a key.
+        const ask = freeRaidAsk(state, action)
+        return ask === undefined ? unhandled(state) : { state, continue: ask }
+      }
+      case 'battle/raid-take':
+        return isFreeRaid(action) ? performFreeRaid(state, action) : unhandled(state)
       default:
         return unhandled(state)
     }

@@ -10,9 +10,10 @@
  *   - The base rules gain no campaign branch. This module intercepts the actions it changes and
  *     hands everything else on down the chain.
  *
- * Slice 0 is the shell: campaign setup on the full board with the Empire's, the Blight's and the
- * Free pieces, the base turn loop, and a stop after Act I's three chapters. The non-player pieces
- * have no rules of their own yet; docs/23 section 7 says what the base rules do with them.
+ * What is built so far, by slice (docs/23 sections 7 and 8): campaign setup on the full board, the
+ * base turn loop and a stop after Act I's three chapters; then regents and the three Imperial
+ * laws, the Free States, and battles against the Blight. Each of those sections also lists what
+ * is not built.
  */
 
 import { NPC_COLOR_IDS, defaultRegistry } from '@arcs/engine'
@@ -22,6 +23,10 @@ import { CAMPAIGN_MODULE, CampaignModule } from './module.js'
 import { CAMPAIGN_BOARD } from './setup.js'
 
 export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
+export { CAMPAIGN_HOOKS } from './laws.js'
+export { Escort } from './movement.js'
+export { campaignState, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
+export type { CampaignState, Standing } from './state.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,

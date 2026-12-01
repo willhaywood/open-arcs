@@ -1,0 +1,72 @@
+/**
+ * What the campaign keeps in the game state, under its own module id.
+ *
+ * The engine carries `ext` for exactly this and never reads it, so nothing here is visible to a
+ * base rule except through a hook (`laws.ts`).
+ */
+
+import type { FactionId, GameState } from '@arcs/engine'
+
+export const CAMPAIGN_MODULE = 'campaign'
+
+export interface CampaignState {
+  /**
+   * The players inside the Empire. Everyone else at the table is an outlaw.
+   *
+   * Every player starts as a regent. A regent leaves by a summit, by an edict's expulsion or by
+   * the choice between acts — none of which exists yet, so until those slices land this list is
+   * the whole table for the whole game.
+   */
+  readonly regents: readonly FactionId[]
+  /** The regent who speaks for the Empire. Set when setup ends. */
+  readonly firstRegent: FactionId | undefined
+  /**
+   * The two clusters the Empire was set up in. The ships move on; the clusters are remembered,
+   * because the two-player setup lays its ambition tokens out by them.
+   */
+  readonly imperialClusters: readonly number[]
+  /**
+   * True only while the base rules are moving a fleet that Imperial ships are going with
+   * (`movement.ts`). Never true in a state a player is asked about.
+   */
+  readonly escorting: boolean
+}
+
+const NOT_STARTED: CampaignState = {
+  regents: [],
+  firstRegent: undefined,
+  imperialClusters: [],
+  escorting: false,
+}
+
+/** The campaign's state, or an empty one for a game that is not (yet) a campaign. */
+export function campaignState(state: Pick<GameState, 'ext'>): CampaignState {
+  return (state.ext[CAMPAIGN_MODULE] as CampaignState | undefined) ?? NOT_STARTED
+}
+
+export function withCampaignState(state: GameState, patch: Partial<CampaignState>): GameState {
+  return {
+    ...state,
+    ext: { ...state.ext, [CAMPAIGN_MODULE]: { ...campaignState(state), ...patch } },
+  }
+}
+
+export function isRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boolean {
+  return campaignState(state).regents.includes(faction)
+}
+
+export function isFirstRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boolean {
+  return campaignState(state).firstRegent === faction
+}
+
+/** Where a player stands with the Empire, or undefined in a game that is not a campaign. */
+export type Standing = 'First Regent' | 'Regent' | 'Outlaw'
+
+export function standing(
+  state: Pick<GameState, 'ext' | 'ruleChain'>,
+  faction: FactionId,
+): Standing | undefined {
+  if (!state.ruleChain.includes(CAMPAIGN_MODULE)) return undefined
+  if (isFirstRegent(state, faction)) return 'First Regent'
+  return isRegent(state, faction) ? 'Regent' : 'Outlaw'
+}

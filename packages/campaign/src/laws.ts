@@ -1,0 +1,193 @@
+/**
+ * The laws in force from the start of Act I, as the hooks the base rules consult.
+ *
+ * The text is the game's own law cards (`assets/images/empire/aid14`-`aid16`), quoted at each
+ * rule, and the campaign rulebook where a rule is not on a card. What is here is everything the
+ * base rules have to be told: who controls, who may be harmed or taxed, where a catapult run
+ * ends, who fights in whose fleet, what may be repaired or built at, and what it takes to hit a
+ * Blight. Two rules are not hooks, because they are questions asked ahead of a base step:
+ * Imperial ships travelling with a fleet (`movement.ts`) and the raid on the Free States
+ * (`raid.ts`). docs/23 section 8 lists what is still missing.
+ */
+
+import {
+  Location,
+  PHANTOM_AMBITION,
+  allSystems,
+  contentsOf,
+  isFaction,
+  parseFigureId,
+  present,
+  rules,
+} from '@arcs/engine'
+import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
+
+import { campaignState, isRegent } from './state.js'
+
+/*
+ * How much the Empire and a commanding regent are worth toward control. Only their order
+ * matters: a regent in command outranks the Empire it commands, and the Empire outranks any
+ * fleet a player could muster (fifteen ships). The reference uses the same two numbers.
+ */
+const EMPIRE_CONTROLS = 99
+const REGENT_COMMANDS = 999
+
+/** Hits it takes to damage a fresh Blight, and again to destroy a damaged one. */
+const BLIGHT_TOUGHNESS = 2
+
+function shipsOf(state: GameState, color: ColorId, s: SystemId): FigureId[] {
+  return contentsOf(state.figures, Location.system(s)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.color === color && f.piece === 'Ship'
+  })
+}
+
+function freshShips(state: GameState, color: ColorId, s: SystemId): number {
+  return shipsOf(state, color, s).filter((id) => !state.damaged.includes(id)).length
+}
+
+/** The system a piece stands in, or undefined when it is off the map. */
+function systemOf(state: GameState, piece: FigureId): SystemId | undefined {
+  const at = state.figures.at.get(piece)
+  return at?.startsWith('system:') === true ? at.slice('system:'.length) : undefined
+}
+
+/** Both are regents and Imperial ships stand in the system: the Imperial Truce is between them. */
+function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): boolean {
+  return isFaction(b) && isRegent(state, a) && isRegent(state, b) && present(state, 'empire', s)
+}
+
+export const CAMPAIGN_HOOKS: RuleHooks = {
+  /*
+   * Imperial Control & Command: "The Empire controls all systems that have any number of fresh
+   * Imperial ships." And its Presence Law: "during their turn, Regents command the Imperial Fleet
+   * in systems with their Loyal pieces, inheriting Empire control as it applies."
+   */
+  ruleValue(state, color, s) {
+    if (color === 'empire') return freshShips(state, 'empire', s) > 0 ? EMPIRE_CONTROLS : 0
+    // Blight and the Free cities hold no ships and control nothing.
+    if (!isFaction(color)) return 0
+    const commands =
+      isRegent(state, color) &&
+      state.current === color &&
+      freshShips(state, 'empire', s) > 0 &&
+      present(state, color, s)
+    return commands ? REGENT_COMMANDS : undefined
+  },
+
+  /*
+   * Imperial Truce: "Regents cannot harm Imperial ships ... and they cannot harm or tax Rival
+   * Regents in systems with Imperial ships." Harm means "battle, hit, damage or destroy".
+   *
+   * The exception the card makes — "hits they take as attacking ships in battle" — is the
+   * Imperial ships in a regent's own attacking fleet (`battleFleet`, below), which its self-hits
+   * may land on.
+   */
+  mayHarm(state, attacker, target, s) {
+    if (target === 'empire') return !isRegent(state, attacker)
+    if (underTruce(state, attacker, target, s)) return false
+    return undefined
+  },
+
+  /*
+   * Imperial Truce: "Regents may add Imperial ships when attacking in battle but must add them
+   * when defending." And the Presence Law: a regent battles with the Imperial ships in systems
+   * where it has pieces of its own.
+   *
+   * So a regent's fleet in such a system is its own ships and the Empire's, attacking or
+   * defending. "May" needs no question of its own: the attacker already chooses how many dice to
+   * roll and which ships take its self-hits, and adding the Imperial ships only widens both
+   * choices. Those self-hits are the one harm a regent may do an Imperial ship.
+   */
+  battleFleet(state, color, s) {
+    if (!isFaction(color) || !isRegent(state, color) || !present(state, color, s)) return undefined
+    const imperial = shipsOf(state, 'empire', s)
+    return imperial.length === 0 ? undefined : [...shipsOf(state, color, s), ...imperial]
+  },
+
+  /*
+   * "If the Empire is defending, the First Regent takes any destroyed Outlaw pieces as
+   * Trophies." With no First Regent they go home, which is the base rule for a defender who is
+   * not a player.
+   */
+  takesLosses(state, defender) {
+    return defender === 'empire' ? campaignState(state).firstRegent : undefined
+  },
+
+  /*
+   * Repairs beyond a player's own pieces (campaign rulebook p10 and p15): a regent repairs
+   * Imperial ships where the Presence Law lets it command them, and whoever controls a system
+   * repairs the Free buildings in it.
+   */
+  mayRepair(state, faction, piece) {
+    const s = systemOf(state, piece)
+    if (s === undefined) return undefined
+    const owner = parseFigureId(piece).color
+    if (owner === 'empire') return isRegent(state, faction) && present(state, faction, s)
+    if (owner === 'free') return rules(state, faction, s)
+    return undefined
+  },
+
+  /* A Free starport builds ships and launches catapults for whoever controls its system (p15). */
+  mayUseStarport(state, faction, starport, s) {
+    return parseFigureId(starport).color === 'free' ? rules(state, faction, s) : undefined
+  },
+
+  /*
+   * Two players only (campaign rulebook p5, step Q): the six resource tokens matching the planets
+   * of the Empire's two clusters go on the ambition boxes. The base two-player rule reads the
+   * clusters a board leaves out, and the campaign leaves none out.
+   */
+  phantomHolding(state, ambition) {
+    if (state.factions.length !== 2) return undefined
+    const clusters = campaignState(state).imperialClusters
+    return allSystems().filter(
+      (s) =>
+        !s.isGate &&
+        !s.fateOnly &&
+        clusters.includes(s.cluster) &&
+        s.resource !== null &&
+        PHANTOM_AMBITION[s.resource as Resource] === ambition,
+    ).length
+  },
+
+  /*
+   * The Blight is Tough (campaign rulebook p19): two hits to damage a fresh one, two more to
+   * destroy a damaged one, and a single hit does nothing. It takes ordinary hits and not
+   * building hits, which is where the base rules consult this hook, and a destroyed Blight is
+   * the attacker's trophy, which is the base rule for any destroyed piece.
+   */
+  hitsToHarm(_state, piece) {
+    return parseFigureId(piece).piece === 'Blight' ? BLIGHT_TOUGHNESS : undefined
+  },
+
+  /*
+   * Imperial Movement, the three sentences about gates:
+   *
+   *   "Empire control of gates ends Catapult moves of Outlaw pieces, but not Regent or Imperial
+   *    pieces."
+   *   "Regent control of gates ends Catapult moves of Outlaw pieces and Rival Regent pieces
+   *    alone, but not Imperial nor mixed Regent - Imperial pieces."
+   *   "Outlaw control of gates ends Catapult moves of Regent and/or Imperial pieces."
+   *
+   * A regent moving alone is left to the base rule, which reads rival players only: any rival's
+   * control stops it and the Empire's never does. A regent with Imperial ships in its fleet is
+   * stopped by an outlaw's control and by nothing else.
+   *
+   * Blight in the gate, fresh or damaged, ends anyone's run (campaign rulebook p19).
+   */
+  endsCatapult(state, faction, gate) {
+    if (present(state, 'blights', gate)) return true
+    if (!isRegent(state, faction)) return rules(state, 'empire', gate) ? true : undefined
+    if (!campaignState(state).escorting) return undefined
+    return state.factions.some((e) => e !== faction && !isRegent(state, e) && rules(state, e, gate))
+  },
+
+  mayTax(state, faction, city: FigureId, s) {
+    const owner = parseFigureId(city).color
+    // A Free city is taxed by whoever controls its system, and has no agent to give up.
+    if (owner === 'free') return rules(state, faction, s)
+    if (underTruce(state, faction, owner, s)) return false
+    return undefined
+  },
+}
