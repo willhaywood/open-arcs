@@ -1,14 +1,14 @@
 /**
  * The store's per-turn stuck cap (`BOT_TURN_CAP`).
  *
- * The `easyBot` mirror on three-player seed 126 livelocks: in chapter 5 red's bot bounces between
- * the Prelude's Arrange and the arrange board's Done, because both score the same and neither
- * writes to the log, so the same pick comes back forever. In the arena `runBots` gives up; in the
- * browser, before the cap, the game simply never ended. Driven through the real store and the real
- * loop.
+ * A bot that livelocks bounces between two asks that change nothing — the Prelude's Arrange and
+ * the arrange board's Done were the first seen — so the same pick comes back forever. In the arena
+ * `runBots` gives up; in the browser, before the cap, the game simply never ended. Driven through
+ * the real store and the real loop.
  *
- * `easyBot` left the ladder in docs/19 section 25, and no level has been seen to livelock since, so
- * the store is handed it through `botForLevel` here. The cap is for whatever livelocks next.
+ * Every livelock found so far has been fixed in the bots (docs/19 sections 22, 24 and 28), so none
+ * is left to borrow: the store is handed, through `botForLevel`, a bot that livelocks by
+ * construction. The cap is for whatever livelocks next.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,7 +17,37 @@ import { BOT_TURN_CAP, store, stuckExit } from '../src/store.js'
 
 vi.mock('@arcs/engine', async (importOriginal) => {
   const engine = await importOriginal<typeof import('@arcs/engine')>()
-  return { ...engine, botForLevel: () => engine.easyBot }
+  /*
+   * `mobileBot`, except in the first Prelude that offers Arrange: there it arranges and presses
+   * Done for as long as it is asked. Neither writes to the log, so the log's length marks that one
+   * turn; once the cap has drained it the log moves on and this is `mobileBot` again.
+   *
+   * `stepBot` stops offering a bot the way round a position it has come back to (docs/19 section
+   * 28), which would end this loop on its third lap. So this bot does what no bot should: it
+   * keeps the two actions and answers with them whether or not they were offered.
+   */
+  let stuckAt: number | undefined
+  const kept = new Map<string, Parameters<typeof engine.mobileBot.decide>[1][number]>()
+  const looper: typeof engine.mobileBot = {
+    ...engine.mobileBot,
+    id: 'looper',
+    decide(observed, actions, ...rest) {
+      for (const a of actions) {
+        if (a.type === 'turn/prelude-arrange' || a.type === 'resources/arrange-done') {
+          kept.set(a.type, a)
+        }
+      }
+      const arranging = actions.some((a) => a.type.startsWith('resources/arrange-'))
+      const loop = kept.get(arranging ? 'resources/arrange-done' : 'turn/prelude-arrange')
+      const prelude = actions.some((a) => a.type === 'turn/prelude-done')
+      if (loop !== undefined && (arranging || prelude)) stuckAt ??= observed.log.length
+      if (loop !== undefined && (arranging || prelude) && observed.log.length === stuckAt) {
+        return { action: loop, because: 'arranging, for ever' }
+      }
+      return engine.mobileBot.decide(observed, actions, ...rest)
+    },
+  }
+  return { ...engine, botForLevel: () => looper }
 })
 
 beforeEach(() => vi.useFakeTimers())
@@ -32,7 +62,7 @@ describe('the bot stuck cap', () => {
       seed: 126,
       bots: ['red', 'yellow', 'blue'],
     })
-    // A finished `easyBot` game here takes about 500 decisions; the loop adds the cap and its exit.
+    // A finished game here takes under a thousand decisions; the loop adds the cap and its exits.
     for (let i = 0; i < 3_000 && store.getSnapshot()?.state.isOver !== true; i++) store.stepBotOnce()
     expect(store.getSnapshot()?.state.isOver).toBe(true)
     // It finished because the cap fired, not because the loop went away.

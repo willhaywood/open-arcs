@@ -1,0 +1,224 @@
+/**
+ * Turns that never ended: three Prelude loops, each found as a table of one level against itself
+ * that ran to the stuck cap (docs/19 sections 27 and 28).
+ *
+ * Every one is a Prelude action that leaves the position as it was, chosen because it stood before
+ * Begin on the menu and scored the same, and then offered again:
+ *
+ *   - **A Material spent on a Build that can only gain it back** (Manufacture), and **Tycoon's
+ *     Charm trading Material for Material**, on a turn of one pip. A bot that does not settle
+ *     through actions reads such a line at the end of the turn, so the repeat gate saw the worth of
+ *     the action after it and let it through.
+ *   - **Tycoon's Charm trading Fuel for Material and back.** The two are priced alike, and the sum
+ *     taken in another order came out 7e-15 higher: strictly greater, so a gain.
+ *   - **Tycoon's Ambition declared with no Guild card to give.** The declare is forfeit, and the
+ *     forfeit is a question the lead's own declaration had already met, a step before the Prelude;
+ *     landing on something asked earlier was read as unwinding, not as a repeat.
+ *
+ * `stepBot` ends them without judging any of that: back in a position it has already come back to
+ * this turn, a seat is not offered what it did from there last time (`AskedThisTurn.taken`). So a
+ * loop is taken twice — once to arrive, once to be seen arriving — and then its way round is gone.
+ * A position is everything the game goes on from, so a turn that has spent a pip or rolled dice
+ * since is not back anywhere; the last test here holds that.
+ *
+ * Each is pinned at the decision where that happens: the same game, driven by the level's own bot.
+ * The drive is part of the pin — if the bots change it will land elsewhere, and the checks on the
+ * menu and on the decisions before it say so.
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import { botForLevel, botToAct, defaultRegistry, startGame, turnKey } from '../src/index.js'
+import { NO_ASKS, stepBot } from '../src/ai/play.js'
+import type { AskedThisTurn, BotStep } from '../src/ai/play.js'
+import type { BotLevel, FactionId, NewGameOptions, RuleResult } from '../src/index.js'
+
+const registry = defaultRegistry()
+const LORE = { leadersAndLore: { expansion: true, lorePerPlayer: 1 } } as const
+
+/** Every seat the level's bot, driven `steps` decisions; then that position's own decision. */
+function decisionAt(
+  level: BotLevel,
+  options: NewGameOptions,
+  steps: number,
+): {
+  /** What each decision of the drive chose, by label. */
+  chose: string[]
+  before: RuleResult
+  step: BotStep
+  drive: (more: number) => RuleResult
+} {
+  const factions = options.factions as readonly FactionId[]
+  const bot = botForLevel(level)
+  let cur: RuleResult = startGame({ ...options, bots: [...factions] }, registry)
+  let asked: AskedThisTurn = NO_ASKS
+  const chose: string[] = []
+  const take = (): BotStep => {
+    const f = botToAct(cur, factions)
+    expect(f, 'a bot is to act').toBeDefined()
+    const step = stepBot(cur, bot, f!, registry, asked)
+    chose.push(String(step.decision.action['label']))
+    cur = step.result
+    asked = step.asked
+    return step
+  }
+  for (let i = 0; i < steps; i++) take()
+  const before = cur
+  const step = take()
+  return {
+    chose,
+    before,
+    step,
+    drive: (more) => {
+      for (let i = 0; i < more && botToAct(cur, factions) !== undefined; i++) take()
+      return cur
+    },
+  }
+}
+
+/** The labels on offer at a position, and its prompt. */
+function menu(at: RuleResult): { prompt: string; labels: string[] } {
+  const c = at.continue
+  if (c.kind !== 'ask') throw new Error('expected an ask')
+  return { prompt: String(c.prompt), labels: c.actions.map((a) => String(a['label'])) }
+}
+
+/** The labels the bot was given to choose between. */
+function weighed(step: BotStep): string[] {
+  return (step.decision.considered ?? []).map((c) => String(c.action['label']))
+}
+
+describe('a turn that has come full circle does not go round again', () => {
+  it('a Material spent on a Build that could only gain it back — easy, one pip', () => {
+    /*
+     * Board3MixUp seed 25, base game, blue following with one pip. Blue spends a Material on Build,
+     * and the Build offers only Manufacture, which gains one back: the Prelude again, token for
+     * token. It used to go round 200 times and counting.
+     */
+    const spend = 'Material: Build'
+    const { chose, before, step, drive } = decisionAt(
+      'easy',
+      { board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 25 },
+      775,
+    )
+    // Round once to arrive back, and once more to be seen arriving back.
+    expect(chose.slice(771, 775)).toEqual([
+      spend,
+      'Manufacture — gain 1 Material',
+      spend,
+      'Manufacture — gain 1 Material',
+    ])
+    const { prompt, labels } = menu(before)
+    expect(prompt).toBe('blue — Prelude')
+    expect(labels).toContain(spend)
+
+    // The third time the spend is on the engine's menu and not on the bot's.
+    expect(weighed(step)).not.toContain(spend)
+    expect(step.decision.action.type).toBe('turn/prelude-done')
+    // And the turn ends: the one pip is spent and the next seat is asked.
+    expect(turnKey(drive(4).state)).not.toBe(turnKey(before.state))
+    // What the turn remembers is strings, so it crosses to the web app's Worker with `asked`.
+    for (const [position, names] of step.asked.taken ?? []) {
+      expect(typeof position).toBe('string')
+      expect(names.every((name) => typeof name === 'string')).toBe(true)
+    }
+    expect(step.asked.taken?.size).toBeGreaterThan(0)
+  })
+
+  it("Tycoon's Charm trading Material for Material — easy, one pip", () => {
+    /*
+     * Board3CoreConflict seed 87, yellow following with one pip. More ways round than one: a trade
+     * of Material for Fuel is a new position with trades of its own, so nine are taken before
+     * every way back has been used. It ends, which is the claim; it does not end well.
+     */
+    const { chose, before, step } = decisionAt(
+      'easy',
+      { board: 'Board3CoreConflict', factions: ['red', 'yellow', 'blue'], seed: 87, ...LORE },
+      873,
+    )
+    const trades = chose.slice(864, 873)
+    expect(trades.every((label) => label.startsWith("Tycoon's Charm — trade "))).toBe(true)
+    const { prompt, labels } = menu(before)
+    expect(prompt).toBe('yellow — Prelude')
+    const offered = labels.filter((label) => label.startsWith("Tycoon's Charm — trade "))
+    expect(offered.length).toBeGreaterThan(0)
+
+    // Trades are still on the engine's menu; the ones already taken from here are not on the bot's.
+    const left = weighed(step).filter((label) => label.startsWith("Tycoon's Charm — trade "))
+    expect(left.length).toBeLessThan(offered.length)
+    expect(step.decision.action.type).toBe('turn/prelude-done')
+  })
+
+  it("Tycoon's Charm trading Fuel for Material and back — hard", () => {
+    /*
+     * Board2MixUp1 seed 5030, yellow leading with four pips. The trade through the supply returns
+     * the token it sent, so one round trip is the position again.
+     */
+    const there = "Tycoon's Charm — trade Fuel for Material"
+    const { chose, before, step } = decisionAt(
+      'hard',
+      { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 5030, ...LORE },
+      308,
+    )
+    expect(chose.slice(306, 308)).toEqual([there, "Tycoon's Charm — trade Material for Fuel"])
+    const { prompt, labels } = menu(before)
+    expect(prompt).toBe('yellow — Prelude')
+    expect(labels).toContain(there)
+
+    expect(weighed(step)).not.toContain(there)
+    expect(step.decision.action.type).toBe('turn/prelude-done')
+  })
+
+  it("Tycoon's Ambition declared with no Guild card to give — normal", () => {
+    /*
+     * Board2MixUp1 seed 175, red leading. Red's leader must give a Guild card to declare and has
+     * none, so the lead's own declaration is forfeit — and Tycoon's Ambition, from the Prelude,
+     * declares into the same forfeit, for each of the four ambitions in turn.
+     */
+    const declare = (ambition: string): string =>
+      `Tycoon's Ambition — discard all Material and Fuel to declare ${ambition}`
+    const { chose, before, step } = decisionAt(
+      'normal',
+      { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 175, ...LORE },
+      301,
+    )
+    expect(chose.slice(289, 301).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
+      declare('Tyrant'),
+      declare('Tyrant'),
+      declare('Warlord'),
+      declare('Keeper'),
+      declare('Empath'),
+    ])
+    const { prompt, labels } = menu(before)
+    expect(prompt).toBe('red — Prelude')
+    expect(labels).toContain(declare('Tyrant'))
+
+    expect(weighed(step).some((label) => label.startsWith("Tycoon's Ambition"))).toBe(false)
+    expect(step.decision.action.type).toBe('turn/prelude-done')
+  })
+})
+
+describe('and a turn that has moved on is not held to where it was', () => {
+  it('a battle whose dice all missed can be fought again — easy, three pips', () => {
+    /*
+     * Board2MixUp1 seed 2, base game, red on its third pip. Its second battle in 3-Crescent
+     * missed with every die, so the board is as that battle found it — and the turn is not: a pip
+     * is spent, which rides in the answers on offer, and the dice have been rolled. A position
+     * read from the board alone took this for a return and left the third battle off the menu;
+     * that changed 762 games in 2,848 (docs/19 section 28).
+     */
+    const battle = 'Battle in 3-Crescent'
+    const { chose, before, step } = decisionAt(
+      'easy',
+      { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 2 },
+      218,
+    )
+    // The second battle: chosen, rolled, and confirmed with no hit to assign.
+    expect(chose.slice(213, 218)).toEqual(['Battle', battle, 'Roll 4S 0A 0R', 'Confirm', 'Battle'])
+    expect(chose[208]).toBe(battle)
+    expect(menu(before).prompt).toBe('Battle — choose a system')
+
+    expect(weighed(step)).toContain(battle)
+    expect(String(step.decision.action['label'])).toBe(battle)
+  })
+})

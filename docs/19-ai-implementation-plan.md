@@ -3578,3 +3578,183 @@ here.
 - **The ladder's tables above are the base game**, as section 25's were, and at four players two
   seatings of the twenty-four.
 - **Lore** is one card a player. **Each one-at-a-time timing is a single run.**
+
+## 28. Turns that never ended: three Prelude loops, and a declined Beloved (#62)
+
+**Section 27 left three Prelude loops open, and tracing them found a fourth turn that never ended
+which was not the bots' doing: an Elder who declined Beloved took the attacker's remaining actions.
+That is a rules fix. The three loops are ended in `stepBot`: a seat that is back in a position it
+has already come back to this turn is not offered what it did from there last time. In 2,850
+tables of one level against itself, 6 stopped at the stuck cap on `main` and none do here. On the
+ladder's levels the guard changes two games of 2,700, the two that loop without it; the rules fix
+changes 164 of the 1,350 lore games and no base game.**
+
+### What was looping
+
+Each is a Prelude action that leaves everything as it was, stands before "Begin actions" on the
+menu, scores the same, and is offered again. The bots have a gate for this (`heuristic.ts`): an
+action whose line comes back to a question already asked this turn is ruled out unless it gained
+something. Each loop is a way past the gate.
+
+- **Credit for the action after it** — easy and normal, on a turn of one pip. *A Material spent on
+  Build where the Build can only Manufacture*, which gains the Material back (easy, base game,
+  Board3MixUp seed 25), and *Tycoon's Charm trading Material for Material* (easy, lore,
+  Board3CoreConflict seed 87). A bot that does not settle through actions reads a Prelude line
+  where the probe stops, and with one pip that is the end of the turn: past the Prelude and past
+  the one action. So the line was scored with what that action gains, and it had gained something.
+- **Rounding** — hard. *Tycoon's Charm trading Fuel for Material and back* (lore, Board2MixUp1
+  seed 5030). The two are priced alike, and the same sum taken in another order came out 7e-15
+  higher. The gate asks for strictly more.
+- **A question from before the Prelude** — normal. *Tycoon's Ambition declared with no Guild card
+  to give* (lore, Board2MixUp1 seed 175). The leader must give a card to declare and has none, so
+  the declare is forfeit; the lead's own declaration had already met that forfeit a step before
+  the Prelude. The gate reads a line that lands on a question from earlier than the decision as
+  unwinding a sub-decision, not as going round.
+- **Not a bot loop: "Arrange your resource slots", then "Done", forever** — hard, lore, three
+  census games (Board2MixUp2 seed 123, Board2MixUp1 seed 126, Board4MixUp2 seed 5). In each, an
+  Elder had just declined Beloved.
+
+### The rules fix: declining Beloved
+
+Beloved gives the Elder a free influence after defending, and it is the one step of a battle that
+belongs to the defender. `offerBeloved` built "Decline" the way an acting player's "Done" is built
+everywhere else: the continuation, with the asker's name on it — `{ ...then, faction }`. Here the
+asker is not the player whose turn it is, so that rewrote whose turn `then` was. **An Elder who
+declined took the attacker's remaining actions**, and when those ran out the attacker was asked to
+follow the same lead a second time. A human Elder got the same.
+
+The loop came after: back in a Prelude the turn had already been through, every option read as a
+repeat, and with nothing eligible the bot's fallback took the first, which was Arrange.
+
+Declining is now its own action, `leaders/beloved-decline`, which hands `then` back untouched.
+`leader-traits.test.ts` pins it: the Elder is asked, and after "Decline" the attacker is.
+
+The bots had found the bug. In each of six census games taken at random from those the fix
+changes, the first decision that differs is the Elder's own answer: "Decline" on `main`, an
+influence here. A save from before the fix replays as it was played, declined Beloved and all,
+because the journal holds the action itself; one such game was saved on `main` and loaded here,
+and its log, power and winners are the same.
+
+### The guard
+
+`AskedThisTurn` — what `stepBot` carries from one decision of a turn to the next — gains
+`taken`: for each position the seat has come *back* to this turn, the names of the actions it took
+from there. Before the bot decides, any action already taken from this position is left off its
+menu. If that would leave nothing, everything is offered.
+
+- **A position is everything the game goes on from** (`positionKey`): the question, the answers on
+  offer, and the state less its log and journal. The answers are in it because the pips a turn has
+  left ride in them, not in the state; the generator is in it because a turn that has rolled since
+  is somewhere new. Trackers are read as what each location holds, in no order.
+- **The first return is recorded and the second is barred.** A key is only made for a question
+  already asked this turn — about one decision in eight, under 0.1 ms each — so a position is
+  first known when the seat comes back to it. A loop is taken twice, once to arrive and once to
+  be seen arriving, and then its way round is gone.
+- **It does not judge.** It makes no claim about what a repeat is worth, so it does not depend on
+  which of the gate's defects let the repeat through.
+- **It is strings.** A key is a hash (cyrb53) and a name is a label, so `taken` crosses to the web
+  app's Worker with the rest of `asked`.
+
+Where each loop now ends, pinned in `prelude-loops.test.ts` with every seat the level's own bot:
+
+| game | level | what is taken before "Begin actions" |
+| --- | --- | --- |
+| Board3MixUp seed 25, base | easy | Build and Manufacture, twice |
+| Board3CoreConflict seed 87, lore | easy | nine Charm trades |
+| Board2MixUp1 seed 5030, lore | hard | Fuel for Material, and back |
+| Board2MixUp1 seed 175, lore | normal | Tycoon's Ambition five times: Tyrant twice, Warlord, Keeper, Empath |
+
+Seed 87 takes nine because a trade of Material for Fuel is a new position with trades of its own,
+and seed 175 five because each ambition is a different way round. They end; they do not end well.
+
+A fifth test holds the other side: a battle that missed with every die leaves the board as it
+found it, and the battle after it is still on the menu (Board2MixUp1 seed 2, base game, easy).
+
+### Measured
+
+Tables of one level against itself — easy, normal and hard, base game and lore, 200 seeds at two
+players, 150 at three and 100 at four, boards in rotation, and `easyBot` on 150 three-player base
+games: 2,850 games, each played on `main`'s engine, on this branch with the guard switched off
+(the rules fix alone), and on this branch. A game is compared by a hash of its journal.
+
+| level | game | games | stuck on `main` | rules fix alone | here | changed by the rules fix | changed by the guard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| easy | base | 450 | 0 | 0 | 0 | 0 | 0 |
+| easy | lore | 450 | 2 | 2 | 0 | 69 | 2 |
+| normal | base | 450 | 0 | 0 | 0 | 0 | 0 |
+| normal | lore | 450 | 1 | 0 | 0 | 59 | 0 |
+| hard | base | 450 | 0 | 0 | 0 | 0 | 0 |
+| hard | lore | 450 | 3 | 0 | 0 | 36 | 0 |
+| `easyBot` | base, three players | 150 | 0 | 0 | 0 | 0 | 1 |
+| all | | 2,850 | 6 | 2 | 0 | 164 | 3 |
+
+"Changed by the rules fix" is `main` against the rules fix alone; "changed by the guard" is the
+rules fix alone against this branch. No run raised an error, and each played 1.90 million
+decisions.
+
+- **The rules fix changes lore games only**: all 1,500 base games are move for move `main`'s. Of
+  the 164 lore games it changes, 160 finished on `main` and four were stuck there: the three that
+  followed a declined Beloved, and one Charm loop (normal, Board2MixUp1 seed 174) that the changed
+  game no longer walks into.
+- **On the ladder the guard changes only the games that loop without it**: two of 2,700, both
+  easy and both Tycoon's Charm (Board2MixUp1 seed 70, Board2MixUp2 seed 87). The other 2,698 are
+  move for move the same with it and without.
+- **`easyBot` has one game of 150 changed** (Board3Frontiers seed 17). It is off the ladder and
+  fumbles at random; it took the Build-and-Manufacture round four times and stopped on its own,
+  and with the guard it takes it twice.
+- **Every looping game known finishes**: the six above, section 27's (seeds 25, 87, 5030, 175, 180
+  and 48), and seed 175 at easy on two players and at easy and normal on all four three-player
+  boards. Section 27's rigged game (Board2MixUp2 seed 200) was not replayed.
+- **It ends a loop it was not written for.** `mobile.test.ts` kept `standardBot`, which has no
+  move-reversal term, bouncing a catapult chain between two gates, as its check that the term
+  mattered (#56). That chain was still going at the cap; with the guard it goes round twice and
+  moves on, having undone five legs to the shipped bot's none. The test now reads the legs.
+- **The tests fail when the fix is broken.** With the guard never barring, the four loop tests
+  fail; barring on the first return instead of the second, three fail; with a position read from
+  the board alone, the missed-battle test fails; with "Decline" the relabelled continuation again,
+  the Beloved test fails. The missed-battle test passes with only the answers left out of the
+  position, or only the generator: a spent pip and a rolled die each tell that turn apart, and no
+  test separates the two.
+
+`bot-stuck-cap.test.ts` had seated `easyBot` for its loop: Arrange and Done on Board3Frontiers
+seed 126, base game, which still loops on `main` and with the rules fix alone, and finishes here.
+The test now seats a bot built to loop, one that answers Arrange and Done whatever it is offered,
+so the store's cap is still exercised.
+
+### Tried first, and dropped
+
+- **Mending the gate.** Three changes, one for each defect: score a line that comes back to the
+  question by what it came back with and not by where it settles, treat a gain under 1e-9 as
+  none, and count a return to the Prelude as a repeat wherever the question was first asked. The
+  loops ended, and 164 of 2,844 ordinary games changed with them: the bots make repeats worth
+  nothing in about one game in seventeen — a swap of like tokens between slots, taken on noise in
+  the sum — and stop on their own. Ruling those out may well be right, but it is a change to how
+  every level plays, and it belongs in the arena with gates of its own. It also left the Arrange
+  loop standing, which is how the Beloved bug was found.
+- **A position that reads a token as its resource.** Two arrangements of the same resources are
+  then one position, and the same harmless shuffling is cut short. Tokens keep their names.
+- **A position that is the board alone**, without the answers or the generator. A battle whose
+  dice all miss leaves the board as it was, so the battle after it was not on offer, with a pip to
+  spend and new dice to roll: 762 of the 2,848 games that finish without the guard changed. The
+  census caught it; a handful of hand-picked games had not.
+
+### What this does not cover
+
+- **The gate's three defects are still there.** The guard ends their loops and nothing else: a bot
+  still takes the idle action, up to nine times in one game above, before it is barred.
+- **The repeats that end on their own** — about 6% of games, by the dropped attempt's count —
+  are untouched.
+- **The engine still offers the idle actions**: a Build that can only Manufacture back what it
+  cost, a trade of like for like, a declare that must be forfeited. Whether Tycoon's Ambition may
+  be used at all when the declaration will be forfeit was not checked against the rules.
+- **Lore numbers recorded before this include the Beloved bug** wherever an Elder was dealt and
+  declined: the lore gates of section 27, which were not re-run. A lore game named by seed in
+  sections 26 and 27 may play differently now.
+- **Tables of one level only.** Mixed tables were not run for this; the guard is the same code at
+  any table. Lore is one card a player.
+- **Bots off the ladder were not counted**, `easyBot`'s 150 games aside. The frozen baseline's
+  golden seeds play as they did.
+- **A loop that is somewhere new each time round** is not caught: one whose continuation grows
+  with every pass, say. None is known, and the web app's stuck cap is still there.
+- **Two positions sharing a hash** would cost a bot one option for the rest of one turn, at odds
+  of one in 2^53.

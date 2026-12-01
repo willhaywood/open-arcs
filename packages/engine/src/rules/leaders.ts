@@ -623,6 +623,12 @@ function offerFollow(
  *
  * It is a free influence: no pip is spent, and an agent is placed exactly as the standard action
  * would place one. Declining is always available.
+ *
+ * **Declining is its own action, because the turn it hands back is not the decliner's.** It used to
+ * be the continuation itself, relabelled — `{ ...then, faction }` — the way an acting player's
+ * "Done" is built everywhere else. Here the asker is the *defender*, so that rewrote whose pips
+ * `then` was: the Elder took the attacker's remaining actions, and the attacker was then asked to
+ * follow the same lead a second time (docs/19 section 28).
  */
 function offerBeloved(state: GameState, faction: FactionId, then: Action): Continue {
   if (!hasAgent(state, faction)) return C.then(then)
@@ -638,7 +644,7 @@ function offerBeloved(state: GameState, faction: FactionId, then: Action): Conti
   if (options.length === 0) return C.then(then)
   return C.ask(
     faction,
-    [...options, { ...then, faction, label: 'Decline' }],
+    [...options, { type: 'leaders/beloved-decline', faction, then, label: 'Decline' }],
     `${faction} defended and lost pieces — influence (their leader)`,
   )
 }
@@ -769,6 +775,9 @@ export const LeadersModule: RuleModule = {
             action['then'] as Action,
           ),
         }
+
+      case 'leaders/beloved-decline':
+        return { state, continue: C.then(action['then'] as Action) }
 
       case 'leaders/may-follow':
       case 'leaders/must-follow':
