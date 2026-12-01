@@ -5,6 +5,9 @@
       "path": "./packages/engine"
     },
     {
+      "path": "./packages/campaign"
+    },
+    {
       "path": "./packages/server"
     }
   ]

@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The same guards as the engine: no DOM and no Node, so the campaign runs wherever it does.
+    "lib": ["ES2022"],
+    "types": [],
+    "outDir": "dist",
+    "rootDir": ".",
+    "composite": true
+  },
+  "include": ["src/**/*", "test/**/*"],
+  // `boundary.test.ts` reads the engine's files, so it needs Node's types — and adding those here
+  // would let `src` import `node:fs` and compile. Excluded instead; it still runs under vitest.
+  "exclude": ["test/boundary.test.ts"],
+  "references": [{ "path": "../engine" }]
+}

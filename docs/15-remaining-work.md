@@ -254,7 +254,9 @@ one invariant still worth adding.
 - **No elimination — done.** Rulebook p22: a faction with no starports or ships on the map
   places 3 fresh ships in any gate at the end of its turn. It was missing at every player count,
   not just at two. See docs/06 section 4b.
-- **Campaign / Blighted Reach.** Out of scope by docs/04.
+- **Campaign / Blighted Reach — started.** A separate mode in `packages/campaign`, built in
+  vertical slices; slice 0 (setup on the full map, the base turn loop, a stop after Act I) is in.
+  The plan, the slices and what each leaves out are in docs/23.
 - **Trophy return at cleanup — done.** Rulebook 6.2.2 step 1: scoring Warlord returns all trophies,
   scoring Tyrant all captives, for *every* faction and not just the scorer. Omitting it let both
   piles accumulate all game, so a lead in either was permanent. See docs/08 § Chapter-end cleanup.

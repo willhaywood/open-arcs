@@ -19,6 +19,7 @@
  * (docs/05 section 2). The screen now enforces the same thing the rules do.
  */
 
+import { campaignOptions } from '@arcs/campaign'
 import { boardsFor, leaderPool, lorePool, maxLorePerPlayer } from '@arcs/engine'
 import type { BotLevel, FactionId, NewGameOptions } from '@arcs/engine'
 import { useState } from 'react'
@@ -83,6 +84,14 @@ export function NewGame(): JSX.Element {
   const [revealed, setRevealed] = useState(false)
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
   const [hasBanner, setHasBanner] = useState(true)
+  /**
+   * The Blighted Reach campaign, in place of the base game (docs/23).
+   *
+   * A different game rather than a variant of this one, so it switches off everything below that
+   * belongs to the base game: the setup deck (the campaign's map is rolled, not dealt), the
+   * Leaders & Lore draft (the campaign has fates instead) and the bot seats (it has no bots yet).
+   */
+  const [campaign, setCampaign] = useState(false)
 
   // --- Leaders and Lore ---
   const [leaders, setLeaders] = useState(false)
@@ -115,6 +124,7 @@ export function NewGame(): JSX.Element {
 
   /** The options this screen has assembled, shared by the local and multiplayer paths. */
   function chosenOptions(): NewGameOptions | null {
+    if (campaign) return campaignOptions({ factions: ALL_FACTIONS.slice(0, players), seed })
     if (picked === null) return null
     const seats = ALL_FACTIONS.slice(0, players)
     return {
@@ -153,6 +163,10 @@ export function NewGame(): JSX.Element {
   }
 
   function enterGame(): void {
+    if (campaign) {
+      store.start(campaignOptions({ factions: ALL_FACTIONS.slice(0, players), seed }))
+      return
+    }
     if (picked === null) return
     const seats = ALL_FACTIONS.slice(0, players)
     store.start({
@@ -218,6 +232,39 @@ export function NewGame(): JSX.Element {
 
       <div className="ng-body">
         <div className="ng-field">
+          <span className="ng-label">
+            Game
+            <em className="ng-hint">
+              {campaign ? 'Act I: setup and three chapters, played by hand' : 'the base game'}
+            </em>
+          </span>
+          <div className="seg ng-mode">
+            <button
+              className={campaign ? '' : 'on'}
+              disabled={revealed}
+              onClick={() => setCampaign(false)}
+            >
+              Base game
+            </button>
+            <button
+              className={campaign ? 'on' : ''}
+              disabled={revealed}
+              onClick={() => setCampaign(true)}
+            >
+              Campaign (preview)
+            </button>
+          </div>
+          {campaign ? (
+            <em className="ng-mode-note">
+              The Blighted Reach on the full map. The Empire&rsquo;s clusters, the Blight and the
+              Free cities are rolled from the seed, and each player then places two buildings. In
+              this preview those pieces are on the map and do not act yet, and there are no fates,
+              no Council and no bots.
+            </em>
+          ) : null}
+        </div>
+
+        <div className="ng-field">
           <span className="ng-label">Players</span>
           <div className="seg">
             {[2, 3, 4].map((n) => (
@@ -233,30 +280,32 @@ export function NewGame(): JSX.Element {
           </div>
         </div>
 
-        <div className="ng-field">
-          <span className="ng-label">
-            Setup
-            <em className="ng-hint">
-              {revealed
-                ? `you drew ${drawn?.label ?? picked}`
-                : picked === null
-                  ? 'shuffled — take a card'
-                  : 'turn it over to begin'}
-            </em>
-          </span>
-          <div className={`ng-cards${revealed ? ' revealed' : ''}`}>
-            {deck.map((name) => (
-              <SetupCard
-                key={name}
-                name={name}
-                clusters={byName.get(name)?.clusters ?? []}
-                picked={picked === name}
-                flipped={revealed && picked === name}
-                onSelect={() => !revealed && setPicked(name)}
-              />
-            ))}
+        {campaign ? null : (
+          <div className="ng-field">
+            <span className="ng-label">
+              Setup
+              <em className="ng-hint">
+                {revealed
+                  ? `you drew ${drawn?.label ?? picked}`
+                  : picked === null
+                    ? 'shuffled — take a card'
+                    : 'turn it over to begin'}
+              </em>
+            </span>
+            <div className={`ng-cards${revealed ? ' revealed' : ''}`}>
+              {deck.map((name) => (
+                <SetupCard
+                  key={name}
+                  name={name}
+                  clusters={byName.get(name)?.clusters ?? []}
+                  picked={picked === name}
+                  flipped={revealed && picked === name}
+                  onSelect={() => !revealed && setPicked(name)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="ng-field">
           <span className="ng-label">Seed</span>
@@ -277,140 +326,149 @@ export function NewGame(): JSX.Element {
           </div>
         </div>
 
-        <div className="ng-field">
-          <span className="ng-label">
-            Variant
-            <em className="ng-hint">
-              {leaders
-                ? `${leaderPool(expansion).length} leaders · ${lorePool(expansion).length} lore`
-                : 'base game'}
-            </em>
-          </span>
+        {campaign ? null : (
+          <div className="ng-field">
+            <span className="ng-label">
+              Variant
+              <em className="ng-hint">
+                {leaders
+                  ? `${leaderPool(expansion).length} leaders · ${lorePool(expansion).length} lore`
+                  : 'base game'}
+              </em>
+            </span>
 
-          {/* The two boxes you would actually own, as the plaques printed on them. */}
-          <div className="ng-boxes">
-            <label className={`ng-plaque${leaders ? ' on' : ''}`}>
-              <input
-                type="checkbox"
-                checked={leaders}
-                disabled={revealed}
-                onChange={(e) => setLeaders(e.target.checked)}
-              />
-              <span className="ng-plaque-text">Leaders &amp; Lore</span>
-            </label>
+            {/* The two boxes you would actually own, as the plaques printed on them. */}
+            <div className="ng-boxes">
+              <label className={`ng-plaque${leaders ? ' on' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={leaders}
+                  disabled={revealed}
+                  onChange={(e) => setLeaders(e.target.checked)}
+                />
+                <span className="ng-plaque-text">Leaders &amp; Lore</span>
+              </label>
 
-            <label
-              className={`ng-plaque${expansion && leaders ? ' on' : ''}${leaders ? '' : ' locked'}`}
-              title={leaders ? undefined : 'Turn on Leaders & Lore first'}
-            >
-              <input
-                type="checkbox"
-                checked={expansion && leaders}
-                disabled={revealed || !leaders}
-                onChange={(e) => setExpansion(e.target.checked)}
-              />
-              <span className="ng-plaque-text">Leaders &amp; Lore Pack</span>
-              <em className="ng-plaque-sub">leaders 9-16 · lore 15-28</em>
-            </label>
-          </div>
+              <label
+                className={`ng-plaque${expansion && leaders ? ' on' : ''}${leaders ? '' : ' locked'}`}
+                title={leaders ? undefined : 'Turn on Leaders & Lore first'}
+              >
+                <input
+                  type="checkbox"
+                  checked={expansion && leaders}
+                  disabled={revealed || !leaders}
+                  onChange={(e) => setExpansion(e.target.checked)}
+                />
+                <span className="ng-plaque-text">Leaders &amp; Lore Pack</span>
+                <em className="ng-plaque-sub">leaders 9-16 · lore 15-28</em>
+              </label>
+            </div>
 
-          {leaders ? (
-            <div className="ng-sub">
-              {/*
-               * No "fan-made lore" opt-in. It offered the two cards printed in neither box, and
-               * one of them (Catapult Overdrive, lore30) has no implementation — ticking the box
-               * could deal a card that silently did nothing. The engine still honours
-               * `unofficialLore` so old saves replay, but nothing sets it.
-               */}
-              <div className="ng-lore-count">
-                <span className="ng-sub-label">Lore each</span>
-                <div className="seg">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button
-                      key={n}
-                      className={lorePerPlayer === n ? 'on' : ''}
-                      /*
-                        Capped to what the chosen deck can deal — a base-only pool cannot
-                        supply 4 players x4. Disabled rather than hidden, so it is visible
-                        that the expansion is what unlocks it.
-                      */
-                      disabled={revealed || n > loreCap}
-                      title={n > loreCap ? 'Not enough lore cards in this deck' : undefined}
-                      onClick={() => setLorePer(n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
+            {leaders ? (
+              <div className="ng-sub">
+                {/*
+                 * No "fan-made lore" opt-in. It offered the two cards printed in neither box, and
+                 * one of them (Catapult Overdrive, lore30) has no implementation — ticking the box
+                 * could deal a card that silently did nothing. The engine still honours
+                 * `unofficialLore` so old saves replay, but nothing sets it.
+                 */}
+                <div className="ng-lore-count">
+                  <span className="ng-sub-label">Lore each</span>
+                  <div className="seg">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        className={lorePerPlayer === n ? 'on' : ''}
+                        /*
+                          Capped to what the chosen deck can deal — a base-only pool cannot
+                          supply 4 players x4. Disabled rather than hidden, so it is visible
+                          that the expansion is what unlocks it.
+                        */
+                        disabled={revealed || n > loreCap}
+                        title={n > loreCap ? 'Not enough lore cards in this deck' : undefined}
+                        onClick={() => setLorePer(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        )}
 
         {/*
          * Which seats a bot plays. Here rather than behind the variant toggle because a bot seat is
          * orthogonal to leaders and lore — you can want one in a base game — and because a setup
          * option you cannot see is a setup option nobody uses.
          */}
-        <div className="ng-bots">
-          <span className="ng-sub-label">Bot seats</span>
-          <div className="ng-bot-row">
-            {ALL_FACTIONS.slice(0, players).map((f) => {
-              const on = bots.includes(f)
-              return (
-                <button
-                  key={f}
-                  type="button"
-                  className={`ng-bot${on ? ' on' : ''}`}
-                  disabled={revealed}
-                  style={on ? { borderColor: colorOf(f), color: colorOf(f) } : undefined}
-                  onClick={() => setBots((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
-                >
-                  {f}
-                </button>
-              )
-            })}
-          </div>
-          <em className="ng-bot-note">
-            {bots.length === 0
-              ? 'all seats played by hand'
-              : bots.length === players
-                ? 'every seat is a bot — watch it play'
-                : `${players - bots.length} played by hand`}
-          </em>
-          {/*
-            * How strongly the bots play. Only drawn once a bot seat exists — a strength for nobody
-            * is noise — and the level names come from the engine's own ladder, so this list cannot
-            * drift from what `botForLevel` actually resolves.
-            */}
-          {bots.length > 0 ? (
-            <div className="ng-bot-level">
-              <span className="ng-sub-label">Strength</span>
-              <div className="ng-bot-row">
-                {OFFERED_LEVELS.map((l) => (
+        {campaign ? null : (
+          <div className="ng-bots">
+            <span className="ng-sub-label">Bot seats</span>
+            <div className="ng-bot-row">
+              {ALL_FACTIONS.slice(0, players).map((f) => {
+                const on = bots.includes(f)
+                return (
                   <button
-                    key={l}
+                    key={f}
                     type="button"
-                    /*
-                     * The level name is also its style hook, so the ramp in the stylesheet is keyed
-                     * by the same string the engine resolves — a level added to `BOT_LEVELS` and
-                     * offered here shows up uncolored rather than mis-colored, which is the
-                     * failure that names itself.
-                     */
-                    className={`ng-bot ng-level ${l}${botLevel === l ? ' on' : ''}`}
-                    aria-pressed={botLevel === l}
+                    className={`ng-bot${on ? ' on' : ''}`}
                     disabled={revealed}
-                    onClick={() => setBotLevel(l)}
+                    style={on ? { borderColor: colorOf(f), color: colorOf(f) } : undefined}
+                    onClick={() => setBots((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
                   >
-                    {l}
+                    {f}
                   </button>
-                ))}
-              </div>
+                )
+              })}
             </div>
-          ) : null}
-        </div>
+            <em className="ng-bot-note">
+              {bots.length === 0
+                ? 'all seats played by hand'
+                : bots.length === players
+                  ? 'every seat is a bot — watch it play'
+                  : `${players - bots.length} played by hand`}
+            </em>
+            {/*
+              * How strongly the bots play. Only drawn once a bot seat exists — a strength for nobody
+              * is noise — and the level names come from the engine's own ladder, so this list cannot
+              * drift from what `botForLevel` actually resolves.
+              */}
+            {bots.length > 0 ? (
+              <div className="ng-bot-level">
+                <span className="ng-sub-label">Strength</span>
+                <div className="ng-bot-row">
+                  {OFFERED_LEVELS.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      /*
+                       * The level name is also its style hook, so the ramp in the stylesheet is keyed
+                       * by the same string the engine resolves — a level added to `BOT_LEVELS` and
+                       * offered here shows up uncolored rather than mis-colored, which is the
+                       * failure that names itself.
+                       */
+                      className={`ng-bot ng-level ${l}${botLevel === l ? ' on' : ''}`}
+                      aria-pressed={botLevel === l}
+                      disabled={revealed}
+                      onClick={() => setBotLevel(l)}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
 
-        {revealed ? (
+        {campaign ? (
+          // No card to turn over: the campaign's map is rolled when the game starts.
+          <button className="primary ng-start" onClick={enterGame}>
+            Start campaign
+          </button>
+        ) : revealed ? (
           <div className="ng-go">
             <button className="primary ng-start" onClick={enterGame}>
               Continue
@@ -436,7 +494,7 @@ export function NewGame(): JSX.Element {
             <button
               className="ghost ng-online-go"
               onClick={() => void createShared()}
-              disabled={picked === null || creating}
+              disabled={(!campaign && picked === null) || creating}
             >
               {creating ? 'Creating…' : 'Play online with friends'}
             </button>

@@ -57,7 +57,10 @@ export function GameOverScreen({
       <div className="il-col">
         {/* No borrowed art here — the grand-ambitions strips are score charts, not banners. */}
         <header className="gos-banner">
-          <h1 className="draft-title">Victory</h1>
+          {/* An act that ends is not a win: the campaign carries on from it. Base games sit at act 0. */}
+          <h1 className="draft-title">
+            {state.act >= 1 ? `Act ${roman(state.act)} complete` : 'Victory'}
+          </h1>
           <span className="il-sub">{reason}</span>
         </header>
 

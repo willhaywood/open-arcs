@@ -11,7 +11,6 @@
 import {
   applyExternal,
   botToAct,
-  defaultRegistry,
   loadGame,
   serializeGame,
   NO_ASKS,
@@ -40,6 +39,7 @@ import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
 import { buildChapterReport, buildGameHistory, chapterEnded } from './chapter-report.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
+import { gameRegistry } from './registry.js'
 import type { ChapterReport, GameHistory } from './chapter-report.js'
 
 type Listener = () => void
@@ -98,7 +98,7 @@ export function stuckExit(result: RuleResult): Action | undefined {
 class GameStore {
   private result: RuleResult | null = null
   private options: NewGameOptions | null = null
-  private readonly registry = defaultRegistry()
+  private readonly registry = gameRegistry()
   private readonly listeners = new Set<Listener>()
 
   /**

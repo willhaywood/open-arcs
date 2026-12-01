@@ -19,15 +19,18 @@
  * should draw it — and then actually make that surface draw it.
  */
 
-import { applyExternal, defaultRegistry, loadGame, startGame } from '@arcs/engine'
+import { campaignOptions } from '@arcs/campaign'
+import { applyExternal, loadGame, startGame } from '@arcs/engine'
 import type { Action, Continue, NewGameOptions, RuleResult } from '@arcs/engine'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
 
-const registry = defaultRegistry()
+// The app's own registry, so the sweep plays under the modules the app plays under.
+const registry = gameRegistry()
 type Ask = Extract<Continue, { kind: 'ask' }>
 
 /** A description precise enough to act on when this fails. */
@@ -110,6 +113,18 @@ describe('every Ask has a surface that draws it', () => {
         factions: ['red', 'yellow'],
         seed,
       }),
+    },
+    /*
+     * The campaign (docs/23). Its setup asks a question the base game never does, and from the
+     * first turn the base rules run on a map holding Imperial ships, Blight and Free cities.
+     */
+    {
+      name: 'campaign, 4 players',
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed }),
+    },
+    {
+      name: 'campaign, 2 players',
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow'], seed }),
     },
   ]
 

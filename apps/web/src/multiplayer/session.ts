@@ -30,6 +30,7 @@
 import { decodeAction, encodeAction, replayGame } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 
+import { gameRegistry } from '../registry.js'
 import { ApiError, MultiplayerClient } from './client.js'
 import type { GameLink } from './link.js'
 
@@ -224,7 +225,7 @@ export class Session {
     const options = tail.options as NewGameOptions
     this.options = options
     this.seatFaction = tail.yourFaction ?? null
-    this.host.adopt(options, replayGame(options, [...tail.entries]))
+    this.host.adopt(options, replayGame(options, [...tail.entries], gameRegistry()))
   }
 
   /** Ask for anything new and apply it. Called on a timer; safe to call by hand. */

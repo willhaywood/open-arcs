@@ -5,20 +5,27 @@ Status: **Locked.**
 - **Phase 2**: The Blighted Reach campaign. Deferred, but *committed* — phase 1 must not preclude it.
 - Bot difficulty is user-selectable. See [03 — AI approach](03-ai-approach.md).
 
-Date: 2026-07-22
+Date: 2026-07-22. Section 1 corrected 2026-12-01; the phase 2 plan is
+[23 — the campaign as a separate mode](23-campaign-separate-mode.md).
 
 ## 1. Why this matters more than a normal "we'll add it later"
 
 The campaign is not a feature bolted onto Arcs; in HRF it is roughly **half the rules code**
 (`game-blight.scala` 2,425 lines + `game-summit.scala` 975 + `game-fates-common.scala` 323 +
-~4,900 lines across 24 fate modules ≈ 8,600 of ~21,600 total). It adds non-player factions, a
+6,198 lines across 24 fate modules ≈ 9,900 of ~21,600 total). It adds non-player factions, a
 second card deck, a second board configuration, an extra structural layer above chapters (acts),
 simultaneous multi-player negotiation, and 24 distinct alternate win conditions that attach to
 players mid-game.
 
-"We'll refactor when we get there" is not viable at that size. The good news is that HRF proves
-it can be purely additive — the base rules contain almost no campaign awareness. That works
-because of a handful of specific design choices, and those are what phase 1 must adopt.
+"We'll refactor when we get there" is not viable at that size. A handful of specific design
+choices in HRF let campaign modules slot in ahead of the base ones, and those are what phase 1
+must adopt.
+
+> **This section used to say HRF "proves it can be purely additive — the base rules contain
+> almost no campaign awareness". That was wrong.** HRF's shared rules mention its `campaign` flag
+> on 46 lines across five files and name six fates outside the fate modules. The seven
+> constraints below are necessary and not sufficient: they let the campaign in, and they do not
+> keep it out of the base rules. docs/23 has the counts and the plan that follows from them.
 
 ## 2. The seven constraints on phase 1
 
