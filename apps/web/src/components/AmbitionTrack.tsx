@@ -303,10 +303,13 @@ export function AmbitionTrack({
         />
       </div>
 
-      <div className="goal-row">
-        <img src={asset(`game-assets/goal-${threshold}.webp`)} alt={`${threshold} power`} />
-        <span>to win</span>
-      </div>
+      {/* A campaign act has no power goal: it ends on its last chapter. Base games sit at act 0. */}
+      {state.act >= 1 ? null : (
+        <div className="goal-row">
+          <img src={asset(`game-assets/goal-${threshold}.webp`)} alt={`${threshold} power`} />
+          <span>to win</span>
+        </div>
+      )}
 
       <Supply state={state} />
     </div>
@@ -368,7 +371,8 @@ function AmbitionFallback({
         available: {state.ambitionable.map((m) => `${m.high}/${m.low}`).join('  ') || '—'}
       </div>
       <div className="ambition-avail">
-        chapter {state.chapter} · {threshold} power to win
+        chapter {state.chapter}
+        {state.act >= 1 ? '' : ` · ${threshold} power to win`}
       </div>
     </div>
   )

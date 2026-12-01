@@ -88,7 +88,7 @@ import { VoxModule } from './rules/vox.js'
 import { AMBITIONS } from './state.js'
 import type { BotLevel } from './ai/levels.js'
 import type { LeadersAndLoreOptions } from './leaders.js'
-import type { GameState } from './state.js'
+import type { GameState, RuleModuleId } from './state.js'
 import { emptyTracker } from './tracker.js'
 
 export interface NewGameOptions {
@@ -96,8 +96,17 @@ export interface NewGameOptions {
   readonly board: string
   readonly factions: readonly FactionId[]
   readonly seed: number
-  /** Campaign only. Phase 2 adds 'empire', 'blights', 'free'. */
+  /** Rules-driven colors that hold pieces but are never a player: 'empire', 'blights', 'free'. */
   readonly npcColors?: readonly ColorId[]
+  /**
+   * Rule modules placed ahead of the base chain, by id; the first module to handle an action wins.
+   *
+   * How a mode that is not the base game gets its rules in without the base rules knowing it
+   * exists (docs/23 section 3). Absent for a base game, whose chain is then exactly what it was.
+   * The registry the game runs under must hold every module named here, so a save from a mode this
+   * build does not have fails at its first action with the missing module's name.
+   */
+  readonly modules?: readonly RuleModuleId[]
   /** Omitted for a base game; present to play with leaders and lore. */
   readonly leadersAndLore?: LeadersAndLoreOptions
   /**
@@ -145,10 +154,16 @@ export function createGame(options: NewGameOptions): GameState {
     board: variant,
     factions: [...options.factions],
     colors: [...options.factions, ...(options.npcColors ?? [])],
-    ruleChain:
-      options.leadersAndLore === undefined
-        ? ['setup', 'turn', 'ambitions', 'standard-actions', 'battle', 'vox']
-        : ['leaders', 'setup', 'turn', 'ambitions', 'standard-actions', 'battle', 'vox'],
+    ruleChain: [
+      ...(options.modules ?? []),
+      ...(options.leadersAndLore === undefined ? [] : ['leaders']),
+      'setup',
+      'turn',
+      'ambitions',
+      'standard-actions',
+      'battle',
+      'vox',
+    ],
     act: 0,
     chapter: 0,
     round: 0,

@@ -1,0 +1,72 @@
+/**
+ * @arcs/campaign — The Blighted Reach, as a separate mode.
+ *
+ * The boundary this package exists to hold (docs/23-campaign-separate-mode.md):
+ *
+ *   - It depends on `@arcs/engine`. The engine never imports it.
+ *   - A game is a campaign game because its options name this module (`modules: ['campaign']`),
+ *     which puts it at the front of that game's rule chain. A base game's chain never holds it,
+ *     so no code here runs in a base game.
+ *   - The base rules gain no campaign branch. This module intercepts the actions it changes and
+ *     hands everything else on down the chain.
+ *
+ * Slice 0 is the shell: campaign setup on the full board with the Empire's, the Blight's and the
+ * Free pieces, the base turn loop, and a stop after Act I's three chapters. The non-player pieces
+ * have no rules of their own yet; docs/23 section 7 says what the base rules do with them.
+ */
+
+import { NPC_COLOR_IDS, defaultRegistry } from '@arcs/engine'
+import type { FactionId, NewGameOptions, RuleRegistry } from '@arcs/engine'
+
+import { CAMPAIGN_MODULE, CampaignModule } from './module.js'
+import { CAMPAIGN_BOARD } from './setup.js'
+
+export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
+export {
+  BLIGHT_PIECES,
+  CAMPAIGN_BOARD,
+  EMPIRE_CLUSTER_PAIRS,
+  FREE_CITIES,
+  FREE_CITY_SYMBOLS,
+  FREE_STARPORTS,
+  IMPERIAL_SHIPS,
+  PlaceBuilding,
+} from './setup.js'
+
+export interface CampaignSetup {
+  /** Seating order, two to four players. */
+  readonly factions: readonly FactionId[]
+  readonly seed: number
+}
+
+/**
+ * The options of a campaign game.
+ *
+ * Built here so the three things that make a game a campaign — the full board, the non-player
+ * colors and this module at the front of the chain — are never assembled by hand. No bot seats:
+ * the campaign is played by humans until it has bots of its own (docs/23 decision 4).
+ */
+export function campaignOptions(setup: CampaignSetup): NewGameOptions {
+  return {
+    board: CAMPAIGN_BOARD,
+    factions: [...setup.factions],
+    seed: setup.seed,
+    npcColors: [...NPC_COLOR_IDS],
+    modules: [CAMPAIGN_MODULE],
+  }
+}
+
+/** Whether these options describe a campaign game. */
+export function isCampaign(options: Pick<NewGameOptions, 'modules'>): boolean {
+  return options.modules?.includes(CAMPAIGN_MODULE) ?? false
+}
+
+/**
+ * The base registry plus the campaign module.
+ *
+ * A registry only supplies the modules a game's chain names, so a base game run under this one
+ * plays exactly as it does under `defaultRegistry()`.
+ */
+export function campaignRegistry(): RuleRegistry {
+  return defaultRegistry().register(CampaignModule)
+}

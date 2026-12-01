@@ -256,6 +256,43 @@ describe('rule chain lives in state and is modifiable at runtime', () => {
     ])
   })
 
+  it('options can name modules that go ahead of the base chain', () => {
+    const base = { board: 'Board3MixUp', factions: THREE, seed: 1 }
+    const plain = createGame(base).ruleChain
+
+    // Absent and empty are the base chain exactly, so a base game is unchanged by the option.
+    expect(createGame({ ...base, modules: [] }).ruleChain).toEqual(plain)
+    expect(createGame({ ...base, modules: ['interceptor'] }).ruleChain).toEqual([
+      'interceptor',
+      ...plain,
+    ])
+    // Ahead of Leaders and Lore's module as well, which still leads the base modules.
+    const lore = { ...base, leadersAndLore: { expansion: false, lorePerPlayer: 1 } }
+    expect(createGame(lore).ruleChain).toEqual(['leaders', ...plain])
+    expect(createGame({ ...lore, modules: ['interceptor'] }).ruleChain).toEqual([
+      'interceptor',
+      'leaders',
+      ...plain,
+    ])
+  })
+
+  it('a named module handles its actions from the first step of the game', () => {
+    const registry = defaultRegistry().register(Interceptor)
+    const started = startGame(
+      { board: 'Board3MixUp', factions: THREE, seed: 1, modules: ['interceptor'] },
+      registry,
+    )
+    // Setup ran under the base rules; the first chapter start was the interceptor's.
+    expect(started.state.chapter).toBe(99)
+    expect(started.continue.kind).toBe('gameOver')
+  })
+
+  it('a game naming a module the registry lacks fails with that module named', () => {
+    expect(() =>
+      startGame({ board: 'Board3MixUp', factions: THREE, seed: 1, modules: ['interceptor'] }),
+    ).toThrow('rule module not registered: interceptor')
+  })
+
   it('a module prepended mid-game intercepts ahead of existing rules', () => {
     // This is what a fate does when it attaches during a campaign.
     const registry = defaultRegistry().register(Interceptor)

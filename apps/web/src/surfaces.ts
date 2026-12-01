@@ -195,6 +195,11 @@ const MAP = [
   'action/tax-city',
   'action/lore-prune',
   'vox/free-city',
+  /*
+   * Campaign setup: a building and three ships in a system the Empire holds. The same gesture as
+   * Build — the systems ring, and the popover offers City or Starport.
+   */
+  'campaign/place',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

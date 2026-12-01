@@ -43,7 +43,14 @@ export function systemId(cluster: number, symbol: Symbol_): SystemId {
 // --- Pieces ----------------------------------------------------------------
 
 export const PIECES = ['Ship', 'City', 'Starport', 'Agent'] as const
-export type Piece = (typeof PIECES)[number]
+
+/**
+ * Pieces only a rules-driven color owns. Vocabulary only, like `NPC_COLOR_IDS`: no rule in this
+ * package places or reads one, so a base game never holds any. See docs/23.
+ */
+export const NPC_PIECES = ['Blight'] as const
+
+export type Piece = (typeof PIECES)[number] | (typeof NPC_PIECES)[number]
 
 /**
  * Figures are value objects, but JS has no structural equality, so every figure is

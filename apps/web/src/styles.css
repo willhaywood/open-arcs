@@ -154,6 +154,13 @@ button {
   letter-spacing: 0.04em;
   text-transform: none;
 }
+/* What the campaign preview is and is not, under the Game switch. */
+.ng-mode-note {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .seg,
 .seed-row {
   display: flex;
@@ -172,6 +179,12 @@ button {
   background: rgba(201, 169, 97, 0.16);
   border-color: var(--gold);
   color: var(--gold);
+}
+/* The Game switch holds words, not digits: sized to its labels, one line each. */
+.seg.ng-mode button {
+  flex: 0 0 auto;
+  padding: 9px 16px;
+  white-space: nowrap;
 }
 .seed-row input {
   flex: 1;

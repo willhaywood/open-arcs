@@ -2,7 +2,8 @@
 
 Status: research notes on the reference implementation. Decisions taken from this analysis live in
 [02](02-technology-choice.md), [03](03-ai-approach.md) and [04](04-scope-and-phasing.md).
-Date: 2026-07-22
+Date: 2026-07-22. Sections 2, 3.2 and 6 corrected 2026-12-01 against
+[23 — the campaign as a separate mode](23-campaign-separate-mode.md) section 1.
 
 ## 1. What HRF is
 
@@ -36,7 +37,7 @@ the whole game, including expansions:
 | Summits (campaign negotiation) | `game-summit.scala` | 975 |
 | Battle resolution | `game-battle.scala` | 747 |
 | Lore, leaders, guilds, movement, setup | `game-lore/-leaders/-guilds/-movement/-base` | ~1,600 combined |
-| **24 Fate modules** | `fate-*.scala` | ~4,900 combined |
+| **24 Fate modules** | `fate-*.scala` | 6,198 combined |
 | Bots | `bot-new.scala`, `bot-end-of-chapter.scala`, `bot-old.scala`, `bot-random.scala` | ~770 |
 
 So the reference covers: base game (3–4p, with the alternate 3p/4p setups — Mix Up, Frontiers,
@@ -95,8 +96,14 @@ always    -> Guilds, Battle, Movement, Common
 
 `internalPerform` walks the list, and the first expansion that does not return `UnknownContinue`
 wins (`arcs/game.scala:1785`). Each expansion is a big `match` on action type. This is how
-expansion content overrides base content without base code knowing about it — the campaign
-expansion sits *earlier* in the chain and intercepts.
+expansion content overrides base content — the campaign expansion sits *earlier* in the chain
+and intercepts.
+
+The chain does not keep the campaign out of the shared rules. The reference's shared rule files
+mention its `campaign` flag on 46 lines (`game.scala` 16, `game-common.scala` 13,
+`game-battle.scala` 4, `game-movement.scala` 11, `game-base.scala` 2) and name six fates (Judge,
+Conspirator, Pirate, Pathfinder, Admiral, Gate Wraith) outside the fate modules.
+[23](23-campaign-separate-mode.md) section 1 has the counts and what those lines do.
 
 Each of the 24 fates is its own expansion module, pushed onto the front of the chain when the
 fate is assigned mid-campaign (`game-blight.scala:479`).
@@ -293,8 +300,9 @@ Independent of stack:
   falling through. Makes the whole engine testable without a UI.
 - **Journal-of-actions as the save format**, with all randomness recorded as actions. Free undo,
   free replay, tiny saves, reproducible bug reports.
-- **Expansion chain** for optional content, so the base rules never branch on "is the campaign
-  on".
+- **Expansion chain** for optional content. It lets campaign modules sit ahead of the base ones.
+  It does not stop the base rules branching on "is the campaign on": the reference's still do,
+  inline. [23](23-campaign-separate-mode.md) is how this project avoids that.
 - **UI renders `Ask(...)`**, so the presentation layer holds no rules knowledge.
 - **Colour-indexed region bitmap** for map hit-testing and in-region piece placement.
 - **Identity trackers** keyed by location, with validity rules — catches a large class of

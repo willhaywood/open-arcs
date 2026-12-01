@@ -83,7 +83,7 @@ export function ChapterInterlude(): JSX.Element | null {
             </p>
           ) : null}
 
-          <PowerStrip report={report} />
+          <PowerStrip report={report} act={prevState.act} />
         </div>
 
         <footer className="il-foot">
@@ -183,7 +183,7 @@ function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Elem
   )
 }
 
-function PowerStrip({ report }: { report: ChapterReport }): JSX.Element {
+function PowerStrip({ report, act }: { report: ChapterReport; act: number }): JSX.Element {
   const threshold = 39 - report.factions.length * 3
   return (
     <div className="il-power-strip">
@@ -201,12 +201,15 @@ function PowerStrip({ report }: { report: ChapterReport }): JSX.Element {
           </span>
         </span>
       ))}
-      <img
-        className="il-goal"
-        src={asset(`game-assets/goal-${threshold}.webp`)}
-        alt={`${threshold} power to win`}
-        title={`${threshold} power wins the game`}
-      />
+      {/* A campaign act has no power goal. Base games sit at act 0. */}
+      {act >= 1 ? null : (
+        <img
+          className="il-goal"
+          src={asset(`game-assets/goal-${threshold}.webp`)}
+          alt={`${threshold} power to win`}
+          title={`${threshold} power wins the game`}
+        />
+      )}
     </div>
   )
 }

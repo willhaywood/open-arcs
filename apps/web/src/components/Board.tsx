@@ -230,12 +230,17 @@ function piecePickTargets(
   return [...out.values()]
 }
 
-/** Build: the systems something could go up in, each carrying its options for the popover. */
+/**
+ * Build: the systems something could go up in, each carrying its options for the popover.
+ *
+ * The campaign's setup placement (`campaign/place`) is the same gesture — pick a system, then
+ * City or Starport — so it rides the same rings and popover rather than growing its own.
+ */
 function buildPicks(cont: Continue): Map<string, Action[]> {
   const m = new Map<string, Action[]>()
   if (cont.kind !== 'ask') return m
   for (const a of cont.actions) {
-    if (a.type !== 'action/build') continue
+    if (a.type !== 'action/build' && a.type !== 'campaign/place') continue
     const s = String(a['system'])
     m.set(s, [...(m.get(s) ?? []), a])
   }
@@ -538,6 +543,8 @@ export function Board({ state, cont }: Props): JSX.Element {
   const repairs = repairTargets(state, cont)
   const piecePicks = piecePickTargets(state, cont)
   const builds = buildPicks(cont)
+  /** The build rings are showing a campaign setup placement, not a Build action. */
+  const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
   // Which system's build popover is open. Reset with the ask, like `from`.
   const [buildAt, setBuildAt] = useState<string | null>(null)
   const repairOut =
@@ -786,7 +793,11 @@ export function Board({ state, cont }: Props): JSX.Element {
                 }
               }}
             >
-              <title>{opts.length === 1 ? String(opts[0]!['label']) : `Build in ${id}…`}</title>
+              <title>
+                {opts.length === 1
+                  ? String(opts[0]!['label'])
+                  : `${placing ? 'Place' : 'Build'} in ${id}…`}
+              </title>
               <Reticle cx={cx} cy={cy} kind={buildAt === id ? 'locked' : 'dest'} />
               <circle className="sys-target" cx={cx} cy={cy} r={r} />
             </g>
@@ -932,9 +943,13 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : builds.size > 0 ? (
         <div className="board-hint">
-          {buildAt === null
-            ? 'Build — click a system'
-            : `Building in ${buildAt} — pick what goes up`}
+          {placing
+            ? buildAt === null
+              ? 'Place a building and 3 ships — click a system the Empire holds'
+              : `Placing in ${buildAt} — City or Starport`
+            : buildAt === null
+              ? 'Build — click a system'
+              : `Building in ${buildAt} — pick what goes up`}
           {buildOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(buildOut)}>
               {String(buildOut['label'] ?? 'Cancel')}
@@ -1329,6 +1344,7 @@ const PIECE_ART: Record<string, string> = {
   City: 'city',
   Starport: 'starport',
   Agent: 'agent',
+  Blight: 'blight',
 }
 
 /** Native on-map size of each token, from the asset dimensions. */
@@ -1337,6 +1353,7 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   City: { w: 122, h: 122 },
   Starport: { w: 122, h: 122 },
   Agent: { w: 42, h: 68 },
+  Blight: { w: 71, h: 90 },
 }
 
 const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing

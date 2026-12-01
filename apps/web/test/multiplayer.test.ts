@@ -13,8 +13,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { hashFor, linkFor, parseLink } from '../src/multiplayer/link.js'
 import { Session } from '../src/multiplayer/session.js'
 import type { SessionHost } from '../src/multiplayer/session.js'
+import { campaignOptions } from '@arcs/campaign'
 import { applyExternal, encodeAction, startGame, defaultRegistry } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
+
+import { gameRegistry } from '../src/registry.js'
 
 const registry = defaultRegistry()
 const API = 'https://arcs.test'
@@ -215,5 +218,34 @@ describe('a joined session, against the real server', () => {
     session.leave()
 
     expect((await store.read(created.gameId, 0))?.entries).toEqual([])
+  })
+
+  /*
+   * The session replays a joined game itself, apart from the store. A campaign game replayed
+   * there under the base registry would fail on its first action, and only for the players who
+   * joined by link — so the join is exercised with a campaign game and a move already made.
+   */
+  it('joins a campaign game and replays it under the campaign rules', async () => {
+    const campaign = campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 5 })
+    const store = new MemoryStore()
+    serve(store)
+    const created = await store.create(campaign, ['red', 'yellow', 'blue'])
+
+    const fresh = startGame(campaign, gameRegistry())
+    const placement = (fresh.continue as { actions: Action[] }).actions[0]!
+    expect(placement.type).toBe('campaign/place')
+    const red = created.seats.find((seat) => seat.faction === 'red')!
+    await store.append(created.gameId, red.seatToken, 0, encodeAction(placement))
+
+    const yellow = created.seats.find((seat) => seat.faction === 'yellow')!
+    const h = host()
+    const session = new Session(API, { gameId: created.gameId, seatToken: yellow.seatToken }, h)
+    await session.join()
+    session.leave()
+
+    expect(h.result?.state.ruleChain[0]).toBe('campaign')
+    expect(h.result?.state.journal).toEqual([encodeAction(placement)])
+    // Red has placed, so the setup has moved on to yellow.
+    expect(h.result?.continue).toMatchObject({ kind: 'ask', faction: 'yellow' })
   })
 })

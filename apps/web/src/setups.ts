@@ -43,5 +43,10 @@ export const SETUP_CARDS: Record<string, SetupCard> = {
  * without a card entry still shows something rather than a blank.
  */
 export function setupLabel(board: string): string {
-  return SETUP_CARDS[board]?.label ?? board
+  return SETUP_CARDS[board]?.label ?? UNCARDED[board] ?? board
+}
+
+/** Boards no setup card deals. The campaign's full map is set up by rolls, not by a card. */
+const UNCARDED: Record<string, string> = {
+  BoardFull: 'The Blighted Reach',
 }
