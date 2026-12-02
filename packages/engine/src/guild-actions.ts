@@ -24,7 +24,7 @@ import {
   rules,
   slotsOf,
 } from './control.js'
-import { BASE_COURT, courtSlots, hasGuild, securedCards } from './court.js'
+import { BASE_COURT, hasGuild, securedCards, slotsInCourt } from './court.js'
 import { Location, parseFigureId } from './ids.js'
 import {
   FORCE_BEAMS,
@@ -77,7 +77,7 @@ export function rivalAgentsOn(
  */
 export function abductableSlots(state: GameState, faction: FactionId): readonly number[] {
   const reach = weaponReach(state, faction)
-  return courtSlots(state.factions.length).filter((n) => {
+  return slotsInCourt(state).filter((n) => {
     const rivals = rivalAgentsOn(state, faction, n).length
     return rivals > 0 && rivals < reach
   })

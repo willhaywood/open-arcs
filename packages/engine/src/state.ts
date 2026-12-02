@@ -93,6 +93,11 @@ export interface RuleHooks {
     system: SystemId,
   ) => boolean | undefined
   /**
+   * The court slots that may be influenced and secured. Base: the row for the player count. A
+   * mode may add a slot of its own, for a card that stays in the court when it is secured.
+   */
+  readonly courtSlots?: (state: GameState) => readonly number[] | undefined
+  /**
    * Resources of one kind a faction holds outside its own slots, which count toward an ambition
    * as its tokens do. Base: none.
    */

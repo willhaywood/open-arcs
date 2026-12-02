@@ -1739,6 +1739,10 @@ button {
   border-color: var(--line);
   color: var(--muted);
 }
+/* Campaign: the Imperial Council, Decided, takes no agents until something reopens it. */
+.court-slot.decided .court-art {
+  filter: saturate(0.5) brightness(0.75);
+}
 /* How many tokens the Imperial Trust holds, beside the First Regent's star. */
 .pb-trust-n {
   margin-left: 3px;

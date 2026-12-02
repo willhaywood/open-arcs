@@ -8,10 +8,13 @@
 
 import {
   CardLocation,
+  CourtPile,
   Location,
   advance,
   applyExternal,
   contentsOf,
+  courtCard,
+  courtSlots,
   isSuitCard,
   move,
   moveAll,
@@ -331,6 +334,19 @@ describe('the end of a round with an Event in it', () => {
 
 // --- Blight Crises ---------------------------------------------------------------------------
 
+/**
+ * The same position with no Vox card in the Court's row, so that resolving the Crises is the
+ * Blight's alone. The Court Crises have their own tests (`court.test.ts`).
+ */
+function quietCourt(state: GameState): GameState {
+  let courtCards = state.courtCards
+  for (const n of courtSlots(state.factions.length)) {
+    const card = contentsOf(courtCards, CourtPile.slot(n))[0]
+    if (card !== undefined && courtCard(card).kind === 'vox') courtCards = move(courtCards, card, 'court:box')
+  }
+  return { ...state, courtCards }
+}
+
 const THEN: Action = { type: 'turn/lead-main', faction: 'red' }
 
 const piecesAt = (state: GameState, color: string, s: SystemId, piece?: string): string[] =>
@@ -350,7 +366,7 @@ interface Scene {
  * crisis under test is the only one.
  */
 function scene(spec: Scene): { state: GameState; system: SystemId } {
-  const base = afterSetup(5).state
+  const base = quietCourt(afterSetup(5).state)
   const system = base.board.systems.find((s) => piecesAt(base, 'blights', s).length > 0)!
   let figures = base.figures
   let damaged = [...base.damaged]
@@ -468,7 +484,7 @@ describe('a Blight Crisis', () => {
   })
 
   it('does not touch buildings, the Blight itself, or a system with no Blight', () => {
-    const base = afterSetup(5).state
+    const base = quietCourt(afterSetup(5).state)
     const after = advance(base, { type: 'campaign/crises', then: THEN }, registry).state
     const buildings = (state: GameState) =>
       state.board.systems.flatMap((s) =>
@@ -522,21 +538,36 @@ describe('whole games with Event cards in them', () => {
         }
 
         // Read the log: an event is owed from the first Event played until the dice are rolled,
-        // and nothing may be led while one is owed.
+        // and nothing may be led while one is owed. A round in which the Council was secured
+        // owes the Council's decision instead, and that takes the Event's place.
         let owed = false
+        let council = false
+        let decided = false
         for (const line of r.state.log) {
           if (line.includes('played an Event')) owed = true
           if (line.includes('for no actions')) noActions += 1
+          if (line.endsWith('secured the Imperial Council')) council = true
+          if (line.startsWith('The Imperial Council has decided for')) {
+            expect(council).toBe(true)
+            council = false
+            owed = false
+            decided = true
+          }
           if (line.includes('rolled the event dice')) {
-            expect(owed).toBe(true)
+            // By the initiative holder for an Event, or by the Council's securer choosing Crises.
+            expect(owed || decided).toBe(true)
             owed = false
             rolled += 1
             outcomes.add(/dice: (\w+)/.exec(line)![1]!)
           }
-          if (/ led with /.test(line) || /^Chapter \d/.test(line)) expect(owed).toBe(false)
+          if (/ led with /.test(line) || /^Chapter \d/.test(line)) {
+            expect(owed).toBe(false)
+            expect(council).toBe(false)
+            decided = false
+          }
           if (line.startsWith('Blight crisis in')) crisisHits += 1
         }
-        if (r.continue.kind === 'gameOver') expect(owed).toBe(false)
+        if (r.continue.kind === 'gameOver') expect(owed || council).toBe(false)
 
         // The save replays to the same game.
         const again = replayGame(o, r.state.journal, registry)

@@ -22,6 +22,7 @@ import {
 } from '@arcs/engine'
 import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
 
+import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { campaignState, isRegent } from './state.js'
@@ -65,6 +66,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`).
   alsoHolds: trustHolding,
+
+  // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
+  courtSlots: campaignCourtSlots,
 
   /*
    * Imperial Control & Command: "The Empire controls all systems that have any number of fresh

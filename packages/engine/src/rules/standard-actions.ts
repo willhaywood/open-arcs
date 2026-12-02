@@ -51,7 +51,7 @@ import {
 } from '../resources.js'
 import type { GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
-import { CourtPile, courtCard, courtSlots, hasGuild } from '../court.js'
+import { CourtPile, courtCard, courtSlots, hasGuild, slotsInCourt } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
@@ -1908,9 +1908,8 @@ function offerInfluence(state: GameState, faction: FactionId, then: PipReturn): 
    * my agents, so an existing secure elsewhere cannot be broken by this placement).
    */
   const mustSecure = then.type === 'leaders/must-follow' && then['act'] === 'Secure'
-  const secureSomewhere =
-    mustSecure && courtSlots(state.factions.length).some((n) => canSecure(state, faction, n))
-  const options: Action[] = courtSlots(state.factions.length)
+  const secureSomewhere = mustSecure && slotsInCourt(state).some((n) => canSecure(state, faction, n))
+  const options: Action[] = slotsInCourt(state)
     .filter((n) => cardInSlot(state, n) !== undefined)
     .filter((n) => !mustSecure || secureSomewhere || securesWithOneMore(state, faction, n))
     .map((n) => ({
@@ -1960,7 +1959,7 @@ function performInfluence(
 /** The Noble's second influence: the same menu, marked so it cannot buy a third. */
 function offerSecondInfluence(state: GameState, faction: FactionId, then: PipReturn): Continue {
   if (reservePiece(state, faction, 'Agent') === undefined) return C.then(then as Action)
-  const options: Action[] = courtSlots(state.factions.length)
+  const options: Action[] = slotsInCourt(state)
     .filter((n) => cardInSlot(state, n) !== undefined)
     .map((n) => ({
       ...InfluenceSlot(faction, n, then),
@@ -2002,7 +2001,7 @@ function securesWithOneMore(state: GameState, faction: FactionId, n: number): bo
 /** Whether influencing any slot could satisfy the must-Secure rider — gates the pair's offer. */
 export function canMustSecureInfluence(state: GameState, faction: FactionId): boolean {
   if (reservePiece(state, faction, 'Agent') === undefined) return false
-  return courtSlots(state.factions.length).some(
+  return slotsInCourt(state).some(
     (n) => canSecure(state, faction, n) || securesWithOneMore(state, faction, n),
   )
 }
@@ -2027,7 +2026,7 @@ function canSecure(state: GameState, faction: FactionId, n: number): boolean {
 }
 
 function offerSecure(state: GameState, faction: FactionId, then: PipReturn): Continue {
-  const options: Action[] = courtSlots(state.factions.length)
+  const options: Action[] = slotsInCourt(state)
     .filter((n) => canSecure(state, faction, n))
     .map((n) => ({
       ...SecureSlot(faction, n, then),
@@ -2066,6 +2065,8 @@ function performSecure(
   const cardId = cardInSlot(state, slot)
   if (cardId === undefined) throw new Error(`no card in court slot ${slot}`)
   const card = courtCard(cardId)
+  // A card that stays in the court is its mode's to secure: nothing here knows what it does.
+  if (card.kind === 'council') throw new Error(`${card.name} is not taken from the court`)
 
   let figures = state.figures
   let captured = 0

@@ -28,6 +28,7 @@ import {
   TurnModule,
   cardId,
   contentsOf,
+  courtSlots,
   deckFor,
   move,
   moveAll,
@@ -39,7 +40,7 @@ import {
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
-import { PLANET_SYMBOLS, withCampaignState } from './state.js'
+import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { EventRoll } from './state.js'
 
 /** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
@@ -86,8 +87,20 @@ const Mirror = (faction: FactionId, card: string, pips: number): Action => ({
  * declaring takes the card's strength, not its actions.
  */
 function mirrorPips(state: GameState, faction: FactionId): number {
-  const rivalPlayedOne = state.roundPlays.some((p) => p.kind === 'mirror' && p.faction !== faction)
-  return rivalPlayedOne ? 0 : (state.lead?.pips ?? 0)
+  return whyNoActions(state, faction) === undefined ? (state.lead?.pips ?? 0) : 0
+}
+
+/** What a rival did earlier this round that leaves `faction`'s Event with no actions, if anything. */
+function whyNoActions(state: GameState, faction: FactionId): string | undefined {
+  if (state.roundPlays.some((p) => p.kind === 'mirror' && p.faction !== faction)) {
+    return 'a rival played one earlier this round'
+  }
+  // "... or secured the Imperial Council earlier this round" (p12).
+  const securedBy = campaignState(state).councilSecuredBy
+  if (securedBy !== undefined && securedBy !== faction) {
+    return 'a rival secured the Imperial Council earlier this round'
+  }
+  return undefined
 }
 
 /** A follower's choices: the base rules' plays for its suit cards, and a mirror for each Event. */
@@ -133,7 +146,7 @@ export function performMirror(state: GameState, action: Action): RuleResult {
       ...state.log,
       pips > 0
         ? `${faction} played an Event, mirroring ${lead.cardId} (${pips} pip${pips === 1 ? '' : 's'})`
-        : `${faction} played an Event for no actions: a rival played one earlier this round`,
+        : `${faction} played an Event for no actions: ${whyNoActions(state, faction) ?? ''}`,
     ],
   }
   return { state: next, continue: C.then(CheckSeize(faction, pips, lead.suit)) }
@@ -186,15 +199,22 @@ const ResolveEdicts = (then: Action): Action => ({ type: 'campaign/edicts', then
  * whether initiative changes" (p13), ahead of the next round or the chapter's end.
  */
 export function performRoundEnd(state: GameState, action: Action): RuleResult {
-  if (!state.roundPlays.some((p) => p.kind === 'mirror')) return unhandled(state)
+  const securedBy = campaignState(state).councilSecuredBy
+  if (securedBy === undefined && !state.roundPlays.some((p) => p.kind === 'mirror')) return unhandled(state)
 
   const base = TurnModule.perform(state, action)
   if (base.continue.kind !== 'then') {
     throw new Error(`the round's end was expected to step on, not to ${base.continue.kind}`)
   }
+  const then = base.continue.action
+  // "If the Imperial Council is secured during the same round as any Event cards are played,
+  // resolve the Council and do not resolve the Event card" (p13).
+  if (securedBy !== undefined) {
+    return { state: base.state, continue: C.then({ type: 'campaign/council', faction: securedBy, then }) }
+  }
   const holder = base.state.initiativeOrder[0]
   if (holder === undefined) throw new Error('nobody holds the initiative')
-  return { state: base.state, continue: C.then(RollEvent(holder, base.continue.action)) }
+  return { state: base.state, continue: C.then(RollEvent(holder, then)) }
 }
 
 /**
@@ -348,9 +368,13 @@ function blightCrises(state: GameState): GameState {
 
 /**
  * Resolve the Crises: "the Blight Crises, then Fate Crises, and finally Court Crises" (p18).
- * The last two read cards the campaign does not have yet (docs/23), so today this is the Blight.
+ * There are no fates yet (docs/23), so the Court's Vox cards follow the Blight directly
+ * (`court.ts`).
  */
 export function performCrises(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
-  return { state: blightCrises(state), continue: C.then(then) }
+  return {
+    state: blightCrises(state),
+    continue: C.then({ type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }),
+  }
 }

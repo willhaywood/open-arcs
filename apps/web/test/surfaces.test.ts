@@ -79,6 +79,12 @@ describe('the campaign\'s own asks', () => {
       'campaign/expel',
       'campaign/forgive',
       'campaign/arm',
+      'campaign/council-crises',
+      'campaign/council-edicts',
+      'campaign/council-steal',
+      'campaign/council-steal-done',
+      'campaign/fiasco-discard',
+      'campaign/intrigue-place',
     ]) {
       expect(lone(type), type).toBe('modal')
     }

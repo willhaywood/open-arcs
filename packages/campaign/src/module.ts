@@ -10,6 +10,31 @@ import { Continue as C, StartChapter, unhandled } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
 import {
+  buriesWhenDone,
+  departEnvoys,
+  isBlightLooms,
+  isCampaignSong,
+  performBloomDestroy,
+  performBurySlot,
+  performCouncil,
+  performCouncilCrises,
+  performCouncilEdicts,
+  performCouncilSteal,
+  performCouncilStealDone,
+  performCourtCrises,
+  performFiasco,
+  performFiascoDiscard,
+  performFreeCity,
+  performIntrigue,
+  performIntriguePlace,
+  performSecureCouncil,
+  performSecureIntrigue,
+  performVoxDone,
+  performVoxTrigger,
+  securesCouncil,
+  securesIntrigue,
+} from './court.js'
+import {
   performArm,
   performCollect,
   performDemand,
@@ -125,7 +150,8 @@ export const CampaignModule: RuleModule = {
         return performCrises(state, action)
       // The Edicts: the First Regent governs (`edicts.ts`).
       case 'campaign/edicts':
-        return performEdicts(state, action)
+        // At two players Guild Envoys Depart is in force too, and resolves first.
+        return performEdicts(departEnvoys(state), action)
       case 'campaign/policy-switch':
         return performSwitch(state, action)
       case 'campaign/policy-enforce':
@@ -144,6 +170,42 @@ export const CampaignModule: RuleModule = {
         return performRequisition(state, action)
       case 'campaign/arm':
         return performArm(state, action)
+      // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards (`court.ts`).
+      case 'action/secure':
+        if (securesCouncil(action)) return performSecureCouncil(state, action)
+        if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
+        return unhandled(state)
+      case 'campaign/council':
+        return performCouncil(state, action)
+      case 'campaign/council-steal':
+        return performCouncilSteal(state, action)
+      case 'campaign/council-steal-done':
+        return performCouncilStealDone(state, action)
+      case 'campaign/council-crises':
+        return performCouncilCrises(state, action)
+      case 'campaign/council-edicts':
+        return performCouncilEdicts(state, action)
+      case 'campaign/court-crises':
+        return performCourtCrises(state, action)
+      case 'campaign/bury-slot':
+        return performBurySlot(state, action)
+      case 'campaign/fiasco':
+        return performFiasco(state, action)
+      case 'campaign/fiasco-discard':
+        return performFiascoDiscard(state, action)
+      case 'campaign/intrigue':
+        return performIntrigue(state, action)
+      case 'campaign/intrigue-place':
+        return performIntriguePlace(state, action)
+      // Four of the base Vox steps, taken only for the campaign's own cards.
+      case 'vox/trigger':
+        return performVoxTrigger(state, action) ?? unhandled(state)
+      case 'vox/free-city':
+        return isCampaignSong(action) ? performFreeCity(state, action) : unhandled(state)
+      case 'vox/uprising':
+        return isBlightLooms(action) ? performBloomDestroy(state, action) : unhandled(state)
+      case 'vox/done':
+        return buriesWhenDone(action) ? performVoxDone(state, action) : unhandled(state)
       default:
         return unhandled(state)
     }

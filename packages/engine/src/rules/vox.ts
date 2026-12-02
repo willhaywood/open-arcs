@@ -331,6 +331,8 @@ export const VoxModule: RuleModule = {
           case 'bc26':
             return { state, continue: massUprising(state, faction, card, then) }
           case 'bc27':
+          // The campaign Court prints the same card. What becomes of it afterward is the mode's.
+          case 'cc11':
             return { state, continue: populistDemands(state, faction, card, then) }
           case 'bc28':
             return { state, continue: outrageSpreads(state, faction, card, then) }

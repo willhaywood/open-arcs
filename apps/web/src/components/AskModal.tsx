@@ -27,6 +27,9 @@ import { colorOf, textOn } from '../theme.js'
 
 const TILE_TYPES = ['vox/outrage', 'action/pressgang', 'leaders/mythic-place']
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give']
+/** Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. */
+const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-switch']
+const POLICY_ART: Record<string, string> = { war: 'aid03', peace: 'aid04', escalation: 'aid05' }
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -39,6 +42,10 @@ const TITLES: Record<string, string> = {
   'campaign/collect': 'The Imperial Demand',
   'campaign/expel': 'The Imperial Demand',
   'campaign/arm': 'Distribute Arms',
+  'campaign/council-crises': 'The Imperial Council',
+  'campaign/council-steal': 'The Imperial Council',
+  'campaign/fiasco-discard': 'Diplomatic Fiasco',
+  'campaign/intrigue-place': 'Council Intrigue',
 }
 
 /** The resource a tile option turns on. */
@@ -58,13 +65,19 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
   const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
+  const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The total partition's remainder: whatever else the engine offered, drawn rather than lost.
   const others = cont.actions.filter(
-    (a) => !escapes.includes(a) && !tiles.includes(a) && !cards.includes(a) && !trades.includes(a),
+    (a) =>
+      !escapes.includes(a) &&
+      !tiles.includes(a) &&
+      !cards.includes(a) &&
+      !trades.includes(a) &&
+      !policies.includes(a),
   )
 
-  // An ask with none of the three drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? trades[0] ?? others[0]
+  // An ask with none of the drawn families is titled by its first plain option.
+  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? others[0]
   const title = first !== undefined ? (TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
@@ -93,6 +106,34 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
                   <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt={r} />
                   <span>{String(a['label'] ?? r)}</span>
                 </button>
+              )
+            })}
+          </div>
+        ) : null}
+
+        {policies.length > 0 ? (
+          <div className="am-cards">
+            {policies.map((a, i) => {
+              const enforce = a.type === 'campaign/policy-enforce'
+              const policy = String(enforce ? a['policy'] : a['to'])
+              return (
+                <div key={i} className={`am-card-slot am-policy${enforce ? ' current' : ''}`}>
+                  <img
+                    src={asset(`game-assets/empire/${POLICY_ART[policy] ?? 'aid04'}.webp`)}
+                    alt={String(a['label'] ?? policy)}
+                    onError={(e) => {
+                      ;(e.target as HTMLImageElement).style.display = 'none'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="am-act"
+                    title={String(a['label'] ?? '')}
+                    onClick={() => store.apply(a)}
+                  >
+                    {enforce ? 'Enforce this Policy' : 'Change to this'}
+                  </button>
+                </div>
               )
             })}
           </div>

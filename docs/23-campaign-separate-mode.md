@@ -201,7 +201,8 @@ without measuring it, and it was wrong.
 **Setup steps the rulebook has and the game does not yet:**
 
 - The campaign Court: its own 15 cards, one lore card a player shuffled in, and the Imperial
-  Council as the leftmost card. The base court stands in.
+  Council as the leftmost card. The base court stands in. (Built since, without the lore:
+  section 11.)
 - Event cards in the action deck (built since: section 9), the edicts, and the fates.
 - **Two players only:** the six resource tokens matching the planets in the Empire's clusters go
   on the ambition boxes. The base game's two-player rule reads out-of-play clusters, and the
@@ -392,9 +393,9 @@ a function.
 - **The Edicts.** In this part the roll is made and logged and nothing follows it. Section 10
   builds them.
 - **Fate and Court Crises.** Both read cards the campaign does not have yet. The cluster and
-  symbol are rolled and kept for them.
+  symbol are rolled and kept for them. (The Court Crises are built since: section 11.)
 - **The Imperial Council** replaces the event in a round it was secured. It arrives with the
-  campaign Court.
+  campaign Court (section 11).
 - **Flagships** in a Blight Crisis (p24): there are none before Act II.
 - **Saves from before this change** do not replay: the deck they were dealt from had no Event
   cards. This is a preview, and no migration is written.
@@ -469,16 +470,19 @@ base rule that reads it.
 
 **Not built, or not as the rulebook has it.**
 
-- **Guild Envoys Depart**, the two-player edict, acts on the campaign Court and arrives with it.
-- **The First Regent leaving the Empire.** Only a rival can be expelled. Handing the tile on, or
-  dissolving the Empire when no regent is left, needs a Summit or the Council.
-- **Stealing from the Trust**: by an outlaw who secures the Council, or by a card such as
-  Silver-Tongues. The Trust's tokens are outside every rule that steals.
+- **Guild Envoys Depart**, the two-player edict, acts on the campaign Court and arrives with it
+  (section 11).
+- **The First Regent leaving the Empire.** Only a rival can be expelled. Dissolving the Empire
+  when no regent is left needs a Summit. The Council moves the tile from one regent to another
+  (section 11).
+- **Stealing from the Trust** by a card such as Silver-Tongues. The Trust's tokens are outside
+  every base rule that steals. An outlaw at the Council steals from it (section 11).
 - **What a Favor buys.** They are taken and counted. Spending one is a Summit (slice 4).
 - **Which token is taken** when a regent holds two of the kind demanded: the one in its
   highest slot. The rulebook leaves it to the First Regent; the slots differ only in raid cost.
 - **The Policy is not drawn on the board.** It is in the First Regent's tooltip, the Govern
-  dialog and the log. The three cards' art is in `empire/`, which the deploy removes.
+  dialog and the log. (The Govern dialog draws the three cards since section 11, which keeps
+  their art in the deploy.)
 - **The Intermission** returns the Trust to the supply. There is no Intermission yet.
 
 **Checks.**
@@ -496,3 +500,113 @@ base rule that reads it.
   the sweep reaches too rarely to prove; tests were added and all six now fail.
 - In the browser, with real clicks: the Govern dialog, a choice in the Demand, and the two
   Imperial ships placed on the map, with the Trust's count and the Favors on the player board.
+
+## 11. Slice 2, part three: the campaign Court and the Imperial Council
+
+The rules are the campaign rulebook's setup steps I and K (p5), the Imperial Council (p14), the
+Court Crises (p18) and Guild Envoys Depart (p21). The cards are read from the repo's own art:
+`assets/images/court/cc01` to `cc15` and `assets/images/empire/aid01a`, `aid01b` and `aid02`.
+The Arcs Fates reference (docs/01 section 8) was read for rulings on them.
+
+**Built.**
+
+- **The Court deck.** Fifteen cards: ten Guild cards and five Vox cards. Three are dealt at two
+  players and four otherwise. The base Court's other twenty-one cards are out of the game.
+- **The ten Guild cards are the base game's.** Mining Interest, Construction Union, Gatekeepers,
+  Shipping Interest, Skirmishers, Arms Union, Lattice Spies, Silver-Tongues, Sworn Guardians and
+  Elder Broker are the same cards in both decks (the reference gives them the same effects), so
+  the campaign deals them under their base ids and every rule they have is the base rule.
+- **The Imperial Council** has a slot of its own ahead of the row. In Session it is influenced
+  and secured like any card. Securing it takes nothing from the Court: it flips to Decided, the
+  securer's agents go home and the rivals' are captured, and the slot closes. At the end of that
+  round:
+  - a regent becomes First Regent, and the Imperial Trust goes with the tile;
+  - an outlaw steals from the Trust, one resource at a time, for as long as it has an empty slot
+    and chooses to. The First Regent loses a power for each, and the First Regent's Sworn
+    Guardians stops it;
+  - the securer then chooses the Crises or the Edicts. Choosing the Crises rolls the cluster and
+    the symbol.
+
+  It takes the place of the event in a round that also saw an Event card, and an Event played
+  after a rival secured the Council that round gives no actions.
+- **Court Crises** follow the Blight Crises: each Vox card in the row, left to right.
+  - Populist Demands: the declared ambition marker of highest power goes back to the Available
+    markers.
+  - Council Intrigue: the Council is back In Session, the agents on this card move to it, and
+    the card is buried.
+  - Diplomatic Fiasco: in turn order, each player with more Guild cards than agents in its
+    supply discards Guild cards until they are level, choosing which. The card is buried.
+  - Song of Freedom: the player with the most power replaces one of its cities with a Free city.
+  - Blight Looms: Blight in the rolled cluster is repaired, and each planet of the rolled symbol
+    with no Blight gets a damaged one, from the trophies of whoever holds the most if the supply
+    is empty. The card is buried.
+
+  A buried card goes under the deck, its agents go home, and its slot is filled from the top.
+- **The Vox cards, secured.**
+  - Populist Demands: any ambition may be declared, and the card is buried.
+  - Council Intrigue: the Council is back In Session, and the securer may put back out as many
+    agents as it had on the card, onto any Court card, the Council among them.
+  - Diplomatic Fiasco: the rivals resolve its Crisis.
+  - Song of Freedom: a city the securer controls, its own or a rival's, becomes a Free city, and
+    the securer may then seize the initiative. The card is shuffled into the deck.
+  - Blight Looms: the damaged Blight in one cluster where the securer has pieces is destroyed,
+    and taken as trophies.
+- **Guild Envoys Depart.** At two players, before the Policy is put: Guild cards in the row with
+  no agents on them are buried, and the row is refilled.
+- **On screen.** The Council stands first in the court rail, dimmed once Decided. Its choices,
+  Diplomatic Fiasco's discards and Council Intrigue's agents are dialogs. A city for Song of
+  Freedom and a cluster for Blight Looms are picked on the map. The Govern dialog now draws the
+  three Policy cards.
+
+**What the engine gained.** The widening of the court agreed before this part was built:
+
+- `hooks.courtSlots` and `slotsInCourt`: which slots may be influenced and secured. Influence,
+  Secure and Court Enforcers read it. A ransack still reads the row, so the Council cannot be
+  ransacked.
+- A third kind of court card, `council`: a card that stays in the court when it is secured. The
+  base rules refuse to take one; securing it is its mode's to resolve.
+- The campaign's five Vox cards and the Council in the engine's card table, so that a card in
+  the court has a name and a kind. No base deck holds them.
+- One line in the base Vox rules: the campaign's Populist Demands is the base card's effect.
+
+Everything else is the campaign module answering an action ahead of the base modules. Where a
+campaign choice is the same gesture as a base one, it is asked with the base action type and
+answered by the campaign: a city for Song of Freedom as the base card asks, a cluster for Blight
+Looms as Mass Uprising asks. The board draws both without knowing the difference.
+
+**The deploy keeps six images it used to delete**: the Council's two faces and the four edict
+cards, about 0.7 MB. The rest of `empire/` is still removed.
+
+**Not built, or not as the rulebook has it.**
+
+- **Lore in the Court deck.** Setup shuffles one lore card per player into the deck after the
+  deal. It is left for a change of its own, with each lore card checked against the laws.
+- **The Summit** the Council's securer may call, and the Petition that flips the Council back
+  In Session (slice 4). Until then only Council Intrigue reopens it.
+- **Attached cards.** Nothing attaches a card to another yet.
+- **Protected Guild cards.** Diplomatic Fiasco counts them and does not discard them; no card in
+  play protects one from a discard, so the count is all of them.
+- **A ransacked Vox card.** Taking one by razing a city resolves it as secured, except Council
+  Intrigue, which only reopens the Council: there are no agents of the taker's to move.
+- **The Guild cards' art** is the base printing's (`bc`), not the campaign's (`cc`). The text is
+  the same.
+- **Song of Freedom's Crisis on a tie** goes to the earliest in turn order. The card does not
+  say.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`, 37 tests: the deal at two to four players; the
+  Council's slot, its securing, and each of the three things that happen at the round's end;
+  each Vox card's Crisis and secured effect on positions set up by hand; Guild Envoys Depart;
+  and 42 whole games in which the fifteen cards, the Council and every player's ten agents are
+  counted after every answer and every save replays. All five Crises and all five secured
+  effects come up in them, and the First Regent's tile changes hands.
+- `packages/engine/test/court-slots.test.ts`, 10 tests, with no campaign involved.
+- Seventy-six deliberate breakages of these rules and of the engine lines that serve them were
+  each run against the tests. Seventy-one failed one at first. The five that did not: a buried
+  card's agents left on its slot; a Song of Freedom Crisis offering the initiative; Free cities
+  and cities the securer does not control offered to Song of Freedom; and Blight Looms offering a
+  cluster the securer has no piece in. Tests were added and all five now fail.
+- In the browser, with real clicks: the Council secured from the shelf, its decision at the
+  round's end, the new First Regent governing with the three Policy cards drawn, and the Council
+  dimmed in the rail.

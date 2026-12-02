@@ -13,16 +13,19 @@
 import { courtCard } from '@arcs/engine'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { asset } from '../assets.js'
+import { courtArt } from '../court-slot.js'
 
 export function CardZoom({
   cardId,
   onClose,
   children,
+  decided = false,
 }: {
   cardId: string
   onClose: () => void
   children?: React.ReactNode
+  /** Campaign: the Imperial Council's face. Only the court rail knows it; everything else is a card with one side. */
+  decided?: boolean
 }): JSX.Element {
   const card = courtCard(cardId)
 
@@ -51,12 +54,20 @@ export function CardZoom({
         <span className="cm-frame" aria-hidden="true" />
         <img
           className="court-modal-art"
-          src={asset(`game-assets/court/${cardId}.webp`)}
+          src={courtArt(cardId, decided)}
           alt={card.name}
         />
         <div className="court-modal-side">
           <div className="cm-name">{card.name}</div>
-          <div className="cm-kind">{card.kind === 'vox' ? 'Vox card' : 'Guild card'}</div>
+          <div className="cm-kind">
+            {card.kind === 'vox'
+              ? 'Vox card'
+              : card.kind === 'council'
+                ? decided
+                  ? 'Decided'
+                  : 'In Session'
+                : 'Guild card'}
+          </div>
           {children}
           <button className="ghost" onClick={onClose}>
             Close

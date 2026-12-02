@@ -259,7 +259,7 @@ export function NewGame(): JSX.Element {
               The Blighted Reach on the full map. The Empire&rsquo;s clusters, the Blight and the
               Free cities are rolled from the seed, and each player then places two buildings.
               Every player is a regent: the Empire holds its systems and you command its ships
-              where you have pieces of your own. Not in this preview yet: fates, the Council
+              where you have pieces of your own. Not in this preview yet: fates, summits
               and bots.
             </em>
           ) : null}

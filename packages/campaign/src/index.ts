@@ -23,6 +23,7 @@ import { CAMPAIGN_MODULE, CampaignModule } from './module.js'
 import { CAMPAIGN_BOARD } from './setup.js'
 
 export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
+export { CAMPAIGN_COURT, CAMPAIGN_GUILDS, COUNCIL_SLOT } from './court.js'
 export { Favors, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
 export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'

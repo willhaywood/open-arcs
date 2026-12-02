@@ -23,6 +23,7 @@
 
 import type { FactionId, LocationId } from './ids.js'
 import type { Resource } from './resources.js'
+import type { GameState } from './state.js'
 
 /**
  * Cards whose effects are referenced by name elsewhere in the rules. Named so the guards
@@ -65,7 +66,11 @@ export const COURT_SLOTS = 4
 export const COURT_SLOTS_TWO_PLAYER = 3
 export const AGENTS_PER_FACTION = 10
 
-export type CourtCardKind = 'guild' | 'vox'
+/**
+ * `council` is a card a mode sets in the court to stay there: it is influenced and secured like
+ * the rest, and securing it takes nothing away. The base game has none.
+ */
+export type CourtCardKind = 'guild' | 'vox' | 'council'
 
 export interface CourtCard {
   readonly id: string
@@ -138,7 +143,22 @@ export const BASE_COURT: readonly CourtCard[] = [
   vox('bc31', 'Call to Action'),
 ]
 
-const BY_ID = new Map(BASE_COURT.map((c) => [c.id, c]))
+/**
+ * The campaign Court's five Vox cards. They are in no base deck: a mode deals them and resolves
+ * them. They are listed here because a card in the court has to have a name and a kind.
+ */
+export const CAMPAIGN_VOX: readonly CourtCard[] = [
+  vox('cc11', 'Populist Demands'),
+  vox('cc12', 'Council Intrigue'),
+  vox('cc13', 'Diplomatic Fiasco'),
+  vox('cc14', 'Song of Freedom'),
+  vox('cc15', 'Blight Looms'),
+]
+
+/** The Imperial Council, which the campaign sets in a court slot of its own. */
+export const IMPERIAL_COUNCIL: CourtCard = { id: 'aid01', name: 'Imperial Council', kind: 'council' }
+
+const BY_ID = new Map([...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL].map((c) => [c.id, c]))
 
 export function courtCard(id: string): CourtCard {
   const found = BY_ID.get(id)
@@ -170,6 +190,15 @@ export function courtSize(players: number): number {
  */
 export function courtSlots(players: number): readonly number[] {
   return Array.from({ length: courtSize(players) }, (_, i) => i + 1)
+}
+
+/**
+ * The court slots a player may influence and secure right now: the row for this player count,
+ * unless a mode says otherwise (`RuleHooks.courtSlots`). A mode may add a slot of its own, and
+ * may close it again.
+ */
+export function slotsInCourt(state: GameState): readonly number[] {
+  return state.hooks.courtSlots?.(state) ?? courtSlots(state.factions.length)
 }
 
 
