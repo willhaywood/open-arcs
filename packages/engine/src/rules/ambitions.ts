@@ -110,7 +110,11 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
   // A secured Guild card contributes a single icon of its suit.
   const guilds = (r: Resource): number =>
     securedCards(state, faction).filter((id) => courtCard(id).suit === r).length
-  const held = (r: Resource): number => res(r) + guilds(r)
+  // A mode may have a faction hold resources somewhere other than its slots
+  // (`RuleHooks.alsoHolds`). Only a full game state carries hooks; an observed one has none.
+  const elsewhere = (r: Resource): number =>
+    (state as Partial<GameState>).hooks?.alsoHolds?.(state as GameState, faction, r) ?? 0
+  const held = (r: Resource): number => res(r) + guilds(r) + elsewhere(r)
   /*
    * The Cartels' supply claim. Both cards print it identically: "You keep the <resource> supply on
    * here. (You add it to Tycoon but can't spend it.)" — so the holder counts the entire token

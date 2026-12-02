@@ -10,6 +10,18 @@ import { Continue as C, StartChapter, unhandled } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
 import {
+  performArm,
+  performCollect,
+  performDemand,
+  performEdicts,
+  performEnforce,
+  performExpel,
+  performForgive,
+  performImperialAction,
+  performRequisition,
+  performSwitch,
+} from './edicts.js'
+import {
   performCrises,
   performEventRoll,
   performFollowMain,
@@ -111,12 +123,27 @@ export const CampaignModule: RuleModule = {
         return performEventRoll(state, action)
       case 'campaign/crises':
         return performCrises(state, action)
+      // The Edicts: the First Regent governs (`edicts.ts`).
       case 'campaign/edicts':
-        // The Edicts are the next part of this slice. Until then the roll is made and nothing follows.
-        return {
-          state: { ...state, log: [...state.log, 'Edicts: none are in force yet'] },
-          continue: C.then(action['then'] as Action),
-        }
+        return performEdicts(state, action)
+      case 'campaign/policy-switch':
+        return performSwitch(state, action)
+      case 'campaign/policy-enforce':
+        return performEnforce(state, action)
+      case 'campaign/demand':
+        return performDemand(state, action)
+      case 'campaign/collect':
+        return performCollect(state, action)
+      case 'campaign/expel':
+        return performExpel(state, action)
+      case 'campaign/forgive':
+        return performForgive(state, action)
+      case 'campaign/imperial-action':
+        return performImperialAction(state, action)
+      case 'campaign/requisition':
+        return performRequisition(state, action)
+      case 'campaign/arm':
+        return performArm(state, action)
       default:
         return unhandled(state)
     }

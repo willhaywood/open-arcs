@@ -24,6 +24,7 @@ import {
   figureId,
   isFaction,
   move,
+  metric,
   nextInt,
   observe,
   parseFigureId,
@@ -636,6 +637,19 @@ describe('rule hooks: where a mode changes a base rule', () => {
       // `undefined` is the base rule, for the ambitions the mode says nothing about.
       const silent: GameState = { ...two, hooks: { phantomHolding: () => undefined } }
       expect(phantomHolding(silent, 'Tycoon')).toBe(base)
+    })
+
+    it('alsoHolds: a mode may have a faction hold resources outside its slots', () => {
+      const state = startGame({ board: 'Board3MixUp', factions: THREE, seed: 1 }).state
+      const hooked: GameState = {
+        ...state,
+        hooks: { alsoHolds: (_st, f, r) => (f === 'red' && r === 'Relic' ? 2 : undefined) },
+      }
+      // They count toward the ambition that resource scores, for that faction alone.
+      expect(metric(hooked, 'red', 'Keeper')).toBe(metric(state, 'red', 'Keeper') + 2)
+      expect(metric(hooked, 'yellow', 'Keeper')).toBe(metric(state, 'yellow', 'Keeper'))
+      expect(metric(hooked, 'red', 'Tycoon')).toBe(metric(state, 'red', 'Tycoon'))
+      expect(metric(hooked, 'red', 'Empath')).toBe(metric(state, 'red', 'Empath'))
     })
   })
 })

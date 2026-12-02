@@ -389,7 +389,8 @@ a function.
 **Not built, or not as the rulebook has it.**
 
 - **The Summit** the initiative holder may call before rolling (slice 4).
-- **The Edicts.** The roll is made and logged, and nothing follows it until the next part.
+- **The Edicts.** In this part the roll is made and logged and nothing follows it. Section 10
+  builds them.
 - **Fate and Court Crises.** Both read cards the campaign does not have yet. The cluster and
   symbol are rolled and kept for them.
 - **The Imperial Council** replaces the event in a round it was secured. It arrives with the
@@ -418,3 +419,80 @@ a function.
 - `npm run same-seed`, on the engine with these changes, against the engine as of #62:
   **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
   All 2,850 finished; none stuck.
+
+## 10. Slice 2, part two: the Edicts and the Imperial Trust
+
+The rules are the campaign rulebook's Edicts and Imperial Trust (p20-21) and setup step M (p5),
+with the three Policy cards the repo holds as art (`assets/images/empire/aid03` to `aid05`).
+
+**Built.**
+
+- **The Imperial Policy.** Setup shuffles the three Govern the Imperial Reach cards, and the one
+  on top is the Policy: Peace, Escalation or War.
+- **Governing.** When the Edicts resolve, the First Regent either changes the Policy to one of
+  the other two, and nothing more happens, or enforces it: the Imperial Demand, then the
+  Imperial Action.
+- **The Imperial Demand.** One piece from each regent.
+  - Peace takes a Relic or a Psionic, and Escalation a Material, a Fuel or a Weapon, from every
+    regent and from the First Regent too. They go into the Imperial Trust.
+  - War takes a trophy or a captive from each rival regent, never a regent's piece or an Imperial
+    one. It goes to the First Regent's own trophies or captives.
+  - A rival regent with nothing the Policy names gives an agent from its supply as a Favor. One
+    with no agents left may be made an outlaw, or let stay, as the First Regent chooses.
+  - The First Regent is asked only where there is a choice: which of two kinds to take, and
+    whether to expel. A forced step is simply done and logged.
+- **The Imperial Action.**
+  - Peace: each regent gains the city bonus its board shows, 2 with one city left to build and 5
+    with none.
+  - Escalation: the First Regent places two Imperial ships in a system the Empire controls, or
+    at one of its own starports if the Empire controls nothing. It places what the Empire's
+    reserve has left.
+  - War: each regent is given a Weapon from the supply, and from the Trust once the supply is
+    empty. If there are too few, the First Regent chooses who gets them. A regent with no free
+    slot arranges its slots as it would for any other gain.
+- **The Imperial Trust.** A pile of its own beside the First Regent's tile. Its tokens count
+  toward the First Regent's ambitions and go with the tile. They cannot be spent, given or
+  discarded: nothing in the base rules reaches a token that is not in a slot, so freezing them
+  took no rule.
+- **Outlaws are now reached in play.** Expulsion is the first way out of the Empire that exists,
+  so the outlaw side of the three laws (section 8) is no longer tested on hand-built positions
+  alone. One of the whole-game sweeps for the laws had assumed every player was a regent and
+  called a legal tax a breach; it now reads each player's standing.
+- **On screen.** The First Regent's choices are a dialog that leaves the board in view. The
+  Escalation ships are placed by clicking a system on the map. The First Regent's star shows how
+  many tokens the Trust holds, with the Policy and the Trust's contents in its tooltip, and a
+  player's Favors are tallied beside its trophies and captives.
+
+**What the engine gained.** One hook, `alsoHolds`: resources a faction holds somewhere other
+than its slots, which count toward an ambition as its tokens do. The ambition count is the only
+base rule that reads it.
+
+**Not built, or not as the rulebook has it.**
+
+- **Guild Envoys Depart**, the two-player edict, acts on the campaign Court and arrives with it.
+- **The First Regent leaving the Empire.** Only a rival can be expelled. Handing the tile on, or
+  dissolving the Empire when no regent is left, needs a Summit or the Council.
+- **Stealing from the Trust**: by an outlaw who secures the Council, or by a card such as
+  Silver-Tongues. The Trust's tokens are outside every rule that steals.
+- **What a Favor buys.** They are taken and counted. Spending one is a Summit (slice 4).
+- **Which token is taken** when a regent holds two of the kind demanded: the one in its
+  highest slot. The rulebook leaves it to the First Regent; the slots differ only in raid cost.
+- **The Policy is not drawn on the board.** It is in the First Regent's tooltip, the Govern
+  dialog and the log. The three cards' art is in `empire/`, which the deploy removes.
+- **The Intermission** returns the Trust to the supply. There is no Intermission yet.
+
+**Checks.**
+
+- `packages/campaign/test/edicts.test.ts`, 29 tests: the Policy at setup; governing, with and
+  without a First Regent; each Policy's Demand, the Favor and the expulsion; each Imperial
+  Action, with the Empire's reserve short, no system controlled, too few Weapons and no room for
+  one; the Trust in the ambition count; and 42 whole games in which the resource tokens, the
+  regents and the Favors are counted after every answer and every save replays to the same log.
+  All three Policies are enforced in them.
+- An engine test for `alsoHolds` with no campaign involved.
+- Forty-nine deliberate breakages of these rules were each run against the tests. Forty-three
+  failed one at first. Two of the six that did not were rules (War asking the First Regent, and
+  starports offered ahead of Imperial systems) and four were the dialog's surface claims, which
+  the sweep reaches too rarely to prove; tests were added and all six now fail.
+- In the browser, with real clicks: the Govern dialog, a choice in the Demand, and the two
+  Imperial ships placed on the map, with the Trust's count and the Favors on the player board.

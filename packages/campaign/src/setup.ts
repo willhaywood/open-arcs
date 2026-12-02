@@ -50,8 +50,9 @@ import type {
   Tracker,
 } from '@arcs/engine'
 
+import { POLICY_NAME, registerEdictPiles } from './edicts.js'
 import { CAMPAIGN_HOOKS } from './laws.js'
-import { PLANET_SYMBOLS, withCampaignState } from './state.js'
+import { PLANET_SYMBOLS, POLICIES, withCampaignState } from './state.js'
 
 /** The campaign is always played on all six clusters. */
 export const CAMPAIGN_BOARD = 'BoardFull'
@@ -156,13 +157,14 @@ export function performStart(state: GameState, action: Action): RuleResult {
 
   // The laws are in force from the first roll, and everyone begins inside the Empire.
   const started = withCampaignState(
-    { ...base.state, colors: state.colors, act: 1, figures, hooks: CAMPAIGN_HOOKS },
+    registerEdictPiles({ ...base.state, colors: state.colors, act: 1, figures, hooks: CAMPAIGN_HOOKS }),
     {
       regents: [...state.factions],
       firstRegent: undefined,
       imperialClusters: [],
       escorting: false,
       lastEvent: undefined,
+      policy: 'peace',
     },
   )
   return { state: started, continue: C.then(RollEmpire()) }
@@ -314,13 +316,16 @@ export function performFillFreeCities(state: GameState): RuleResult {
 
   // The first player speaks for the Empire until someone takes the seat from them.
   const first = state.factions[0]
+  // "Shuffle the 3 Govern the Imperial Reach edict cards": the one that lands on top is the Policy.
+  const [policy, rng] = pick(state.rng, POLICIES)
   const log = [
     ...state.log,
     ...(filled.length > 0 ? [`Free cities fill the open slots in ${filled.join(', ')}`] : []),
     ...(first === undefined ? [] : [`${first} became the First Regent`]),
+    `The Imperial Policy is ${POLICY_NAME[policy]}`,
   ]
   return {
-    state: withCampaignState({ ...state, figures, log }, { firstRegent: first }),
+    state: withCampaignState({ ...state, figures, rng, log }, { firstRegent: first, policy }),
     continue: C.milestone('setup complete', StartChapter()),
   }
 }

@@ -1739,6 +1739,11 @@ button {
   border-color: var(--line);
   color: var(--muted);
 }
+/* How many tokens the Imperial Trust holds, beside the First Regent's star. */
+.pb-trust-n {
+  margin-left: 3px;
+  font-weight: 600;
+}
 /* --- initiative marker ---
    The real piece standing at the left edge — no plate, no divider, so it reads as a token
    resting against the board rather than as another panel. Held is the plain token; a seize

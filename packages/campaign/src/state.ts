@@ -13,6 +13,10 @@ export const CAMPAIGN_MODULE = 'campaign'
 export const PLANET_SYMBOLS = ['Arrow', 'Crescent', 'Hex'] as const
 export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
 
+/** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
+export const POLICIES = ['peace', 'escalation', 'war'] as const
+export type Policy = (typeof POLICIES)[number]
+
 /** What the event dice showed, kept so the table can see it and later rules can read it. */
 export interface EventRoll {
   readonly chapter: number
@@ -48,6 +52,8 @@ export interface CampaignState {
   readonly escorting: boolean
   /** The last roll of the event dice, if there has been one (`events.ts`). */
   readonly lastEvent: EventRoll | undefined
+  /** The Imperial Policy: the Govern the Imperial Reach card on top. Rolled when setup ends. */
+  readonly policy: Policy
 }
 
 const NOT_STARTED: CampaignState = {
@@ -56,6 +62,7 @@ const NOT_STARTED: CampaignState = {
   imperialClusters: [],
   escorting: false,
   lastEvent: undefined,
+  policy: 'peace',
 }
 
 /** The campaign's state, or an empty one for a game that is not (yet) a campaign. */

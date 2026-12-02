@@ -35,6 +35,10 @@ const TITLES: Record<string, string> = {
   'vox/steal-guild': 'Guild Struggle',
   'leaders/generous-give': 'Generous',
   'action/trade': 'Trade',
+  'campaign/policy-enforce': 'Govern the Imperial Reach',
+  'campaign/collect': 'The Imperial Demand',
+  'campaign/expel': 'The Imperial Demand',
+  'campaign/arm': 'Distribute Arms',
 }
 
 /** The resource a tile option turns on. */
@@ -59,7 +63,8 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
     (a) => !escapes.includes(a) && !tiles.includes(a) && !cards.includes(a) && !trades.includes(a),
   )
 
-  const first = tiles[0] ?? cards[0] ?? trades[0]
+  // An ask with none of the three drawn families is titled by its first plain option.
+  const first = tiles[0] ?? cards[0] ?? trades[0] ?? others[0]
   const title = first !== undefined ? (TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(

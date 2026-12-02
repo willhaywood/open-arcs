@@ -334,4 +334,14 @@ Things I would not carry over:
 - Live: <https://hrf.im/play/arcs>
 - Campaign rulebook (linked from HRF's own external links):
   <https://cdn.shopify.com/s/files/1/0106/0162/7706/files/Arcs_Campaign_Rulebook_for_web.pdf>
-- Arcs Fates reference (linked from HRF): <https://cmckenz87.github.io/ArcsFates/>
+- Arcs Fates reference (linked from HRF): <https://cmckenz87.github.io/ArcsFates/>. A fan-kept
+  set of card images with FAQ and errata, read 2026-12-02:
+  - the 24 fates, one page each (`Campaign/N-Name.html`, 1 Steward to 24 Judge);
+  - the 15 campaign Court cards with their rulings (`Campaign/0-Court.html`), and the campaign's
+    other cards (`Campaign/0b-Other.html`);
+  - the base game's setup, leader, lore and Court cards (`Base/`), and the rulebooks and aids.
+
+  It is static pages of images with no data files, so a card's text is read off its image. Its
+  rulings are marked "mostly unofficial and unconfirmed" and it was last updated in June 2024. The
+  images are the publisher's, shown there for reference. It is used here to check a rule, and
+  nothing is copied from it.

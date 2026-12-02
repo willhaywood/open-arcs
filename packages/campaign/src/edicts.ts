@@ -1,0 +1,486 @@
+/**
+ * The Edicts: the First Regent governs the Empire (campaign rulebook p20-21).
+ *
+ * One edict is in force from setup, Govern the Imperial Reach. It is three cards, each a Policy,
+ * and the one on top is the Imperial Policy. When the Edicts resolve, the First Regent either
+ * changes the Policy and does nothing more, or enforces it:
+ *
+ *   1. **The Imperial Demand.** One piece from each regent, of the kind the Policy names. A
+ *      resource goes into the Imperial Trust; a trophy or captive goes to the First Regent. A
+ *      rival regent with nothing to give gives an agent as a Favor, and one with no agents either
+ *      may be made an outlaw.
+ *   2. **The Imperial Action.** Peace: each regent gains its city bonus. Escalation: two Imperial
+ *      ships are placed. War: each regent is given a Weapon.
+ *
+ * The Imperial Trust is a pile of its own in the resource tracker. Its tokens are frozen: nothing
+ * in the base rules reaches a token outside a faction's slots, so they cannot be spent, given or
+ * discarded, and the base rules need no telling. They count toward the First Regent's ambitions
+ * through the `alsoHolds` hook (`laws.ts`).
+ *
+ * Not built here: Guild Envoys Depart, the two-player edict, which acts on the campaign Court
+ * (docs/23); stealing from the Trust, by a card or by an outlaw at the Imperial Council; and what
+ * a Favor buys, which is a Summit (slice 4).
+ */
+
+import {
+  Continue as C,
+  Location,
+  ResourceSlot,
+  citiesInReserve,
+  contentsOf,
+  gain,
+  heldTokens,
+  isFaction,
+  move,
+  overflowThen,
+  parseFigureId,
+  parseResourceToken,
+  register,
+  slotsOf,
+  supplyOf,
+} from '@arcs/engine'
+import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+
+import { POLICIES, campaignState, isRegent, withCampaignState } from './state.js'
+import type { Policy } from './state.js'
+
+export const POLICY_NAME: Readonly<Record<Policy, string>> = {
+  peace: 'A Policy of Peace',
+  escalation: 'A Policy of Escalation',
+  war: 'A Policy of War',
+}
+
+/** What each Policy demands of a regent. War demands a trophy or a captive instead. */
+const DEMANDED: Readonly<Record<Exclude<Policy, 'war'>, readonly Resource[]>> = {
+  peace: ['Relic', 'Psionic'],
+  escalation: ['Material', 'Fuel', 'Weapon'],
+}
+
+/** Imperial ships the Policy of Escalation places. */
+const SHIPS_REQUISITIONED = 2
+
+/** The Imperial Trust: a pile in the resource tracker, on the First Regent's tile. */
+export const TRUST = 'trust'
+/** The agents a player holds as Favors, by whose they were. */
+export const Favors = (holder: FactionId): string => `favors:${holder}`
+
+/** Setup: the Trust and each player's Favors need somewhere to be. */
+export function registerEdictPiles(state: GameState): GameState {
+  let figures = state.figures
+  for (const f of state.factions) figures = register(figures, Favors(f))
+  return { ...state, resources: register(state.resources, TRUST), figures }
+}
+
+/** The tokens in the Imperial Trust. */
+export function trustTokens(state: Pick<GameState, 'resources'>): readonly string[] {
+  return contentsOf(state.resources, TRUST)
+}
+
+/** The agents `holder` has taken as Favors. */
+export function favorsOf(state: Pick<GameState, 'figures'>, holder: FactionId): readonly FigureId[] {
+  return contentsOf(state.figures, Favors(holder))
+}
+
+/**
+ * What the Trust adds to a faction's count of a resource: "Frozen resources still add to your
+ * ambitions!" (p21). The tile is the First Regent's, so the tokens are the First Regent's.
+ */
+export function trustHolding(state: GameState, faction: FactionId, resource: Resource): number | undefined {
+  if (campaignState(state).firstRegent !== faction) return undefined
+  return trustTokens(state).filter((id) => parseResourceToken(id).resource === resource).length
+}
+
+// --- the edict -----------------------------------------------------------------------------
+
+const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
+
+/**
+ * Resolve the Edicts. "The First Regent must either enforce or change the Imperial Policy."
+ */
+export function performEdicts(state: GameState, action: Action): RuleResult {
+  const then = action['then'] as Action
+  const { firstRegent, policy } = campaignState(state)
+  if (firstRegent === undefined) {
+    return {
+      state: said(state, 'Edicts: the Empire has no First Regent to govern it'),
+      continue: C.then(then),
+    }
+  }
+  const enforce: Action = {
+    type: 'campaign/policy-enforce',
+    faction: firstRegent,
+    then,
+    label: `Enforce ${POLICY_NAME[policy]}`,
+  }
+  const changes: Action[] = POLICIES.filter((p) => p !== policy).map((to) => ({
+    type: 'campaign/policy-switch',
+    faction: firstRegent,
+    to,
+    then,
+    label: `Change to ${POLICY_NAME[to]}`,
+  }))
+  return {
+    state: said(state, `Edicts: ${firstRegent} governs the Imperial Reach under ${POLICY_NAME[policy]}`),
+    continue: C.ask(firstRegent, [enforce, ...changes], 'Enforce the Imperial Policy, or change it'),
+  }
+}
+
+/** "If they change it, they choose a new Govern the Imperial Reach edict card to place on top." */
+export function performSwitch(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const to = action['to'] as Policy
+  const next = withCampaignState(said(state, `${faction} changed the Imperial Policy to ${POLICY_NAME[to]}`), {
+    policy: to,
+  })
+  return { state: next, continue: C.then(action['then'] as Action) }
+}
+
+const Demand = (faction: FactionId, from: readonly FactionId[], then: Action): Action => ({
+  type: 'campaign/demand',
+  faction,
+  from,
+  then,
+})
+
+const ImperialAction = (faction: FactionId, then: Action): Action => ({
+  type: 'campaign/imperial-action',
+  faction,
+  then,
+})
+
+/** "If they enforce it, they collect the listed Imperial Demand and then take the listed Imperial Action." */
+export function performEnforce(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const { policy } = campaignState(state)
+  const regents = state.factions.filter((f) => isRegent(state, f))
+  // Peace and Escalation take "from each Regent, even you"; War takes "from each Rival Regent".
+  const from = policy === 'war' ? regents.filter((f) => f !== faction) : regents
+  return {
+    state: said(state, `${faction} enforced ${POLICY_NAME[policy]}`),
+    continue: C.then(Demand(faction, from, ImperialAction(faction, action['then'] as Action))),
+  }
+}
+
+// --- the Imperial Demand -------------------------------------------------------------------
+
+/** A regent's own piece, or the Empire's: what the Policy of War may not take. */
+function isImperialOrRegent(state: GameState, piece: FigureId): boolean {
+  const { color } = parseFigureId(piece)
+  return color === 'empire' || (isFaction(color) && isRegent(state, color))
+}
+
+/**
+ * What the First Regent may take from `payer` under the Policy, one option for each kind: a
+ * resource by its type, a trophy or captive by whose piece it was and what.
+ */
+function demandOffers(state: GameState, faction: FactionId, payer: FactionId, then: Action): Action[] {
+  const { policy } = campaignState(state)
+  // War never asks the First Regent for anything, so its labels only ever name a rival.
+  const take = (what: string): string =>
+    payer === faction ? `Add your ${what}` : `Take ${payer}'s ${what}`
+
+  if (policy !== 'war') {
+    const held = heldTokens(state.resources, slotsOf(state, payer)).map((id) => parseResourceToken(id).resource)
+    return DEMANDED[policy]
+      .filter((r) => held.includes(r))
+      .map((resource) => ({
+        type: 'campaign/collect',
+        faction,
+        payer,
+        resource,
+        then,
+        label: take(resource),
+      }))
+  }
+
+  const offers: Action[] = []
+  const seen = new Set<string>()
+  for (const [pile, noun] of [
+    [Location.trophies(payer), 'trophy'],
+    [Location.captives(payer), 'captive'],
+  ] as const) {
+    for (const piece of contentsOf(state.figures, pile)) {
+      if (isImperialOrRegent(state, piece)) continue
+      const { color, piece: kind } = parseFigureId(piece)
+      const key = `${noun}:${color}:${kind}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      offers.push({
+        type: 'campaign/collect',
+        faction,
+        payer,
+        piece,
+        then,
+        label: take(`${color} ${kind} ${noun}`),
+      })
+    }
+  }
+  return offers
+}
+
+/**
+ * Collect from the next regent in line.
+ *
+ * The First Regent chooses only where there is a choice: which of two kinds to take, or whether
+ * to expel a regent who has nothing left to give. Everything else is forced and is simply done.
+ */
+export function performDemand(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const [payer, ...rest] = action['from'] as readonly FactionId[]
+  const then = action['then'] as Action
+  if (payer === undefined) return { state, continue: C.then(then) }
+
+  const next = Demand(faction, rest, then)
+  const offers = demandOffers(state, faction, payer, next)
+  if (offers.length > 1) {
+    return {
+      state,
+      continue: C.ask(faction, offers, `The Imperial Demand: what ${payer === faction ? 'you add' : `${payer} gives`}`),
+    }
+  }
+  if (offers.length === 1) return { state, continue: C.then(offers[0]!) }
+
+  // "The First Regent must also add 1 resource ... if they have it", and nothing is asked of
+  // them in its place.
+  if (payer === faction) {
+    return { state: said(state, `${faction} had nothing the Demand asks for`), continue: C.then(next) }
+  }
+
+  // "If a Rival Regent has no pieces shown by the Demand, the First Regent must take 1 agent
+  // from the Rival's supply as a Favor."
+  const agent = contentsOf(state.figures, Location.reserve(payer)).find(
+    (id) => parseFigureId(id).piece === 'Agent',
+  )
+  if (agent !== undefined) {
+    return {
+      state: {
+        ...said(state, `${payer} had nothing the Demand asks for: ${faction} took an agent as a Favor`),
+        figures: move(state.figures, agent, Favors(faction)),
+      },
+      continue: C.then(next),
+    }
+  }
+
+  // "If they have no agents, the First Regent may make them an Outlaw."
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [
+        { type: 'campaign/expel', faction, payer, then: next, label: `Make ${payer} an Outlaw` },
+        { type: 'campaign/forgive', faction, payer, then: next, label: `Let ${payer} stay` },
+      ],
+      `${payer} has nothing the Demand asks for, and no agents`,
+    ),
+  }
+}
+
+export function performCollect(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const payer = action['payer'] as FactionId
+  const then = action['then'] as Action
+  const resource = action['resource'] as Resource | undefined
+
+  if (resource !== undefined) {
+    const token = heldTokens(state.resources, slotsOf(state, payer))
+      .filter((id) => parseResourceToken(id).resource === resource)
+      .at(-1)
+    if (token === undefined) throw new Error(`${payer} holds no ${resource} to collect`)
+    const line =
+      payer === faction
+        ? `${faction} added ${resource} to the Imperial Trust`
+        : `${faction} collected ${resource} from ${payer} for the Imperial Trust`
+    return {
+      state: { ...said(state, line), resources: move(state.resources, token, TRUST) },
+      continue: C.then(then),
+    }
+  }
+
+  const piece = action['piece'] as FigureId
+  const trophy = contentsOf(state.figures, Location.trophies(payer)).includes(piece)
+  if (!trophy && !contentsOf(state.figures, Location.captives(payer)).includes(piece)) {
+    throw new Error(`${payer} holds no such trophy or captive: ${piece}`)
+  }
+  if (isImperialOrRegent(state, piece)) throw new Error(`the Demand may not take ${piece}`)
+  const { color, piece: kind } = parseFigureId(piece)
+  return {
+    state: {
+      ...said(state, `${faction} collected a ${color} ${kind} ${trophy ? 'trophy' : 'captive'} from ${payer}`),
+      figures: move(state.figures, piece, trophy ? Location.trophies(faction) : Location.captives(faction)),
+    },
+    continue: C.then(then),
+  }
+}
+
+/**
+ * A regent leaves the Empire. From here the laws treat them as an outlaw (`laws.ts`).
+ *
+ * Only a rival can be expelled, so the First Regent's own departure — which hands the tile on,
+ * or dissolves the Empire — is not reached, and is not built (docs/23).
+ */
+export function performExpel(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const payer = action['payer'] as FactionId
+  const campaign = campaignState(state)
+  if (campaign.firstRegent === payer) throw new Error('the First Regent cannot be expelled')
+  const next = withCampaignState(
+    said(state, `${faction} expelled ${payer} from the Empire`, `${payer} became an Outlaw`),
+    { regents: campaign.regents.filter((f) => f !== payer) },
+  )
+  return { state: next, continue: C.then(action['then'] as Action) }
+}
+
+export function performForgive(state: GameState, action: Action): RuleResult {
+  const next = said(state, `${action['faction'] as string} let ${action['payer'] as string} stay in the Empire`)
+  return { state: next, continue: C.then(action['then'] as Action) }
+}
+
+// --- the Imperial Action -------------------------------------------------------------------
+
+function shipsOf(state: GameState, color: string, s: SystemId): FigureId[] {
+  return contentsOf(state.figures, Location.system(s)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.color === color && f.piece === 'Ship'
+  })
+}
+
+const imperialReserve = (state: GameState): FigureId[] =>
+  contentsOf(state.figures, Location.reserve('empire')).filter((id) => parseFigureId(id).piece === 'Ship')
+
+/** "Each Regent gains the bonus city Power shown on all uncovered city slots on their player board." */
+function celebrateRegency(state: GameState): GameState {
+  const power = { ...state.power }
+  const log: string[] = []
+  for (const f of state.factions) {
+    if (!isRegent(state, f)) continue
+    const left = citiesInReserve(state, f)
+    // The last two slots a city leaves show +2 and +3.
+    const bonus = (left < 2 ? 2 : 0) + (left < 1 ? 3 : 0)
+    if (bonus === 0) continue
+    power[f] = (power[f] ?? 0) + bonus
+    log.push(`${f} gained ${bonus} power for its cities`)
+  }
+  return { ...state, power, log: [...state.log, ...(log.length > 0 ? log : ['No regent has a city bonus to gain'])] }
+}
+
+/**
+ * "Place 2 fresh Imperial ships in an Empire-controlled system. If no systems are controlled by
+ * the Empire, place them at a Loyal starport instead." The Empire controls a system with a fresh
+ * Imperial ship in it.
+ */
+function requisitionShips(state: GameState, faction: FactionId, then: Action): RuleResult {
+  if (imperialReserve(state).length === 0) {
+    return { state: said(state, 'No Imperial ships are left to requisition'), continue: C.then(then) }
+  }
+  const imperial = state.board.systems.filter((s) =>
+    shipsOf(state, 'empire', s).some((id) => !state.damaged.includes(id)),
+  )
+  const starports = state.board.systems.filter((s) =>
+    contentsOf(state.figures, Location.system(s)).some((id) => {
+      const f = parseFigureId(id)
+      return f.color === faction && f.piece === 'Starport'
+    }),
+  )
+  const systems = imperial.length > 0 ? imperial : starports
+  if (systems.length === 0) {
+    return { state: said(state, `${faction} has nowhere to place Imperial ships`), continue: C.then(then) }
+  }
+  const options: Action[] = systems.map((system) => ({
+    type: 'campaign/requisition',
+    faction,
+    system,
+    then,
+    label: `Place Imperial ships in ${system}`,
+  }))
+  if (options.length === 1) return { state, continue: C.then(options[0]!) }
+  return { state, continue: C.ask(faction, options, 'Requisition Ships: place 2 Imperial ships') }
+}
+
+export function performRequisition(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const system = action['system'] as SystemId
+  const ships = imperialReserve(state).slice(0, SHIPS_REQUISITIONED)
+  let figures = state.figures
+  for (const id of ships) figures = move(figures, id, Location.system(system))
+  return {
+    state: {
+      ...said(state, `${faction} placed ${ships.length} Imperial ship${ships.length === 1 ? '' : 's'} in ${system}`),
+      figures,
+    },
+    continue: C.then(action['then'] as Action),
+  }
+}
+
+const Arm = (faction: FactionId, to: readonly FactionId[], then: Action): Action => ({
+  type: 'campaign/arm',
+  faction,
+  to,
+  then,
+})
+
+/** Every way to choose `n` of `items`, in order. */
+function choose<T>(items: readonly T[], n: number): T[][] {
+  if (n === 0) return [[]]
+  if (items.length < n) return []
+  const [head, ...rest] = items
+  return [...choose(rest, n - 1).map((c) => [head as T, ...c]), ...choose(rest, n)]
+}
+
+const weaponsInTrust = (state: GameState): string[] =>
+  trustTokens(state).filter((id) => parseResourceToken(id).resource === 'Weapon')
+
+/**
+ * "Give 1 Weapon to each Regent from the supply. If the supply is empty, give it from the
+ * Imperial Trust." "If there aren't enough Weapons to give out, you choose which Regents get
+ * them" (p21).
+ */
+function distributeArms(state: GameState, faction: FactionId, then: Action): RuleResult {
+  const regents = state.factions.filter((f) => isRegent(state, f))
+  const weapons = supplyOf(state.resources, 'Weapon').length + weaponsInTrust(state).length
+  if (weapons === 0) {
+    return { state: said(state, 'There are no Weapons to distribute'), continue: C.then(then) }
+  }
+  if (weapons >= regents.length) return { state, continue: C.then(Arm(faction, regents, then)) }
+  const options: Action[] = choose(regents, weapons).map((to) => ({
+    ...Arm(faction, to, then),
+    label: `Give ${to.length === 1 ? 'the Weapon' : 'Weapons'} to ${to.join(' and ')}`,
+  }))
+  return { state, continue: C.ask(faction, options, 'Distribute Arms: there are not enough Weapons for every regent') }
+}
+
+/** Give the next regent in line its Weapon, and let it make room if it has none. */
+export function performArm(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const [to, ...rest] = action['to'] as readonly FactionId[]
+  const then = action['then'] as Action
+  if (to === undefined) return { state, continue: C.then(then) }
+
+  let resources = state.resources
+  let from = 'the supply'
+  if (supplyOf(resources, 'Weapon').length === 0) {
+    const token = weaponsInTrust(state)[0]
+    if (token === undefined) throw new Error('no Weapon left to give')
+    // Out of the Trust and through the supply, so the gain is the base rules' own.
+    resources = move(resources, token, ResourceSlot.supply('Weapon'))
+    from = 'the Imperial Trust'
+  }
+  const gained = gain(resources, slotsOf(state, to), 'Weapon', ResourceSlot.overflow(to))
+  const next: GameState = {
+    ...said(state, `${to} was given a Weapon from ${from}`),
+    resources: gained.tracker,
+  }
+  return { state: next, continue: overflowThen(next, to, Arm(faction, rest, then)) }
+}
+
+export function performImperialAction(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  switch (campaignState(state).policy) {
+    case 'peace':
+      return { state: celebrateRegency(state), continue: C.then(then) }
+    case 'escalation':
+      return requisitionShips(state, faction, then)
+    case 'war':
+      return distributeArms(state, faction, then)
+  }
+}

@@ -347,12 +347,17 @@ describe('whole games under the laws', () => {
         const { state } = r
 
         for (const x of ask.actions) {
+          // The truce is between regents. An edict can expel one mid-game, and then it is not
+          // theirs: an outlaw may battle the Empire, and may be battled and taxed beside it.
+          const regent = isRegent(state, ask.faction)
+          const rivalRegent = (color: string): boolean =>
+            SEATS.includes(color as FactionId) && isRegent(state, color as FactionId)
           if (x.type === 'battle/target') {
             battlesOffered++
             const target = String(x['enemy'] ?? x['target'])
             const s = String(x['system'])
-            if (target === 'empire') broken.push(`battle ${target} in ${s}`)
-            if (SEATS.includes(target as FactionId) && present(state, 'empire', s)) {
+            if (target === 'empire' && regent) broken.push(`battle ${target} in ${s}`)
+            if (regent && rivalRegent(target) && present(state, 'empire', s)) {
               broken.push(`battle ${target} beside Imperial ships in ${s}`)
             }
           }
@@ -360,7 +365,7 @@ describe('whole games under the laws', () => {
             const owner = parseFigureId(String(x['city'])).color
             const s = String(x['system'])
             if (owner === 'free') freeTaxOffered++
-            else if (owner !== ask.faction && present(state, 'empire', s)) {
+            else if (owner !== ask.faction && regent && rivalRegent(owner) && present(state, 'empire', s)) {
               broken.push(`tax ${owner} beside Imperial ships in ${s}`)
             }
           }
@@ -383,8 +388,14 @@ describe('whole games under the laws', () => {
           expect(lines.some((l) => /captured|had no agent/.test(l))).toBe(false)
         }
       }
-      // Nothing in any log names an attack on the Empire.
-      expect(r.state.log.some((l) => /attacks empire/.test(l))).toBe(false)
+      // No log names an attack on the Empire by anyone who was a regent when it was made.
+      const outlawed = new Set<string>()
+      for (const line of r.state.log) {
+        const left = /^(\w+) became an Outlaw$/.exec(line)
+        if (left !== null) outlawed.add(left[1]!)
+        const attack = /^(\w+) attacks empire/.exec(line)
+        if (attack !== null) expect(outlawed, line).toContain(attack[1])
+      }
     }
 
     expect(broken).toEqual([])

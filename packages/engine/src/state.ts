@@ -93,6 +93,11 @@ export interface RuleHooks {
     system: SystemId,
   ) => boolean | undefined
   /**
+   * Resources of one kind a faction holds outside its own slots, which count toward an ambition
+   * as its tokens do. Base: none.
+   */
+  readonly alsoHolds?: (state: GameState, faction: FactionId, resource: Resource) => number | undefined
+  /**
    * The cards of the action deck, in the canonical order a chapter shuffles from. Base: the suit
    * cards for the player count. A mode adds cards that are not suit cards (`isSuitCard`) and
    * gives them their play.
