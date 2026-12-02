@@ -22,7 +22,7 @@
  */
 
 import type { FactionId, LocationId } from './ids.js'
-import { LORE } from './lore.js'
+import { findLore } from './lore.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
 
@@ -165,13 +165,27 @@ export const CAMPAIGN_VOX: readonly CourtCard[] = [
 /** The Imperial Council, which the campaign sets in a court slot of its own. */
 export const IMPERIAL_COUNCIL: CourtCard = { id: 'aid01', name: 'Imperial Council', kind: 'council' }
 
-const BY_ID = new Map([...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL].map((c) => [c.id, c]))
+/** Dealmakers, the Steward's Guild card. Its Bargain is the mode's to resolve. */
+export const DEALMAKERS = 'f01-03'
+
+/**
+ * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
+ * player, and they are listed here for the reason the campaign's Vox cards are.
+ *
+ * A key cost of 0 is a card that cannot be raided, which is what the X in the key corner of
+ * these cards means: a raid offers only cards with a cost.
+ */
+export const FATE_GUILD: readonly CourtCard[] = [guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0)]
+
+const BY_ID = new Map(
+  [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD].map((c) => [c.id, c]),
+)
 
 export function courtCard(id: string): CourtCard {
   const found = BY_ID.get(id)
   if (found !== undefined) return found
   // A lore card in the court, where a mode has dealt one: it has its lore name and no suit.
-  const lore = LORE.find((c) => c.id === id)
+  const lore = findLore(id)
   if (lore !== undefined) return { id, name: lore.name, kind: 'lore' }
   throw new Error(`unknown court card: ${id}`)
 }

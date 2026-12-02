@@ -1729,19 +1729,32 @@ button {
   justify-content: space-between;
   gap: 10px;
 }
-/* Campaign: the First Regent, or an outlaw. Imperial purple for the one, plain for the other. */
+/*
+ * Campaign: where a player stands with the Empire. Imperial purple for the First Regent, the same
+ * purple turned down for a regent, plain for an outlaw. A button: it opens the Empire sheet.
+ */
 .pb-standing {
+  font-family: inherit;
   font-size: 11px;
   line-height: 1.3;
   padding: 0 4px;
   border-radius: 3px;
   border: 1px solid #8a6bd6;
+  background: none;
   color: #c9b8f5;
-  cursor: help;
+  cursor: pointer;
+}
+.pb-standing.regent {
+  border-color: rgba(138, 107, 214, 0.45);
+  color: #a996dd;
 }
 .pb-standing.outlaw {
   border-color: var(--line);
   color: var(--muted);
+}
+.pb-standing:hover {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 /* Campaign: the Imperial Council, Decided, takes no agents until something reopens it. */
 .court-slot.decided .court-art {
@@ -3636,7 +3649,7 @@ button {
   color: var(--gold);
 }
 
-/* --- the drafted leader on the player boards ----------------------------- */
+/* --- the drafted leader, or the campaign's fate, on the player boards ----- */
 /*
  * Two treatments, because the two boards are read differently.
  *
@@ -3644,7 +3657,7 @@ button {
  * rival boards wash the art faintly behind their contents. Both crops have the same thing to
  * avoid: a leader card's lower half is a white panel of rules text — the art ends at about 51% of
  * the card's height — so any crop reaching past that puts printed body text and the card's own
- * name behind the readout.
+ * name behind the readout. A Fate card is laid out the same way and takes the same two crops.
  */
 
 /*
@@ -3656,11 +3669,11 @@ button {
  * here and dragged the card's name band up into the tallies. The scrim is heavy on purpose: this
  * is decoration behind a dense readout, and the readout wins.
  */
-.pboard.mini.has-leader {
+.pboard.mini.has-portrait {
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0)),
     linear-gradient(180deg, rgba(9, 11, 16, 0.88) 0%, rgba(9, 11, 16, 0.93) 100%),
-    var(--leader-art);
+    var(--portrait-art);
   background-size: auto, auto, cover;
   background-position: center, center, center top;
   background-repeat: no-repeat;
@@ -3689,7 +3702,7 @@ button {
   border-radius: 0 6px 6px 0;
   overflow: hidden;
   cursor: pointer;
-  background-image: var(--leader-art);
+  background-image: var(--portrait-art);
   background-size: auto 196%;
   background-position: center top;
   background-repeat: no-repeat;
@@ -3736,7 +3749,7 @@ button {
   .player-boards.p2 .pb-portrait.mini {
     display: block;
   }
-  .player-boards.p2 .pboard.mini.has-leader {
+  .player-boards.p2 .pboard.mini.has-portrait {
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0));
   }
 }
@@ -3745,7 +3758,7 @@ button {
     display: block;
   }
   /* The panel replaces the wash rather than joining it. */
-  .player-boards.p3 .pboard.mini.has-leader {
+  .player-boards.p3 .pboard.mini.has-portrait {
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0));
   }
 }
@@ -3753,7 +3766,7 @@ button {
   .player-boards.p4 .pb-portrait.mini {
     display: block;
   }
-  .player-boards.p4 .pboard.mini.has-leader {
+  .player-boards.p4 .pboard.mini.has-portrait {
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0));
   }
 }
@@ -5957,4 +5970,333 @@ button {
   font-family: var(--font-display);
   font-size: 14px;
   color: var(--gold);
+}
+
+/* --- campaign: fates ------------------------------------------------------
+   The fate on a player board: named like every other card there, pale where a leader is gold,
+   with the objective marker's space beside the name. */
+.pb-fate {
+  border-color: rgba(232, 232, 234, 0.5);
+  background: rgba(232, 232, 234, 0.08);
+}
+.pb-fate-mark {
+  width: 12px;
+  height: 12px;
+  display: block;
+  opacity: 0.85;
+}
+.pb-fate-left {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.pb-fate.done .pb-fate-left {
+  color: #8fd18f;
+}
+.pb-guilds.mini .pb-fate-mark {
+  width: 10px;
+  height: 10px;
+}
+.pb-guilds.mini .pb-fate-left {
+  font-size: 9px;
+}
+
+/* The fate reader: one card at a time at reading size, chosen from the list beside it. The art
+   box is held at a court card's proportions so the narrower Fate card does not resize the frame. */
+.fate-reader .court-modal-art {
+  width: calc(min(78vh, 900px) * 0.716);
+  max-width: 56vw;
+}
+.fate-side {
+  width: 236px;
+}
+.fate-objective {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0 2px;
+}
+.fate-objective-name {
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.3;
+}
+.fate-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  color: var(--gold);
+}
+.fate-progress img {
+  width: 20px;
+  height: 20px;
+}
+.fate-progress b {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+.fate-progress em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+.fate-progress.done {
+  color: #8fd18f;
+}
+.fate-standing {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #c9b8f5;
+}
+.fate-faces {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fate-face {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 9px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fate-face em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.fate-face:hover {
+  border-color: var(--gold-dim);
+}
+.fate-face.on {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.14);
+  color: var(--gold);
+}
+
+/* The fate picker on the start screen: a row a seat. */
+.ng-fates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ng-fate-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ng-fate-seat {
+  width: 70px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+/* The seat's choice. A fate taken wears the seat's color (inline); no fate wears the gold. */
+.ng-fates .ng-bot.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.ng-fate-read {
+  padding: 0;
+  font: inherit;
+  color: var(--gold);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The objective markers under the power, when a chapter is scored, and at the act's end. */
+.il-objectives {
+  margin-top: 8px;
+}
+.il-objective-fate {
+  font-size: 12px;
+  color: var(--text);
+}
+.il-objective-mark {
+  width: 16px;
+  height: 16px;
+}
+.il-objective-togo {
+  font-style: normal;
+  font-size: 11px;
+}
+.gos-fate {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #c9b8f5;
+}
+.gos-fate.done {
+  color: #8fd18f;
+}
+.gos-runner .gos-fate {
+  text-align: center;
+}
+
+/* --- campaign: the Empire sheet -------------------------------------------
+   A console dialog like the rest, edged in Imperial purple where a battle is edged in red. */
+.es-modal {
+  width: min(860px, 100%);
+  border-color: rgba(138, 107, 214, 0.5);
+}
+.es-modal::before {
+  background: linear-gradient(90deg, transparent, #8a6bd6, transparent);
+}
+.es-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 12px;
+}
+.es-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.es-head em {
+  font-style: normal;
+  letter-spacing: 0.08em;
+  color: #c9b8f5;
+}
+.es-say {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.es-players {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.es-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.es-player .il-chip {
+  min-width: 66px;
+  text-align: center;
+}
+.es-standing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 126px;
+  padding: 3px 9px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c9b8f5;
+  background: none;
+  border: 1px solid #8a6bd6;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.es-standing i {
+  font-style: normal;
+}
+.es-standing.regent {
+  border-color: rgba(138, 107, 214, 0.45);
+  color: #a996dd;
+}
+.es-standing.outlaw {
+  border-color: var(--line);
+  color: var(--muted);
+}
+.es-standing:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.es-none,
+.es-favors {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.es-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.es-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 112px;
+  padding: 0;
+  font-family: inherit;
+  color: var(--text);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.es-card img {
+  width: 112px;
+  display: block;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.12s ease, filter 0.12s ease;
+}
+.es-card.off img {
+  filter: saturate(0.35) brightness(0.55);
+}
+.es-card.on img {
+  border-color: #8a6bd6;
+}
+.es-card:hover img {
+  border-color: var(--gold);
+  filter: none;
+}
+.es-card-name {
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--muted);
+}
+.es-card-tag {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9b8f5;
+}
+.es-trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* A reference card's note sits under its name, and leaves Close at the foot of the panel. */
+.cm-note.es-zoom-note {
+  margin-top: 6px;
+  margin-bottom: auto;
 }

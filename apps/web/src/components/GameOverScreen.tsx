@@ -20,6 +20,7 @@ import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from '../assets.js'
+import { fateSheet } from '../fates.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, figureArt, textOn } from '../theme.js'
 import { LeaderArt, cardName } from './LeaderCardReader.js'
@@ -71,6 +72,7 @@ export function GameOverScreen({
             <span className="gos-final-power">
               {history.standings[0]!.power} <em>power</em>
             </span>
+            <FateOutcome state={state} faction={winner} />
             <ChapterWins history={history} faction={winner} />
             <FinalHoldings state={state} faction={winner} />
           </div>
@@ -84,6 +86,7 @@ export function GameOverScreen({
                 <LeaderPortrait state={state} faction={s.faction} />
                 <FactionChip faction={s.faction} />
                 <span className="gos-runner-power">{s.power} power</span>
+                <FateOutcome state={state} faction={s.faction} />
                 <ChapterWins history={history} faction={s.faction} compact />
               </div>
             ))}
@@ -138,6 +141,22 @@ function LeaderPortrait({
         {faction}
       </span>
     </div>
+  )
+}
+
+/**
+ * Campaign: how the act left a fate player's objective. What a completed or a failed objective
+ * then earns or costs is the Intermission's, which is not built, so this says only where the
+ * marker stopped.
+ */
+function FateOutcome({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element | null {
+  const sheet = fateSheet(state, faction)
+  if (sheet === undefined) return null
+  const done = sheet.left === 0
+  return (
+    <span className={`gos-fate${done ? ' done' : ''}`}>
+      {sheet.name}: {sheet.objective} — {done ? 'objective complete' : `${sheet.left} short of the objective`}
+    </span>
   )
 }
 

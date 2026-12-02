@@ -93,6 +93,16 @@ export interface RuleHooks {
     system: SystemId,
   ) => boolean | undefined
   /**
+   * Whether taxing a rival's city takes one of its owner's agents captive. Base: yes. Asked only
+   * of a city whose owner is a player.
+   */
+  readonly taxCaptures?: (
+    state: GameState,
+    faction: FactionId,
+    city: FigureId,
+    system: SystemId,
+  ) => boolean | undefined
+  /**
    * The court slots that may be influenced and secured. Base: the row for the player count. A
    * mode may add a slot of its own, for a card that stays in the court when it is secured.
    */
@@ -316,6 +326,18 @@ export interface GameState {
   readonly log: readonly string[]
   readonly isOver: boolean
   readonly winners: readonly FactionId[]
+  /**
+   * The first places of the last scoring, with the Power each paid, city bonus included. No base
+   * rule reads it: it is what a mode needs to reward a win by its size.
+   */
+  readonly ambitionWins: readonly AmbitionWin[]
+}
+
+/** One ambition won outright: who took first place, and the Power they gained for it. */
+export interface AmbitionWin {
+  readonly faction: FactionId
+  readonly ambition: Ambition
+  readonly power: number
 }
 
 export function withState(state: GameState, patch: Partial<GameState>): GameState {

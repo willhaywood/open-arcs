@@ -20,7 +20,7 @@
 import type { FactionId } from './ids.js'
 import type { Resource } from './resources.js'
 
-export type LoreSet = 'base' | 'expansion' | 'unofficial'
+export type LoreSet = 'base' | 'expansion' | 'unofficial' | 'fate'
 
 export interface LoreCard {
   readonly id: string
@@ -75,7 +75,21 @@ export const LORE: readonly LoreCard[] = [
   lore('lore30', 'Catapult Overdrive', 'unofficial'),
 ]
 
-const BY_ID = new Map(LORE.map((c) => [c.id, c]))
+/** Imperial Authority, the Steward's lore. What it does is the campaign's to resolve. */
+export const IMPERIAL_AUTHORITY = 'f01-02'
+
+/**
+ * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
+ * fate gives a card to its player. It is listed here because a held lore card has to have a name.
+ */
+export const FATE_LORE: readonly LoreCard[] = [lore(IMPERIAL_AUTHORITY, 'Imperial Authority', 'fate')]
+
+const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))
+
+/** The lore card with this id, from either list, or undefined when it is not a lore card. */
+export function findLore(id: string): LoreCard | undefined {
+  return BY_ID.get(id)
+}
 
 export function loreCard(id: string): LoreCard {
   const found = BY_ID.get(id)

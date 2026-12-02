@@ -34,6 +34,8 @@ import type {
   RuleResult,
 } from '@arcs/engine'
 
+import { fateSheet, fateSheets } from './fates.js'
+
 /** One faction's outcome in one scored ambition. */
 export interface AmbitionAward {
   readonly faction: FactionId
@@ -62,6 +64,11 @@ export interface ChapterReport {
   readonly results: readonly AmbitionResult[]
   readonly cleanup: { readonly trophies: boolean; readonly captives: boolean }
   readonly power: readonly { faction: FactionId; before: number; after: number }[]
+  /**
+   * Campaign: each fate player's objective marker across the scoring, which is when a fate that
+   * advances on ambitions moves. Empty in a base game and for a table playing without fates.
+   */
+  readonly objectives: readonly { faction: FactionId; fate: string; before: number; after: number }[]
   readonly factions: readonly FactionId[]
 }
 
@@ -166,6 +173,12 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
       faction,
       before: prev.power[faction] ?? 0,
       after: next.power[faction] ?? 0,
+    })),
+    objectives: fateSheets(next).map((sheet) => ({
+      faction: sheet.faction,
+      fate: sheet.name,
+      before: fateSheet(prev, sheet.faction)?.left ?? sheet.left,
+      after: sheet.left,
     })),
     factions: prev.factions,
   }

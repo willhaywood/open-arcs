@@ -1,0 +1,95 @@
+/**
+ * Where the campaign's own cards are drawn from.
+ *
+ * The base game's cards sit in a folder a kind (`court/`, `lore/`, `leader/`), and every reader
+ * builds its path from the kind. The campaign's do not: a Fate Set's cards are numbered within
+ * the set whatever their kind (`f01-02` is a lore card, `f01-03` a Guild card), and the Empire's
+ * aid cards are numbered as one deck. So the paths are stated once, here, and the readers ask.
+ *
+ * Every path this module can return is listed by `campaignArtFiles`, which the deploy's art trim is
+ * checked against (`test/campaign-art.test.ts`): a card the screen draws and the deploy deleted
+ * is a broken image nobody sees locally.
+ */
+
+import { FATE, FATES } from '@arcs/campaign'
+import type { FateId, Policy } from '@arcs/campaign'
+
+import { asset } from './assets.js'
+
+const FATE_CARD = /^f(\d\d)-/
+
+/** Whether a card id is a Fate Set's card rather than a base or Court card. */
+export function isFateCard(id: string): boolean {
+  return FATE_CARD.test(id)
+}
+
+/** A Fate Set's card, from its set's folder. Undefined for any other card. */
+export function fateCardArt(id: string): string | undefined {
+  const set = FATE_CARD.exec(id)?.[1]
+  return set === undefined ? undefined : asset(`game-assets/f${set}/${id}.webp`)
+}
+
+const two = (n: number): string => String(n).padStart(2, '0')
+
+/** A fate's own three faces: the Fate card, and the two sides of its objective card. */
+export function fateArt(fate: FateId): { card: string; setup: string; objective: string } {
+  const set = two(FATE[fate].set)
+  return {
+    card: asset(`game-assets/fate/fate${set}.webp`),
+    setup: asset(`game-assets/f${set}/f${set}-01a.webp`),
+    objective: asset(`game-assets/f${set}/f${set}-01b.webp`),
+  }
+}
+
+/** One of the Empire's aid cards, by its number. */
+export function empireArt(id: string): string {
+  return asset(`game-assets/empire/${id}.webp`)
+}
+
+/** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy. */
+export const POLICY_ART: Readonly<Record<Policy, string>> = { war: 'aid03', peace: 'aid04', escalation: 'aid05' }
+
+/** The three law cards every regent plays under, in the order they are numbered. */
+export const LAW_CARDS: readonly { id: string; name: string }[] = [
+  { id: 'aid14', name: 'Imperial Control & Command' },
+  { id: 'aid15', name: 'Imperial Movement' },
+  { id: 'aid16', name: 'Imperial Truce' },
+]
+
+/**
+ * The title card, which has a side for each standing. There is one a player and they differ only
+ * in their number, so the first stands for all four.
+ */
+export const TITLE_ART = { regent: 'aid06a', outlaw: 'aid06b' } as const
+
+/** The edict that is in force only at two players. */
+export const ENVOYS_ART = 'aid02'
+
+/** The Imperial Council's two faces. */
+export const COUNCIL_ART = { session: 'aid01a', decided: 'aid01b' } as const
+
+/**
+ * Every campaign art file the screen can ask for, as paths under `assets/images`.
+ *
+ * A list rather than a pattern, because the deploy deletes by pattern and what has to be proved
+ * is that the two agree.
+ */
+export function campaignArtFiles(): string[] {
+  const fates = FATES.flatMap((fate) => {
+    const set = two(FATE[fate].set)
+    return [
+      `fate/fate${set}.webp`,
+      `f${set}/f${set}-01a.webp`,
+      `f${set}/f${set}-01b.webp`,
+      ...FATE[fate].cards.map((id) => `f${set}/${id}.webp`),
+    ]
+  })
+  const empire = [
+    ...Object.values(COUNCIL_ART),
+    ENVOYS_ART,
+    ...Object.values(POLICY_ART),
+    ...Object.values(TITLE_ART),
+    ...LAW_CARDS.map((l) => l.id),
+  ].map((id) => `empire/${id}.webp`)
+  return [...fates, ...empire]
+}

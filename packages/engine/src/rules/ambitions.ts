@@ -38,7 +38,7 @@ import {
   supplyOf,
 } from '../resources.js'
 import { AMBITIONS } from '../state.js'
-import type { Ambition, AmbitionMarker, GameState } from '../state.js'
+import type { Ambition, AmbitionMarker, AmbitionWin, GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 
 /** Card strength that declares each ambition; a 7 declares any. Exported so the AI reads it here. */
@@ -563,6 +563,7 @@ function performScore(state: GameState): RuleResult {
   const power: Partial<Record<FactionId, number>> = { ...state.power }
   const log = [...state.log]
   const winners: FactionId[] = []
+  const ambitionWins: AmbitionWin[] = []
   /* Which ambitions actually resolved — see the cleanup after this loop. */
   const scored = new Set<Ambition>()
 
@@ -617,6 +618,7 @@ function performScore(state: GameState): RuleResult {
         const won = demoted ? low : high + bonus
         power[first] = (power[first] ?? 0) + won
         winners.push(first)
+        ambitionWins.push({ faction: first, ambition, power: won })
         log.push(
           demoted
             ? `${first} won ${ambition} but takes only ${won} power (their leader)`
@@ -693,7 +695,7 @@ function performScore(state: GameState): RuleResult {
   }
 
   return {
-    state: applyCartels(applyLavish({ ...state, power, winners, log, figures })),
+    state: applyCartels(applyLavish({ ...state, power, winners, ambitionWins, log, figures })),
     continue: C.then(CheckWin()),
   }
 }

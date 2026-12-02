@@ -64,6 +64,13 @@ const COPY: Record<string, { title: string; note: string }> = {
     title: 'Abduct',
     note: 'Court Enforcers: every rival agent on the card becomes your captive.',
   },
+  // Campaign: the Steward's Dealmakers. The ringed rival on each card is the one who secures it.
+  'campaign/bargain': {
+    title: 'Bargain',
+    note:
+      'Dealmakers: the rival leading on the card secures it and captures nobody. You then ' +
+      'influence once for each agent they had on it, and secure once.',
+  },
 }
 
 /**
@@ -116,7 +123,12 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
               <div key={`${action.type}-${slot.n}`} className="shelf-slot">
                 <button
                   className="shelf-item"
-                  title={`${copy.title} ${slot.name}`}
+                  title={
+                    // A Bargain's label names who secures and how often you then influence.
+                    action.type === 'campaign/bargain'
+                      ? String(action['label'] ?? `${copy.title} ${slot.name}`)
+                      : `${copy.title} ${slot.name}`
+                  }
                   onClick={() => store.apply(action)}
                 >
                   <img src={courtArt(id)} alt={slot.name} />

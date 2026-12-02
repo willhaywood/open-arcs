@@ -59,6 +59,7 @@ import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, Syst
 
 import { trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
+import { buryAuthorityOfOutlaws } from './steward.js'
 
 /** The campaign Court's ten Guild cards, by the base ids their rules are written under. */
 export const CAMPAIGN_GUILDS = [
@@ -250,7 +251,8 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
     courtCards: move(state.courtCards, card, LORE_TAKEN),
     lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), card] },
   }
-  return { state: refill(next, slot), continue: C.then(action['then'] as Action) }
+  // The slot is refilled first: a card its taker must bury goes under the deck, not back in the row.
+  return { state: buryAuthorityOfOutlaws(refill(next, slot)), continue: C.then(action['then'] as Action) }
 }
 
 // --- the Imperial Council ------------------------------------------------------------------

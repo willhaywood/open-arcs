@@ -56,10 +56,17 @@ jobs:
       - name: Trim campaign art from the deploy
         run: |
           cd apps/web/dist/game-assets
-          rm -rf f[0-9][0-9] fate arcs-bg.png
-          # Of the Empire's cards the campaign preview draws the Imperial Council (aid01a, aid01b)
-          # and has the four edict cards (aid02 to aid05) to draw. Nothing loads the rest yet.
-          find empire -type f ! -name 'aid01[ab].webp' ! -name 'aid0[2-5].webp' -delete
+          rm -f arcs-bg.png
+          # Of the 24 Fate Sets the campaign preview draws the cards of the one fate that is built:
+          # the Steward's Fate card, and from its set the objective card, Imperial Authority and
+          # Dealmakers.
+          find f[0-9][0-9] fate -type f ! -name 'fate01.webp' ! -name 'f01-0[1-3]*.webp' -delete
+          find f[0-9][0-9] -type d -empty -delete
+          # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
+          # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
+          # aid16). Nothing loads the rest yet. apps/web/test/campaign-art.test.ts holds both of
+          # these lists to what the screen asks for (apps/web/src/campaign-art.ts).
+          find empire -type f ! -name 'aid0[16][ab].webp' ! -name 'aid0[2-5].webp' ! -name 'aid1[4-6].webp' -delete
           # The 1024px favicon master: 1.7 MB that nothing fetches, since index.html links the
           # 32px and 180px versions derived from it. The master stays in the repo, not the deploy.
           rm -f favicon.png
@@ -117,10 +124,17 @@ jobs:
       - name: Trim campaign art from the deploy
         run: |
           cd apps/web/dist/game-assets
-          rm -rf f[0-9][0-9] fate arcs-bg.png
-          # Of the Empire's cards the campaign preview draws the Imperial Council (aid01a, aid01b)
-          # and has the four edict cards (aid02 to aid05) to draw. Nothing loads the rest yet.
-          find empire -type f ! -name 'aid01[ab].webp' ! -name 'aid0[2-5].webp' -delete
+          rm -f arcs-bg.png
+          # Of the 24 Fate Sets the campaign preview draws the cards of the one fate that is built:
+          # the Steward's Fate card, and from its set the objective card, Imperial Authority and
+          # Dealmakers.
+          find f[0-9][0-9] fate -type f ! -name 'fate01.webp' ! -name 'f01-0[1-3]*.webp' -delete
+          find f[0-9][0-9] -type d -empty -delete
+          # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
+          # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
+          # aid16). Nothing loads the rest yet. apps/web/test/campaign-art.test.ts holds both of
+          # these lists to what the screen asks for (apps/web/src/campaign-art.ts).
+          find empire -type f ! -name 'aid0[16][ab].webp' ! -name 'aid0[2-5].webp' ! -name 'aid1[4-6].webp' -delete
           # The 1024px favicon master: 1.7 MB that nothing fetches, since index.html links the
           # 32px and 180px versions derived from it. The master stays in the repo, not the deploy.
           rm -f favicon.png

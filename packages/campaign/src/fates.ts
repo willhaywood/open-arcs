@@ -1,0 +1,110 @@
+/**
+ * Fates (campaign rulebook p6 and p8).
+ *
+ * "Each player draws 2 'A' Fate cards and chooses one", sets up from the setup side of its
+ * objective card, and places an objective marker on the Power track. The marker moves down as
+ * the objective card says; at 0 the objective is complete.
+ *
+ * Eight fates can open a campaign and `FATES` lists the ones that are built. Until all eight
+ * are, a fate is not drawn: the game's options say who plays which, and a player with no fate
+ * plays without an objective (docs/23).
+ *
+ * The reward for a completed objective and the penalty for a failed one are the Intermission's,
+ * which is not built.
+ */
+
+import { DEALMAKERS, IMPERIAL_AUTHORITY } from '@arcs/engine'
+import type { FactionId, GameState } from '@arcs/engine'
+
+import { FATES, campaignState, withCampaignState } from './state.js'
+import type { FateId } from './state.js'
+import { setUpSteward, stewardAdvance } from './steward.js'
+
+export interface FateInfo {
+  readonly name: string
+  readonly objective: string
+  /** The Fate Set's number. Its cards are `fNN-xx`, the objective card `fNN-01`. */
+  readonly set: number
+  /** The cards the fate's setup gives its player, for a table that wants to read them. */
+  readonly cards: readonly string[]
+}
+
+export const FATE: Readonly<Record<FateId, FateInfo>> = {
+  steward: {
+    name: 'Steward',
+    objective: 'Consolidate Your Imperial Power',
+    set: 1,
+    cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
+  },
+}
+
+export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {
+  return campaignState(state).fates[faction]
+}
+
+/** The space a player's objective marker stands on, or undefined for a player with no fate. */
+export function objectiveOf(state: Pick<GameState, 'ext'>, faction: FactionId): number | undefined {
+  return campaignState(state).objectives[faction]
+}
+
+/** The fates a game's options may name: built, each to one seated player, one a player. */
+export function checkFates(
+  factions: readonly FactionId[],
+  fates: Readonly<Partial<Record<FactionId, FateId>>>,
+): void {
+  const seen = new Set<FateId>()
+  for (const [faction, fate] of Object.entries(fates) as [FactionId, FateId][]) {
+    if (!factions.includes(faction)) throw new Error(`${faction} has a fate and no seat`)
+    if (!FATES.includes(fate)) throw new Error(`the fate ${String(fate)} is not built`)
+    if (seen.has(fate)) throw new Error(`the ${FATE[fate].name} is given to two players`)
+    seen.add(fate)
+  }
+}
+
+/** Setup steps 2C and 2D: each player with a fate sets up from its objective card, in turn order. */
+export function setUpFates(state: GameState): GameState {
+  const { fates } = campaignState(state)
+  checkFates(state.factions, fates)
+  let next = state
+  for (const faction of state.factions) {
+    switch (fates[faction]) {
+      case 'steward':
+        next = setUpSteward(next, faction)
+        break
+      case undefined:
+        break
+    }
+  }
+  return next
+}
+
+/** "Advance": the objective marker moves down the Power track, and stops at 0. */
+export function advance(state: GameState, faction: FactionId, by: number, why: string): GameState {
+  const at = objectiveOf(state, faction)
+  if (at === undefined || at === 0 || by <= 0) return state
+  const to = Math.max(0, at - by)
+  const lines = [`${faction} advanced their objective ${at - to} for ${why}: ${to} to go`]
+  if (to === 0) lines.push(`${faction} completed their objective`)
+  return withCampaignState(
+    { ...state, log: [...state.log, ...lines] },
+    { objectives: { ...campaignState(state).objectives, [faction]: to } },
+  )
+}
+
+/**
+ * After a chapter is scored: what each first place is worth to its winner's objective.
+ * "Winning an ambition means you get first place, so you're not tied" (p8).
+ */
+export function advanceForWins(state: GameState): GameState {
+  let next = state
+  for (const win of state.ambitionWins) {
+    switch (fateOf(next, win.faction)) {
+      case 'steward':
+        next = advance(next, win.faction, stewardAdvance(next, win.faction, win.power), `winning ${win.ambition}`)
+        break
+      case undefined:
+        break
+    }
+  }
+  return next
+}

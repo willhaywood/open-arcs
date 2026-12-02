@@ -11,11 +11,13 @@
  * **every pick the shelf claims resolves to a card it can draw.**
  */
 
+import { campaignOptions } from '@arcs/campaign'
 import { applyExternal, defaultRegistry, startGame } from '@arcs/engine'
-import type { Action, Continue, NewGameOptions, RuleResult } from '@arcs/engine'
+import type { Action, Continue, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import { courtArt, shelfItems, shelfParts, shelfPickCount } from '../src/court-slot.js'
+import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
 
 const registry = defaultRegistry()
@@ -25,20 +27,28 @@ const ESCAPEY = /skip|cancel|pass|turn\/end/
 
 interface Seen {
   asks: number
+  /** Shelf Asks that were the Steward's Bargain. */
+  bargains: number
   undrawable: string[]
   /** Actions on a claimed Ask that the shelf renders nothing for. */
   undrawn: string[]
 }
 
 /** Play a game, checking every Ask the shelf owns. */
-function sweep(options: NewGameOptions, steps: number, pick: (a: Ask, i: number) => Action): Seen {
-  const out: Seen = { asks: 0, undrawable: [], undrawn: [] }
-  let r: RuleResult = startGame(options, registry)
+function sweep(
+  options: NewGameOptions,
+  steps: number,
+  pick: (a: Ask, i: number) => Action,
+  rules: RuleRegistry = registry,
+): Seen {
+  const out: Seen = { asks: 0, bargains: 0, undrawable: [], undrawn: [] }
+  let r: RuleResult = startGame(options, rules)
   for (let i = 0; i < steps; i++) {
     if (r.continue.kind !== 'ask') break
     const ask = r.continue
     if (surfaceFor(ask) === 'shelf') {
       out.asks++
+      if (ask.actions.some((a) => a.type === 'campaign/bargain')) out.bargains++
       const offered = shelfPickCount(ask)
       const drawable = shelfItems(r.state, ask).length
       if (drawable !== offered || drawable === 0) {
@@ -55,7 +65,7 @@ function sweep(options: NewGameOptions, steps: number, pick: (a: Ask, i: number)
     }
     const chosen = pick(ask, i)
     try {
-      r = applyExternal(r, chosen, registry)
+      r = applyExternal(r, chosen, rules)
     } catch {
       break
     }
@@ -114,6 +124,43 @@ describe('the card shelf draws every pick it claims', () => {
       expect(asks).toBeGreaterThan(0)
     })
   }
+
+  it('campaign with a Steward — the Bargain is a shelf of the cards a rival leads on', () => {
+    /*
+     * Dealmakers' Bargain picks a court card for a rival to secure. It is claimed by the shelf
+     * like Secure, and the same has to hold of it: every card offered is one the shelf can draw,
+     * and the Ask's way out is drawn with it. Played under the app's registry, which is where the
+     * campaign's rules are.
+     */
+    const app = gameRegistry()
+    let bargains = 0
+    const undrawable: string[] = []
+    const undrawn: string[] = []
+    for (let seed = 1; seed <= 30; seed++) {
+      const seats = ['red', 'yellow', 'blue'] as const
+      const seen = sweep(
+        campaignOptions({ factions: [...seats], seed, fates: { [seats[seed % 3]!]: 'steward' } }),
+        1400,
+        (ask, i) => {
+          // Take the Bargain whenever it is on offer, so the sweep reaches its shelf.
+          const bargain = ask.actions.find(
+            (a) => a.type === 'campaign/bargain' || (a.type === 'action/guild-alt' && a['alt'] === 'bargain'),
+          )
+          if (bargain !== undefined) return bargain
+          const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
+          const pool = real.length > 0 ? real : ask.actions
+          return pool[(seed * 7 + i * 13) % pool.length]!
+        },
+        app,
+      )
+      bargains += seen.bargains
+      undrawable.push(...seen.undrawable)
+      undrawn.push(...seen.undrawn)
+    }
+    expect([...new Set(undrawable)]).toEqual([])
+    expect([...new Set(undrawn)]).toEqual([])
+    expect(bargains).toBeGreaterThan(5)
+  })
 
   it('claims influence, secure and ransack — and leaves the differently-shaped ones alone', () => {
     /*

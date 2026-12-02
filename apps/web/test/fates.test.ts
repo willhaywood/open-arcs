@@ -1,0 +1,293 @@
+/**
+ * What the screen says about a fate, read off real games.
+ *
+ * `fateSheet` is the one reader of a fate: the board's pill, the reader, the Empire sheet, the
+ * chapter interlude and the act's end all draw from it. So it is checked here against games the
+ * engine set up, and the drawn pieces are checked for saying what it says.
+ */
+
+import {
+  STEWARD_OBJECTIVE,
+  campaignOptions,
+  campaignState,
+  withCampaignState,
+} from '@arcs/campaign'
+import {
+  CourtPile,
+  DEALMAKERS,
+  IMPERIAL_AUTHORITY,
+  applyExternal,
+  move,
+  place,
+  startGame,
+} from '@arcs/engine'
+import type { FactionId, GameState } from '@arcs/engine'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+
+import { buildChapterReport } from '../src/chapter-report.js'
+import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
+import { FateReaderBody, fateFaces } from '../src/components/FateReader.js'
+import { fateSheet, fateSheets, giveFate, objectiveProgress, seatedFates } from '../src/fates.js'
+import { gameRegistry } from '../src/registry.js'
+
+const registry = gameRegistry()
+const FOUR: FactionId[] = ['red', 'yellow', 'blue', 'white']
+
+/** A campaign past its placement step, with `steward` playing the Steward if anyone is. */
+function campaign(factions: FactionId[], steward?: FactionId, seed = 5): GameState {
+  let r = startGame(
+    campaignOptions({ factions, seed, ...(steward === undefined ? {} : { fates: { [steward]: 'steward' } }) }),
+    registry,
+  )
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r.state
+}
+
+const noop = (): void => {}
+
+describe('handing out fates on the start screen', () => {
+  it('a fate goes to one seat: giving it to another takes it from the first', () => {
+    const one = giveFate({}, 'red', 'steward')
+    expect(one).toEqual({ red: 'steward' })
+    expect(giveFate(one, 'blue', 'steward')).toEqual({ blue: 'steward' })
+    // Whatever is clicked, the picks are ones the game accepts.
+    expect(() => campaignOptions({ factions: FOUR, seed: 1, fates: giveFate(one, 'blue', 'steward') })).not.toThrow()
+  })
+
+  it('a seat can be given none again', () => {
+    expect(giveFate({ red: 'steward' }, 'red', undefined)).toEqual({})
+    expect(giveFate({ red: 'steward' }, 'blue', undefined)).toEqual({ red: 'steward' })
+  })
+
+  it('a seat nobody plays keeps no fate', () => {
+    expect(seatedFates({ white: 'steward' }, ['red', 'yellow'])).toEqual({})
+    expect(seatedFates({ yellow: 'steward' }, ['red', 'yellow'])).toEqual({ yellow: 'steward' })
+  })
+})
+
+describe('a fate, read off the game', () => {
+  it('names the fate, its objective and where the marker stands, by player count', () => {
+    for (const factions of [FOUR.slice(0, 2), FOUR.slice(0, 3), FOUR]) {
+      const sheet = fateSheet(campaign(factions, 'yellow'), 'yellow')!
+      expect(sheet.name).toBe('Steward')
+      expect(sheet.objective).toBe('Consolidate Your Imperial Power')
+      expect(sheet.start).toBe(STEWARD_OBJECTIVE[factions.length])
+      expect(sheet.left).toBe(sheet.start)
+      expect(sheet.standing).toBe('First Regent')
+    }
+  })
+
+  it('says who holds each of its cards', () => {
+    const sheet = fateSheet(campaign(FOUR, 'blue'), 'blue')!
+    expect(sheet.cards.map((c) => [c.name, c.kind, c.holder, c.where])).toEqual([
+      ['Imperial Authority', 'lore', 'blue', 'held by blue'],
+      ['Dealmakers', 'guild', 'blue', 'held by blue'],
+    ])
+  })
+
+  it('follows a card that has left its player', () => {
+    const state = campaign(FOUR, 'blue')
+    // Imperial Authority buried, as it is when its holder is expelled.
+    const buried: GameState = {
+      ...state,
+      lores: { ...state.lores, blue: [] },
+      courtCards: place(state.courtCards, [IMPERIAL_AUTHORITY], CourtPile.deck()),
+    }
+    const authority = fateSheet(buried, 'blue')!.cards[0]!
+    expect([authority.holder, authority.where]).toEqual([undefined, 'buried in the Court deck'])
+
+    // Dealmakers in a rival's hands is still the Steward's card to read, and says whose it is now.
+    const taken: GameState = { ...state, courtCards: move(state.courtCards, DEALMAKERS, CourtPile.secured('red')) }
+    expect(fateSheet(taken, 'blue')!.cards[1]).toMatchObject({ holder: 'red', where: 'held by red' })
+
+    // Turned up in the row, discarded, and gone from the game altogether.
+    const where = (s: GameState, card: 0 | 1): unknown[] => {
+      const c = fateSheet(s, 'blue')!.cards[card]!
+      return [c.holder, c.where]
+    }
+    const inRow: GameState = { ...buried, courtCards: move(buried.courtCards, IMPERIAL_AUTHORITY, CourtPile.slot(2)) }
+    expect(where(inRow, 0)).toEqual([undefined, 'in the Court'])
+    const discarded: GameState = { ...state, courtCards: move(state.courtCards, DEALMAKERS, CourtPile.discard()) }
+    expect(where(discarded, 1)).toEqual([undefined, 'in the Court discard'])
+    expect(where({ ...state, lores: { ...state.lores, blue: [] } }, 0)).toEqual([undefined, 'out of the game'])
+  })
+
+  it('before a marker is placed it stands where it will start', () => {
+    const unplaced = withCampaignState(campaign(FOUR, 'blue'), { objectives: {} })
+    expect(fateSheet(unplaced, 'blue')!.left).toBe(STEWARD_OBJECTIVE[4])
+  })
+
+  it('a player without a fate has no sheet, and a base game has none at all', () => {
+    const state = campaign(FOUR, 'blue')
+    expect(fateSheet(state, 'red')).toBeUndefined()
+    expect(fateSheets(state).map((s) => s.faction)).toEqual(['blue'])
+    expect(fateSheets(campaign(FOUR))).toEqual([])
+    const baseGame = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+    expect(fateSheets(baseGame)).toEqual([])
+    expect(hasEmpire(baseGame)).toBe(false)
+    expect(hasEmpire(state)).toBe(true)
+  })
+
+  it('the marker in words', () => {
+    expect(objectiveProgress(14)).toBe('14 to go')
+    expect(objectiveProgress(0)).toBe('complete')
+  })
+})
+
+describe('the fate reader', () => {
+  it('offers the objective first, then the Fate card, the setup and each of the fate\'s cards', () => {
+    const sheet = fateSheet(campaign(FOUR, 'blue'), 'blue')!
+    const faces = fateFaces('steward', sheet)
+    expect(faces.map((f) => f.label)).toEqual(['Objective', 'Fate card', 'Setup', 'Imperial Authority', 'Dealmakers'])
+    expect(faces.map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual([
+      'f01/f01-01b.webp',
+      'fate/fate01.webp',
+      'f01/f01-01a.webp',
+      'f01/f01-02.webp',
+      'f01/f01-03.webp',
+    ])
+    expect(faces.map((f) => f.note)).toEqual([undefined, undefined, undefined, 'held by blue', 'held by blue'])
+  })
+
+  it('draws the chosen card, the marker and whose fate it is', () => {
+    const state = withCampaignState(campaign(FOUR, 'blue'), { objectives: { blue: 6 } })
+    const sheet = fateSheet(state, 'blue')!
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'steward', sheet, face: DEALMAKERS, onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('f01/f01-03.webp')
+    expect(html).toContain('Steward: Dealmakers')
+    expect(html).toContain('blue’s fate')
+    expect(html).toContain('<b>6 to go</b>')
+    expect(html).toContain('from 14')
+    expect(html).toContain('First Regent')
+    expect(html).toContain('Consolidate Your Imperial Power')
+  })
+
+  it('a completed objective says so', () => {
+    const state = withCampaignState(campaign(FOUR, 'blue'), { objectives: { blue: 0 } })
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, {
+        fate: 'steward',
+        sheet: fateSheet(state, 'blue')!,
+        face: 'objective',
+        onFace: noop,
+        onClose: noop,
+      }),
+    )
+    expect(html).toContain('<b>complete</b>')
+    expect(html).toContain('fate-progress done')
+    expect(html).not.toContain('from 14')
+  })
+
+  it('before any game, shows the cards and no marker', () => {
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'steward', face: 'fate', onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('fate/fate01.webp')
+    expect(html).toContain('Imperial Authority')
+    expect(html).toContain('Dealmakers')
+    expect(html).not.toContain('to go')
+    expect(html).not.toContain('held by')
+  })
+})
+
+describe('the Empire sheet', () => {
+  const sheetOf = (state: GameState): string =>
+    renderToStaticMarkup(createElement(EmpireSheetBody, { state, onArt: noop, onFate: noop }))
+
+  /** One player's row of the Standing section. */
+  const rowOf = (html: string, faction: FactionId): string => {
+    const row = html.split('class="es-player"').slice(1).find((r) => r.includes(`>${faction}</span>`))
+    if (row === undefined) throw new Error(`no row for ${faction}`)
+    return row.split('</div>')[0]!
+  }
+
+  it('gives every player a standing, with the First Regent and an outlaw told apart', () => {
+    const started = campaign(FOUR, 'blue')
+    // White expelled: no longer among the regents.
+    const state = withCampaignState(started, {
+      regents: campaignState(started).regents.filter((f) => f !== 'white'),
+    })
+    const html = sheetOf(state)
+    expect(rowOf(html, 'blue')).toContain(`${STANDING_MARK['First Regent']}</i>First Regent`)
+    expect(rowOf(html, 'red')).toContain(`${STANDING_MARK.Regent}</i>Regent`)
+    expect(rowOf(html, 'yellow')).toContain(`${STANDING_MARK.Regent}</i>Regent`)
+    expect(rowOf(html, 'white')).toContain(`${STANDING_MARK.Outlaw}</i>Outlaw`)
+    // The fate rides the row of whoever plays it, and nobody else's.
+    expect(rowOf(html, 'blue')).toContain('Steward')
+    expect(rowOf(html, 'blue')).toContain('14 to go')
+    expect(rowOf(html, 'red')).toContain('no fate')
+  })
+
+  it('shows the Policy in force among the three, and the Trust', () => {
+    const started = campaign(FOUR)
+    const html = sheetOf(withCampaignState(started, { policy: 'war' }))
+    expect(html).toContain('Imperial Policy <em>A Policy of War</em>')
+    const cards = html.split('<button').slice(1)
+    const card = (name: string): string => cards.find((c) => c.includes(`alt="${name}"`))!
+    expect(card('A Policy of War')).toContain('in force')
+    expect(card('A Policy of War')).toContain('class="es-card on"')
+    expect(card('A Policy of Peace')).toContain('class="es-card off"')
+    expect(card('A Policy of Peace')).not.toContain('in force')
+    expect(card('A Policy of War')).toContain('empire/aid03.webp')
+    expect(card('A Policy of Peace')).toContain('empire/aid04.webp')
+    expect(card('A Policy of Escalation')).toContain('empire/aid05.webp')
+    expect(html).toContain('Imperial Trust <em>empty</em>')
+  })
+
+  it('has the three laws and both sides of the title card to read', () => {
+    const html = sheetOf(campaign(FOUR))
+    for (const [name, art] of [
+      ['Imperial Control &amp; Command', 'aid14'],
+      ['Imperial Movement', 'aid15'],
+      ['Imperial Truce', 'aid16'],
+      ['Imperial Regent', 'aid06a'],
+      ['Outlaw', 'aid06b'],
+    ]) {
+      expect(html, name).toContain(`empire/${art}.webp" alt="${name}"`)
+    }
+  })
+
+  it('shows Guild Envoys Depart at two players only', () => {
+    expect(sheetOf(campaign(FOUR.slice(0, 2)))).toContain('Guild Envoys Depart')
+    expect(sheetOf(campaign(FOUR.slice(0, 3)))).not.toContain('Guild Envoys Depart')
+  })
+
+  it('says which face the Council shows', () => {
+    const started = campaign(FOUR)
+    expect(sheetOf(withCampaignState(started, { council: 'in session' }))).toContain('Imperial Council <em>In Session</em>')
+    expect(sheetOf(withCampaignState(started, { council: 'decided' }))).toContain('Imperial Council <em>Decided</em>')
+  })
+
+  it('reports the last roll of the event dice', () => {
+    const started = campaign(FOUR)
+    expect(sheetOf(withCampaignState(started, { lastEvent: undefined }))).toContain('have not been rolled yet')
+    const rolled = withCampaignState(started, {
+      lastEvent: { chapter: 2, round: 3, roller: 'yellow', outcome: 'edicts', cluster: 4, symbol: 'Hex' },
+    })
+    expect(sheetOf(rolled)).toContain('Chapter 2, round 3: yellow rolled Edicts, with cluster 4 and the Hex on the dice.')
+  })
+})
+
+describe('objectives in the chapter report', () => {
+  it('carry each fate player\'s marker across the scoring', () => {
+    const started = campaign(FOUR, 'blue')
+    const prev: GameState = { ...started, chapter: 1 }
+    const next: GameState = { ...withCampaignState(started, { objectives: { blue: 5 } }), chapter: 2 }
+    expect(buildChapterReport(prev, next).objectives).toEqual([
+      { faction: 'blue', fate: 'Steward', before: 14, after: 5 },
+    ])
+  })
+
+  it('are empty for a table with no fates, and in a base game', () => {
+    const started = campaign(FOUR)
+    expect(buildChapterReport({ ...started, chapter: 1 }, { ...started, chapter: 2 }).objectives).toEqual([])
+    const baseGame = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+    expect(buildChapterReport({ ...baseGame, chapter: 1 }, { ...baseGame, chapter: 2 }).objectives).toEqual([])
+  })
+})

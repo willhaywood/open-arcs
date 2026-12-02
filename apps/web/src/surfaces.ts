@@ -136,7 +136,17 @@ const RAID = ['battle/raid-take', 'battle/settle']
  * `slot` field, and the agents standing on the card — which the shelf already draws — are the
  * whole decision.
  */
-export const SHELF = ['action/influence', 'action/secure', 'action/ransack', 'action/abduct']
+/*
+ * `campaign/bargain` (the Steward's Dealmakers) picks a court card for a rival to secure. Same
+ * `slot` field, and who leads on each card is the whole of it: the leader is who secures.
+ */
+export const SHELF = [
+  'action/influence',
+  'action/secure',
+  'action/ransack',
+  'action/abduct',
+  'campaign/bargain',
+]
 
 /**
  * The battle window owns the engagement from target through to the last hit.

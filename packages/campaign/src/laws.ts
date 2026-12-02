@@ -28,6 +28,7 @@ import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { campaignState, isRegent } from './state.js'
+import { authorityReaches } from './steward.js'
 
 /*
  * How much the Empire and a commanding regent are worth toward control. Only their order
@@ -199,10 +200,24 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   mayTax(state, faction, city: FigureId, s) {
     const owner = parseFigureId(city).color
+    // Imperial Authority: any city the Empire controls, "like they are Loyal, ignoring the
+    // Empire's Presence and Truce Laws". A Loyal city is taxed without controlling its system.
+    if (authorityReaches(state, faction, s)) return true
     // A Free city is taxed by whoever controls its system, and has no agent to give up. Empath's
     // Bond taxes "any cities like they are Loyal", and a Free city is one of any.
     if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND)
     if (underTruce(state, faction, owner, s)) return false
     return undefined
+  },
+
+  /*
+   * Imperial Authority: "(Don't take Captives.)" That is said of the tax the card allows. Where
+   * its holder could have taxed the city without the card, by controlling the system with no
+   * truce in the way, the tax is an ordinary one and takes its captive.
+   */
+  taxCaptures(state, faction, city: FigureId, s) {
+    if (!authorityReaches(state, faction, s)) return undefined
+    const ordinary = rules(state, faction, s) && !underTruce(state, faction, parseFigureId(city).color, s)
+    return ordinary ? undefined : false
   },
 }

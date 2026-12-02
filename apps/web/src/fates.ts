@@ -1,0 +1,111 @@
+/**
+ * Reading a player's fate off the game, and handing fates out on the start screen.
+ *
+ * Pure, and apart from the components that draw it, so what a board says about a fate and what
+ * the reader says cannot differ, and so both can be checked against real games without a browser.
+ */
+
+import { FATE, STEWARD_OBJECTIVE, fateOf, objectiveOf, standing } from '@arcs/campaign'
+import type { FateId, Standing } from '@arcs/campaign'
+import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
+import type { FactionId, GameState } from '@arcs/engine'
+
+/** Where one of a fate's cards is now. */
+export interface FateCard {
+  readonly id: string
+  readonly name: string
+  readonly kind: 'lore' | 'guild'
+  /** The player holding it, if anyone is. */
+  readonly holder: FactionId | undefined
+  /** In words, for a card nobody holds: in the Court, buried in its deck, or gone. */
+  readonly where: string
+}
+
+export interface FateSheet {
+  readonly faction: FactionId
+  readonly fate: FateId
+  readonly name: string
+  readonly objective: string
+  /** The space the objective marker stands on. 0 is complete. */
+  readonly left: number
+  /** The space it started on, by player count. */
+  readonly start: number
+  readonly standing: Standing | undefined
+  readonly cards: readonly FateCard[]
+}
+
+/** Where the objective marker starts. Each fate's objective card prints its own three spaces. */
+const START: Readonly<Record<FateId, Readonly<Record<number, number>>>> = {
+  steward: STEWARD_OBJECTIVE,
+}
+
+function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {
+  const loreHolder = state.factions.find((f) => hasLore(state, f, id))
+  if (loreHolder !== undefined) return { holder: loreHolder, where: `held by ${loreHolder}` }
+  const at = locationOf(state.courtCards, id)
+  if (at === undefined) return { holder: undefined, where: 'out of the game' }
+  const securedBy = state.factions.find((f) => at === CourtPile.secured(f))
+  if (securedBy !== undefined) return { holder: securedBy, where: `held by ${securedBy}` }
+  if (at === CourtPile.deck()) return { holder: undefined, where: 'buried in the Court deck' }
+  if (at === CourtPile.discard()) return { holder: undefined, where: 'in the Court discard' }
+  return { holder: undefined, where: 'in the Court' }
+}
+
+/** Everything the table can know about a player's fate, or undefined for a player without one. */
+export function fateSheet(state: GameState, faction: FactionId): FateSheet | undefined {
+  const fate = fateOf(state, faction)
+  if (fate === undefined) return undefined
+  const info = FATE[fate]
+  const start = START[fate][state.factions.length] ?? 0
+  return {
+    faction,
+    fate,
+    name: info.name,
+    objective: info.objective,
+    // Before setup has placed the marker it stands where it will start.
+    left: objectiveOf(state, faction) ?? start,
+    start,
+    standing: standing(state, faction),
+    cards: info.cards.map((id) => {
+      const card = courtCard(id)
+      return { id, name: card.name, kind: card.kind === 'lore' ? 'lore' : 'guild', ...whereIs(state, id) }
+    }),
+  }
+}
+
+/** The fate players of a game, in seating order. Empty in a base game. */
+export function fateSheets(state: GameState): FateSheet[] {
+  return state.factions.flatMap((f) => fateSheet(state, f) ?? [])
+}
+
+/** "14 to go", or "complete": the objective marker in the words every surface uses. */
+export function objectiveProgress(left: number): string {
+  return left === 0 ? 'complete' : `${left} to go`
+}
+
+// --- the start screen ------------------------------------------------------------------------
+
+export type FatePicks = Readonly<Partial<Record<FactionId, FateId>>>
+
+/**
+ * Give a seat a fate, or none. A fate goes to one player at most (`checkFates`), so giving it to
+ * one seat takes it from whoever had it: the picker can never hold a choice the game would refuse.
+ */
+export function giveFate(picks: FatePicks, seat: FactionId, fate: FateId | undefined): FatePicks {
+  const next: Partial<Record<FactionId, FateId>> = {}
+  for (const [f, held] of Object.entries(picks) as [FactionId, FateId][]) {
+    if (f !== seat && held !== fate) next[f] = held
+  }
+  if (fate !== undefined) next[seat] = fate
+  return next
+}
+
+/** The picks of the seats actually playing: lowering the player count drops the rest. */
+export function seatedFates(picks: FatePicks, seats: readonly FactionId[]): FatePicks {
+  const next: Partial<Record<FactionId, FateId>> = {}
+  for (const f of seats) {
+    const held = picks[f]
+    if (held !== undefined) next[f] = held
+  }
+  return next
+}

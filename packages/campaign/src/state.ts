@@ -13,6 +13,13 @@ export const CAMPAIGN_MODULE = 'campaign'
 export const PLANET_SYMBOLS = ['Arrow', 'Crescent', 'Hex'] as const
 export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
 
+/**
+ * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
+ * of its own, cards of its own and an objective.
+ */
+export const FATES = ['steward'] as const
+export type FateId = (typeof FATES)[number]
+
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
 export const POLICIES = ['peace', 'escalation', 'war'] as const
 export type Policy = (typeof POLICIES)[number]
@@ -67,6 +74,16 @@ export interface CampaignState {
    * from expansion packs", p5). It arrives in the game's options and is never changed.
    */
   readonly expansionLore: boolean
+  /**
+   * A setup option: the fate each player plays. A player with none plays without an objective.
+   * It arrives in the game's options and is never changed.
+   */
+  readonly fates: Readonly<Partial<Record<FactionId, FateId>>>
+  /**
+   * Each fate player's objective marker: the space of the Power track it stands on. It starts
+   * where the objective card says and moves down; at 0 the objective is complete (p8).
+   */
+  readonly objectives: Readonly<Partial<Record<FactionId, number>>>
 }
 
 const NOT_STARTED: CampaignState = {
@@ -79,6 +96,8 @@ const NOT_STARTED: CampaignState = {
   council: 'decided',
   councilSecuredBy: undefined,
   expansionLore: false,
+  fates: {},
+  objectives: {},
 }
 
 /**

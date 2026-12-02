@@ -1,0 +1,149 @@
+/**
+ * A fate, read: its Fate card, both sides of its objective card and the cards its setup gives.
+ *
+ * A fate is several cards and one number. The cards are printed rules, so they are shown as the
+ * cards, one at a time at a size that can be read, chosen from a list beside them. The number is
+ * the objective marker: the space of the Power track it stands on, which is all that says how
+ * far a player is from completing their objective.
+ *
+ * Opened from a player's board, from the Empire sheet and from the start screen. On the start
+ * screen there is no game yet, so there is no `sheet`: the reader shows the cards and no progress.
+ */
+
+import { FATE } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
+import { courtCard } from '@arcs/engine'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { asset } from '../assets.js'
+import { fateArt } from '../campaign-art.js'
+import { courtArt } from '../court-slot.js'
+import { objectiveProgress } from '../fates.js'
+import type { FateSheet } from '../fates.js'
+import { colorOf } from '../theme.js'
+
+interface Face {
+  readonly key: string
+  readonly label: string
+  readonly art: string
+  /** Where one of the fate's cards is now, in a game. */
+  readonly note: string | undefined
+}
+
+/** Everything of a fate there is to read, the objective first: it is what a player comes back to. */
+export function fateFaces(fate: FateId, sheet?: FateSheet | undefined): Face[] {
+  const art = fateArt(fate)
+  const cards =
+    sheet?.cards.map((c) => ({ id: c.id, name: c.name, where: c.where as string | undefined })) ??
+    FATE[fate].cards.map((id) => ({ id, name: courtCard(id).name, where: undefined }))
+  return [
+    { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
+    { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
+    { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
+    ...cards.map((c) => ({ key: c.id, label: c.name, art: courtArt(c.id), note: c.where })),
+  ]
+}
+
+/** The reader's contents, apart from the layer it floats in, so they can be drawn without a browser. */
+export function FateReaderBody({
+  fate,
+  sheet,
+  face,
+  onFace,
+  onClose,
+}: {
+  fate: FateId
+  sheet?: FateSheet | undefined
+  face: string
+  onFace: (key: string) => void
+  onClose: () => void
+}): JSX.Element {
+  const info = FATE[fate]
+  const faces = fateFaces(fate, sheet)
+  const shown = faces.find((f) => f.key === face) ?? faces[0]!
+  return (
+    <div className="court-modal-inner fate-reader" onClick={(e) => e.stopPropagation()}>
+      <span className="cm-frame" aria-hidden="true" />
+      <img className="court-modal-art" src={shown.art} alt={`${info.name}: ${shown.label}`} />
+      <div className="court-modal-side fate-side">
+        <div className="cm-name">{info.name}</div>
+        <div className="cm-kind">
+          {sheet === undefined ? (
+            'Fate'
+          ) : (
+            <span style={{ color: colorOf(sheet.faction) }}>{sheet.faction}&rsquo;s fate</span>
+          )}
+        </div>
+
+        <div className="fate-objective">
+          <span className="fate-objective-name">{info.objective}</span>
+          {sheet === undefined ? null : (
+            <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
+              <img src={asset('game-assets/icon/objective.webp')} alt="Objective marker" />
+              <b>{objectiveProgress(sheet.left)}</b>
+              {sheet.left === 0 ? null : <em>from {sheet.start}</em>}
+            </span>
+          )}
+          {sheet?.standing === undefined ? null : (
+            <span className="fate-standing">{sheet.standing}</span>
+          )}
+        </div>
+
+        <div className="cm-agents-head">Read</div>
+        <div className="fate-faces">
+          {faces.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`fate-face${f.key === shown.key ? ' on' : ''}`}
+              aria-pressed={f.key === shown.key}
+              onClick={() => onFace(f.key)}
+            >
+              <span>{f.label}</span>
+              {f.note !== undefined ? <em>{f.note}</em> : null}
+            </button>
+          ))}
+        </div>
+
+        <div className="cm-note">
+          The objective marker moves down the Power track as the objective card says. At 0 the
+          objective is complete.
+        </div>
+        <button className="ghost" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function FateReader({
+  fate,
+  sheet,
+  first = 'objective',
+  onClose,
+}: {
+  fate: FateId
+  sheet?: FateSheet | undefined
+  /** The face it opens on. A board's portrait is cropped from the Fate card and opens on that. */
+  first?: 'objective' | 'fate' | 'setup'
+  onClose: () => void
+}): JSX.Element {
+  const [face, setFace] = useState<string>(first)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return createPortal(
+    <div className="court-modal" onClick={onClose} role="presentation">
+      <FateReaderBody fate={fate} sheet={sheet} face={face} onFace={setFace} onClose={onClose} />
+    </div>,
+    document.body,
+  )
+}

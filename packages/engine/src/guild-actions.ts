@@ -24,7 +24,7 @@ import {
   rules,
   slotsOf,
 } from './control.js'
-import { BASE_COURT, hasGuild, securedCards, slotsInCourt } from './court.js'
+import { BASE_COURT, CourtPile, DEALMAKERS, hasGuild, securedCards, slotsInCourt } from './court.js'
 import { Location, parseFigureId } from './ids.js'
 import {
   FORCE_BEAMS,
@@ -336,7 +336,47 @@ export const LORE_ALTS: readonly GuildAlt[] = [
   },
 ]
 
-const ALL_ALTS = [...GUILD_ALTS, ...LORE_ALTS]
+/** A court card one rival could secure, and the agents that rival has on it. */
+export interface BargainSlot {
+  readonly slot: number
+  readonly rival: FactionId
+  readonly agents: number
+}
+
+/**
+ * The court cards some rival of `faction` could secure: the rival has more agents on the card
+ * than any other player. Only one player can, so each slot names at most one rival.
+ */
+export function bargainSlots(state: GameState, faction: FactionId): readonly BargainSlot[] {
+  const out: BargainSlot[] = []
+  for (const slot of slotsInCourt(state)) {
+    if (contentsOf(state.courtCards, CourtPile.slot(slot)).length === 0) continue
+    const on = contentsOf(state.figures, Location.court(slot))
+    const count = (f: FactionId): number => on.filter((id) => parseFigureId(id).color === f).length
+    const rival = state.factions.find(
+      (r) => r !== faction && count(r) > 0 && state.factions.every((o) => o === r || count(o) < count(r)),
+    )
+    if (rival !== undefined) out.push({ slot, rival, agents: count(rival) })
+  }
+  return out
+}
+
+/**
+ * Alternatives printed on cards from the campaign's Fate sets. A menu has to be able to name
+ * one, so they are listed here; what taking one does is the mode's to resolve, as with the cards.
+ */
+export const FATE_ALTS: readonly GuildAlt[] = [
+  // Dealmakers — "Bargain (Secure)": a rival secures a card they could, then you influence and secure.
+  {
+    id: 'bargain',
+    card: DEALMAKERS,
+    label: 'Bargain — a rival secures a card, then you influence and secure',
+    on: 'Secure',
+    available: (state, faction) => bargainSlots(state, faction).length > 0,
+  },
+]
+
+const ALL_ALTS = [...GUILD_ALTS, ...LORE_ALTS, ...FATE_ALTS]
 
 const BY_ID = new Map(ALL_ALTS.map((a) => [a.id, a]))
 

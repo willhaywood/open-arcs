@@ -946,6 +946,24 @@ function cityOwner(state: GameState, faction: FactionId, city: string): FactionI
 }
 
 /**
+ * Whose agent a tax of `city` takes captive, if anyone's.
+ *
+ * Empath's Bond says "Don't take Captives" out loud, and a mode may say the same of a city it
+ * has let this faction tax (`RuleHooks.taxCaptures`).
+ */
+function taxCaptive(
+  state: GameState,
+  faction: FactionId,
+  system: SystemId,
+  city: string,
+): FactionId | undefined {
+  if (loreActive(state, faction, EMPATHS_BOND)) return undefined
+  const owner = cityOwner(state, faction, city)
+  if (owner === undefined) return undefined
+  return state.hooks.taxCaptures?.(state, faction, city, system) === false ? undefined : owner
+}
+
+/**
  * Can this tax have **no effect whatsoever**?
  *
  * Taxing an exhausted supply is legal — the rulebook does not forbid it and `gain` simply reports
@@ -975,9 +993,7 @@ function taxGainsNothing(
    * The capture, read the way `performTaxCity` reads it: Empath's Bond taxes a rival's city
    * *without* the usual capture, so under the Bond even a rival's city gains nothing here.
    */
-  const owner = loreActive(state, faction, EMPATHS_BOND)
-    ? undefined
-    : cityOwner(state, faction, city)
+  const owner = taxCaptive(state, faction, system, city)
   if (owner !== undefined) return false
   // A leader's bonus resource is still a gain, if any of them is still in the supply.
   for (const r of taxBonusResources(state, faction)) {
@@ -1109,10 +1125,8 @@ function performTaxCity(
    * besides securing, and so of Tyrant scoring. A rival with no agents left simply loses nothing.
    */
   let figures = state.figures
-  // "Don't take Captives" — the Bond taxes a rival's city without the usual capture.
-  const owner = loreActive(state, faction, EMPATHS_BOND)
-    ? undefined
-    : cityOwner(state, faction, city)
+  // "Don't take Captives": a tax the Bond or a mode's card allows goes without the usual capture.
+  const owner = taxCaptive(state, faction, system, city)
   if (owner !== undefined) {
     const agent = reservePiece(state, owner, 'Agent')
     if (agent === undefined) {
@@ -1161,9 +1175,7 @@ function performTaxCityTypeless(
   const log = [...state.log, `${faction} taxed ${system} (no type — nothing gained)`]
 
   let figures = state.figures
-  const owner = loreActive(state, faction, EMPATHS_BOND)
-    ? undefined
-    : cityOwner(state, faction, city)
+  const owner = taxCaptive(state, faction, system, city)
   if (owner !== undefined) {
     const agent = reservePiece(state, owner, 'Agent')
     if (agent === undefined) {
@@ -2681,6 +2693,9 @@ function offerGuildAlt(
     // hit assignment it borrows.
     case 'rifles':
       return { state, continue: C.then({ type: 'rifles/from', faction, then }) }
+    // Dealmakers is a card only a mode gives, and what its Bargain does is that mode's to resolve.
+    case 'bargain':
+      throw new Error('Bargain is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

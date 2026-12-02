@@ -57,8 +57,10 @@ import {
   performRoundEnd,
 } from './events.js'
 import { escortAsk, performEscort } from './movement.js'
+import { advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
+import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
 import {
   performEmpire,
   performFillFreeCities,
@@ -80,10 +82,21 @@ export const ACT_ONE_CHAPTERS = 3
  * threshold and Act I has three chapters, so both halves differ. Slice 0 stops the game where the
  * intermission will go and names the power leader, the way the base game's last chapter does.
  */
-function performCheckAct(state: GameState): RuleResult {
+function performCheckAct(scored: GameState): RuleResult {
+  // The chapter has just been scored: each first place moves its winner's objective marker.
+  let state = advanceForWins(scored)
   if (state.chapter < ACT_ONE_CHAPTERS) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
+
+  // Where each objective stands when the act ends. What that earns or costs is the Intermission's.
+  const standings = state.factions.flatMap((f) => {
+    const fate = fateOf(state, f)
+    const left = objectiveOf(state, f)
+    if (fate === undefined || left === undefined) return []
+    return [`${f}, the ${FATE[fate].name}, ${left === 0 ? 'completed their objective' : `ended the act ${left} short of their objective`}`]
+  })
+  state = { ...state, log: [...state.log, ...standings] }
 
   const leader = state.factions.reduce((a, b) =>
     (state.power[b] ?? 0) > (state.power[a] ?? 0) ? b : a,
@@ -181,6 +194,13 @@ export const CampaignModule: RuleModule = {
       case 'action/ransack':
         // A lore card may be ransacked out of the Court like any other, and is lore all the same.
         return takesLore(state, action) ? performTakeLore(state, action) : unhandled(state)
+      // The Steward's Dealmakers (`steward.ts`).
+      case 'action/guild-alt':
+        return takesBargain(action) ? { state, continue: bargainAsk(state, action) } : unhandled(state)
+      case 'campaign/bargain':
+        return performBargain(state, action)
+      case 'campaign/bargain-influence':
+        return performBargainInfluence(state, action)
       case 'campaign/council':
         return performCouncil(state, action)
       case 'campaign/council-steal':
