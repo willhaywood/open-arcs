@@ -43,8 +43,10 @@ import {
   performEdicts,
   performEnforce,
   performExpel,
+  performFirstRegent,
   performForgive,
   performImperialAction,
+  performLeave,
   performRequisition,
   performSwitch,
 } from './edicts.js'
@@ -57,7 +59,8 @@ import {
   performRoundEnd,
 } from './events.js'
 import { escortAsk, performEscort } from './movement.js'
-import { advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
+import { advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
+import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
@@ -83,8 +86,9 @@ export const ACT_ONE_CHAPTERS = 3
  * intermission will go and names the power leader, the way the base game's last chapter does.
  */
 function performCheckAct(scored: GameState): RuleResult {
-  // The chapter has just been scored: each first place moves its winner's objective marker.
-  let state = advanceForWins(scored)
+  // The chapter has just been scored: each first place moves its winner's objective marker, and
+  // then the objectives that read the map at the end of a chapter read it.
+  let state = advanceForChapterEnd(advanceForWins(scored))
   if (state.chapter < ACT_ONE_CHAPTERS) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
@@ -179,6 +183,11 @@ export const CampaignModule: RuleModule = {
         return performExpel(state, action)
       case 'campaign/forgive':
         return performForgive(state, action)
+      // Leaving the Empire, and the First Regent tile given on by the one who left (`edicts.ts`).
+      case 'campaign/leave-empire':
+        return performLeave(state, action)
+      case 'campaign/first-regent':
+        return performFirstRegent(state, action)
       case 'campaign/imperial-action':
         return performImperialAction(state, action)
       case 'campaign/requisition':
@@ -201,6 +210,13 @@ export const CampaignModule: RuleModule = {
         return performBargain(state, action)
       case 'campaign/bargain-influence':
         return performBargainInfluence(state, action)
+      // The Founder's Parade Fleets, which the declare hook leads to (`founder.ts`).
+      case 'campaign/parade':
+        return performParade(state, action)
+      case 'campaign/parade-place':
+        return performParadePlace(state, action)
+      case 'campaign/parade-leave':
+        return performParadeLeave(state, action)
       case 'campaign/council':
         return performCouncil(state, action)
       case 'campaign/council-steal':

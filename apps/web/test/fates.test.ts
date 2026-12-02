@@ -7,6 +7,7 @@
  */
 
 import {
+  FOUNDER_OBJECTIVE,
   STEWARD_OBJECTIVE,
   campaignOptions,
   campaignState,
@@ -16,6 +17,7 @@ import {
   CourtPile,
   DEALMAKERS,
   IMPERIAL_AUTHORITY,
+  PARADE_FLEETS,
   applyExternal,
   move,
   place,
@@ -35,10 +37,14 @@ import { gameRegistry } from '../src/registry.js'
 const registry = gameRegistry()
 const FOUR: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
-/** A campaign past its placement step, with `steward` playing the Steward if anyone is. */
-function campaign(factions: FactionId[], steward?: FactionId, seed = 5): GameState {
+/** A campaign past its placement step, with `steward` the Steward and `founder` the Founder, if anyone is. */
+function campaign(factions: FactionId[], steward?: FactionId, seed = 5, founder?: FactionId): GameState {
+  const fates = {
+    ...(steward === undefined ? {} : { [steward]: 'steward' as const }),
+    ...(founder === undefined ? {} : { [founder]: 'founder' as const }),
+  }
   let r = startGame(
-    campaignOptions({ factions, seed, ...(steward === undefined ? {} : { fates: { [steward]: 'steward' } }) }),
+    campaignOptions({ factions, seed, ...(Object.keys(fates).length === 0 ? {} : { fates }) }),
     registry,
   )
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
@@ -63,6 +69,15 @@ describe('handing out fates on the start screen', () => {
     expect(giveFate({ red: 'steward' }, 'blue', undefined)).toEqual({ red: 'steward' })
   })
 
+  it('two fates at one table stay two: a seat changes fate without touching the other\'s', () => {
+    const both = giveFate(giveFate({}, 'red', 'steward'), 'blue', 'founder')
+    expect(both).toEqual({ red: 'steward', blue: 'founder' })
+    // Red takes the Founder: blue loses it, and red no longer has the Steward.
+    expect(giveFate(both, 'red', 'founder')).toEqual({ red: 'founder' })
+    expect(giveFate(both, 'white', 'steward')).toEqual({ blue: 'founder', white: 'steward' })
+    expect(() => campaignOptions({ factions: FOUR, seed: 1, fates: both })).not.toThrow()
+  })
+
   it('a seat nobody plays keeps no fate', () => {
     expect(seatedFates({ white: 'steward' }, ['red', 'yellow'])).toEqual({})
     expect(seatedFates({ yellow: 'steward' }, ['red', 'yellow'])).toEqual({ yellow: 'steward' })
@@ -79,6 +94,35 @@ describe('a fate, read off the game', () => {
       expect(sheet.left).toBe(sheet.start)
       expect(sheet.standing).toBe('First Regent')
     }
+  })
+
+  it('reads the Founder the same way: its own start, its one card, and a Regent until it leaves', () => {
+    for (const factions of [FOUR.slice(0, 2), FOUR.slice(0, 3), FOUR]) {
+      const state = campaign(factions, undefined, 5, 'yellow')
+      const sheet = fateSheet(state, 'yellow')!
+      expect(sheet.name).toBe('Founder')
+      expect(sheet.objective).toBe('Inspire Confidence in the Cause')
+      expect(sheet.start).toBe(FOUNDER_OBJECTIVE[factions.length])
+      expect(sheet.left).toBe(sheet.start)
+      expect(sheet.standing).toBe('Regent')
+      expect(sheet.cards.map((c) => [c.name, c.kind, c.holder, c.where])).toEqual([
+        ['Parade Fleets', 'guild', 'yellow', 'held by yellow'],
+      ])
+      const out = withCampaignState(state, { regents: campaignState(state).regents.filter((f) => f !== 'yellow') })
+      expect(fateSheet(out, 'yellow')!.standing).toBe('Outlaw')
+    }
+    // Lost to an outrage, the card is still the Founder's to read.
+    const state = campaign(FOUR, undefined, 5, 'yellow')
+    const lost: GameState = { ...state, courtCards: move(state.courtCards, PARADE_FLEETS, CourtPile.discard()) }
+    expect(fateSheet(lost, 'yellow')!.cards[0]).toMatchObject({ holder: undefined, where: 'in the Court discard' })
+  })
+
+  it('lists every fate at the table, in seating order', () => {
+    const state = campaign(FOUR, 'white', 5, 'yellow')
+    expect(fateSheets(state).map((s) => [s.faction, s.name])).toEqual([
+      ['yellow', 'Founder'],
+      ['white', 'Steward'],
+    ])
   })
 
   it('says who holds each of its cards', () => {

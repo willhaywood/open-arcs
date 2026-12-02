@@ -79,6 +79,8 @@ describe('the campaign\'s own asks', () => {
       'campaign/expel',
       'campaign/forgive',
       'campaign/arm',
+      'campaign/leave-empire',
+      'campaign/first-regent',
       'campaign/council-crises',
       'campaign/council-edicts',
       'campaign/council-steal',
@@ -88,7 +90,7 @@ describe('the campaign\'s own asks', () => {
     ]) {
       expect(lone(type), type).toBe('modal')
     }
-    for (const type of ['campaign/place', 'campaign/escort', 'campaign/requisition']) {
+    for (const type of ['campaign/place', 'campaign/escort', 'campaign/requisition', 'campaign/parade-place']) {
       expect(lone(type), type).toBe('map')
     }
     expect(lone('campaign/mirror')).toBe('hand')
@@ -174,6 +176,18 @@ describe('every Ask has a surface that draws it', () => {
           seed,
           fates: { [(['red', 'yellow', 'blue'] as const)[seed % 3]!]: 'steward' },
         }),
+    },
+    {
+      // The Founder's Parade Fleets asks on every declaration, and leaving the Empire asks in turn.
+      name: 'campaign with a Founder and a Steward, 4 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue', 'white'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 4]!]: 'founder', [seats[(seed + 1) % 4]!]: 'steward' },
+        })
+      },
     },
   ]
 

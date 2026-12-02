@@ -17,7 +17,7 @@ export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
  * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
  * of its own, cards of its own and an objective.
  */
-export const FATES = ['steward'] as const
+export const FATES = ['steward', 'founder'] as const
 export type FateId = (typeof FATES)[number]
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
@@ -40,9 +40,9 @@ export interface CampaignState {
   /**
    * The players inside the Empire. Everyone else at the table is an outlaw.
    *
-   * Every player starts as a regent. A regent leaves by a summit, by an edict's expulsion or by
-   * the choice between acts — none of which exists yet, so until those slices land this list is
-   * the whole table for the whole game.
+   * Every player starts as a regent. A regent leaves by an edict's expulsion or by a card that
+   * lets them (`edicts.ts`, `founder.ts`). Two more ways out are not built: a Summit, and the
+   * choice between acts.
    */
   readonly regents: readonly FactionId[]
   /** The regent who speaks for the Empire. Set when setup ends. */

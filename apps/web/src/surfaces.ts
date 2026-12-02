@@ -216,6 +216,8 @@ const MAP = [
   'campaign/escort',
   // Campaign: where the Policy of Escalation's two Imperial ships go. A system pick, like the rest.
   'campaign/requisition',
+  // Campaign: the Free city the Founder's Parade Fleets places its ships at. The same gesture.
+  'campaign/parade-place',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */
@@ -259,6 +261,12 @@ const MODAL = [
   'campaign/expel',
   'campaign/forgive',
   'campaign/arm',
+  /*
+   * Campaign: leaving the Empire. A regent's own choice to become an Outlaw (the Founder's Parade
+   * Fleets asks it), and the departing First Regent's choice between regents tied for the tile.
+   */
+  'campaign/leave-empire',
+  'campaign/first-regent',
   /*
    * Campaign: the Imperial Council's decision (steal from the Trust, then the Crises or the
    * Edicts), and two of the Court's Vox cards: which Guild card Diplomatic Fiasco costs, and

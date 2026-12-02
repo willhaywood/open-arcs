@@ -6121,6 +6121,10 @@ button {
   text-decoration: underline;
   cursor: pointer;
 }
+/* One link a fate, side by side. */
+.ng-fate-read + .ng-fate-read {
+  margin-left: 12px;
+}
 
 /* The objective markers under the power, when a chapter is scored, and at the act's end. */
 .il-objectives {

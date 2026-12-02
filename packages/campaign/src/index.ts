@@ -35,6 +35,7 @@ export type { FateInfo } from './fates.js'
 export { campaignState, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
 export { FATES, POLICIES } from './state.js'
 export type { CampaignState, EventRoll, FateId, Policy, Standing } from './state.js'
+export { FOUNDER_OBJECTIVE } from './founder.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export {
   BLIGHT_PIECES,

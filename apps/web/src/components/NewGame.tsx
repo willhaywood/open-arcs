@@ -51,6 +51,9 @@ const OFFERED_LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard']
 
 const ALL_FACTIONS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
+/** Eight fates can open a campaign. How many are still to build, in the word the note uses. */
+const UNBUILT_FATES = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][8 - FATES.length]
+
 /*
  * The setup deck's own back, not the action deck's — they are different cards and the action back
  * was standing in. There is only one setup back: the physical cards are **double-sided with a
@@ -290,7 +293,7 @@ export function NewGame(): JSX.Element {
               Free cities are rolled from the seed, and each player then places two buildings.
               Every player is a regent: the Empire holds its systems and you command its ships
               where you have pieces of your own. Not in this preview yet: summits, the
-              intermission, seven of the eight opening fates, and bots.
+              intermission, {UNBUILT_FATES} of the eight opening fates, and bots.
             </em>
           ) : null}
           {campaign ? (

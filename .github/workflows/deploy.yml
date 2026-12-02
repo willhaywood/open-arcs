@@ -57,10 +57,11 @@ jobs:
         run: |
           cd apps/web/dist/game-assets
           rm -f arcs-bg.png
-          # Of the 24 Fate Sets the campaign preview draws the cards of the one fate that is built:
-          # the Steward's Fate card, and from its set the objective card, Imperial Authority and
-          # Dealmakers.
-          find f[0-9][0-9] fate -type f ! -name 'fate01.webp' ! -name 'f01-0[1-3]*.webp' -delete
+          # Of the 24 Fate Sets the campaign preview draws the cards of the two fates that are
+          # built: the Steward's Fate card, and from its set the objective card, Imperial Authority
+          # and Dealmakers; the Founder's Fate card, and from its set the objective card and
+          # Parade Fleets.
+          find f[0-9][0-9] fate -type f ! -name 'fate0[12].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' -delete
           find f[0-9][0-9] -type d -empty -delete
           # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
           # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
@@ -125,10 +126,11 @@ jobs:
         run: |
           cd apps/web/dist/game-assets
           rm -f arcs-bg.png
-          # Of the 24 Fate Sets the campaign preview draws the cards of the one fate that is built:
-          # the Steward's Fate card, and from its set the objective card, Imperial Authority and
-          # Dealmakers.
-          find f[0-9][0-9] fate -type f ! -name 'fate01.webp' ! -name 'f01-0[1-3]*.webp' -delete
+          # Of the 24 Fate Sets the campaign preview draws the cards of the two fates that are
+          # built: the Steward's Fate card, and from its set the objective card, Imperial Authority
+          # and Dealmakers; the Founder's Fate card, and from its set the objective card and
+          # Parade Fleets.
+          find f[0-9][0-9] fate -type f ! -name 'fate0[12].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' -delete
           find f[0-9][0-9] -type d -empty -delete
           # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
           # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
