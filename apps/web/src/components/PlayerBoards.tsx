@@ -23,12 +23,13 @@ import {
   courtCard,
   outragedResources,
   parseFigureId,
+  parseResourceToken,
   securedCards,
   slotCapacity,
 } from '@arcs/engine'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
-import { standing } from '@arcs/campaign'
+import { POLICY_NAME, campaignState, favorsOf, standing, trustTokens } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
@@ -74,6 +75,13 @@ interface FactionBoard {
   secured: readonly string[]
   /** Campaign only: where this player stands with the Empire. Undefined in a base game. */
   standing: Standing | undefined
+  /**
+   * Campaign only, and only for the First Regent: the Imperial Policy and what the Imperial Trust
+   * holds. The Trust is on the First Regent's tile and counts toward their ambitions.
+   */
+  empire: { policy: string; trust: readonly string[] } | undefined
+  /** Campaign only: rivals' agents this player holds as Favors. */
+  favors: number
   /** Leaders and Lore: the drafted leader and lore, if the variant is on. */
   leader: string | undefined
   lore: readonly string[]
@@ -122,6 +130,14 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     secured: securedCards(state, faction),
     handSize: contentsOf(state.cards, CardLocation.hand(faction)).length,
     standing: standing(state, faction),
+    empire:
+      standing(state, faction) === 'First Regent'
+        ? {
+            policy: POLICY_NAME[campaignState(state).policy],
+            trust: trustTokens(state).map((id) => parseResourceToken(id).resource),
+          }
+        : undefined,
+    favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     leader: state.leaders[faction],
     lore: state.lores[faction] ?? [],
   }
@@ -158,7 +174,7 @@ function FullBoard({ board }: { board: FactionBoard }): JSX.Element {
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} />
-        <StandingTag standing={board.standing} />
+        <StandingTag standing={board.standing} empire={board.empire} />
         <Supply board={board} />
         <HandCount board={board} />
         <span className="pb-power">
@@ -212,6 +228,10 @@ function FullBoard({ board }: { board: FactionBoard }): JSX.Element {
         </div>
         <Tally label="Trophies" hint="from destroying others" n={board.trophies} />
         <Tally label="Captives" hint="from securing and taxing others" n={board.captives} />
+        {/* Campaign: shown only once there are any, so a base game's board is as it was. */}
+        {board.favors > 0 ? (
+          <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand" n={board.favors} />
+        ) : null}
       </div>
 
       <Drafted board={board} />
@@ -230,7 +250,7 @@ function MiniBoard({ board }: { board: FactionBoard }): JSX.Element {
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} mini />
-        <StandingTag standing={board.standing} />
+        <StandingTag standing={board.standing} empire={board.empire} />
         <Supply board={board} mini />
         <HandCount board={board} mini />
         <span className="pb-power">
@@ -260,6 +280,12 @@ function MiniBoard({ board }: { board: FactionBoard }): JSX.Element {
           <em>Capt</em>
           <b>{board.captives}</b>
         </span>
+        {board.favors > 0 ? (
+          <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand">
+            <em>Fav</em>
+            <b>{board.favors}</b>
+          </span>
+        ) : null}
         {/* Rivals show outrage only when there is some, so a clean board stays clean. */}
         {board.outraged.map((r) => (
           <img
@@ -671,12 +697,30 @@ function Supply({ board, mini = false }: { board: FactionBoard; mini?: boolean }
  * are the two that are drawn. It is a mark with the words as its tooltip, not the words: the
  * header has no width to spare, and spelling it out pushed the boards 100px wider.
  */
-function StandingTag({ standing }: { standing: Standing | undefined }): JSX.Element | null {
+function StandingTag({
+  standing,
+  empire,
+}: {
+  standing: Standing | undefined
+  empire: FactionBoard['empire']
+}): JSX.Element | null {
   if (standing === undefined || standing === 'Regent') return null
   const first = standing === 'First Regent'
+  /*
+   * The First Regent's mark also carries the Empire's business: the Policy the next Edicts will
+   * enforce, and the Imperial Trust. The Trust's count is drawn beside the star once it holds
+   * anything, because those tokens score for this player; what they are is in the tooltip.
+   */
+  const trust = empire?.trust ?? []
+  const held = [...new Set(trust)].map((r) => `${trust.filter((t) => t === r).length} ${r}`).join(', ')
+  const title =
+    empire === undefined
+      ? standing
+      : `${standing}. Imperial Policy: ${empire.policy}. Imperial Trust: ${held === '' ? 'empty' : held}`
   return (
-    <span className={`pb-standing${first ? ' first' : ' outlaw'}`} title={standing} aria-label={standing}>
+    <span className={`pb-standing${first ? ' first' : ' outlaw'}`} title={title} aria-label={title}>
       {first ? '★' : '✕'}
+      {trust.length > 0 ? <b className="pb-trust-n">{trust.length}</b> : null}
     </span>
   )
 }

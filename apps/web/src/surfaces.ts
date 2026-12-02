@@ -204,6 +204,8 @@ const MAP = [
   'campaign/place',
   // Campaign: how many Imperial ships a regent's fleet brings along. The move's own ship picker.
   'campaign/escort',
+  // Campaign: where the Policy of Escalation's two Imperial ships go. A system pick, like the rest.
+  'campaign/requisition',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */
@@ -236,6 +238,17 @@ const MODAL = [
   'vox/steal-guild',
   'leaders/generous-give',
   'action/trade',
+  /*
+   * Campaign: the Edicts. The First Regent enforces or changes the Policy, chooses what the
+   * Imperial Demand takes where there is a choice, and decides who goes short of Weapons. Short
+   * lists read off their labels, in a dialog that leaves the board in view.
+   */
+  'campaign/policy-enforce',
+  'campaign/policy-switch',
+  'campaign/collect',
+  'campaign/expel',
+  'campaign/forgive',
+  'campaign/arm',
 ]
 
 /**

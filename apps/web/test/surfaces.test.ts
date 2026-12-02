@@ -63,6 +63,32 @@ function sweep(options: NewGameOptions, steps: number, pick: (a: Ask, i: number)
 
 const ESCAPEY = /skip|cancel|pass|turn\/end/
 
+describe('the campaign\'s own asks', () => {
+  /*
+   * The sweep below plays campaign games, but some of these come up once in many games (a regent
+   * with nothing to give and no agents; too few Weapons to go round), and some share an ask with a
+   * sibling that would carry it alone. So each is checked by itself.
+   */
+  const lone = (type: string) => surfaceFor({ kind: 'ask', faction: 'red', actions: [{ type }] })
+
+  it('each has its surface, whichever of an ask\'s options is left standing', () => {
+    for (const type of [
+      'campaign/policy-enforce',
+      'campaign/policy-switch',
+      'campaign/collect',
+      'campaign/expel',
+      'campaign/forgive',
+      'campaign/arm',
+    ]) {
+      expect(lone(type), type).toBe('modal')
+    }
+    for (const type of ['campaign/place', 'campaign/escort', 'campaign/requisition']) {
+      expect(lone(type), type).toBe('map')
+    }
+    expect(lone('campaign/mirror')).toBe('hand')
+  })
+})
+
 describe('every Ask has a surface that draws it', () => {
   /*
    * Base game and the full expansion, three and four players. The expansion matters most: the lore

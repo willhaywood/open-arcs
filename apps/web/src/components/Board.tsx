@@ -109,7 +109,9 @@ function uprisingSystems(
       a.type === 'vox/uprising-place' ||
       a.type === 'turn/reinforce' ||
       a.type === 'turn/gates-place' ||
-      a.type === 'turn/ships-place'
+      a.type === 'turn/ships-place' ||
+      // Campaign: the Policy of Escalation's two Imperial ships.
+      a.type === 'campaign/requisition'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -999,6 +1001,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                 ? 'Swept from the map — click a gate to place your ships'
                 : placeType === 'turn/ships-place'
                   ? 'Place your ships — click a system you control'
+                  : placeType === 'campaign/requisition'
+                    ? 'Requisition Ships — click a system to place 2 Imperial ships'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>

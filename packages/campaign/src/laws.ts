@@ -22,6 +22,7 @@ import {
 } from '@arcs/engine'
 import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
 
+import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { campaignState, isRegent } from './state.js'
 
@@ -61,6 +62,9 @@ function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): bo
 export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: the action deck carries the Event cards (`events.ts`).
   actionDeck: campaignDeck,
+
+  // The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`).
+  alsoHolds: trustHolding,
 
   /*
    * Imperial Control & Command: "The Empire controls all systems that have any number of fresh
