@@ -23,10 +23,11 @@ import { CAMPAIGN_MODULE, CampaignModule } from './module.js'
 import { CAMPAIGN_BOARD } from './setup.js'
 
 export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
+export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
 export { campaignState, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
-export type { CampaignState, Standing } from './state.js'
+export type { CampaignState, EventRoll, Standing } from './state.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,

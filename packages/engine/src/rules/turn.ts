@@ -24,6 +24,7 @@ import {
   SUIT_ACTIONS,
   cardId,
   deckFor,
+  isSuitCard,
   parseCardId,
 } from '../cards.js'
 import type { Continue } from '../continue.js'
@@ -94,7 +95,7 @@ import { copiedOrPivoted } from '../observe.js'
 // --- action constructors ---------------------------------------------------
 
 export const StartChapter = (): Action => ({ type: 'chapter/start' })
-const StartRound = (): Action => ({ type: 'round/start' })
+export const StartRound = (): Action => ({ type: 'round/start' })
 
 /**
  * The two-player mulligan.
@@ -148,7 +149,11 @@ const Pivot = (faction: FactionId, card: string, suit: Suit): Action => ({
   label: `Pivot with ${card} as ${suit}`,
 })
 
-const CheckSeize = (faction: FactionId, pips: number, suit: Suit): Action => ({
+/**
+ * The step after a card is played: the chance to seize, then the Prelude, then the pips.
+ * Exported for a mode whose own card play joins the turn here.
+ */
+export const CheckSeize = (faction: FactionId, pips: number, suit: Suit): Action => ({
   type: 'turn/check-seize',
   faction,
   pips,
@@ -248,10 +253,11 @@ function performStartChapter(state: GameState): RuleResult {
 
   // The deck used depends on player count (3p drops 1s and 7s). Ensure only those cards
   // are present — on the first chapter the deck is empty and we populate it.
-  const wanted = new Set(deckFor(state.factions.length).map(cardId))
+  const deckIds = actionDeck(state)
+  const wanted = new Set(deckIds)
   const present = new Set(contentsOf(cards, deck))
   if (![...wanted].every((id) => present.has(id)) || present.size !== wanted.size) {
-    cards = seedDeck(cards, state.factions.length)
+    cards = seedDeck(cards, deckIds)
   }
 
   /*
@@ -262,7 +268,7 @@ function performStartChapter(state: GameState): RuleResult {
    * so first-chapter deals are byte-identical to before.
    */
   const inDeck = new Set(contentsOf(cards, deck))
-  const canonical = deckFor(state.factions.length).map(cardId).filter((id) => inDeck.has(id))
+  const canonical = deckIds.filter((id) => inDeck.has(id))
   const [order, rng] = shuffle(state.rng, canonical)
   let dealt = cards
   for (const f of state.factions) {
@@ -347,9 +353,16 @@ function performMulligan(state: GameState, faction: FactionId): RuleResult {
   }
 }
 
+/**
+ * The action deck in canonical order: the suit cards for the player count, unless a mode
+ * supplies its own (`RuleHooks.actionDeck`).
+ */
+function actionDeck(state: GameState): readonly string[] {
+  return state.hooks.actionDeck?.(state) ?? deckFor(state.factions.length).map(cardId)
+}
+
 /** Register the deck's cards as tracker entities. Called once, lazily, on first chapter. */
-function seedDeck(cards: GameState['cards'], players: number): GameState['cards'] {
-  const ids = deckFor(players).map(cardId)
+function seedDeck(cards: GameState['cards'], ids: readonly string[]): GameState['cards'] {
   // `place` needs entities not yet tracked; the deck starts empty.
   return place(cards, ids, CardLocation.deck())
 }
@@ -374,7 +387,8 @@ function performStartRound(state: GameState): RuleResult {
 }
 
 function performLeadMain(state: GameState, faction: FactionId): RuleResult {
-  const cards = hand(state, faction)
+  // Only a suit card can be led. A hand of nothing else has nothing to lead.
+  const cards = hand(state, faction).filter(isSuitCard)
   if (cards.length === 0) {
     // Nothing to lead; treat as a pass.
     return { state, continue: C.then(Pass(faction)) }
@@ -418,7 +432,8 @@ function performFollowMain(state: GameState, faction: FactionId): RuleResult {
   const lead = state.lead
   if (lead === undefined) throw new Error('follow with no lead')
   const leadSuit = lead.suit
-  const cards = hand(state, faction)
+  // Surpass, Copy and Pivot are plays of suit cards. Any other card's play is its mode's to offer.
+  const cards = hand(state, faction).filter(isSuitCard)
 
   // Every card offers Copy — you play it face down and take one action of the *lead* suit, so
   // its own suit is irrelevant (`game-common.scala:1474`, which puts no condition on Copy).
@@ -545,7 +560,9 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
     !state.usedThisTurn.includes(GALACTIC_BARDS) &&
     !state.declared.some((d) => d.round === state.round) &&
     state.ambitionable.length > 0 &&
-    played !== undefined
+    played !== undefined &&
+    // The card names the ambition by its strength, and only a suit card has one.
+    isSuitCard(played.cardId)
   ) {
     const strength = parseCardId(played.cardId).strength
     const eligible =
@@ -574,7 +591,7 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
     return { state, continue: C.then(Prelude(faction, suit, pips)) }
   }
   // A follower who has not seized may discard a non-lead card to seize initiative.
-  const discardable = hand(state, faction)
+  const discardable = hand(state, faction).filter(isSuitCard)
   // Lattice Spies (bc16) is a card you can burn instead of a hand card
   // (`game-common.scala:1559`), which is the whole point of holding it.
   const lattice = hasGuild(state, faction, LATTICE_SPIES)

@@ -23,7 +23,7 @@
  */
 
 import type { Action } from './action.js'
-import { SUIT_ACTIONS, parseCardId } from './cards.js'
+import { SUIT_ACTIONS, isSuitCard, parseCardId } from './cards.js'
 import type { StandardAction, Suit } from './cards.js'
 import { CardLocation, Location, parseFigureId } from './ids.js'
 import type { FactionId } from './ids.js'
@@ -314,7 +314,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
     if (!cards.includes(card)) continue
     for (const from of state.factions) {
       for (const played of contentsOf(state.cards, CardLocation.played(from))) {
-        if (parseCardId(played).suit !== suit) continue
+        if (!isSuitCard(played) || parseCardId(played).suit !== suit) continue
         const play = state.roundPlays.find((p) => p.cardId === played && p.faction === from)
         if (play === undefined || play.kind === 'copy') continue
         out.push({ kind: 'take-played', card, taken: played, from })

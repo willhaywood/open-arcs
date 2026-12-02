@@ -22,6 +22,7 @@ import {
 } from '@arcs/engine'
 import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
 
+import { campaignDeck } from './events.js'
 import { campaignState, isRegent } from './state.js'
 
 /*
@@ -58,6 +59,9 @@ function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): bo
 }
 
 export const CAMPAIGN_HOOKS: RuleHooks = {
+  // Not a law: the action deck carries the Event cards (`events.ts`).
+  actionDeck: campaignDeck,
+
   /*
    * Imperial Control & Command: "The Empire controls all systems that have any number of fresh
    * Imperial ships." And its Presence Law: "during their turn, Regents command the Imperial Fleet

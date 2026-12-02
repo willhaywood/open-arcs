@@ -84,6 +84,8 @@ const HAND = [
   'turn/surpass',
   'turn/copy',
   'turn/pivot',
+  // Campaign: an Event card, played to act as the lead card does.
+  'campaign/mirror',
   'turn/seize',
   'turn/skip-seize',
   'turn/lattice-seize',

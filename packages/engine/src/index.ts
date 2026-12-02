@@ -57,7 +57,7 @@ export {
   SetupModule,
   StartSetup,
 } from './rules/setup.js'
-export { TurnModule, StartChapter } from './rules/turn.js'
+export { CheckSeize, StartChapter, StartRound, TurnModule } from './rules/turn.js'
 export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,

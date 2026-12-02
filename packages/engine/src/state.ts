@@ -92,6 +92,12 @@ export interface RuleHooks {
     city: FigureId,
     system: SystemId,
   ) => boolean | undefined
+  /**
+   * The cards of the action deck, in the canonical order a chapter shuffles from. Base: the suit
+   * cards for the player count. A mode adds cards that are not suit cards (`isSuitCard`) and
+   * gives them their play.
+   */
+  readonly actionDeck?: (state: GameState) => readonly string[] | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */
@@ -133,7 +139,11 @@ export interface Declaration {
 export interface RoundPlay {
   readonly faction: FactionId
   readonly cardId: string
-  readonly kind: 'lead' | 'surpass' | 'copy' | 'pivot'
+  /**
+   * `mirror` is a card with no suit of its own played to act as the lead card does. No base
+   * rule makes that play; a mode that adds such cards does (`isSuitCard` in `cards.ts`).
+   */
+  readonly kind: 'lead' | 'surpass' | 'copy' | 'pivot' | 'mirror'
 }
 
 export interface GameState {
