@@ -50,6 +50,7 @@ import type {
   Tracker,
 } from '@arcs/engine'
 
+import { dealCampaignCourt } from './court.js'
 import { POLICY_NAME, registerEdictPiles } from './edicts.js'
 import { CAMPAIGN_HOOKS } from './laws.js'
 import { PLANET_SYMBOLS, POLICIES, withCampaignState } from './state.js'
@@ -165,6 +166,8 @@ export function performStart(state: GameState, action: Action): RuleResult {
       escorting: false,
       lastEvent: undefined,
       policy: 'peace',
+      council: 'decided',
+      councilSecuredBy: undefined,
     },
   )
   return { state: started, continue: C.then(RollEmpire()) }
@@ -324,8 +327,10 @@ export function performFillFreeCities(state: GameState): RuleResult {
     ...(first === undefined ? [] : [`${first} became the First Regent`]),
     `The Imperial Policy is ${POLICY_NAME[policy]}`,
   ]
+  // Last, the Court: the campaign's fifteen cards in place of the base Court the base setup dealt.
+  const governed = withCampaignState({ ...state, figures, rng, log }, { firstRegent: first, policy })
   return {
-    state: withCampaignState({ ...state, figures, rng, log }, { firstRegent: first, policy }),
+    state: dealCampaignCourt(governed),
     continue: C.milestone('setup complete', StartChapter()),
   }
 }

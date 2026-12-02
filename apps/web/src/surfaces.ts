@@ -249,6 +249,18 @@ const MODAL = [
   'campaign/expel',
   'campaign/forgive',
   'campaign/arm',
+  /*
+   * Campaign: the Imperial Council's decision (steal from the Trust, then the Crises or the
+   * Edicts), and two of the Court's Vox cards: which Guild card Diplomatic Fiasco costs, and
+   * where Council Intrigue's agents go. The cards' spatial choices — a city for Song of Freedom,
+   * a cluster for Blight Looms — are asked as the base cards ask, and the map already draws them.
+   */
+  'campaign/council-crises',
+  'campaign/council-edicts',
+  'campaign/council-steal',
+  'campaign/council-steal-done',
+  'campaign/fiasco-discard',
+  'campaign/intrigue-place',
 ]
 
 /**

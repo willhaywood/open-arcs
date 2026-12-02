@@ -54,6 +54,13 @@ export interface CampaignState {
   readonly lastEvent: EventRoll | undefined
   /** The Imperial Policy: the Govern the Imperial Reach card on top. Rolled when setup ends. */
   readonly policy: Policy
+  /**
+   * The Imperial Council's face (`court.ts`). In Session it may be influenced and secured;
+   * Decided it is closed. It is `decided` until setup deals the Court.
+   */
+  readonly council: 'in session' | 'decided'
+  /** Who secured the Council this round, and so is owed its decision when the round ends. */
+  readonly councilSecuredBy: FactionId | undefined
 }
 
 const NOT_STARTED: CampaignState = {
@@ -63,6 +70,8 @@ const NOT_STARTED: CampaignState = {
   escorting: false,
   lastEvent: undefined,
   policy: 'peace',
+  council: 'decided',
+  councilSecuredBy: undefined,
 }
 
 /** The campaign's state, or an empty one for a game that is not (yet) a campaign. */

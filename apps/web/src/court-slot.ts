@@ -7,16 +7,38 @@
  * `surfaces.ts` started, and agent counts are the whole basis of whether a card can be secured.
  */
 
-import { CourtPile, Location, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
+import { campaignState } from '@arcs/campaign'
+import { CourtPile, IMPERIAL_COUNCIL, Location, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
+import type { Action, Continue, CourtCardKind, FactionId, GameState } from '@arcs/engine'
 
+import { asset } from './assets.js'
 import { SHELF } from './surfaces.js'
+
+/**
+ * The art for a card in the court. The campaign's Imperial Council is two-sided and lives with
+ * the Empire's other cards, not in the court folder; `decided` picks its face.
+ */
+export function courtArt(cardId: string, decided = false): string {
+  if (cardId === IMPERIAL_COUNCIL.id) return asset(`game-assets/empire/aid01${decided ? 'b' : 'a'}.webp`)
+  return asset(`game-assets/court/${cardId}.webp`)
+}
+
+/** Whether the campaign's Imperial Council shows its Decided face. False in a base game. */
+export function councilDecided(state: GameState): boolean {
+  return campaignState(state).council === 'decided'
+}
+
+/** The court's slots as the rail draws them: the Council's own slot first, where a game has one. */
+export function railSlots(state: GameState, row: readonly number[]): readonly number[] {
+  const council = state.courtCards.contents.get(CourtPile.slot(0))
+  return council !== undefined && council.length > 0 ? [0, ...row] : row
+}
 
 export interface CourtSlot {
   n: number
   cardId: string | undefined
   name: string
-  kind: 'guild' | 'vox' | undefined
+  kind: CourtCardKind | undefined
   agents: { faction: FactionId; count: number }[]
   /** Ahead on agents by a **strict** majority, so genuinely able to secure. A tie leaves nobody. */
   leader: FactionId | undefined

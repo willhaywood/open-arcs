@@ -16,14 +16,16 @@ import type { GameState } from '@arcs/engine'
 import { useState } from 'react'
 
 import { courtFlashSlot, liveFlash } from '../bot-events.js'
-import { readSlot } from '../court-slot.js'
+import { councilDecided, courtArt, railSlots, readSlot } from '../court-slot.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
 
 export function CourtPanel({ state }: { state: GameState }): JSX.Element {
-  const slots = courtSlots(state.factions.length).map((n) => readSlot(state, n))
+  const slots = railSlots(state, courtSlots(state.factions.length)).map((n) => readSlot(state, n))
+  // Campaign: the Imperial Council, Decided, is closed to agents until something reopens it.
+  const decided = councilDecided(state)
   const deckLeft = contentsOf(state.courtCards, CourtPile.deck()).length
   const [open, setOpen] = useState<number | null>(null)
   // A bot influencing, securing or ransacking flashes the slot it acted on (see bot-events.ts).
@@ -63,16 +65,22 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
           type="button"
           className={`court-slot${s.cardId === undefined ? ' empty' : ''}${
             flash?.value === s.n ? ' evt-flash' : ''
-          }`}
+          }${s.kind === 'council' && decided ? ' decided' : ''}`}
           style={s.leader ? { borderColor: colorOf(s.leader) } : undefined}
           disabled={s.cardId === undefined}
           onClick={() => setOpen(s.n)}
-          title={s.cardId === undefined ? 'Empty slot' : `${s.name} — click to enlarge`}
+          title={
+            s.cardId === undefined
+              ? 'Empty slot'
+              : s.kind === 'council'
+                ? `${s.name}, ${decided ? 'Decided: closed to agents' : 'In Session'} — click to enlarge`
+                : `${s.name} — click to enlarge`
+          }
         >
           {s.cardId !== undefined && (
             <img
               className="court-art"
-              src={asset(`game-assets/court/${s.cardId}.webp`)}
+              src={courtArt(s.cardId, decided)}
               alt={s.name}
               onError={(e) => {
                 ;(e.target as HTMLImageElement).style.visibility = 'hidden'
@@ -106,7 +114,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
       ))}
 
       {zoomed?.cardId !== undefined && zoomed !== undefined ? (
-        <CardZoom cardId={zoomed.cardId} onClose={() => setOpen(null)}>
+        <CardZoom cardId={zoomed.cardId} decided={decided} onClose={() => setOpen(null)}>
           <div className="cm-agents-head">Agents</div>
           {zoomed.agents.length === 0 ? (
             <div className="cm-none">none yet</div>

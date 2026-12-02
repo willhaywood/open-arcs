@@ -994,7 +994,9 @@ export function Board({ state, cont }: Props): JSX.Element {
       ) : uprising.map.size > 0 ? (
         <div className="board-hint battle">
           {uprising.kind === 'cluster'
-            ? 'Mass Uprising — click any system in the cluster you want'
+            ? [...uprising.map.values()][0]?.['card'] === 'cc15'
+              ? 'Blight Looms — click a cluster to destroy the damaged Blight in it'
+              : 'Mass Uprising — click any system in the cluster you want'
             : placeType === 'turn/gates-place'
               ? 'Gatekeepers — click a gate to place a ship'
               : placeType === 'turn/reinforce'

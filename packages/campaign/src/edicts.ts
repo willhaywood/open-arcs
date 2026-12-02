@@ -109,6 +109,8 @@ export function performEdicts(state: GameState, action: Action): RuleResult {
   const enforce: Action = {
     type: 'campaign/policy-enforce',
     faction: firstRegent,
+    // For the table to read: which card is on top. Enforcing reads the Policy from the state.
+    policy,
     then,
     label: `Enforce ${POLICY_NAME[policy]}`,
   }

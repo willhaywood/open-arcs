@@ -1,0 +1,810 @@
+/**
+ * The campaign Court: its fifteen cards, the Imperial Council, and the Court Crises (campaign
+ * rulebook p5 setup I and K, p14 and p18; the cards themselves are `assets/images/court/cc01`
+ * to `cc15`).
+ *
+ *   - **The deck.** Ten Guild cards and five Vox cards. The ten Guild cards are the base game's
+ *     cards of the same names, so they are dealt under their base ids and every rule they have
+ *     is the base rule. The five Vox cards are the campaign's own.
+ *   - **The Imperial Council** sits in a slot of its own, slot 0, ahead of the row. In Session it
+ *     is influenced and secured like any card. Securing it takes nothing from the court: it flips
+ *     to Decided, and at the end of that round its securer becomes First Regent, or as an outlaw
+ *     steals from the Imperial Trust, and then chooses the Crises or the Edicts. Decided, it is
+ *     closed until something flips it back.
+ *   - **Court Crises** follow the Blight Crises: each Vox card in the row, left to right.
+ *
+ * The base rules learn none of this. The slot is the `courtSlots` hook; everything else is this
+ * module answering an action ahead of the base modules. Where one of the campaign's choices is
+ * the same gesture as a base one (pick a city, pick a cluster), it is asked with the base action
+ * type and answered here, so the board already knows how to draw it.
+ *
+ * Not built: the lore shuffled into the deck (docs/23), cards attached to other cards, and the
+ * Summit a Council's securer may call.
+ */
+
+import {
+  CAMPAIGN_VOX,
+  Continue as C,
+  CourtPile,
+  IMPERIAL_COUNCIL,
+  Location,
+  SWORN_GUARDIANS,
+  StandardActionsModule,
+  contentsOf,
+  courtCard,
+  courtSlots,
+  hasGuild,
+  move,
+  moveAll,
+  openSlots,
+  parseFigureId,
+  parseResourceToken,
+  pick,
+  place,
+  register,
+  roll,
+  rules,
+  securedCards,
+  shuffle,
+  slotsInCourt,
+  slotsOf,
+  system,
+} from '@arcs/engine'
+import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+
+import { trustTokens } from './edicts.js'
+import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
+
+/** The campaign Court's ten Guild cards, by the base ids their rules are written under. */
+export const CAMPAIGN_GUILDS = [
+  'bc02', // Mining Interest
+  'bc05', // Construction Union
+  'bc08', // Gatekeepers
+  'bc09', // Shipping Interest
+  'bc13', // Skirmishers
+  'bc11', // Arms Union
+  'bc16', // Lattice Spies
+  'bc20', // Silver-Tongues
+  'bc22', // Sworn Guardians
+  'bc23', // Elder Broker
+] as const
+
+const POPULIST_DEMANDS = 'cc11'
+const COUNCIL_INTRIGUE = 'cc12'
+const DIPLOMATIC_FIASCO = 'cc13'
+const SONG_OF_FREEDOM = 'cc14'
+const BLIGHT_LOOMS = 'cc15'
+
+/** The fifteen cards, in the order the deck is shuffled from. */
+export const CAMPAIGN_COURT: readonly string[] = [...CAMPAIGN_GUILDS, ...CAMPAIGN_VOX.map((c) => c.id)]
+
+/** The Council's slot, ahead of the row: "the leftmost Court card". */
+export const COUNCIL_SLOT = 0
+
+/** Where the base Court's other cards wait out a campaign. Nothing draws from it. */
+const BOX = 'court:box'
+
+const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
+
+const cardIn = (state: GameState, slot: number): string | undefined =>
+  contentsOf(state.courtCards, CourtPile.slot(slot))[0]
+
+const agentsOn = (state: GameState, slot: number): readonly FigureId[] =>
+  contentsOf(state.figures, Location.court(slot))
+
+const agentInReserve = (state: GameState, faction: FactionId): FigureId | undefined =>
+  contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')
+
+const agentsInReserve = (state: GameState, faction: FactionId): number =>
+  contentsOf(state.figures, Location.reserve(faction)).filter((id) => parseFigureId(id).piece === 'Agent').length
+
+// --- setup ---------------------------------------------------------------------------------
+
+/**
+ * Setup I and K: "Shuffle all 15 campaign Vox and Guild cards to make the Court deck. Deal 3
+ * cards (2 players) or 4 cards (3-4 players)", and "place the Imperial Council card on its In
+ * Session side as the leftmost Court card".
+ *
+ * The base setup has already dealt the base Court. Its cards are gathered up, the ones the
+ * campaign does not use are boxed, and the row is dealt again.
+ */
+export function dealCampaignCourt(state: GameState): GameState {
+  const row = courtSlots(state.factions.length)
+  let courtCards = register(register(state.courtCards, BOX), CourtPile.slot(COUNCIL_SLOT))
+  for (const pile of [CourtPile.deck(), ...row.map((n) => CourtPile.slot(n))]) {
+    courtCards = moveAll(courtCards, [...contentsOf(courtCards, pile)], BOX)
+  }
+  courtCards = place(
+    courtCards,
+    CAMPAIGN_VOX.map((c) => c.id),
+    BOX,
+  )
+
+  const [order, rng] = shuffle(state.rng, CAMPAIGN_COURT)
+  courtCards = moveAll(courtCards, order, CourtPile.deck())
+  for (const n of row) {
+    const top = contentsOf(courtCards, CourtPile.deck())[0]
+    if (top !== undefined) courtCards = move(courtCards, top, CourtPile.slot(n))
+  }
+  courtCards = place(courtCards, [IMPERIAL_COUNCIL.id], CourtPile.slot(COUNCIL_SLOT))
+
+  const dealt = row.map((n) => courtCard(contentsOf(courtCards, CourtPile.slot(n))[0]!).name)
+  return withCampaignState(
+    {
+      ...said(state, `The Court: the Imperial Council in session, then ${dealt.join(', ')}`),
+      courtCards,
+      figures: register(state.figures, Location.court(COUNCIL_SLOT)),
+      rng,
+    },
+    { council: 'in session' },
+  )
+}
+
+/** The `courtSlots` hook: the Council's slot is open while it is In Session, and closed Decided. */
+export function campaignCourtSlots(state: GameState): readonly number[] | undefined {
+  if (campaignState(state).council !== 'in session') return undefined
+  return [COUNCIL_SLOT, ...courtSlots(state.factions.length)]
+}
+
+// --- shared: leaving the court -------------------------------------------------------------
+
+/** Fill an empty slot from the top of the deck, as the base rules do after a secure. */
+function refill(state: GameState, slot: number): GameState {
+  if (cardIn(state, slot) !== undefined) return state
+  const top = contentsOf(state.courtCards, CourtPile.deck())[0]
+  if (top === undefined) return said(state, 'No cards left to refill the court')
+  return { ...state, courtCards: move(state.courtCards, top, CourtPile.slot(slot)) }
+}
+
+/** "Bury means place on the bottom of the Court deck" (p18). */
+function bury(state: GameState, card: string): GameState {
+  return {
+    ...said(state, `${courtCard(card).name} was buried in the Court deck`),
+    courtCards: move(state.courtCards, card, CourtPile.deck()),
+  }
+}
+
+/**
+ * A Crisis takes a card out of the row: "return all agents on it and draw a card from the Court
+ * deck to refill the Court" (p18).
+ */
+function buryFromRow(state: GameState, slot: number): GameState {
+  const card = cardIn(state, slot)
+  if (card === undefined) return state
+  let figures = state.figures
+  for (const id of agentsOn(state, slot)) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+  return refill(bury({ ...state, figures }, card), slot)
+}
+
+// --- the Imperial Council ------------------------------------------------------------------
+
+/**
+ * "When you secure the Council, flip it to Decided and tuck it under your played card as a
+ * reminder to resolve it later" (p14). The agents on it go as on any secured card: the securer's
+ * home, the rivals' into captivity.
+ */
+export function performSecureCouncil(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  let figures = state.figures
+  let captured = 0
+  for (const id of agentsOn(state, COUNCIL_SLOT)) {
+    if (parseFigureId(id).color === faction) {
+      figures = move(figures, id, Location.reserve(faction))
+    } else {
+      figures = move(figures, id, Location.captives(faction))
+      captured += 1
+    }
+  }
+  const lines = [`${faction} secured the Imperial Council`]
+  if (captured > 0) lines.push(`${faction} captured ${captured} agent(s)`)
+  const next = withCampaignState(
+    { ...said(state, ...lines), figures },
+    { council: 'decided', councilSecuredBy: faction },
+  )
+  return { state: next, continue: C.then(action['then'] as Action) }
+}
+
+/** True when `action` secures the card in the Council's slot. */
+export function securesCouncil(action: Action): boolean {
+  return action['slot'] === COUNCIL_SLOT
+}
+
+const chooseEvent = (faction: FactionId, then: Action) =>
+  C.ask(
+    faction,
+    [
+      { type: 'campaign/council-crises', faction, then, label: 'Resolve the Crises' },
+      { type: 'campaign/council-edicts', faction, then, label: 'Resolve the Edicts' },
+    ],
+    'The Imperial Council: resolve the Crises or the Edicts',
+  )
+
+/**
+ * The end of the round the Council was secured in (p14):
+ *
+ *   2. "If you're a Regent, take the First Regent tile, keeping all resources on the Imperial
+ *      Trust."
+ *   3. "If you're an Outlaw, steal resources from the Imperial Trust ... up to your number of
+ *      empty resource slots. The First Regent loses 1 Power for each resource stolen."
+ *   4. "You must choose to resolve either the Crises or the Edicts."
+ */
+export function performCouncil(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  let next = withCampaignState(said(state, `The Imperial Council has decided for ${faction}`), {
+    councilSecuredBy: undefined,
+  })
+  if (!isRegent(next, faction)) {
+    return { state: next, continue: C.then({ type: 'campaign/council-steal', faction, then }) }
+  }
+  if (campaignState(next).firstRegent !== faction) {
+    next = withCampaignState(said(next, `${faction} became the First Regent`), { firstRegent: faction })
+  }
+  return { state: next, continue: chooseEvent(faction, then) }
+}
+
+/**
+ * An outlaw at the Council takes from the Trust, one resource at a time, for as long as it has
+ * an empty slot and chooses to. Sworn Guardians guards the First Regent's resources, the Trust
+ * among them.
+ */
+export function performCouncilSteal(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const taking = action['resource'] as Resource | undefined
+  const { firstRegent } = campaignState(state)
+
+  let next = state
+  if (taking !== undefined) {
+    const token = trustTokens(state).find((id) => parseResourceToken(id).resource === taking)
+    const slot = openSlots(state.resources, slotsOf(state, faction))[0]
+    if (token === undefined || slot === undefined) throw new Error(`${faction} cannot steal ${taking}`)
+    const lines = [`${faction} stole ${taking} from the Imperial Trust`]
+    const power = { ...state.power }
+    if (firstRegent !== undefined) {
+      power[firstRegent] = Math.max(0, (power[firstRegent] ?? 0) - 1)
+      lines.push(`${firstRegent} lost 1 power`)
+    }
+    next = { ...said(state, ...lines), resources: move(state.resources, token, slot), power }
+  }
+
+  const guarded = firstRegent !== undefined && hasGuild(next, firstRegent, SWORN_GUARDIANS)
+  const room = openSlots(next.resources, slotsOf(next, faction)).length
+  const kinds = [...new Set(trustTokens(next).map((id) => parseResourceToken(id).resource))]
+  if (guarded || room === 0 || kinds.length === 0) {
+    const why = guarded && kinds.length > 0 ? [`Sworn Guardians kept ${faction} from the Imperial Trust`] : []
+    return { state: said(next, ...why), continue: chooseEvent(faction, then) }
+  }
+  return {
+    state: next,
+    continue: C.ask(
+      faction,
+      [
+        ...kinds.map((resource) => ({
+          type: 'campaign/council-steal',
+          faction,
+          resource,
+          then,
+          label: `Steal ${resource} from the Imperial Trust`,
+        })),
+        { type: 'campaign/council-steal-done', faction, then, label: 'Take no more' },
+      ],
+      'The Imperial Council: steal from the Imperial Trust',
+    ),
+  }
+}
+
+export function performCouncilStealDone(state: GameState, action: Action): RuleResult {
+  return { state, continue: chooseEvent(action['faction'] as FactionId, action['then'] as Action) }
+}
+
+/**
+ * The Council's securer chose the Crises. "Roll the event and number dice unless you just rolled
+ * them to resolve an Event card" (p18): here they were not, so the cluster and the symbol are
+ * rolled now.
+ */
+export function performCouncilCrises(state: GameState, action: Action): RuleResult {
+  const roller = action['faction'] as FactionId
+  const [cluster, afterCluster] = roll(state.rng, 6)
+  const [symbol, rng] = pick(afterCluster, PLANET_SYMBOLS)
+  const next = withCampaignState(
+    {
+      ...said(state, `${roller} rolled the event dice: Crises (cluster ${cluster}, ${symbol})`),
+      rng,
+    },
+    { lastEvent: { chapter: state.chapter, round: state.round, roller, outcome: 'crises', cluster, symbol } },
+  )
+  return { state: next, continue: C.then({ type: 'campaign/crises', then: action['then'] as Action }) }
+}
+
+export function performCouncilEdicts(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  return {
+    state: said(state, `${faction} chose the Edicts`),
+    continue: C.then({ type: 'campaign/edicts', then: action['then'] as Action }),
+  }
+}
+
+// --- Court Crises --------------------------------------------------------------------------
+
+const CourtCrises = (slots: readonly number[], then: Action): Action => ({
+  type: 'campaign/court-crises',
+  slots,
+  then,
+})
+
+/**
+ * "Resolve the Crisis text on each Vox card in the Court from left to right" (p18). A card a
+ * Crisis buries is replaced from the deck, and the row moves on: the new card waits for the next
+ * Crises.
+ */
+export function performCourtCrises(state: GameState, action: Action): RuleResult {
+  const [slot, ...rest] = action['slots'] as readonly number[]
+  const then = action['then'] as Action
+  if (slot === undefined) return { state, continue: C.then(then) }
+  const next = CourtCrises(rest, then)
+
+  switch (cardIn(state, slot)) {
+    case POPULIST_DEMANDS:
+      return { state: populistCrisis(state), continue: C.then(next) }
+    case COUNCIL_INTRIGUE:
+      return { state: intrigueCrisis(state, slot), continue: C.then(next) }
+    case DIPLOMATIC_FIASCO:
+      return {
+        state: said(state, 'Diplomatic Fiasco: a crisis'),
+        continue: C.then(Fiasco(state.initiativeOrder, { type: 'campaign/bury-slot', slot, then: next })),
+      }
+    case SONG_OF_FREEDOM:
+      return songCrisis(state, next)
+    case BLIGHT_LOOMS:
+      return { state: buryFromRow(bloom(state), slot), continue: C.then(next) }
+    default:
+      return { state, continue: C.then(next) }
+  }
+}
+
+export function performBurySlot(state: GameState, action: Action): RuleResult {
+  return { state: buryFromRow(state, action['slot'] as number), continue: C.then(action['then'] as Action) }
+}
+
+/**
+ * Populist Demands: "Return the declared ambition marker of highest Power to Available
+ * Ambitions." The ambition loses that declaration; the card stays in the Court.
+ */
+function populistCrisis(state: GameState): GameState {
+  if (state.declared.length === 0) return said(state, 'Populist Demands: no ambition is declared')
+  const highest = state.declared.reduce((a, b) => (b.marker.high > a.marker.high ? b : a))
+  return {
+    ...said(
+      state,
+      `Populist Demands: the ${highest.marker.high}/${highest.marker.low} marker left ${highest.ambition}`,
+    ),
+    declared: state.declared.filter((d) => d !== highest),
+    ambitionable: [...state.ambitionable, highest.marker],
+  }
+}
+
+/** Council Intrigue: "Flip the Imperial Council to In Session. Move agents from here to it. Bury this card." */
+function intrigueCrisis(state: GameState, slot: number): GameState {
+  let figures = state.figures
+  const moved = agentsOn(state, slot)
+  for (const id of moved) figures = move(figures, id, Location.court(COUNCIL_SLOT))
+  const note = moved.length > 0 ? `, and ${moved.length} agent(s) moved to it` : ''
+  const next = withCampaignState(
+    { ...said(state, `Council Intrigue: the Imperial Council is in session${note}`), figures },
+    { council: 'in session' },
+  )
+  return buryFromRow(next, slot)
+}
+
+const Fiasco = (factions: readonly FactionId[], then: Action): Action => ({
+  type: 'campaign/fiasco',
+  factions,
+  then,
+})
+
+const guildsOf = (state: GameState, faction: FactionId): string[] =>
+  securedCards(state, faction).filter((id) => courtCard(id).kind === 'guild')
+
+/**
+ * Diplomatic Fiasco: "each player with more Guild cards than agents in their supply must discard
+ * Guild cards until their Guild cards equal their agents." Each such player chooses which, unless
+ * every card has to go.
+ */
+export function performFiasco(state: GameState, action: Action): RuleResult {
+  const [faction, ...rest] = action['factions'] as readonly FactionId[]
+  const then = action['then'] as Action
+  if (faction === undefined) return { state, continue: C.then(then) }
+
+  const guilds = guildsOf(state, faction)
+  const excess = guilds.length - agentsInReserve(state, faction)
+  if (excess <= 0) return { state, continue: C.then(Fiasco(rest, then)) }
+  if (excess >= guilds.length) {
+    let next = state
+    for (const card of guilds) next = discardGuild(next, faction, card)
+    return { state: next, continue: C.then(Fiasco(rest, then)) }
+  }
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      guilds.map((card) => ({
+        type: 'campaign/fiasco-discard',
+        faction,
+        card,
+        // The same line again: this player is asked until its cards and its agents are level.
+        factions: [faction, ...rest],
+        then,
+        label: `Discard ${courtCard(card).name}`,
+      })),
+      `Diplomatic Fiasco: discard ${excess} Guild card${excess === 1 ? '' : 's'}`,
+    ),
+  }
+}
+
+function discardGuild(state: GameState, faction: FactionId, card: string): GameState {
+  return {
+    ...said(state, `${faction} discarded ${courtCard(card).name} (Diplomatic Fiasco)`),
+    courtCards: move(state.courtCards, card, CourtPile.discard()),
+  }
+}
+
+export function performFiascoDiscard(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const card = action['card'] as string
+  if (!guildsOf(state, faction).includes(card)) throw new Error(`${faction} holds no ${card}`)
+  return {
+    state: discardGuild(state, faction, card),
+    continue: C.then(Fiasco(action['factions'] as readonly FactionId[], action['then'] as Action)),
+  }
+}
+
+/** A city on the map, as a Song of Freedom option. Asked as the base card asks, so the map draws it. */
+const freeCity = (faction: FactionId, s: SystemId, city: FigureId, crisis: boolean, then: unknown): Action => ({
+  type: 'vox/free-city',
+  faction,
+  system: s,
+  city,
+  card: SONG_OF_FREEDOM,
+  crisis,
+  then,
+  label: `Replace ${parseFigureId(city).color}'s city in ${s} with a Free city`,
+})
+
+const citiesOnMap = (state: GameState, test: (s: SystemId, owner: string) => boolean): [SystemId, FigureId][] =>
+  state.board.systems.flatMap((s) =>
+    contentsOf(state.figures, Location.system(s))
+      .filter((id) => {
+        const f = parseFigureId(id)
+        return f.piece === 'City' && f.color !== 'free' && test(s, f.color)
+      })
+      .map((id): [SystemId, FigureId] => [s, id]),
+  )
+
+/**
+ * Song of Freedom's Crisis: "The player with the most Power must replace a Loyal city with a
+ * Free city." A tie goes to whoever is earliest in turn order.
+ */
+function songCrisis(state: GameState, then: Action): RuleResult {
+  const leader = state.initiativeOrder.reduce((a, b) => ((state.power[b] ?? 0) > (state.power[a] ?? 0) ? b : a))
+  const cities = citiesOnMap(state, (_s, owner) => owner === leader)
+  if (cities.length === 0) {
+    return { state: said(state, `Song of Freedom: ${leader} has no city to free`), continue: C.then(then) }
+  }
+  const options = cities.map(([s, city]) => freeCity(leader, s, city, true, then))
+  if (options.length === 1) return { state, continue: C.then(options[0]!) }
+  return { state, continue: C.ask(leader, options, 'Song of Freedom: replace one of your cities with a Free city') }
+}
+
+/**
+ * Song of Freedom, secured: "You may replace any Loyal or Rival city you control with a Free
+ * city. If you do, you may seize the initiative. Shuffle this card into the Court deck."
+ */
+function songSecured(state: GameState, faction: FactionId, then: unknown): RuleResult {
+  const cities = citiesOnMap(state, (s) => rules(state, faction, s))
+  const skip: Action = { type: 'vox/done', faction, card: SONG_OF_FREEDOM, then, bury: true, label: 'Skip' }
+  if (cities.length === 0) return { state, continue: C.then(skip) }
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [...cities.map(([s, city]) => freeCity(faction, s, city, false, then)), skip],
+      'Song of Freedom: replace a city you control with a Free city',
+    ),
+  }
+}
+
+/** True for a Song of Freedom choice from the campaign's printing of the card. */
+export function isCampaignSong(action: Action): boolean {
+  return action['card'] === SONG_OF_FREEDOM
+}
+
+export function performFreeCity(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const s = action['system'] as SystemId
+  const city = action['city'] as FigureId
+  const then = action['then']
+  const owner = parseFigureId(city).color
+
+  let figures = move(state.figures, city, Location.reserve(owner))
+  const free = contentsOf(figures, Location.reserve('free')).find((id) => parseFigureId(id).piece === 'City')
+  if (free !== undefined) figures = move(figures, free, Location.system(s))
+  const next: GameState = {
+    ...said(
+      state,
+      free !== undefined
+        ? `Song of Freedom: ${owner}'s city in ${s} became a Free city`
+        : `Song of Freedom: ${owner}'s city in ${s} was removed (no Free city is left)`,
+    ),
+    figures,
+    damaged: state.damaged.filter((id) => id !== city),
+  }
+  if (action['crisis'] === true) return { state: next, continue: C.then(then as Action) }
+
+  const done: Action = { type: 'vox/done', faction, card: SONG_OF_FREEDOM, then, bury: true, label: 'Skip' }
+  // "If you do, you may seize the initiative": only if nobody has, and you are not leading.
+  if (next.seized === undefined && next.initiativeOrder[0] !== faction) {
+    return {
+      state: next,
+      continue: C.ask(
+        faction,
+        [{ type: 'vox/free-seize', faction, card: SONG_OF_FREEDOM, then, label: 'Seize the initiative' }, done],
+        'Song of Freedom',
+      ),
+    }
+  }
+  return { state: next, continue: C.then(done) }
+}
+
+const blightAt = (state: GameState, s: SystemId): FigureId[] =>
+  contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).piece === 'Blight')
+
+/**
+ * Blight Looms' Crisis: "Repair all Blight in the rolled cluster. Place 1 damaged Blight at each
+ * planet of the rolled symbol with no Blight." With the supply empty a Blight comes from "the
+ * player who has the most Blight Trophies" (p19).
+ */
+function bloom(state: GameState): GameState {
+  const rolled = campaignState(state).lastEvent
+  if (rolled === undefined) return said(state, 'Blight Looms: no dice have been rolled')
+
+  let figures = state.figures
+  let damaged = [...state.damaged]
+  let repaired = 0
+  const placed: SystemId[] = []
+  for (const s of state.board.systems) {
+    const info = system(s)
+    if (info.cluster === rolled.cluster) {
+      for (const id of blightAt(state, s)) {
+        if (damaged.includes(id)) repaired += 1
+        damaged = damaged.filter((d) => d !== id)
+      }
+    }
+    if (info.symbol !== rolled.symbol || blightAt(state, s).length > 0) continue
+    const fresh =
+      contentsOf(figures, Location.reserve('blights')).find((id) => parseFigureId(id).piece === 'Blight') ??
+      blightTrophy(state, figures)
+    if (fresh === undefined) continue
+    figures = move(figures, fresh, Location.system(s))
+    damaged.push(fresh)
+    placed.push(s)
+  }
+  return {
+    ...said(
+      state,
+      `Blight Looms: ${repaired} Blight repaired in cluster ${rolled.cluster}` +
+        (placed.length > 0 ? `, and damaged Blight placed in ${placed.join(', ')}` : ''),
+    ),
+    figures,
+    damaged,
+  }
+}
+
+/** A Blight from the trophies of whoever holds the most, when the supply has none. */
+function blightTrophy(state: GameState, figures: GameState['figures']): FigureId | undefined {
+  const held = (f: FactionId): FigureId[] =>
+    contentsOf(figures, Location.trophies(f)).filter((id) => parseFigureId(id).piece === 'Blight')
+  const most = state.initiativeOrder.reduce((a, b) => (held(b).length > held(a).length ? b : a))
+  return held(most)[0]
+}
+
+// --- the Vox cards, secured ----------------------------------------------------------------
+
+const done = (faction: FactionId, card: string, then: unknown, label?: string): Action => ({
+  type: 'vox/done',
+  faction,
+  card,
+  then,
+  ...(label === undefined ? {} : { label }),
+})
+
+/** True for a card whose disposal is this module's: buried, where the base rules would discard. */
+export function buriesWhenDone(action: Action): boolean {
+  const card = action['card']
+  return card === POPULIST_DEMANDS || card === COUNCIL_INTRIGUE || card === DIPLOMATIC_FIASCO || card === BLIGHT_LOOMS
+}
+
+/** "Bury this card": out of the discard a secure leaves it in, to the bottom of the deck. */
+export function performVoxDone(state: GameState, action: Action): RuleResult {
+  return { state: bury(state, action['card'] as string), continue: C.then(action['then'] as Action) }
+}
+
+/** The campaign's Vox cards as they are secured. Populist Demands is the base card's own effect. */
+export function performVoxTrigger(state: GameState, action: Action): RuleResult | undefined {
+  const faction = action['faction'] as FactionId
+  const then = action['then']
+  switch (action['card']) {
+    case COUNCIL_INTRIGUE: {
+      // Reached only when the card is taken some other way than a secure (a ransack): there are
+      // no agents of the taker's to move, and the Council still comes back into session.
+      const next = withCampaignState(said(state, 'Council Intrigue: the Imperial Council is in session'), {
+        council: 'in session',
+      })
+      return { state: next, continue: C.then(done(faction, COUNCIL_INTRIGUE, then)) }
+    }
+    case DIPLOMATIC_FIASCO: {
+      // "When Secured: Rivals resolve the Crisis."
+      const rivals = state.initiativeOrder.filter((f) => f !== faction)
+      return { state, continue: C.then(Fiasco(rivals, done(faction, DIPLOMATIC_FIASCO, then))) }
+    }
+    case SONG_OF_FREEDOM:
+      return songSecured(state, faction, then)
+    case BLIGHT_LOOMS:
+      return bloomSecured(state, faction, then)
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Blight Looms, secured: "You may destroy all damaged Blight in a cluster with Loyal pieces."
+ * Asked as Mass Uprising asks for a cluster, so the map draws it. Destroyed Blight is a trophy.
+ */
+function bloomSecured(state: GameState, faction: FactionId, then: unknown): RuleResult {
+  const clusters = state.board.clusters.filter((cluster) => {
+    const here = state.board.systems.filter((s) => system(s).cluster === cluster)
+    const loyal = here.some((s) =>
+      contentsOf(state.figures, Location.system(s)).some((id) => parseFigureId(id).color === faction),
+    )
+    return loyal && here.some((s) => blightAt(state, s).some((id) => state.damaged.includes(id)))
+  })
+  const skip = done(faction, BLIGHT_LOOMS, then, 'Destroy nothing')
+  if (clusters.length === 0) return { state, continue: C.then(skip) }
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [
+        ...clusters.map((cluster) => ({
+          type: 'vox/uprising',
+          faction,
+          cluster,
+          card: BLIGHT_LOOMS,
+          then,
+          label: `Destroy the damaged Blight in cluster ${cluster}`,
+        })),
+        skip,
+      ],
+      'Blight Looms: destroy all damaged Blight in a cluster where you have pieces',
+    ),
+  }
+}
+
+/** True for a cluster choice that is Blight Looms', not Mass Uprising's. */
+export function isBlightLooms(action: Action): boolean {
+  return action['card'] === BLIGHT_LOOMS
+}
+
+export function performBloomDestroy(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const cluster = action['cluster'] as number
+  let figures = state.figures
+  let damaged = [...state.damaged]
+  let destroyed = 0
+  for (const s of state.board.systems) {
+    if (system(s).cluster !== cluster) continue
+    for (const id of blightAt(state, s)) {
+      if (!state.damaged.includes(id)) continue
+      figures = move(figures, id, Location.trophies(faction))
+      damaged = damaged.filter((d) => d !== id)
+      destroyed += 1
+    }
+  }
+  return {
+    state: {
+      ...said(state, `${faction} destroyed ${destroyed} damaged Blight in cluster ${cluster} (Blight Looms)`),
+      figures,
+      damaged,
+    },
+    continue: C.then(done(faction, BLIGHT_LOOMS, action['then'])),
+  }
+}
+
+/** True when `action` secures Council Intrigue, whose secured effect has to see the agents first. */
+export function securesIntrigue(state: GameState, action: Action): boolean {
+  return cardIn(state, action['slot'] as number) === COUNCIL_INTRIGUE
+}
+
+/**
+ * Council Intrigue, secured: "Flip the Imperial Council to In Session. You may move any Loyal
+ * agents from here to other Court cards (even the Council). Bury this card."
+ *
+ * The base rules send the securer's agents home as they take the card, so they are counted
+ * first, and that many may be put back out.
+ */
+export function performSecureIntrigue(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const mine = agentsOn(state, action['slot'] as number).filter((id) => parseFigureId(id).color === faction).length
+  const secured = StandardActionsModule.perform(state, action)
+  const next = withCampaignState(said(secured.state, 'Council Intrigue: the Imperial Council is in session'), {
+    council: 'in session',
+  })
+  return {
+    state: next,
+    continue: C.then({ type: 'campaign/intrigue', faction, agents: mine, then: action['then'] }),
+  }
+}
+
+export function performIntrigue(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const agents = action['agents'] as number
+  const then = action['then']
+  const finish = done(faction, COUNCIL_INTRIGUE, then, 'Move no more')
+  if (agents <= 0 || agentInReserve(state, faction) === undefined) return { state, continue: C.then(finish) }
+  const options: Action[] = slotsInCourt(state)
+    .filter((slot) => cardIn(state, slot) !== undefined)
+    .map((slot) => ({
+      type: 'campaign/intrigue-place',
+      faction,
+      slot,
+      agents,
+      then,
+      label: `Move an agent to ${courtCard(cardIn(state, slot)!).name}`,
+    }))
+  return {
+    state,
+    continue: C.ask(faction, [...options, finish], `Council Intrigue: move up to ${agents} of your agents`),
+  }
+}
+
+export function performIntriguePlace(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const slot = action['slot'] as number
+  const agent = agentInReserve(state, faction)
+  if (agent === undefined) throw new Error(`${faction} has no agent to move`)
+  const card = cardIn(state, slot)
+  return {
+    state: {
+      ...said(state, `${faction} moved an agent to ${card === undefined ? `slot ${slot}` : courtCard(card).name}`),
+      figures: move(state.figures, agent, Location.court(slot)),
+    },
+    continue: C.then({
+      type: 'campaign/intrigue',
+      faction,
+      agents: (action['agents'] as number) - 1,
+      then: action['then'],
+    }),
+  }
+}
+
+// --- Guild Envoys Depart -------------------------------------------------------------------
+
+/**
+ * The two-player edict: "Bury all Guild cards in the Court with no agents on them, then refill
+ * the Court" (p21). It is in force only at two players, and resolves ahead of the Policy.
+ */
+export function departEnvoys(state: GameState): GameState {
+  if (state.factions.length !== 2) return state
+  let next = state
+  const left: number[] = []
+  for (const slot of courtSlots(state.factions.length)) {
+    const card = cardIn(next, slot)
+    if (card === undefined || courtCard(card).kind !== 'guild' || agentsOn(next, slot).length > 0) continue
+    next = { ...next, courtCards: move(next.courtCards, card, CourtPile.deck()) }
+    left.push(slot)
+  }
+  if (left.length === 0) return said(next, 'Guild Envoys Depart: every Guild card in the Court has an agent on it')
+  next = said(next, `Guild Envoys Depart: ${left.length} Guild card${left.length === 1 ? '' : 's'} buried`)
+  for (const slot of left) next = refill(next, slot)
+  return next
+}
