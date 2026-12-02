@@ -1,0 +1,356 @@
+/**
+ * Event cards, and what a round that saw one sets off (campaign rulebook p12-13 and p18).
+ *
+ * An Event card is an action card with no suit. It cannot be led, cannot copy, and cannot be
+ * discarded to seize; the base rules already pass over any card that is not of the four suits
+ * (`isSuitCard`), so all that is built here is what the card *does*:
+ *
+ *   - Played as a follower, it mirrors the lead: the same suit and the same number of actions,
+ *     unless a rival played an Event earlier in the round, when it gives none.
+ *   - At the end of a round in which any were played, the player with the initiative rolls the
+ *     event dice, and either the Crises or the Edicts resolve. Only one event resolves however
+ *     many cards were played.
+ *
+ * The round's end is not hooked. This module sits ahead of the base turn module, lets it end the
+ * round, and puts the event between that and whatever the base rules were about to do next.
+ *
+ * Not built here: the Summit the initiative holder may call before rolling (docs/23, slice 4);
+ * the Imperial Council, which replaces the event in a round it was secured (the campaign Court);
+ * the Fate and Court Crises, which need cards that do not exist yet.
+ */
+
+import {
+  CardLocation,
+  CheckSeize,
+  Continue as C,
+  Location,
+  StartRound,
+  TurnModule,
+  cardId,
+  contentsOf,
+  deckFor,
+  move,
+  moveAll,
+  parseFigureId,
+  pick,
+  roll,
+  shuffle,
+  unhandled,
+} from '@arcs/engine'
+import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
+
+import { PLANET_SYMBOLS, withCampaignState } from './state.js'
+import type { EventRoll } from './state.js'
+
+/** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
+export const EVENT_CARDS = ['Event-1', 'Event-2', 'Event-3'] as const
+
+export function isEventCard(id: string): boolean {
+  return (EVENT_CARDS as readonly string[]).includes(id)
+}
+
+/**
+ * How many Event cards a table plays with: "2 Event action cards (2-3 players) or 3 Event action
+ * cards (4 players)". The reference takes one fewer than the player count, which is one at two
+ * players; the rulebook's number is used.
+ */
+export function eventCardCount(players: number): number {
+  return players >= 4 ? 3 : 2
+}
+
+/** The campaign's action deck: the suit cards for the player count, then the Event cards. */
+export function campaignDeck(state: GameState): readonly string[] {
+  const players = state.factions.length
+  return [...deckFor(players).map(cardId), ...EVENT_CARDS.slice(0, eventCardCount(players))]
+}
+
+// --- the play ------------------------------------------------------------------------------
+
+const Mirror = (faction: FactionId, card: string, pips: number): Action => ({
+  type: 'campaign/mirror',
+  faction,
+  card,
+  // For the table to read. The play counts the pips again from the state it is made in.
+  pips,
+  label:
+    pips > 0
+      ? `Mirror the lead with an Event (${pips} pip${pips === 1 ? '' : 's'})`
+      : 'Play an Event for no actions',
+})
+
+/**
+ * The actions an Event gives `faction` now: the lead card's, or none.
+ *
+ * "Your Event card gives you no actions if a Rival played another Event card earlier this
+ * round" (p12). The lead card's own count is used even when its leader declared an ambition:
+ * declaring takes the card's strength, not its actions.
+ */
+function mirrorPips(state: GameState, faction: FactionId): number {
+  const rivalPlayedOne = state.roundPlays.some((p) => p.kind === 'mirror' && p.faction !== faction)
+  return rivalPlayedOne ? 0 : (state.lead?.pips ?? 0)
+}
+
+/** A follower's choices: the base rules' plays for its suit cards, and a mirror for each Event. */
+export function performFollowMain(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const events = contentsOf(state.cards, CardLocation.hand(faction)).filter(isEventCard)
+  if (events.length === 0) return unhandled(state)
+
+  const base = TurnModule.perform(state, action)
+  if (base.continue.kind !== 'ask') return base
+  const pips = mirrorPips(base.state, faction)
+  return {
+    state: base.state,
+    continue: C.ask(
+      faction,
+      [...base.continue.actions, ...events.map((card) => Mirror(faction, card, pips))],
+      base.continue.prompt,
+    ),
+  }
+}
+
+/**
+ * Play an Event: "take actions exactly like you played the lead card". The turn then joins the
+ * base rules where every other play does, at the chance to seize — by discarding a suit card,
+ * never this one — and the Prelude, which a card that gives no actions still allows.
+ */
+export function performMirror(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const card = action['card'] as string
+  const lead = state.lead
+  if (lead === undefined) throw new Error('an Event played with no lead')
+  if (!contentsOf(state.cards, CardLocation.hand(faction)).includes(card) || !isEventCard(card)) {
+    throw new Error(`${faction} does not hold the Event card ${card}`)
+  }
+
+  const pips = mirrorPips(state, faction)
+  const next: GameState = {
+    ...state,
+    cards: move(state.cards, card, CardLocation.played(faction)),
+    passed: 0,
+    roundPlays: [...state.roundPlays, { faction, cardId: card, kind: 'mirror' }],
+    log: [
+      ...state.log,
+      pips > 0
+        ? `${faction} played an Event, mirroring ${lead.cardId} (${pips} pip${pips === 1 ? '' : 's'})`
+        : `${faction} played an Event for no actions: a rival played one earlier this round`,
+    ],
+  }
+  return { state: next, continue: C.then(CheckSeize(faction, pips, lead.suit)) }
+}
+
+/**
+ * The two-player mulligan with Events in hand: "you must keep any Event cards in your hand and
+ * only draw the number of action cards you discarded" (p12). A hand with none is the base rule.
+ */
+export function performMulligan(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const hand = CardLocation.hand(faction)
+  const held = contentsOf(state.cards, hand)
+  const kept = held.filter(isEventCard)
+  if (kept.length === 0) return unhandled(state)
+
+  const thrown = held.filter((id) => !isEventCard(id))
+  const discard = CardLocation.discard()
+  let cards = moveAll(state.cards, thrown, discard)
+  // As the base mulligan does: shuffle the pile the new cards come from, with the game's own rng.
+  const [order, rng] = shuffle(state.rng, contentsOf(cards, discard))
+  cards = moveAll(cards, order, discard)
+  cards = moveAll(cards, order.slice(0, thrown.length), hand)
+  const events = `${kept.length} Event card${kept.length === 1 ? '' : 's'}`
+  return {
+    state: {
+      ...state,
+      cards,
+      rng,
+      log: [...state.log, `${faction} kept ${events} and drew ${thrown.length} new cards`],
+    },
+    continue: C.then(StartRound()),
+  }
+}
+
+// --- the end of the round ------------------------------------------------------------------
+
+const RollEvent = (faction: FactionId, then: Action): Action => ({
+  type: 'campaign/event-roll',
+  faction,
+  then,
+})
+
+const ResolveCrises = (then: Action): Action => ({ type: 'campaign/crises', then })
+const ResolveEdicts = (then: Action): Action => ({ type: 'campaign/edicts', then })
+
+/**
+ * A round ends. If an Event was played in it, the base rules end the round as they always do —
+ * the played cards go, the initiative is settled — and the event comes "just after checking
+ * whether initiative changes" (p13), ahead of the next round or the chapter's end.
+ */
+export function performRoundEnd(state: GameState, action: Action): RuleResult {
+  if (!state.roundPlays.some((p) => p.kind === 'mirror')) return unhandled(state)
+
+  const base = TurnModule.perform(state, action)
+  if (base.continue.kind !== 'then') {
+    throw new Error(`the round's end was expected to step on, not to ${base.continue.kind}`)
+  }
+  const holder = base.state.initiativeOrder[0]
+  if (holder === undefined) throw new Error('nobody holds the initiative')
+  return { state: base.state, continue: C.then(RollEvent(holder, base.continue.action)) }
+}
+
+/**
+ * "They roll the event and number dice": the event die names Crises or Edicts and a planet
+ * symbol, the number die a cluster. The three are independent and each is uniform, as on the
+ * dice.
+ */
+export function performEventRoll(state: GameState, action: Action): RuleResult {
+  const roller = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const [outcome, afterOutcome] = pick(state.rng, ['crises', 'edicts'] as const)
+  const [cluster, afterCluster] = roll(afterOutcome, 6)
+  const [symbol, rng] = pick(afterCluster, PLANET_SYMBOLS)
+
+  const rolled: EventRoll = {
+    chapter: state.chapter,
+    round: state.round,
+    roller,
+    outcome,
+    cluster,
+    symbol,
+  }
+  const next = withCampaignState(
+    {
+      ...state,
+      rng,
+      log: [
+        ...state.log,
+        `${roller} rolled the event dice: ${outcome === 'crises' ? 'Crises' : 'Edicts'} ` +
+          `(cluster ${cluster}, ${symbol})`,
+      ],
+    },
+    { lastEvent: rolled },
+  )
+  return {
+    state: next,
+    continue: C.then(outcome === 'crises' ? ResolveCrises(then) : ResolveEdicts(then)),
+  }
+}
+
+// --- crises --------------------------------------------------------------------------------
+
+/*
+ * Hits a Blight deals in a Blight Crisis: "each fresh Blight there deals 3 hits, and each
+ * damaged Blight there deals 1 hit" (p18).
+ */
+const FRESH_BLIGHT_HITS = 3
+const DAMAGED_BLIGHT_HITS = 1
+
+function piecesOf(state: GameState, color: ColorId, piece: string, s: SystemId): FigureId[] {
+  return contentsOf(state.figures, Location.system(s))
+    .filter((id) => {
+      const f = parseFigureId(id)
+      return f.color === color && f.piece === piece
+    })
+    .sort()
+}
+
+interface Struck {
+  readonly state: GameState
+  readonly taken: number
+  readonly destroyed: number
+  readonly damaged: number
+}
+
+/**
+ * Deal up to `hits` to a color's ships in a system, "fresh ships take hits before damaged
+ * ships": every fresh ship is damaged before any ship is destroyed. A destroyed ship goes home
+ * to its reserve, and nobody takes it as a trophy.
+ */
+function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number): Struck {
+  const ships = piecesOf(state, color, 'Ship', s)
+  const fresh = ships.filter((id) => !state.damaged.includes(id))
+  // One hit for each fresh ship, then one more for every ship: that order is the rule.
+  const queue = [...fresh, ...ships].slice(0, hits)
+
+  const struck = new Map<FigureId, number>()
+  for (const id of queue) struck.set(id, (struck.get(id) ?? 0) + 1)
+
+  let figures = state.figures
+  let damaged = [...state.damaged]
+  let destroyedCount = 0
+  let damagedCount = 0
+  for (const [id, n] of struck) {
+    const wasDamaged = state.damaged.includes(id)
+    if (wasDamaged || n >= 2) {
+      figures = move(figures, id, Location.reserve(color))
+      damaged = damaged.filter((d) => d !== id)
+      destroyedCount += 1
+    } else {
+      damaged.push(id)
+      damagedCount += 1
+    }
+  }
+  return {
+    state: { ...state, figures, damaged },
+    taken: queue.length,
+    destroyed: destroyedCount,
+    damaged: damagedCount,
+  }
+}
+
+function tally(struck: Struck, whose: string): string | undefined {
+  const parts: string[] = []
+  if (struck.destroyed > 0) parts.push(`destroyed ${struck.destroyed}`)
+  if (struck.damaged > 0) parts.push(`damaged ${struck.damaged}`)
+  if (parts.length === 0) return undefined
+  const n = struck.destroyed + struck.damaged
+  return `${parts.join(' and ')} ${whose} ship${n === 1 ? '' : 's'}`
+}
+
+/**
+ * The Blight Crises: every system with Blight in it, in board order.
+ *
+ * "The Blight deals hits to Imperial ships first. If no Imperial ships remain, it deals each
+ * remaining hit to the Loyal ships of every player in its system" (p18). Each player there takes
+ * all of the hits that are left, not a share of them. Buildings are not hit: "Blight hits
+ * buildings only during the Intermission".
+ */
+function blightCrises(state: GameState): GameState {
+  let next = state
+  const log: string[] = []
+  for (const s of state.board.systems) {
+    const blight = piecesOf(next, 'blights', 'Blight', s)
+    if (blight.length === 0) continue
+    const fresh = blight.filter((id) => !next.damaged.includes(id)).length
+    const hits = fresh * FRESH_BLIGHT_HITS + (blight.length - fresh) * DAMAGED_BLIGHT_HITS
+
+    const results: string[] = []
+    const imperial = strikeShips(next, 'empire', s, hits)
+    next = imperial.state
+    const onImperial = tally(imperial, 'Imperial')
+    if (onImperial !== undefined) results.push(onImperial)
+
+    const left = hits - imperial.taken
+    if (left > 0) {
+      for (const faction of next.factions) {
+        const loyal = strikeShips(next, faction, s, left)
+        next = loyal.state
+        const onLoyal = tally(loyal, faction)
+        if (onLoyal !== undefined) results.push(onLoyal)
+      }
+    }
+    if (results.length > 0) log.push(`Blight crisis in ${s}: ${results.join(', ')}`)
+  }
+  return {
+    ...next,
+    log: [...next.log, ...(log.length > 0 ? log : ['Blight crises: no ships stood with the Blight'])],
+  }
+}
+
+/**
+ * Resolve the Crises: "the Blight Crises, then Fate Crises, and finally Court Crises" (p18).
+ * The last two read cards the campaign does not have yet (docs/23), so today this is the Blight.
+ */
+export function performCrises(state: GameState, action: Action): RuleResult {
+  const then = action['then'] as Action
+  return { state: blightCrises(state), continue: C.then(then) }
+}

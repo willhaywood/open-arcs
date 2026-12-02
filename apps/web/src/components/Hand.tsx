@@ -17,7 +17,7 @@
  * raised card shows a button per option; a single-option card plays on click.
  */
 
-import { CardLocation, SUITS, contentsOf, parseCardId } from '@arcs/engine'
+import { CardLocation, SUITS, contentsOf, isSuitCard, parseCardId } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import type { CSSProperties } from 'react'
 
@@ -25,7 +25,8 @@ import { store } from '../store.js'
 import { handOwner } from '../multiplayer/seat.js'
 import { CardFace } from './CardFace.js'
 
-const PLAY_TYPES = ['turn/lead', 'turn/surpass', 'turn/copy', 'turn/pivot']
+// `campaign/mirror` is the Event card's play: it acts as the lead card does.
+const PLAY_TYPES = ['turn/lead', 'turn/surpass', 'turn/copy', 'turn/pivot', 'campaign/mirror']
 
 const PLAY_LABEL: Record<string, string> = {
   'turn/lead': 'Lead',
@@ -34,6 +35,15 @@ const PLAY_LABEL: Record<string, string> = {
   'turn/pivot': 'Pivot',
   'turn/seize': 'Seize',
   'turn/farseers-pick': 'Discard',
+}
+
+/** What the button on a raised card says. An Event says how many actions it will give. */
+function playLabel(a: Action): string {
+  if (a.type === 'campaign/mirror') {
+    const pips = a['pips'] as number
+    return pips > 0 ? `Mirror (${pips})` : 'Play, no actions'
+  }
+  return PLAY_LABEL[a.type] ?? 'Play'
 }
 
 /** What the fan is being asked, beyond ordinary card plays. Read by `Board` for the hint bar. */
@@ -158,7 +168,7 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
                       store.apply(a)
                     }}
                   >
-                    {PLAY_LABEL[a.type] ?? 'Play'}
+                    {playLabel(a)}
                   </button>
                 ))}
               </div>
@@ -171,6 +181,9 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
 }
 
 function bySuitThenStrength(a: string, b: string): number {
+  // Cards with no suit (the campaign's Events) sit together at the end of the fan.
+  const suited = Number(isSuitCard(b)) - Number(isSuitCard(a))
+  if (suited !== 0 || !isSuitCard(a)) return suited !== 0 ? suited : a.localeCompare(b)
   const ca = parseCardId(a)
   const cb = parseCardId(b)
   const sa = SUITS.indexOf(ca.suit)

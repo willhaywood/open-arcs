@@ -5632,6 +5632,38 @@ button {
   font-size: 12.5px;
   color: var(--muted);
 }
+/* Campaign: the event screen. The three dice as chips, then what the event did. */
+.event-il .il-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.event-dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.event-die {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+}
+.event-die.crises {
+  border-color: #5b8a44;
+  color: #a9d48f;
+}
+.event-die.edicts {
+  border-color: #8a6bd6;
+  color: #c9b8f5;
+}
+.event-lines {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
 .il-holdings {
   display: flex;
   flex-direction: column;

@@ -7,6 +7,7 @@ import { AmbitionTrack } from './components/AmbitionTrack.js'
 import { Attribution } from './components/Attribution.js'
 import { Battle } from './components/Battle.js'
 import { ChapterInterlude } from './components/ChapterInterlude.js'
+import { EventInterlude } from './components/EventInterlude.js'
 import { GameOverScreen } from './components/GameOverScreen.js'
 import { Board } from './components/Board.js'
 import { CourtPanel } from './components/CourtPanel.js'
@@ -211,6 +212,7 @@ export function App(): JSX.Element {
         * seat and spectator sees them and dismisses their own — so they live outside `Watching`.
         */}
       <ChapterInterlude />
+      <EventInterlude />
       <GameOverScreen state={state} cont={cont} />
 
       <Watching canAct={acting}>

@@ -1,4 +1,4 @@
-import { parseCardId } from '@arcs/engine'
+import { isSuitCard, parseCardId } from '@arcs/engine'
 import type { Suit } from '@arcs/engine'
 import { useState } from 'react'
 import { asset } from '../assets.js'
@@ -23,6 +23,33 @@ const SUIT_ABBR: Record<Suit, string> = {
  * hand is legible with or without the artwork present.
  */
 export function CardFace({ cardId }: { cardId: string }): JSX.Element {
+  // The campaign's Event cards are action cards with no suit, strength or pips of their own.
+  if (!isSuitCard(cardId)) return <EventFace />
+  return <SuitFace cardId={cardId} />
+}
+
+function EventFace(): JSX.Element {
+  const [broken, setBroken] = useState(false)
+  if (broken) {
+    return (
+      <div className="cardface fallback" style={{ background: '#5a4a86' }}>
+        <div className="cf-suit">EVENT</div>
+        <div className="cf-strength">!</div>
+      </div>
+    )
+  }
+  return (
+    <img
+      className="cardface"
+      src={asset('game-assets/action/event.webp')}
+      alt="Event"
+      draggable={false}
+      onError={() => setBroken(true)}
+    />
+  )
+}
+
+function SuitFace({ cardId }: { cardId: string }): JSX.Element {
   const card = parseCardId(cardId)
   const [broken, setBroken] = useState(false)
   const src = asset(`game-assets/action/${card.suit.toLowerCase()}-${card.strength}.webp`)

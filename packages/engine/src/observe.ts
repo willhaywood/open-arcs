@@ -175,7 +175,7 @@ export function observe(state: GameState, self: FactionId): ObservedState {
 export function playKindThisRound(
   state: GameState,
   faction: FactionId,
-): 'lead' | 'surpass' | 'copy' | 'pivot' | undefined {
+): RoundPlay['kind'] | undefined {
   for (let i = state.roundPlays.length - 1; i >= 0; i--) {
     const play = state.roundPlays[i]!
     if (play.faction === faction) return play.kind

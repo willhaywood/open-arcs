@@ -56,6 +56,22 @@ export function parseCardId(id: EntityId): ActionCard {
   return card
 }
 
+/**
+ * True for a card of the four suits.
+ *
+ * A mode may shuffle other cards into the action deck (`RuleHooks.actionDeck`). Such a card has
+ * no suit, strength or pips, so it cannot be led, used to surpass, copy or pivot, or discarded
+ * to seize the initiative; the base rules pass over it and the mode gives it its own play. In a
+ * base game every card is a suit card.
+ */
+export function isSuitCard(id: EntityId): boolean {
+  const dash = id.lastIndexOf('-')
+  if (dash === -1) return false
+  const suit = id.slice(0, dash)
+  const strength = Number(id.slice(dash + 1))
+  return FULL_DECK.some((c) => c.suit === suit && c.strength === strength)
+}
+
 // game.scala:289-320. Pip counts are per card, not derivable from strength.
 const PIPS: Readonly<Record<Suit, readonly number[]>> = {
   //          str: 1  2  3  4  5  6  7

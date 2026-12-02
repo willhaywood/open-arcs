@@ -9,6 +9,14 @@
 import { Continue as C, StartChapter, unhandled } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
+import {
+  performCrises,
+  performEventRoll,
+  performFollowMain,
+  performMirror,
+  performMulligan,
+  performRoundEnd,
+} from './events.js'
 import { escortAsk, performEscort } from './movement.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
@@ -90,6 +98,25 @@ export const CampaignModule: RuleModule = {
       }
       case 'battle/raid-take':
         return isFreeRaid(action) ? performFreeRaid(state, action) : unhandled(state)
+      // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
+      case 'turn/follow-main':
+        return performFollowMain(state, action)
+      case 'campaign/mirror':
+        return performMirror(state, action)
+      case 'turn/mulligan':
+        return performMulligan(state, action)
+      case 'round/end':
+        return performRoundEnd(state, action)
+      case 'campaign/event-roll':
+        return performEventRoll(state, action)
+      case 'campaign/crises':
+        return performCrises(state, action)
+      case 'campaign/edicts':
+        // The Edicts are the next part of this slice. Until then the roll is made and nothing follows.
+        return {
+          state: { ...state, log: [...state.log, 'Edicts: none are in force yet'] },
+          continue: C.then(action['then'] as Action),
+        }
       default:
         return unhandled(state)
     }

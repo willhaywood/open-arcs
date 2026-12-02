@@ -9,6 +9,22 @@ import type { FactionId, GameState } from '@arcs/engine'
 
 export const CAMPAIGN_MODULE = 'campaign'
 
+/** The planet symbols on the event die. Gates carry none. */
+export const PLANET_SYMBOLS = ['Arrow', 'Crescent', 'Hex'] as const
+export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
+
+/** What the event dice showed, kept so the table can see it and later rules can read it. */
+export interface EventRoll {
+  readonly chapter: number
+  readonly round: number
+  readonly roller: FactionId
+  readonly outcome: 'crises' | 'edicts'
+  /** The number die. */
+  readonly cluster: number
+  /** The event die's planet symbol. */
+  readonly symbol: PlanetSymbol
+}
+
 export interface CampaignState {
   /**
    * The players inside the Empire. Everyone else at the table is an outlaw.
@@ -30,6 +46,8 @@ export interface CampaignState {
    * (`movement.ts`). Never true in a state a player is asked about.
    */
   readonly escorting: boolean
+  /** The last roll of the event dice, if there has been one (`events.ts`). */
+  readonly lastEvent: EventRoll | undefined
 }
 
 const NOT_STARTED: CampaignState = {
@@ -37,6 +55,7 @@ const NOT_STARTED: CampaignState = {
   firstRegent: undefined,
   imperialClusters: [],
   escorting: false,
+  lastEvent: undefined,
 }
 
 /** The campaign's state, or an empty one for a game that is not (yet) a campaign. */

@@ -51,7 +51,7 @@ import type {
 } from '@arcs/engine'
 
 import { CAMPAIGN_HOOKS } from './laws.js'
-import { withCampaignState } from './state.js'
+import { PLANET_SYMBOLS, withCampaignState } from './state.js'
 
 /** The campaign is always played on all six clusters. */
 export const CAMPAIGN_BOARD = 'BoardFull'
@@ -77,7 +77,7 @@ export const EMPIRE_CLUSTER_PAIRS: readonly (readonly [number, number])[] = [
 ]
 
 /** The planet symbols a Free city roll can land on. Gates hold no cities. */
-export const FREE_CITY_SYMBOLS = ['Arrow', 'Crescent', 'Hex'] as const
+export const FREE_CITY_SYMBOLS = PLANET_SYMBOLS
 
 const SHIPS_WITH_A_BUILDING = 3
 
@@ -157,7 +157,13 @@ export function performStart(state: GameState, action: Action): RuleResult {
   // The laws are in force from the first roll, and everyone begins inside the Empire.
   const started = withCampaignState(
     { ...base.state, colors: state.colors, act: 1, figures, hooks: CAMPAIGN_HOOKS },
-    { regents: [...state.factions], firstRegent: undefined, imperialClusters: [], escorting: false },
+    {
+      regents: [...state.factions],
+      firstRegent: undefined,
+      imperialClusters: [],
+      escorting: false,
+      lastEvent: undefined,
+    },
   )
   return { state: started, continue: C.then(RollEmpire()) }
 }

@@ -206,7 +206,10 @@ export function ActionTray({
         ? suit
         : play.kind === 'lead'
           ? play.cardId
-          : `${play.cardId} (${play.kind})`,
+          : play.kind === 'mirror'
+            ? // The campaign's Event card: its id is bookkeeping, and "mirror" says what it did.
+              'Event (mirror)'
+            : `${play.cardId} (${play.kind})`,
     entries: pipEntries,
   })
 

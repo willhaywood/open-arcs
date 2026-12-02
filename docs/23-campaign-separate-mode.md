@@ -202,7 +202,7 @@ without measuring it, and it was wrong.
 
 - The campaign Court: its own 15 cards, one lore card a player shuffled in, and the Imperial
   Council as the leftmost card. The base court stands in.
-- Event cards in the action deck, the edicts, and the fates.
+- Event cards in the action deck (built since: section 9), the edicts, and the fates.
 - **Two players only:** the six resource tokens matching the planets in the Empire's clusters go
   on the ambition boxes. The base game's two-player rule reads out-of-play clusters, and the
   campaign has none, so slice 0 had no such tokens. Slice 1 adds them (section 8).
@@ -332,3 +332,89 @@ one are built, and nothing puts one on the map before the events do.
 physical pieces and given the white rim the other pieces have
 (`assets/images/figure/blight*.webp`, 244 px). It replaces the reference site's green
 silhouette.
+
+## 9. Slice 2, part one: Event cards and the Blight Crises
+
+Slice 2 is built in three parts, each its own change: Event cards and the Crises (this section),
+then the Edicts and the Imperial Trust, then the campaign Court with the Imperial Council. The
+rules here are the campaign rulebook's setup step E (p4), Events (p12-13) and Crises (p18).
+
+**Built.**
+
+- **Event cards in the action deck.** Two at two and three players, three at four. They are
+  shuffled and dealt with the suit cards. The reference deals one fewer than the player count,
+  which is one at two players; the rulebook's number is used.
+- **What an Event cannot do.** It cannot be led, it cannot surpass, copy or pivot, and it cannot
+  be discarded to seize the initiative. A leader holding nothing else must pass.
+- **Playing one.** A follower may play an Event to act as the lead card does: the lead's suit
+  and the lead card's number of actions. It gives no actions if a rival played an Event earlier
+  in the round, and the Prelude is still open to it. It never takes the initiative.
+- **The two-player mulligan** keeps any Events in hand and draws only as many cards as were
+  discarded.
+- **The event.** At the end of a round in which any Event was played, after the initiative is
+  settled, the player holding it rolls the event dice: Crises or Edicts, a cluster and a planet
+  symbol. One event resolves however many cards were played.
+- **Blight Crises.** In every system with Blight, a fresh Blight deals three hits and a damaged
+  one deals one. Imperial ships take them first. Any hits left over are dealt in full to the
+  ships of every player there. Fresh ships are hit before damaged ones, so every fresh ship is
+  damaged before any is destroyed. A destroyed ship goes home to its reserve and is nobody's
+  trophy. Buildings are not hit.
+- **On screen.** The Event card sits at the end of the hand and its button says how many
+  actions it will give. When the dice are rolled a screen shows the roll and what the crisis
+  did, ahead of the chapter's scoring if the round ended one.
+
+**What the engine gained.** One idea, general and empty in a base game: the action deck may hold
+cards that are not of the four suits.
+
+- `isSuitCard` (`cards.ts`) tells them apart. Where the base rules build a choice out of a hand,
+  they now read the suit cards only: the lead, the follower's plays, the discard to seize. Two
+  card effects that read a played card's suit or strength do the same (a Union, Galactic Bards).
+- `hooks.actionDeck` lets a mode say what the deck holds. The chapter shuffles and deals it.
+- A play may be of kind `mirror`. No base rule makes one.
+
+The base rules do not know what an Event is. `packages/engine/test/non-suit-cards.test.ts` tests
+all of the above with a stand-in card and no campaign.
+
+**The round's end needed no hook.** Section 5 expected one. The campaign module sits ahead of
+the base turn module, so it lets the base rules end the round and puts the event between that
+and whatever they were about to do next: the next round, or the chapter's end. The follower's
+choices are the same pattern: the base rules' plays, with the Event's added.
+
+**An import cycle hid a hook.** `laws.ts` took the deck from `events.ts`, which took the planet
+symbols from `setup.ts`, which takes the hooks from `laws.ts`. The game typechecked, ran, and
+dealt no Event cards, because the hook was read before its module had finished loading. The
+planet symbols moved to `state.ts`, and a test now checks that every hook the campaign names is
+a function.
+
+**Not built, or not as the rulebook has it.**
+
+- **The Summit** the initiative holder may call before rolling (slice 4).
+- **The Edicts.** The roll is made and logged, and nothing follows it until the next part.
+- **Fate and Court Crises.** Both read cards the campaign does not have yet. The cluster and
+  symbol are rolled and kept for them.
+- **The Imperial Council** replaces the event in a round it was secured. It arrives with the
+  campaign Court.
+- **Flagships** in a Blight Crisis (p24): there are none before Act II.
+- **Saves from before this change** do not replay: the deck they were dealt from had no Event
+  cards. This is a preview, and no migration is written.
+
+**Checks.**
+
+- `packages/campaign/test/events.test.ts`, 27 tests: the deck at two to four players; what an
+  Event may not do; the mirror, with and without a rival's earlier Event; the mulligan; who
+  rolls and when; the Blight Crisis on positions set up by hand, the rulebook's own example
+  among them; and 36 whole games whose logs show an event resolving once in every round that saw
+  an Event card and in no other, with every save replaying to the same log.
+- `packages/engine/test/non-suit-cards.test.ts`, 11 tests, with no campaign involved.
+- Thirty-nine deliberate breakages of these rules and of the engine lines that serve them were
+  each run against the tests. Thirty-seven failed one at first. The two that did not were both
+  in the order a crisis hits ships; the tests were tightened and now fail both.
+- The surfaces sweep still finds a surface for every ask, and fails if the Event's play is taken
+  off the hand.
+- `apps/web/test/event-interlude.test.ts`: the screen opens once for each roll over four games,
+  and an undo does not bring it back.
+- In the browser, with real clicks: an Event raised from the hand and played for two actions,
+  the turn taken in the lead's suit, and the event screen at the round's end.
+- `npm run same-seed`, on the engine with these changes, against the engine as of #62:
+  **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
+  All 2,850 finished; none stuck.
