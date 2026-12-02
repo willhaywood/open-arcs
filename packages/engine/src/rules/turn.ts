@@ -68,6 +68,7 @@ import {
   ScoreAmbitions,
   ambitionsForStrength,
   chapterAmbitionable,
+  afterDeclare,
   afterDeclarePeek,
   takeAmbitionMarker,
 } from './ambitions.js'
@@ -1976,7 +1977,10 @@ export const TurnModule: RuleModule = {
         }
         // Marker taken as normal; the played card is *not* zeroed.
         const declaredNow = takeAmbitionMarker(paid, faction, ambition)
-        return { state: declaredNow, continue: C.then(Prelude(faction, suit, pips)) }
+        return {
+          state: declaredNow,
+          continue: C.then(afterDeclare(declaredNow, faction, Prelude(faction, suit, pips))),
+        }
       }
       case 'turn/prelude-charm': {
         const faction = action['faction'] as FactionId

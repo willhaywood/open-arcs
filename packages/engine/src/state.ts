@@ -11,6 +11,7 @@
  *    costs no save-format change. See docs/04 section 2.7.
  */
 
+import type { Action } from './action.js'
 import type { BoardVariant } from './board.js'
 import type { DieRoll } from './dice.js'
 import type { LeadersAndLoreOptions } from './leaders.js'
@@ -118,6 +119,11 @@ export interface RuleHooks {
    * gives them their play.
    */
   readonly actionDeck?: (state: GameState) => readonly string[] | undefined
+  /**
+   * What a mode adds to a declaration: an action of its own for `faction`, taken once the marker
+   * is on the ambition, which goes on to `then` when it is done. Base: nothing is added.
+   */
+  readonly afterDeclare?: (state: GameState, faction: FactionId, then: Action) => Action | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

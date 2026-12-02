@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CardLocation,
   CourtPile,
   AMBITIONS,
   Location,
@@ -16,6 +17,7 @@ import {
   parseFigureId,
   slotsOf,
   startGame,
+  unhandled,
 } from '../src/index.js'
 import type {
   Action,
@@ -707,5 +709,156 @@ describe('scoring ambitions', () => {
       const second = advance({ ...first, declared: [] }, ScoreAmbitions(), registry).state
       expect(second.ambitionWins).toEqual([])
     })
+  })
+})
+
+/**
+ * `RuleHooks.afterDeclare`: what a mode adds to a declaration.
+ *
+ * No base rule sets it. A mode does, for a card of its own that acts "when you declare an
+ * ambition" (the campaign's Parade Fleets), and what it needs from the base rules is to be told
+ * of every declaration, by whichever of the four paths the marker was placed, after the marker
+ * is on the ambition, and to be handed whatever the declaration was going to do next.
+ */
+describe('a mode may add to a declaration', () => {
+  const SEATED = ['red', 'yellow', 'blue'] as const
+  const riders = defaultRegistry().register({
+    id: 'test-rider',
+    perform: (state: GameState, action: Action): RuleResult =>
+      action.type === 'test/rider'
+        ? {
+            state,
+            continue: {
+              kind: 'ask',
+              faction: action['faction'] as FactionId,
+              actions: [{ type: 'test/rider-done', faction: action['faction'] as FactionId, then: action['then'] }],
+              prompt: 'the mode\'s own question',
+            },
+          }
+        : unhandled(state),
+  })
+
+  interface Heard {
+    faction: FactionId
+    /** The declarations standing when the mode was told. */
+    declared: readonly Ambition[]
+  }
+
+  /** A game whose mode answers every declaration with a rider, and writes down what it was told. */
+  function listening(heard: Heard[], answer = true): GameState {
+    const state = startGame({ board: 'Board3MixUp', factions: [...SEATED], seed: 1 }, riders).state
+    return {
+      ...state,
+      ruleChain: [...state.ruleChain, 'test-rider'],
+      hooks: {
+        ...state.hooks,
+        afterDeclare: (s, faction, then) => {
+          heard.push({ faction, declared: s.declared.map((d) => d.ambition) })
+          return answer ? { type: 'test/rider', faction, then } : undefined
+        },
+      },
+    }
+  }
+
+  const secured = (state: GameState, id: string): GameState => ({
+    ...state,
+    courtCards: move(state.courtCards, id, CourtPile.secured('red')),
+  })
+
+  /** The rider's question, if that is what the game is asking: the action it will go on to. */
+  function riderThen(r: RuleResult): Action | undefined {
+    if (r.continue.kind !== 'ask' || r.continue.actions[0]?.type !== 'test/rider-done') return undefined
+    return r.continue.actions[0]['then'] as Action
+  }
+
+  const DECLARE: Action = { type: 'ambition/declare', faction: 'red', ambition: 'Tycoon', suit: 'Administration', pips: 2 }
+
+  it('a declaration off the lead card: the mode is told once the marker is placed, and goes on to the Prelude', () => {
+    const heard: Heard[] = []
+    const out = advance(listening(heard), DECLARE, riders)
+    expect(heard).toEqual([{ faction: 'red', declared: ['Tycoon'] }])
+    expect(riderThen(out)).toMatchObject({ type: 'turn/prelude', faction: 'red', suit: 'Administration', pips: 2 })
+  })
+
+  it('a mode that adds nothing leaves the declaration as the base game has it', () => {
+    const heard: Heard[] = []
+    const quiet = advance(listening(heard, false), DECLARE, riders)
+    expect(heard).toHaveLength(1)
+    const base = advance({ ...listening([]), hooks: {} }, DECLARE, riders)
+    expect(quiet.continue).toEqual(base.continue)
+    expect(quiet.state.declared).toEqual(base.state.declared)
+  })
+
+  it('Galactic Bards\' declaration is heard, and goes on to the seize it interrupted', () => {
+    const heard: Heard[] = []
+    const out = advance(
+      secured(listening(heard), 'bc25'),
+      { type: 'turn/bards-declare', faction: 'red', ambition: 'Keeper', pips: 1, suit: 'Aggression' },
+      riders,
+    )
+    expect(heard).toEqual([{ faction: 'red', declared: ['Keeper'] }])
+    expect(riderThen(out)).toMatchObject({ type: 'turn/check-seize', faction: 'red', pips: 1, suit: 'Aggression' })
+  })
+
+  it('Populist Demands\' declaration is heard, and goes on to finish the card', () => {
+    const heard: Heard[] = []
+    const then: Action = { type: 'turn/lead-main', faction: 'red' }
+    const out = advance(
+      secured(listening(heard), 'bc27'),
+      { type: 'vox/populist', faction: 'red', card: 'bc27', ambition: 'Empath', then },
+      riders,
+    )
+    expect(heard).toEqual([{ faction: 'red', declared: ['Empath'] }])
+    expect(riderThen(out)).toMatchObject({ type: 'vox/done', faction: 'red', card: 'bc27', then })
+  })
+
+  it('Tycoon\'s Ambition\'s declaration is heard, and goes on to the Prelude', () => {
+    const heard: Heard[] = []
+    const out = advance(
+      listening(heard),
+      { type: 'turn/prelude-tycoon', faction: 'red', suit: 'Construction', pips: 3, ambition: 'Tycoon' },
+      riders,
+    )
+    expect(heard).toEqual([{ faction: 'red', declared: ['Tycoon'] }])
+    expect(riderThen(out)).toMatchObject({ type: 'turn/prelude', faction: 'red', suit: 'Construction', pips: 3 })
+  })
+
+  it('Farseers looks first, and the mode\'s rider follows whichever way the look goes', () => {
+    const heard: Heard[] = []
+    const out = advance(secured(listening(heard), 'bc17'), DECLARE, riders)
+    if (out.continue.kind !== 'ask') throw new Error('expected the Farseers ask')
+    expect(out.continue.actions.map((a) => a.type)).toEqual([
+      'ambition/farseers-look',
+      'ambition/farseers-look',
+      'ambition/farseers-skip',
+    ])
+    // Every way out of the look leads to the rider, which leads to the Prelude.
+    for (const a of out.continue.actions) expect(a['then']).toMatchObject({ type: 'test/rider', faction: 'red' })
+    const skipped = advance(out.state, pick(out.continue, 'ambition/farseers-skip'), riders)
+    expect(riderThen(skipped)).toMatchObject({ type: 'turn/prelude', faction: 'red' })
+    // The mode was asked once, when the marker was placed, and not again after the look.
+    expect(heard).toHaveLength(1)
+  })
+
+  it('Farseers with no hand to look at asks nothing, and the rider follows the declaration', () => {
+    const heard: Heard[] = []
+    const state = secured(listening(heard), 'bc17')
+    let cards = state.cards
+    for (const rival of ['yellow', 'blue'] as const) {
+      for (const id of contentsOf(cards, CardLocation.hand(rival))) cards = move(cards, id, CardLocation.discard())
+    }
+    const out = advance({ ...state, cards }, DECLARE, riders)
+    expect(heard).toEqual([{ faction: 'red', declared: ['Tycoon'] }])
+    expect(riderThen(out)).toMatchObject({ type: 'turn/prelude', faction: 'red' })
+  })
+
+  it('each declaration is heard by itself: a second one is told of both markers', () => {
+    const heard: Heard[] = []
+    const first = advance(listening(heard), DECLARE, riders)
+    advance(first.state, { ...DECLARE, faction: 'yellow', ambition: 'Warlord' }, riders)
+    expect(heard).toEqual([
+      { faction: 'red', declared: ['Tycoon'] },
+      { faction: 'yellow', declared: ['Tycoon', 'Warlord'] },
+    ])
   })
 })

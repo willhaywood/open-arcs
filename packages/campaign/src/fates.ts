@@ -13,9 +13,10 @@
  * which is not built.
  */
 
-import { DEALMAKERS, IMPERIAL_AUTHORITY } from '@arcs/engine'
+import { DEALMAKERS, IMPERIAL_AUTHORITY, PARADE_FLEETS } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
+import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
 import type { FateId } from './state.js'
 import { setUpSteward, stewardAdvance } from './steward.js'
@@ -35,6 +36,12 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Consolidate Your Imperial Power',
     set: 1,
     cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
+  },
+  founder: {
+    name: 'Founder',
+    objective: 'Inspire Confidence in the Cause',
+    set: 2,
+    cards: [PARADE_FLEETS],
   },
 }
 
@@ -71,6 +78,9 @@ export function setUpFates(state: GameState): GameState {
       case 'steward':
         next = setUpSteward(next, faction)
         break
+      case 'founder':
+        next = setUpFounder(next, faction)
+        break
       case undefined:
         break
     }
@@ -102,6 +112,25 @@ export function advanceForWins(state: GameState): GameState {
       case 'steward':
         next = advance(next, win.faction, stewardAdvance(next, win.faction, win.power), `winning ${win.ambition}`)
         break
+      case 'founder':
+        next = advance(next, win.faction, founderAdvance(next, win.faction), `winning ${win.ambition}`)
+        break
+      case undefined:
+        break
+    }
+  }
+  return next
+}
+
+/** "At the end of a chapter": what the map as it stands is worth to each objective that reads it. */
+export function advanceForChapterEnd(state: GameState): GameState {
+  let next = state
+  for (const faction of state.factions) {
+    switch (fateOf(next, faction)) {
+      case 'founder':
+        next = advance(next, faction, founderHolds(next, faction), 'the systems they control as an Outlaw')
+        break
+      case 'steward':
       case undefined:
         break
     }

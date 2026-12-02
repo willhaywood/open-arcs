@@ -5,7 +5,7 @@
  * the reader says cannot differ, and so both can be checked against real games without a browser.
  */
 
-import { FATE, STEWARD_OBJECTIVE, fateOf, objectiveOf, standing } from '@arcs/campaign'
+import { FATE, FOUNDER_OBJECTIVE, STEWARD_OBJECTIVE, fateOf, objectiveOf, standing } from '@arcs/campaign'
 import type { FateId, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
@@ -37,6 +37,7 @@ export interface FateSheet {
 /** Where the objective marker starts. Each fate's objective card prints its own three spaces. */
 const START: Readonly<Record<FateId, Readonly<Record<number, number>>>> = {
   steward: STEWARD_OBJECTIVE,
+  founder: FOUNDER_OBJECTIVE,
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {

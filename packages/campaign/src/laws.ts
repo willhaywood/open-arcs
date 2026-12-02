@@ -27,6 +27,7 @@ import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, Syst
 import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
+import { paradeOnDeclare } from './founder.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
 
@@ -66,6 +67,9 @@ function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): bo
 export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: the action deck carries the Event cards (`events.ts`).
   actionDeck: campaignDeck,
+
+  // Not a law: Parade Fleets acts when its holder declares an ambition (`founder.ts`).
+  afterDeclare: paradeOnDeclare,
 
   // The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`).
   alsoHolds: trustHolding,

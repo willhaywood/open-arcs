@@ -475,7 +475,8 @@ base rule that reads it.
   (section 11).
 - **The First Regent leaving the Empire.** Only a rival can be expelled. Dissolving the Empire
   when no regent is left needs a Summit. The Council moves the tile from one regent to another
-  (section 11).
+  (section 11). A First Regent who leaves, and the Empire with no regents, arrive with the
+  Founder (section 14).
 - **Stealing from the Trust** by a card such as Silver-Tongues. The Trust's tokens are outside
   every base rule that steals. An outlaw at the Council steals from it (section 11).
 - **What a Favor buys.** They are taken and counted. Spending one is a Summit (slice 4).
@@ -878,3 +879,120 @@ what a player could see of it. What was missing and is now drawn:
   each; the standing marks and the Empire sheet with a law card opened from it; a whole Bargain
   from a saved game, from the Secure shelf to the rival's secure, two Influences and the
   Secure; and the objective lines on the chapter screen and at the end of the act.
+
+## 14. The second fate: the Founder
+
+The rules are Fate Set 2's own cards (the Fate card, both sides of the objective card and Parade
+Fleets), the rulebook's page on objectives (p8) and the Summit's Leave the Empire (p16). The fan
+site's FAQ has no ruling on Parade Fleets or on leaving the Empire, so what the cards and the
+rulebook leave open is a reading, listed below.
+
+**The Founder as built** (Fate 2).
+
+- **Setup.** Its player gains Parade Fleets and nothing else. The Founder starts a regent like
+  everyone, and the First Regent tile goes where it would have gone without a Founder.
+- **The objective, Inspire Confidence in the Cause.** The marker starts on 18, 16 or 14 for two,
+  three or four players, and moves only while the Founder is an Outlaw. Each ambition won moves
+  it 3, whatever the win paid. At the end of each chapter it moves 1 for each system the Founder
+  controls. An outlaw controls by the base rule, and never where a fresh Imperial ship stands,
+  since the Empire controls there. The rulebook's example, two ambitions and three systems
+  advancing 9, is a test.
+- **Parade Fleets** (Guild, Fuel, cannot be raided). When its holder declares an ambition, they
+  may place 2 fresh ships from their supply in a system with a Free city, or what the supply
+  has left if that is fewer. Then, if they are a Regent, they may become an Outlaw. Each half is
+  asked, and each can be declined. The card acts on every way a marker is placed: the lead
+  card's declaration, Galactic Bards, Populist Demands and the Tycoon's Ambition.
+
+**Leaving the Empire.** Until now a regent left only by expulsion, and the First Regent could
+not leave at all (section 10). Leaving is now one rule, `leaveEmpire` in `edicts.ts`, which the
+expulsion and Parade Fleets both go through and a Summit will.
+
+- The one leaving becomes an Outlaw. Imperial Authority, if they hold it, is buried (section 13).
+- A First Regent who leaves gives the tile to the regent with the most Power. The Imperial Trust
+  stays with the tile.
+- When the last regent leaves, the Trust's tokens go back to the supply, the one leaving loses 1
+  Power for each, and the tile goes to the supply. The Empire then has no First Regent, and the
+  Edicts resolve nothing.
+
+**What the engine gained.** One hook and one card, and no base rule reads either.
+
+- `RuleHooks.afterDeclare`: an action a mode adds to a declaration, taken once the marker is on
+  the ambition, which goes on to whatever the declaration was going on to. One function asks it,
+  and all four paths that place a marker go through that function.
+- `PARADE_FLEETS` in `FATE_GUILD`. Like Dealmakers it is in no deck and has a key cost of 0.
+
+**On screen.**
+
+- **The start screen** offers both fates for each seat, with a link to read each. The note under
+  the mode counts the fates still to build from the list of those built.
+- **The ships** are placed by clicking a system on the map. The systems with a Free city are
+  ringed and the hint bar names the card, as it does for the Policy of Escalation's ships.
+- **Leaving** is a dialog that draws the two sides of the title card, Regent and Outlaw, with a
+  button under each. For a First Regent the prompt says what leaving sets off: the tile passing
+  on, or the Empire left with no regents and the Power the Trust would cost.
+- **Tied regents** are a dialog listing them, put to the one leaving.
+- **The boards, the reader and the Empire sheet** needed no change. They read the fate table, so
+  the Founder's portrait, chip, card and marker are drawn as the Steward's are, and the
+  standing marks turn over when the Founder leaves.
+- **Art.** The deploy's trim keeps Fate Set 2's Fate card, objective card and Parade Fleets.
+
+**Not built, or open.**
+
+- **The other ways across.** The objective card names a Summit as a second way to leave, and a
+  Summit is also how an outlaw returns and how an Empire with no regents is revived. None of
+  that is built. An outlaw stays an outlaw, and an Empire that has lost its last regent stays
+  without one.
+- **What the objective earns or costs** is the Intermission's (section 13).
+- **The second half without the first** is a reading. A holder with no ship to place, or no
+  Free city to place it at, is still asked whether to leave, and so is one who declines to
+  place. The card joins its halves with "Then", and the reference offers the second only after
+  ships are placed. The objective card describes the card as the way to become an Outlaw when
+  declaring, with no mention of ships, which is why the second half is read as standing alone.
+- **Regents tied for the most Power** when the First Regent leaves: the rulebook does not say.
+  The one leaving chooses among them, as the reference has it. At the start of a game every
+  regent is tied on 0.
+- **Power lost for the Trust** stops at 0. The rulebook does not say what a regent with less
+  Power than the Trust holds tokens loses.
+- **Farseers and Parade Fleets** both act on a declaration. Farseers' look comes first and the
+  mode's addition after it. No card says which order.
+- **Parade Fleets can be lost.** It is a Fuel card with no protection but from a raid, so a Fuel
+  outrage or Diplomatic Fiasco discards it like any Guild card. The Founder then has no card
+  and, if still a Regent, no way to leave until Summits are built.
+- **The First Regent's control of Empire systems for objectives** (section 8) is still not
+  built. It cannot reach the Founder's objective, which counts systems only for an Outlaw.
+- **The two dialogs and the map hint** are checked in the browser and not by a markup test.
+
+**Checks.**
+
+- `npm run same-seed`, on the engine with these changes, against the engine as of #62:
+  **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
+  All 2,850 finished; none stuck.
+- `packages/campaign/test/founder.test.ts`, 43 tests: the setup at two to four players, beside
+  a Steward and across a save, and that the same seed otherwise deals the same game; the
+  objective for a win as an Outlaw and as a Regent, for second place, a tie and a rival's win,
+  for systems controlled with and without fresh Imperial ships there, the rulebook's example,
+  the stop at 0 and the line at the act's end; Parade Fleets through a real declaration from
+  the lead card to the Prelude, its offer, two ships and one, no ship and no Free city, a Free
+  starport, staying, leaving, an Outlaw holder and the refusals; leaving the Empire as a plain
+  regent and as the First, the heir with the most Power, an outlaw passed over, the tie, the
+  last regent out with a full Trust, an empty one and less Power than tokens, Imperial
+  Authority buried, the prompt's wording, and the Edicts with nobody governing; and whole
+  games in which the marker only moves down, the card is held by one player or discarded, and
+  every save replays.
+- Engine tests with no campaign involved: 8 for `afterDeclare`, one for each of the four paths,
+  a hook that adds nothing, Farseers with a hand to look at and with none, and two
+  declarations in a row; 3 for Parade Fleets as a card, and the two that say no base deck or
+  base game holds a fate card now read all three.
+- Web tests: two fates in the picker, the Founder's sheet and both fates listed, the Founder's
+  board, the three new asks each on its surface, and the surface sweep playing campaigns with a
+  Founder and a Steward. The art test needed no change: it reads the list of fates.
+- 100 deliberate breakages were each run against the tests: of the hook and its four call
+  sites, the card, the Founder's rules, leaving the Empire, the dispatch, the surfaces and the
+  deploy's trim. Four got past at first: Farseers with no hand to look at skipping the hook; a
+  Free starport read as a Free city; the First Regent expelled; and the placement not being a
+  click on the map. The first three now have tests. The fourth is in the Board component,
+  which no test renders, as is the same line for the Policy of Escalation's ships.
+- In the browser, with real clicks: both fates on the start screen; a declaration by the
+  Founder, the ringed Free-city systems and two ships placed; the title-card dialog, staying
+  and leaving; the tied regents and the tile given on; the standing marks after it; a game
+  with a Founder and a Steward, both boards, and the reader opened from the Founder's chip.

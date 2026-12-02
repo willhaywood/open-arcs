@@ -168,6 +168,9 @@ export const IMPERIAL_COUNCIL: CourtCard = { id: 'aid01', name: 'Imperial Counci
 /** Dealmakers, the Steward's Guild card. Its Bargain is the mode's to resolve. */
 export const DEALMAKERS = 'f01-03'
 
+/** Parade Fleets, the Founder's Guild card. What it adds to a declaration is the mode's to resolve. */
+export const PARADE_FLEETS = 'f02-02'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -175,7 +178,10 @@ export const DEALMAKERS = 'f01-03'
  * A key cost of 0 is a card that cannot be raided, which is what the X in the key corner of
  * these cards means: a raid offers only cards with a cost.
  */
-export const FATE_GUILD: readonly CourtCard[] = [guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0)]
+export const FATE_GUILD: readonly CourtCard[] = [
+  guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
+  guild(PARADE_FLEETS, 'Parade Fleets', 'Fuel', 0),
+]
 
 const BY_ID = new Map(
   [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD].map((c) => [c.id, c]),

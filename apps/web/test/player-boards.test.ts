@@ -148,6 +148,29 @@ describe('the player boards', () => {
     }
   })
 
+  it('the Founder\'s board wears its own Fate card, its card and its standing', () => {
+    const started = afterSetup(5, { blue: 'founder', red: 'steward' })
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: started, current: 'yellow' }))
+    const board = boardOf(markup, 'blue')
+    expect(board).toContain('>Founder<')
+    expect(board).toContain('Inspire Confidence in the Cause, 14 to go')
+    expect(board.match(/--portrait-art:url\(&#x27;[^)]*fate\/fate02\.webp&#x27;\)/g) ?? []).toHaveLength(2)
+    expect(board).toContain('Founder — blue&#x27;s fate, click to read')
+    expect(board).toContain('Parade Fleets — Fuel, cannot be raided away')
+    expect(board).toContain('class="pb-standing regent"')
+    // The Steward beside it keeps its own face.
+    expect(boardOf(markup, 'red')).toMatch(/fate\/fate01\.webp/)
+    expect(boardOf(markup, 'red')).not.toMatch(/fate\/fate02\.webp/)
+
+    // Out of the Empire, the board says so and the card stays.
+    const left = withCampaignState(started, {
+      regents: campaignState(started).regents.filter((f) => f !== 'blue'),
+    })
+    const after = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state: left, current: 'yellow' })), 'blue')
+    expect(after).toContain('class="pb-standing outlaw"')
+    expect(after).toContain('>Parade Fleets<')
+  })
+
   it('a drafted leader is still the portrait where there is one', () => {
     const drafted: GameState = {
       ...startGame({ board: 'Board4MixUp1', factions: SEATS, seed: 1 }, registry).state,

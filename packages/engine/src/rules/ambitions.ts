@@ -333,6 +333,15 @@ function connected(state: GameState, faction: FactionId): GameState {
 }
 
 /**
+ * What a mode adds to a declaration (`RuleHooks.afterDeclare`): the action to go on to once the
+ * marker is placed, which is the mode's own where it has one and `then` where it has none. Every
+ * path that places a marker goes on through here, so a mode hears of every declaration.
+ */
+export function afterDeclare(state: GameState, faction: FactionId, then: Action): Action {
+  return state.hooks.afterDeclare?.(state, faction, then) ?? then
+}
+
+/**
  * Farseers' declare rider (docs/20 A3): "When you declare an ambition, look at a Rival's hand.
  * You may swap 1 card with them."
  *
@@ -357,19 +366,21 @@ export function afterDeclarePeek(
    */
   eligible: boolean = hasGuild(state, faction, FARSEERS),
 ): Continue {
-  if (!eligible) return C.then(then)
+  // The peek comes first, and what a mode adds to the declaration follows it.
+  const next = afterDeclare(state, faction, then)
+  if (!eligible) return C.then(next)
   const rivals = state.factions.filter(
     (f) => f !== faction && contentsOf(state.cards, CardLocation.hand(f)).length > 0,
   )
-  if (rivals.length === 0) return C.then(then)
+  if (rivals.length === 0) return C.then(next)
   const options: Action[] = rivals.map((rival) => ({
     type: 'ambition/farseers-look',
     faction,
     rival,
-    then,
+    then: next,
     label: `Look at ${rival}'s hand`,
   }))
-  options.push({ type: 'ambition/farseers-skip', faction, then, label: 'Skip' })
+  options.push({ type: 'ambition/farseers-skip', faction, then: next, label: 'Skip' })
   return C.ask(faction, options, `${faction} — Farseers: look at a Rival's hand`)
 }
 

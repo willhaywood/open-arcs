@@ -20,7 +20,7 @@ import type { Action, Continue } from '@arcs/engine'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { POLICY_ART, empireArt } from '../campaign-art.js'
+import { POLICY_ART, TITLE_ART, empireArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { useModalDrag } from '../modal-drag.js'
 import { store } from '../store.js'
@@ -43,6 +43,8 @@ const TITLES: Record<string, string> = {
   'campaign/collect': 'The Imperial Demand',
   'campaign/expel': 'The Imperial Demand',
   'campaign/arm': 'Distribute Arms',
+  'campaign/leave-empire': 'Leave the Empire',
+  'campaign/first-regent': 'The First Regent',
   'campaign/council-crises': 'The Imperial Council',
   'campaign/council-steal': 'The Imperial Council',
   'campaign/fiasco-discard': 'Diplomatic Fiasco',
@@ -61,8 +63,21 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
   if (cont.kind !== 'ask' || !owns('modal', cont)) return null
 
+  /*
+   * Campaign: leaving the Empire is turning the title card over, so the card's two sides are the
+   * choice. Staying is the side showing, and is drawn beside leaving and not in the footer.
+   */
+  const leave = cont.actions.find((a) => a.type === 'campaign/leave-empire')
+  const stay = leave === undefined ? undefined : cont.actions.find((a) => a.type === 'action/skip')
+  const titles = [
+    ...(stay === undefined ? [] : [{ action: stay, art: TITLE_ART.regent }]),
+    ...(leave === undefined ? [] : [{ action: leave, art: TITLE_ART.outlaw }]),
+  ]
+
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
-  const escapes = cont.actions.filter((a) => ESCAPES.includes(a.type) || a.type === 'vox/done')
+  const escapes = cont.actions.filter(
+    (a) => (ESCAPES.includes(a.type) || a.type === 'vox/done') && a !== stay,
+  )
   const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
@@ -74,11 +89,13 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
       !tiles.includes(a) &&
       !cards.includes(a) &&
       !trades.includes(a) &&
-      !policies.includes(a),
+      !policies.includes(a) &&
+      a !== leave &&
+      a !== stay,
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? leave ?? others[0]
   const title = first !== undefined ? (TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
@@ -137,6 +154,19 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
                 </div>
               )
             })}
+          </div>
+        ) : null}
+
+        {titles.length > 0 ? (
+          <div className="am-cards">
+            {titles.map(({ action, art }) => (
+              <div key={art} className={`am-card-slot am-title${action === stay ? ' current' : ''}`}>
+                <img src={empireArt(art)} alt={String(action['label'] ?? '')} />
+                <button type="button" className="am-act" onClick={() => store.apply(action)}>
+                  {String(action['label'] ?? '')}
+                </button>
+              </div>
+            ))}
           </div>
         ) : null}
 

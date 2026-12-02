@@ -316,21 +316,99 @@ export function performCollect(state: GameState, action: Action): RuleResult {
 }
 
 /**
- * A regent leaves the Empire. From here the laws treat them as an outlaw (`laws.ts`).
+ * A regent becomes an Outlaw, however it comes about: an edict's expulsion, a card, or (when it
+ * is built) a Summit. From here the laws treat them as an outlaw (`laws.ts`).
  *
- * Only a rival can be expelled, so the First Regent's own departure — which hands the tile on,
- * or dissolves the Empire — is not reached, and is not built (docs/23).
+ * The rule is the Summit's (p16, Leave the Empire): "Flip your Regent title card to Outlaw. If
+ * you are the First Regent, give the First Regent tile to the Regent with the most Power.
+ * Resources stay in the Imperial Trust. If there are no Regents, return all resources from the
+ * Imperial Trust to the supply, lose 1 Power per resource returned, and place the First Regent
+ * tile in the supply."
+ *
+ * Regents tied for the most Power: the rulebook does not say, and the one leaving chooses among
+ * them, as the reference has it (docs/23).
  */
+export function leaveEmpire(state: GameState, faction: FactionId, then: Action): RuleResult {
+  const campaign = campaignState(state)
+  if (!campaign.regents.includes(faction)) throw new Error(`${faction} is not a regent`)
+  const governed = campaign.firstRegent === faction
+  const left = buryAuthorityOfOutlaws(
+    withCampaignState(said(state, `${faction} became an Outlaw`), {
+      regents: campaign.regents.filter((f) => f !== faction),
+      // The tile is in nobody's hands until it is given on, or for good if nobody is left.
+      ...(governed ? { firstRegent: undefined } : {}),
+    }),
+  )
+  if (!governed) return { state: left, continue: C.then(then) }
+
+  const regents = left.factions.filter((f) => isRegent(left, f))
+  if (regents.length === 0) return { state: dissolveTrust(left, faction), continue: C.then(then) }
+
+  const most = Math.max(...regents.map((f) => left.power[f] ?? 0))
+  const heirs: Action[] = regents
+    .filter((f) => (left.power[f] ?? 0) === most)
+    .map((to) => ({ type: 'campaign/first-regent', faction, to, then, label: `Give the First Regent tile to ${to}` }))
+  if (heirs.length === 1) return { state: left, continue: C.then(heirs[0]!) }
+  return {
+    state: left,
+    continue: C.ask(faction, heirs, 'Regents are tied for the most Power: who takes the First Regent tile?'),
+  }
+}
+
+/** The Empire has no regents: the Trust goes back to the supply, at a Power each to its last holder. */
+function dissolveTrust(state: GameState, faction: FactionId): GameState {
+  const tokens = trustTokens(state)
+  let resources = state.resources
+  for (const id of tokens) resources = move(resources, id, ResourceSlot.supply(parseResourceToken(id).resource))
+  const lines = ['The Empire has no regents: the First Regent tile returned to the supply']
+  if (tokens.length > 0) {
+    lines.push(
+      `The Imperial Trust's ${tokens.length} resource${tokens.length === 1 ? '' : 's'} returned to the supply`,
+      `${faction} lost ${tokens.length} power`,
+    )
+  }
+  return {
+    ...said(state, ...lines),
+    resources,
+    power: { ...state.power, [faction]: Math.max(0, (state.power[faction] ?? 0) - tokens.length) },
+  }
+}
+
+/**
+ * What leaving would cost `faction` beyond its title, in a few words for the player deciding, or
+ * undefined for a regent who is not the First.
+ */
+export function leavingMeans(state: GameState, faction: FactionId): string | undefined {
+  if (campaignState(state).firstRegent !== faction) return undefined
+  if (state.factions.some((f) => f !== faction && isRegent(state, f))) return 'the First Regent tile passes on'
+  const held = trustTokens(state).length
+  return held === 0
+    ? 'the Empire is left with no regents'
+    : `the Empire is left with no regents, and you lose ${held} power for the Imperial Trust`
+}
+
+/** A regent chose to go. */
+export function performLeave(state: GameState, action: Action): RuleResult {
+  return leaveEmpire(state, action['faction'] as FactionId, action['then'] as Action)
+}
+
+/** The First Regent tile, given on by the one who left. */
+export function performFirstRegent(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const to = action['to'] as FactionId
+  if (!isRegent(state, to)) throw new Error(`${to} is not a regent, and cannot be the First`)
+  return {
+    state: withCampaignState(said(state, `${faction} gave the First Regent tile to ${to}`), { firstRegent: to }),
+    continue: C.then(action['then'] as Action),
+  }
+}
+
+/** The Imperial Demand's expulsion. Only a rival can be expelled, so never the First Regent. */
 export function performExpel(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const payer = action['payer'] as FactionId
-  const campaign = campaignState(state)
-  if (campaign.firstRegent === payer) throw new Error('the First Regent cannot be expelled')
-  const next = withCampaignState(
-    said(state, `${faction} expelled ${payer} from the Empire`, `${payer} became an Outlaw`),
-    { regents: campaign.regents.filter((f) => f !== payer) },
-  )
-  return { state: buryAuthorityOfOutlaws(next), continue: C.then(action['then'] as Action) }
+  if (campaignState(state).firstRegent === payer) throw new Error('the First Regent cannot be expelled')
+  return leaveEmpire(said(state, `${faction} expelled ${payer} from the Empire`), payer, action['then'] as Action)
 }
 
 export function performForgive(state: GameState, action: Action): RuleResult {

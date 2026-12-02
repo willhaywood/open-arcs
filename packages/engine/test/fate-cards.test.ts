@@ -27,6 +27,7 @@ import {
   LORE,
   Location,
   MINING_INTEREST,
+  PARADE_FLEETS,
   ResourceSlot,
   advance,
   altsFor,
@@ -89,7 +90,17 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       suit: 'Psionic',
       keys: 0,
     })
-    expect(FATE_GUILD.map((c) => c.id)).toEqual([DEALMAKERS])
+    expect(FATE_GUILD.map((c) => c.id)).toEqual([DEALMAKERS, PARADE_FLEETS])
+  })
+
+  it('Parade Fleets is a Fuel Guild card with no key cost', () => {
+    expect(courtCard(PARADE_FLEETS)).toMatchObject({
+      id: 'f02-02',
+      name: 'Parade Fleets',
+      kind: 'guild',
+      suit: 'Fuel',
+      keys: 0,
+    })
   })
 
   it('Imperial Authority is lore, by either lookup, and reads as lore in the court', () => {
@@ -108,9 +119,10 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(findLore('lore06')?.name).toBe('Signal Breaker')
   })
 
-  it('neither card is in a base deck, a lore pool or the campaign’s Vox cards', () => {
+  it('none of them is in a base deck, a lore pool or the campaign’s Vox cards', () => {
     const decks = [...BASE_COURT, ...CAMPAIGN_VOX].map((c) => c.id)
     expect(decks).not.toContain(DEALMAKERS)
+    expect(decks).not.toContain(PARADE_FLEETS)
     expect(decks).not.toContain(IMPERIAL_AUTHORITY)
     expect(LORE.map((c) => c.id)).not.toContain(IMPERIAL_AUTHORITY)
     // Every pool a draft can be dealt from, the widest included.
@@ -119,7 +131,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     }
   })
 
-  it('no base game has either card anywhere', () => {
+  it('no base game has any of them anywhere', () => {
     for (const [board, factions] of [
       ['Board2Frontiers', ['red', 'blue']],
       ['Board3MixUp', ['red', 'yellow', 'blue']],
@@ -127,8 +139,12 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     ] as const) {
       const state = startGame({ board, factions: [...factions], seed: 3 }).state
       expect(locationOf(state.courtCards, DEALMAKERS), board).toBeUndefined()
+      expect(locationOf(state.courtCards, PARADE_FLEETS), board).toBeUndefined()
       expect(locationOf(state.courtCards, IMPERIAL_AUTHORITY), board).toBeUndefined()
-      for (const f of factions) expect(hasGuild(state, f, DEALMAKERS)).toBe(false)
+      for (const f of factions) {
+        expect(hasGuild(state, f, DEALMAKERS)).toBe(false)
+        expect(hasGuild(state, f, PARADE_FLEETS)).toBe(false)
+      }
     }
   })
 
@@ -139,6 +155,16 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(hasGuild(held, 'red', DEALMAKERS)).toBe(true)
     expect(hasGuild(held, 'yellow', DEALMAKERS)).toBe(false)
     expect(metric(held, 'red', 'Empath')).toBe(before + 1)
+  })
+
+  it('a held Parade Fleets counts as the Fuel it is', () => {
+    const state = base()
+    const before = metric(state, 'red', 'Tycoon')
+    const held = holding(state, 'red', PARADE_FLEETS)
+    expect(hasGuild(held, 'red', PARADE_FLEETS)).toBe(true)
+    expect(metric(held, 'red', 'Tycoon')).toBe(before + 1)
+    // It has no alternative for a menu to offer: what it does, it does on a declaration.
+    expect(FATE_ALTS.map((a) => a.card)).not.toContain(PARADE_FLEETS)
   })
 })
 
@@ -328,5 +354,14 @@ describe('Dealmakers cannot be raided away', () => {
   it('a victim holding only Dealmakers has no card to lose', () => {
     const state = holding(base(), 'yellow', DEALMAKERS)
     expect(raid(state, 6).filter((a) => a['kind'] === 'card')).toEqual([])
+  })
+
+  it('and neither can Parade Fleets, which is printed with the same X', () => {
+    const { state, other } = victim()
+    const cards = raid(holding(state, 'yellow', PARADE_FLEETS), 6)
+      .filter((a) => a['kind'] === 'card')
+      .map((a) => a['target'])
+    expect(cards).toEqual([other])
+    expect(raid(holding(base(), 'yellow', PARADE_FLEETS), 6).filter((a) => a['kind'] === 'card')).toEqual([])
   })
 })
