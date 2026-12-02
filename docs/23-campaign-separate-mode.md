@@ -217,7 +217,8 @@ The rules here are the game's own law cards, which the repo holds as art
 **Built.**
 
 - **Regents.** Every player starts inside the Empire, and the first player becomes First Regent
-  when setup ends. The player boards mark the First Regent, and will mark an outlaw.
+  before anyone places (section 15; at first it was when setup ended). The player boards mark
+  the First Regent, and will mark an outlaw.
 - **Imperial Control & Command (law 14).** The Empire controls every system holding a fresh
   Imperial ship. On its own turn a regent commands the Imperial fleet wherever it has a piece of
   its own, and so controls those systems, for every base rule that asks who controls a system:
@@ -842,7 +843,7 @@ what a player could see of it. What was missing and is now drawn:
   say whether its last Secure may itself be a Bargain.
 - **The Influences left** are not counted on screen while a Bargain's holder takes them.
 - **The Court during placement.** The rail shows the base game's Court until setup ends and the
-  campaign's is dealt. It dates from section 11 and is not changed here.
+  campaign's is dealt. It dates from section 11 and is not changed here. Section 15 changes it.
 
 **Checks.**
 
@@ -996,3 +997,55 @@ expulsion and Parade Fleets both go through and a Summit will.
   Founder, the ringed Free-city systems and two ships placed; the title-card dialog, staying
   and leaving; the tied regents and the tile given on; the standing marks after it; a game
   with a Founder and a Steward, both boards, and the reader opened from the Founder's chip.
+
+## 15. After the Founder: the table before placement, and the fate's face
+
+Three changes that belong to no fate.
+
+**The table is set before anyone places.** The rulebook deals the Court and places the Council
+(setup 1I to 1K), turns up the Policy (1M) and seats the First Regent (2F) ahead of the players'
+starting pieces (2G, 2H). Until now all three came after the last placement, so a player choosing
+where to start saw the base game's Court on the rail, no Council, no Policy and no First Regent.
+They are now one step, `campaign/convene`, between the Free city roll and the first placement.
+The Free cities that fill the open slots (2I) still come last.
+
+- **The same seed deals the same game.** The dice are rolled in the order they were, the Policy
+  and then the Court, and the placements roll nothing. So a campaign saved before this replays
+  as it did.
+- **The log** names the First Regent, the Policy and the Court before the placements, where it
+  named them after.
+
+**The fate's face.** The chapter screen's thumbnail beside each award, and the portrait at the
+act's end, showed a drafted leader and nothing for a campaign player. Both now show the Fate
+card's illustration, and the act's end names the fate under it. One reader, `faceOf`, serves
+both: the leader where there is one, else the fate, else nothing, and a player with neither keeps
+the plaque. A Fate card's art is the size of a leader's, so the crop is the leader's.
+
+**The start screen's note** opens with the setting, in this project's own words. The campaign
+booklet's introduction is the publisher's text and is not copied. What the preview leaves out
+stays as a line beneath it.
+
+**Checks.**
+
+- 600 setups were run on the setup order as it was and as it is: two to four players; plain,
+  with expansion lore, with a Steward, with a Founder and with both; 40 seeds each, the
+  placements varied by seed. Every one ends setup in the same state and asks the same first
+  question, the order of the log's lines aside.
+- The engine is not touched, so the same-seed census of section 14 stands.
+- Campaign tests: the Council, the row and the Policy at the first placement, and the
+  placements leaving all three as they were, at two to four players; the first player First
+  Regent before anyone places, where a test said the opposite before; and the log's order,
+  the table before the placements and the Free cities' fill after them.
+- Web tests: `faceOf` for a fate player, a campaign player without a fate, a drafted leader and
+  a base game, and the face drawn in the leader's frame under its name.
+- 21 deliberate breakages were each run against the tests: of the new step and its dispatch,
+  the tile, the Policy, the Court, the order of the two rolls, the Free cities' fill and the
+  face. One got past at first, the fill's line missing from the log, and now has a test.
+- In the browser: the note on the start screen; a campaign started with a Founder and a
+  Steward, the rail at the first placement showing the Council and the campaign's row, the
+  First Regent's mark naming the Policy, and a placement made with real clicks; the chapter
+  screen from a parked game, with the Founder's and the Steward's faces beside their awards;
+  and the act's end, the Founder's portrait leading, the Steward's below it and a plaque for
+  the player with no fate.
+- The chapter screen and the act's end are not rendered by any test, as before. What they draw
+  for a face is checked through `faceOf` and `FaceArt`.

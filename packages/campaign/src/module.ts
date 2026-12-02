@@ -65,6 +65,7 @@ import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
 import {
+  performConvene,
   performEmpire,
   performFillFreeCities,
   performFreeCities,
@@ -126,6 +127,8 @@ export const CampaignModule: RuleModule = {
         return performEmpire(state)
       case 'campaign/free-cities':
         return performFreeCities(state)
+      case 'campaign/convene':
+        return performConvene(state)
       case 'campaign/place-next':
         return performNextPlacement(state)
       case 'campaign/place':

@@ -280,6 +280,22 @@ describe('campaign setup', () => {
     }
   })
 
+  it('the log sets the table before the placements, and fills the open slots after them', () => {
+    for (const players of [2, 3]) {
+      const { log } = setUp(players, 3).result.state
+      const at = (start: string): number => log.findIndex((l) => l.startsWith(start))
+      const placed = log.map((l) => / placed a (City|Starport) and 3 Ships in /.test(l))
+      expect(placed.filter(Boolean)).toHaveLength(players * 2)
+
+      for (const line of ['red became the First Regent', 'The Imperial Policy is ', 'The Court: the Imperial Council in session']) {
+        expect(at(line)).toBeGreaterThan(-1)
+        expect(at(line)).toBeLessThan(placed.indexOf(true))
+      }
+      // Two clusters hold eight or nine slots, so two or three players leave some for Free cities.
+      expect(at('Free cities fill the open slots in ')).toBeGreaterThan(placed.lastIndexOf(true))
+    }
+  })
+
   it('is the same setup from the same seed', () => {
     const a = setUp(4, 21).result.state
     const b = setUp(4, 21).result.state

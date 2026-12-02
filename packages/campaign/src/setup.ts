@@ -11,9 +11,11 @@
  *      takes one damaged Blight.
  *   4. One planet symbol is rolled; each planet of that symbol outside the Empire's clusters keeps
  *      a Free city.
- *   5. In seating order, then in reverse, each player places a City or a Starport and three Ships
+ *   5. The First Regent takes the tile, the Policy is turned up and the campaign Court is dealt,
+ *      the Imperial Council ahead of its row.
+ *   6. In seating order, then in reverse, each player places a City or a Starport and three Ships
  *      in a system the Empire holds, and takes that planet's resource.
- *   6. Every building slot still open in the Empire's systems takes a Free city.
+ *   7. Every building slot still open in the Empire's systems takes a Free city.
  *
  * What the reference does between these and slice 0 does not: the three starting laws, the
  * first edict, the Council, lore dealt into the court, and the fates.
@@ -88,6 +90,7 @@ type StartingBuilding = 'City' | 'Starport'
 
 export const RollEmpire = (): Action => ({ type: 'campaign/empire' })
 export const RollFreeCities = (): Action => ({ type: 'campaign/free-cities' })
+export const Convene = (): Action => ({ type: 'campaign/convene' })
 export const NextPlacement = (): Action => ({ type: 'campaign/place-next' })
 export const FillFreeCities = (): Action => ({ type: 'campaign/fill-free' })
 
@@ -227,8 +230,31 @@ export function performFreeCities(state: GameState): RuleResult {
       rng,
       log: [...state.log, `Free cities remain on the ${symbol} planets: ${kept.join(', ')}`],
     },
-    continue: C.then(NextPlacement()),
+    continue: C.then(Convene()),
   }
+}
+
+/**
+ * Step 5: the First Regent, the Policy and the Court.
+ *
+ * The rulebook sets these out (1I to 1M, and 2F) ahead of the players' placements (2G, 2H), so a
+ * player choosing where to start sees the Court they will play for, the Council in it, the Policy
+ * in force and who is First Regent. Nothing here reads the map, and the placements roll nothing.
+ */
+export function performConvene(state: GameState): RuleResult {
+  // "If no one has the First Regent tile from their setup, the player with initiative takes it."
+  const held = campaignState(state).firstRegent
+  const first = held ?? state.factions[0]
+  // "Shuffle the 3 Govern the Imperial Reach edict cards": the one that lands on top is the Policy.
+  const [policy, rng] = pick(state.rng, POLICIES)
+  const log = [
+    ...state.log,
+    ...(first === undefined || held !== undefined ? [] : [`${first} became the First Regent`]),
+    `The Imperial Policy is ${POLICY_NAME[policy]}`,
+  ]
+  // The Court: the campaign's fifteen cards in place of the base Court the base setup dealt.
+  const governed = withCampaignState({ ...state, rng, log }, { firstRegent: first, policy })
+  return { state: dealCampaignCourt(governed), continue: C.then(NextPlacement()) }
 }
 
 function buildingsOnMap(state: GameState, faction: FactionId): number {
@@ -243,7 +269,7 @@ function buildingsOnMap(state: GameState, faction: FactionId): number {
 }
 
 /**
- * Step 5: who places next, and where they may.
+ * Step 6: who places next, and where they may.
  *
  * Everyone places a first building in seating order, then a second in reverse, so the last
  * player to place first is the first to place second. The Empire's two clusters always hold
@@ -306,7 +332,7 @@ export function performPlace(
   }
 }
 
-/** Step 6, and the hand-over to the base turn loop. */
+/** Step 7, and the hand-over to the base turn loop. */
 export function performFillFreeCities(state: GameState): RuleResult {
   let figures = state.figures
   const filled: SystemId[] = []
@@ -319,21 +345,12 @@ export function performFillFreeCities(state: GameState): RuleResult {
     }
   }
 
-  // "If no one has the First Regent tile from their setup, the player with initiative takes it."
-  const held = campaignState(state).firstRegent
-  const first = held ?? state.factions[0]
-  // "Shuffle the 3 Govern the Imperial Reach edict cards": the one that lands on top is the Policy.
-  const [policy, rng] = pick(state.rng, POLICIES)
   const log = [
     ...state.log,
     ...(filled.length > 0 ? [`Free cities fill the open slots in ${filled.join(', ')}`] : []),
-    ...(first === undefined || held !== undefined ? [] : [`${first} became the First Regent`]),
-    `The Imperial Policy is ${POLICY_NAME[policy]}`,
   ]
-  // Last, the Court: the campaign's fifteen cards in place of the base Court the base setup dealt.
-  const governed = withCampaignState({ ...state, figures, rng, log }, { firstRegent: first, policy })
   return {
-    state: dealCampaignCourt(governed),
+    state: { ...state, figures, log },
     continue: C.milestone('setup complete', StartChapter()),
   }
 }

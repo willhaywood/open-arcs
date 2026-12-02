@@ -92,9 +92,10 @@ describe('regents', () => {
     expect(state.log).toContain('red became the First Regent')
   })
 
-  it('nobody is First Regent until setup ends', () => {
+  it('the first player is First Regent before anyone places', () => {
     const started = startGame(campaignOptions({ factions: [...SEATS], seed: 3 }), registry)
-    expect(campaignState(started.state).firstRegent).toBeUndefined()
+    expect(started.continue.kind === 'ask' && started.continue.actions[0]!.type).toBe('campaign/place')
+    expect(campaignState(started.state).firstRegent).toBe('red')
     expect(campaignState(started.state).regents).toEqual([...SEATS])
   })
 
