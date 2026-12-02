@@ -120,6 +120,37 @@ describe('a card that stays in the court', () => {
   })
 })
 
+describe('a lore card in the court', () => {
+  /** Tool Priests set in slot 1 by hand, as a mode that deals lore into the court would. */
+  function withLoreInSlot(state: GameState): GameState {
+    const inSlot = contentsOf(state.courtCards, CourtPile.slot(1))[0]!
+    const courtCards = place(move(state.courtCards, inSlot, CourtPile.deck()), ['lore01'], CourtPile.slot(1))
+    return { ...state, courtCards }
+  }
+
+  it('has its lore name, a kind of its own, and no suit to score', () => {
+    expect(courtCard('lore01')).toEqual({ id: 'lore01', name: 'Tool Priests', kind: 'lore' })
+    expect(courtCard('lore14').name).toBe('Seeker Torpedoes')
+    expect(() => courtCard('lore99')).toThrow('unknown court card: lore99')
+  })
+
+  it('is offered for Influence and Secure like any card', () => {
+    const state = withLoreInSlot(base())
+    expect(labels(menu(state, 'Influence'))).toContain('Influence Tool Priests')
+    const held = agentsTo(state, 'red', 1, 1)
+    expect(labels(menu(held, 'Secure'))).toContain('Secure Tool Priests')
+  })
+
+  it('is not taken by the base rules: where it goes is its mode\'s to resolve', () => {
+    const state = agentsTo(withLoreInSlot(base()), 'red', 1, 1)
+    expect(() => advance(state, { type: 'action/secure', faction: 'red', slot: 1, then: THEN }, registry)).toThrow(
+      'Tool Priests is lore',
+    )
+    // The base game holds lore from the draft, and no base deal puts one in the court.
+    expect(base().lores).toEqual({})
+  })
+})
+
 describe('the campaign Court\'s Vox cards', () => {
   it('have names and are Vox cards, and are in no base deck', () => {
     expect(CAMPAIGN_VOX.map((c) => c.id)).toEqual(['cc11', 'cc12', 'cc13', 'cc14', 'cc15'])

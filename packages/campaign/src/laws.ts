@@ -11,11 +11,13 @@
  */
 
 import {
+  EMPATHS_BOND,
   Location,
   PHANTOM_AMBITION,
   allSystems,
   contentsOf,
   isFaction,
+  loreActive,
   parseFigureId,
   present,
   rules,
@@ -197,8 +199,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   mayTax(state, faction, city: FigureId, s) {
     const owner = parseFigureId(city).color
-    // A Free city is taxed by whoever controls its system, and has no agent to give up.
-    if (owner === 'free') return rules(state, faction, s)
+    // A Free city is taxed by whoever controls its system, and has no agent to give up. Empath's
+    // Bond taxes "any cities like they are Loyal", and a Free city is one of any.
+    if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND)
     if (underTruce(state, faction, owner, s)) return false
     return undefined
   },

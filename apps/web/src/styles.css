@@ -180,6 +180,10 @@ button {
   border-color: var(--gold);
   color: var(--gold);
 }
+/* Campaign: its one setup option, under the note that describes the mode. */
+.ng-campaign-lore {
+  margin-top: 10px;
+}
 /* The Game switch holds words, not digits: sized to its labels, one line each. */
 .seg.ng-mode button {
   flex: 0 0 auto;

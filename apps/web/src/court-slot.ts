@@ -15,11 +15,13 @@ import { asset } from './assets.js'
 import { SHELF } from './surfaces.js'
 
 /**
- * The art for a card in the court. The campaign's Imperial Council is two-sided and lives with
- * the Empire's other cards, not in the court folder; `decided` picks its face.
+ * The art for a card in the court. Two kinds are not in the court folder: the campaign's
+ * Imperial Council, which is two-sided and lives with the Empire's other cards (`decided` picks
+ * its face), and a lore card the campaign has dealt into the Court deck.
  */
 export function courtArt(cardId: string, decided = false): string {
   if (cardId === IMPERIAL_COUNCIL.id) return asset(`game-assets/empire/aid01${decided ? 'b' : 'a'}.webp`)
+  if (courtCard(cardId).kind === 'lore') return asset(`game-assets/lore/${cardId}.webp`)
   return asset(`game-assets/court/${cardId}.webp`)
 }
 

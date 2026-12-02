@@ -24,6 +24,7 @@ import {
   figureId,
   isFaction,
   move,
+  martyrPairs,
   metric,
   nextInt,
   observe,
@@ -294,6 +295,17 @@ describe('rule chain lives in state and is modifiable at runtime', () => {
     expect(started.continue.kind).toBe('gameOver')
   })
 
+  it('options may give a named module what it starts with, and the engine only carries it', () => {
+    const registry = defaultRegistry().register(Interceptor)
+    const started = startGame(
+      { board: 'Board3MixUp', factions: THREE, seed: 1, modules: ['interceptor'], ext: { interceptor: { depth: 3 } } },
+      registry,
+    )
+    expect(started.state.ext).toEqual({ interceptor: { depth: 3 } })
+    // A game given none starts with none, exactly as before the option existed.
+    expect(startGame({ board: 'Board3MixUp', factions: THREE, seed: 1 }).state.ext).toEqual({})
+  })
+
   it('a game naming a module the registry lacks fails with that module named', () => {
     expect(() =>
       startGame({ board: 'Board3MixUp', factions: THREE, seed: 1, modules: ['interceptor'] }),
@@ -484,6 +496,19 @@ describe('rule hooks: where a mode changes a base rule', () => {
     expect(asked).toContain(`red on yellow in ${home}`)
     // The other way round is not protected by this hook, and undefined means the base rule.
     expect(targetsAt(truce, home, 'yellow')).toEqual(['red'])
+
+    // Harm is not only battle. Survival Overrides destroys a ship outright, and the same hook
+    // keeps a protected color out of its victims.
+    // One pairing for each of red's fresh ships there, each naming the same victims.
+    const victims = (s: GameState): string[] => [
+      ...new Set(
+        martyrPairs(s, 'red')
+          .filter((p) => p.system === home)
+          .flatMap((p) => p.victims),
+      ),
+    ]
+    expect(victims(met)).toEqual([yellowShip])
+    expect(victims(truce)).toEqual([])
   })
 
   it('hitsToHarm: a mode may name a piece that takes ship-hits, and what it costs', () => {

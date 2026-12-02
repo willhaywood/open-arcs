@@ -15,7 +15,7 @@ import { applyExternal, defaultRegistry, startGame } from '@arcs/engine'
 import type { Action, Continue, NewGameOptions, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { shelfItems, shelfParts, shelfPickCount } from '../src/court-slot.js'
+import { courtArt, shelfItems, shelfParts, shelfPickCount } from '../src/court-slot.js'
 import { surfaceFor } from '../src/surfaces.js'
 
 const registry = defaultRegistry()
@@ -135,5 +135,21 @@ describe('the card shelf draws every pick it claims', () => {
     for (const type of ['leaders/beloved', 'turn/bards-declare', 'leaders/generous-give']) {
       expect(surfaceFor(shelfOwned(type))).not.toBe('shelf')
     }
+  })
+})
+
+describe('court card art', () => {
+  it('a Guild or Vox card is in the court folder, whichever deck printed it', () => {
+    expect(courtArt('bc02')).toMatch(/game-assets\/court\/bc02\.webp$/)
+    expect(courtArt('cc14')).toMatch(/game-assets\/court\/cc14\.webp$/)
+  })
+
+  it('a lore card dealt into the Court is drawn with its lore art', () => {
+    expect(courtArt('lore10')).toMatch(/game-assets\/lore\/lore10\.webp$/)
+  })
+
+  it('the Imperial Council has two faces, with the Empire\'s cards', () => {
+    expect(courtArt('aid01')).toMatch(/game-assets\/empire\/aid01a\.webp$/)
+    expect(courtArt('aid01', true)).toMatch(/game-assets\/empire\/aid01b\.webp$/)
   })
 })

@@ -177,8 +177,11 @@ describe('the deal', () => {
       const row = rowOf(state)
       expect(row).toHaveLength(size)
       for (const card of row) expect(CAMPAIGN_COURT).toContain(card)
-      // Row and deck together are the fifteen, each once.
-      expect([...row, ...deckOf(state)].sort()).toEqual([...CAMPAIGN_COURT].sort())
+      // Row and deck together are the fifteen, each once, and one lore card a player in the deck.
+      const lore = deckOf(state).filter((id) => courtCard(id).kind === 'lore')
+      expect(lore).toHaveLength(players)
+      expect(new Set(lore).size).toBe(players)
+      expect([...row, ...deckOf(state).filter((id) => !lore.includes(id))].sort()).toEqual([...CAMPAIGN_COURT].sort())
       expect(contentsOf(state.courtCards, CourtPile.slot(COUNCIL_SLOT))).toEqual([COUNCIL])
       expect(campaignState(state).council).toBe('in session')
     }
@@ -853,7 +856,13 @@ describe('whole games with the campaign Court', () => {
             ...factions.map((f) => CourtPile.secured(f)),
           ]
           const inPlay = piles.flatMap((p) => [...contentsOf(state.courtCards, p)])
-          expect([...inPlay].sort()).toEqual([...CAMPAIGN_COURT].sort())
+          expect(inPlay.filter((id) => courtCard(id).kind !== 'lore').sort()).toEqual([...CAMPAIGN_COURT].sort())
+          // The lore: one a player, each either still in the Court or held by exactly one player.
+          const loreInCourt = inPlay.filter((id) => courtCard(id).kind === 'lore')
+          const loreHeld = factions.flatMap((f) => [...(state.lores[f] ?? [])])
+          expect(new Set([...loreInCourt, ...loreHeld]).size).toBe(players)
+          expect(loreInCourt.length + loreHeld.length).toBe(players)
+          expect([...contentsOf(state.courtCards, 'court:lore')].sort()).toEqual([...loreHeld].sort())
           expect(contentsOf(state.courtCards, CourtPile.slot(COUNCIL_SLOT))).toEqual([COUNCIL])
 
           // Ten agents a player, wherever they are.

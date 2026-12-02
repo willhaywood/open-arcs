@@ -158,6 +158,11 @@ describe('every Ask has a surface that draws it', () => {
       name: 'campaign, 2 players',
       options: (seed) => campaignOptions({ factions: ['red', 'yellow'], seed }),
     },
+    {
+      // The Court deck's lore drawn from all 28 cards: the expansion lore's asks need surfaces too.
+      name: 'campaign with expansion lore, 3 players',
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue'], seed, expansionLore: true }),
+    },
   ]
 
   for (const { name, options } of configs) {

@@ -46,6 +46,11 @@ export interface CampaignSetup {
   /** Seating order, two to four players. */
   readonly factions: readonly FactionId[]
   readonly seed: number
+  /**
+   * Draw the Court deck's lore from the Leaders & Lore Pack's cards as well as the base game's.
+   * Off unless asked for.
+   */
+  readonly expansionLore?: boolean
 }
 
 /**
@@ -62,6 +67,8 @@ export function campaignOptions(setup: CampaignSetup): NewGameOptions {
     seed: setup.seed,
     npcColors: [...NPC_COLOR_IDS],
     modules: [CAMPAIGN_MODULE],
+    // Only when asked for, so a game set up without it is the options it always was.
+    ...(setup.expansionLore === true ? { ext: { [CAMPAIGN_MODULE]: { expansionLore: true } } } : {}),
   }
 }
 
