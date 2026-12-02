@@ -187,6 +187,24 @@ describe('the deal', () => {
     }
   })
 
+  it('is dealt before anyone places, and the placements leave it and the Policy as they were', () => {
+    for (const players of [2, 3, 4]) {
+      const first = startGame(options(players, 7), registry)
+      expect(asked(first).length).toBeGreaterThan(0)
+      expect(asked(first).every((a) => a.type === 'campaign/place')).toBe(true)
+      // What a player choosing where to start can see: the Council, the row and the Policy.
+      expect(contentsOf(first.state.courtCards, CourtPile.slot(COUNCIL_SLOT))).toEqual([COUNCIL])
+      expect(campaignState(first.state).council).toBe('in session')
+      for (const card of rowOf(first.state)) expect(CAMPAIGN_COURT).toContain(card)
+      expect(first.state.log.some((l) => l.startsWith('The Imperial Policy is '))).toBe(true)
+
+      const { state } = afterSetup(7, players)
+      expect(rowOf(state)).toEqual(rowOf(first.state))
+      expect(deckOf(state)).toEqual(deckOf(first.state))
+      expect(campaignState(state).policy).toBe(campaignState(first.state).policy)
+    }
+  })
+
   it('the base Court\'s other twenty-one cards are out of the game', () => {
     const { state } = afterSetup(7)
     const unused = BASE_COURT.map((c) => c.id).filter((id) => !CAMPAIGN_COURT.includes(id))

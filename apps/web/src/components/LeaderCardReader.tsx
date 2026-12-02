@@ -10,8 +10,9 @@
  * than on the card itself means studying a rival's leader cannot draft it by accident.
  */
 
+import { FATE, fateOf } from '@arcs/campaign'
 import { leaderCard, loreCard } from '@arcs/engine'
-import type { Action, FactionId } from '@arcs/engine'
+import type { Action, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -19,7 +20,7 @@ import { createPortal } from 'react-dom'
 import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
-import { fateCardArt } from '../campaign-art.js'
+import { fateArt, fateCardArt } from '../campaign-art.js'
 
 export type DraftKind = 'leader' | 'lore'
 
@@ -32,19 +33,37 @@ export function cardName(id: string, kind: DraftKind): string {
   return kind === 'leader' ? leaderCard(id).name : loreCard(id).name
 }
 
+/** The card that is a player's face, and the name printed on it. */
+export interface Face {
+  readonly art: string
+  readonly name: string
+}
+
 /**
- * Just the card's illustration — the top band of the leader art, cropped by a fixed-aspect
- * frame. The end screens want the leader as a *portrait*, not a document: at their sizes the
+ * A player's face on the end screens: the leader they drafted, or in a campaign the fate they
+ * play. A campaign has no leaders, so a player never has both, and a player with neither has no
+ * face. A Fate card is the size of a leader card with its illustration in the same band.
+ */
+export function faceOf(state: GameState, faction: FactionId): Face | undefined {
+  const leader = state.leaders[faction]
+  if (leader !== undefined) return { art: cardArt(leader, 'leader'), name: cardName(leader, 'leader') }
+  const fate = fateOf(state, faction)
+  return fate === undefined ? undefined : { art: fateArt(fate).card, name: FATE[fate].name }
+}
+
+/**
+ * Just the card's illustration — the top band of the art, cropped by a fixed-aspect frame. The
+ * end screens want the leader or the fate as a *portrait*, not a document: at their sizes the
  * card's body text is unreadable noise, and the picture alone is the identity. Sized by the
  * caller's className; the crop shows the top ~46% of the card, which is where every leader's
- * illustration lives.
+ * and every fate's illustration lives.
  */
-export function LeaderArt({
-  id,
+export function FaceArt({
+  face,
   className,
   style,
 }: {
-  id: string
+  face: Face
   className?: string
   style?: CSSProperties
 }): JSX.Element {
@@ -52,9 +71,9 @@ export function LeaderArt({
     <span
       className={`leader-art${className === undefined ? '' : ` ${className}`}`}
       style={style}
-      title={cardName(id, 'leader')}
+      title={face.name}
     >
-      <img src={cardArt(id, 'leader')} alt={cardName(id, 'leader')} />
+      <img src={face.art} alt={face.name} />
     </span>
   )
 }

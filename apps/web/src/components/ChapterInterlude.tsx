@@ -21,7 +21,7 @@ import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 import { asset } from '../assets.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, textOn } from '../theme.js'
-import { LeaderArt } from './LeaderCardReader.js'
+import { FaceArt, faceOf } from './LeaderCardReader.js'
 import type { AmbitionResult, ChapterReport } from '../chapter-report.js'
 
 /** How long an all-bot game lingers on the screen before play resumes on its own. */
@@ -126,10 +126,11 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
       <div className="il-awards">
         {r.noOneScored ? <span className="il-none">No one scored it.</span> : null}
         {r.awards.map((a) => {
-          const leader = prev.leaders[a.faction]
+          // The leader, or in a campaign the fate. Neither changes while a chapter is scored.
+          const face = faceOf(prev, a.faction)
           return (
             <span key={`${a.faction}-${a.place}`} className="il-award">
-              {leader !== undefined ? <LeaderArt id={leader} className="il-leader-thumb" /> : null}
+              {face !== undefined ? <FaceArt face={face} className="il-leader-thumb" /> : null}
               <FactionChip faction={a.faction} />
               <span className="il-place">{PLACE_LABEL[a.place]}</span>
               <span className="il-power">+{a.power}</span>

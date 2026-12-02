@@ -161,6 +161,13 @@ button {
   font-size: 12px;
   line-height: 1.5;
 }
+/* The campaign's setting, which is read once and is the invitation: larger and in the text's own color. */
+.ng-mode-lore {
+  color: var(--text);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
 .seg,
 .seed-row {
   display: flex;

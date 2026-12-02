@@ -3,8 +3,9 @@
  * they won chapter by chapter, and the field ranked beneath them.
  *
  * The winner's face is their **leader card** — the game's own portrait of who they were — with
- * the runners-up in the same dress at smaller size. A base game has no leaders, so those tables
- * get a plaque instead: the faction's flagship on its own colour. "What they won" is real data,
+ * the runners-up in the same dress at smaller size. In a campaign the face is the **Fate card**.
+ * A base game has no leaders, so those tables get a plaque instead, as does a campaign player
+ * with no fate: the faction's flagship on its own colour. "What they won" is real data,
  * not ceremony: the per-chapter ambition awards come from replaying the journal
  * (`buildGameHistory`), so a game loaded from a file five minutes ago still tells its whole
  * story.
@@ -23,7 +24,7 @@ import { asset } from '../assets.js'
 import { fateSheet } from '../fates.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, figureArt, textOn } from '../theme.js'
-import { LeaderArt, cardName } from './LeaderCardReader.js'
+import { FaceArt, faceOf } from './LeaderCardReader.js'
 import { FactionChip, roman } from './ChapterInterlude.js'
 import type { GameHistory } from '../chapter-report.js'
 
@@ -108,8 +109,9 @@ export function GameOverScreen({
 }
 
 /**
- * The faction's face: their leader card when the game has leaders, else a plaque with their
- * flagship on their colour — the base game's closest thing to a portrait.
+ * The faction's face: their leader card when the game has leaders, their Fate card in a
+ * campaign, else a plaque with their flagship on their colour — the base game's closest thing
+ * to a portrait.
  */
 function LeaderPortrait({
   state,
@@ -120,16 +122,16 @@ function LeaderPortrait({
   faction: FactionId
   hero?: boolean
 }): JSX.Element {
-  const leader = state.leaders[faction]
+  const face = faceOf(state, faction)
   const frame = { boxShadow: `0 0 ${hero ? 34 : 16}px ${colorOf(faction)}66, 0 0 0 2px ${colorOf(faction)}` }
-  if (leader !== undefined) {
-    // The illustration, not the document — with the leader's name restored beneath it, since
+  if (face !== undefined) {
+    // The illustration, not the document — with the card's name restored beneath it, since
     // the crop takes the card's own name band away.
     return (
       <span className={`gos-portrait${hero ? ' hero' : ''}`}>
-        <LeaderArt id={leader} className={`gos-leader${hero ? ' hero' : ''}`} style={frame} />
+        <FaceArt face={face} className={`gos-leader${hero ? ' hero' : ''}`} style={frame} />
         <span className="gos-leader-name" style={{ color: colorOf(faction) }}>
-          {cardName(leader, 'leader')}
+          {face.name}
         </span>
       </span>
     )

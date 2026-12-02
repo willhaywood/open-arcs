@@ -28,9 +28,11 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
+import { fateArt } from '../src/campaign-art.js'
 import { buildChapterReport } from '../src/chapter-report.js'
 import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
 import { FateReaderBody, fateFaces } from '../src/components/FateReader.js'
+import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
 import { fateSheet, fateSheets, giveFate, objectiveProgress, seatedFates } from '../src/fates.js'
 import { gameRegistry } from '../src/registry.js'
 
@@ -333,5 +335,32 @@ describe('objectives in the chapter report', () => {
     expect(buildChapterReport({ ...started, chapter: 1 }, { ...started, chapter: 2 }).objectives).toEqual([])
     const baseGame = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
     expect(buildChapterReport({ ...baseGame, chapter: 1 }, { ...baseGame, chapter: 2 }).objectives).toEqual([])
+  })
+})
+
+describe('a player\'s face on the chapter screen and at the act\'s end', () => {
+  it('is the Fate card for a fate player, and nothing for a campaign player without a fate', () => {
+    const state = campaign(FOUR, 'red', 5, 'blue')
+    expect(faceOf(state, 'red')).toEqual({ art: fateArt('steward').card, name: 'Steward' })
+    expect(faceOf(state, 'blue')).toEqual({ art: fateArt('founder').card, name: 'Founder' })
+    expect(fateArt('steward').card).not.toBe(fateArt('founder').card)
+    expect(faceOf(state, 'yellow')).toBeUndefined()
+  })
+
+  it('is the drafted leader where there is one, and nothing in a base game', () => {
+    const baseGame = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+    expect(faceOf(baseGame, 'red')).toBeUndefined()
+    const drafted: GameState = { ...baseGame, leaders: { red: 'leader01' } }
+    expect(faceOf(drafted, 'red')).toEqual({ art: expect.stringContaining('leader/leader01.webp'), name: 'Elder' })
+    expect(faceOf(drafted, 'yellow')).toBeUndefined()
+  })
+
+  it('is drawn as the card\'s illustration under its name, in the frame a leader\'s is', () => {
+    const face = faceOf(campaign(FOUR, undefined, 5, 'blue'), 'blue')!
+    const html = renderToStaticMarkup(createElement(FaceArt, { face, className: 'il-leader-thumb' }))
+    expect(html).toContain('class="leader-art il-leader-thumb"')
+    expect(html).toContain(`src="${face.art}"`)
+    expect(html).toContain('alt="Founder"')
+    expect(html).toContain('title="Founder"')
   })
 })

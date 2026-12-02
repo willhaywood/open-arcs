@@ -287,13 +287,23 @@ export function NewGame(): JSX.Element {
               Campaign (preview)
             </button>
           </div>
+          {/*
+            The setting, in this project's own words: the campaign booklet's introduction is the
+            publisher's text and is not copied here. What the preview leaves out stays below it,
+            since a player has no other way to learn there are no bots.
+          */}
+          {campaign ? (
+            <em className="ng-mode-note ng-mode-lore">
+              The Empire is failing. Blight spreads through the Reach, system by system, and no
+              one can say what it is. Where the old order cracks, new causes find their voice,
+              and each needs someone to carry it. You begin as a regent of a dying Empire. What
+              you make of that is your fate.
+            </em>
+          ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              The Blighted Reach on the full map. The Empire&rsquo;s clusters, the Blight and the
-              Free cities are rolled from the seed, and each player then places two buildings.
-              Every player is a regent: the Empire holds its systems and you command its ships
-              where you have pieces of your own. Not in this preview yet: summits, the
-              intermission, {UNBUILT_FATES} of the eight opening fates, and bots.
+              Not in this preview yet: summits, the intermission, {UNBUILT_FATES} of the eight
+              opening fates, and bots.
             </em>
           ) : null}
           {campaign ? (
