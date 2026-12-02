@@ -84,6 +84,7 @@ export function ChapterInterlude(): JSX.Element | null {
           ) : null}
 
           <PowerStrip report={report} act={prevState.act} />
+          <ObjectiveStrip report={report} />
         </div>
 
         <footer className="il-foot">
@@ -177,6 +178,37 @@ function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Elem
               )
             })
           )}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Campaign: where each fate player's objective marker stands after the scoring.
+ *
+ * Beside the power because it is the same kind of line (a number before, a number after) and
+ * because for a fate that advances on ambitions, this scoring is what moved it.
+ */
+function ObjectiveStrip({ report }: { report: ChapterReport }): JSX.Element | null {
+  if (report.objectives.length === 0) return null
+  return (
+    <div className="il-power-strip il-objectives">
+      {report.objectives.map((o) => (
+        <span key={o.faction} className="il-power-cell" title={`${o.faction}'s objective marker`}>
+          <FactionChip faction={o.faction} />
+          <span className="il-objective-fate">{o.fate}</span>
+          <img className="il-objective-mark" src={asset('game-assets/icon/objective.webp')} alt="objective" />
+          <span className="il-power-nums">
+            {o.before}
+            {o.after !== o.before ? (
+              <>
+                {' → '}
+                <b className="il-delta">{o.after === 0 ? 'complete' : o.after}</b>
+              </>
+            ) : null}
+            {o.after === 0 ? null : <em className="il-objective-togo"> to go</em>}
+          </span>
         </span>
       ))}
     </div>

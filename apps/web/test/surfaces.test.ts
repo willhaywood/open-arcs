@@ -92,6 +92,8 @@ describe('the campaign\'s own asks', () => {
       expect(lone(type), type).toBe('map')
     }
     expect(lone('campaign/mirror')).toBe('hand')
+    // The Steward's Bargain picks a court card, so it is drawn as the cards.
+    expect(lone('campaign/bargain')).toBe('shelf')
   })
 })
 
@@ -162,6 +164,16 @@ describe('every Ask has a surface that draws it', () => {
       // The Court deck's lore drawn from all 28 cards: the expansion lore's asks need surfaces too.
       name: 'campaign with expansion lore, 3 players',
       options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue'], seed, expansionLore: true }),
+    },
+    {
+      // A fate brings cards and asks of its own: the Steward's Bargain, and taxes under its Authority.
+      name: 'campaign with a Steward, 3 players',
+      options: (seed) =>
+        campaignOptions({
+          factions: ['red', 'yellow', 'blue'],
+          seed,
+          fates: { [(['red', 'yellow', 'blue'] as const)[seed % 3]!]: 'steward' },
+        }),
     },
   ]
 

@@ -20,6 +20,8 @@ import type { Action, Continue } from '@arcs/engine'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
+import { POLICY_ART, empireArt } from '../campaign-art.js'
+import { courtArt } from '../court-slot.js'
 import { useModalDrag } from '../modal-drag.js'
 import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
@@ -29,7 +31,6 @@ const TILE_TYPES = ['vox/outrage', 'action/pressgang', 'leaders/mythic-place']
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give']
 /** Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. */
 const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-switch']
-const POLICY_ART: Record<string, string> = { war: 'aid03', peace: 'aid04', escalation: 'aid05' }
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -119,7 +120,7 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
               return (
                 <div key={i} className={`am-card-slot am-policy${enforce ? ' current' : ''}`}>
                   <img
-                    src={asset(`game-assets/empire/${POLICY_ART[policy] ?? 'aid04'}.webp`)}
+                    src={empireArt((POLICY_ART as Record<string, string>)[policy] ?? POLICY_ART.peace)}
                     alt={String(a['label'] ?? policy)}
                     onError={(e) => {
                       ;(e.target as HTMLImageElement).style.display = 'none'
@@ -146,7 +147,7 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
               const to = String(a['to'] ?? a['from'] ?? '')
               return (
                 <div key={i} className="am-card-slot">
-                  <img src={asset(`game-assets/court/${id}.webp`)} alt={courtCard(id).name} />
+                  <img src={courtArt(id)} alt={courtCard(id).name} />
                   <button
                     type="button"
                     className="am-act"

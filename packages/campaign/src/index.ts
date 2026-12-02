@@ -19,8 +19,10 @@
 import { NPC_COLOR_IDS, defaultRegistry } from '@arcs/engine'
 import type { FactionId, NewGameOptions, RuleRegistry } from '@arcs/engine'
 
+import { checkFates } from './fates.js'
 import { CAMPAIGN_MODULE, CampaignModule } from './module.js'
 import { CAMPAIGN_BOARD } from './setup.js'
+import type { FateId } from './state.js'
 
 export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
 export { CAMPAIGN_COURT, CAMPAIGN_GUILDS, COUNCIL_SLOT } from './court.js'
@@ -28,9 +30,12 @@ export { Favors, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
 export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
+export { FATE, fateOf, objectiveOf } from './fates.js'
+export type { FateInfo } from './fates.js'
 export { campaignState, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
-export { POLICIES } from './state.js'
-export type { CampaignState, EventRoll, Policy, Standing } from './state.js'
+export { FATES, POLICIES } from './state.js'
+export type { CampaignState, EventRoll, FateId, Policy, Standing } from './state.js'
+export { STEWARD_OBJECTIVE } from './steward.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,
@@ -51,6 +56,11 @@ export interface CampaignSetup {
    * Off unless asked for.
    */
   readonly expansionLore?: boolean
+  /**
+   * The fate each player plays, for those who play one: each fate to one player at most. A
+   * player left out plays without a fate or an objective.
+   */
+  readonly fates?: Readonly<Partial<Record<FactionId, FateId>>>
 }
 
 /**
@@ -61,14 +71,20 @@ export interface CampaignSetup {
  * the campaign is played by humans until it has bots of its own (docs/23 decision 4).
  */
 export function campaignOptions(setup: CampaignSetup): NewGameOptions {
+  const fates = setup.fates ?? {}
+  checkFates(setup.factions, fates)
+  const asked = {
+    ...(setup.expansionLore === true ? { expansionLore: true } : {}),
+    ...(Object.keys(fates).length > 0 ? { fates: { ...fates } } : {}),
+  }
   return {
     board: CAMPAIGN_BOARD,
     factions: [...setup.factions],
     seed: setup.seed,
     npcColors: [...NPC_COLOR_IDS],
     modules: [CAMPAIGN_MODULE],
-    // Only when asked for, so a game set up without it is the options it always was.
-    ...(setup.expansionLore === true ? { ext: { [CAMPAIGN_MODULE]: { expansionLore: true } } } : {}),
+    // Only what was asked for, so a game set up without an option is the options it always was.
+    ...(Object.keys(asked).length > 0 ? { ext: { [CAMPAIGN_MODULE]: asked } } : {}),
   }
 }
 

@@ -9,7 +9,8 @@
  * Rendered to markup, with no browser: the cards' names are the thing asserted.
  */
 
-import { campaignOptions } from '@arcs/campaign'
+import { campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
 import { CourtPile, applyExternal, contentsOf, courtCard, move, startGame } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 import { createElement } from 'react'
@@ -22,8 +23,8 @@ import { gameRegistry } from '../src/registry.js'
 const registry = gameRegistry()
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
-function afterSetup(seed: number): GameState {
-  let r = startGame(campaignOptions({ factions: SEATS, seed }), registry)
+function afterSetup(seed: number, fates: Partial<Record<FactionId, FateId>> = {}): GameState {
+  let r = startGame(campaignOptions({ factions: SEATS, seed, fates }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -86,5 +87,92 @@ describe('the player boards', () => {
     const state = afterSetup(5)
     const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
     expect(markup).not.toContain('pb-guilds')
+  })
+
+  it('every board wears its standing with the Empire, and a base game\'s boards wear none', () => {
+    const started = afterSetup(5)
+    const first = campaignState(started).firstRegent!
+    const outlaw = SEATS.find((f) => f !== first)!
+    const state = withCampaignState(started, {
+      regents: campaignState(started).regents.filter((f) => f !== outlaw),
+    })
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
+    for (const f of SEATS) {
+      const board = boardOf(markup, f)
+      const want = f === first ? 'first' : f === outlaw ? 'outlaw' : 'regent'
+      expect(board, f).toContain(`class="pb-standing ${want}"`)
+      expect(board, f).toContain(f === first ? 'First Regent.' : f === outlaw ? 'Outlaw.' : 'Regent.')
+      expect(board, f).toContain('Click for the Empire.')
+    }
+
+    const baseGame = startGame({ board: 'Board4MixUp1', factions: SEATS, seed: 1 }, registry).state
+    expect(renderToStaticMarkup(createElement(PlayerBoards, { state: baseGame, current: 'red' }))).not.toContain(
+      'pb-standing',
+    )
+  })
+
+  it('a fate player\'s board names the fate and its objective marker, whoever is acting', () => {
+    const state = withCampaignState(afterSetup(5, { blue: 'steward' }), { objectives: { blue: 9 } })
+    for (const current of SEATS) {
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current }))
+      const board = boardOf(markup, 'blue')
+      expect(board).toContain('pb-fate')
+      expect(board).toContain('>Steward<')
+      expect(board).toContain('<span class="pb-fate-left">9</span>')
+      expect(board).toContain('Consolidate Your Imperial Power, 9 to go')
+      // The fate's own cards sit with the rest of what blue holds.
+      expect(board).toContain('>Imperial Authority<')
+      expect(board).toContain('>Dealmakers<')
+      for (const other of SEATS.filter((f) => f !== 'blue')) {
+        expect(boardOf(markup, other), other).not.toContain('pb-fate')
+      }
+    }
+  })
+
+  it('a fate player\'s board wears the Fate card as a drafted leader\'s wears the leader', () => {
+    const state = afterSetup(5, { blue: 'steward' })
+    for (const current of SEATS) {
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current }))
+      const board = boardOf(markup, 'blue')
+      // The board carries the art for its backdrop, and the panel beside it is cropped from it.
+      expect(board, `${current} acting`).toMatch(
+        current === 'blue' ? /^ class="pboard has-portrait"/ : /^ class="pboard mini has-portrait"/,
+      )
+      expect(board.match(/--portrait-art:url\(&#x27;[^)]*fate\/fate01\.webp&#x27;\)/g) ?? []).toHaveLength(2)
+      expect(board).toContain(`class="pb-portrait${current === 'blue' ? '' : ' mini'}"`)
+      expect(board).toContain('Steward — blue&#x27;s fate, click to read')
+      // A player with no fate has no face to wear.
+      for (const other of SEATS.filter((f) => f !== 'blue')) {
+        expect(boardOf(markup, other), other).not.toContain('portrait')
+      }
+    }
+  })
+
+  it('a drafted leader is still the portrait where there is one', () => {
+    const drafted: GameState = {
+      ...startGame({ board: 'Board4MixUp1', factions: SEATS, seed: 1 }, registry).state,
+      leaders: { red: 'leader01' },
+    }
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: drafted, current: 'yellow' }))
+    const board = boardOf(markup, 'red')
+    expect(board).toMatch(/^ class="pboard mini has-portrait"/)
+    expect(board).toContain('leader/leader01.webp')
+    expect(board).toContain('Elder — your leader, click to read')
+    expect(boardOf(markup, 'yellow')).not.toContain('portrait')
+  })
+
+  it('a completed objective is marked done', () => {
+    const state = withCampaignState(afterSetup(5, { blue: 'steward' }), { objectives: { blue: 0 } })
+    const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' })), 'blue')
+    expect(board).toContain('pb-fate done')
+    expect(board).toContain('Consolidate Your Imperial Power, complete')
+  })
+
+  it('a card that cannot be raided says so, not that it costs no keys', () => {
+    const state = afterSetup(5, { blue: 'steward' })
+    const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' })), 'blue')
+    expect(board).toContain('Dealmakers — Psionic, cannot be raided away')
+    expect(board).toContain('icon/keys-x.webp')
+    expect(board).not.toContain('icon/keys-0.webp')
   })
 })

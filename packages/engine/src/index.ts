@@ -215,6 +215,7 @@ export function createGame(options: NewGameOptions): GameState {
     log: [],
     isOver: false,
     winners: [],
+    ambitionWins: [],
   }
 }
 

@@ -51,9 +51,10 @@ import type {
 } from '@arcs/engine'
 
 import { dealCampaignCourt } from './court.js'
+import { setUpFates } from './fates.js'
 import { POLICY_NAME, registerEdictPiles } from './edicts.js'
 import { CAMPAIGN_HOOKS } from './laws.js'
-import { PLANET_SYMBOLS, POLICIES, withCampaignState } from './state.js'
+import { PLANET_SYMBOLS, POLICIES, campaignState, withCampaignState } from './state.js'
 
 /** The campaign is always played on all six clusters. */
 export const CAMPAIGN_BOARD = 'BoardFull'
@@ -170,7 +171,8 @@ export function performStart(state: GameState, action: Action): RuleResult {
       councilSecuredBy: undefined,
     },
   )
-  return { state: started, continue: C.then(RollEmpire()) }
+  // Step 2C and 2D: each player with a fate sets up from its objective card.
+  return { state: setUpFates(started), continue: C.then(RollEmpire()) }
 }
 
 /** Step 3. */
@@ -317,14 +319,15 @@ export function performFillFreeCities(state: GameState): RuleResult {
     }
   }
 
-  // The first player speaks for the Empire until someone takes the seat from them.
-  const first = state.factions[0]
+  // "If no one has the First Regent tile from their setup, the player with initiative takes it."
+  const held = campaignState(state).firstRegent
+  const first = held ?? state.factions[0]
   // "Shuffle the 3 Govern the Imperial Reach edict cards": the one that lands on top is the Policy.
   const [policy, rng] = pick(state.rng, POLICIES)
   const log = [
     ...state.log,
     ...(filled.length > 0 ? [`Free cities fill the open slots in ${filled.join(', ')}`] : []),
-    ...(first === undefined ? [] : [`${first} became the First Regent`]),
+    ...(first === undefined || held !== undefined ? [] : [`${first} became the First Regent`]),
     `The Imperial Policy is ${POLICY_NAME[policy]}`,
   ]
   // Last, the Court: the campaign's fifteen cards in place of the base Court the base setup dealt.

@@ -34,8 +34,13 @@ import type { Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
+import { fateArt } from '../campaign-art.js'
+import { fateSheet, objectiveProgress } from '../fates.js'
+import type { FateSheet } from '../fates.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
+import { EmpireSheet, STANDING_MARK, STANDING_MEANS } from './EmpireSheet.js'
+import { FateReader } from './FateReader.js'
 import { CardPill, LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
 import type { DraftKind } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
@@ -82,6 +87,8 @@ interface FactionBoard {
   empire: { policy: string; trust: readonly string[] } | undefined
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
+  /** Campaign only: the fate this player plays and where its objective marker stands. */
+  fate: FateSheet | undefined
   /** Leaders and Lore: the drafted leader and lore, if the variant is on. */
   leader: string | undefined
   lore: readonly string[]
@@ -138,6 +145,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
           }
         : undefined,
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
+    fate: fateSheet(state, faction),
     leader: state.leaders[faction],
     lore: state.lores[faction] ?? [],
   }
@@ -153,28 +161,35 @@ export function PlayerBoards({
   // Whoever is acting gets the full board; everyone else keeps their seating order beside it.
   const active = state.factions.find((f) => f === current) ?? state.factions[0]!
   const others = state.factions.filter((f) => f !== active)
+  /*
+   * Campaign: the Empire sheet, opened from any board's standing mark. Held here, above the
+   * boards, because it is about the table and not about the board that happened to be clicked.
+   */
+  const [empire, setEmpire] = useState(false)
+  const onEmpire = (): void => setEmpire(true)
 
   return (
     <div className={`player-boards p${state.factions.length}`}>
-      <FullBoard board={read(state, active)} />
+      <FullBoard board={read(state, active)} onEmpire={onEmpire} />
       <div className="mini-boards">
         {others.map((f) => (
-          <MiniBoard key={f} board={read(state, f)} />
+          <MiniBoard key={f} board={read(state, f)} onEmpire={onEmpire} />
         ))}
       </div>
+      {empire ? <EmpireSheet state={state} onClose={() => setEmpire(false)} /> : null}
     </div>
   )
 }
 
-function FullBoard({ board }: { board: FactionBoard }): JSX.Element {
+function FullBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => void }): JSX.Element {
   return (
-    <section className={`pboard${board.leader === undefined ? '' : ' has-leader'}`} style={leaderBackdrop(board)}>
+    <section className={`pboard${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
       <BoardFrame />
       <InitiativeMark board={board} />
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} />
-        <StandingTag standing={board.standing} empire={board.empire} />
+        <StandingTag standing={board.standing} empire={board.empire} onOpen={onEmpire} />
         <Supply board={board} />
         <HandCount board={board} />
         <span className="pb-power">
@@ -237,20 +252,20 @@ function FullBoard({ board }: { board: FactionBoard }): JSX.Element {
       <Drafted board={board} />
       <Secured board={board} />
       </div>
-      <LeaderPortrait board={board} />
+      <Portrait board={board} />
     </section>
   )
 }
 
-function MiniBoard({ board }: { board: FactionBoard }): JSX.Element {
+function MiniBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => void }): JSX.Element {
   return (
-    <section className={`pboard mini${board.leader === undefined ? '' : ' has-leader'}`} style={leaderBackdrop(board)}>
+    <section className={`pboard mini${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
       <BoardFrame />
       <InitiativeMark board={board} mini />
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} mini />
-        <StandingTag standing={board.standing} empire={board.empire} />
+        <StandingTag standing={board.standing} empire={board.empire} onOpen={onEmpire} />
         <Supply board={board} mini />
         <HandCount board={board} mini />
         <span className="pb-power">
@@ -301,7 +316,7 @@ function MiniBoard({ board }: { board: FactionBoard }): JSX.Element {
       <Drafted board={board} mini />
       <Secured board={board} mini />
       </div>
-      <LeaderPortrait board={board} mini />
+      <Portrait board={board} mini />
     </section>
   )
 }
@@ -462,7 +477,31 @@ function Tally({ label, hint, n }: { label: string; hint: string; n: number }): 
 }
 
 /**
- * The leader as a portrait panel down the right edge of the acting player's board.
+ * The card that is a player's face on its board: the leader they drafted, or in a campaign the
+ * fate they play.
+ *
+ * A Fate card is a leader card in every way that matters here. It is the same size, with its
+ * illustration in the top half and its text printed below, so one crop serves both. A campaign
+ * has no leaders, so a board never has both to choose between.
+ */
+function portraitOf(board: FactionBoard): { art: string; title: string } | undefined {
+  if (board.leader !== undefined) {
+    return {
+      art: cardArt(board.leader, 'leader'),
+      title: `${cardName(board.leader, 'leader')} — your leader, click to read`,
+    }
+  }
+  if (board.fate !== undefined) {
+    return {
+      art: fateArt(board.fate.fate).card,
+      title: `${board.fate.name} — ${board.faction}'s fate, click to read`,
+    }
+  }
+  return undefined
+}
+
+/**
+ * The leader or the fate as a portrait panel down the right edge of the acting player's board.
  *
  * The rival boards wash the same art faintly behind their contents, which suits a glance. The
  * acting player's board is the one actually being read, and there a wash is the worst of both:
@@ -478,11 +517,12 @@ function Tally({ label, hint, n }: { label: string; hint: string; n: number }): 
  *
  * The panel carries no caption. The longest names ("Feastbringer", "Quartermaster") are single
  * words with no break opportunity, so at this width they either clip or hyphenate mid-word, and
- * shrinking type to fit them lands well below legible. The gold leader chip in the drafted row
- * names it on every board instead — which also keeps the naming identical whether or not the
- * panel is showing. Clicking either opens the reader.
+ * shrinking type to fit them lands well below legible. The chip in the drafted row names the
+ * leader or the fate on every board instead — which also keeps the naming identical whether or
+ * not the panel is showing. Clicking either opens the reader: a leader's card, or the fate's
+ * reader on the Fate card the panel is cropped from.
  */
-function LeaderPortrait({
+function Portrait({
   board,
   mini = false,
 }: {
@@ -490,36 +530,39 @@ function LeaderPortrait({
   mini?: boolean
 }): JSX.Element | null {
   const [open, setOpen] = useState(false)
-  if (board.leader === undefined) return null
-  const name = cardName(board.leader, 'leader')
+  const portrait = portraitOf(board)
+  if (portrait === undefined) return null
   return (
     <>
       <button
         type="button"
         className={`pb-portrait${mini ? ' mini' : ''}`}
-        style={leaderBackdrop(board)}
-        title={`${name} — your leader, click to read`}
+        style={portraitBackdrop(board)}
+        title={portrait.title}
         onClick={() => setOpen(true)}
       />
-      {open ? (
+      {!open ? null : board.leader !== undefined ? (
         <LeaderCardReader id={board.leader} kind="leader" onClose={() => setOpen(false)} />
+      ) : board.fate !== undefined ? (
+        <FateReader fate={board.fate.fate} sheet={board.fate} first="fate" onClose={() => setOpen(false)} />
       ) : null}
     </>
   )
 }
 
 /**
- * The drafted leader's art, as the board's backdrop.
+ * The portrait card's art, as the board's backdrop.
  *
- * Only the *illustration* is wanted, not the card: a leader card is tall and portrait with its
- * rules printed across the lower half, and a wide board laid over the whole of it would sit on a
- * panel of white body text. `background-position` pins the crop to the top so the board shows the
- * portrait band and nothing else, and the CSS lays a heavy scrim over it — this is decoration
- * behind a dense readout, and the readout has to win.
+ * Only the *illustration* is wanted, not the card: a leader or a Fate card is tall and portrait
+ * with its rules printed across the lower half, and a wide board laid over the whole of it would
+ * sit on a panel of white body text. `background-position` pins the crop to the top so the board
+ * shows the portrait band and nothing else, and the CSS lays a heavy scrim over it — this is
+ * decoration behind a dense readout, and the readout has to win.
  */
-function leaderBackdrop(board: FactionBoard): React.CSSProperties | undefined {
-  if (board.leader === undefined) return undefined
-  return { ['--leader-art']: `url('${cardArt(board.leader, 'leader')}')` } as React.CSSProperties
+function portraitBackdrop(board: FactionBoard): React.CSSProperties | undefined {
+  const portrait = portraitOf(board)
+  if (portrait === undefined) return undefined
+  return { ['--portrait-art']: `url('${portrait.art}')` } as React.CSSProperties
 }
 
 /**
@@ -531,7 +574,7 @@ function leaderBackdrop(board: FactionBoard): React.CSSProperties | undefined {
  * cannot be identified — and clicking opens the same reader the draft used.
  */
 function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element | null {
-  if (board.leader === undefined && board.lore.length === 0) return null
+  if (board.leader === undefined && board.lore.length === 0 && board.fate === undefined) return null
 
   const rows: { id: string; kind: DraftKind }[] = [
     ...(board.leader === undefined ? [] : [{ id: board.leader, kind: 'leader' as const }]),
@@ -540,10 +583,42 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
 
   return (
     <div className={`pb-guilds${mini ? ' mini' : ''}`}>
+      {/* Campaign: the fate leads the row. It is who this player is for the act. */}
+      {board.fate === undefined ? null : <FatePill sheet={board.fate} />}
       {rows.map(({ id, kind }) => (
         <CardPill key={id} id={id} kind={kind} owner={board.faction} />
       ))}
     </div>
+  )
+}
+
+/**
+ * The fate a player plays, with its objective marker.
+ *
+ * Named, like every other card on a board, and carrying the one number of a fate that changes:
+ * how far the objective marker has to go. It is public: the marker stands on the Power track in
+ * front of everyone. The fate's cards, its objective card and its setup are a click away.
+ */
+function FatePill({ sheet }: { sheet: FateSheet }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const done = sheet.left === 0
+  return (
+    <>
+      <button
+        type="button"
+        className={`pb-guild pb-fate${done ? ' done' : ''}`}
+        title={
+          `${sheet.name} — ${sheet.faction}'s fate. Objective: ${sheet.objective}, ` +
+          `${objectiveProgress(sheet.left)}. Click to read.`
+        }
+        onClick={() => setOpen(true)}
+      >
+        <span className="pb-guild-name">{sheet.name}</span>
+        <img className="pb-fate-mark" src={asset('game-assets/icon/objective.webp')} alt="objective" />
+        <span className="pb-fate-left">{done ? '✓' : sheet.left}</span>
+      </button>
+      {open ? <FateReader fate={sheet.fate} sheet={sheet} onClose={() => setOpen(false)} /> : null}
+    </>
   )
 }
 
@@ -586,7 +661,12 @@ function Secured({
             className="pb-guild"
             title={
               `${card.name} — ${card.suit ?? card.kind}` +
-              (card.keys === undefined ? '' : `, ${card.keys} keys to raid it away`) +
+              // A card printed with an X for its keys (the Steward's Dealmakers) is safe from raids.
+              (card.keys === undefined
+                ? ''
+                : card.keys === 0
+                  ? ', cannot be raided away'
+                  : `, ${card.keys} keys to raid it away`) +
               '. Click to read.'
             }
             onClick={() => setOpen(cardId)}
@@ -602,8 +682,8 @@ function Secured({
             {card.keys !== undefined ? (
               <img
                 className="pb-guild-keys"
-                src={asset(`game-assets/icon/keys-${card.keys}.webp`)}
-                alt={`${card.keys} keys`}
+                src={asset(`game-assets/icon/keys-${card.keys === 0 ? 'x' : card.keys}.webp`)}
+                alt={card.keys === 0 ? 'cannot be raided' : `${card.keys} keys`}
               />
             ) : null}
           </button>
@@ -692,20 +772,24 @@ function Supply({ board, mini = false }: { board: FactionBoard; mini?: boolean }
 /**
  * Where a player stands with the Empire, in a campaign.
  *
- * An ordinary regent gets no tag: it is the default, and a tag on every board says nothing. The
- * First Regent and an outlaw are the two standings that change what the table may do, so those
- * are the two that are drawn. It is a mark with the words as its tooltip, not the words: the
+ * Every board wears one. An ordinary regent's used to be left off as the default, which made the
+ * table's standing something to work out by elimination, and it stops being the default the
+ * moment anyone is expelled. It is a mark with the words as its tooltip, not the words: the
  * header has no width to spare, and spelling it out pushed the boards 100px wider.
+ *
+ * The mark is also the way in to the Empire sheet, which has the laws, the Policy, the Trust and
+ * everyone's standing on it. Any board's mark opens the same sheet.
  */
 function StandingTag({
   standing,
   empire,
+  onOpen,
 }: {
   standing: Standing | undefined
   empire: FactionBoard['empire']
+  onOpen: () => void
 }): JSX.Element | null {
-  if (standing === undefined || standing === 'Regent') return null
-  const first = standing === 'First Regent'
+  if (standing === undefined) return null
   /*
    * The First Regent's mark also carries the Empire's business: the Policy the next Edicts will
    * enforce, and the Imperial Trust. The Trust's count is drawn beside the star once it holds
@@ -714,14 +798,16 @@ function StandingTag({
   const trust = empire?.trust ?? []
   const held = [...new Set(trust)].map((r) => `${trust.filter((t) => t === r).length} ${r}`).join(', ')
   const title =
-    empire === undefined
-      ? standing
-      : `${standing}. Imperial Policy: ${empire.policy}. Imperial Trust: ${held === '' ? 'empty' : held}`
+    (empire === undefined
+      ? `${standing}. ${STANDING_MEANS[standing]}`
+      : `${standing}. Imperial Policy: ${empire.policy}. Imperial Trust: ${held === '' ? 'empty' : held}.`) +
+    ' Click for the Empire.'
+  const tone = standing === 'First Regent' ? 'first' : standing === 'Regent' ? 'regent' : 'outlaw'
   return (
-    <span className={`pb-standing${first ? ' first' : ' outlaw'}`} title={title} aria-label={title}>
-      {first ? '★' : '✕'}
+    <button type="button" className={`pb-standing ${tone}`} title={title} aria-label={title} onClick={onOpen}>
+      {STANDING_MARK[standing]}
       {trust.length > 0 ? <b className="pb-trust-n">{trust.length}</b> : null}
-    </span>
+    </button>
   )
 }
 

@@ -110,6 +110,62 @@ describe('taxing', () => {
     // And the capture still happens, so the action was not a no-op.
     expect(contentsOf(out.state.figures, Location.captives('red')).length).toBe(1)
   })
+
+  /*
+   * `RuleHooks.taxCaptures`: a mode may let a faction tax a rival's city without the capture, the
+   * way Empath's Bond does in the base game. The hook answers for one city; anything but `false`
+   * leaves the base rule standing.
+   */
+  describe('a mode may tax a rival city without the capture', () => {
+    const taxed = (answer: boolean | undefined): { out: GameState; gained: number; seen: unknown[][] } => {
+      const { state, system } = ruledPlanet('yellow', true)
+      const seen: unknown[][] = []
+      const hooked: GameState = {
+        ...state,
+        hooks: {
+          ...state.hooks,
+          taxCaptures: (...args) => {
+            seen.push(args.slice(1))
+            return answer
+          },
+        },
+      }
+      const city = cityIn(hooked, system, 'yellow')
+      const before = countResource(hooked.resources, slotsOf(hooked, 'red'), 'Material')
+      const out = advance(hooked, taxAction(system, city) as never, registry).state
+      return { out, gained: countResource(out.resources, slotsOf(out, 'red'), 'Material') - before, seen }
+    }
+
+    it('false: the resource is gained and nobody is captured', () => {
+      const { out, gained, seen } = taxed(false)
+      expect(gained).toBe(1)
+      expect(contentsOf(out.figures, Location.captives('red'))).toEqual([])
+      expect(out.log.join(' ')).not.toContain('captured')
+      // Asked about the taxing faction, the city and its system.
+      expect(seen.length).toBeGreaterThan(0)
+      expect(seen[0]![0]).toBe('red')
+      expect(String(seen[0]![1])).toMatch(/^yellow\/City/)
+    })
+
+    it('undefined or true: the base rule, a captive', () => {
+      for (const answer of [undefined, true]) {
+        const { out, gained } = taxed(answer)
+        expect(gained).toBe(1)
+        expect(contentsOf(out.figures, Location.captives('red'))).toHaveLength(1)
+      }
+    })
+
+    it('is not asked about a city of your own', () => {
+      const { state, system } = ruledPlanet('red', true)
+      let asked = 0
+      const hooked: GameState = {
+        ...state,
+        hooks: { ...state.hooks, taxCaptures: () => ((asked += 1), false) },
+      }
+      advance(hooked, taxAction(system, cityIn(hooked, system, 'red')) as never, registry)
+      expect(asked).toBe(0)
+    })
+  })
 })
 
 /**
@@ -166,6 +222,14 @@ describe('a tax that could not do anything is not offered', () => {
     // The escape hatch that matters most: nothing is gained in resources, but a captive is.
     const { state, system } = ruledPlanet('yellow', true)
     expect(taxesFor(drain(state, 'Material'), system)).toBeGreaterThan(0)
+  })
+
+  it("withholds a rival's city a mode taxes without the capture, once the supply is empty", () => {
+    // The guard reads the capture the way the tax performs it, so the two cannot disagree.
+    const { state, system } = ruledPlanet('yellow', true)
+    const hooked: GameState = { ...state, hooks: { ...state.hooks, taxCaptures: () => false } }
+    expect(taxesFor(hooked, system), 'with Material to gain it is offered').toBeGreaterThan(0)
+    expect(taxesFor(drain(hooked, 'Material'), system)).toBe(0)
   })
 
   it('still offers it when a leader would pay a bonus resource', () => {

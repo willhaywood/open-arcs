@@ -12,15 +12,19 @@ import { CourtPile, IMPERIAL_COUNCIL, Location, contentsOf, courtCard, parseFigu
 import type { Action, Continue, CourtCardKind, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
+import { COUNCIL_ART, empireArt, fateCardArt } from './campaign-art.js'
 import { SHELF } from './surfaces.js'
 
 /**
- * The art for a card in the court. Two kinds are not in the court folder: the campaign's
- * Imperial Council, which is two-sided and lives with the Empire's other cards (`decided` picks
- * its face), and a lore card the campaign has dealt into the Court deck.
+ * The art for a card in the court, or one a player holds from it. Three kinds are not in the
+ * court folder: the campaign's Imperial Council, which is two-sided and lives with the Empire's
+ * other cards (`decided` picks its face); a lore card the campaign has dealt into the Court deck;
+ * and a Fate Set's card, which lives with its set whatever its kind.
  */
 export function courtArt(cardId: string, decided = false): string {
-  if (cardId === IMPERIAL_COUNCIL.id) return asset(`game-assets/empire/aid01${decided ? 'b' : 'a'}.webp`)
+  if (cardId === IMPERIAL_COUNCIL.id) return empireArt(decided ? COUNCIL_ART.decided : COUNCIL_ART.session)
+  const fate = fateCardArt(cardId)
+  if (fate !== undefined) return fate
   if (courtCard(cardId).kind === 'lore') return asset(`game-assets/lore/${cardId}.webp`)
   return asset(`game-assets/court/${cardId}.webp`)
 }

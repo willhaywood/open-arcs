@@ -43,6 +43,7 @@ import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, Syst
 
 import { POLICIES, campaignState, isRegent, withCampaignState } from './state.js'
 import type { Policy } from './state.js'
+import { buryAuthorityOfOutlaws } from './steward.js'
 
 export const POLICY_NAME: Readonly<Record<Policy, string>> = {
   peace: 'A Policy of Peace',
@@ -329,7 +330,7 @@ export function performExpel(state: GameState, action: Action): RuleResult {
     said(state, `${faction} expelled ${payer} from the Empire`, `${payer} became an Outlaw`),
     { regents: campaign.regents.filter((f) => f !== payer) },
   )
-  return { state: next, continue: C.then(action['then'] as Action) }
+  return { state: buryAuthorityOfOutlaws(next), continue: C.then(action['then'] as Action) }
 }
 
 export function performForgive(state: GameState, action: Action): RuleResult {

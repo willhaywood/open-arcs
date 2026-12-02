@@ -1,0 +1,332 @@
+/**
+ * The cards of the campaign's Fate sets, as far as the base rules know them.
+ *
+ * A fate's cards are data here and rules in the campaign, the way the campaign's Vox cards and the
+ * Imperial Council are: the engine has to be able to name a held card, count it and put its
+ * alternative on a menu, and it resolves none of what the card says. So these tests are about the
+ * edges of that split: that the cards exist by name, that no base game can come to hold one, that
+ * the menu offers the Bargain exactly when there is a card to bargain over, and that the base
+ * rules refuse to resolve it rather than quietly doing nothing.
+ *
+ * No campaign here. A card is put in a player's hand by the test, as a mode would.
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import {
+  BASE_COURT,
+  CAMPAIGN_VOX,
+  Continue as C,
+  CourtPile,
+  DEALMAKERS,
+  FATE_ALTS,
+  FATE_GUILD,
+  FATE_LORE,
+  IMPERIAL_AUTHORITY,
+  IMPERIAL_COUNCIL,
+  LORE,
+  Location,
+  MINING_INTEREST,
+  ResourceSlot,
+  advance,
+  altsFor,
+  bargainSlots,
+  canTake,
+  contentsOf,
+  courtCard,
+  defaultRegistry,
+  findLore,
+  gain,
+  guildAlt,
+  hasGuild,
+  locationOf,
+  loreCard,
+  lorePool,
+  metric,
+  move,
+  parseFigureId,
+  place,
+  register,
+  slotsInCourt,
+  slotsOf,
+  startGame,
+  unhandled,
+} from '../src/index.js'
+import type { Action, FactionId, GameState, RuleResult } from '../src/index.js'
+
+const THREE = ['red', 'yellow', 'blue'] as const
+const THEN: Action = { type: 'turn/end', faction: 'red' }
+const registry = defaultRegistry()
+
+const base = (): GameState => startGame({ board: 'Board3MixUp', factions: [...THREE], seed: 1 }).state
+
+/** Hand a faction a card no deck holds, as its mode would at setup. */
+const holding = (state: GameState, faction: FactionId, cardId: string): GameState => ({
+  ...state,
+  courtCards: place(state.courtCards, [cardId], CourtPile.secured(faction)),
+})
+
+function agentsTo(state: GameState, faction: FactionId, slot: number, n: number): GameState {
+  let figures = state.figures
+  const agents = contentsOf(figures, Location.reserve(faction)).filter((id) => parseFigureId(id).piece === 'Agent')
+  if (agents.length < n) throw new Error(`${faction} has only ${agents.length} agents in reserve`)
+  for (const id of agents.slice(0, n)) figures = move(figures, id, Location.court(slot))
+  return { ...state, figures }
+}
+
+const secureMenu = (state: GameState): RuleResult =>
+  advance(state, { type: 'action/take', faction: 'red', action: 'Secure', then: THEN }, registry)
+const offered = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' ? r.continue.actions : [])
+const bargains = (r: RuleResult): readonly Action[] =>
+  offered(r).filter((a) => a.type === 'action/guild-alt' && a['alt'] === 'bargain')
+
+describe('the Fate sets’ cards are known by name and held by no deck', () => {
+  it('Dealmakers is a Psionic Guild card with no key cost', () => {
+    expect(courtCard(DEALMAKERS)).toMatchObject({
+      id: 'f01-03',
+      name: 'Dealmakers',
+      kind: 'guild',
+      suit: 'Psionic',
+      keys: 0,
+    })
+    expect(FATE_GUILD.map((c) => c.id)).toEqual([DEALMAKERS])
+  })
+
+  it('Imperial Authority is lore, by either lookup, and reads as lore in the court', () => {
+    expect(loreCard(IMPERIAL_AUTHORITY)).toEqual({ id: 'f01-02', name: 'Imperial Authority', set: 'fate' })
+    expect(findLore(IMPERIAL_AUTHORITY)).toBe(loreCard(IMPERIAL_AUTHORITY))
+    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY])
+    expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
+  })
+
+  it('findLore answers undefined for a card that is not lore, where loreCard throws', () => {
+    for (const id of [DEALMAKERS, 'bc01', IMPERIAL_COUNCIL.id, 'nothing']) {
+      expect(findLore(id), id).toBeUndefined()
+      expect(() => loreCard(id)).toThrow('unknown lore card')
+    }
+    // And it finds the ordinary lore as well as the fates'.
+    expect(findLore('lore06')?.name).toBe('Signal Breaker')
+  })
+
+  it('neither card is in a base deck, a lore pool or the campaign’s Vox cards', () => {
+    const decks = [...BASE_COURT, ...CAMPAIGN_VOX].map((c) => c.id)
+    expect(decks).not.toContain(DEALMAKERS)
+    expect(decks).not.toContain(IMPERIAL_AUTHORITY)
+    expect(LORE.map((c) => c.id)).not.toContain(IMPERIAL_AUTHORITY)
+    // Every pool a draft can be dealt from, the widest included.
+    for (const [expansion, unofficial] of [[false, false], [true, false], [true, true]] as const) {
+      expect(lorePool(expansion, unofficial).map((c) => c.id)).not.toContain(IMPERIAL_AUTHORITY)
+    }
+  })
+
+  it('no base game has either card anywhere', () => {
+    for (const [board, factions] of [
+      ['Board2Frontiers', ['red', 'blue']],
+      ['Board3MixUp', ['red', 'yellow', 'blue']],
+      ['Board4MixUp1', ['red', 'yellow', 'blue', 'white']],
+    ] as const) {
+      const state = startGame({ board, factions: [...factions], seed: 3 }).state
+      expect(locationOf(state.courtCards, DEALMAKERS), board).toBeUndefined()
+      expect(locationOf(state.courtCards, IMPERIAL_AUTHORITY), board).toBeUndefined()
+      for (const f of factions) expect(hasGuild(state, f, DEALMAKERS)).toBe(false)
+    }
+  })
+
+  it('a held Dealmakers counts as the Psionic it is', () => {
+    const state = base()
+    const before = metric(state, 'red', 'Empath')
+    const held = holding(state, 'red', DEALMAKERS)
+    expect(hasGuild(held, 'red', DEALMAKERS)).toBe(true)
+    expect(hasGuild(held, 'yellow', DEALMAKERS)).toBe(false)
+    expect(metric(held, 'red', 'Empath')).toBe(before + 1)
+  })
+})
+
+describe('bargainSlots: the court cards a rival could secure', () => {
+  it('is empty while nobody has agents in the court', () => {
+    expect(bargainSlots(base(), 'red')).toEqual([])
+  })
+
+  it('names the rival with more agents on a card than anyone else, and how many', () => {
+    let state = agentsTo(base(), 'yellow', 2, 2)
+    state = agentsTo(state, 'red', 2, 1)
+    expect(bargainSlots(state, 'red')).toEqual([{ slot: 2, rival: 'yellow', agents: 2 }])
+  })
+
+  it('never names the asker: a card you lead yourself is yours to secure', () => {
+    let state = agentsTo(base(), 'red', 3, 2)
+    state = agentsTo(state, 'yellow', 3, 1)
+    expect(bargainSlots(state, 'red')).toEqual([])
+    // The same card, asked for the player who trails on it.
+    expect(bargainSlots(state, 'yellow')).toEqual([{ slot: 3, rival: 'red', agents: 2 }])
+    expect(bargainSlots(state, 'blue')).toEqual([{ slot: 3, rival: 'red', agents: 2 }])
+  })
+
+  it('names nobody on a tie, between rivals or with the asker', () => {
+    let rivals = agentsTo(base(), 'yellow', 1, 2)
+    rivals = agentsTo(rivals, 'blue', 1, 2)
+    expect(bargainSlots(rivals, 'red')).toEqual([])
+
+    let withAsker = agentsTo(base(), 'yellow', 1, 2)
+    withAsker = agentsTo(withAsker, 'red', 1, 2)
+    expect(bargainSlots(withAsker, 'red')).toEqual([])
+    // Blue is not level with anyone and still cannot be named: it does not lead.
+    expect(bargainSlots(agentsTo(withAsker, 'blue', 1, 1), 'red')).toEqual([])
+  })
+
+  it('needs a strict lead over every other player, not only over the asker', () => {
+    let state = agentsTo(base(), 'yellow', 4, 3)
+    state = agentsTo(state, 'blue', 4, 2)
+    state = agentsTo(state, 'red', 4, 1)
+    expect(bargainSlots(state, 'red')).toEqual([{ slot: 4, rival: 'yellow', agents: 3 }])
+  })
+
+  it('lists each card once, in court order', () => {
+    let state = agentsTo(base(), 'blue', 4, 1)
+    state = agentsTo(state, 'yellow', 1, 2)
+    expect(bargainSlots(state, 'red')).toEqual([
+      { slot: 1, rival: 'yellow', agents: 2 },
+      { slot: 4, rival: 'blue', agents: 1 },
+    ])
+  })
+
+  it('skips a slot with no card in it, whoever stands there', () => {
+    let state = agentsTo(base(), 'yellow', 2, 2)
+    const card = contentsOf(state.courtCards, CourtPile.slot(2))[0]!
+    state = { ...state, courtCards: move(state.courtCards, card, CourtPile.discard()) }
+    expect(bargainSlots(state, 'red')).toEqual([])
+  })
+
+  it('reads the court a mode has widened, and only that court', () => {
+    // A slot 0 holding the Council, as the campaign sets it. Without the hook it is not court.
+    const set: GameState = {
+      ...base(),
+      courtCards: place(register(base().courtCards, CourtPile.slot(0)), [IMPERIAL_COUNCIL.id], CourtPile.slot(0)),
+      figures: register(base().figures, Location.court(0)),
+    }
+    const stood = agentsTo(set, 'yellow', 0, 1)
+    expect(slotsInCourt(stood)).not.toContain(0)
+    expect(bargainSlots(stood, 'red')).toEqual([])
+
+    const opened: GameState = { ...stood, hooks: { ...stood.hooks, courtSlots: () => [0, 1, 2, 3, 4] } }
+    expect(bargainSlots(opened, 'red')).toEqual([{ slot: 0, rival: 'yellow', agents: 1 }])
+  })
+})
+
+describe('the Bargain: Dealmakers’ alternative to Secure', () => {
+  /** Red holds Dealmakers and yellow leads the card in slot 2. */
+  const ready = (): GameState => agentsTo(holding(base(), 'red', DEALMAKERS), 'yellow', 2, 1)
+
+  it('is the one alternative the Fate sets add, printed on Dealmakers, taken on Secure', () => {
+    expect(FATE_ALTS.map((a) => a.id)).toEqual(['bargain'])
+    expect(guildAlt('bargain')).toMatchObject({ id: 'bargain', card: DEALMAKERS, on: 'Secure' })
+    // A Guild card's alt: the holder is found among secured cards, not held lore.
+    expect(guildAlt('bargain').source).toBeUndefined()
+  })
+
+  it('is offered to the holder when a rival leads a card', () => {
+    expect(altsFor(ready(), 'red', 'Secure').map((a) => a.id)).toEqual(['bargain'])
+    const menu = secureMenu(ready())
+    expect(bargains(menu)).toHaveLength(1)
+    expect(bargains(menu)[0]).toMatchObject({ faction: 'red', then: THEN })
+    expect(String(bargains(menu)[0]!['label'])).toContain('Bargain')
+  })
+
+  it('makes Secure worth taking when it is the only thing Secure could do', () => {
+    // Red leads nothing, so the plain Secure has no card to take.
+    const state = ready()
+    expect(offered(secureMenu(state)).filter((a) => a.type === 'action/secure')).toEqual([])
+    expect(canTake(state, 'red', 'Secure', THEN)).toBe(true)
+    // Without the card the same position has nothing to secure.
+    expect(canTake(agentsTo(base(), 'yellow', 2, 1), 'red', 'Secure', THEN)).toBe(false)
+  })
+
+  it('is not offered with no card to bargain over', () => {
+    const idle = holding(base(), 'red', DEALMAKERS)
+    expect(altsFor(idle, 'red', 'Secure')).toEqual([])
+    expect(bargains(secureMenu(idle))).toEqual([])
+
+    // A card red leads is red's to secure and nobody's to bargain over.
+    const leading = agentsTo(idle, 'red', 2, 1)
+    expect(altsFor(leading, 'red', 'Secure')).toEqual([])
+    expect(offered(secureMenu(leading)).filter((a) => a.type === 'action/secure')).toHaveLength(1)
+  })
+
+  it('is not offered to a player who does not hold the card', () => {
+    const elsewhere = agentsTo(holding(base(), 'yellow', DEALMAKERS), 'blue', 2, 1)
+    expect(altsFor(elsewhere, 'red', 'Secure')).toEqual([])
+    expect(bargains(secureMenu(elsewhere))).toEqual([])
+    // Nor to anyone in a game where nobody holds it.
+    expect(bargains(secureMenu(agentsTo(base(), 'yellow', 2, 1)))).toEqual([])
+  })
+
+  it('is an alternative to Secure and to nothing else', () => {
+    for (const on of ['Influence', 'Tax', 'Build', 'Move', 'Repair', 'Battle'] as const) {
+      expect(altsFor(ready(), 'red', on).map((a) => a.id), on).not.toContain('bargain')
+    }
+  })
+
+  it('is refused by the base rules, which do not know what it does', () => {
+    const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'bargain', then: THEN }
+    expect(() => advance(ready(), take, registry)).toThrow('Bargain is not resolved by the base rules')
+  })
+})
+
+describe('Dealmakers cannot be raided away', () => {
+  const STOP: Action = { type: 'test/stop' }
+  const terminal = defaultRegistry().register({
+    id: 'test-terminal',
+    perform: (state: GameState, action: { type: string }) =>
+      action.type === 'test/stop'
+        ? { state, continue: C.ask('red', [{ type: 'test/stop', faction: 'red', label: 'stop' }], 'stop') }
+        : unhandled(state),
+  })
+
+  /** The raid red is offered after a battle against yellow that rolled `keys` keys. */
+  function raid(state: GameState, keys: number): readonly Action[] {
+    const ctx = {
+      faction: 'red',
+      system: state.board.systems[0],
+      enemy: 'yellow',
+      self: 0,
+      intercepted: 0,
+      ships: 0,
+      buildings: 0,
+      keys,
+      razed: false,
+      then: STOP,
+    }
+    const stoppable: GameState = { ...state, ruleChain: [...state.ruleChain, 'test-terminal'] }
+    const out = advance(stoppable, { type: 'battle/finish', ctx } as never, terminal)
+    return out.continue.kind === 'ask' ? out.continue.actions.filter((a) => a.type === 'battle/raid-take') : []
+  }
+
+  /** Yellow with Dealmakers, a Guild card that has a key cost, and a resource to take. */
+  function victim(): { state: GameState; other: string } {
+    const other = MINING_INTEREST
+    let state = holding(base(), 'yellow', DEALMAKERS)
+    state = { ...state, courtCards: move(state.courtCards, other, CourtPile.secured('yellow')) }
+    state = {
+      ...state,
+      resources: gain(state.resources, slotsOf(state, 'yellow'), 'Fuel', ResourceSlot.overflow('yellow')).tracker,
+    }
+    return { state, other }
+  }
+
+  it('a raid with every key there is offers the victim’s other cards and never Dealmakers', () => {
+    const { state, other } = victim()
+    const takes = raid(state, 6)
+    const cards = takes.filter((a) => a['kind'] === 'card').map((a) => a['target'])
+
+    // The raid is real: it reaches yellow's other card and its resources.
+    expect(cards).toContain(other)
+    expect(takes.some((a) => a['kind'] === 'resource')).toBe(true)
+    expect(cards).not.toContain(DEALMAKERS)
+    expect(takes.every((a) => (a['cost'] as number) > 0)).toBe(true)
+  })
+
+  it('a victim holding only Dealmakers has no card to lose', () => {
+    const state = holding(base(), 'yellow', DEALMAKERS)
+    expect(raid(state, 6).filter((a) => a['kind'] === 'card')).toEqual([])
+  })
+})

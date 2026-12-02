@@ -12,6 +12,7 @@ import { GameOverScreen } from './components/GameOverScreen.js'
 import { Board } from './components/Board.js'
 import { CourtPanel } from './components/CourtPanel.js'
 import { DraftScreen } from './components/DraftScreen.js'
+import { EmpireSheet, hasEmpire } from './components/EmpireSheet.js'
 import { LearnedScreen } from './components/LearnedScreen.js'
 import { ActionTray } from './components/ActionTray.js'
 import { PreludeScreen } from './components/PreludeScreen.js'
@@ -39,6 +40,13 @@ export function App(): JSX.Element {
    * the game stays playable behind it.
    */
   const [logOpen, setLogOpen] = useState(false)
+  /** Campaign: the Empire sheet. A reference, so local state like the log and open to every seat. */
+  const [empireOpen, setEmpireOpen] = useState(false)
+  // Leaving a game closes it, so the next game does not open with the last one's sheet up.
+  const inGame = result !== null
+  useEffect(() => {
+    if (!inGame) setEmpireOpen(false)
+  }, [inGame])
   useEffect(() => {
     if (!logOpen) return
     const onKey = (e: KeyboardEvent): void => {
@@ -145,6 +153,12 @@ export function App(): JSX.Element {
           <button className="ghost" onClick={() => setLogOpen((v) => !v)}>
             Log
           </button>
+          {/* Campaign only: standings, the Policy, the Trust and the laws. */}
+          {hasEmpire(state) ? (
+            <button className="ghost" onClick={() => setEmpireOpen(true)}>
+              Empire
+            </button>
+          ) : null}
           {loadControl}
           <button className="ghost" onClick={() => store.reset()}>
             New game
@@ -214,6 +228,9 @@ export function App(): JSX.Element {
       <ChapterInterlude />
       <EventInterlude />
       <GameOverScreen state={state} cont={cont} />
+      {empireOpen && hasEmpire(state) ? (
+        <EmpireSheet state={state} onClose={() => setEmpireOpen(false)} />
+      ) : null}
 
       <Watching canAct={acting}>
         {/*

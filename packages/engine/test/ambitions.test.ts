@@ -633,4 +633,79 @@ describe('scoring ambitions', () => {
     expect(out.state.power['blue']).toBe(3)
     expect(out.state.log.join(' ')).toContain('tied Empath')
   })
+
+  /*
+   * `ambitionWins`: the first places of the last scoring, each with the Power it paid. No base
+   * rule reads it. A mode does, to reward a win by its size (the campaign's Steward moves an
+   * objective marker by it), so what it holds has to be the Power actually gained: the same
+   * number that went on the track, and nothing for a place that was not an outright first.
+   */
+  describe('the first places of a scoring are kept for a mode to read', () => {
+    it('starts empty', () => {
+      const fresh = startGame({ board: 'Board3Frontiers', factions: [...THREE_F], seed: 1 }, registry).state
+      expect(fresh.ambitionWins).toEqual([])
+    })
+
+    it('records the winner with the Power they gained, city bonus included, and not second place', () => {
+      const out = advance(position([{ high: 6, low: 3 }, { high: 4, low: 2 }], 1), ScoreAmbitions(), registry)
+
+      // Yellow took 12 (the two highs and the city bonus). Blue's second place is not a win.
+      expect(out.state.ambitionWins).toEqual([{ faction: 'yellow', ambition: 'Empath', power: 12 }])
+      expect(out.state.power['blue']).toBe(5)
+    })
+
+    it('records the Power without the bonus while the city slots are covered', () => {
+      const out = advance(position([{ high: 6, low: 3 }], 2), ScoreAmbitions(), registry)
+      expect(out.state.ambitionWins).toEqual([{ faction: 'yellow', ambition: 'Empath', power: 6 }])
+    })
+
+    it('records what a leader left of the win, not the printed first place', () => {
+      // Violent (Warrior): first place in Empath pays the second-place value and no city bonus.
+      const s = position([{ high: 6, low: 3 }], 1)
+      const out = advance({ ...s, leaders: { ...s.leaders, yellow: 'leader06' } }, ScoreAmbitions(), registry)
+
+      expect(out.state.power['yellow']).toBe(3)
+      expect(out.state.ambitionWins).toEqual([{ faction: 'yellow', ambition: 'Empath', power: 3 }])
+    })
+
+    it('records nothing for a tie', () => {
+      const out = advance(psionic(position([{ high: 6, low: 3 }], 1), 'blue', 2), ScoreAmbitions(), registry)
+
+      // Both were paid, so the scoring did happen: a tie is simply not a first place.
+      expect(out.state.power['yellow']).toBe(3)
+      expect(out.state.ambitionWins).toEqual([])
+    })
+
+    it('records nothing when the out-of-play resources take first', () => {
+      // The two-player phantom, set ahead of everyone by the hook a mode lays it out with.
+      const s = position([{ high: 6, low: 3 }], 1)
+      const out = advance({ ...s, hooks: { ...s.hooks, phantomHolding: () => 9 } }, ScoreAmbitions(), registry)
+
+      expect(out.state.log.join(' ')).toContain('no one takes first')
+      // Yellow is second to it and is paid for that, which is not a win either.
+      expect(out.state.power['yellow']).toBe(3)
+      expect(out.state.ambitionWins).toEqual([])
+    })
+
+    it('lists every ambition won in one scoring, in the order they are scored', () => {
+      let s = position([{ high: 6, low: 3 }], 2)
+      const agent = contentsOf(s.figures, Location.reserve('blue')).find((id) => parseFigureId(id).piece === 'Agent')!
+      s = { ...s, figures: move(s.figures, agent, Location.captives('red')) }
+      s = { ...s, declared: [...s.declared, { ambition: 'Tyrant', marker: { high: 4, low: 2 }, round: 0 }] }
+      const out = advance(s, ScoreAmbitions(), registry)
+
+      expect(out.state.ambitionWins.map((w) => `${w.faction} ${w.ambition}`)).toEqual(['red Tyrant', 'yellow Empath'])
+      // Each entry is the Power that went on the track for it: red scored nothing else.
+      expect(out.state.ambitionWins[0]!.power).toBe(out.state.power['red'])
+    })
+
+    it('is replaced by each scoring, never added to', () => {
+      const first = advance(position([{ high: 6, low: 3 }], 2), ScoreAmbitions(), registry).state
+      expect(first.ambitionWins).toHaveLength(1)
+
+      // A later scoring with nothing declared won nothing, and says so.
+      const second = advance({ ...first, declared: [] }, ScoreAmbitions(), registry).state
+      expect(second.ambitionWins).toEqual([])
+    })
+  })
 })

@@ -19,11 +19,13 @@ import { createPortal } from 'react-dom'
 import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
+import { fateCardArt } from '../campaign-art.js'
 
 export type DraftKind = 'leader' | 'lore'
 
+/** A Fate Set's lore (the Steward's Imperial Authority) is drawn from its set, not the lore folder. */
 export function cardArt(id: string, kind: DraftKind): string {
-  return asset(`game-assets/${kind}/${id}.webp`)
+  return fateCardArt(id) ?? asset(`game-assets/${kind}/${id}.webp`)
 }
 
 export function cardName(id: string, kind: DraftKind): string {

@@ -743,3 +743,138 @@ save round-trip test had only passed because its game never stopped on that ques
 - In the browser, with real clicks: a lore card in the court rail and the shelf with its own
   art, secured, and then named on its holder's compact board; and the New Game plaque turned on,
   a campaign started, and the saved options carrying the setting.
+
+## 13. Slice 3: fates, and the first of them, the Steward
+
+The rules are the campaign rulebook's setup steps 2B to 2F (p6) and its page on objectives (p8):
+each player draws two "A" Fate cards and keeps one, sets up from the setup side of that fate's
+objective card, and stands an objective marker on the Power track. The marker moves down as the
+objective card says, and at 0 the objective is complete. A fate's own rules are printed on its
+cards, which were read from the cards themselves.
+
+**The setup option: a fate for a seat.** Eight fates can open a campaign and one is built. Until
+all eight are, a fate is not drawn: the game's options say who plays which
+(`CampaignSetup.fates`), each fate to one player at most, and a player left out plays without a
+fate or an objective. On the New Game screen it is a Fates field with a row for each seat: no
+fate, or any fate that is built. Giving a fate to one seat takes it from the seat that had it,
+so the screen cannot hold a choice the game would refuse, and a link beside the rows opens the
+fate to be read before the game starts. Drawing two and keeping one becomes the default once
+there are eight to draw from.
+
+The option travels in the game's options as the expansion lore does, so a save carries it. A
+game set up without fates has exactly the options it had before the option existed.
+
+**The Steward as built** (Fate 1).
+
+- **Setup.** Its player gains Imperial Authority and Dealmakers and takes the First Regent tile.
+  The first player takes the tile only when no setup gave it to anyone (p6, 2F).
+- **The objective, Consolidate Your Imperial Power.** The marker starts on 20, 17 or 14 for two,
+  three or four players. Each ambition the Steward wins while First Regent moves it one space
+  for each Power the win paid, the bonus for cities built included. Winning is first place and
+  not a tie (p8), so second place and a tie move nothing, and neither does a win while someone
+  else is First Regent. The marker stops at 0. When the act ends the log says where each marker
+  stood.
+- **Imperial Authority** (lore). Its holder taxes any city in a system the Empire controls as if
+  the city were Loyal, whatever the Presence and Truce laws say, and takes no captive for it.
+  The Empire controls a system with a fresh Imperial ship in it, so a system holding only
+  damaged ones is out of the card's reach. When its holder becomes an outlaw the card is buried
+  in the Court deck. From there it is lore in the Court like any other: a regent who secures it
+  holds it, and an outlaw who takes it buries it again.
+- **Dealmakers** (Guild, Psionic, cannot be raided). Its Bargain is taken in place of a Secure.
+  The holder chooses a Court card on which one rival has more agents than anyone else. Every
+  other agent on the card goes home, so the rival captures nobody, and the rival secures the
+  card through the ordinary rule: a Vox card resolves for them, and the Council is theirs. The
+  holder then influences once for each agent the rival had on the card, and secures once. An
+  Influence may be declined, and the Secure is skipped when there is nothing to secure.
+
+**What the engine gained.** No base rule reads any of it; each piece is there for a mode.
+
+- `GameState.ambitionWins`: the first places of the last scoring, each with the Power it paid.
+  The scoring already worked that number out; it now keeps it.
+- `RuleHooks.taxCaptures`: whether taxing a rival's city takes a captive. Empath's Bond already
+  taxed without one, and the hook is asked in the same three places the Bond is read.
+- Two card tables, `FATE_GUILD` and `FATE_LORE`, and `findLore`. The cards are named there and
+  dealt by nothing: they are in no deck and no lore pool, and a fate hands them to its player. A
+  Guild card with a key cost of 0 cannot be raided, which is how a raid's offer already read a
+  cost.
+- `bargainSlots` and `FATE_ALTS`. The Secure menu names the Bargain when its holder has a card
+  to bargain over. The base rules refuse to resolve it rather than do nothing.
+
+**On screen.** Slice 3 was also the point at which the campaign's own state was checked against
+what a player could see of it. What was missing and is now drawn:
+
+- **The fate on the boards.** A fate player's board wears the Fate card the way a drafted
+  leader's board wears the leader: a portrait panel on the acting player's board, the same art
+  washed behind a rival's. A chip beside the player's cards names the fate and the space its
+  marker stands on, and the fate's two cards sit in the rows with everything else the player
+  holds. Dealmakers shows the X of a card that cannot be raided, not a count of zero keys.
+- **The fate reader.** From the portrait, the chip, the Empire sheet or the start screen: the
+  objective card, the Fate card, the setup side and each of the fate's cards at readable size,
+  with the marker and, in a game, where each card is now (held, in the Court, buried, discarded).
+- **Standing on every board.** First Regent, Regent or Outlaw. A plain regent's board said
+  nothing before.
+- **The Empire sheet,** from a button in the top bar or any standing mark: every player's
+  standing, fate and favors; the three Policy cards with the one in force marked, and Guild
+  Envoys Depart at two players; the Imperial Trust; the three law cards and both sides of the
+  title card; the Council's two faces with the one showing marked; and the last event roll.
+  Each printed card opens at full size. Nothing on the sheet acts.
+- **The Bargain** is a card shelf like Secure, listing the cards a rival leads on.
+- **Scoring.** The chapter screen has a line for each objective marker and how far the scoring
+  moved it, and the screen that ends the act says how far short each objective stopped.
+- **Art.** A Fate Set's cards are numbered within the set whatever their kind, so they are in
+  the set's folder and not with the Court or the lore. Every reader now asks one module for the
+  path. The deploy's trim keeps the art the screen draws, and a test applies the workflow's own
+  commands to the art folders and holds the two lists equal.
+
+**Not built, or open.**
+
+- **What an objective earns or costs** is the Intermission's, which is not built. A completed
+  objective is announced and nothing follows from it yet.
+- **The other seven fates,** and the draw.
+- **An ordinary tax beside the card** is a reading. The card says its tax takes no captive.
+  Where its holder could have taxed the city without the card, by controlling the system with
+  no truce in the way, the tax is read as an ordinary one and takes its captive.
+- **The Council in a Bargain** is a reading. The Council is a card in the Court that a rival
+  can secure, so it can be bargained over, and the rival then holds the Council's decision.
+- **A Bargain inside a Bargain.** The Secure that ends a Bargain is the ordinary Secure menu, so
+  it offers the Bargain again where there is another card to bargain over. The card does not
+  say whether its last Secure may itself be a Bargain.
+- **The Influences left** are not counted on screen while a Bargain's holder takes them.
+- **The Court during placement.** The rail shows the base game's Court until setup ends and the
+  campaign's is dealt. It dates from section 11 and is not changed here.
+
+**Checks.**
+
+- `npm run same-seed`, on the engine with these changes, against the engine as of #62:
+  **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
+  All 2,850 finished; none stuck.
+- `packages/campaign/test/steward.test.ts`, 33 tests: the option in the options and across a
+  save, and the three setups it refuses; the Steward's setup at two to four players, and that
+  the same seed otherwise deals the same game; the objective for a win, the city bonus, second
+  place, a tie, a rival's win and a win while not First Regent; Imperial Authority at a Free
+  city and a rival regent's, with and without a captive, beside damaged ships and beside
+  another player's, and buried and taken back; the Bargain's offer, its captures, its
+  Influences and its Secure, with a Vox card, with the Council and with no agent left to
+  place; and whole games in which the marker only moves down, both cards are always
+  somewhere, and every save replays.
+- Engine tests with no campaign involved: 23 for the fate cards, the Bargain's offer and
+  `bargainSlots`, and that Dealmakers is never offered to a raid; 8 for `ambitionWins`; 4 for
+  `taxCaptures`.
+- Web tests: the fate picker's rules, a fate read off real games, the reader and the Empire
+  sheet rendered to markup, the boards' portrait, chip, standing marks and card rows, the art
+  paths against the files and against the deploy's trim, and the surface and shelf sweeps
+  playing campaigns with a Steward.
+- 126 deliberate breakages were each run against the tests: of the engine's four additions,
+  the Steward's rules, the setup option, the art paths, the deploy's trim, and the boards, the
+  sheet and the reader. Eight got past at first: another player's ship counting as the
+  Empire's for Imperial Authority; a captive taken from a rival regent under the truce where
+  the holder commands the system; no captive for anyone's tax; the Secure menu opened with
+  nothing to secure; the Secure lost when no Influence could be taken; every Guild card's
+  alternative taken for a Bargain; a marker reading complete before it was placed; and a
+  discarded fate card reading as in the Court. Each now has a test. One more showed a guard
+  that could change nothing, and it was removed.
+- In the browser, with real clicks: the fate picker and the reader on the start screen; a game
+  with a Steward, its portrait on the acting board and on a rival's, and the reader opened from
+  each; the standing marks and the Empire sheet with a law card opened from it; a whole Bargain
+  from a saved game, from the Secure shelf to the rival's secure, two Influences and the
+  Secure; and the objective lines on the chapter screen and at the end of the act.
