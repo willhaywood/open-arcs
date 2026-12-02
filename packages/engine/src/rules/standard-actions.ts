@@ -2065,8 +2065,9 @@ function performSecure(
   const cardId = cardInSlot(state, slot)
   if (cardId === undefined) throw new Error(`no card in court slot ${slot}`)
   const card = courtCard(cardId)
-  // A card that stays in the court is its mode's to secure: nothing here knows what it does.
+  // A card the base decks do not hold is its mode's to secure: nothing here knows what it does.
   if (card.kind === 'council') throw new Error(`${card.name} is not taken from the court`)
+  if (card.kind === 'lore') throw new Error(`${card.name} is lore: taking it from the court is its mode's to resolve`)
 
   let figures = state.figures
   let captured = 0

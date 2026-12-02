@@ -61,6 +61,12 @@ export interface CampaignState {
   readonly council: 'in session' | 'decided'
   /** Who secured the Council this round, and so is owed its decision when the round ends. */
   readonly councilSecuredBy: FactionId | undefined
+  /**
+   * A setup option: whether the lore shuffled into the Court deck is drawn from the Leaders &
+   * Lore Pack's cards as well as the base game's fourteen ("You can add any lore cards you want
+   * from expansion packs", p5). It arrives in the game's options and is never changed.
+   */
+  readonly expansionLore: boolean
 }
 
 const NOT_STARTED: CampaignState = {
@@ -72,11 +78,18 @@ const NOT_STARTED: CampaignState = {
   policy: 'peace',
   council: 'decided',
   councilSecuredBy: undefined,
+  expansionLore: false,
 }
 
-/** The campaign's state, or an empty one for a game that is not (yet) a campaign. */
+/**
+ * The campaign's state, or an empty one for a game that is not (yet) a campaign.
+ *
+ * Before setup runs, what is in `ext` is only the options the game was started with, so every
+ * field not given there reads as its starting value.
+ */
 export function campaignState(state: Pick<GameState, 'ext'>): CampaignState {
-  return (state.ext[CAMPAIGN_MODULE] as CampaignState | undefined) ?? NOT_STARTED
+  const held = state.ext[CAMPAIGN_MODULE] as Partial<CampaignState> | undefined
+  return held === undefined ? NOT_STARTED : { ...NOT_STARTED, ...held }
 }
 
 export function withCampaignState(state: GameState, patch: Partial<CampaignState>): GameState {

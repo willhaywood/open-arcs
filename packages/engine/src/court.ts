@@ -22,6 +22,7 @@
  */
 
 import type { FactionId, LocationId } from './ids.js'
+import { LORE } from './lore.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
 
@@ -67,10 +68,16 @@ export const COURT_SLOTS_TWO_PLAYER = 3
 export const AGENTS_PER_FACTION = 10
 
 /**
- * `council` is a card a mode sets in the court to stay there: it is influenced and secured like
- * the rest, and securing it takes nothing away. The base game has none.
+ * Two kinds the base decks do not hold, and a mode may put in the court:
+ *
+ *   - `council` is a card set in the court to stay there: it is influenced and secured like the
+ *     rest, and securing it takes nothing away.
+ *   - `lore` is a lore card (`lore.ts`) dealt into the court instead of drafted.
+ *
+ * The base rules offer both for Influence and Secure and count the agents on them. What securing
+ * one *does* is its mode's to resolve.
  */
-export type CourtCardKind = 'guild' | 'vox' | 'council'
+export type CourtCardKind = 'guild' | 'vox' | 'council' | 'lore'
 
 export interface CourtCard {
   readonly id: string
@@ -162,8 +169,11 @@ const BY_ID = new Map([...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL].map((c)
 
 export function courtCard(id: string): CourtCard {
   const found = BY_ID.get(id)
-  if (found === undefined) throw new Error(`unknown court card: ${id}`)
-  return found
+  if (found !== undefined) return found
+  // A lore card in the court, where a mode has dealt one: it has its lore name and no suit.
+  const lore = LORE.find((c) => c.id === id)
+  if (lore !== undefined) return { id, name: lore.name, kind: 'lore' }
+  throw new Error(`unknown court card: ${id}`)
 }
 
 /** Where court *cards* live. Agents standing on a slot live in `Location.court(n)`. */

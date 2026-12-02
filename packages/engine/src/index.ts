@@ -75,7 +75,7 @@ export {
   phantomHolding,
   rivalHoldings,
 } from './rules/ambitions.js'
-export { BattleModule, battleFleet, canBattle, interceptionRisk, targetsAt } from './rules/battle.js'
+export { BattleModule, battleFleet, canBattle, interceptionRisk, riflesSources, targetsAt } from './rules/battle.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule } from './rules/vox.js'
 
@@ -113,6 +113,12 @@ export interface NewGameOptions {
    * build does not have fails at its first action with the missing module's name.
    */
   readonly modules?: readonly RuleModuleId[]
+  /**
+   * What a named module starts with, keyed by its id: the starting value of `GameState.ext`. It
+   * is how a mode takes options of its own, and it is here so that a save carries them. The
+   * engine copies it in and never reads it.
+   */
+  readonly ext?: Readonly<Record<RuleModuleId, unknown>>
   /** Omitted for a base game; present to play with leaders and lore. */
   readonly leadersAndLore?: LeadersAndLoreOptions
   /**
@@ -171,7 +177,7 @@ export function createGame(options: NewGameOptions): GameState {
       'vox',
     ],
     hooks: {},
-    ext: {},
+    ext: { ...(options.ext ?? {}) },
     act: 0,
     chapter: 0,
     round: 0,

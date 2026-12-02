@@ -66,7 +66,9 @@ export function CardZoom({
                 ? decided
                   ? 'Decided'
                   : 'In Session'
-                : 'Guild card'}
+                : card.kind === 'lore'
+                  ? 'Lore card'
+                  : 'Guild card'}
           </div>
           {children}
           <button className="ghost" onClick={onClose}>

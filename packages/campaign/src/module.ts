@@ -31,8 +31,10 @@ import {
   performSecureIntrigue,
   performVoxDone,
   performVoxTrigger,
+  performTakeLore,
   securesCouncil,
   securesIntrigue,
+  takesLore,
 } from './court.js'
 import {
   performArm,
@@ -174,7 +176,11 @@ export const CampaignModule: RuleModule = {
       case 'action/secure':
         if (securesCouncil(action)) return performSecureCouncil(state, action)
         if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
+        if (takesLore(state, action)) return performTakeLore(state, action)
         return unhandled(state)
+      case 'action/ransack':
+        // A lore card may be ransacked out of the Court like any other, and is lore all the same.
+        return takesLore(state, action) ? performTakeLore(state, action) : unhandled(state)
       case 'campaign/council':
         return performCouncil(state, action)
       case 'campaign/council-steal':

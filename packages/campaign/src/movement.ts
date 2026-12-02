@@ -23,18 +23,29 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, Syst
 
 import { isRegent, withCampaignState } from './state.js'
 
-/** A regent's answer: `imperial` ships go with the move it was about to make. */
+/**
+ * A regent's answer: `imperial` ships go with the move it was about to make.
+ *
+ * The move is carried without its label. The journal drops an action's own label, so a move that
+ * comes back from a save has none; carrying the label here made the same question read
+ * differently in a loaded game than in the game that was saved.
+ */
 export const Escort = (faction: FactionId, to: SystemId, imperial: number, moving: Action): Action => ({
   type: 'campaign/escort',
   faction,
   to,
   imperial,
-  move: moving,
+  move: unlabelled(moving),
   label:
     imperial === 0
       ? 'No Imperial ships'
       : `Bring ${imperial} Imperial ship${imperial === 1 ? '' : 's'}`,
 })
+
+function unlabelled(action: Action): Action {
+  const { label: _label, ...rest } = action
+  return rest as Action
+}
 
 const isMove = (action: Action): boolean =>
   action.type === 'action/move-ships' || action.type === 'action/move-more-go'

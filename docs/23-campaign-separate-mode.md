@@ -303,6 +303,7 @@ one are built, and nothing puts one on the map before the events do.
   move a player's own fleet in.
 - **Lore that says "Loyal" ships** counts the holder's own ships and not the Imperial ships
   fighting beside them. No lore reaches a campaign game until the campaign Court is built.
+  (That is what the cards say, and it is the right reading: section 12.)
 - **The Presence Law's "build at them"** (p10) is not interpreted. Building still needs a piece
   of the builder's own in the system, which is the base rule.
 - **Names on screen.** The battle and raid windows name the Empire, the Blight and the Free
@@ -500,6 +501,9 @@ base rule that reads it.
   the sweep reaches too rarely to prove; tests were added and all six now fail.
 - In the browser, with real clicks: the Govern dialog, a choice in the Demand, and the two
   Imperial ships placed on the map, with the Trust's count and the Favors on the player board.
+- `npm run same-seed`, on the engine with this hook, against the engine as of #62:
+  **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
+  All 2,850 finished; none stuck. The run finished after this part was merged.
 
 ## 11. Slice 2, part three: the campaign Court and the Imperial Council
 
@@ -581,6 +585,7 @@ cards, about 0.7 MB. The rest of `empire/` is still removed.
 
 - **Lore in the Court deck.** Setup shuffles one lore card per player into the deck after the
   deal. It is left for a change of its own, with each lore card checked against the laws.
+  (Built since: section 12.)
 - **The Summit** the Council's securer may call, and the Petition that flips the Council back
   In Session (slice 4). Until then only Council Intrigue reopens it.
 - **Attached cards.** Nothing attaches a card to another yet.
@@ -610,3 +615,131 @@ cards, about 0.7 MB. The rest of `empire/` is still removed.
 - In the browser, with real clicks: the Council secured from the shelf, its decision at the
   round's end, the new First Regent governing with the three Policy cards drawn, and the Council
   dimmed in the rail.
+- `npm run same-seed`, on the engine with the court widened, against the engine as of #62:
+  **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
+  All 2,850 finished; none stuck.
+
+## 12. Lore in the Court deck
+
+The rule is the campaign rulebook's setup step J (p5): after the row is dealt, one lore card per
+player is shuffled into the Court deck, from the lore deck the base game uses.
+
+**Built.**
+
+- **The lore joins the deck.** One card a player, drawn at random and shuffled through the
+  deck, so none starts in the row. Which cards went in is not logged: the table learns as they
+  turn up. They are drawn from the base game's fourteen unless the table asks for the expansion's
+  as well (below).
+- **Taking one.** A lore card in the row is influenced, secured and ransacked like any other.
+  The agents on it go as they always do, the slot is refilled, and the card is then the taker's
+  lore exactly as a drafted card is: every lore rule reads the same place.
+- **It is not a Guild card.** Diplomatic Fiasco does not count it, Guild Envoys do not take it,
+  it cannot be raided away, and it has no Crisis.
+- **On screen.** A lore card in the Court is drawn with its own art, and a held one is named on
+  its holder's board. Guild cards and lore are on every player's board, the compact boards of
+  the players not acting among them, for the whole table to read; a test renders the boards and
+  holds that.
+
+**The setup option: expansion lore.** The rulebook leaves it to the table to add lore from
+expansion packs to this deck (p5), so it is a setting and it is off unless asked for. On the New
+Game screen it is a plaque under the campaign's description, "Expansion lore in the Court"; in
+code it is `CampaignSetup.expansionLore`. With it on, the deck's lore is drawn from all
+twenty-eight official cards. The two fan-made cards are never among them.
+
+The setting travels in the game's options, as the campaign's starting state, so a save carries
+it and a loaded game deals the same deck. A game set up without it has exactly the options it
+had before the setting existed: the same seed deals the same game, and old saves load unchanged.
+
+**What the engine gained.**
+
+- A fourth kind of court card, `lore`. The base rules name it and offer it for Influence and
+  Secure, and refuse to take it: where it goes is its mode's to resolve, as with the Council.
+- `NewGameOptions.ext`, what a named module starts with. It is how a mode takes options of its
+  own. The engine copies it into `GameState.ext` and never reads it.
+- Survival Overrides asks `mayHarm` of each ship it could destroy. In a base game no mode
+  answers, and its victims are who they were.
+- `riflesSources` is exported for a test.
+
+**The fourteen cards under the laws.** Every lore card that counts ships says *Loyal* ships, and
+an Imperial ship a regent commands is not Loyal. So each card counts its holder's own ships and
+nothing else, which is what the base rules already did. Section 8 listed that as a gap; it is
+the cards' wording.
+
+| Card | Beside Imperial ships | Checked |
+| --- | --- | --- |
+| Tool Priests | Builds at any city in a system its holder controls, a Free city or a rival regent's among them. Building is not harm | test |
+| Galactic Rifles | Keeps the truce: no shot at the Empire, or at a rival regent beside Imperial ships. An outlaw is a target | test |
+| Sprinter Drives | Moves fresh Loyal ships once more. Imperial ships do not sprint: the extra move asks for no escort | by reading |
+| Mirror Plating | One more Intercept for its holder defending. The strikes come from the whole defending fleet, as any Intercept does | by reading |
+| Hidden Harbors | Reads its holder's own fresh starport | by reading |
+| Signal Breaker | Asks that its holder's own ships be fresh. A damaged Imperial ship in the fleet does not matter | test |
+| Repair Drones | Repairs a Loyal ship that attacked, never an Imperial one | test |
+| Gate Ports | Captures an agent when a rival moves in. A capture is not harm, so the truce does not stop it | by reading |
+| Cloud Cities, Gate Stations, Living Structures | Build and tax the holder's own buildings. Nothing in the laws touches them | by reading |
+| Railgun Arrays | Needs a fresh Loyal ship defending. Fresh Imperial ships alone do not arm it | test |
+| Ancient Holdings | A slot like the others: the Imperial Demand can take from it, and an outlaw at the Council can fill it | test |
+| Seeker Torpedoes | One reroll for each fresh Loyal ship attacking, not for each ship in the fleet | test |
+
+**The fourteen expansion cards under the laws.** Two needed a rule of their own; the rest read
+correctly as the base game plays them.
+
+| Card | Under the laws | Checked |
+| --- | --- | --- |
+| Survival Overrides | Martyr destroys a ship, and destroying is harm. A regent's victims leave out Imperial ships and a rival regent's ships beside them; an outlaw's do not | test |
+| Empath's Bond | Taxes any city as if Loyal. A Free city is one of any, so its holder taxes one wherever it stands. A rival regent's city beside Imperial ships stays under the truce, which names tax | test |
+| Predictive Sensors | Pulls in its holder's own fresh ships from the systems next door. Imperial ships are not Loyal and are not pulled | by reading |
+| Force Beams | Guide moves any ships through its holder's starport, Imperial ones among them. Moving a ship is not harm | by reading |
+| Raider Exosuits | One raid die where the defender has no buildings. Nothing in the laws touches it | by reading |
+| Empath's Vision | Rerolls a battle roll. It does not reach the event dice (below) | by reading |
+| Keeper's Trust, Keeper's Solidarity | Guard their holder's resources and Guild cards in a raid | by reading |
+| Warlord's Cruelty | Taxes a city a second time. The city must still be one the laws let its holder tax | by reading |
+| Warlord's Terror, Tyrant's Ego | Return a trophy or a captive to act. An Imperial ship held as a trophy goes back to the Empire's supply | by reading |
+| Tyrant's Authority | Annexes a building in a system its holder controls, a Free one among them. See the open reading below | by reading |
+| Tycoon's Ambition, Tycoon's Charm | Read the holder's own resources and the ambition markers | by reading |
+
+**Found along the way.** The question that asks how many Imperial ships a fleet brings carried
+the move's label inside it. The journal drops a label, so the same question read differently in
+a loaded game than in the game that was saved. It carries the move without the label now. The
+save round-trip test had only passed because its game never stopped on that question.
+
+**Not built, or open.**
+
+- **Signal Breaker with no Loyal ship attacking: decided, it stays as it is.** A regent may
+  attack with Imperial ships alone, and "all of its own ships are fresh" is then true of none.
+  The card applies.
+- **Empath's Bond and the truce** is a reading. The card says any city; the truce says a regent
+  cannot tax a rival regent beside Imperial ships. The truce is kept here. The reference lets
+  the card through.
+- **Tyrant's Authority beside Imperial ships** is a reading. A regent in command controls the
+  system, so it may annex a rival regent's building there. Annexing sends the building home
+  rather than destroying it, and the truce names battle, hit, damage, destroy and tax. It is
+  left as the base game plays it.
+- **Empath's Vision and the campaign's own dice.** The event roll and a Crisis roll are not
+  battle rolls and are not offered for a reroll.
+- **Keeper's Trust and the Imperial Trust.** An outlaw stealing from the Trust at the Council is
+  not stopped by the First Regent's Keeper's Trust.
+- **Lore and flagships** (p25) is an Act II rule.
+
+**Checks.**
+
+- `npm run same-seed`, on the engine with these changes, against the engine as of #62:
+  **2,850 games, 0 changed** — every ladder level, base and Leaders & Lore, two to four players.
+  All 2,850 finished; none stuck.
+- `packages/campaign/test/lore.test.ts`, 23 tests: the deal at two to four players; the setup
+  option, in the options, in the deal and across a save; a lore card influenced, secured and
+  ransacked; Ancient Holdings' slot arriving with the card; what the Court's own rules do with
+  lore; the seven base cards and the two expansion cards above; and two sets of whole games.
+  In 48 games every lore card is counted after every answer and every save replays; lore turns
+  up only as the Court's other cards are taken, so those games take ten cards and use their
+  rules sixteen times. In 24 more, every expansion card is in a player's hands from the first
+  turn, and every Martyr and every tax a regent is offered is held to the truce.
+- Engine tests for a lore card in the court with no campaign involved, for `options.ext`, and
+  for Survival Overrides under `mayHarm`; web tests for the court art and for the cards drawn on
+  every player's board; and the surface sweep plays a campaign with the option on.
+- Forty-three deliberate breakages of these rules, of the four battle readings above, of the
+  setup option and of the boards' card rows were each run against the tests. Two got past at
+  first: the art path for a lore card in the court, and the option being read as the whole of
+  the campaign's state. Each now has a test.
+- In the browser, with real clicks: a lore card in the court rail and the shelf with its own
+  art, secured, and then named on its holder's compact board; and the New Game plaque turned on,
+  a campaign started, and the saved options carrying the setting.

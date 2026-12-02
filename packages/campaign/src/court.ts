@@ -18,8 +18,12 @@
  * the same gesture as a base one (pick a city, pick a cluster), it is asked with the base action
  * type and answered here, so the board already knows how to draw it.
  *
- * Not built: the lore shuffled into the deck (docs/23), cards attached to other cards, and the
- * Summit a Council's securer may call.
+ *   - **Lore** is shuffled into the deck after the row is dealt, one card a player, from the
+ *     base game's lore deck, or from the expansion's as well when the game was set up so. A lore
+ *     card in the row is influenced and secured like any other, and whoever takes it holds that
+ *     lore from then on, as if it had been drafted.
+ *
+ * Not built: cards attached to other cards, and the Summit a Council's securer may call.
  */
 
 import {
@@ -34,6 +38,7 @@ import {
   courtCard,
   courtSlots,
   hasGuild,
+  lorePool,
   move,
   moveAll,
   openSlots,
@@ -84,6 +89,12 @@ export const COUNCIL_SLOT = 0
 /** Where the base Court's other cards wait out a campaign. Nothing draws from it. */
 const BOX = 'court:box'
 
+/**
+ * Where a lore card goes once it is taken from the Court. Who holds it is `state.lores`, which
+ * is where every lore rule looks; this pile only keeps the card out of the deck and the discard.
+ */
+const LORE_TAKEN = 'court:lore'
+
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
 const cardIn = (state: GameState, slot: number): string | undefined =>
@@ -128,13 +139,33 @@ export function dealCampaignCourt(state: GameState): GameState {
   }
   courtCards = place(courtCards, [IMPERIAL_COUNCIL.id], CourtPile.slot(COUNCIL_SLOT))
 
+  /*
+   * Setup J, after the row is dealt: "Shuffle 1 lore card per player at random from the lore deck
+   * into the Court deck. Use the same lore deck as you use in the base game. You can add any lore
+   * cards you want from expansion packs." The base game's lore is the fourteen base cards, and
+   * the Leaders & Lore Pack's fourteen join them when the game was set up to include them. Which
+   * cards went in is not logged: the table does not know until they turn up.
+   */
+  const [lore, afterLore] = shuffle(
+    rng,
+    lorePool(campaignState(state).expansionLore).map((c) => c.id),
+  )
+  const added = lore.slice(0, state.factions.length)
+  courtCards = place(register(courtCards, LORE_TAKEN), added, CourtPile.deck())
+  const [deck, shuffled] = shuffle(afterLore, contentsOf(courtCards, CourtPile.deck()))
+  courtCards = moveAll(moveAll(courtCards, deck, BOX), deck, CourtPile.deck())
+
   const dealt = row.map((n) => courtCard(contentsOf(courtCards, CourtPile.slot(n))[0]!).name)
   return withCampaignState(
     {
-      ...said(state, `The Court: the Imperial Council in session, then ${dealt.join(', ')}`),
+      ...said(
+        state,
+        `The Court: the Imperial Council in session, then ${dealt.join(', ')}`,
+        `${added.length} lore cards were shuffled into the Court deck`,
+      ),
       courtCards,
       figures: register(state.figures, Location.court(COUNCIL_SLOT)),
-      rng,
+      rng: shuffled,
     },
     { council: 'in session' },
   )
@@ -174,6 +205,52 @@ function buryFromRow(state: GameState, slot: number): GameState {
   let figures = state.figures
   for (const id of agentsOn(state, slot)) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
   return refill(bury({ ...state, figures }, card), slot)
+}
+
+// --- lore in the Court ---------------------------------------------------------------------
+
+/** True when `action` secures or ransacks a slot whose card is lore. */
+export function takesLore(state: GameState, action: Action): boolean {
+  const card = cardIn(state, action['slot'] as number)
+  return card !== undefined && courtCard(card).kind === 'lore'
+}
+
+/**
+ * A lore card taken from the Court. The agents on it go as on any card that is secured, or
+ * ransacked after razing a city; the card itself is then the taker's lore, exactly as a drafted
+ * one is, and the slot is refilled.
+ */
+export function performTakeLore(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const slot = action['slot'] as number
+  const ransacked = action.type === 'action/ransack'
+  const card = cardIn(state, slot)
+  if (card === undefined) throw new Error(`no card in court slot ${slot}`)
+  const name = courtCard(card).name
+
+  let figures = state.figures
+  let taken = 0
+  for (const id of agentsOn(state, slot)) {
+    if (parseFigureId(id).color === faction) {
+      figures = move(figures, id, Location.reserve(faction))
+    } else {
+      figures = move(figures, id, ransacked ? Location.trophies(faction) : Location.captives(faction))
+      taken += 1
+    }
+  }
+  const lines = [`${faction} ${ransacked ? 'ransacked' : 'secured'} ${name}`]
+  if (taken > 0) {
+    lines.push(ransacked ? `${faction} took ${taken} agent(s) as trophies` : `${faction} captured ${taken} agent(s)`)
+  }
+  lines.push(`${faction} now holds the lore ${name}`)
+
+  const next: GameState = {
+    ...said(state, ...lines),
+    figures,
+    courtCards: move(state.courtCards, card, LORE_TAKEN),
+    lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), card] },
+  }
+  return { state: refill(next, slot), continue: C.then(action['then'] as Action) }
 }
 
 // --- the Imperial Council ------------------------------------------------------------------

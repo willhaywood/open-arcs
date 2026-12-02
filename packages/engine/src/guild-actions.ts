@@ -270,7 +270,12 @@ export function martyrPairs(
   const out: { system: SystemId; martyr: string; victims: string[] }[] = []
   for (const system of state.board.systems) {
     const here = shipsIn(state, system)
-    const victims = here.filter((id) => parseFigureId(id).color !== faction)
+    // Destroying a ship is harm, so a mode that protects a color from this faction protects it
+    // here too (`RuleHooks.mayHarm`).
+    const victims = here.filter((id) => {
+      const color = parseFigureId(id).color
+      return color !== faction && state.hooks.mayHarm?.(state, faction, color, system) !== false
+    })
     if (victims.length === 0) continue
     for (const martyr of here) {
       const f = parseFigureId(martyr)

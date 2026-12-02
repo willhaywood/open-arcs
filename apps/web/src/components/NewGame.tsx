@@ -92,6 +92,12 @@ export function NewGame(): JSX.Element {
    * Leaders & Lore draft (the campaign has fates instead) and the bot seats (it has no bots yet).
    */
   const [campaign, setCampaign] = useState(false)
+  /**
+   * Campaign only: draw the Court deck's lore from the Leaders & Lore Pack's cards as well as the
+   * base game's fourteen. The rulebook leaves it to the table ("You can add any lore cards you want
+   * from expansion packs"), so it is off until asked for.
+   */
+  const [campaignLore, setCampaignLore] = useState(false)
 
   // --- Leaders and Lore ---
   const [leaders, setLeaders] = useState(false)
@@ -124,7 +130,7 @@ export function NewGame(): JSX.Element {
 
   /** The options this screen has assembled, shared by the local and multiplayer paths. */
   function chosenOptions(): NewGameOptions | null {
-    if (campaign) return campaignOptions({ factions: ALL_FACTIONS.slice(0, players), seed })
+    if (campaign) return campaignOptions({ factions: ALL_FACTIONS.slice(0, players), seed, expansionLore: campaignLore })
     if (picked === null) return null
     const seats = ALL_FACTIONS.slice(0, players)
     return {
@@ -164,7 +170,7 @@ export function NewGame(): JSX.Element {
 
   function enterGame(): void {
     if (campaign) {
-      store.start(campaignOptions({ factions: ALL_FACTIONS.slice(0, players), seed }))
+      store.start(campaignOptions({ factions: ALL_FACTIONS.slice(0, players), seed, expansionLore: campaignLore }))
       return
     }
     if (picked === null) return
@@ -262,6 +268,23 @@ export function NewGame(): JSX.Element {
               where you have pieces of your own. Not in this preview yet: fates, summits
               and bots.
             </em>
+          ) : null}
+          {campaign ? (
+            <div className="ng-boxes ng-campaign-lore">
+              <label
+                className={`ng-plaque${campaignLore ? ' on' : ''}`}
+                title="One lore card a player is shuffled into the Court deck. With this on they are drawn from all 28 lore cards, not only the base game's 14."
+              >
+                <input
+                  type="checkbox"
+                  checked={campaignLore}
+                  disabled={revealed}
+                  onChange={(e) => setCampaignLore(e.target.checked)}
+                />
+                <span className="ng-plaque-text">Expansion lore in the Court</span>
+                <em className="ng-plaque-sub">lore 15-28 as well as 1-14</em>
+              </label>
+            </div>
           ) : null}
         </div>
 
