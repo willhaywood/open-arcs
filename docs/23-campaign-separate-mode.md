@@ -697,7 +697,7 @@ correctly as the base game plays them.
 | Force Beams | Guide moves any ships through its holder's starport, Imperial ones among them. Moving a ship is not harm | by reading |
 | Raider Exosuits | One raid die where the defender has no buildings. Nothing in the laws touches it | by reading |
 | Empath's Vision | Rerolls a battle roll. It does not reach the event dice (below) | by reading |
-| Keeper's Trust, Keeper's Solidarity | Guard their holder's resources and Guild cards in a raid | by reading |
+| Keeper's Trust, Keeper's Solidarity | Guard their holder's resources and Guild cards in a raid. Solidarity counts frozen resources (section 20) | by reading |
 | Warlord's Cruelty | Taxes a city a second time. The city must still be one the laws let its holder tax | by reading |
 | Warlord's Terror, Tyrant's Ego | Return a trophy or a captive to act. An Imperial ship held as a trophy goes back to the Empire's supply | by reading |
 | Tyrant's Authority | Annexes a building in a system its holder controls, a Free one among them. See the open reading below | by reading |
@@ -1511,3 +1511,27 @@ card, so the same-seed census was not run.
   nothing for the Relic; and the dice, both Blight Crises, the Fate Crisis stop emptying the
   card, and the Court Crisis after it. No console errors.
 - The full suite passes, 1677 tests in 91 files, and the typecheck is clean.
+
+## 20. Keeper's Solidarity counts frozen resources
+
+Keeper's Solidarity keeps a rival from stealing its holder's Guild card while the holder has a
+resource of the card's suit. The raid read only the holder's slots. The official card library's
+FAQ on the card says what you have is everything in your play area, resources on cards
+included, frozen or not.
+
+- **The raid now reads `alsoHolds`** for the holder, the hook the ambitions read (sections 13
+  and 19). A Magnate with Fuel on the Merchant League keeps their Fuel Guild cards, and a First
+  Regent with a Relic in the Imperial Trust keeps their Relic ones. The Trust's tokens are the
+  First Regent's for this as they are for the ambitions.
+- **A base game is untouched.** Its hooks are empty, so the count is the slots, as before.
+  The same-seed census was not run.
+- **Keeper's Trust is left as it was.** It reads the raider's resources, and the FAQ ruling is on
+  Solidarity's own wording. Whether a raider's frozen resources stop them taking that type is
+  open.
+
+**Checks.**
+
+- An engine test with a mode reporting a Relic outside the holder's slots: the Relic Guild card
+  cannot be raided, and with none reported it can. A campaign test with the Magnate holding
+  Gatekeepers and Keeper's Solidarity: a Fuel on the Merchant League shields the card, and a
+  Relic there does not. Both fail with the change undone.

@@ -1185,14 +1185,16 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
    *   **Keeper's Solidarity** (lore22) — "Rivals cannot steal Guild cards from you while you have
    *   any resources of the same type", where the type is the card's own suit. The card's own
    *   example — Relics plus Sworn Guardians and neither can be stolen — is the two working
-   *   together.
+   *   together. The resources you have are "everything in your play area, including resources
+   *   on cards, even if frozen" (the official FAQ), so what a mode keeps for the victim outside
+   *   their slots counts too, through the hook the ambitions read (`RuleHooks.alsoHolds`).
    */
   const trust = loreActive(state, victim, KEEPERS_TRUST)
   const solidarity = loreActive(state, victim, KEEPERS_SOLIDARITY)
   const raiderHolds = (r: Resource): boolean =>
     countResource(state.resources, slotsOf(state, ctx.faction), r) > 0
   const victimHolds = (r: Resource): boolean =>
-    countResource(state.resources, slotsOf(state, victim), r) > 0
+    countResource(state.resources, slotsOf(state, victim), r) + (state.hooks?.alsoHolds?.(state, victim, r) ?? 0) > 0
 
   // Resources, one option per occupied slot the keys can afford.
   for (const slot of slotsOf(state, victim)) {
