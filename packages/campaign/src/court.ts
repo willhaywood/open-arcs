@@ -34,6 +34,7 @@ import {
   Location,
   SWORN_GUARDIANS,
   StandardActionsModule,
+  attachedTo,
   contentsOf,
   courtCard,
   courtSlots,
@@ -181,9 +182,38 @@ export function campaignCourtSlots(state: GameState): readonly number[] | undefi
 
 // --- shared: leaving the court -------------------------------------------------------------
 
-/** Fill an empty slot from the top of the deck, as the base rules do after a secure. */
+/**
+ * "When you secure a card, also secure its attached card" (p27), for the secures this module
+ * resolves itself. The base Secure does the same for the rest. Only Guild cards are attached so far.
+ */
+function takeAttached(
+  state: GameState,
+  slot: number,
+  faction: FactionId,
+): { courtCards: GameState['courtCards']; lines: string[] } {
+  const attached = attachedTo(state, slot)
+  if (attached === undefined) return { courtCards: state.courtCards, lines: [] }
+  return {
+    courtCards: move(state.courtCards, attached, CourtPile.secured(faction)),
+    lines: [`${faction} also took ${courtCard(attached).name}, attached to it`],
+  }
+}
+
+/**
+ * Fill an empty slot from the top of the deck, as the base rules do after a secure. A card that
+ * was attached to the one that left slides down in its place instead: "If a card is removed from
+ * the Court in any way and it has an attached card, refill the Court by sliding down the attached
+ * card" (p27).
+ */
 function refill(state: GameState, slot: number): GameState {
   if (cardIn(state, slot) !== undefined) return state
+  const attached = attachedTo(state, slot)
+  if (attached !== undefined) {
+    return {
+      ...said(state, `${courtCard(attached).name}, attached to the card that left, slid down in its place`),
+      courtCards: move(state.courtCards, attached, CourtPile.slot(slot)),
+    }
+  }
   const top = contentsOf(state.courtCards, CourtPile.deck())[0]
   if (top === undefined) return said(state, 'No cards left to refill the court')
   return { ...state, courtCards: move(state.courtCards, top, CourtPile.slot(slot)) }
@@ -205,7 +235,10 @@ function buryFromRow(state: GameState, slot: number): GameState {
   const card = cardIn(state, slot)
   if (card === undefined) return state
   let figures = state.figures
-  for (const id of agentsOn(state, slot)) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+  // With a card attached, the agents stay for it: "Place all agents from the removed card onto
+  // the previously attached card" (p27). Agents stand on the slot, so they need not move.
+  const kept = attachedTo(state, slot) === undefined ? agentsOn(state, slot) : []
+  for (const id of kept) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
   const refilled = refill(bury({ ...state, figures }, card), slot)
   const drawn = cardIn(refilled, slot)
   return drawn === undefined ? refilled : said(refilled, `${courtCard(drawn).name} was drawn into the Court in its place`)
@@ -247,11 +280,12 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
     lines.push(ransacked ? `${faction} took ${taken} agent(s) as trophies` : `${faction} captured ${taken} agent(s)`)
   }
   lines.push(`${faction} now holds the lore ${name}`)
+  const taking = takeAttached(state, slot, faction)
 
   const next: GameState = {
-    ...said(state, ...lines),
+    ...said(state, ...lines, ...taking.lines),
     figures,
-    courtCards: move(state.courtCards, card, LORE_TAKEN),
+    courtCards: move(taking.courtCards, card, LORE_TAKEN),
     lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), card] },
   }
   // The slot is refilled first: a card its taker must bury goes under the deck, not back in the row.
@@ -279,8 +313,10 @@ export function performSecureCouncil(state: GameState, action: Action): RuleResu
   }
   const lines = [`${faction} secured the Imperial Council`]
   if (captured > 0) lines.push(`${faction} captured ${captured} agent(s)`)
+  // The Council stays in its slot, and the card attached to it is secured (p14 and p27).
+  const taking = takeAttached(state, COUNCIL_SLOT, faction)
   const next = withCampaignState(
-    { ...said(state, ...lines), figures },
+    { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards },
     { council: 'decided', councilSecuredBy: faction },
   )
   return { state: next, continue: C.then(action['then'] as Action) }

@@ -1535,3 +1535,108 @@ included, frozen or not.
   cannot be raided, and with none reported it can. A campaign test with the Magnate holding
   Gatekeepers and Keeper's Solidarity: a Fuel on the Merchant League shields the card, and a
   Relic there does not. Both fail with the change undone.
+
+## 21. The fourth fate: the Advocate
+
+The rules are Fate Set 4's own cards (the Fate card, both sides of the objective card, Guild
+Investigators and Guild Overseers) and the rulebook's page on attached cards (p27) and its
+Council (p14). The official card library has two rulings on Guild Overseers: its limit is on
+Prelude actions and new actions only, and second place in an ambition worth 0 Power is still
+second place. The fan site's FAQ rules that Recover cannot be taken with no card to attach to.
+What the cards leave open is a reading, listed below.
+
+**The Advocate as built** (Fate 4, Act I).
+
+- **Setup.** Its player gains Guild Investigators and Guild Overseers.
+- **The objective, Prove Yourself to the Overseers.** The marker starts on 18 at any count of
+  players, and moves only while the Advocate holds Guild Overseers, in two ways.
+  - **A Guild card's Prelude action that discards the card:** 3.
+  - **Recover, Guild Investigators' action:** 2.
+- **Guild Investigators** (Guild, Psionic). Recover, in place of a Move: attach the topmost
+  Guild card of the Court discard pile to a card in the Court with no agents on it. It is
+  offered only when there is a Guild card to take and a card to attach it to.
+- **Guild Overseers** (Guild, Relic). Its holder may use the actions on Guild cards only while
+  first or second for a declared ambition. That covers Guild Prelude actions, Lattice Spies'
+  seize, and the alternatives a Guild card offers (Manufacture, Recover and the rest). A Guild
+  card's other text is not limited. The card's When Secured is for Act II, and the setup card
+  says not to resolve it now.
+- **An attached card.** Whoever secures the card it is attached to takes it too, by an ordinary
+  Secure, the Council's or a lore card's. When a Crisis or Guild Envoys Depart takes the card it
+  is attached to out of the Court, the attached card slides down into its place, and the agents
+  on that place stay.
+
+**What the engine gained.**
+
+- **Two cards,** `GUILD_INVESTIGATORS` and `GUILD_OVERSEERS` in `FATE_GUILD`, each with a key
+  cost of 0.
+- **A pile for an attached card** in each Court slot, `CourtPile.attached`, and `attachedTo` to
+  read it. A mode registers the pile when it first attaches a card there. The base Secure takes
+  an attached card with the card it secures.
+- **Recover** among the fate cards' alternatives, offered on Move. The base rules refuse to
+  resolve it, as they refuse the Bargain; the campaign answers it.
+- **A hook, `mayUseGuildActions`,** read by the Guild Preludes, Lattice Spies' seize and the
+  Guild cards' alternatives. With no answer, the base rule stands.
+- **`wouldPlace` and `placesInDeclared`,** whether a faction would place first or second in an
+  ambition, as the scoring places it.
+
+No base game holds a fate card, registers an attached pile or answers the hook, so the
+same-seed census was not run.
+
+**On screen.**
+
+- **Recover** is a chip for Guild Investigators in the action band, as every card's alternative
+  is. Choosing it opens the Court shelf of the cards it can go to, with a Cancel.
+- **The attached card** is drawn small on the card it is attached to, on the Court rail. The
+  rail card's zoom lists it under "Attached", and the Secure shelf names it under the card.
+- **The start screen, the reader and the Empire sheet** read the fate table. The Empire sheet
+  says where the fate's cards are, an attached card included.
+- **Art.** The deploy's trim keeps Fate Set 4's Fate card, objective card and both Guild cards.
+
+**Readings.**
+
+- **Only Guild cards are attached in Act I.** Recover is the one way a card is attached so far.
+- **A Crisis or Envoys removal slides the attached card down and keeps the agents.** The
+  rulebook's page on attached cards is specific; the Crisis's "return the agents" is general.
+- **A card that slid down is not buried again** by the same Guild Envoys Depart.
+- **The Council can be attached to,** Decided or not. It is a card in the Court.
+- **"Places" are the scoring places.** A unique leader is first. Leaders tied all count as first,
+  and nobody is second. A unique runner-up is second. A leader's traits that change the scoring
+  are not read. At two players the second, absent rival counts.
+- **The Prelude actions that discard their card** are every Guild card's but Relic Fence's, and
+  Lattice Spies' seize. The Guild cards a loyal Guild grants in the Prelude are not limited by
+  Overseers; no such card is in the campaign's Court deck.
+- **The marker moves only while the Advocate holds Overseers** at the moment of the action.
+- **The objective is 18** at two, three and four players, the one number the card prints.
+
+**Not built, or open.**
+
+- **Guild Overseers' When Secured,** which is Act II's.
+- **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
+
+**Checks.**
+
+- `packages/campaign/test/advocate.test.ts`, 34 tests: the setup at two to four players and
+  beside the other three fates; Overseers closed and open by place, second place worth 0 Power,
+  only its holder, and Recover closed with the rest; Recover offered at three players with four
+  cards, a card with agents or one attached left out, the attach and its 2, the topmost Guild
+  card past a Vox card, the Council Decided, Cancel, nothing to attach, no advance without
+  Overseers and a refused slot; an attached card through an ordinary Secure, the Council's and a
+  lore card's, a Crisis with the agents kept, a plain bury, Guild Envoys Depart at two players
+  and a second Recover after a slide; the Prelude's 3, Lattice Spies' seize, the list of cards
+  that discard themselves, a rival's Prelude, no advance without Overseers and the stop at 0;
+  and whole games at two to four players with an Advocate, in which the marker only falls, by 3
+  or 2 and only while Overseers is held, and every save replays.
+- Engine tests: the cards' data, that no base game holds them or an attached pile, that they
+  cannot be raided, Recover's slots and availability, the Secure that takes an attached card,
+  the hook closing what it should and leaving lore alone, and the places.
+- Web tests: the Advocate's sheet and where an attached card is, the Recover shelf over 30
+  seeded campaigns, an attached card on the rail, and the surface sweep playing campaigns with an
+  Advocate and a Founder.
+- Three saves, `saves/campaigns/advocate-*.json`: a Recover on Move, a Guild Prelude, and a card
+  with another attached, up to be secured.
+- In the browser, with real clicks, from those saves: the Guild Investigators chip, Recover's
+  shelf of three cards, Construction Union attached to Repair Drones and drawn on the rail and in
+  its zoom, and the marker from 16 to 14; Silver Tongues' Prelude, the card gone and the marker
+  from 18 to 15; and Lattice Spies secured with Shipping Interest attached, the shelf naming it,
+  and both cards on the securer's board. No console errors.
+- The full suite passes, 1748 tests in 92 files, and the typecheck is clean.

@@ -12,7 +12,8 @@
  * the most ships hit and destroyed, a fresh Blight, and two Vox cards or more in the Court.
  * Four are the Magnate's: the Merchant League's gain on a declaration, the Magnate's floor in a
  * Summit with an export on offer, and with resources on the card to trade, and the dice before a
- * Fate Crisis that will discard what is on it.
+ * Fate Crisis that will discard what is on it. Three are the Advocate's: Recover on offer, a
+ * Guild card's Prelude action open under Guild Overseers, and a Secure of a card with one attached.
  *
  *   npm run saves:campaign
  *
@@ -34,7 +35,17 @@ import {
   leagueTokens,
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
-import { Location, applyExternal, contentsOf, heldTokens, serializeGame, slotsOf, startGame } from '@arcs/engine'
+import {
+  Location,
+  applyExternal,
+  attachedTo,
+  contentsOf,
+  heldTokens,
+  recoverSlots,
+  serializeGame,
+  slotsOf,
+  startGame,
+} from '@arcs/engine'
 import type { Action, Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
 
 const registry = campaignRegistry()
@@ -372,11 +383,83 @@ function magnate(): Parked[] {
   })
 }
 
+/**
+ * The Advocate's three: the Advocate at a Move with Recover on offer, at a Prelude with a Guild
+ * card's own Prelude action open to them under Guild Overseers, and anyone asked to secure a
+ * Court card with a card attached to it. The player takes Recover and Guild card Preludes
+ * whenever they are offered, and secures whatever it can, which is what puts cards above the
+ * row and takes them off it again.
+ */
+function advocate(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'advocate' }
+  type Key = 'recover' | 'prelude' | 'attached'
+  const best: Partial<Record<Key, Parked & { score: number }>> = {}
+  const keep = (key: Key, score: number, found: Parked): void => {
+    const held = best[key]
+    if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
+  }
+  const attachedSlots = (r: RuleResult): number[] =>
+    [0, 1, 2, 3, 4].filter((n) => attachedTo(r.state, n) !== undefined)
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const recover = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'recover')
+      const onto = ask.actions.filter((a) => a.type === 'campaign/recover')
+      const preludes = ask.actions.filter((a) => a.type === 'turn/prelude-guild' && a['ability'] !== 'relic-fence')
+      const above = attachedSlots(r)
+      if (recover !== undefined) {
+        const slots = recoverSlots(r.state).length
+        keep('recover', slots + above.length * 3, {
+          file: 'advocate-recover.json',
+          what: `blue, the Advocate, is at a Move with Guild Investigators' Recover on offer (${slots} Court cards to attach to)`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      if (ask.faction === 'blue' && preludes.length > 0) {
+        keep('prelude', preludes.length, {
+          file: 'advocate-prelude.json',
+          what: `blue, the Advocate, is at a Prelude with ${preludes.length} Guild card Prelude action(s) open under Guild Overseers`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const securing = ask.actions.filter((a) => a.type === 'action/secure' && above.includes(a['slot'] as number))
+      if (securing.length > 0) {
+        keep('attached', securing.length * 10 + above.length, {
+          file: 'advocate-attached.json',
+          what: `${ask.faction} may secure a Court card with a Guild card attached to it`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const secure = ask.actions.filter((a) => a.type === 'action/secure')
+      const pick =
+        recover ??
+        onto[(seed + i) % Math.max(onto.length, 1)] ??
+        preludes[(seed + i) % Math.max(preludes.length, 1)] ??
+        secure[(seed + i) % Math.max(secure.length, 1)] ??
+        summiteer(ask, seed, i)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  return (['recover', 'prelude', 'attached'] as const).map((key) => {
+    const found = best[key]
+    if (found === undefined) throw new Error(`no Advocate game reached its ${key}`)
+    return found
+  })
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -399,7 +482,8 @@ const readme = [
   'to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial',
   'ships shield, and two Vox cards in the Court.',
   '',
-  'The `magnate-` games have red as the Steward and blue as the Magnate.',
+  'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
+  'have red as the Steward and blue as the Advocate.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

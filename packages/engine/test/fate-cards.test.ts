@@ -22,6 +22,8 @@ import {
   FATE_ALTS,
   FATE_GUILD,
   FATE_LORE,
+  GUILD_INVESTIGATORS,
+  GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_COUNCIL,
   LORE,
@@ -32,6 +34,7 @@ import {
   ResourceSlot,
   advance,
   altsFor,
+  attachedTo,
   bargainSlots,
   canTake,
   contentsOf,
@@ -48,11 +51,15 @@ import {
   move,
   parseFigureId,
   place,
+  placesInDeclared,
+  recoverSlots,
   register,
   slotsInCourt,
   slotsOf,
   startGame,
+  topDiscardedGuild,
   unhandled,
+  wouldPlace,
 } from '../src/index.js'
 import type { Action, FactionId, GameState, RuleResult } from '../src/index.js'
 
@@ -91,7 +98,13 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       suit: 'Psionic',
       keys: 0,
     })
-    expect(FATE_GUILD.map((c) => c.id)).toEqual([DEALMAKERS, PARADE_FLEETS, MERCHANT_LEAGUE])
+    expect(FATE_GUILD.map((c) => c.id)).toEqual([
+      DEALMAKERS,
+      PARADE_FLEETS,
+      MERCHANT_LEAGUE,
+      GUILD_INVESTIGATORS,
+      GUILD_OVERSEERS,
+    ])
   })
 
   it('Merchant League is a Fuel Guild card with no key cost', () => {
@@ -104,6 +117,25 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     })
     // What it does, it does on a declaration and in a Summit: nothing for a menu to offer.
     expect(FATE_ALTS.map((a) => a.card)).not.toContain(MERCHANT_LEAGUE)
+  })
+
+  it('Guild Investigators is a Psionic Guild card and Guild Overseers a Relic one, neither with a key cost', () => {
+    expect(courtCard(GUILD_INVESTIGATORS)).toMatchObject({
+      id: 'f04-02',
+      name: 'Guild Investigators',
+      kind: 'guild',
+      suit: 'Psionic',
+      keys: 0,
+    })
+    expect(courtCard(GUILD_OVERSEERS)).toMatchObject({
+      id: 'f04-03',
+      name: 'Guild Overseers',
+      kind: 'guild',
+      suit: 'Relic',
+      keys: 0,
+    })
+    // Overseers' limit is the mode's to apply, through a hook: nothing for a menu to offer.
+    expect(FATE_ALTS.map((a) => a.card)).not.toContain(GUILD_OVERSEERS)
   })
 
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {
@@ -137,6 +169,8 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(decks).not.toContain(DEALMAKERS)
     expect(decks).not.toContain(PARADE_FLEETS)
     expect(decks).not.toContain(MERCHANT_LEAGUE)
+    expect(decks).not.toContain(GUILD_INVESTIGATORS)
+    expect(decks).not.toContain(GUILD_OVERSEERS)
     expect(decks).not.toContain(IMPERIAL_AUTHORITY)
     expect(LORE.map((c) => c.id)).not.toContain(IMPERIAL_AUTHORITY)
     // Every pool a draft can be dealt from, the widest included.
@@ -155,7 +189,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       expect(locationOf(state.courtCards, DEALMAKERS), board).toBeUndefined()
       expect(locationOf(state.courtCards, PARADE_FLEETS), board).toBeUndefined()
       expect(locationOf(state.courtCards, MERCHANT_LEAGUE), board).toBeUndefined()
+      expect(locationOf(state.courtCards, GUILD_INVESTIGATORS), board).toBeUndefined()
+      expect(locationOf(state.courtCards, GUILD_OVERSEERS), board).toBeUndefined()
       expect(locationOf(state.courtCards, IMPERIAL_AUTHORITY), board).toBeUndefined()
+      // And no card is attached anywhere: the pile is a mode's, registered when it first attaches.
+      expect([...state.courtCards.contents.keys()].filter((l) => l.startsWith('court:attached:')), board).toEqual([])
       for (const f of factions) {
         expect(hasGuild(state, f, DEALMAKERS)).toBe(false)
         expect(hasGuild(state, f, PARADE_FLEETS)).toBe(false)
@@ -258,8 +296,8 @@ describe('the Bargain: Dealmakers’ alternative to Secure', () => {
   /** Red holds Dealmakers and yellow leads the card in slot 2. */
   const ready = (): GameState => agentsTo(holding(base(), 'red', DEALMAKERS), 'yellow', 2, 1)
 
-  it('is the one alternative the Fate sets add, printed on Dealmakers, taken on Secure', () => {
-    expect(FATE_ALTS.map((a) => a.id)).toEqual(['bargain'])
+  it('is the Fate sets\' alternative on Secure, printed on Dealmakers', () => {
+    expect(FATE_ALTS.filter((a) => a.on === 'Secure').map((a) => a.id)).toEqual(['bargain'])
     expect(guildAlt('bargain')).toMatchObject({ id: 'bargain', card: DEALMAKERS, on: 'Secure' })
     // A Guild card's alt: the holder is found among secured cards, not held lore.
     expect(guildAlt('bargain').source).toBeUndefined()
@@ -371,8 +409,8 @@ describe('Dealmakers cannot be raided away', () => {
     expect(raid(state, 6).filter((a) => a['kind'] === 'card')).toEqual([])
   })
 
-  it('and neither can Parade Fleets or Merchant League, which are printed with the same X', () => {
-    for (const card of [PARADE_FLEETS, MERCHANT_LEAGUE]) {
+  it('and neither can the other Fate sets’ Guild cards, which are printed with the same X', () => {
+    for (const card of [PARADE_FLEETS, MERCHANT_LEAGUE, GUILD_INVESTIGATORS, GUILD_OVERSEERS]) {
       const { state, other } = victim()
       const cards = raid(holding(state, 'yellow', card), 6)
         .filter((a) => a['kind'] === 'card')
@@ -380,5 +418,189 @@ describe('Dealmakers cannot be raided away', () => {
       expect(cards, card).toEqual([other])
       expect(raid(holding(base(), 'yellow', card), 6).filter((a) => a['kind'] === 'card'), card).toEqual([])
     }
+  })
+})
+
+// --- Guild Investigators, Recover: the pieces the engine keeps ---------------------------------
+
+/** The base deck's Guild cards, from the top. */
+const deckGuilds = (state: GameState): string[] =>
+  contentsOf(state.courtCards, CourtPile.deck()).filter((id) => courtCard(id).kind === 'guild')
+
+/** Discard `ids` from the deck, in that order, so the last is the pile's top. */
+const discarding = (state: GameState, ...ids: string[]): GameState => ({
+  ...state,
+  courtCards: ids.reduce((t, id) => move(t, id, CourtPile.discard()), state.courtCards),
+})
+
+/** Attach `card` to the card in `slot`, as a mode does: the pile is registered when first used. */
+const attaching = (state: GameState, slot: number, card: string): GameState => {
+  const pile = CourtPile.attached(slot)
+  const courtCards = state.courtCards.contents.has(pile) ? state.courtCards : register(state.courtCards, pile)
+  return { ...state, courtCards: move(courtCards, card, pile) }
+}
+
+describe('topDiscardedGuild: the card Recover attaches', () => {
+  it('is undefined while the Court discard holds no Guild card', () => {
+    expect(topDiscardedGuild(base())).toBeUndefined()
+    const vox = contentsOf(base().courtCards, CourtPile.deck()).find((id) => courtCard(id).kind === 'vox')!
+    expect(topDiscardedGuild(discarding(base(), vox))).toBeUndefined()
+  })
+
+  it('is the Guild card discarded last, past any Vox card on top of it', () => {
+    const [a, b] = deckGuilds(base())
+    const vox = contentsOf(base().courtCards, CourtPile.deck()).find((id) => courtCard(id).kind === 'vox')!
+    expect(topDiscardedGuild(discarding(base(), a!, b!))).toBe(b)
+    expect(topDiscardedGuild(discarding(base(), b!, a!))).toBe(a)
+    expect(topDiscardedGuild(discarding(base(), a!, b!, vox))).toBe(b)
+  })
+})
+
+describe('recoverSlots: the Court cards a card can be attached to', () => {
+  it('is every card in the row while nobody has agents in the court', () => {
+    expect(recoverSlots(base())).toEqual([1, 2, 3, 4])
+  })
+
+  it('leaves out a card with an agent on it, anyone’s', () => {
+    expect(recoverSlots(agentsTo(base(), 'yellow', 2, 1))).toEqual([1, 3, 4])
+    expect(recoverSlots(agentsTo(base(), 'red', 4, 1))).toEqual([1, 2, 3])
+  })
+
+  it('leaves out a card that already has one attached, and an empty slot', () => {
+    const [card] = deckGuilds(base())
+    expect(recoverSlots(attaching(base(), 3, card!))).toEqual([1, 2, 4])
+    const host = contentsOf(base().courtCards, CourtPile.slot(1))[0]!
+    const emptied: GameState = { ...base(), courtCards: move(base().courtCards, host, CourtPile.discard()) }
+    expect(recoverSlots(emptied)).toEqual([2, 3, 4])
+  })
+
+  it('includes a mode’s slot 0 with a card in it, whether or not it is open to agents', () => {
+    const set: GameState = {
+      ...base(),
+      courtCards: place(register(base().courtCards, CourtPile.slot(0)), [IMPERIAL_COUNCIL.id], CourtPile.slot(0)),
+      figures: register(base().figures, Location.court(0)),
+    }
+    expect(slotsInCourt(set)).not.toContain(0)
+    expect(recoverSlots(set)).toEqual([0, 1, 2, 3, 4])
+    expect(recoverSlots(agentsTo(set, 'blue', 0, 1))).toEqual([1, 2, 3, 4])
+  })
+
+  it('attachedTo reads the card above a slot, and nothing where none was ever attached', () => {
+    const [card] = deckGuilds(base())
+    expect(attachedTo(base(), 2)).toBeUndefined()
+    const attached = attaching(base(), 2, card!)
+    expect(attachedTo(attached, 2)).toBe(card)
+    expect(attachedTo(attached, 3)).toBeUndefined()
+  })
+})
+
+describe('Recover: Guild Investigators’ alternative to Move', () => {
+  const moveMenu = (state: GameState): RuleResult =>
+    advance(state, { type: 'action/take', faction: 'red', action: 'Move', then: THEN }, registry)
+  /** Red holds Guild Investigators and a Guild card lies in the Court discard. */
+  const ready = (): GameState => discarding(holding(base(), 'red', GUILD_INVESTIGATORS), deckGuilds(base())[0]!)
+
+  it('is the Fate sets’ alternative on Move, printed on Guild Investigators', () => {
+    expect(FATE_ALTS.filter((a) => a.on === 'Move').map((a) => a.id)).toEqual(['recover'])
+    expect(guildAlt('recover')).toMatchObject({ id: 'recover', card: GUILD_INVESTIGATORS, on: 'Move' })
+    expect(guildAlt('recover').source).toBeUndefined()
+  })
+
+  it('is offered to the holder with a Guild card discarded and a card to attach it to', () => {
+    expect(altsFor(ready(), 'red', 'Move').map((a) => a.id)).toContain('recover')
+    const recover = offered(moveMenu(ready())).filter((a) => a.type === 'action/guild-alt' && a['alt'] === 'recover')
+    expect(recover).toHaveLength(1)
+    expect(String(recover[0]!['label'])).toContain('Recover')
+  })
+
+  it('is not offered with no Guild card discarded, nor with every card held by agents', () => {
+    expect(altsFor(holding(base(), 'red', GUILD_INVESTIGATORS), 'red', 'Move').map((a) => a.id)).not.toContain('recover')
+    let full = ready()
+    for (const slot of [1, 2, 3, 4]) full = agentsTo(full, 'blue', slot, 1)
+    expect(altsFor(full, 'red', 'Move').map((a) => a.id)).not.toContain('recover')
+  })
+
+  it('is not offered to a player who does not hold the card', () => {
+    const elsewhere = discarding(holding(base(), 'yellow', GUILD_INVESTIGATORS), deckGuilds(base())[0]!)
+    expect(altsFor(elsewhere, 'red', 'Move').map((a) => a.id)).not.toContain('recover')
+  })
+
+  it('is refused by the base rules, which do not know what it does', () => {
+    const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'recover', then: THEN }
+    expect(() => advance(ready(), take, registry)).toThrow('Recover is not resolved by the base rules')
+  })
+})
+
+describe('Secure takes the card attached to the one secured', () => {
+  /** Red leads the card in slot 2, which has a Guild card attached. */
+  const ready = (): { state: GameState; host: string; card: string } => {
+    const card = deckGuilds(base()).at(-1)!
+    const state = agentsTo(attaching(base(), 2, card), 'red', 2, 1)
+    return { state, host: contentsOf(state.courtCards, CourtPile.slot(2))[0]!, card }
+  }
+
+  it('both go to the securer, and the slot is refilled from the deck as usual', () => {
+    const { state, host, card } = ready()
+    const top = contentsOf(state.courtCards, CourtPile.deck())[0]!
+    const out = advance(state, { type: 'action/secure', faction: 'red', slot: 2, then: THEN }, registry).state
+    if (courtCard(host).kind === 'guild') expect(hasGuild(out, 'red', host)).toBe(true)
+    expect(hasGuild(out, 'red', card)).toBe(true)
+    expect(attachedTo(out, 2)).toBeUndefined()
+    expect(contentsOf(out.courtCards, CourtPile.slot(2))).toEqual([top])
+    expect(out.log.some((l) => l.includes(`also took ${courtCard(card).name}`))).toBe(true)
+  })
+
+  it('a card with nothing attached is secured as before', () => {
+    const state = agentsTo(base(), 'red', 3, 1)
+    const out = advance(state, { type: 'action/secure', faction: 'red', slot: 3, then: THEN }, registry).state
+    expect(out.log.some((l) => l.includes('also took'))).toBe(false)
+  })
+})
+
+// --- Guild Overseers: where its holder stands in a declared ambition ---------------------------
+
+describe('wouldPlace: first, tied for first, or second alone', () => {
+  /** `n` of `of`'s agents as `f`'s captives: Tyrant counts them, and nobody starts with any. */
+  const captives = (state: GameState, f: FactionId, of: FactionId, n: number): GameState => {
+    let figures = state.figures
+    const agents = contentsOf(figures, Location.reserve(of)).filter((id) => parseFigureId(id).piece === 'Agent')
+    for (const id of agents.slice(0, n)) figures = move(figures, id, Location.captives(f))
+    return { ...state, figures }
+  }
+  const at = (counts: Partial<Record<FactionId, number>>): GameState => {
+    let state = base()
+    for (const [f, n] of Object.entries(counts) as [FactionId, number][]) {
+      state = captives(state, f, f === 'red' ? 'blue' : 'red', n)
+    }
+    return state
+  }
+  const placed = (state: GameState): FactionId[] => THREE.filter((f) => wouldPlace(state, f, 'Tyrant'))
+
+  it('nobody places with nothing to count', () => {
+    expect(placed(base())).toEqual([])
+  })
+
+  it('first and second place, and nobody third', () => {
+    expect(placed(at({ red: 2, yellow: 1 }))).toEqual(['red', 'yellow'])
+    expect(placed(at({ red: 3, yellow: 2, blue: 1 }))).toEqual(['red', 'yellow'])
+  })
+
+  it('everyone tied for first places, and nobody below them', () => {
+    expect(placed(at({ red: 2, yellow: 2, blue: 1 }))).toEqual(['red', 'yellow'])
+  })
+
+  it('nobody tied for second places', () => {
+    expect(placed(at({ red: 2, yellow: 1, blue: 1 }))).toEqual(['red'])
+  })
+
+  it('placesInDeclared reads only the ambitions declared', () => {
+    const state = at({ red: 2, yellow: 1 })
+    expect(placesInDeclared(state, 'red')).toBe(false)
+    const tyrant: GameState = { ...state, declared: [{ ambition: 'Tyrant', marker: { high: 3, low: 2 }, round: 1 }] }
+    expect(placesInDeclared(tyrant, 'red')).toBe(true)
+    expect(placesInDeclared(tyrant, 'yellow')).toBe(true)
+    expect(placesInDeclared(tyrant, 'blue')).toBe(false)
+    const keeper: GameState = { ...state, declared: [{ ambition: 'Keeper', marker: { high: 3, low: 2 }, round: 1 }] }
+    expect(placesInDeclared(keeper, 'red')).toBe(wouldPlace(state, 'red', 'Keeper'))
   })
 })

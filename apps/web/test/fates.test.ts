@@ -7,6 +7,7 @@
  */
 
 import {
+  ADVOCATE_OBJECTIVE,
   FOUNDER_OBJECTIVE,
   STEWARD_OBJECTIVE,
   campaignOptions,
@@ -16,11 +17,14 @@ import {
 import {
   CourtPile,
   DEALMAKERS,
+  GUILD_INVESTIGATORS,
+  GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   PARADE_FLEETS,
   applyExternal,
   move,
   place,
+  register,
   startGame,
 } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
@@ -56,7 +60,7 @@ function campaign(factions: FactionId[], steward?: FactionId, seed = 5, founder?
 }
 
 /** A campaign past its placement step, with the fates given. */
-function startedWith(factions: FactionId[], fates: Record<string, 'steward' | 'founder' | 'magnate'>): GameState {
+function startedWith(factions: FactionId[], fates: Record<string, 'steward' | 'founder' | 'magnate' | 'advocate'>): GameState {
   let r = startGame(campaignOptions({ factions, seed: 5, fates }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
@@ -140,6 +144,27 @@ describe('a fate, read off the game', () => {
         ['Merchant League', 'guild', 'yellow', 'held by yellow'],
       ])
     }
+  })
+
+  it('reads the Advocate the same way: 18 to go at any count, and its two cards', () => {
+    for (const factions of [FOUR.slice(0, 2), FOUR.slice(0, 3), FOUR]) {
+      const state = startedWith(factions, { yellow: 'advocate' })
+      const sheet = fateSheet(state, 'yellow')!
+      expect(sheet.name).toBe('Advocate')
+      expect(sheet.objective).toBe('Prove Yourself to the Overseers')
+      expect(sheet.start).toBe(ADVOCATE_OBJECTIVE[factions.length])
+      expect(sheet.left).toBe(18)
+      expect(sheet.cards.map((c) => [c.name, c.kind, c.holder, c.where])).toEqual([
+        ['Guild Investigators', 'guild', 'yellow', 'held by yellow'],
+        ['Guild Overseers', 'guild', 'yellow', 'held by yellow'],
+      ])
+    }
+    // Lost and recovered onto a Court card, Overseers is attached there and held by nobody.
+    const state = startedWith(FOUR, { yellow: 'advocate' })
+    const pile = CourtPile.attached(1)
+    const attached: GameState = { ...state, courtCards: move(register(state.courtCards, pile), GUILD_OVERSEERS, pile) }
+    expect(fateSheet(attached, 'yellow')!.cards[1]).toMatchObject({ holder: undefined, where: 'attached to a card in the Court' })
+    expect(fateSheet(attached, 'yellow')!.cards[0]!.id).toBe(GUILD_INVESTIGATORS)
   })
 
   it('lists every fate at the table, in seating order', () => {

@@ -12,7 +12,8 @@ on a step of the Crises: press Continue to see the next one. `crises-heavy-fates
 to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial
 ships shield, and two Vox cards in the Court.
 
-The `magnate-` games have red as the Steward and blue as the Magnate.
+The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games
+have red as the Steward and blue as the Advocate.
 
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
@@ -30,6 +31,9 @@ The `magnate-` games have red as the Steward and blue as the Magnate.
 | `magnate-summit-export.json` | blue, the Magnate, has the floor in a Summit's Negotiations, with 3 resources to export | 3 | 38 |
 | `magnate-summit-trade.json` | blue, the Magnate, has the floor in a Summit's Negotiations, with 6 resources on the Merchant League to trade | 4 | 401 |
 | `magnate-fate-crisis.json` | stopped on the event dice, with 6 resources on the Merchant League for its Fate Crisis to discard | 21 | 440 |
+| `advocate-recover.json` | blue, the Advocate, is at a Move with Guild Investigators' Recover on offer (3 Court cards to attach to) | 26 | 911 |
+| `advocate-prelude.json` | blue, the Advocate, is at a Prelude with 3 Guild card Prelude action(s) open under Guild Overseers | 23 | 446 |
+| `advocate-attached.json` | blue may secure a Court card with a Guild card attached to it | 35 | 442 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

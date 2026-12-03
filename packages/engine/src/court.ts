@@ -174,6 +174,12 @@ export const PARADE_FLEETS = 'f02-02'
 /** Merchant League, the Magnate's Guild card. The resources it holds are the mode's to keep. */
 export const MERCHANT_LEAGUE = 'f03-02'
 
+/** Guild Investigators, the Advocate's Guild card. Its Recover is the mode's to resolve. */
+export const GUILD_INVESTIGATORS = 'f04-02'
+
+/** Guild Overseers, the Advocate's other Guild card. Its limit is the mode's to apply. */
+export const GUILD_OVERSEERS = 'f04-03'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -185,6 +191,8 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
   guild(PARADE_FLEETS, 'Parade Fleets', 'Fuel', 0),
   guild(MERCHANT_LEAGUE, 'Merchant League', 'Fuel', 0),
+  guild(GUILD_INVESTIGATORS, 'Guild Investigators', 'Psionic', 0),
+  guild(GUILD_OVERSEERS, 'Guild Overseers', 'Relic', 0),
 ]
 
 const BY_ID = new Map(
@@ -207,7 +215,18 @@ export const CourtPile = {
   /** Guild cards a faction has secured and now holds. */
   secured: (f: FactionId): LocationId => `court:secured:${f}`,
   discard: (): LocationId => 'court:discard',
+  /**
+   * A card attached to the card in slot `n`: "place above a card in the Court that does not have
+   * an attached card" (campaign rulebook p27). A mode registers the pile when it first attaches
+   * one, so a base game has none.
+   */
+  attached: (n: number): LocationId => `court:attached:${n}`,
 } as const
+
+/** The card attached to the card in court slot `n`, if there is one. */
+export function attachedTo(state: Pick<GameState, 'courtCards'>, n: number): string | undefined {
+  return state.courtCards.contents.get(CourtPile.attached(n))?.[0]
+}
 
 /** How many court slots this many players use. */
 export function courtSize(players: number): number {

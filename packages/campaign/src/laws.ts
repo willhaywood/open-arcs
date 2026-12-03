@@ -24,6 +24,7 @@ import {
 } from '@arcs/engine'
 import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
 
+import { overseersAllow } from './advocate.js'
 import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
@@ -92,6 +93,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
+
+  // Not a law: Guild Overseers closes its holder's Guild card actions unless they place in a
+  // declared ambition (`advocate.ts`).
+  mayUseGuildActions: overseersAllow,
 
   /*
    * Imperial Control & Command: "The Empire controls all systems that have any number of fresh

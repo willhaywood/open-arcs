@@ -13,9 +13,17 @@
  * which is not built.
  */
 
-import { DEALMAKERS, IMPERIAL_AUTHORITY, MERCHANT_LEAGUE, PARADE_FLEETS } from '@arcs/engine'
+import {
+  DEALMAKERS,
+  GUILD_INVESTIGATORS,
+  GUILD_OVERSEERS,
+  IMPERIAL_AUTHORITY,
+  MERCHANT_LEAGUE,
+  PARADE_FLEETS,
+} from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
+import { setUpAdvocate } from './advocate.js'
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
@@ -49,6 +57,12 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Close Deals with Rivals',
     set: 3,
     cards: [MERCHANT_LEAGUE],
+  },
+  advocate: {
+    name: 'Advocate',
+    objective: 'Prove Yourself to the Overseers',
+    set: 4,
+    cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
   },
 }
 
@@ -91,6 +105,9 @@ export function setUpFates(state: GameState): GameState {
       case 'magnate':
         next = setUpMagnate(next, faction)
         break
+      case 'advocate':
+        next = setUpAdvocate(next, faction)
+        break
       case undefined:
         break
     }
@@ -125,8 +142,10 @@ export function advanceForWins(state: GameState): GameState {
       case 'founder':
         next = advance(next, win.faction, founderAdvance(next, win.faction), `winning ${win.ambition}`)
         break
-      // The Magnate's objective moves only in a Summit (`summit.ts`).
+      // The Magnate's objective moves only in a Summit (`summit.ts`), and the Advocate's only as
+      // they use their Guild cards (`advocate.ts`).
       case 'magnate':
+      case 'advocate':
       case undefined:
         break
     }
@@ -144,6 +163,7 @@ export function advanceForChapterEnd(state: GameState): GameState {
         break
       case 'steward':
       case 'magnate':
+      case 'advocate':
       case undefined:
         break
     }

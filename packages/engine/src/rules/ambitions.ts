@@ -219,6 +219,27 @@ export function rivalHoldings(
   ]
 }
 
+/**
+ * Whether `faction` would take a place in `ambition` if it scored now: first, tied for first, or
+ * second with nobody level and nobody tied above. The places `performScore` awards, with the
+ * leaders' traits left out, since they change the Power a place pays and not the place.
+ */
+export function wouldPlace(state: GameState, faction: FactionId, ambition: Ambition): boolean {
+  const mine = metric(state, faction, ambition)
+  if (mine <= 0) return false
+  const values = [mine, ...rivalHoldings(state, faction, ambition)].filter((v) => v > 0)
+  const at = (v: number): number => values.filter((x) => x === v).length
+  const max = Math.max(...values)
+  if (mine === max) return true
+  if (at(max) > 1) return false
+  return mine === Math.max(...values.filter((v) => v < max)) && at(mine) === 1
+}
+
+/** Whether `faction` would take a place in any declared ambition if it scored now. */
+export function placesInDeclared(state: GameState, faction: FactionId): boolean {
+  return state.declared.some((d) => wouldPlace(state, faction, d.ambition))
+}
+
 // --- action constructors ---------------------------------------------------
 
 export const CheckDeclare = (

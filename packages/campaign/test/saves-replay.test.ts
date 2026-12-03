@@ -17,7 +17,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadGame } from '@arcs/engine'
+import { GUILD_OVERSEERS, attachedTo, hasGuild, loadGame } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens } from '../src/index.js'
@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !f.startsWith('magnate-'))) {
+    for (const file of files.filter((f) => !f.startsWith('magnate-') && !f.startsWith('advocate-'))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -120,5 +120,31 @@ describe('the Magnate\'s saves', () => {
     expect(step?.kind).toBe('roll')
     if (step?.kind === 'roll') expect(step.fate).toEqual([{ card: 'f03-02', holder: 'blue' }])
     expect(leagueTokens(result.state).length).toBeGreaterThan(0)
+  })
+
+  it('there are three for the Advocate, and the Advocate is blue in each', () => {
+    const advocate = readdirSync(DIR).filter((f) => f.startsWith('advocate-')).sort()
+    expect(advocate).toEqual(['advocate-attached.json', 'advocate-prelude.json', 'advocate-recover.json'])
+    for (const file of advocate) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('advocate')
+  })
+
+  it('the Recover: the Advocate at a Move, with Recover on offer', () => {
+    const { result } = load('advocate-recover.json')
+    expect(result.continue.kind === 'ask' && result.continue.faction).toBe('blue')
+    const offered = result.continue.kind === 'ask' ? result.continue.actions : []
+    expect(offered.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'recover')).toBe(true)
+  })
+
+  it('the Prelude: the Advocate holding Guild Overseers, with a Guild card\'s Prelude action open', () => {
+    const { result } = load('advocate-prelude.json')
+    expect(types('advocate-prelude.json')).toContain('turn/prelude-guild')
+    expect(hasGuild(result.state, 'blue', GUILD_OVERSEERS)).toBe(true)
+  })
+
+  it('the attached card: a Secure on offer of a Court card with a card attached to it', () => {
+    const { result } = load('advocate-attached.json')
+    const offered = result.continue.kind === 'ask' ? result.continue.actions : []
+    const slots = offered.filter((a) => a.type === 'action/secure').map((a) => a['slot'] as number)
+    expect(slots.some((n) => attachedTo(result.state, n) !== undefined)).toBe(true)
   })
 })

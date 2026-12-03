@@ -24,7 +24,18 @@ import {
   rules,
   slotsOf,
 } from './control.js'
-import { BASE_COURT, CourtPile, DEALMAKERS, hasGuild, securedCards, slotsInCourt } from './court.js'
+import {
+  BASE_COURT,
+  CourtPile,
+  DEALMAKERS,
+  GUILD_INVESTIGATORS,
+  attachedTo,
+  courtCard,
+  courtSlots,
+  hasGuild,
+  securedCards,
+  slotsInCourt,
+} from './court.js'
 import { Location, parseFigureId } from './ids.js'
 import {
   FORCE_BEAMS,
@@ -362,6 +373,31 @@ export function bargainSlots(state: GameState, faction: FactionId): readonly Bar
 }
 
 /**
+ * The topmost Guild card in the Court discard pile, for Guild Investigators' Recover. A pile's
+ * last card is its top, as the deck's first is.
+ */
+export function topDiscardedGuild(state: GameState): string | undefined {
+  return contentsOf(state.courtCards, CourtPile.discard())
+    .filter((id) => courtCard(id).kind === 'guild')
+    .at(-1)
+}
+
+/**
+ * The Court cards a card may be attached to by Recover: "a card in the Court with no agents",
+ * which has no attached card already (campaign rulebook p27). A mode's own slot 0, the Imperial
+ * Council, is one of them whether or not it is open to agents (p14).
+ */
+export function recoverSlots(state: GameState): readonly number[] {
+  const zero = state.courtCards.contents.has(CourtPile.slot(0)) ? [0] : []
+  return [...zero, ...courtSlots(state.factions.length)].filter(
+    (n) =>
+      contentsOf(state.courtCards, CourtPile.slot(n)).length > 0 &&
+      contentsOf(state.figures, Location.court(n)).length === 0 &&
+      attachedTo(state, n) === undefined,
+  )
+}
+
+/**
  * Alternatives printed on cards from the campaign's Fate sets. A menu has to be able to name
  * one, so they are listed here; what taking one does is the mode's to resolve, as with the cards.
  */
@@ -373,6 +409,15 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Bargain — a rival secures a card, then you influence and secure',
     on: 'Secure',
     available: (state, faction) => bargainSlots(state, faction).length > 0,
+  },
+  // Guild Investigators — "Recover (Move)": attach the top Guild card of the Court discard pile
+  // to a Court card with no agents.
+  {
+    id: 'recover',
+    card: GUILD_INVESTIGATORS,
+    label: 'Recover — attach the top discarded Guild card to a Court card',
+    on: 'Move',
+    available: (state) => topDiscardedGuild(state) !== undefined && recoverSlots(state).length > 0,
   },
 ]
 
@@ -392,10 +437,12 @@ export function altsFor(
   faction: FactionId,
   on: StandardAction,
 ): readonly GuildAlt[] {
+  // A mode may close a faction's Guild cards' actions (`RuleHooks.mayUseGuildActions`); lore stays open.
+  const guilds = state.hooks.mayUseGuildActions?.(state, faction) !== false
   return ALL_ALTS.filter(
     (a) =>
       a.on === on &&
-      (a.source === 'lore' ? hasLore(state, faction, a.card) : hasGuild(state, faction, a.card)) &&
+      (a.source === 'lore' ? hasLore(state, faction, a.card) : guilds && hasGuild(state, faction, a.card)) &&
       (a.available === undefined || a.available(state, faction)),
   )
 }

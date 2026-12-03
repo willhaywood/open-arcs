@@ -594,8 +594,10 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
   // A follower who has not seized may discard a non-lead card to seize initiative.
   const discardable = hand(state, faction).filter(isSuitCard)
   // Lattice Spies (bc16) is a card you can burn instead of a hand card
-  // (`game-common.scala:1559`), which is the whole point of holding it.
-  const lattice = hasGuild(state, faction, LATTICE_SPIES)
+  // (`game-common.scala:1559`), which is the whole point of holding it. It is the card's Prelude
+  // action, so a mode that closes Guild cards' actions closes it too.
+  const lattice =
+    hasGuild(state, faction, LATTICE_SPIES) && state.hooks.mayUseGuildActions?.(state, faction) !== false
   if (discardable.length === 0 && !lattice) {
     return { state, continue: C.then(Prelude(faction, suit, pips)) }
   }
