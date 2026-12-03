@@ -1,0 +1,450 @@
+/**
+ * An event's stops on screen (`components/EventStop.tsx`, `event-step.ts`).
+ *
+ * The engine's side, that each step is resolved and held before the next, is the campaign's
+ * `steps.test.ts`. Here: the stop has a surface, the panel says what the step holds and draws a
+ * control for the one option, the map is told which systems to mark, and through the store a
+ * whole game stops at every step with no screen opening over the board.
+ */
+
+import { EVENT_CONTINUE, POLICY_NAME, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import type { EventRoll, EventStep } from '@arcs/campaign'
+import { applyExternal, startGame } from '@arcs/engine'
+import type { Continue, FactionId, GameState } from '@arcs/engine'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { EventStopBody, headOf } from '../src/components/EventStop.js'
+import {
+  CRISIS_RULE,
+  blightSum,
+  leftWords,
+  stepMarks,
+  stepShown,
+  stepSide,
+  stoodWords,
+  struckWords,
+  withoutName,
+} from '../src/event-step.js'
+import { canAct, viewFor } from '../src/multiplayer/seat.js'
+import { gameRegistry } from '../src/registry.js'
+import { store } from '../src/store.js'
+import { isPublicSurface, surfaceFor } from '../src/surfaces.js'
+
+const registry = gameRegistry()
+const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
+type Ask = Extract<Continue, { kind: 'ask' }>
+
+/** A campaign after setup: everyone a regent, red the First. */
+function table(): GameState {
+  let r = startGame(campaignOptions({ factions: SEATS, seed: 5 }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r.state
+}
+
+const ROLL: EventRoll = { chapter: 1, round: 2, roller: 'yellow', outcome: 'crises', cluster: 4, symbol: 'Hex' }
+const THEN = { type: 'turn/lead-main', faction: 'red' }
+
+/** The stop the engine makes: the roller asked the one thing. */
+const stop = (roller: FactionId = ROLL.roller): Ask => ({
+  kind: 'ask',
+  faction: roller,
+  actions: [{ type: EVENT_CONTINUE, faction: roller, then: THEN, label: 'Continue' }],
+  prompt: 'The event dice: the Crises',
+})
+
+/** A table stopped on `step`, with the dice as given. */
+const at = (step: EventStep, roll: Partial<EventRoll> = {}): GameState =>
+  withCampaignState(table(), { lastEvent: { ...ROLL, ...roll }, step })
+
+const drawn = (state: GameState, cont: Ask = stop()): string =>
+  renderToStaticMarkup(createElement(EventStopBody, { state, cont }))
+const buttons = (html: string): number => html.split('<button').length - 1
+const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+
+const BLIGHT: Extract<EventStep, { kind: 'blight' }> = {
+  kind: 'blight',
+  system: '4-Hex',
+  at: 2,
+  of: 3,
+  fresh: 2,
+  damaged: 1,
+  hits: 7,
+  strikes: [
+    { whose: 'empire', fresh: 1, damaged: 1, hits: 3, nowDamaged: 0, destroyed: 2, freshLeft: 0, damagedLeft: 0 },
+    { whose: 'red', fresh: 2, damaged: 0, hits: 4, nowDamaged: 0, destroyed: 2, freshLeft: 0, damagedLeft: 0 },
+    { whose: 'blue', fresh: 5, damaged: 0, hits: 4, nowDamaged: 4, destroyed: 0, freshLeft: 1, damagedLeft: 4 },
+  ],
+  left: 4,
+  buildings: 2,
+}
+
+describe('the stop\'s surface', () => {
+  it('is its own, and is drawn for every seat', () => {
+    expect(surfaceFor(stop())).toBe('event')
+    expect(isPublicSurface('event')).toBe(true)
+  })
+
+  it('every seat and a spectator are shown the stop, and only the roller can send it on', () => {
+    const cont = stop('yellow')
+    for (const f of SEATS) {
+      expect(viewFor(cont, { kind: 'seat', faction: f })).toBe(cont)
+      expect(canAct(cont, { kind: 'seat', faction: f })).toBe(f === 'yellow')
+    }
+    expect(viewFor(cont, { kind: 'spectator' })).toBe(cont)
+    expect(canAct(cont, { kind: 'spectator' })).toBe(false)
+  })
+})
+
+describe('reading a step', () => {
+  it('a step is on show only while the question is to go on from it', () => {
+    const state = at({ kind: 'court', card: 'cc13', slot: 1, lines: [], systems: [] })
+    expect(stepShown(state, stop())?.kind).toBe('court')
+    // Diplomatic Fiasco's own question, asked while its step is open: not a stop.
+    const fiasco: Ask = { kind: 'ask', faction: 'blue', actions: [{ type: 'campaign/fiasco-discard', faction: 'blue' }] }
+    expect(stepShown(state, fiasco)).toBeUndefined()
+    expect(stepMarks(state, fiasco)).toBeUndefined()
+    expect(stepShown(state, { kind: 'then', action: THEN })).toBeUndefined()
+  })
+
+  it('tells the map which systems to mark, and how', () => {
+    expect(stepMarks(at(BLIGHT), stop())).toEqual({ systems: ['4-Hex'], mark: 'struck' })
+    expect(
+      stepMarks(at({ kind: 'court', card: 'cc15', slot: 2, lines: ['x'], systems: ['1-Arrow', '2-Hex'] }), stop()),
+    ).toEqual({ systems: ['1-Arrow', '2-Hex'], mark: 'changed' })
+    expect(
+      stepMarks(at({ kind: 'roll', from: 'event', struck: ['3-Crescent'], quiet: ['5-Hex'], vox: [] }), stop()),
+    ).toEqual({ systems: ['3-Crescent'], mark: 'ahead' })
+  })
+
+  it('keeps the panel on the right, and moves it left only off a system in the east of the map', () => {
+    // 4-Hex is in the west of the map and 2-Hex in the east.
+    expect(stepSide(BLIGHT)).toBe('right')
+    expect(stepSide({ ...BLIGHT, system: '2-Hex' })).toBe('left')
+    // 1-Gate is just east of the middle, clear of where the panel sits: nothing to move for.
+    expect(stepSide({ ...BLIGHT, system: '1-Gate' })).toBe('right')
+    const court = (systems: string[]): EventStep => ({ kind: 'court', card: 'cc15', slot: 2, lines: [], systems })
+    expect(stepSide(court([]))).toBe('right')
+    expect(stepSide(court(['5-Arrow', '6-Hex']))).toBe('right')
+    expect(stepSide(court(['1-Arrow', '1-Hex']))).toBe('left')
+    // The dice mark systems on both sides, and the panel stays where it starts.
+    expect(stepSide({ kind: 'roll', from: 'event', struck: ['2-Hex', '3-Hex'], quiet: [], vox: [] })).toBe('right')
+    expect(stepSide(undefined)).toBe('right')
+  })
+
+  it('writes the Blight\'s hits as the sum they are, leaving out a term of none', () => {
+    expect(blightSum(BLIGHT)).toBe('2 fresh Blight × 3 + 1 damaged Blight × 1 = 7 hits')
+    expect(blightSum({ ...BLIGHT, fresh: 1, damaged: 0, hits: 3 })).toBe('1 fresh Blight × 3 = 3 hits')
+    expect(blightSum({ ...BLIGHT, fresh: 0, damaged: 1, hits: 1 })).toBe('1 damaged Blight × 1 = 1 hit')
+  })
+
+  it('says what stood, what the hits did and what is left', () => {
+    const [imperial, red, blue] = BLIGHT.strikes
+    expect(stoodWords(imperial!)).toBe('1 fresh, 1 damaged')
+    expect(stoodWords(red!)).toBe('2 fresh')
+    expect(struckWords(imperial!)).toBe('destroyed 2')
+    expect(struckWords(blue!)).toBe('damaged 4')
+    expect(struckWords({ ...red!, hits: 3, nowDamaged: 1, destroyed: 1 })).toBe('damaged 1, destroyed 1')
+    expect(struckWords({ ...red!, hits: 0, nowDamaged: 0, destroyed: 0 })).toBe('untouched')
+    expect(leftWords(imperial!)).toBe('none')
+    expect(leftWords(blue!)).toBe('1 fresh, 4 damaged')
+    expect(leftWords({ ...red!, freshLeft: 0, damagedLeft: 2 })).toBe('2 damaged')
+    expect(leftWords({ ...red!, freshLeft: 3, damagedLeft: 0 })).toBe('3 fresh')
+  })
+
+  it('has a Crisis in its own words for each of the five Vox cards', () => {
+    expect(Object.keys(CRISIS_RULE).sort()).toEqual(['cc11', 'cc12', 'cc13', 'cc14', 'cc15'])
+  })
+
+  it('drops the card\'s name from the front of a line, and leaves any other line alone', () => {
+    expect(withoutName('Song of Freedom: blue has the most Power, 3', 'Song of Freedom')).toBe(
+      'blue has the most Power, 3',
+    )
+    expect(withoutName('Council Intrigue was buried in the Court deck', 'Council Intrigue')).toBe(
+      'Council Intrigue was buried in the Court deck',
+    )
+  })
+})
+
+describe('the panel', () => {
+  it('is headed by the step: the dice, the system with its place in the count, or the card', () => {
+    expect(headOf({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] })).toEqual({
+      title: 'The event dice',
+      sub: undefined,
+    })
+    expect(headOf(BLIGHT)).toEqual({ title: 'Blight Crisis in 4-Hex', sub: '2 of 3' })
+    expect(headOf({ kind: 'court', card: 'cc12', slot: 1, lines: [], systems: [] })).toEqual({
+      title: 'Court Crisis: Council Intrigue',
+      sub: undefined,
+    })
+  })
+
+  it('draws one control for the one option, and one for anything else it is ever given', () => {
+    const state = at(BLIGHT)
+    const html = drawn(state)
+    expect(buttons(html)).toBe(1)
+    expect(html).toContain('>Continue</button>')
+
+    const odd: Ask = { ...stop(), actions: [...stop().actions, { type: 'campaign/unheard-of', label: 'Something else' }] }
+    const both = drawn(state, odd)
+    expect(buttons(both)).toBe(2)
+    expect(both).toContain('Something else')
+  })
+
+  it('a stop with no step held still has its way on', () => {
+    const html = drawn(withCampaignState(table(), { lastEvent: ROLL, step: undefined }))
+    expect(buttons(html)).toBe(1)
+  })
+
+  it('the dice: an Event\'s roll shows all three, and says why they were rolled and what follows', () => {
+    const state = at({ kind: 'roll', from: 'event', struck: ['4-Hex', '5-Arrow'], quiet: ['1-Crescent'], vox: ['cc15', 'cc11'] })
+    const html = drawn(state)
+    const said = text(html)
+    expect(html).toContain('class="es-die crises">Crises<')
+    expect(said).toContain('Cluster 4')
+    expect(said).toContain('Hex')
+    expect(said).toContain('An Event card was played this round, so yellow , who holds the initiative, rolled')
+    expect(said).toContain('Ships stand with Blight in 4-Hex, 5-Arrow, marked on the map. Each is resolved in turn.')
+    expect(said).toContain('The Blight in 1-Crescent has no ship beside it.')
+    // The Vox cards by name, in the order they resolve.
+    expect(said).toContain('Blight Looms, then Populist Demands.')
+  })
+
+  it('the dice: with nothing for the Crises to do, the panel says so', () => {
+    const said = text(drawn(at({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] })))
+    expect(said).toContain('No ship stands with any Blight, so nothing is hit.')
+    expect(said).toContain('No Vox card is in the Court, so there are none.')
+    expect(said).not.toContain('has no ship beside it')
+  })
+
+  it('the dice at the Council: no event die decided it, and the securer is named', () => {
+    const html = drawn(at({ kind: 'roll', from: 'council', struck: [], quiet: [], vox: [] }, { roller: 'blue' }), stop('blue'))
+    expect(html).not.toContain('es-die crises')
+    expect(text(html)).toContain('blue secured the Imperial Council and chose the Crises')
+    expect(text(html)).toContain('Cluster 4')
+  })
+
+  it('the dice: the Edicts name the First Regent and the Policy, or say there is nobody to govern', () => {
+    const edicts = at({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] }, { outcome: 'edicts' })
+    const html = drawn(edicts)
+    expect(html).toContain('class="es-die edicts">Edicts<')
+    const { firstRegent, policy } = campaignState(edicts)
+    expect(firstRegent).toBe('red')
+    expect(text(html)).toContain(`The Edicts. red , the First Regent, enforces ${POLICY_NAME[policy]} or changes the Policy.`)
+    expect(text(html)).not.toContain('The Blight Crises')
+
+    const none = text(drawn(withCampaignState(edicts, { firstRegent: undefined })))
+    expect(none).toContain('The Empire has no First Regent to govern it, so they do nothing.')
+  })
+
+  it('a Blight Crisis: the sum, a row for each color that stood there, and the rules that ordered it', () => {
+    const html = drawn(at(BLIGHT))
+    const said = text(html)
+    expect(said).toContain('2 fresh Blight × 3 + 1 damaged Blight × 1 = 7 hits')
+    expect(html.split('<tr').length - 1).toBe(1 + BLIGHT.strikes.length)
+    expect(said).toContain('Imperial 1 fresh, 1 damaged 3 hits destroyed 2 none')
+    expect(said).toContain('red 2 fresh 4 hits destroyed 2 none')
+    expect(said).toContain('blue 5 fresh 4 hits damaged 4 1 fresh, 4 damaged')
+    // Every color here took hits, so no row is set back as spared.
+    expect(html).not.toContain('es-spared')
+    expect(said).toContain('Imperial ships take the hits first. 4 hits were left when they were gone.')
+    expect(said).toContain(
+      'Each player with ships here was dealt the 4 hits left in full: they are not shared out between the players.',
+    )
+    // Red's two ships and blue's five each took all four: no hit went spare.
+    expect(said).not.toContain('Hits left over')
+    expect(said).toContain('A fresh ship is hit before a damaged one')
+    expect(said).toContain('The 2 buildings here were not hit. Blight hits buildings only in the Intermission.')
+  })
+
+  it('a Blight Crisis the Imperial ships soaked: the players\' ships are listed untouched', () => {
+    const soaked: EventStep = {
+      ...BLIGHT,
+      fresh: 0,
+      damaged: 1,
+      hits: 1,
+      left: 0,
+      buildings: 0,
+      strikes: [
+        { whose: 'empire', fresh: 2, damaged: 0, hits: 1, nowDamaged: 1, destroyed: 0, freshLeft: 1, damagedLeft: 1 },
+        { whose: 'white', fresh: 1, damaged: 0, hits: 0, nowDamaged: 0, destroyed: 0, freshLeft: 1, damagedLeft: 0 },
+      ],
+    }
+    const html = drawn(at(soaked))
+    const said = text(html)
+    expect(said).toContain('They took every one, and none was left for anyone else.')
+    expect(said).toContain('white 1 fresh 0 hits untouched 1 fresh')
+    // White's row alone is set back: the Imperial ships took a hit.
+    expect(html.split('class="es-spared"').length - 1).toBe(1)
+    expect(said).not.toContain('not hit')
+    // With no hit left there is nothing to say about how the players shared them.
+    expect(said).not.toContain('was dealt the')
+    expect(said).not.toContain('left went to')
+    expect(said).not.toContain('No player had ships here')
+    expect(said).not.toContain('Hits left over')
+  })
+
+  it('a Blight Crisis with no Imperial ship: one player there takes every hit', () => {
+    const alone: EventStep = {
+      ...BLIGHT,
+      fresh: 1,
+      damaged: 0,
+      hits: 3,
+      left: 3,
+      buildings: 1,
+      strikes: [{ whose: 'yellow', fresh: 4, damaged: 0, hits: 3, nowDamaged: 3, destroyed: 0, freshLeft: 1, damagedLeft: 3 }],
+    }
+    const said = text(drawn(at(alone)))
+    expect(said).toContain('No Imperial ship stood here to take the hits first.')
+    expect(said).toContain('The 3 hits left went to the one player with ships here.')
+    expect(said).not.toContain('Hits left over')
+    expect(said).toContain('The 1 building here was not hit.')
+  })
+
+  it('a Blight Crisis with more hits than ships: the rows say what was taken, and the rule where the rest went', () => {
+    // A fresh Blight's three hits on one fresh ship each: the second hit destroys it and the third has nothing to hit.
+    const spare: EventStep = {
+      ...BLIGHT,
+      fresh: 1,
+      damaged: 0,
+      hits: 3,
+      left: 3,
+      buildings: 0,
+      strikes: [
+        { whose: 'yellow', fresh: 1, damaged: 0, hits: 2, nowDamaged: 0, destroyed: 1, freshLeft: 0, damagedLeft: 0 },
+        { whose: 'white', fresh: 2, damaged: 0, hits: 3, nowDamaged: 1, destroyed: 1, freshLeft: 0, damagedLeft: 1 },
+      ],
+    }
+    const said = text(drawn(at(spare)))
+    expect(said).toContain('yellow 1 fresh 2 hits destroyed 1 none')
+    expect(said).toContain('white 2 fresh 3 hits damaged 1, destroyed 1 1 damaged')
+    expect(said).toContain('Each player with ships here was dealt the 3 hits left in full: they are not shared out between the players.')
+    expect(said).toContain('Hits left over once every ship a player had here was destroyed are lost.')
+    // Nobody is said to have taken three where the row says two.
+    expect(said).not.toContain('took 3 hits')
+
+    // Imperial ships alone, destroyed with a hit left over: it had nowhere to go.
+    const alone: EventStep = {
+      ...spare,
+      left: 1,
+      strikes: [{ whose: 'empire', fresh: 1, damaged: 0, hits: 2, nowDamaged: 0, destroyed: 1, freshLeft: 0, damagedLeft: 0 }],
+    }
+    const only = text(drawn(at(alone)))
+    expect(only).toContain('Imperial ships take the hits first. 1 hit was left when they were gone.')
+    expect(only).toContain('No player had ships here to take them.')
+    expect(only).not.toContain('Hits left over')
+  })
+
+  it('a Court Crisis: the card, its Crisis, what it did in the log\'s words, and what the map marks', () => {
+    const step: EventStep = {
+      kind: 'court',
+      card: 'cc14',
+      slot: 2,
+      lines: [
+        'Song of Freedom: blue has the most Power, 3, level with white and ahead of them in turn order',
+        "Song of Freedom: blue's city in 2-Hex became a Free city",
+      ],
+      systems: ['2-Hex'],
+    }
+    const html = drawn(at(step))
+    const said = text(html)
+    expect(html).toContain('alt="Song of Freedom"')
+    expect(html).toContain('cc14.webp')
+    expect(said).toContain(`Its Crisis. ${CRISIS_RULE['cc14']!}`)
+    // The card's name is in the panel's head, so it comes off the front of each line.
+    expect(said).toContain('blue has the most Power, 3, level with white and ahead of them in turn order')
+    expect(said).not.toContain('Song of Freedom: blue')
+    // A player's name in a line is their chip.
+    expect(html.split('class="am-who"').length - 1).toBe(3)
+    expect(html.split('<li').length - 1).toBe(2)
+    expect(said).toContain('Marked on the map: 2-Hex.')
+
+    const unmarked = text(drawn(at({ ...step, systems: [] })))
+    expect(unmarked).not.toContain('Marked on the map')
+  })
+})
+
+// --- through the store ---------------------------------------------------------------------------
+
+describe('a game through the store', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    store.reset()
+    vi.useRealTimers()
+  })
+
+  const ESCAPEY = /skip|cancel|pass|turn\/end/
+
+  it('stops at every step as a question on the event surface, with no screen opened over the board', () => {
+    const kinds = new Set<string>()
+    let stops = 0
+    for (const seed of [1, 2, 3, 4]) {
+      store.start(campaignOptions({ factions: SEATS, seed }))
+      for (let i = 0; i < 6000; i++) {
+        if (store.interlude !== null) {
+          // The chapter's scoring and the game's end are the only screens left.
+          expect(['chapter', 'gameOver']).toContain(store.interlude.kind)
+          store.dismissInterlude()
+          continue
+        }
+        const offer = store.result?.continue
+        if (offer?.kind === 'ask' && offer.actions.some((a) => a.type === 'campaign/summit-call')) {
+          store.apply(offer.actions.find((a) => a.type === 'action/skip')!)
+        }
+        const result = store.result
+        const cont = result?.continue
+        if (result === null || result === undefined || cont?.kind !== 'ask' || cont.actions.length === 0) break
+
+        const step = stepShown(result.state, cont)
+        if (step !== undefined) {
+          stops += 1
+          kinds.add(step.kind)
+          expect(surfaceFor(cont)).toBe('event')
+          expect(renderToStaticMarkup(createElement(EventStopBody, { state: result.state, cont }))).toContain('Continue')
+        } else {
+          expect(surfaceFor(cont)).not.toBe('event')
+        }
+
+        const real = cont.actions.filter((a) => !ESCAPEY.test(a.type))
+        const pool = (seed * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : cont.actions
+        store.apply(cont.actions.find((a) => a.type === 'campaign/mirror') ?? pool[(seed * 7 + i * 13) % pool.length]!)
+      }
+      const log = store.result!.state.log
+      expect(log.filter((l) => l.includes('rolled the event dice')).length).toBeGreaterThan(0)
+    }
+    expect(stops).toBeGreaterThan(8)
+    expect([...kinds].sort()).toEqual(['blight', 'court', 'roll'])
+  })
+
+  it('an undo from a stop takes the step back with it', () => {
+    store.start(campaignOptions({ factions: SEATS, seed: 2 }))
+    for (let i = 0; i < 6000; i++) {
+      if (store.interlude !== null) {
+        store.dismissInterlude()
+        continue
+      }
+      const offer = store.result?.continue
+      if (offer?.kind === 'ask' && offer.actions.some((a) => a.type === 'campaign/summit-call')) {
+        store.apply(offer.actions.find((a) => a.type === 'action/skip')!)
+      }
+      const result = store.result!
+      const cont = result.continue
+      if (cont.kind !== 'ask' || cont.actions.length === 0) throw new Error('the game ended before any event')
+      if (stepShown(result.state, cont) !== undefined) break
+      const real = cont.actions.filter((a) => !ESCAPEY.test(a.type))
+      const pool = (2 * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : cont.actions
+      store.apply(cont.actions.find((a) => a.type === 'campaign/mirror') ?? pool[(2 * 7 + i * 13) % pool.length]!)
+    }
+    const stopped = store.result!
+    expect(stepShown(stopped.state, stopped.continue)?.kind).toBe('roll')
+    expect(store.canUndo()).toBe(true)
+    store.undo()
+    const back = store.result!
+    expect(stepShown(back.state, back.continue)).toBeUndefined()
+    expect(campaignState(back.state).step).toBeUndefined()
+    expect(store.interlude).toBeNull()
+  })
+})

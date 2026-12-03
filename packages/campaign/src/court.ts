@@ -59,6 +59,7 @@ import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, Syst
 
 import { trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
+import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 
 /** The campaign Court's ten Guild cards, by the base ids their rules are written under. */
@@ -205,7 +206,9 @@ function buryFromRow(state: GameState, slot: number): GameState {
   if (card === undefined) return state
   let figures = state.figures
   for (const id of agentsOn(state, slot)) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
-  return refill(bury({ ...state, figures }, card), slot)
+  const refilled = refill(bury({ ...state, figures }, card), slot)
+  const drawn = cardIn(refilled, slot)
+  return drawn === undefined ? refilled : said(refilled, `${courtCard(drawn).name} was drawn into the Court in its place`)
 }
 
 // --- lore in the Court ---------------------------------------------------------------------
@@ -407,7 +410,7 @@ export function performCouncilCrises(state: GameState, action: Action): RuleResu
     },
     { lastEvent: { chapter: state.chapter, round: state.round, roller, outcome: 'crises', cluster, symbol } },
   )
-  return { state: next, continue: C.then({ type: 'campaign/crises', then: action['then'] as Action }) }
+  return pauseOnRoll(next, 'council', { type: 'campaign/crises', then: action['then'] as Action })
 }
 
 export function performCouncilEdicts(state: GameState, action: Action): RuleResult {
@@ -430,6 +433,9 @@ const CourtCrises = (slots: readonly number[], then: Action): Action => ({
  * "Resolve the Crisis text on each Vox card in the Court from left to right" (p18). A card a
  * Crisis buries is replaced from the deck, and the row moves on: the new card waits for the next
  * Crises.
+ *
+ * Each card's Crisis ends in a stop (`steps.ts`), after any question the card asks. Its step is
+ * opened here and shown by `campaign/court-report`, with every line the log gained in between.
  */
 export function performCourtCrises(state: GameState, action: Action): RuleResult {
   const [slot, ...rest] = action['slots'] as readonly number[]
@@ -437,23 +443,40 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
   if (slot === undefined) return { state, continue: C.then(then) }
   const next = CourtCrises(rest, then)
 
-  switch (cardIn(state, slot)) {
+  const card = cardIn(state, slot)
+  if (card === undefined || !hasCrisis(card)) return { state, continue: C.then(next) }
+  const opened = openCourtStep(state, card, slot)
+  const report: Action = { type: 'campaign/court-report', from: state.log.length, then: next }
+
+  switch (card) {
     case POPULIST_DEMANDS:
-      return { state: populistCrisis(state), continue: C.then(next) }
+      return { state: populistCrisis(opened), continue: C.then(report) }
     case COUNCIL_INTRIGUE:
-      return { state: intrigueCrisis(state, slot), continue: C.then(next) }
+      return { state: intrigueCrisis(opened, slot), continue: C.then(report) }
     case DIPLOMATIC_FIASCO:
       return {
-        state: said(state, 'Diplomatic Fiasco: a crisis'),
-        continue: C.then(Fiasco(state.initiativeOrder, { type: 'campaign/bury-slot', slot, then: next })),
+        state: said(opened, 'Diplomatic Fiasco: a crisis'),
+        continue: C.then(Fiasco(state.initiativeOrder, { type: 'campaign/bury-slot', slot, then: report })),
       }
     case SONG_OF_FREEDOM:
-      return songCrisis(state, next)
+      return songCrisis(opened, report)
     case BLIGHT_LOOMS:
-      return { state: buryFromRow(bloom(state), slot), continue: C.then(next) }
+      return { state: buryFromRow(bloom(opened), slot), continue: C.then(report) }
     default:
-      return { state, continue: C.then(next) }
+      throw new Error(`the Vox card ${card} has no Crisis written`)
   }
+}
+
+/** A Vox card's Crisis is done: stop on it, with what the log says it did. */
+export function performCourtReport(state: GameState, action: Action): RuleResult {
+  const step = campaignState(state).step
+  if (step?.kind !== 'court') throw new Error('a Court Crisis is reported with none open')
+  return pause(
+    state,
+    { ...step, lines: state.log.slice(action['from'] as number) },
+    action['then'] as Action,
+    `The Court Crisis: ${courtCard(step.card).name}`,
+  )
 }
 
 export function performBurySlot(state: GameState, action: Action): RuleResult {
@@ -467,10 +490,12 @@ export function performBurySlot(state: GameState, action: Action): RuleResult {
 function populistCrisis(state: GameState): GameState {
   if (state.declared.length === 0) return said(state, 'Populist Demands: no ambition is declared')
   const highest = state.declared.reduce((a, b) => (b.marker.high > a.marker.high ? b : a))
+  const others = state.declared.length - 1
   return {
     ...said(
       state,
       `Populist Demands: the ${highest.marker.high}/${highest.marker.low} marker left ${highest.ambition}`,
+      ...(others > 0 ? [`Populist Demands: it was the highest of the ${others + 1} markers declared`] : []),
     ),
     declared: state.declared.filter((d) => d !== highest),
     ambitionable: [...state.ambitionable, highest.marker],
@@ -499,6 +524,8 @@ const Fiasco = (factions: readonly FactionId[], then: Action): Action => ({
 const guildsOf = (state: GameState, faction: FactionId): string[] =>
   securedCards(state, faction).filter((id) => courtCard(id).kind === 'guild')
 
+const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
+
 /**
  * Diplomatic Fiasco: "each player with more Guild cards than agents in their supply must discard
  * Guild cards until their Guild cards equal their agents." Each such player chooses which, unless
@@ -510,15 +537,25 @@ export function performFiasco(state: GameState, action: Action): RuleResult {
   if (faction === undefined) return { state, continue: C.then(then) }
 
   const guilds = guildsOf(state, faction)
-  const excess = guilds.length - agentsInReserve(state, faction)
-  if (excess <= 0) return { state, continue: C.then(Fiasco(rest, then)) }
+  const agents = agentsInReserve(state, faction)
+  const excess = guilds.length - agents
+  // Said once for each player: a player still choosing is asked again, and not told of again.
+  const stood =
+    action['again'] === true
+      ? state
+      : said(
+          state,
+          `Diplomatic Fiasco: ${faction} has ${count(guilds.length, 'Guild card')} to ` +
+            `${count(agents, 'agent')} in supply, so ${excess > 0 ? `${excess} must go` : 'none must go'}`,
+        )
+  if (excess <= 0) return { state: stood, continue: C.then(Fiasco(rest, then)) }
   if (excess >= guilds.length) {
-    let next = state
+    let next = stood
     for (const card of guilds) next = discardGuild(next, faction, card)
     return { state: next, continue: C.then(Fiasco(rest, then)) }
   }
   return {
-    state,
+    state: stood,
     continue: C.ask(
       faction,
       guilds.map((card) => ({
@@ -548,7 +585,7 @@ export function performFiascoDiscard(state: GameState, action: Action): RuleResu
   if (!guildsOf(state, faction).includes(card)) throw new Error(`${faction} holds no ${card}`)
   return {
     state: discardGuild(state, faction, card),
-    continue: C.then(Fiasco(action['factions'] as readonly FactionId[], action['then'] as Action)),
+    continue: C.then({ ...Fiasco(action['factions'] as readonly FactionId[], action['then'] as Action), again: true }),
   }
 }
 
@@ -580,13 +617,23 @@ const citiesOnMap = (state: GameState, test: (s: SystemId, owner: string) => boo
  */
 function songCrisis(state: GameState, then: Action): RuleResult {
   const leader = state.initiativeOrder.reduce((a, b) => ((state.power[b] ?? 0) > (state.power[a] ?? 0) ? b : a))
-  const cities = citiesOnMap(state, (_s, owner) => owner === leader)
+  const most = state.power[leader] ?? 0
+  const level = state.initiativeOrder.filter((f) => f !== leader && (state.power[f] ?? 0) === most)
+  const told = said(
+    state,
+    `Song of Freedom: ${leader} has the most Power, ${most}` +
+      (level.length > 0 ? `, level with ${level.join(' and ')} and ahead of them in turn order` : ''),
+  )
+  const cities = citiesOnMap(told, (_s, owner) => owner === leader)
   if (cities.length === 0) {
-    return { state: said(state, `Song of Freedom: ${leader} has no city to free`), continue: C.then(then) }
+    return { state: said(told, `Song of Freedom: ${leader} has no city to free`), continue: C.then(then) }
   }
   const options = cities.map(([s, city]) => freeCity(leader, s, city, true, then))
-  if (options.length === 1) return { state, continue: C.then(options[0]!) }
-  return { state, continue: C.ask(leader, options, 'Song of Freedom: replace one of your cities with a Free city') }
+  if (options.length === 1) return { state: told, continue: C.then(options[0]!) }
+  return {
+    state: told,
+    continue: C.ask(leader, options, 'Song of Freedom: replace one of your cities with a Free city'),
+  }
 }
 
 /**
@@ -632,7 +679,7 @@ export function performFreeCity(state: GameState, action: Action): RuleResult {
     figures,
     damaged: state.damaged.filter((id) => id !== city),
   }
-  if (action['crisis'] === true) return { state: next, continue: C.then(then as Action) }
+  if (action['crisis'] === true) return { state: markStep(next, [s]), continue: C.then(then as Action) }
 
   const done: Action = { type: 'vox/done', faction, card: SONG_OF_FREEDOM, then, bury: true, label: 'Skip' }
   // "If you do, you may seize the initiative": only if nobody has, and you are not leading.
@@ -664,33 +711,47 @@ function bloom(state: GameState): GameState {
   let figures = state.figures
   let damaged = [...state.damaged]
   let repaired = 0
+  const mended: SystemId[] = []
   const placed: SystemId[] = []
+  const blighted: SystemId[] = []
+  const short: SystemId[] = []
   for (const s of state.board.systems) {
     const info = system(s)
     if (info.cluster === rolled.cluster) {
       for (const id of blightAt(state, s)) {
-        if (damaged.includes(id)) repaired += 1
+        if (damaged.includes(id)) {
+          repaired += 1
+          if (!mended.includes(s)) mended.push(s)
+        }
         damaged = damaged.filter((d) => d !== id)
       }
     }
-    if (info.symbol !== rolled.symbol || blightAt(state, s).length > 0) continue
+    if (info.symbol !== rolled.symbol) continue
+    if (blightAt(state, s).length > 0) {
+      blighted.push(s)
+      continue
+    }
     const fresh =
       contentsOf(figures, Location.reserve('blights')).find((id) => parseFigureId(id).piece === 'Blight') ??
       blightTrophy(state, figures)
-    if (fresh === undefined) continue
+    if (fresh === undefined) {
+      short.push(s)
+      continue
+    }
     figures = move(figures, fresh, Location.system(s))
     damaged.push(fresh)
     placed.push(s)
   }
-  return {
-    ...said(
-      state,
-      `Blight Looms: ${repaired} Blight repaired in cluster ${rolled.cluster}` +
-        (placed.length > 0 ? `, and damaged Blight placed in ${placed.join(', ')}` : ''),
-    ),
-    figures,
-    damaged,
-  }
+  const next = said(
+    state,
+    `Blight Looms: ${repaired} Blight repaired in cluster ${rolled.cluster}` +
+      (placed.length > 0 ? `, and damaged Blight placed in ${placed.join(', ')}` : ''),
+    ...(blighted.length > 0
+      ? [`Blight Looms: ${blighted.join(', ')} had Blight already, and ${blighted.length === 1 ? 'gets' : 'get'} none`]
+      : []),
+    ...(short.length > 0 ? [`Blight Looms: no Blight was left to place in ${short.join(', ')}`] : []),
+  )
+  return markStep({ ...next, figures, damaged }, [...mended, ...placed])
 }
 
 /** A Blight from the trophies of whoever holds the most, when the supply has none. */

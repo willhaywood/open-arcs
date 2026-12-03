@@ -24,6 +24,7 @@ import type { Action, Continue, GameState, SystemInfo } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
 
 import { store, useBotUi } from '../store.js'
+import { stepMarks } from '../event-step.js'
 import { modeOf } from './Hand.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
@@ -561,6 +562,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   const battleSys = battleSystems(cont)
   const rifles = riflesSystems(cont)
   const uprising = uprisingSystems(state, cont)
+  const eventMarks = stepMarks(state, cont)
   const repairs = repairTargets(state, cont)
   const piecePicks = piecePickTargets(state, cont)
   const builds = buildPicks(cont)
@@ -748,6 +750,25 @@ export function Board({ state, cont }: Props): JSX.Element {
         {fleet !== null ? (
           <FleetPicker state={state} choice={fleet} scale={unitsPerPx} />
         ) : null}
+
+        {/*
+          * Campaign: where an event's step happened (`EventStop`). A mark and not a choice, so
+          * there is no hit area: struck by the Blight in the battle kit, changed by a Vox card
+          * locked on, and the systems the dice point at ahead of time as bare rings.
+          */}
+        {eventMarks?.systems.map((id) => {
+          const { cx, cy } = centreOf(state, id)
+          return (
+            <g key={`step-${id}`} className={`sys-mark ${eventMarks.mark}`}>
+              <title>{id}</title>
+              <Reticle
+                cx={cx}
+                cy={cy}
+                kind={eventMarks.mark === 'struck' ? 'battle' : eventMarks.mark === 'changed' ? 'locked' : 'idle'}
+              />
+            </g>
+          )
+        })}
 
         {/* Mass Uprising — the whole cluster lights up, then the systems ships land in. */}
         {uprising.map.size > 0 &&

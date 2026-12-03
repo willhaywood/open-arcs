@@ -5969,37 +5969,176 @@ button {
   font-size: 12.5px;
   color: var(--muted);
 }
-/* Campaign: the event screen. The three dice as chips, then what the event did. */
-.event-il .il-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/*
+ * Campaign: an event's stop (`EventStop`). The board is half of what it shows, so the panel
+ * sits to one side with no dim, and the map under the rest of the screen still answers the
+ * pointer. It is the battle console's shell, narrower.
+ */
+.da-backdrop.es-backdrop {
+  background: none;
+  backdrop-filter: none;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 72px 20px 20px;
+  pointer-events: none;
 }
-.event-dice {
+.da-backdrop.es-backdrop.left {
+  justify-content: flex-start;
+}
+.da-modal.event-stop {
+  width: min(440px, 100%);
+  max-height: calc(100vh - 110px);
+  pointer-events: auto;
+}
+.es-count {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* The dice as chips: the event die's face where one decided it, the cluster and the symbol. */
+.es-dice {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 12px;
 }
-.event-die {
+.es-die {
   padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: 4px;
   font-size: 13px;
 }
-.event-die.crises {
+.es-die.crises {
   border-color: #5b8a44;
   color: #a9d48f;
 }
-.event-die.edicts {
+.es-die.edicts {
   border-color: #8a6bd6;
   color: #c9b8f5;
 }
-.event-lines {
+.es-why,
+.es-next {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.es-h {
+  margin: 12px 0 6px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.es-ahead,
+.es-lines,
+.es-rules {
   margin: 0;
   padding-left: 18px;
   font-size: 13px;
   line-height: 1.6;
+}
+.es-ahead li + li {
+  margin-top: 6px;
+}
+/* The log's lines start small once the card's name is off the front. */
+.es-lines li::first-letter {
+  text-transform: uppercase;
+}
+.es-quiet {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* A Blight Crisis: the sum the hits come to, then who took them. */
+.es-sum {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0d9d2;
+  font-variant-numeric: tabular-nums;
+}
+.es-strikes {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.es-strikes th,
+.es-strikes td {
+  padding: 5px 8px 5px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+.es-strikes thead th {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.es-strikes .es-spared td {
+  color: var(--muted);
+}
+.es-effect {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.es-empire {
+  font-weight: 700;
+}
+.es-rules {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* A Court Crisis: the card, what its Crisis says, and what it did. */
+.es-court {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.es-card {
+  width: 120px;
+  flex: none;
+  border-radius: 6px;
+}
+.es-court-body {
+  min-width: 0;
+}
+.es-court-body .es-quiet {
+  margin: 8px 0 0;
+}
+.es-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+/*
+ * The step's marks on the map are statements, not options, so they are drawn at the weight an
+ * option only has under the pointer.
+ */
+.sys-mark .ret-ring {
+  stroke-width: 2.5;
+}
+.sys-mark.struck .ret-ring,
+.sys-mark.struck .ret-sweep,
+.sys-mark.struck .ret-cross line {
+  stroke: #e0604e;
+}
+.sys-mark.struck .ret-disc {
+  fill: rgba(224, 96, 78, 0.14);
+}
+.sys-mark.changed .ret-ring {
+  stroke: var(--gold);
+}
+.sys-mark.changed .ret-disc {
+  fill: rgba(201, 169, 97, 0.12);
+}
+.sys-mark.ahead .ret-ring {
+  stroke: rgba(224, 96, 78, 0.7);
+  stroke-dasharray: 6 5;
 }
 .il-holdings {
   display: flex;

@@ -7,7 +7,7 @@ import { AmbitionTrack } from './components/AmbitionTrack.js'
 import { Attribution } from './components/Attribution.js'
 import { Battle } from './components/Battle.js'
 import { ChapterInterlude } from './components/ChapterInterlude.js'
-import { EventInterlude } from './components/EventInterlude.js'
+import { EventStop } from './components/EventStop.js'
 import { GameOverScreen } from './components/GameOverScreen.js'
 import { Board } from './components/Board.js'
 import { CourtPanel } from './components/CourtPanel.js'
@@ -227,7 +227,6 @@ export function App(): JSX.Element {
         * seat and spectator sees them and dismisses their own — so they live outside `Watching`.
         */}
       <ChapterInterlude />
-      <EventInterlude />
       <GameOverScreen state={state} cont={cont} />
       {empireOpen && hasEmpire(state) ? (
         <EmpireSheet state={state} onClose={() => setEmpireOpen(false)} />
@@ -262,6 +261,9 @@ export function App(): JSX.Element {
 
         {/* Campaign: the Summit, from the call through the deals to the last pass. */}
         <SummitModal state={state} cont={cont} />
+
+        {/* Campaign: an event's stops. What the dice, the Blight and each Vox card just did. */}
+        <EventStop state={state} cont={cont} />
       </Watching>
     </div>
   )

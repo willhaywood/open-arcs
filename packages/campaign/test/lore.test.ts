@@ -38,6 +38,7 @@ import { describe, expect, it } from 'vitest'
 
 import { COUNCIL_SLOT, campaignOptions, campaignRegistry, campaignState, isRegent, withCampaignState } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn, rolled } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -256,9 +257,8 @@ describe('a lore card in the Court', () => {
 
   it('has no Crisis, and Guild Envoys do not take it with them', () => {
     const { state, card } = loreInRow()
-    const crises = advance(
-      state,
-      { type: 'campaign/court-crises', slots: courtSlots(4), then: THEN },
+    const crises = readOn(
+      advance(rolled(state), { type: 'campaign/court-crises', slots: courtSlots(4), then: THEN }, registry),
       registry,
     ).state
     expect(rowOf(crises)).toEqual(rowOf(state))
@@ -283,7 +283,10 @@ describe('a lore card in the Court', () => {
     for (const id of agents.slice(1)) figures = move(figures, id, Location.captives('red'))
     state = { ...state, figures }
 
-    const out = advance(state, { type: 'campaign/court-crises', slots: courtSlots(4), then: THEN }, registry)
+    const out = readOn(
+      advance(rolled(state), { type: 'campaign/court-crises', slots: courtSlots(4), then: THEN }, registry),
+      registry,
+    )
     expect(out.state.log.some((l) => l.includes('yellow discarded'))).toBe(false)
     expect(out.state.lores['yellow']).toEqual(['lore01', 'lore02'])
   })
@@ -578,7 +581,7 @@ describe('whole games with lore in the Court', () => {
             ((seed + i) % 3 === 0 ? ask.actions.find((a) => /lore|Tool Priests|Rifles/i.test(`${a.type} ${String(a['label'])}`)) : undefined) ??
             pool[(seed * 7 + i * 13) % pool.length]!
           if (/lore/i.test(chosen.type) || /Tool Priests|Galactic Rifles/.test(String(chosen['label']))) loreActions += 1
-          r = noSummit(applyExternal(r, chosen, registry), registry)
+          r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
 
           const { state } = r
           const piles = [
@@ -669,7 +672,7 @@ describe('whole games with the expansion lore in play', () => {
             pool[(seed * 7 + i * 13) % pool.length]!
           const name = named(chosen)
           if (name !== undefined) used.add(name.toLowerCase())
-          r = noSummit(applyExternal(r, chosen, registry), registry)
+          r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
         }
       }
     }

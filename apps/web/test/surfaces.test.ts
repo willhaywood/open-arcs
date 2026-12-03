@@ -138,6 +138,8 @@ describe('the campaign\'s own asks', () => {
     ]) {
       expect(lone(type), type).toBe('summit')
     }
+    // An event's stop: the one option is to go on, and the panel is what the step did.
+    expect(lone('campaign/event-continue')).toBe('event')
     expect(lone('campaign/mirror')).toBe('hand')
     // The Steward's Bargain picks a court card, so it is drawn as the cards.
     expect(lone('campaign/bargain')).toBe('shelf')

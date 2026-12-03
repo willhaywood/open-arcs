@@ -41,8 +41,6 @@ import { buildChapterReport, buildGameHistory, chapterEnded } from './chapter-re
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
 import { gameRegistry } from './registry.js'
 import type { ChapterReport, GameHistory } from './chapter-report.js'
-import { eventBetween } from './event-report.js'
-import type { EventReport } from './event-report.js'
 
 type Listener = () => void
 
@@ -56,11 +54,6 @@ type Listener = () => void
 export type Interlude =
   | { kind: 'chapter'; report: ChapterReport; prevState: GameState }
   | { kind: 'gameOver' }
-  /**
-   * Campaign: the event dice were rolled as a round ended. An event can end the round that ends
-   * a chapter or the game, so `after` is the screen waiting behind this one.
-   */
-  | { kind: 'event'; report: EventReport; after: Interlude | null }
 
 /** Milliseconds between bot actions — slow enough that each on-board event reads. */
 const BOT_PACE = 1500
@@ -242,11 +235,6 @@ class GameStore {
 
   /** Close the screen and, after a beat, let the bots play on. */
   dismissInterlude(): void {
-    // An event's screen may have the chapter's or the game's behind it.
-    if (this.interlude?.kind === 'event' && this.interlude.after !== null) {
-      this.openInterlude(this.interlude.after)
-      return
-    }
     this.clearInterlude()
     this.emit()
     this.scheduleBot(BOT_PACE * 2)
@@ -281,13 +269,7 @@ class GameStore {
   private detectInterlude(prev: RuleResult): boolean {
     const next = this.result
     if (next === null) return false
-    const event = eventBetween(prev.state, next.state)
     const behind = this.boundaryCrossed(prev, next)
-    if (event !== undefined) {
-      this.cancelBotStep()
-      this.openInterlude({ kind: 'event', report: event, after: behind })
-      return true
-    }
     if (behind === null) return false
     if (behind.kind === 'chapter') this.cancelBotStep()
     this.openInterlude(behind)

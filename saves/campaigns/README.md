@@ -2,21 +2,28 @@
 
 **Generated — do not edit.** Rebuild with `npm run saves:campaign`.
 
-Each file is a real campaign game played into a Summit, so every position here is one the
-rules can reach. Load one with **Load** on the start screen or in the top bar. The four seats
-are one browser, as the campaign has no bots.
+Each file is a real campaign game played into a Summit or onto one of an event's stops, so
+every position here is one the rules can reach. Load one with **Load** on the start screen or
+in the top bar. The four seats are one browser, as the campaign has no bots.
 
 The `-fates` games have red as the Steward and yellow as the Founder. The others have no
-fates, and more Favors, Captives and Trophies at the table.
+fates, and more Favors, Captives and Trophies at the table. The `crises-` games are stopped
+on a step of the Crises: press Continue to see the next one. `crises-heavy-fates` is the one
+to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial
+ships shield, and two Vox cards in the Court.
 
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
-| `summit-offer-council.json` | yellow may call a Summit from the Imperial Council, before its decision | 14 | 561 |
-| `summit-offer-event.json` | red may call a Summit after an Event, before the dice | 47 | 510 |
-| `summit-offer-council-fates.json` | red may call a Summit from the Imperial Council, before its decision | 9 | 414 |
-| `summit-offer-event-fates.json` | blue may call a Summit after an Event, before the dice | 11 | 338 |
-| `summit-call-to-order-fates.json` | red's Call to Order | 9 | 415 |
-| `summit-deal-drafted-fates.json` | red drawing up a deal with yellow: three actions in it, one that a later one depends on | 9 | 420 |
+| `summit-offer-council.json` | white may call a Summit from the Imperial Council, before its decision | 59 | 509 |
+| `summit-offer-event.json` | red may call a Summit after an Event, before the dice | 6 | 267 |
+| `summit-offer-council-fates.json` | yellow may call a Summit from the Imperial Council, before its decision | 38 | 338 |
+| `summit-offer-event-fates.json` | white may call a Summit after an Event, before the dice | 38 | 565 |
+| `summit-call-to-order-fates.json` | yellow's Call to Order | 38 | 339 |
+| `summit-deal-drafted-fates.json` | yellow drawing up a deal with red: three actions in it, one that a later one depends on | 38 | 344 |
+| `crises-dice.json` | stopped on the event dice, rolled for the Crises, for blue to send on | 14 | 281 |
+| `crises-blight.json` | stopped on the Blight Crisis in 3-Gate, for white to send on | 15 | 490 |
+| `crises-court.json` | stopped on a Court Crisis, Blight Looms, for white to send on | 15 | 322 |
+| `crises-heavy-fates.json` | stopped on the event dice with the most ahead of them: 6 ships hit, 3 of them destroyed, in 5 systems, and 2 Vox cards in the Court, for white to send on | 26 | 390 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

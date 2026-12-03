@@ -50,6 +50,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -648,7 +649,7 @@ describe('whole games with a Steward', () => {
           ) {
             authorityTaxes += 1
           }
-          r = noSummit(applyExternal(r, chosen, registry), registry)
+          r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
 
           const { state } = r
           // The objective marker is the Steward's alone, and it never climbs.
