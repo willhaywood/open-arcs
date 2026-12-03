@@ -17,8 +17,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { fateArt } from '../campaign-art.js'
-import { courtArt } from '../court-slot.js'
+import { fateArt, fateCardArt } from '../campaign-art.js'
 import { objectiveProgress } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { colorOf } from '../theme.js'
@@ -41,7 +40,8 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined): Face[] {
     { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
     { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
     { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
-    ...cards.map((c) => ({ key: c.id, label: c.name, art: courtArt(c.id), note: c.where })),
+    // A fate's cards are numbered within its set and drawn from its folder, in a game or before one.
+    ...cards.map((c) => ({ key: c.id, label: c.name, art: fateCardArt(c.id)!, note: c.where })),
   ]
 }
 

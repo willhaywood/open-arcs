@@ -11,11 +11,15 @@
  * **every pick the shelf claims resolves to a card it can draw.**
  */
 
-import { campaignOptions } from '@arcs/campaign'
-import { applyExternal, defaultRegistry, startGame } from '@arcs/engine'
+import { CAMPAIGN_GUILDS, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { CourtPile, applyExternal, contentsOf, courtSlots, defaultRegistry, startGame } from '@arcs/engine'
 import type { Action, Continue, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
+import { GUILD_PRINTING } from '../src/campaign-art.js'
+import { CourtPanel } from '../src/components/CourtPanel.js'
 import { courtArt, shelfItems, shelfParts, shelfPickCount } from '../src/court-slot.js'
 import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
@@ -186,17 +190,64 @@ describe('the card shelf draws every pick it claims', () => {
 })
 
 describe('court card art', () => {
-  it('a Guild or Vox card is in the court folder, whichever deck printed it', () => {
-    expect(courtArt('bc02')).toMatch(/game-assets\/court\/bc02\.webp$/)
-    expect(courtArt('cc14')).toMatch(/game-assets\/court\/cc14\.webp$/)
+  const base = startGame({ board: 'Board4MixUp1', factions: ['red', 'yellow', 'blue', 'white'], seed: 1 }, registry).state
+  const campaign = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 1 }), gameRegistry()).state
+  const court = (file: string): RegExp => new RegExp(`game-assets/court/${file}\\.webp$`)
+
+  it('a Guild or Vox card is in the court folder', () => {
+    expect(courtArt('bc02', base)).toMatch(court('bc02'))
+    expect(courtArt('cc14', campaign)).toMatch(court('cc14'))
+  })
+
+  it('the campaign has a printing of each Guild card it deals, numbered as its deck is', () => {
+    expect(Object.keys(GUILD_PRINTING)).toEqual([...CAMPAIGN_GUILDS])
+    expect(CAMPAIGN_GUILDS.map((id) => GUILD_PRINTING[id])).toEqual([
+      'cc01',
+      'cc02',
+      'cc03',
+      'cc04',
+      'cc05',
+      'cc06',
+      'cc07',
+      'cc08',
+      'cc09',
+      'cc10',
+    ])
+  })
+
+  it('a campaign game draws the campaign\'s printing of a Guild card, and a base game the base one', () => {
+    for (const id of CAMPAIGN_GUILDS) {
+      expect(courtArt(id, campaign), id).toMatch(court(GUILD_PRINTING[id]!))
+      expect(courtArt(id, base), id).toMatch(court(id))
+    }
+    // A Guild card the campaign does not deal has the one printing, whatever the game.
+    expect(courtArt('bc01', campaign)).toMatch(court('bc01'))
+  })
+
+  it('the court rail shows the printing of the game it is in', () => {
+    const srcs = (markup: string): string[] => [...markup.matchAll(/game-assets\/court\/((?:bc|cc)\d\d)\.webp/g)].map((m) => m[1]!)
+    const dealt = (state: typeof campaign): string[] =>
+      courtSlots(state.factions.length).flatMap((n) => contentsOf(state.courtCards, CourtPile.slot(n)))
+
+    const inCampaign = srcs(renderToStaticMarkup(createElement(CourtPanel, { state: campaign })))
+    // The row holds Guild cards under their base ids, or the test below it proves nothing.
+    expect(dealt(campaign).some((id) => id.startsWith('bc'))).toBe(true)
+    expect(inCampaign).toEqual(dealt(campaign).map((id) => GUILD_PRINTING[id] ?? id))
+    expect(inCampaign.filter((file) => file.startsWith('bc'))).toEqual([])
+
+    const inBase = srcs(renderToStaticMarkup(createElement(CourtPanel, { state: base })))
+    expect(inBase).toEqual(dealt(base))
+    expect(inBase.filter((file) => file.startsWith('cc'))).toEqual([])
   })
 
   it('a lore card dealt into the Court is drawn with its lore art', () => {
-    expect(courtArt('lore10')).toMatch(/game-assets\/lore\/lore10\.webp$/)
+    expect(courtArt('lore10', base)).toMatch(/game-assets\/lore\/lore10\.webp$/)
   })
 
-  it('the Imperial Council has two faces, with the Empire\'s cards', () => {
-    expect(courtArt('aid01')).toMatch(/game-assets\/empire\/aid01a\.webp$/)
-    expect(courtArt('aid01', true)).toMatch(/game-assets\/empire\/aid01b\.webp$/)
+  it('the Imperial Council has two faces, with the Empire\'s cards, and the game says which is up', () => {
+    expect(campaignState(campaign).council).toBe('in session')
+    expect(courtArt('aid01', campaign)).toMatch(/game-assets\/empire\/aid01a\.webp$/)
+    const decided = withCampaignState(campaign, { ...campaignState(campaign), council: 'decided' })
+    expect(courtArt('aid01', decided)).toMatch(/game-assets\/empire\/aid01b\.webp$/)
   })
 })

@@ -86,10 +86,10 @@ interface Entry {
 }
 
 /** What the chip's modal shows: the card the source is, at readable size. */
-function sourceArt(row: Row): string {
+function sourceArt(row: Row, state: GameState): string {
   if (row.card !== undefined) return cardArt(row.card.id, row.card.kind)
   // A card-less source row is a court card named on the rail; its key is the card id.
-  return courtArt(row.key)
+  return courtArt(row.key, state)
 }
 
 function sourceName(row: Row): string {
@@ -358,7 +358,7 @@ export function ActionTray({
       </div>
 
       {opened !== undefined ? (
-        <SourceModal row={opened} faction={faction} onClose={() => setOpenSource(null)} />
+        <SourceModal state={state} row={opened} faction={faction} onClose={() => setOpenSource(null)} />
       ) : null}
     </div>
   )
@@ -372,10 +372,12 @@ export function ActionTray({
  * stacking-context reason (CardZoom.tsx explains it).
  */
 function SourceModal({
+  state,
   row,
   faction,
   onClose,
 }: {
+  state: GameState
   row: Row
   faction: FactionId
   onClose: () => void
@@ -409,7 +411,7 @@ function SourceModal({
           </span>
         </div>
         <div className="srcm-body">
-          <img className="srcm-art" src={sourceArt(row)} alt={sourceName(row)} />
+          <img className="srcm-art" src={sourceArt(row, state)} alt={sourceName(row)} />
           <div className="srcm-actions">
             {row.entries.map((e, i) => (
               <button

@@ -69,6 +69,27 @@ export const ENVOYS_ART = 'aid02'
 export const COUNCIL_ART = { session: 'aid01a', decided: 'aid01b' } as const
 
 /**
+ * The campaign's printing of each Guild card its Court shares with the base game.
+ *
+ * The campaign deals these ten under the base ids their rules are written under
+ * (`CAMPAIGN_GUILDS`), and the two printings say the same thing. They are not the same card to
+ * look at: each is marked with the deck it belongs to, so a campaign game draws the campaign's.
+ * Both printings are in the court folder, which the deploy does not trim.
+ */
+export const GUILD_PRINTING: Readonly<Record<string, string>> = {
+  bc02: 'cc01', // Mining Interest
+  bc05: 'cc02', // Construction Union
+  bc08: 'cc03', // Gatekeepers
+  bc09: 'cc04', // Shipping Interest
+  bc13: 'cc05', // Skirmishers
+  bc11: 'cc06', // Arms Union
+  bc16: 'cc07', // Lattice Spies
+  bc20: 'cc08', // Silver-Tongues
+  bc22: 'cc09', // Sworn Guardians
+  bc23: 'cc10', // Elder Broker
+}
+
+/**
  * Every campaign art file the screen can ask for, as paths under `assets/images`.
  *
  * A list rather than a pattern, because the deploy deletes by pattern and what has to be proved

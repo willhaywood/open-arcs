@@ -131,7 +131,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                   }
                   onClick={() => store.apply(action)}
                 >
-                  <img src={courtArt(id)} alt={slot.name} />
+                  <img src={courtArt(id, state)} alt={slot.name} />
                   <span className="shelf-name">{slot.name}</span>
                   <Agents slot={slot} />
                 </button>
@@ -185,7 +185,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
         </p>
       </div>
 
-      {reading !== null ? <CardZoom cardId={reading} onClose={() => setReading(null)} /> : null}
+      {reading !== null ? <CardZoom state={state} cardId={reading} onClose={() => setReading(null)} /> : null}
     </div>,
     document.body,
   )

@@ -7,30 +7,39 @@
  * `surfaces.ts` started, and agent counts are the whole basis of whether a card can be secured.
  */
 
-import { campaignState } from '@arcs/campaign'
+import { CAMPAIGN_MODULE, campaignState } from '@arcs/campaign'
 import { CourtPile, IMPERIAL_COUNCIL, Location, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, CourtCardKind, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
-import { COUNCIL_ART, empireArt, fateCardArt } from './campaign-art.js'
+import { COUNCIL_ART, GUILD_PRINTING, empireArt, fateCardArt } from './campaign-art.js'
 import { SHELF } from './surfaces.js'
 
 /**
- * The art for a card in the court, or one a player holds from it. Three kinds are not in the
- * court folder: the campaign's Imperial Council, which is two-sided and lives with the Empire's
- * other cards (`decided` picks its face); a lore card the campaign has dealt into the Court deck;
- * and a Fate Set's card, which lives with its set whatever its kind.
+ * The art for a card in the court, or one a player holds from it, as this game shows it.
+ *
+ * Three kinds are not in the court folder: the campaign's Imperial Council, which is two-sided
+ * and lives with the Empire's other cards (the game says which face is up); a lore card the
+ * campaign has dealt into the Court deck; and a Fate Set's card, which lives with its set
+ * whatever its kind.
+ *
+ * The game is asked for, and not left to each caller, because the same card id is two pictures:
+ * a Guild card the campaign shares with the base game is drawn in the campaign's printing in a
+ * campaign game (`GUILD_PRINTING`). A reader that built the path itself drew the base printing.
  */
-export function courtArt(cardId: string, decided = false): string {
-  if (cardId === IMPERIAL_COUNCIL.id) return empireArt(decided ? COUNCIL_ART.decided : COUNCIL_ART.session)
+export function courtArt(cardId: string, state: Pick<GameState, 'ext' | 'ruleChain'>): string {
+  if (cardId === IMPERIAL_COUNCIL.id) {
+    return empireArt(councilDecided(state) ? COUNCIL_ART.decided : COUNCIL_ART.session)
+  }
   const fate = fateCardArt(cardId)
   if (fate !== undefined) return fate
   if (courtCard(cardId).kind === 'lore') return asset(`game-assets/lore/${cardId}.webp`)
-  return asset(`game-assets/court/${cardId}.webp`)
+  const printed = state.ruleChain.includes(CAMPAIGN_MODULE) ? (GUILD_PRINTING[cardId] ?? cardId) : cardId
+  return asset(`game-assets/court/${printed}.webp`)
 }
 
 /** Whether the campaign's Imperial Council shows its Decided face. False in a base game. */
-export function councilDecided(state: GameState): boolean {
+export function councilDecided(state: Pick<GameState, 'ext'>): boolean {
   return campaignState(state).council === 'decided'
 }
 

@@ -11,23 +11,25 @@
  */
 
 import { courtCard } from '@arcs/engine'
+import type { GameState } from '@arcs/engine'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { courtArt } from '../court-slot.js'
+import { councilDecided, courtArt } from '../court-slot.js'
 
 export function CardZoom({
+  state,
   cardId,
   onClose,
   children,
-  decided = false,
 }: {
+  /** The game the card is in: it says which printing is drawn, and which face of the Imperial Council is up. */
+  state: GameState
   cardId: string
   onClose: () => void
   children?: React.ReactNode
-  /** Campaign: the Imperial Council's face. Only the court rail knows it; everything else is a card with one side. */
-  decided?: boolean
 }): JSX.Element {
   const card = courtCard(cardId)
+  const decided = councilDecided(state)
 
   // Escape closes, as any modal should.
   useEffect(() => {
@@ -54,7 +56,7 @@ export function CardZoom({
         <span className="cm-frame" aria-hidden="true" />
         <img
           className="court-modal-art"
-          src={courtArt(cardId, decided)}
+          src={courtArt(cardId, state)}
           alt={card.name}
         />
         <div className="court-modal-side">

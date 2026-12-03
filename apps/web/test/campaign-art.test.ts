@@ -12,7 +12,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { campaignArtFiles, fateCardArt, isFateCard } from '../src/campaign-art.js'
+import { GUILD_PRINTING, campaignArtFiles, fateCardArt, isFateCard } from '../src/campaign-art.js'
 import { courtArt } from '../src/court-slot.js'
 import { cardArt } from '../src/components/LeaderCardReader.js'
 
@@ -99,10 +99,45 @@ describe('campaign art', () => {
     // Imperial Authority is a lore card and Dealmakers a Guild card: same folder for both.
     expect(fateCardArt('f01-02')).toMatch(/game-assets\/f01\/f01-02\.webp$/)
     expect(cardArt('f01-02', 'lore')).toMatch(/game-assets\/f01\/f01-02\.webp$/)
-    expect(courtArt('f01-02')).toMatch(/game-assets\/f01\/f01-02\.webp$/)
-    expect(courtArt('f01-03')).toMatch(/game-assets\/f01\/f01-03\.webp$/)
+    // Whatever the game: a fate's card has one printing, so the game is never asked.
+    const anyGame = { ext: {}, ruleChain: [] }
+    expect(courtArt('f01-02', anyGame)).toMatch(/game-assets\/f01\/f01-02\.webp$/)
+    expect(courtArt('f01-03', anyGame)).toMatch(/game-assets\/f01\/f01-03\.webp$/)
     // And the base game's cards are where they were.
     expect(cardArt('lore10', 'lore')).toMatch(/game-assets\/lore\/lore10\.webp$/)
     expect(cardArt('leader01', 'leader')).toMatch(/game-assets\/leader\/leader01\.webp$/)
+  })
+
+  it('the campaign\'s printing of the Guild cards is in the court folder, and the deploy leaves it there', () => {
+    const files = Object.values(GUILD_PRINTING).map((id) => `court/${id}.webp`)
+    expect(files).toHaveLength(10)
+    expect(new Set(files).size).toBe(10)
+    for (const file of files) {
+      expect(existsSync(join(ART, file)), file).toBe(true)
+      for (const trim of trims()) expect(survives(trim, file), file).toBe(true)
+    }
+  })
+
+  it('only `courtArt` builds a Court card\'s path, so no reader can draw the wrong printing', () => {
+    /*
+     * Two dialogs built the path themselves and so drew the base printing in a campaign game. The
+     * compiler cannot see a path in a template string, so the source is read for it.
+     */
+    const SRC = join(ROOT, 'apps', 'web', 'src')
+    const sources = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name)
+        return statSync(path).isDirectory() ? sources(path) : /\.tsx?$/.test(name) ? [path] : []
+      })
+    // Code and not comments: `assets.ts` gives such a path as its example of what not to write.
+    const code = (path: string): string =>
+      readFileSync(path, 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s*(\*|\/\*|\/\/)/.test(line))
+        .join('\n')
+    const builders = sources(SRC)
+      .filter((path) => code(path).includes('game-assets/court/${'))
+      .map((path) => path.slice(SRC.length + 1))
+    expect(builders).toEqual(['court-slot.ts'])
   })
 })
