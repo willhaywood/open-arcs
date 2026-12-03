@@ -600,7 +600,7 @@ cards, about 0.7 MB. The rest of `empire/` is still removed.
 - **A ransacked Vox card.** Taking one by razing a city resolves it as secured, except Council
   Intrigue, which only reopens the Council: there are no agents of the taker's to move.
 - **The Guild cards' art** is the base printing's (`bc`), not the campaign's (`cc`). The text is
-  the same.
+  the same. (Built since: section 18.)
 - **Song of Freedom's Crisis on a tie** goes to the earliest in turn order. The card does not
   say.
 
@@ -1355,3 +1355,47 @@ Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step 
   dragging and the side it is given) is not rendered by any test and was checked in the
   browser, as were the map's marks.
 - The full suite passes, 1616 tests in 90 files, and the typecheck is clean.
+
+## 18. The Guild cards in the campaign's printing
+
+The campaign Court's ten Guild cards are dealt under the base ids their rules are written under
+(section 11), and were drawn with the base deck's art: a campaign game's rail showed Guild cards
+marked BC beside Vox cards marked CC. The campaign's own printing of the ten is in the court
+folder, `cc01` to `cc10`, and a campaign game now draws it.
+
+- **One map**, `GUILD_PRINTING` in `apps/web/src/campaign-art.ts`, from each base id to its
+  campaign card. The ten were matched by reading the art, card by card. They are numbered in
+  the order `CAMPAIGN_GUILDS` lists them.
+- **`courtArt` takes the game.** It took a card id and, for the Imperial Council, which face was
+  up. It now takes the game's state and reads both from it, so no reader can ask for a card's
+  art without saying which game the card is in, and the compiler finds every reader that does.
+- **Two dialogs built the path themselves**, the raid's and the Prelude's, and so would have
+  gone on drawing the base printing. Both now ask `courtArt`.
+- **The card at readable size** (`CardZoom`) takes the game in place of the Council's face,
+  wherever it is opened from: the rail, the shelf, a player's secured cards, the raid and the
+  Prelude.
+- **The fate reader** asks for a fate's cards by their set. It is opened from the start screen,
+  where there is no game to give.
+- **The screen only.** The rules, the ids and the saves are as they were, and a base game draws
+  what it drew.
+
+**Checks.**
+
+- Web tests: the map's keys are `CAMPAIGN_GUILDS` and its cards `cc01` to `cc10` in that order;
+  each of the ten is drawn in the campaign's printing in a campaign game and the base one in a
+  base game, and a Guild card the campaign does not deal has one printing in either; the court
+  rail, rendered for a campaign game and for a base game, shows that game's printing of every
+  card in its row; the Council's face is read from the game; the ten files are in the art
+  folder and both of the deploy's trims leave them there; and the source is read for any
+  reader building a Court card's path itself, which only `courtArt` may.
+- In the browser, with real clicks, in a campaign game: the rail and the card opened from it;
+  the Influence shelf and the card opened from its magnifier; a secured Guild card opened from
+  a player's board; a Guild card in the Prelude and the card opened from it; and Mining
+  Interest opened from its chip in the action tray, at a Build. Each showed the campaign's
+  printing. A base game's rail and the card opened from it showed the base one. No console
+  errors.
+- No game reached a raid on a Guild card or a Vox card's steal in the time given to finding
+  one. The raid dialog and the steal's modal were mounted in the running app over a campaign
+  game with a question written by hand, and both drew the campaign's printing, as did the card
+  opened from the raid.
+- The full suite passes, 1621 tests in 90 files, and the typecheck is clean.

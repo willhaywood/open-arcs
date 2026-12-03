@@ -32,6 +32,7 @@ import { courtCard, heldTokens, outragedResources, parseResourceToken, slotsOf }
 import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
+import { courtArt } from '../court-slot.js'
 import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
@@ -195,7 +196,7 @@ export function PreludeScreen({
                       onClick={() => store.apply(a)}
                       title={String(a['label'])}
                     >
-                      <img src={asset(`game-assets/court/${id}.webp`)} alt={courtCard(id).name} />
+                      <img src={courtArt(id, state)} alt={courtCard(id).name} />
                       <span>
                         <span className="pr-card-name">{courtCard(id).name}</span>
                         <br />
@@ -234,7 +235,7 @@ export function PreludeScreen({
       </div>
 
       {reading !== null ? (
-        <CardZoom cardId={reading} onClose={() => setReading(null)}>
+        <CardZoom state={state} cardId={reading} onClose={() => setReading(null)}>
           <div className="cm-note">Using its Prelude ability discards this card.</div>
         </CardZoom>
       ) : null}

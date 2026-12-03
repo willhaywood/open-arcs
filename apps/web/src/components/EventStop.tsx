@@ -206,7 +206,7 @@ function CourtStep({ state, step }: { state: GameState; step: Extract<EventStep,
     <div className="es-court">
       <img
         className="es-card"
-        src={courtArt(step.card)}
+        src={courtArt(step.card, state)}
         alt={name}
         onError={(e) => {
           ;(e.target as HTMLImageElement).style.display = 'none'

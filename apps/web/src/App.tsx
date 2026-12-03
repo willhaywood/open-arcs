@@ -251,13 +251,13 @@ export function App(): JSX.Element {
         <SlotBoard state={state} cont={cont} />
 
         {/* Spending raid keys after a battle. */}
-        <RaidModal cont={cont} />
+        <RaidModal state={state} cont={cont} />
 
         {/* Influence, Secure and Ransack — the court decisions, as the cards themselves. */}
         <CardShelf state={state} cont={cont} />
 
         {/* The focused matrices: resource picks, card gifts and steals, the Broker's trade. */}
-        <AskModal cont={cont} />
+        <AskModal state={state} cont={cont} />
 
         {/* Campaign: the Summit, from the call through the deals to the last pass. */}
         <SummitModal state={state} cont={cont} />

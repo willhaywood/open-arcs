@@ -12,10 +12,11 @@
  */
 
 import { courtCard, tallyOf } from '@arcs/engine'
-import type { Action, Continue, DieRoll, DieType } from '@arcs/engine'
+import type { Action, Continue, DieRoll, DieType, GameState } from '@arcs/engine'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { courtArt } from '../court-slot.js'
 import { dieArt } from '../dice-art.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -79,7 +80,7 @@ function Purse({ dice, keys }: { dice: readonly DieRoll[]; keys: number }): JSX.
   )
 }
 
-export function RaidModal({ cont }: { cont: Continue }): JSX.Element | null {
+export function RaidModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const [reading, setReading] = useState<string | null>(null)
   const drag = useModalDrag()
 
@@ -152,7 +153,7 @@ export function RaidModal({ cont }: { cont: Continue }): JSX.Element | null {
                 title={`Take ${courtCard(id).name} for ${cost} key${cost === 1 ? '' : 's'}`}
                 onClick={() => store.apply(a)}
               >
-                <img src={asset(`game-assets/court/${id}.webp`)} alt={courtCard(id).name} />
+                <img src={courtArt(id, state)} alt={courtCard(id).name} />
                 <span className="raid-name">{courtCard(id).name}</span>
                 <Price n={cost} />
               </button>
@@ -181,7 +182,7 @@ export function RaidModal({ cont }: { cont: Continue }): JSX.Element | null {
       </div>
 
       {reading !== null ? (
-        <CardZoom cardId={reading} onClose={() => setReading(null)}>
+        <CardZoom state={state} cardId={reading} onClose={() => setReading(null)}>
           <div className="cm-note">
             {(() => {
               const cost = courtCard(reading).keys ?? 0

@@ -16,7 +16,7 @@
  */
 
 import { courtCard, parseResourceToken } from '@arcs/engine'
-import type { Action, Continue } from '@arcs/engine'
+import type { Action, Continue, GameState } from '@arcs/engine'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
@@ -59,7 +59,7 @@ function tileResource(a: Action): string {
   return typeof token === 'string' ? parseResourceToken(token).resource : 'Material'
 }
 
-export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
+export function AskModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
   if (cont.kind !== 'ask' || !owns('modal', cont)) return null
 
@@ -177,7 +177,7 @@ export function AskModal({ cont }: { cont: Continue }): JSX.Element | null {
               const to = String(a['to'] ?? a['from'] ?? '')
               return (
                 <div key={i} className="am-card-slot">
-                  <img src={courtArt(id)} alt={courtCard(id).name} />
+                  <img src={courtArt(id, state)} alt={courtCard(id).name} />
                   <button
                     type="button"
                     className="am-act"

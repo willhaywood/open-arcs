@@ -80,7 +80,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
           {s.cardId !== undefined && (
             <img
               className="court-art"
-              src={courtArt(s.cardId, decided)}
+              src={courtArt(s.cardId, state)}
               alt={s.name}
               onError={(e) => {
                 ;(e.target as HTMLImageElement).style.visibility = 'hidden'
@@ -114,7 +114,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
       ))}
 
       {zoomed?.cardId !== undefined && zoomed !== undefined ? (
-        <CardZoom cardId={zoomed.cardId} decided={decided} onClose={() => setOpen(null)}>
+        <CardZoom state={state} cardId={zoomed.cardId} onClose={() => setOpen(null)}>
           <div className="cm-agents-head">Agents</div>
           {zoomed.agents.length === 0 ? (
             <div className="cm-none">none yet</div>

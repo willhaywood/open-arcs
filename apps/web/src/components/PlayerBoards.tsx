@@ -170,10 +170,10 @@ export function PlayerBoards({
 
   return (
     <div className={`player-boards p${state.factions.length}`}>
-      <FullBoard board={read(state, active)} onEmpire={onEmpire} />
+      <FullBoard state={state} board={read(state, active)} onEmpire={onEmpire} />
       <div className="mini-boards">
         {others.map((f) => (
-          <MiniBoard key={f} board={read(state, f)} onEmpire={onEmpire} />
+          <MiniBoard key={f} state={state} board={read(state, f)} onEmpire={onEmpire} />
         ))}
       </div>
       {empire ? <EmpireSheet state={state} onClose={() => setEmpire(false)} /> : null}
@@ -181,7 +181,15 @@ export function PlayerBoards({
   )
 }
 
-function FullBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => void }): JSX.Element {
+function FullBoard({
+  state,
+  board,
+  onEmpire,
+}: {
+  state: GameState
+  board: FactionBoard
+  onEmpire: () => void
+}): JSX.Element {
   return (
     <section className={`pboard${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
       <BoardFrame />
@@ -250,14 +258,22 @@ function FullBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => v
       </div>
 
       <Drafted board={board} />
-      <Secured board={board} />
+      <Secured state={state} board={board} />
       </div>
       <Portrait board={board} />
     </section>
   )
 }
 
-function MiniBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => void }): JSX.Element {
+function MiniBoard({
+  state,
+  board,
+  onEmpire,
+}: {
+  state: GameState
+  board: FactionBoard
+  onEmpire: () => void
+}): JSX.Element {
   return (
     <section className={`pboard mini${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
       <BoardFrame />
@@ -314,7 +330,7 @@ function MiniBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => v
       </div>
 
       <Drafted board={board} mini />
-      <Secured board={board} mini />
+      <Secured state={state} board={board} mini />
       </div>
       <Portrait board={board} mini />
     </section>
@@ -641,9 +657,12 @@ function FatePill({ sheet }: { sheet: FateSheet }): JSX.Element {
  * The card's actual text still needs the readable copy, which is a click away.
  */
 function Secured({
+  state,
   board,
   mini = false,
 }: {
+  /** For the readable copy alone: the game says which printing of a card it is. */
+  state: GameState
   board: FactionBoard
   mini?: boolean
 }): JSX.Element | null {
@@ -689,7 +708,7 @@ function Secured({
           </button>
         )
       })}
-      {open !== null ? <CardZoom cardId={open} onClose={() => setOpen(null)} /> : null}
+      {open !== null ? <CardZoom state={state} cardId={open} onClose={() => setOpen(null)} /> : null}
     </div>
   )
 }
