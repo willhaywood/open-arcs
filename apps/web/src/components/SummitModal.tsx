@@ -8,7 +8,8 @@
  *   - **The call** — call a Summit, or not.
  *   - **Call to Order** — the caller's own actions, and the way on to the Negotiations.
  *   - **Return Favors** — what the Favors held would force out of a rival, each at its price.
- *   - **The floor** — a rival to deal with, or a pass.
+ *   - **The floor** — a rival to deal with, or a pass. The Magnate may also export there, and
+ *     choose the three resources to discard.
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
  *     a cross to take it back out, and what could be added. The rival answers the same sheet,
  *     with Accept and Refuse under it.
@@ -31,6 +32,7 @@ import { createPortal } from 'react-dom'
 
 import { useModalDrag } from '../modal-drag.js'
 import { store } from '../store.js'
+import { asset } from '../assets.js'
 import { NEGOTIATION_ACTIONS, giftArt, giftPhrase } from '../summit.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
@@ -282,6 +284,10 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const forces = all('campaign/summit-force')
   const deals = all('campaign/summit-deal')
   const pass = one('campaign/summit-pass')
+  // The Magnate's export: the way in at the floor, or the next resource to discard.
+  const exports = all('campaign/summit-export')
+  const exportIn = exports.find((a) => (a['picked'] as readonly string[]).length === 0)
+  const exportPicks = exports.filter((a) => a !== exportIn)
   const adds = all('campaign/summit-add')
   const drop = one('campaign/summit-drop')
   const propose = one('campaign/summit-propose')
@@ -302,6 +308,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     negotiate,
     ...forces,
     ...deals,
+    ...exports,
     pass,
     ...adds,
     ...takes.values(),
@@ -361,6 +368,45 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
               Offer <Who faction={String(a['with'])} /> a deal
             </button>
           ))}
+        </div>
+      ) : null}
+
+      {exportIn !== undefined ? (
+        <div className="sm-options">
+          <button type="button" className="sm-option" onClick={() => store.apply(exportIn)}>
+            {String(exportIn['label'] ?? 'Export')}
+          </button>
+        </div>
+      ) : null}
+
+      {exportPicks.length > 0 ? (
+        <div className="sm-options">
+          <p className="sm-note">
+            Export to the Galactic Core: the three resources you choose are discarded together, and your objective
+            advances 2. Nothing is discarded until the third is chosen.
+          </p>
+          {(exportPicks[0]!['picked'] as readonly string[]).length > 1 ? (
+            <div className="sm-side-head">
+              Chosen:{' '}
+              {(exportPicks[0]!['picked'] as readonly string[]).slice(0, -1).map((r, i) => (
+                <img key={i} className="sm-export-chosen" src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt={r} />
+              ))}
+            </div>
+          ) : null}
+          <div className="sm-cat-options">
+            {exportPicks.map((a, i) => {
+              const picked = a['picked'] as readonly string[]
+              const r = picked[picked.length - 1]!
+              return (
+                <button key={i} type="button" className="sm-add" title={String(a['label'] ?? '')} onClick={() => store.apply(a)}>
+                  <span className="sm-gift">
+                    <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt="" />
+                    {r}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       ) : null}
 

@@ -17,7 +17,7 @@ export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
  * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
  * of its own, cards of its own and an objective.
  */
-export const FATES = ['steward', 'founder'] as const
+export const FATES = ['steward', 'founder', 'magnate'] as const
 export type FateId = (typeof FATES)[number]
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
@@ -70,6 +70,8 @@ export type EventStep =
       readonly struck: readonly SystemId[]
       /** For the Crises: the systems with Blight and no ship beside it, where nothing happens. */
       readonly quiet: readonly SystemId[]
+      /** For the Crises: the cards players hold whose Crisis resolves, in turn order, and whose they are. */
+      readonly fate: readonly { readonly card: string; readonly holder: FactionId }[]
       /** For the Crises: the Vox cards in the Court whose Crisis resolves, left to right. */
       readonly vox: readonly string[]
     }
@@ -90,6 +92,17 @@ export type EventStep =
       readonly left: number
       /** The buildings in the system, which a Blight Crisis does not hit. */
       readonly buildings: number
+    }
+  /** A Fate Crisis: one card a player holds, and what its Crisis did (`magnate.ts`). */
+  | {
+      readonly kind: 'fate'
+      readonly card: string
+      readonly holder: FactionId
+      /** Which of the Fate Crises this is, from 1, and how many there are. */
+      readonly at: number
+      readonly of: number
+      /** What the Crisis did, in the log's words. */
+      readonly lines: readonly string[]
     }
   /**
    * A Court Crisis: one Vox card's. It is opened when the card's Crisis begins, so that what
@@ -133,8 +146,17 @@ export type SummitItem =
       readonly of: ColorId
       readonly piece: string
     }
-  /** Transfer Asset, a resource from `from`'s slots. */
-  | { readonly kind: 'resource'; readonly from: FactionId; readonly to: FactionId; readonly resource: Resource }
+  /**
+   * Transfer Asset, a resource from `from`'s slots, or from their Merchant League where `league`
+   * is set: its resources are frozen except for this action (`magnate.ts`).
+   */
+  | {
+      readonly kind: 'resource'
+      readonly from: FactionId
+      readonly to: FactionId
+      readonly resource: Resource
+      readonly league?: true
+    }
   /** Invite to Empire: `from`, the First Regent, makes the outlaw `to` a regent. */
   | { readonly kind: 'invite'; readonly from: FactionId; readonly to: FactionId }
 
@@ -159,6 +181,12 @@ export interface Summit {
   readonly quiet: number
   /** The deal being drawn up or waiting on an answer, if there is one. */
   readonly deal: Deal | undefined
+  /**
+   * The Favors and resources each player has given a rival during this Summit and not had back
+   * from them, one entry a gift, as `from>to:what`: a Favor by whose agent it is, a resource by its
+   * type. One that comes back is struck off. The Magnate's objective reads it (`magnate.ts`).
+   */
+  readonly given: readonly string[]
 }
 
 export interface CampaignState {

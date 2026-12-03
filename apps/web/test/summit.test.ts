@@ -13,6 +13,10 @@ import {
   Location,
   ResourceSlot,
   advance,
+  heldTokens,
+  parseResourceToken,
+  slotsOf,
+  supplyOf,
   applyExternal,
   contentsOf,
   courtCard,
@@ -312,6 +316,9 @@ describe('what a Negotiation action gives', () => {
     expect(phrase({ kind: 'captive', from, to, of: 'white', piece: 'Agent' })).toBe('A captive: white agent')
     expect(phrase({ kind: 'trophy', from, to, of: 'empire', piece: 'Ship' })).toBe('A trophy: empire ship')
     expect(phrase({ kind: 'resource', from, to, resource: 'Relic' })).toBe('Relic')
+    // The Magnate's Merchant League: the one way its frozen resources leave it.
+    expect(phrase({ kind: 'resource', from, to, resource: 'Relic', league: true })).toBe('Relic, from the Merchant League')
+    expect(giftArt({ kind: 'resource', from, to, resource: 'Relic', league: true })).toContain('icon/relic.webp')
   })
 
   it('says when a piece goes home to its own player', () => {
@@ -337,5 +344,48 @@ describe('what a Negotiation action gives', () => {
     const slot = courtSlots(SEATS.length)[0]!
     const card = contentsOf(state.courtCards, CourtPile.slot(slot))[0]!
     expect(phrase({ kind: 'delegate', from, to, slot })).toBe(`An agent's place on ${courtCard(card).name}`)
+  })
+})
+
+describe('the Magnate in the Summit dialog', () => {
+  /** Yellow plays the Magnate and holds exactly `resources`; the Negotiations are open at yellow's floor. */
+  function floor(resources: readonly string[]): RuleResult {
+    const set = table({ yellow: 'magnate' })
+    let tracker = set.resources
+    for (const id of heldTokens(tracker, slotsOf(set, 'yellow'))) {
+      tracker = move(tracker, id, ResourceSlot.supply(parseResourceToken(id).resource))
+    }
+    resources.forEach((r, i) => {
+      tracker = move(tracker, supplyOf(tracker, r as 'Relic').at(-1)!, ResourceSlot.citySlot('yellow', i))
+    })
+    return choose(choose(offered({ ...set, resources: tracker }), 'Call a Summit'), 'Open the Negotiations')
+  }
+
+  it('draws the export at the floor beside the deals and the pass', () => {
+    const r = floor(['Relic', 'Fuel', 'Fuel'])
+    const html = drawn(r)
+    expect(surfaceFor(r.continue)).toBe('summit')
+    expect(buttons(html)).toBe(ask(r).actions.length)
+    expect(text(html)).toContain('Export 3 resources to the Galactic Core')
+    // Not offered, not drawn.
+    expect(text(drawn(floor(['Relic', 'Fuel'])))).not.toContain('Galactic Core')
+  })
+
+  it('draws each resource that could go as its token, and the ones already chosen', () => {
+    const first = choose(floor(['Relic', 'Fuel', 'Fuel', 'Material']), 'Export 3 resources to the Galactic Core')
+    const html = drawn(first)
+    expect(surfaceFor(first.continue)).toBe('summit')
+    expect(buttons(html)).toBe(ask(first).actions.length)
+    for (const r of ['material', 'fuel', 'relic']) expect(html).toContain(`icon/${r}.webp`)
+    expect(text(html)).toContain('Nothing is discarded until the third is chosen.')
+    expect(html).not.toContain('sm-export-chosen')
+
+    const third = choose(choose(first, 'Discard Fuel'), 'Discard Fuel')
+    const chosen = drawn(third)
+    expect(buttons(chosen)).toBe(ask(third).actions.length)
+    // Both Fuels are shown as chosen, and Fuel is no longer offered.
+    expect(chosen.split('class="sm-export-chosen"').length - 1).toBe(2)
+    expect(text(chosen)).toContain('Chosen:')
+    expect(labels(third)).toEqual(['Discard Material', 'Discard Relic', 'Back'])
   })
 })

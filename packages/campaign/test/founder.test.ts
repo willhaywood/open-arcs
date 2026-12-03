@@ -177,7 +177,7 @@ const powered = (state: GameState, power: Partial<Record<FactionId, number>>): G
 
 describe('the Founder\'s setup', () => {
   it('the Founder is the second fate built, and it is Fate Set 2', () => {
-    expect(FATES).toEqual(['steward', 'founder'])
+    expect(FATES[1]).toBe('founder')
     expect(FATE.founder).toEqual({
       name: 'Founder',
       objective: 'Inspire Confidence in the Cause',

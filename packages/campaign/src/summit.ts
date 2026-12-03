@@ -26,7 +26,14 @@
  * A deal is checked as it is drawn up: each action must be one its player could take once the
  * actions before it have been, so a deal that is offered can always be carried out.
  *
- * This file imports `court.ts` and `edicts.ts`; neither imports it.
+ * **The Magnate** (`magnate.ts`) adds three things. Transfer Asset may give a resource off the
+ * Merchant League. Each Favor or resource a rival gives the Magnate in the Negotiations advances
+ * the objective, unless it is one the Magnate gave them earlier in the Summit, so the Summit keeps
+ * count of what has been given and what has come back (`Summit.given`). And at the floor the
+ * Magnate may export: discard 3 resources to advance it. Exporting affects no rival and needs
+ * nobody's consent, so it is not a deal, and the floor stays with the Magnate after it.
+ *
+ * This file imports `court.ts`, `edicts.ts`, `fates.ts` and `magnate.ts`; none of them imports it.
  */
 
 import {
@@ -50,6 +57,17 @@ import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleRes
 
 import { COUNCIL_SLOT } from './court.js'
 import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
+import { advance, objectiveOf } from './fates.js'
+import {
+  EXPORTED,
+  FOR_AN_EXPORT,
+  giftAdvance,
+  giftOf,
+  giftWords,
+  giveFromLeague,
+  isMagnate,
+  leagueOf,
+} from './magnate.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 import type { Deal, Summit, SummitItem } from './state.js'
 
@@ -163,6 +181,10 @@ export function itemsFrom(state: GameState, from: FactionId, to: FactionId): Sum
   for (const resource of RESOURCES) {
     if (cheapest(state, from, resource) !== undefined) items.push({ kind: 'resource', from, to, resource })
   }
+  // Merchant League: its resources "are frozen except for the Transfer Asset action in Summits".
+  for (const resource of RESOURCES) {
+    if (leagueOf(state, from, resource).length > 0) items.push({ kind: 'resource', from, to, resource, league: true })
+  }
   return items
 }
 
@@ -180,7 +202,7 @@ export function itemKey(item: SummitItem): string {
     case 'trophy':
       return `${who}|${item.of}|${item.piece}`
     case 'resource':
-      return `${who}|${item.resource}`
+      return `${who}|${item.resource}${item.league === true ? '|league' : ''}`
     case 'promise':
     case 'invite':
       return who
@@ -251,10 +273,11 @@ export function applyItem(state: GameState, item: SummitItem): GameState {
       return handOver(state, piece, to, piles(to))
     }
     case 'resource': {
-      const held = cheapest(state, from, item.resource)
-      if (held === undefined) return missing()
       // Into an open slot if the rival has one. If not it waits, and they make room (`settle`).
       const slot = openSlots(state.resources, slotsOf(state, to))[0] ?? ResourceSlot.overflow(to)
+      if (item.league === true) return giveFromLeague(state, from, item.resource, slot) ?? missing()
+      const held = cheapest(state, from, item.resource)
+      if (held === undefined) return missing()
       return { ...state, resources: move(state.resources, held.token, slot) }
     }
   }
@@ -283,7 +306,7 @@ export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem)
       return item.of === to ? `${from} returns a ${what} to ${to}` : `${from} gives ${to} a ${item.of} ${what}`
     }
     case 'resource':
-      return `${from} gives ${to} ${item.resource}`
+      return `${from} gives ${to} ${item.resource}${item.league === true ? ' from the Merchant League' : ''}`
   }
 }
 
@@ -323,6 +346,26 @@ function dealOf(state: GameState, faction: FactionId, offered: boolean): Deal {
 
 const withSummit = (state: GameState, patch: Partial<Summit>): GameState =>
   withCampaignState(state, { summit: { ...summitOf(state), ...patch } })
+
+/**
+ * A Negotiation action has been taken: keep count of what it gave, and pay the Magnate for it.
+ *
+ * A Favor or resource handed back to the player who gave it earlier in this Summit strikes the
+ * earlier gift off, and is worth nothing to the Magnate: "except one that you gave them during
+ * this Summit". Only the Negotiations advance the objective. A gift forced out of a player in the
+ * Call to Order is still counted, so the Magnate cannot be paid for handing it back.
+ */
+function noteGift(state: GameState, item: SummitItem): GameState {
+  const what = giftOf(item)
+  if (what === undefined) return state
+  const summit = summitOf(state)
+  const back = summit.given.indexOf(`${item.to}>${item.from}:${what}`)
+  const returned = back >= 0
+  const given = returned ? without(summit.given, back) : [...summit.given, `${item.from}>${item.to}:${what}`]
+  const noted = withSummit(state, { given })
+  const by = summit.stage === 'negotiations' ? giftAdvance(state, item, returned) : 0
+  return advance(noted, item.to, by, giftWords(item))
+}
 
 /** The player the floor passes to after `faction`, in seating order. */
 function nextAfter(state: GameState, faction: FactionId): FactionId {
@@ -364,7 +407,7 @@ export function performCall(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   if (campaignState(state).summit !== undefined) throw new Error('a Summit is already in progress')
   const next = withCampaignState(said(state, `${faction} called a Summit`), {
-    summit: { caller: faction, stage: 'call to order', quiet: 0, deal: undefined },
+    summit: { caller: faction, stage: 'call to order', quiet: 0, deal: undefined, given: [] },
   })
   return { state: next, continue: C.then(Order(faction, action['then'] as Action)) }
 }
@@ -395,6 +438,8 @@ function favorsFrom(state: GameState, holder: FactionId, rival: FactionId): numb
  */
 export function forceCost(state: GameState, item: SummitItem): number {
   if (item.kind !== 'resource') return 1
+  // A resource on the Merchant League has no raid cost and is forced for 1 Favor (docs/23).
+  if (item.league === true) return 1
   return cheapest(state, item.from, item.resource)?.keys ?? 1
 }
 
@@ -502,7 +547,7 @@ export function performForce(state: GameState, action: Action): RuleResult {
     { ...state, figures },
     `${faction} returned ${offer.cost} Favor${offer.cost === 1 ? '' : 's'} to ${rival}: ${describe(state, item)}`,
   )
-  return { state: applyItem(paid, item), continue: C.then(Settle([rival, faction], Order(faction, then))) }
+  return { state: noteGift(applyItem(paid, item), item), continue: C.then(Settle([rival, faction], Order(faction, then))) }
 }
 
 /** "Petition the Council: Flip the Imperial Council card to its In Session side." */
@@ -553,13 +598,88 @@ export function performFloor(state: GameState, action: Action): RuleResult {
   const deals: Action[] = state.factions
     .filter((rival) => rival !== faction)
     .map((rival) => ({ type: 'campaign/summit-deal', faction, with: rival, then, label: `Offer ${rival} a deal` }))
+  const exports: Action[] = mayExport(state, faction)
+    ? [{ type: 'campaign/summit-export', faction, picked: [], then, label: `Export ${EXPORTED} resources to the Galactic Core` }]
+    : []
   return {
     state,
     continue: C.ask(
       faction,
-      [...deals, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }],
+      [...deals, ...exports, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }],
       'The Summit: you have the floor',
     ),
+  }
+}
+
+/** The resources `faction` holds in its slots, by type. Frozen ones are not in a slot. */
+function heldByType(state: GameState, faction: FactionId): Map<Resource, number> {
+  const held = new Map<Resource, number>()
+  for (const slot of slotsOf(state, faction)) {
+    for (const token of contentsOf(state.resources, slot)) {
+      const r = parseResourceToken(token).resource
+      held.set(r, (held.get(r) ?? 0) + 1)
+    }
+  }
+  return held
+}
+
+/**
+ * Export to the Galactic Core: "advance 2 each time you choose to discard 3 resources". Offered to
+ * the Magnate at the floor while the objective is still to complete and three are held to discard.
+ */
+function mayExport(state: GameState, faction: FactionId): boolean {
+  if (!isMagnate(state, faction) || (objectiveOf(state, faction) ?? 0) === 0) return false
+  return [...heldByType(state, faction).values()].reduce((a, b) => a + b, 0) >= EXPORTED
+}
+
+/**
+ * The three resources to export, chosen a type at a time, then discarded together. Which token
+ * of a type goes is the one cheapest to raid, as in a deal. Until the third is chosen nothing has
+ * happened, and the Magnate may go back to the floor.
+ */
+export function performExport(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const picked = action['picked'] as readonly Resource[]
+  const then = action['then'] as Action
+  if (summitOf(state).stage !== 'negotiations' || !mayExport(state, faction)) {
+    throw new Error(`${faction} cannot export to the Galactic Core`)
+  }
+  const held = heldByType(state, faction)
+  for (const r of RESOURCES) {
+    if (picked.filter((p) => p === r).length > (held.get(r) ?? 0)) throw new Error(`${faction} does not hold that much ${r}`)
+  }
+
+  if (picked.length < EXPORTED) {
+    const options: Action[] = RESOURCES.filter((r) => (held.get(r) ?? 0) > picked.filter((p) => p === r).length).map(
+      (resource) => ({
+        type: 'campaign/summit-export',
+        faction,
+        picked: [...picked, resource],
+        then,
+        label: `Discard ${resource}`,
+      }),
+    )
+    const chosen = picked.length === 0 ? '' : ` (chosen: ${picked.join(', ')})`
+    return {
+      state,
+      continue: C.ask(
+        faction,
+        [...options, { type: 'action/skip', faction, then: Floor(faction, then), label: 'Back' }],
+        `Export to the Galactic Core: choose ${EXPORTED - picked.length} more resource${EXPORTED - picked.length === 1 ? '' : 's'} to discard${chosen}`,
+      ),
+    }
+  }
+
+  let resources = state.resources
+  for (const r of picked) {
+    const token = cheapest({ ...state, resources }, faction, r)?.token
+    if (token === undefined) throw new Error(`${faction} does not hold that much ${r}`)
+    resources = move(resources, token, ResourceSlot.supply(r))
+  }
+  const exported = said({ ...state, resources }, `${faction} exported ${picked.join(', ')} to the Galactic Core`)
+  return {
+    state: advance(exported, faction, FOR_AN_EXPORT, 'exporting to the Galactic Core'),
+    continue: C.then(Floor(faction, then)),
   }
 }
 
@@ -672,7 +792,7 @@ export function performAccept(state: GameState, action: Action): RuleResult {
   let next = said(state, `${faction} accepted ${deal.by}'s deal`)
   for (const item of deal.items) {
     if (!mayTake(next, item)) throw new Error(`the deal can no longer be carried out: ${describe(next, item)}`)
-    next = applyItem(next, item)
+    next = noteGift(applyItem(next, item), item)
   }
   next = withSummit(next, { deal: undefined, quiet: 0 })
   return { state: next, continue: C.then(Settle([deal.by, deal.with], Floor(nextAfter(next, deal.by), then))) }

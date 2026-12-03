@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "options": {
+    "board": "BoardFull",
+    "factions": [
+      "red",
+      "yellow",
+      "blue",
+      "white"
+    ],
+    "seed": 3,
+    "npcColors": [
+      "empire",
+      "blights",
+      "free"
+    ],
+    "modules": [
+      "campaign"
+    ],
+    "ext": {
+      "campaign": {
+        "fates": {
+          "red": "steward",
+          "blue": "magnate"
+        }
+      }
+    }
+  },
+  "journal": [
+    "campaign/place(faction=\"red\",piece=\"Starport\",system=\"2-Crescent\")",
+    "campaign/place(faction=\"yellow\",piece=\"City\",system=\"1-Hex\")",
+    "campaign/place(faction=\"blue\",piece=\"Starport\",system=\"2-Arrow\")",
+    "campaign/place(faction=\"white\",piece=\"City\",system=\"1-Hex\")",
+    "campaign/place(faction=\"white\",piece=\"Starport\",system=\"1-Arrow\")",
+    "campaign/place(faction=\"blue\",piece=\"City\",system=\"1-Crescent\")",
+    "campaign/place(faction=\"yellow\",piece=\"Starport\",system=\"2-Hex\")",
+    "campaign/place(faction=\"red\",piece=\"City\",system=\"1-Arrow\")",
+    "turn/pass(faction=\"red\")",
+    "turn/lead(card=\"Administration-1\",faction=\"yellow\",suit=\"Administration\")",
+    "turn/prelude-discard(faction=\"yellow\",pips=4,resource=\"Material\",suit=\"Administration\")",
+    "turn/prelude-done(faction=\"yellow\",pips=4,suit=\"Administration\")",
+    "action/take(action=\"Influence\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":1,\"total\":4})",
+    "action/influence(faction=\"yellow\",slot=4,then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":1,\"total\":4})",
+    "action/take(action=\"Influence\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":2,\"total\":4})",
+    "action/influence(faction=\"yellow\",slot=1,then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":2,\"total\":4})",
+    "action/take(action=\"Influence\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":3,\"total\":4})",
+    "action/influence(faction=\"yellow\",slot=2,then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":3,\"total\":4})",
+    "action/take(action=\"Influence\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":4,\"total\":4})",
+    "action/influence(faction=\"yellow\",slot=3,then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":4,\"total\":4})",
+    "campaign/mirror(card=\"Event-3\",faction=\"blue\",pips=4)",
+    "turn/seize(card=\"Construction-4\",faction=\"blue\",pips=4,suit=\"Administration\")",
+    "turn/prelude-done(faction=\"blue\",pips=4,suit=\"Administration\")",
+    "action/take(action=\"Tax\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":1,\"total\":4})",
+    "action/tax-city(city=\"blue/City/1\",faction=\"blue\",system=\"1-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":1,\"total\":4})",
+    "action/take(action=\"Influence\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":2,\"total\":4})",
+    "action/influence(faction=\"blue\",slot=4,then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":2,\"total\":4})",
+    "action/take(action=\"Influence\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":3,\"total\":4})",
+    "action/influence(faction=\"blue\",slot=0,then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":3,\"total\":4})",
+    "action/take(action=\"Influence\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":4,\"total\":4})",
+    "action/influence(faction=\"blue\",slot=1,then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":4,\"total\":4})",
+    "campaign/mirror(card=\"Event-1\",faction=\"white\",pips=0)",
+    "turn/prelude-done(faction=\"white\",pips=0,suit=\"Administration\")",
+    "campaign/mirror(card=\"Event-2\",faction=\"red\",pips=0)",
+    "turn/prelude-done(faction=\"red\",pips=0,suit=\"Administration\")",
+    "campaign/summit-call(faction=\"blue\",then={\"type\":\"campaign/event-roll\",\"faction\":\"blue\",\"then\":{\"type\":\"round/start\"}})",
+    "campaign/summit-leave(faction=\"blue\",then={\"type\":\"campaign/event-roll\",\"faction\":\"blue\",\"then\":{\"type\":\"round/start\"}})",
+    "campaign/summit-negotiate(faction=\"blue\",then={\"type\":\"campaign/event-roll\",\"faction\":\"blue\",\"then\":{\"type\":\"round/start\"}})"
+  ]
+}

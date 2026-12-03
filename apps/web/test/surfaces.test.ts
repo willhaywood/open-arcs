@@ -112,6 +112,7 @@ describe('the campaign\'s own asks', () => {
       'campaign/council-steal-done',
       'campaign/fiasco-discard',
       'campaign/intrigue-place',
+      'campaign/league-gain',
     ]) {
       expect(lone(type), type).toBe('modal')
     }
@@ -135,6 +136,7 @@ describe('the campaign\'s own asks', () => {
       'campaign/summit-drop',
       'campaign/summit-accept',
       'campaign/summit-refuse',
+      'campaign/summit-export',
     ]) {
       expect(lone(type), type).toBe('summit')
     }
@@ -233,6 +235,19 @@ describe('every Ask has a surface that draws it', () => {
           factions: [...seats],
           seed,
           fates: { [seats[seed % 4]!]: 'founder', [seats[(seed + 1) % 4]!]: 'steward' },
+        })
+      },
+    },
+    {
+      // The Magnate's Merchant League asks on every declaration, and the Magnate may export at a
+      // Summit's floor. Its Crisis is a stop of the event's.
+      name: 'campaign with a Magnate and a Steward, 3 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 3]!]: 'magnate', [seats[(seed + 1) % 3]!]: 'steward' },
         })
       },
     },

@@ -10,6 +10,9 @@
  * with the most ahead of them, the Blight Crisis that hit the most, the Court Crisis that did
  * the most. One more is the dice of the heaviest event found, played ahead to see what it holds:
  * the most ships hit and destroyed, a fresh Blight, and two Vox cards or more in the Court.
+ * Four are the Magnate's: the Merchant League's gain on a declaration, the Magnate's floor in a
+ * Summit with an export on offer, and with resources on the card to trade, and the dice before a
+ * Fate Crisis that will discard what is on it.
  *
  *   npm run saves:campaign
  *
@@ -22,9 +25,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { EVENT_CONTINUE, campaignOptions, campaignRegistry, campaignState, favorsOf } from '@arcs/campaign'
+import {
+  EVENT_CONTINUE,
+  campaignOptions,
+  campaignRegistry,
+  campaignState,
+  favorsOf,
+  leagueTokens,
+} from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
-import { Location, applyExternal, contentsOf, serializeGame, startGame } from '@arcs/engine'
+import { Location, applyExternal, contentsOf, heldTokens, serializeGame, slotsOf, startGame } from '@arcs/engine'
 import type { Action, Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
 
 const registry = campaignRegistry()
@@ -148,6 +158,9 @@ function toRead(step: EventStep, crises: boolean): number {
     }
     case 'court':
       return step.lines.length + step.systems.length * 2
+    // Only the Magnate's games have one, and `magnate` keeps its own.
+    case 'fate':
+      return 0
   }
 }
 
@@ -290,11 +303,80 @@ function inside(offer: Parked, suffix: string): Parked[] {
   return [order, deal]
 }
 
+/**
+ * The Magnate's four: the Merchant League's gain on a declaration, the Magnate's floor in a
+ * Summit with the most to export, and with the most on the card to trade, and the dice before a
+ * Fate Crisis with the most on the card to discard. The player gains whenever the card offers, which is what puts
+ * resources on it to trade and to lose.
+ */
+function magnate(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'magnate' }
+  type Key = 'gain' | 'export' | 'trade' | 'crisis'
+  const best: Partial<Record<Key, Parked & { score: number }>> = {}
+  const keep = (key: Key, score: number, found: Parked): void => {
+    const held = best[key]
+    if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
+  }
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const on = leagueTokens(r.state).length
+      const gain = ask.actions.filter((a) => a.type === 'campaign/league-gain')
+      if (gain.length > 0 && (gain[0]!['gained'] as number) === 0) {
+        keep('gain', 1 + on, {
+          file: 'magnate-league-gain.json',
+          what: `blue, the Magnate, has declared an ambition: the Merchant League may gain 2 resources (${on} on it now)`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      if (ask.faction === 'blue' && ask.actions.some((a) => a.type === 'campaign/summit-pass')) {
+        const held = heldTokens(r.state.resources, slotsOf(r.state, 'blue')).length
+        if (ask.actions.some((a) => a.type === 'campaign/summit-export')) {
+          keep('export', held, {
+            file: 'magnate-summit-export.json',
+            what: `blue, the Magnate, has the floor in a Summit's Negotiations, with ${held} resources to export`,
+            seed,
+            options,
+            result: r,
+          })
+        }
+        keep('trade', on, {
+          file: 'magnate-summit-trade.json',
+          what: `blue, the Magnate, has the floor in a Summit's Negotiations, with ${on} resources on the Merchant League to trade`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const { step } = campaignState(r.state)
+      if (step?.kind === 'roll' && step.fate.length > 0 && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
+        keep('crisis', on, {
+          file: 'magnate-fate-crisis.json',
+          what: `stopped on the event dice, with ${on} resources on the Merchant League for its Fate Crisis to discard`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      r = applyExternal(r, gain.length > 0 ? gain[(seed + i) % gain.length]! : summiteer(ask, seed, i), registry)
+    }
+  }
+  return (['gain', 'export', 'trade', 'crisis'] as const).map((key) => {
+    const found = best[key]
+    if (found === undefined) throw new Error(`no Magnate game reached its ${key}`)
+    return found
+  })
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates')]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -316,6 +398,8 @@ const readme = [
   'on a step of the Crises: press Continue to see the next one. `crises-heavy-fates` is the one',
   'to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial',
   'ships shield, and two Vox cards in the Court.',
+  '',
+  'The `magnate-` games have red as the Steward and blue as the Magnate.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

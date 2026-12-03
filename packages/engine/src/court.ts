@@ -171,6 +171,9 @@ export const DEALMAKERS = 'f01-03'
 /** Parade Fleets, the Founder's Guild card. What it adds to a declaration is the mode's to resolve. */
 export const PARADE_FLEETS = 'f02-02'
 
+/** Merchant League, the Magnate's Guild card. The resources it holds are the mode's to keep. */
+export const MERCHANT_LEAGUE = 'f03-02'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -181,6 +184,7 @@ export const PARADE_FLEETS = 'f02-02'
 export const FATE_GUILD: readonly CourtCard[] = [
   guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
   guild(PARADE_FLEETS, 'Parade Fleets', 'Fuel', 0),
+  guild(MERCHANT_LEAGUE, 'Merchant League', 'Fuel', 0),
 ]
 
 const BY_ID = new Map(

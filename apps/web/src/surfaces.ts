@@ -281,6 +281,11 @@ const MODAL = [
   'campaign/council-steal-done',
   'campaign/fiasco-discard',
   'campaign/intrigue-place',
+  /*
+   * Campaign: the resources the Magnate's Merchant League gains when they declare. A resource pick,
+   * drawn as the tokens, the way Outrage Spreads and Press Gang are.
+   */
+  'campaign/league-gain',
 ]
 
 /**
@@ -311,11 +316,13 @@ const SUMMIT = [
   'campaign/summit-drop',
   'campaign/summit-accept',
   'campaign/summit-refuse',
+  // The Magnate's export at the floor, and the three resources it discards.
+  'campaign/summit-export',
 ]
 
 /**
- * Campaign: an event's stops, one after the dice, after each Blight Crisis and after each Court
- * Crisis (`EventStop`).
+ * Campaign: an event's stops, one after the dice, after each Blight Crisis, after each Fate Crisis
+ * and after each Court Crisis (`EventStop`).
  *
  * The one option is to go on, and a button would carry that anywhere. What the surface is for is
  * the step itself: what was rolled, what the Blight dealt and to whom, what the card did. So it

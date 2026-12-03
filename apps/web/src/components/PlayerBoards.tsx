@@ -17,6 +17,7 @@ import {
   CardLocation,
   Location,
   RESOURCES,
+  MERCHANT_LEAGUE,
   SHIPS_PER_FACTION,
   citiesInReserve,
   contentsOf,
@@ -29,7 +30,7 @@ import {
 } from '@arcs/engine'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
-import { POLICY_NAME, campaignState, favorsOf, standing, trustTokens } from '@arcs/campaign'
+import { POLICY_NAME, campaignState, favorsOf, leagueHolder, leagueTokens, standing, trustTokens } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
@@ -85,6 +86,11 @@ interface FactionBoard {
    * holds. The Trust is on the First Regent's tile and counts toward their ambitions.
    */
   empire: { policy: string; trust: readonly string[] } | undefined
+  /**
+   * Campaign only, and only for the Merchant League's holder: the resources on the card. They are
+   * frozen and count toward this player's ambitions.
+   */
+  league: readonly Resource[]
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -144,6 +150,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
             trust: trustTokens(state).map((id) => parseResourceToken(id).resource),
           }
         : undefined,
+    league: leagueHolder(state) === faction ? leagueTokens(state).map((id) => parseResourceToken(id).resource) : [],
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     leader: state.leaders[faction],
@@ -673,6 +680,12 @@ function Secured({
     <div className={`pb-guilds${mini ? ' mini' : ''}`}>
       {board.secured.map((cardId) => {
         const card = courtCard(cardId)
+        // The Magnate's Merchant League carries resources of its own, frozen and scoring.
+        const held = cardId === MERCHANT_LEAGUE ? board.league : []
+        const heldWords =
+          held.length === 0
+            ? ''
+            : `. On it, frozen and counted toward your ambitions: ${[...new Set(held)].map((r) => `${held.filter((h) => h === r).length} ${r}`).join(', ')}`
         return (
           <button
             key={cardId}
@@ -686,6 +699,7 @@ function Secured({
                 : card.keys === 0
                   ? ', cannot be raided away'
                   : `, ${card.keys} keys to raid it away`) +
+              heldWords +
               '. Click to read.'
             }
             onClick={() => setOpen(cardId)}
@@ -698,6 +712,14 @@ function Secured({
               />
             ) : null}
             <span className="pb-guild-name">{card.name}</span>
+            {held.map((r, i) => (
+              <img
+                key={`held-${i}`}
+                className="pb-guild-held"
+                src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)}
+                alt={r}
+              />
+            ))}
             {card.keys !== undefined ? (
               <img
                 className="pb-guild-keys"

@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { loadGame } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { EVENT_CONTINUE, campaignRegistry, campaignState } from '../src/index.js'
+import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens } from '../src/index.js'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../saves/campaigns')
 const registry = campaignRegistry()
@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files) {
+    for (const file of files.filter((f) => !f.startsWith('magnate-'))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -78,5 +78,47 @@ describe('checked-in campaign saves', () => {
     if (step?.kind !== 'roll') throw new Error('not stopped on the dice')
     expect(step.struck.length).toBeGreaterThanOrEqual(3)
     expect(step.vox.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('the Magnate\'s saves', () => {
+  const load = (file: string) => loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
+  const types = (file: string): string[] => {
+    const { result } = load(file)
+    return result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
+  }
+
+  it('there are four, and the Magnate is blue in each', () => {
+    const magnate = readdirSync(DIR).filter((f) => f.startsWith('magnate-')).sort()
+    expect(magnate).toEqual([
+      'magnate-fate-crisis.json',
+      'magnate-league-gain.json',
+      'magnate-summit-export.json',
+      'magnate-summit-trade.json',
+    ])
+    for (const file of magnate) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('magnate')
+  })
+
+  it('the gain: the Merchant League asks what to gain', () => {
+    expect(types('magnate-league-gain.json')).toContain('campaign/league-gain')
+  })
+
+  it('the export: the Magnate has the floor and may export', () => {
+    expect(types('magnate-summit-export.json')).toContain('campaign/summit-export')
+  })
+
+  it('the trade: the Magnate has the floor with resources on the card', () => {
+    const { result } = load('magnate-summit-trade.json')
+    expect(types('magnate-summit-trade.json')).toContain('campaign/summit-pass')
+    expect(leagueTokens(result.state).length).toBeGreaterThan(0)
+  })
+
+  it('the Fate Crisis: the dice, with the Merchant League\'s Crisis ahead and resources on it', () => {
+    const { result } = load('magnate-fate-crisis.json')
+    expect(types('magnate-fate-crisis.json')).toEqual([EVENT_CONTINUE])
+    const step = campaignState(result.state).step
+    expect(step?.kind).toBe('roll')
+    if (step?.kind === 'roll') expect(step.fate).toEqual([{ card: 'f03-02', holder: 'blue' }])
+    expect(leagueTokens(result.state).length).toBeGreaterThan(0)
   })
 })

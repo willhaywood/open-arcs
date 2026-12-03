@@ -155,7 +155,7 @@ describe('the setup option: a fate for a seat', () => {
     const setup = (fates: Record<string, string>) => () =>
       campaignOptions({ factions: ['red', 'yellow'], seed: 1, fates: fates as Record<FactionId, 'steward'> })
     expect(setup({ blue: 'steward' })).toThrow('blue has a fate and no seat')
-    expect(setup({ red: 'magnate' })).toThrow('the fate magnate is not built')
+    expect(setup({ red: 'judge' })).toThrow('the fate judge is not built')
     expect(setup({ red: 'steward', yellow: 'steward' })).toThrow('the Steward is given to two players')
     // The same holds for options that did not come through `campaignOptions`.
     const smuggled = { ...options(2, 1), ext: { campaign: { fates: { red: 'steward', yellow: 'steward' } } } }

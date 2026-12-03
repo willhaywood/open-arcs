@@ -28,6 +28,7 @@ import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
+import { leagueHolding, leagueOnDeclare } from './magnate.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
 
@@ -68,11 +69,26 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: the action deck carries the Event cards (`events.ts`).
   actionDeck: campaignDeck,
 
-  // Not a law: Parade Fleets acts when its holder declares an ambition (`founder.ts`).
-  afterDeclare: paradeOnDeclare,
+  /*
+   * Not a law: Parade Fleets and Merchant League act when their holder declares an ambition
+   * (`founder.ts`, `magnate.ts`). A player holds one of them at most, since each is a fate's own
+   * and protected; were both held, Parade Fleets would go first.
+   */
+  afterDeclare(state, faction, then) {
+    const league = leagueOnDeclare(state, faction, then)
+    return paradeOnDeclare(state, faction, league ?? then) ?? league
+  },
 
-  // The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`).
-  alsoHolds: trustHolding,
+  /*
+   * The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`), and the
+   * Merchant League's resources are its holder's (`magnate.ts`). Both are frozen, and "frozen
+   * resources still add to your ambitions" (p27).
+   */
+  alsoHolds(state, faction, resource) {
+    const trust = trustHolding(state, faction, resource)
+    const league = leagueHolding(state, faction, resource)
+    return trust === undefined && league === undefined ? undefined : (trust ?? 0) + (league ?? 0)
+  },
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,

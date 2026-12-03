@@ -12,6 +12,8 @@ on a step of the Crises: press Continue to see the next one. `crises-heavy-fates
 to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial
 ships shield, and two Vox cards in the Court.
 
+The `magnate-` games have red as the Steward and blue as the Magnate.
+
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
 | `summit-offer-council.json` | white may call a Summit from the Imperial Council, before its decision | 59 | 509 |
@@ -24,6 +26,10 @@ ships shield, and two Vox cards in the Court.
 | `crises-blight.json` | stopped on the Blight Crisis in 3-Gate, for white to send on | 15 | 490 |
 | `crises-court.json` | stopped on a Court Crisis, Blight Looms, for white to send on | 15 | 322 |
 | `crises-heavy-fates.json` | stopped on the event dice with the most ahead of them: 6 ships hit, 3 of them destroyed, in 5 systems, and 2 Vox cards in the Court, for white to send on | 26 | 390 |
+| `magnate-league-gain.json` | blue, the Magnate, has declared an ambition: the Merchant League may gain 2 resources (4 on it now) | 4 | 332 |
+| `magnate-summit-export.json` | blue, the Magnate, has the floor in a Summit's Negotiations, with 3 resources to export | 3 | 38 |
+| `magnate-summit-trade.json` | blue, the Magnate, has the floor in a Summit's Negotiations, with 6 resources on the Merchant League to trade | 4 | 401 |
+| `magnate-fate-crisis.json` | stopped on the event dice, with 6 resources on the Merchant League for its Fate Crisis to discard | 21 | 440 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

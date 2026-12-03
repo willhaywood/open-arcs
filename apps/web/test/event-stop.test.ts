@@ -65,6 +65,15 @@ const drawn = (state: GameState, cont: Ask = stop()): string =>
 const buttons = (html: string): number => html.split('<button').length - 1
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
+const FATE_STEP: Extract<EventStep, { kind: 'fate' }> = {
+  kind: 'fate',
+  card: 'f03-02',
+  holder: 'blue',
+  at: 1,
+  of: 1,
+  lines: ['Merchant League: a crisis, and blue discarded Fuel, Relic from it'],
+}
+
 const BLIGHT: Extract<EventStep, { kind: 'blight' }> = {
   kind: 'blight',
   system: '4-Hex',
@@ -116,7 +125,7 @@ describe('reading a step', () => {
       stepMarks(at({ kind: 'court', card: 'cc15', slot: 2, lines: ['x'], systems: ['1-Arrow', '2-Hex'] }), stop()),
     ).toEqual({ systems: ['1-Arrow', '2-Hex'], mark: 'changed' })
     expect(
-      stepMarks(at({ kind: 'roll', from: 'event', struck: ['3-Crescent'], quiet: ['5-Hex'], vox: [] }), stop()),
+      stepMarks(at({ kind: 'roll', from: 'event', struck: ['3-Crescent'], quiet: ['5-Hex'], fate: [], vox: [] }), stop()),
     ).toEqual({ systems: ['3-Crescent'], mark: 'ahead' })
   })
 
@@ -131,7 +140,7 @@ describe('reading a step', () => {
     expect(stepSide(court(['5-Arrow', '6-Hex']))).toBe('right')
     expect(stepSide(court(['1-Arrow', '1-Hex']))).toBe('left')
     // The dice mark systems on both sides, and the panel stays where it starts.
-    expect(stepSide({ kind: 'roll', from: 'event', struck: ['2-Hex', '3-Hex'], quiet: [], vox: [] })).toBe('right')
+    expect(stepSide({ kind: 'roll', from: 'event', struck: ['2-Hex', '3-Hex'], quiet: [], fate: [], vox: [] })).toBe('right')
     expect(stepSide(undefined)).toBe('right')
   })
 
@@ -155,8 +164,8 @@ describe('reading a step', () => {
     expect(leftWords({ ...red!, freshLeft: 3, damagedLeft: 0 })).toBe('3 fresh')
   })
 
-  it('has a Crisis in its own words for each of the five Vox cards', () => {
-    expect(Object.keys(CRISIS_RULE).sort()).toEqual(['cc11', 'cc12', 'cc13', 'cc14', 'cc15'])
+  it('has a Crisis in its own words for each of the five Vox cards and the Merchant League', () => {
+    expect(Object.keys(CRISIS_RULE).sort()).toEqual(['cc11', 'cc12', 'cc13', 'cc14', 'cc15', 'f03-02'])
   })
 
   it('drops the card\'s name from the front of a line, and leaves any other line alone', () => {
@@ -171,7 +180,7 @@ describe('reading a step', () => {
 
 describe('the panel', () => {
   it('is headed by the step: the dice, the system with its place in the count, or the card', () => {
-    expect(headOf({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] })).toEqual({
+    expect(headOf({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] })).toEqual({
       title: 'The event dice',
       sub: undefined,
     })
@@ -180,6 +189,9 @@ describe('the panel', () => {
       title: 'Court Crisis: Council Intrigue',
       sub: undefined,
     })
+    // A Fate Crisis, with its place in the count only when there is more than one.
+    expect(headOf({ ...FATE_STEP, at: 1, of: 1 })).toEqual({ title: 'Fate Crisis: Merchant League', sub: undefined })
+    expect(headOf({ ...FATE_STEP, at: 1, of: 2 })).toEqual({ title: 'Fate Crisis: Merchant League', sub: '1 of 2' })
   })
 
   it('draws one control for the one option, and one for anything else it is ever given', () => {
@@ -200,7 +212,7 @@ describe('the panel', () => {
   })
 
   it('the dice: an Event\'s roll shows all three, and says why they were rolled and what follows', () => {
-    const state = at({ kind: 'roll', from: 'event', struck: ['4-Hex', '5-Arrow'], quiet: ['1-Crescent'], vox: ['cc15', 'cc11'] })
+    const state = at({ kind: 'roll', from: 'event', struck: ['4-Hex', '5-Arrow'], quiet: ['1-Crescent'], fate: [], vox: ['cc15', 'cc11'] })
     const html = drawn(state)
     const said = text(html)
     expect(html).toContain('class="es-die crises">Crises<')
@@ -211,24 +223,35 @@ describe('the panel', () => {
     expect(said).toContain('The Blight in 1-Crescent has no ship beside it.')
     // The Vox cards by name, in the order they resolve.
     expect(said).toContain('Blight Looms, then Populist Demands.')
+    // No player holds a card with a Crisis, so the Fate Crises are not mentioned.
+    expect(said).not.toContain('The Fate Crises')
+  })
+
+  it('the dice: the Fate Crises come between the Blight\'s and the Court\'s, with whose card each is', () => {
+    const said = text(
+      drawn(at({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [{ card: 'f03-02', holder: 'blue' }], vox: ['cc11'] })),
+    )
+    expect(said).toContain('The Fate Crises. Merchant League, held by blue .')
+    expect(said.indexOf('The Blight Crises.')).toBeLessThan(said.indexOf('The Fate Crises.'))
+    expect(said.indexOf('The Fate Crises.')).toBeLessThan(said.indexOf('The Court Crises.'))
   })
 
   it('the dice: with nothing for the Crises to do, the panel says so', () => {
-    const said = text(drawn(at({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] })))
+    const said = text(drawn(at({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] })))
     expect(said).toContain('No ship stands with any Blight, so nothing is hit.')
     expect(said).toContain('No Vox card is in the Court, so there are none.')
     expect(said).not.toContain('has no ship beside it')
   })
 
   it('the dice at the Council: no event die decided it, and the securer is named', () => {
-    const html = drawn(at({ kind: 'roll', from: 'council', struck: [], quiet: [], vox: [] }, { roller: 'blue' }), stop('blue'))
+    const html = drawn(at({ kind: 'roll', from: 'council', struck: [], quiet: [], fate: [], vox: [] }, { roller: 'blue' }), stop('blue'))
     expect(html).not.toContain('es-die crises')
     expect(text(html)).toContain('blue secured the Imperial Council and chose the Crises')
     expect(text(html)).toContain('Cluster 4')
   })
 
   it('the dice: the Edicts name the First Regent and the Policy, or say there is nobody to govern', () => {
-    const edicts = at({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] }, { outcome: 'edicts' })
+    const edicts = at({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] }, { outcome: 'edicts' })
     const html = drawn(edicts)
     expect(html).toContain('class="es-die edicts">Edicts<')
     const { firstRegent, policy } = campaignState(edicts)
@@ -364,6 +387,18 @@ describe('the panel', () => {
 
     const unmarked = text(drawn(at({ ...step, systems: [] })))
     expect(unmarked).not.toContain('Marked on the map')
+  })
+
+  it('a Fate Crisis: the card, whose it is, its Crisis, and what it did', () => {
+    const html = drawn(at(FATE_STEP))
+    const said = text(html)
+    expect(html).toContain('alt="Merchant League"')
+    expect(html).toContain('f03/f03-02.webp')
+    expect(said).toContain('A card blue holds.')
+    expect(said).toContain(`Its Crisis. ${CRISIS_RULE['f03-02']!}`)
+    expect(said).toContain('a crisis, and blue discarded Fuel, Relic from it')
+    expect(said).not.toContain('Marked on the map')
+    expect(buttons(html)).toBe(1)
   })
 })
 

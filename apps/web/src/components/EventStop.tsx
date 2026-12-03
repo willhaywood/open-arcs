@@ -1,5 +1,6 @@
 /**
- * The campaign's event, a step at a time: the dice, each Blight Crisis, each Court Crisis.
+ * The campaign's event, a step at a time: the dice, each Blight Crisis, each Fate Crisis, each
+ * Court Crisis.
  *
  * An event used to resolve between two questions and be announced afterwards on one screen that
  * covered the board: ships were gone and a list said so. Now the engine stops after every step
@@ -118,6 +119,19 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
             <span className="es-quiet"> The Blight in {step.quiet.join(', ')} has no ship beside it.</span>
           ) : null}
         </li>
+        {step.fate.length > 0 ? (
+          <li>
+            <strong>The Fate Crises.</strong>{' '}
+            {step.fate.map(({ card, holder }, i) => (
+              <Fragment key={card}>
+                {i > 0 ? '; then ' : null}
+                {`${courtCard(card).name}, held by `}
+                <Who faction={holder} />
+              </Fragment>
+            ))}
+            .
+          </li>
+        ) : null}
         <li>
           <strong>The Court Crises.</strong>{' '}
           {step.vox.length === 0
@@ -199,7 +213,13 @@ function BlightStep({ step }: { step: Extract<EventStep, { kind: 'blight' }> }):
   )
 }
 
-function CourtStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'court' }> }): JSX.Element {
+function CourtStep({
+  state,
+  step,
+}: {
+  state: GameState
+  step: Extract<EventStep, { kind: 'court' | 'fate' }>
+}): JSX.Element {
   const name = courtCard(step.card).name
   const rule = CRISIS_RULE[step.card]
   return (
@@ -213,6 +233,12 @@ function CourtStep({ state, step }: { state: GameState; step: Extract<EventStep,
         }}
       />
       <div className="es-court-body">
+        {step.kind === 'fate' ? (
+          <p className="es-why">
+            A card <Who faction={step.holder} /> holds. A player's cards with a Crisis resolve after the Blight's and
+            before the Court's, in turn order.
+          </p>
+        ) : null}
         {rule !== undefined ? (
           <p className="es-why">
             <strong>Its Crisis.</strong> {rule}
@@ -226,7 +252,9 @@ function CourtStep({ state, step }: { state: GameState; step: Extract<EventStep,
             </li>
           ))}
         </ul>
-        {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p> : null}
+        {step.kind === 'court' && step.systems.length > 0 ? (
+          <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p>
+        ) : null}
       </div>
     </div>
   )
@@ -239,6 +267,8 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
       return { title: 'The event dice', sub: undefined }
     case 'blight':
       return { title: `Blight Crisis in ${step.system}`, sub: `${step.at} of ${step.of}` }
+    case 'fate':
+      return { title: `Fate Crisis: ${courtCard(step.card).name}`, sub: step.of > 1 ? `${step.at} of ${step.of}` : undefined }
     case 'court':
       return { title: `Court Crisis: ${courtCard(step.card).name}`, sub: undefined }
   }
@@ -259,7 +289,7 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
           <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} />
           {step.kind === 'roll' ? <RollStep state={state} step={step} roll={roll} /> : null}
           {step.kind === 'blight' ? <BlightStep step={step} /> : null}
-          {step.kind === 'court' ? <CourtStep state={state} step={step} /> : null}
+          {step.kind === 'court' || step.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
         </>
       ) : null}
       <div className="es-foot">
