@@ -1,0 +1,698 @@
+/**
+ * Summits (campaign rulebook p16-17).
+ *
+ * "Event cards and the Imperial Council let players call the Summit. It has two parts: Call to
+ * Order, then Negotiations."
+ *
+ *   - **The call.** At the end of a round with an Event card, the player with the initiative may
+ *     call one before rolling (p13). At the end of a round the Council was secured in, its
+ *     securer may, before anything else the Council does (p14). `events.ts` and `court.ts` each
+ *     lead here with `campaign/summit-offer`, and the Summit goes on to whatever they were about
+ *     to do.
+ *   - **Call to Order.** The caller alone, any number of times: return a rival's Favors to force
+ *     a Negotiation action out of them, petition the Council back into session, leave the
+ *     Empire, or revive an Empire that has no regents.
+ *   - **Negotiations.** Five actions, each of which one player takes and one rival is affected
+ *     by, and each needs that rival's consent: Cede Control, Delegate Authority, Promise Favor,
+ *     Transfer Asset and Invite to Empire.
+ *
+ * **How Negotiations are asked** (docs/23). The rulebook lets everyone deal at once. Here the
+ * floor goes round the table from the caller: the player with it draws up a deal with one rival
+ * or passes, the rival takes all of the deal or none of it, and the floor moves on. The Summit
+ * ends when every player has passed in a row. A deal is a list of Negotiation actions going
+ * either way between its two players, taken in order when it is accepted, which is the
+ * rulebook's Multipart Negotiation between two players. A deal among three or more is not built.
+ *
+ * A deal is checked as it is drawn up: each action must be one its player could take once the
+ * actions before it have been, so a deal that is offered can always be carried out.
+ *
+ * This file imports `court.ts` and `edicts.ts`; neither imports it.
+ */
+
+import {
+  Continue as C,
+  CourtPile,
+  Location,
+  RESOURCES,
+  ResourceSlot,
+  contentsOf,
+  courtCard,
+  courtSlots,
+  move,
+  openSlots,
+  overflowThen,
+  parseFigureId,
+  parseResourceToken,
+  slotKeys,
+  slotsOf,
+} from '@arcs/engine'
+import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+
+import { COUNCIL_SLOT } from './court.js'
+import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
+import { campaignState, isRegent, withCampaignState } from './state.js'
+import type { Deal, Summit, SummitItem } from './state.js'
+
+/** The most Negotiation actions one deal may hold. A bound on the menu, not a rule. */
+export const DEAL_LIMIT = 12
+
+/** The pieces Cede Control may replace. */
+const CEDED = ['Ship', 'City', 'Starport'] as const
+
+const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
+
+// --- the pieces a Negotiation action moves -------------------------------------------------
+
+const inSupply = (state: GameState, faction: FactionId, piece: string): FigureId[] =>
+  contentsOf(state.figures, Location.reserve(faction)).filter((id) => parseFigureId(id).piece === piece)
+
+function piecesAt(state: GameState, faction: FactionId, piece: string, s: SystemId): FigureId[] {
+  return contentsOf(state.figures, Location.system(s))
+    .filter((id) => {
+      const f = parseFigureId(id)
+      return f.color === faction && f.piece === piece
+    })
+    .sort()
+}
+
+/** Every Court slot a card can be in: the Council's, then the row. */
+const everyCourtSlot = (state: GameState): number[] => [COUNCIL_SLOT, ...courtSlots(state.factions.length)]
+
+const cardIn = (state: GameState, slot: number): string | undefined =>
+  contentsOf(state.courtCards, CourtPile.slot(slot))[0]
+
+const agentsOn = (state: GameState, faction: FactionId, slot: number): FigureId[] =>
+  contentsOf(state.figures, Location.court(slot)).filter((id) => parseFigureId(id).color === faction)
+
+/** The token of `resource` in `faction`'s slots that is cheapest to raid, and what it would cost. */
+function cheapest(state: GameState, faction: FactionId, resource: Resource): { token: string; keys: number } | undefined {
+  let best: { token: string; keys: number } | undefined
+  for (const slot of slotsOf(state, faction)) {
+    for (const token of contentsOf(state.resources, slot)) {
+      if (parseResourceToken(token).resource !== resource) continue
+      const keys = slotKeys(slot)
+      if (best === undefined || keys < best.keys) best = { token, keys }
+    }
+  }
+  return best
+}
+
+/** The distinct (color, piece) kinds in a pile of taken pieces, in the pile's order. */
+function kindsIn(state: GameState, pile: string): { of: ColorId; piece: string }[] {
+  const seen = new Set<string>()
+  const kinds: { of: ColorId; piece: string }[] = []
+  for (const id of contentsOf(state.figures, pile)) {
+    const { color, piece } = parseFigureId(id)
+    const key = `${color}:${piece}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    kinds.push({ of: color, piece })
+  }
+  return kinds
+}
+
+// --- the Negotiation actions ---------------------------------------------------------------
+
+/**
+ * Every Negotiation action `from` could take now that affects `to` (p17).
+ *
+ * Transfer Asset is one entry for each kind of thing `from` holds: a resource by its type, a
+ * Favor by whose it is, a Captive or a Trophy by whose piece it was and what.
+ */
+export function itemsFrom(state: GameState, from: FactionId, to: FactionId): SummitItem[] {
+  if (from === to) return []
+  const items: SummitItem[] = []
+  const campaign = campaignState(state)
+
+  // "Invite to Empire: If you're the First Regent, flip an Outlaw's title card to Regent."
+  if (campaign.firstRegent === from && !campaign.regents.includes(to)) items.push({ kind: 'invite', from, to })
+
+  // "Cede Control: Replace 1 Loyal piece on the map with 1 Rival piece of that type."
+  for (const piece of CEDED) {
+    if (inSupply(state, to, piece).length === 0) continue
+    const held = state.board.systems.map((s) => ({ s, there: piecesAt(state, from, piece, s) }))
+    // "You cannot replace your last city, starport, or ship on the map."
+    if (held.reduce((n, h) => n + h.there.length, 0) <= 1) continue
+    for (const { s, there } of held) {
+      // "You can only replace a Loyal building if no Loyal ships are in its system."
+      if (piece !== 'Ship' && piecesAt(state, from, 'Ship', s).length > 0) continue
+      for (const damaged of [false, true]) {
+        if (there.some((id) => state.damaged.includes(id) === damaged)) {
+          items.push({ kind: 'cede', from, to, piece, system: s, damaged })
+        }
+      }
+    }
+  }
+
+  // "Delegate Authority: Replace 1 Loyal agent on a card in the Court with a Rival's agent."
+  if (inSupply(state, to, 'Agent').length > 0) {
+    for (const slot of everyCourtSlot(state)) {
+      if (cardIn(state, slot) !== undefined && agentsOn(state, from, slot).length > 0) {
+        items.push({ kind: 'delegate', from, to, slot })
+      }
+    }
+  }
+
+  // "Promise Favor: Give 1 Loyal agent from your supply to a Rival, placing it on their Fate card."
+  if (inSupply(state, from, 'Agent').length > 0) items.push({ kind: 'promise', from, to })
+
+  // "Transfer Asset: Give 1 Captive, Trophy, Favor, or resource you have to a Rival."
+  for (const { of } of kindsIn(state, Favors(from))) items.push({ kind: 'favor', from, to, of: of as FactionId })
+  for (const k of kindsIn(state, Location.captives(from))) items.push({ kind: 'captive', from, to, ...k })
+  for (const k of kindsIn(state, Location.trophies(from))) items.push({ kind: 'trophy', from, to, ...k })
+  for (const resource of RESOURCES) {
+    if (cheapest(state, from, resource) !== undefined) items.push({ kind: 'resource', from, to, resource })
+  }
+  return items
+}
+
+/** One name for each distinct Negotiation action, to tell two apart whatever order their fields came in. */
+export function itemKey(item: SummitItem): string {
+  const who = `${item.kind}|${item.from}|${item.to}`
+  switch (item.kind) {
+    case 'cede':
+      return `${who}|${item.piece}|${item.system}|${item.damaged ? 'damaged' : 'fresh'}`
+    case 'delegate':
+      return `${who}|${item.slot}`
+    case 'favor':
+      return `${who}|${item.of}`
+    case 'captive':
+    case 'trophy':
+      return `${who}|${item.of}|${item.piece}`
+    case 'resource':
+      return `${who}|${item.resource}`
+    case 'promise':
+    case 'invite':
+      return who
+  }
+}
+
+/** Whether `item` is a Negotiation action its player could take now. */
+export function mayTake(state: GameState, item: SummitItem): boolean {
+  const key = itemKey(item)
+  return itemsFrom(state, item.from, item.to).some((i) => itemKey(i) === key)
+}
+
+/** A taken piece handed on: home to its owner's supply if the rival is its owner, else to their pile. */
+function handOver(state: GameState, piece: FigureId, to: FactionId, pile: string): GameState {
+  const home = parseFigureId(piece).color === to
+  return { ...state, figures: move(state.figures, piece, home ? Location.reserve(to) : pile) }
+}
+
+/**
+ * Take one Negotiation action. The caller has checked that it may be taken (`mayTake`).
+ *
+ * "If you replace a piece, return it and place another piece in its place. If the old piece was
+ * damaged, the new piece is placed damaged."
+ */
+export function applyItem(state: GameState, item: SummitItem): GameState {
+  const { from, to } = item
+  const missing = (): never => {
+    throw new Error(`a Summit cannot ${describe(state, item)}`)
+  }
+  switch (item.kind) {
+    case 'invite':
+      return withCampaignState(state, { regents: [...campaignState(state).regents, to] })
+    case 'cede': {
+      const out = piecesAt(state, from, item.piece, item.system).find(
+        (id) => state.damaged.includes(id) === item.damaged,
+      )
+      const replacement = inSupply(state, to, item.piece)[0]
+      if (out === undefined || replacement === undefined) return missing()
+      const figures = move(move(state.figures, out, Location.reserve(from)), replacement, Location.system(item.system))
+      const damaged = state.damaged.filter((id) => id !== out)
+      return { ...state, figures, damaged: item.damaged ? [...damaged, replacement] : damaged }
+    }
+    case 'delegate': {
+      const out = agentsOn(state, from, item.slot)[0]
+      const replacement = inSupply(state, to, 'Agent')[0]
+      if (out === undefined || replacement === undefined) return missing()
+      const figures = move(move(state.figures, out, Location.reserve(from)), replacement, Location.court(item.slot))
+      return { ...state, figures }
+    }
+    case 'promise': {
+      const agent = inSupply(state, from, 'Agent')[0]
+      if (agent === undefined) return missing()
+      return { ...state, figures: move(state.figures, agent, Favors(to)) }
+    }
+    case 'favor': {
+      const favor = favorsOf(state, from).find((id) => parseFigureId(id).color === item.of)
+      if (favor === undefined) return missing()
+      return handOver(state, favor, to, Favors(to))
+    }
+    case 'captive':
+    case 'trophy': {
+      const piles = item.kind === 'captive' ? Location.captives : Location.trophies
+      const piece = contentsOf(state.figures, piles(from)).find((id) => {
+        const f = parseFigureId(id)
+        return f.color === item.of && f.piece === item.piece
+      })
+      if (piece === undefined) return missing()
+      return handOver(state, piece, to, piles(to))
+    }
+    case 'resource': {
+      const held = cheapest(state, from, item.resource)
+      if (held === undefined) return missing()
+      // Into an open slot if the rival has one. If not it waits, and they make room (`settle`).
+      const slot = openSlots(state.resources, slotsOf(state, to))[0] ?? ResourceSlot.overflow(to)
+      return { ...state, resources: move(state.resources, held.token, slot) }
+    }
+  }
+}
+
+/** A Negotiation action in a few words: `blue cedes a ship in 3.2 to red`. */
+export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem): string {
+  const { from, to } = item
+  switch (item.kind) {
+    case 'invite':
+      return `${from} invites ${to} into the Empire`
+    case 'cede':
+      return `${from} cedes a ${item.damaged ? 'damaged ' : ''}${item.piece.toLowerCase()} in ${item.system} to ${to}`
+    case 'delegate': {
+      const card = contentsOf(state.courtCards, CourtPile.slot(item.slot))[0]
+      const name = card === undefined ? `court slot ${item.slot}` : courtCard(card).name
+      return `${from} gives ${to} its agent's place on ${name}`
+    }
+    case 'promise':
+      return `${from} promises ${to} a Favor`
+    case 'favor':
+      return item.of === to ? `${from} returns a Favor to ${to}` : `${from} gives ${to} a Favor of ${item.of}`
+    case 'captive':
+    case 'trophy': {
+      const what = `${item.piece.toLowerCase()} ${item.kind}`
+      return item.of === to ? `${from} returns a ${what} to ${to}` : `${from} gives ${to} a ${item.of} ${what}`
+    }
+    case 'resource':
+      return `${from} gives ${to} ${item.resource}`
+  }
+}
+
+/** The game as it would stand once `items` were taken in order. */
+export function afterItems(state: GameState, items: readonly SummitItem[]): GameState {
+  return items.reduce(applyItem, state)
+}
+
+/** Whether `items` could be taken in order from here, each as the ones before it leave things. */
+function holds(state: GameState, items: readonly SummitItem[]): boolean {
+  let reached = state
+  for (const item of items) {
+    if (!mayTake(reached, item)) return false
+    reached = applyItem(reached, item)
+  }
+  return true
+}
+
+const without = <T>(list: readonly T[], index: number): T[] => list.filter((_, i) => i !== index)
+
+// --- the Summit's own state ----------------------------------------------------------------
+
+function summitOf(state: GameState): Summit {
+  const { summit } = campaignState(state)
+  if (summit === undefined) throw new Error('no Summit is in progress')
+  return summit
+}
+
+function dealOf(state: GameState, faction: FactionId, offered: boolean): Deal {
+  const { deal } = summitOf(state)
+  if (deal === undefined) throw new Error('no deal is on the table')
+  if (deal.offered !== offered) throw new Error(offered ? 'the deal has not been offered' : 'the deal is already offered')
+  const answers = offered ? deal.with : deal.by
+  if (answers !== faction) throw new Error(`the deal is not ${faction}'s to ${offered ? 'answer' : 'draw up'}`)
+  return deal
+}
+
+const withSummit = (state: GameState, patch: Partial<Summit>): GameState =>
+  withCampaignState(state, { summit: { ...summitOf(state), ...patch } })
+
+/** The player the floor passes to after `faction`, in seating order. */
+function nextAfter(state: GameState, faction: FactionId): FactionId {
+  const seats = state.factions
+  return seats[(seats.indexOf(faction) + 1) % seats.length] ?? faction
+}
+
+// --- the action constructors ---------------------------------------------------------------
+
+const Order = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-order', faction, then })
+const Floor = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-floor', faction, then })
+const Compose = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-compose', faction, then })
+const Settle = (factions: readonly FactionId[], then: Action): Action => ({
+  type: 'campaign/summit-settle',
+  factions,
+  then,
+})
+
+// --- the call ------------------------------------------------------------------------------
+
+/** "The player with initiative may call the Summit" (p13), as may the Council's securer (p14). */
+export function performOffer(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [
+        { type: 'campaign/summit-call', faction, then, label: 'Call a Summit' },
+        { type: 'action/skip', faction, then, label: 'No Summit' },
+      ],
+      'You may call a Summit',
+    ),
+  }
+}
+
+export function performCall(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  if (campaignState(state).summit !== undefined) throw new Error('a Summit is already in progress')
+  const next = withCampaignState(said(state, `${faction} called a Summit`), {
+    summit: { caller: faction, stage: 'call to order', quiet: 0, deal: undefined },
+  })
+  return { state: next, continue: C.then(Order(faction, action['then'] as Action)) }
+}
+
+// --- Call to Order -------------------------------------------------------------------------
+
+/**
+ * The Summit, checked to be at its Call to Order and `faction`'s: "The player who called the
+ * Summit may take any number of Call to Order actions" (p16), and nobody else any.
+ */
+function atOrder(state: GameState, faction: FactionId): Summit {
+  const summit = summitOf(state)
+  if (summit.caller !== faction || summit.stage !== 'call to order') {
+    throw new Error(`the Call to Order is not ${faction}'s`)
+  }
+  return summit
+}
+
+/** How many of `rival`'s agents `holder` holds as Favors. */
+function favorsFrom(state: GameState, holder: FactionId, rival: FactionId): number {
+  return favorsOf(state, holder).filter((id) => parseFigureId(id).color === rival).length
+}
+
+/**
+ * What a forced Negotiation action costs in Favors: "By default, each Negotiation action you
+ * force costs 1 Favor", and "forcing you to give a resource ... costs Favors equal to its raid
+ * cost" (p16-17). A resource's raid cost is its slot's; the cheapest slot holding one is used.
+ */
+export function forceCost(state: GameState, item: SummitItem): number {
+  if (item.kind !== 'resource') return 1
+  return cheapest(state, item.from, item.resource)?.keys ?? 1
+}
+
+/**
+ * What `caller` could force out of `rival` for the Favors it holds: every Negotiation action
+ * `rival` could take "targeting you", priced. Promise Favor is left out: it would buy back the
+ * Favor it cost.
+ */
+export function forcedFrom(state: GameState, caller: FactionId, rival: FactionId): { item: SummitItem; cost: number }[] {
+  const held = favorsFrom(state, caller, rival)
+  return itemsFrom(state, rival, caller)
+    .filter((item) => item.kind !== 'promise')
+    .map((item) => ({ item, cost: forceCost(state, item) }))
+    .filter(({ cost }) => cost <= held)
+}
+
+/**
+ * The Call to Order: "The player who called the Summit may take any number of Call to Order
+ * actions." It is asked again after each one, until the caller opens the Negotiations.
+ */
+export function performOrder(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  atOrder(state, faction)
+  const campaign = campaignState(state)
+  const options: Action[] = []
+
+  for (const rival of state.factions) {
+    if (rival === faction || forcedFrom(state, faction, rival).length === 0) continue
+    const held = favorsFrom(state, faction, rival)
+    options.push({
+      type: 'campaign/summit-return',
+      faction,
+      rival,
+      then,
+      label: `Return Favors to ${rival} (${held} held)`,
+    })
+  }
+  if (campaign.council === 'decided') {
+    options.push({ type: 'campaign/summit-petition', faction, then, label: 'Petition the Council' })
+  }
+  if (isRegent(state, faction)) {
+    const means = leavingMeans(state, faction)
+    options.push({
+      type: 'campaign/summit-leave',
+      faction,
+      then,
+      label: `Leave the Empire${means === undefined ? '' : ` (${means})`}`,
+    })
+  }
+  if (campaign.regents.length === 0) {
+    options.push({ type: 'campaign/summit-revive', faction, then, label: 'Revive the Empire' })
+  }
+  options.push({ type: 'campaign/summit-negotiate', faction, then, label: 'Open the Negotiations' })
+  return { state, continue: C.ask(faction, options, 'The Summit: Call to Order') }
+}
+
+/** Return Favors: which Negotiation action to force out of the rival. */
+export function performReturn(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const rival = action['rival'] as FactionId
+  const then = action['then'] as Action
+  atOrder(state, faction)
+  const back = Order(faction, then)
+  const offers: Action[] = forcedFrom(state, faction, rival).map(({ item, cost }) => ({
+    type: 'campaign/summit-force',
+    faction,
+    item,
+    cost,
+    then,
+    label: `${describe(state, item)} (${cost} Favor${cost === 1 ? '' : 's'})`,
+  }))
+  if (offers.length === 0) return { state, continue: C.then(back) }
+  const held = favorsFrom(state, faction, rival)
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [...offers, { type: 'action/skip', faction, then: back, label: 'Back' }],
+      `Return Favors: you hold ${held} of ${rival}'s`,
+    ),
+  }
+}
+
+/**
+ * "Return a Rival's Favors to their supply to force them to take Negotiation actions you choose,
+ * targeting you, in the way you choose."
+ */
+export function performForce(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const item = action['item'] as SummitItem
+  const then = action['then'] as Action
+  const rival = item.from
+  atOrder(state, faction)
+  if (item.to !== faction) throw new Error(`${faction} cannot force that`)
+  const offer = forcedFrom(state, faction, rival).find((o) => itemKey(o.item) === itemKey(item))
+  if (offer === undefined) throw new Error(`${faction} cannot force ${rival}: ${describe(state, item)}`)
+
+  let figures = state.figures
+  const returned = favorsOf(state, faction)
+    .filter((id) => parseFigureId(id).color === rival)
+    .slice(0, offer.cost)
+  for (const id of returned) figures = move(figures, id, Location.reserve(rival))
+  const paid = said(
+    { ...state, figures },
+    `${faction} returned ${offer.cost} Favor${offer.cost === 1 ? '' : 's'} to ${rival}: ${describe(state, item)}`,
+  )
+  return { state: applyItem(paid, item), continue: C.then(Settle([rival, faction], Order(faction, then))) }
+}
+
+/** "Petition the Council: Flip the Imperial Council card to its In Session side." */
+export function performPetition(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  atOrder(state, faction)
+  if (campaignState(state).council !== 'decided') throw new Error('the Imperial Council is already in session')
+  const next = withCampaignState(said(state, `${faction} petitioned the Council: the Imperial Council is in session`), {
+    council: 'in session',
+  })
+  return { state: next, continue: C.then(Order(faction, action['then'] as Action)) }
+}
+
+/** "Leave the Empire: Flip your Regent title card to Outlaw." The rest is `leaveEmpire`'s. */
+export function performSummitLeave(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  atOrder(state, faction)
+  return leaveEmpire(state, faction, Order(faction, action['then'] as Action))
+}
+
+/** "Revive the Empire: If there are no Regents, flip your Outlaw title card to Regent and take the First Regent tile." */
+export function performRevive(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  atOrder(state, faction)
+  if (campaignState(state).regents.length > 0) throw new Error('the Empire still has regents')
+  const next = withCampaignState(
+    said(state, `${faction} revived the Empire`, `${faction} became the First Regent`),
+    { regents: [faction], firstRegent: faction },
+  )
+  return { state: next, continue: C.then(Order(faction, action['then'] as Action)) }
+}
+
+// --- Negotiations --------------------------------------------------------------------------
+
+/** The Call to Order is over: the floor is the caller's first. */
+export function performNegotiate(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  atOrder(state, faction)
+  const next = withSummit(said(state, 'The Summit: Negotiations'), { stage: 'negotiations', quiet: 0 })
+  return { state: next, continue: C.then(Floor(faction, action['then'] as Action)) }
+}
+
+/** The floor: draw up a deal with one rival, or pass. */
+export function performFloor(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  if (summitOf(state).stage !== 'negotiations') throw new Error('the Negotiations have not opened')
+  const deals: Action[] = state.factions
+    .filter((rival) => rival !== faction)
+    .map((rival) => ({ type: 'campaign/summit-deal', faction, with: rival, then, label: `Offer ${rival} a deal` }))
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [...deals, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }],
+      'The Summit: you have the floor',
+    ),
+  }
+}
+
+/** "If no one starts negotiating, the Summit ends": once every player has passed in a row. */
+export function performPass(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const quiet = summitOf(state).quiet + 1
+  if (quiet >= state.factions.length) {
+    return { state: withCampaignState(said(state, 'The Summit ended'), { summit: undefined }), continue: C.then(then) }
+  }
+  return { state: withSummit(state, { quiet }), continue: C.then(Floor(nextAfter(state, faction), then)) }
+}
+
+export function performDeal(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const rival = action['with'] as FactionId
+  if (rival === faction || !state.factions.includes(rival)) throw new Error(`${faction} cannot deal with ${String(rival)}`)
+  if (summitOf(state).deal !== undefined) throw new Error('a deal is already on the table')
+  const next = withSummit(state, { deal: { by: faction, with: rival, items: [], offered: false } })
+  return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
+}
+
+/**
+ * The deal as it stands, and what may be added to it: every Negotiation action either of its
+ * players could take once the ones already in it have been.
+ */
+export function performCompose(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const deal = dealOf(state, faction, false)
+  const options: Action[] = []
+
+  if (deal.items.length < DEAL_LIMIT) {
+    const reached = afterItems(state, deal.items)
+    for (const item of [...itemsFrom(reached, deal.by, deal.with), ...itemsFrom(reached, deal.with, deal.by)]) {
+      options.push({ type: 'campaign/summit-add', faction, item, then, label: describe(state, item) })
+    }
+  }
+  // Any one action may be taken back, unless a later one needs it: a Favor promised and then
+  // returned in the same deal cannot lose the promise and keep the return.
+  deal.items.forEach((item, index) => {
+    if (!holds(state, without(deal.items, index))) return
+    options.push({ type: 'campaign/summit-unadd', faction, index, then, label: `Take back: ${describe(state, item)}` })
+  })
+  if (deal.items.length > 0) {
+    options.push({ type: 'campaign/summit-propose', faction, then, label: `Offer the deal to ${deal.with}` })
+  }
+  options.push({ type: 'campaign/summit-drop', faction, then, label: 'Offer nothing' })
+  return { state, continue: C.ask(faction, options, `The Summit: a deal with ${deal.with}`) }
+}
+
+export function performAdd(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const item = action['item'] as SummitItem
+  const deal = dealOf(state, faction, false)
+  const between = (item.from === deal.by && item.to === deal.with) || (item.from === deal.with && item.to === deal.by)
+  if (!between || deal.items.length >= DEAL_LIMIT || !mayTake(afterItems(state, deal.items), item)) {
+    throw new Error(`the deal cannot hold: ${describe(state, item)}`)
+  }
+  const next = withSummit(state, { deal: { ...deal, items: [...deal.items, item] } })
+  return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
+}
+
+/** One action is taken out of the deal. What is left must still be a deal that can be carried out. */
+export function performUnadd(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const index = action['index'] as number
+  const deal = dealOf(state, faction, false)
+  if (!Number.isInteger(index) || deal.items[index] === undefined || !holds(state, without(deal.items, index))) {
+    throw new Error(`the deal cannot lose action ${String(index)}`)
+  }
+  const next = withSummit(state, { deal: { ...deal, items: without(deal.items, index) } })
+  return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
+}
+
+/** The deal is given up before it is offered. The floor stays where it was, and nobody has passed. */
+export function performDrop(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  dealOf(state, faction, false)
+  return { state: withSummit(state, { deal: undefined }), continue: C.then(Floor(faction, action['then'] as Action)) }
+}
+
+/** "To take a Negotiation action, you need the consent of the affected Rival." */
+export function performPropose(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const deal = dealOf(state, faction, false)
+  if (deal.items.length === 0) throw new Error('the deal is empty')
+  const lines = [`${faction} offered ${deal.with} a deal:`, ...deal.items.map((item) => `  ${describe(state, item)}`)]
+  const next = withSummit(said(state, ...lines), { deal: { ...deal, offered: true } })
+  return {
+    state: next,
+    continue: C.ask(
+      deal.with,
+      [
+        { type: 'campaign/summit-accept', faction: deal.with, then, label: 'Accept the deal' },
+        { type: 'campaign/summit-refuse', faction: deal.with, then, label: 'Refuse it' },
+      ],
+      `The Summit: ${faction} offers you a deal`,
+    ),
+  }
+}
+
+/** The deal is taken: every action in it, in order, and then both players see to their slots. */
+export function performAccept(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const deal = dealOf(state, faction, true)
+  let next = said(state, `${faction} accepted ${deal.by}'s deal`)
+  for (const item of deal.items) {
+    if (!mayTake(next, item)) throw new Error(`the deal can no longer be carried out: ${describe(next, item)}`)
+    next = applyItem(next, item)
+  }
+  next = withSummit(next, { deal: undefined, quiet: 0 })
+  return { state: next, continue: C.then(Settle([deal.by, deal.with], Floor(nextAfter(next, deal.by), then))) }
+}
+
+export function performRefuse(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const deal = dealOf(state, faction, true)
+  const next = withSummit(said(state, `${faction} refused ${deal.by}'s deal`), { deal: undefined, quiet: 0 })
+  return { state: next, continue: C.then(Floor(nextAfter(next, deal.by), action['then'] as Action)) }
+}
+
+/**
+ * After pieces have changed hands, each player in turn sees to their resource slots: a resource
+ * given to a player with no open slot waits for one, and a player who ceded a city may hold
+ * more than their slots now take. "You must discard resources you cannot hold."
+ */
+export function performSettle(state: GameState, action: Action): RuleResult {
+  const [faction, ...rest] = action['factions'] as readonly FactionId[]
+  const then = action['then'] as Action
+  if (faction === undefined) return { state, continue: C.then(then) }
+  return { state, continue: overflowThen(state, faction, Settle(rest, then)) }
+}

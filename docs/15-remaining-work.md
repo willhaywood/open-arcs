@@ -329,7 +329,8 @@ than each Rival (other player). On a tie, no one controls the system."* Ships on
     `performCheckWin` reduces over `state.factions`, which is seating order, not `initiativeOrder`.
 - **Gate Ports "max 1 per gate"** — provenance divergence recorded in docs/14 and unresolved:
   Cloud Cities counts card-placed cities, Gate Ports uses a per-faction count.
-- **`multiAsk` is a placeholder** — summits will need a real simultaneous-decision UI.
+- **`multiAsk` is a placeholder** — nothing emits it. Summits were built asking one player at a
+  time (docs/23 section 16).
 - **Piece badges overlap** in busy systems.
 - **`assets/images/arcs-bg.png`** (2.8 MB) is unused. The deploy strips it, so it costs the live
   site nothing; it is still copied by a local `npm run build`.

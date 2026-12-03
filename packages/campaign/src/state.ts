@@ -5,7 +5,7 @@
  * base rule except through a hook (`laws.ts`).
  */
 
-import type { FactionId, GameState } from '@arcs/engine'
+import type { ColorId, FactionId, GameState, Resource, SystemId } from '@arcs/engine'
 
 export const CAMPAIGN_MODULE = 'campaign'
 
@@ -36,13 +36,70 @@ export interface EventRoll {
   readonly symbol: PlanetSymbol
 }
 
+/**
+ * One Negotiation action in a Summit (`summit.ts`): what `from` does, and the rival, `to`, it
+ * affects. Each is the rulebook's (p17), with Transfer Asset split by what is handed over.
+ */
+export type SummitItem =
+  /** Cede Control: one of `from`'s pieces on the map is replaced by one of `to`'s. */
+  | {
+      readonly kind: 'cede'
+      readonly from: FactionId
+      readonly to: FactionId
+      readonly piece: 'Ship' | 'City' | 'Starport'
+      readonly system: SystemId
+      readonly damaged: boolean
+    }
+  /** Delegate Authority: one of `from`'s agents on a Court card is replaced by one of `to`'s. */
+  | { readonly kind: 'delegate'; readonly from: FactionId; readonly to: FactionId; readonly slot: number }
+  /** Promise Favor: an agent from `from`'s supply becomes a Favor `to` holds. */
+  | { readonly kind: 'promise'; readonly from: FactionId; readonly to: FactionId }
+  /** Transfer Asset, a Favor: one `from` holds, of the player `of`. */
+  | { readonly kind: 'favor'; readonly from: FactionId; readonly to: FactionId; readonly of: FactionId }
+  /** Transfer Asset, a Captive or a Trophy: one `from` holds, of the color `of`. */
+  | {
+      readonly kind: 'captive' | 'trophy'
+      readonly from: FactionId
+      readonly to: FactionId
+      readonly of: ColorId
+      readonly piece: string
+    }
+  /** Transfer Asset, a resource from `from`'s slots. */
+  | { readonly kind: 'resource'; readonly from: FactionId; readonly to: FactionId; readonly resource: Resource }
+  /** Invite to Empire: `from`, the First Regent, makes the outlaw `to` a regent. */
+  | { readonly kind: 'invite'; readonly from: FactionId; readonly to: FactionId }
+
+/** A deal in a Summit's Negotiations: what one player puts to one rival. */
+export interface Deal {
+  /** Who drew it up. */
+  readonly by: FactionId
+  /** The rival it is put to, who must accept all of it or none. */
+  readonly with: FactionId
+  /** The Negotiation actions it is made of, in the order they are taken. */
+  readonly items: readonly SummitItem[]
+  /** True once it is offered: from then it waits on the rival's answer and cannot be changed. */
+  readonly offered: boolean
+}
+
+/** A Summit in progress (`summit.ts`). */
+export interface Summit {
+  /** Who called it. The Call to Order is theirs, and the floor starts with them. */
+  readonly caller: FactionId
+  readonly stage: 'call to order' | 'negotiations'
+  /** How many players in a row have passed the floor. When every player has, the Summit ends. */
+  readonly quiet: number
+  /** The deal being drawn up or waiting on an answer, if there is one. */
+  readonly deal: Deal | undefined
+}
+
 export interface CampaignState {
   /**
    * The players inside the Empire. Everyone else at the table is an outlaw.
    *
-   * Every player starts as a regent. A regent leaves by an edict's expulsion or by a card that
-   * lets them (`edicts.ts`, `founder.ts`). Two more ways out are not built: a Summit, and the
-   * choice between acts.
+   * Every player starts as a regent. A regent leaves by an edict's expulsion, by a card that
+   * lets them, or in the Call to Order of a Summit they called (`edicts.ts`, `founder.ts`,
+   * `summit.ts`). An outlaw comes back by the First Regent's invitation in a Summit, or by
+   * reviving an Empire with no regents. The choice between acts is not built.
    */
   readonly regents: readonly FactionId[]
   /** The regent who speaks for the Empire. Set when setup ends. */
@@ -84,6 +141,8 @@ export interface CampaignState {
    * where the objective card says and moves down; at 0 the objective is complete (p8).
    */
   readonly objectives: Readonly<Partial<Record<FactionId, number>>>
+  /** The Summit in progress, if one is (`summit.ts`). */
+  readonly summit: Summit | undefined
 }
 
 const NOT_STARTED: CampaignState = {
@@ -98,6 +157,7 @@ const NOT_STARTED: CampaignState = {
   expansionLore: false,
   fates: {},
   objectives: {},
+  summit: undefined,
 }
 
 /**

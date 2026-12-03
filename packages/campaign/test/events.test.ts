@@ -34,6 +34,7 @@ import {
   eventCardCount,
   isEventCard,
 } from '../src/index.js'
+import { noSummit } from './no-summit.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -284,10 +285,19 @@ describe('the end of a round with an Event in it', () => {
 
   const rolls = (state: GameState): string[] => state.log.filter((l) => l.includes('rolled the event dice'))
 
-  it('the player with the initiative rolls the event dice, once', () => {
+  it('the player with the initiative may call a Summit, and then rolls the event dice, once', () => {
     for (const events of [1, 2]) {
       const before = roundWith(events)
-      const ended = advance(before, { type: 'round/end' }, registry)
+      // "The player with initiative may call the Summit. Then, they roll" (p13).
+      const offer = advance(before, { type: 'round/end' }, registry)
+      expect(offer.continue.kind === 'ask' && offer.continue.faction).toBe('red')
+      expect(offer.continue.kind === 'ask' && offer.continue.actions.map((a) => a['label'])).toEqual([
+        'Call a Summit',
+        'No Summit',
+      ])
+      expect(rolls(offer.state)).toEqual([])
+
+      const ended = noSummit(offer, registry)
       expect(rolls(ended.state)).toHaveLength(1)
       expect(rolls(ended.state)[0]).toMatch(/^red rolled the event dice: (Crises|Edicts) \(cluster [1-6], (Arrow|Crescent|Hex)\)$/)
 
@@ -301,7 +311,10 @@ describe('the end of a round with an Event in it', () => {
 
   it('a seize is settled first, and the new holder rolls', () => {
     const before = { ...roundWith(1), seized: 'blue' as FactionId }
-    const ended = advance(before, { type: 'round/end' }, registry)
+    const offer = advance(before, { type: 'round/end' }, registry)
+    // The Summit is the new holder's to call, too.
+    expect(offer.continue.kind === 'ask' && offer.continue.faction).toBe('blue')
+    const ended = noSummit(offer, registry)
     expect(rolls(ended.state)[0]).toMatch(/^blue rolled/)
   })
 
@@ -530,7 +543,7 @@ describe('whole games with Event cards in them', () => {
           // Lean on the Event cards: play one whenever it is offered.
           const chosen =
             ask.actions.find((a) => a.type === 'campaign/mirror') ?? pool[(seed * 7 + i * 13) % pool.length]!
-          r = applyExternal(r, chosen, registry)
+          r = noSummit(applyExternal(r, chosen, registry), registry)
 
           const cards = allCards(r.state)
           expect(cards).toHaveLength(deckSize)

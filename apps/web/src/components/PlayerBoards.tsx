@@ -245,7 +245,7 @@ function FullBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => v
         <Tally label="Captives" hint="from securing and taxing others" n={board.captives} />
         {/* Campaign: shown only once there are any, so a base game's board is as it was. */}
         {board.favors > 0 ? (
-          <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand" n={board.favors} />
+          <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand or promised at a Summit" n={board.favors} />
         ) : null}
       </div>
 
@@ -296,7 +296,7 @@ function MiniBoard({ board, onEmpire }: { board: FactionBoard; onEmpire: () => v
           <b>{board.captives}</b>
         </span>
         {board.favors > 0 ? (
-          <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand">
+          <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand or promised at a Summit">
             <em>Fav</em>
             <b>{board.favors}</b>
           </span>

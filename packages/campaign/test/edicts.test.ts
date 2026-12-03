@@ -41,6 +41,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { Policy } from '../src/index.js'
+import { noSummit } from './no-summit.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -578,7 +579,7 @@ describe('whole games with the Edicts in them', () => {
           const chosen =
             ask.actions.find((a) => a.type === 'campaign/mirror') ??
             (edict && (seed + i) % 4 !== 0 ? ask.actions[0]! : pool[(seed * 7 + i * 13) % pool.length]!)
-          r = applyExternal(r, chosen, registry)
+          r = noSummit(applyExternal(r, chosen, registry), registry)
 
           const { state } = r
           // 25 resource tokens, wherever they are.

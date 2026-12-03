@@ -1,0 +1,431 @@
+/**
+ * The Summit (campaign rulebook p16-17), in one dialog from the call to the last pass.
+ *
+ * A Summit is a run of short questions to different players, all about the same table: who
+ * stands where with the Empire, who holds whose Favors, and what is on offer. So the dialog
+ * keeps that table at its head, a row to a player, and changes only what is under it:
+ *
+ *   - **The call** — call a Summit, or not.
+ *   - **Call to Order** — the caller's own actions, and the way on to the Negotiations.
+ *   - **Return Favors** — what the Favors held would force out of a rival, each at its price.
+ *   - **The floor** — a rival to deal with, or a pass.
+ *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
+ *     a cross to take it back out, and what could be added. The rival answers the same sheet,
+ *     with Accept and Refuse under it.
+ *
+ * The engine words every option in full ("yellow cedes a ship in 1-Arrow to blue"). On the sheet
+ * the side says who gives, so an option there is only what is given (`summit.ts`).
+ *
+ * A player with a fleet on the map can cede in thirty ways, so what could be added or forced is
+ * not one list. It is under the five Negotiation actions, a heading opening onto its options.
+ *
+ * The partition is total, as `AskModal`'s is: anything the engine adds to a Summit ask that no
+ * view draws is a labelled button, not a dead game. Draggable, to see the map a deal is about.
+ */
+
+import { campaignState, favorsOf, standing } from '@arcs/campaign'
+import type { Deal, SummitItem } from '@arcs/campaign'
+import { parseFigureId } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
+import { createPortal } from 'react-dom'
+
+import { useModalDrag } from '../modal-drag.js'
+import { store } from '../store.js'
+import { NEGOTIATION_ACTIONS, giftArt, giftPhrase } from '../summit.js'
+import { ESCAPES, owns } from '../surfaces.js'
+import { colorOf, textOn } from '../theme.js'
+import { FaceArt, faceOf } from './LeaderCardReader.js'
+
+/** The Call to Order's own actions. Opening the Negotiations ends it, and is drawn apart. */
+const ORDER_TYPES = [
+  'campaign/summit-return',
+  'campaign/summit-petition',
+  'campaign/summit-leave',
+  'campaign/summit-revive',
+]
+
+function Who({ faction }: { faction: string }): JSX.Element {
+  return (
+    <span className="am-who" style={{ background: colorOf(faction), color: textOn(faction) }}>
+      {faction}
+    </span>
+  )
+}
+
+/** What one Negotiation action gives: the piece or token, and a few words. */
+function Gift({ state, item }: { state: GameState; item: SummitItem }): JSX.Element {
+  const art = giftArt(item)
+  return (
+    <span className="sm-gift">
+      {art !== null ? (
+        <img
+          src={art}
+          alt=""
+          onError={(e) => {
+            ;(e.target as HTMLImageElement).style.display = 'none'
+          }}
+        />
+      ) : null}
+      {giftPhrase(state, item)}
+    </span>
+  )
+}
+
+/** Whose Favors a player holds, and how many of each. */
+function favorsHeld(state: GameState, holder: FactionId): [string, number][] {
+  const held = new Map<string, number>()
+  for (const id of favorsOf(state, holder)) {
+    const of = parseFigureId(id).color
+    held.set(of, (held.get(of) ?? 0) + 1)
+  }
+  return [...held.entries()]
+}
+
+/**
+ * The table, a row to a player: the fate they play, their standing with the Empire and the
+ * Favors they hold. A player with no fate has no face, and keeps the column so the rows line up.
+ */
+function Table({ state }: { state: GameState }): JSX.Element {
+  const faces = state.factions.map((f) => faceOf(state, f))
+  const anyFace = faces.some((face) => face !== undefined)
+  return (
+    <div className="sm-table">
+      {state.factions.map((f, i) => {
+        const face = faces[i]
+        const held = favorsHeld(state, f)
+        return (
+          <div key={f} className="sm-seat">
+            {face !== undefined ? (
+              <FaceArt face={face} className="sm-face" style={{ boxShadow: `0 0 0 1px ${colorOf(f)}` }} />
+            ) : anyFace ? (
+              <span className="sm-face" />
+            ) : null}
+            <div className="sm-seat-body">
+              <div className="sm-seat-who">
+                <Who faction={f} />
+                {face !== undefined ? <span className="sm-fate">{face.name}</span> : null}
+                <span className="sm-standing">{standing(state, f)}</span>
+              </div>
+              <div className="sm-favors" title="Rivals' agents this player holds, to spend or hand on at a Summit">
+                {held.length === 0 ? (
+                  'No Favors held'
+                ) : (
+                  <>
+                    Favors held:
+                    {held.map(([of, n]) => (
+                      <span key={of} className="sm-favor">
+                        {n} × <Who faction={of} />
+                      </span>
+                    ))}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** One Negotiation action on offer: what it gives, and its price in Favors where it is forced. */
+function Offer({ state, action, name }: { state: GameState; action: Action; name?: string }): JSX.Element {
+  const cost = action['cost'] === undefined ? undefined : Number(action['cost'])
+  return (
+    <button
+      type="button"
+      className={name === undefined ? 'sm-add' : 'sm-add sm-cat-row'}
+      title={String(action['label'] ?? '')}
+      onClick={() => store.apply(action)}
+    >
+      {name === undefined ? <Gift state={state} item={action['item'] as SummitItem} /> : name}
+      {cost !== undefined ? (
+        <span className="sm-cost">
+          {cost} Favor{cost === 1 ? '' : 's'}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
+/**
+ * Negotiation actions on offer, under the headings the rulebook gives them. A heading opens onto
+ * its options, and opening one closes the last (`name` makes the browser do that), so the list
+ * on screen is the one being read. Promise Favor and Invite to Empire can be taken only one way
+ * and are buttons themselves.
+ *
+ * Every option is in the page whether its heading is open or not, which is what lets a test
+ * count them.
+ */
+function Offers({ state, actions, group }: { state: GameState; actions: readonly Action[]; group: string }): JSX.Element {
+  const kindOf = (a: Action): SummitItem['kind'] => (a['item'] as SummitItem).kind
+  const headed = NEGOTIATION_ACTIONS.flatMap((heading) => heading.kinds)
+  // A kind of action with no heading yet is still drawn, as itself.
+  const loose = actions.filter((a) => !headed.includes(kindOf(a)))
+  return (
+    <div className="sm-cats">
+      {NEGOTIATION_ACTIONS.map((heading) => {
+        const under = actions.filter((a) => heading.kinds.includes(kindOf(a)))
+        if (under.length === 0) return null
+        if (heading.lone) {
+          return under.map((a, i) => <Offer key={`${heading.name}-${i}`} state={state} action={a} name={heading.name} />)
+        }
+        return (
+          <details key={heading.name} className="sm-cat" name={group}>
+            <summary className="sm-cat-row">
+              {heading.name}
+              <span className="sm-cat-count">{under.length}</span>
+            </summary>
+            <div className="sm-cat-options">
+              {under.map((a, i) => (
+                <Offer key={i} state={state} action={a} />
+              ))}
+            </div>
+          </details>
+        )
+      })}
+      {loose.map((a, i) => (
+        <Offer key={`loose-${i}`} state={state} action={a} />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The deal, a side for each of its two players. `adds` are the actions that would add to it and
+ * `takes` the ones that would take an action back out, by its place in the deal: both empty for
+ * the rival answering it, and for anyone watching.
+ */
+function Sheet({
+  state,
+  deal,
+  adds,
+  takes,
+}: {
+  state: GameState
+  deal: Deal
+  adds: readonly Action[]
+  takes: ReadonlyMap<number, Action>
+}): JSX.Element {
+  const sides: [FactionId, FactionId][] = [
+    [deal.by, deal.with],
+    [deal.with, deal.by],
+  ]
+  return (
+    <div className="sm-sheet">
+      {sides.map(([from, to]) => {
+        const given = deal.items.map((item, i) => ({ item, i })).filter(({ item }) => item.from === from)
+        const offers = adds.filter((a) => (a['item'] as SummitItem).from === from)
+        return (
+          <div key={from} className="sm-side">
+            <div className="sm-side-head">
+              <Who faction={from} /> gives <Who faction={to} />
+            </div>
+            {given.length === 0 ? (
+              <div className="sm-none">Nothing</div>
+            ) : (
+              <ul className="sm-given">
+                {given.map(({ item, i }) => {
+                  const take = takes.get(i)
+                  return (
+                    <li key={i}>
+                      <Gift state={state} item={item} />
+                      {take !== undefined ? (
+                        <button
+                          type="button"
+                          className="sm-take"
+                          title={String(take['label'] ?? 'Take back')}
+                          aria-label={String(take['label'] ?? 'Take back')}
+                          onClick={() => store.apply(take)}
+                        >
+                          ×
+                        </button>
+                      ) : takes.size > 0 ? (
+                        // While the deal is being drawn up, an action with no way out is one a
+                        // later action depends on. Its cross is there, and says why it is dead.
+                        <span className="sm-take sm-take-held" title="A later action in the deal depends on this one. Take that one back first.">
+                          ×
+                        </span>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {offers.length > 0 ? (
+              <div className="sm-adds">
+                <span className="sm-adds-label">Add</span>
+                <Offers state={state} actions={offers} group={`sm-add-${from}`} />
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+type Ask = Extract<Continue, { kind: 'ask' }>
+
+/**
+ * Everything under the dialog's head: the table, the view for this ask, and its footer. Apart
+ * from the dialog so it can be drawn without a document, which is how the tests read it.
+ */
+export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JSX.Element {
+  const summit = campaignState(state).summit
+  const one = (type: string): Action | undefined => cont.actions.find((a) => a.type === type)
+  const all = (type: string): Action[] => cont.actions.filter((a) => a.type === type)
+
+  const call = one('campaign/summit-call')
+  const orders = cont.actions.filter((a) => ORDER_TYPES.includes(a.type))
+  const negotiate = one('campaign/summit-negotiate')
+  const forces = all('campaign/summit-force')
+  const deals = all('campaign/summit-deal')
+  const pass = one('campaign/summit-pass')
+  const adds = all('campaign/summit-add')
+  const drop = one('campaign/summit-drop')
+  const propose = one('campaign/summit-propose')
+  const accept = one('campaign/summit-accept')
+  const refuse = one('campaign/summit-refuse')
+  const escapes = cont.actions.filter((a) => ESCAPES.includes(a.type))
+  const deal = summit?.deal
+  // The crosses on the sheet, by the place in the deal of the action each takes back.
+  const takes = new Map<number, Action>()
+  for (const a of all('campaign/summit-unadd')) {
+    const index = Number(a['index'])
+    if (deal?.items[index] !== undefined && !takes.has(index)) takes.set(index, a)
+  }
+
+  const drawn = new Set<Action | undefined>([
+    call,
+    ...orders,
+    negotiate,
+    ...forces,
+    ...deals,
+    pass,
+    ...adds,
+    ...takes.values(),
+    drop,
+    propose,
+    accept,
+    refuse,
+    ...escapes,
+  ])
+  // The total partition's remainder: whatever else the engine offered, drawn rather than lost.
+  const others = cont.actions.filter((a) => !drawn.has(a))
+
+  // The commit of whichever view this is. At most one is ever offered.
+  const commit = call ?? negotiate ?? propose ?? accept
+  const seats = state.factions.length
+
+  return (
+    <>
+      <Table state={state} />
+
+      {call !== undefined ? (
+        <p className="sm-note">
+          A Summit opens with your Call to Order. Then the floor goes round the table: each
+          player in turn offers a rival a deal or passes, until everyone has passed in a row.
+        </p>
+      ) : null}
+
+      {orders.length > 0 ? (
+        <div className="sm-options">
+          {orders.map((a, i) => (
+            <button key={i} type="button" className="sm-option" onClick={() => store.apply(a)}>
+              {String(a['label'] ?? a.type)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {forces.length > 0 ? (
+        <div className="sm-options">
+          <div className="sm-side-head">
+            <Who faction={(forces[0]!['item'] as SummitItem).from} /> gives <Who faction={cont.faction} />
+          </div>
+          <Offers state={state} actions={forces} group="sm-force" />
+        </div>
+      ) : null}
+
+      {pass !== undefined && summit !== undefined ? (
+        <p className="sm-note">
+          The Summit ends when all {seats} players pass in a row.
+          {summit.quiet > 0 ? ` ${summit.quiet} of ${seats} have passed.` : ''}
+        </p>
+      ) : null}
+      {deals.length > 0 ? (
+        <div className="sm-options">
+          {deals.map((a, i) => (
+            <button key={i} type="button" className="sm-option" onClick={() => store.apply(a)}>
+              Offer <Who faction={String(a['with'])} /> a deal
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {deal !== undefined && (drop !== undefined || accept !== undefined || refuse !== undefined) ? (
+        <Sheet state={state} deal={deal} adds={adds} takes={takes} />
+      ) : null}
+
+      {others.length > 0 ? (
+        <div className="am-others">
+          {others.map((a, i) => (
+            <button key={i} type="button" className="strip-btn" onClick={() => store.apply(a)}>
+              {String(a['label'] ?? a.type)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="da-actions">
+        {escapes.map((a, i) => (
+          <button key={i} className="da-ghost" onClick={() => store.apply(a)}>
+            {String(a['label'] ?? 'Cancel')}
+          </button>
+        ))}
+        {[drop, refuse, pass].map((a) =>
+          a === undefined ? null : (
+            <button key={a.type} className="da-ghost" onClick={() => store.apply(a)}>
+              {String(a['label'] ?? a.type)}
+            </button>
+          ),
+        )}
+        <span className="da-spacer" />
+        {commit !== undefined ? (
+          <button className="sb-done" onClick={() => store.apply(commit)}>
+            {String(commit['label'] ?? commit.type)}
+          </button>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
+export function SummitModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
+  const drag = useModalDrag()
+  if (cont.kind !== 'ask' || !owns('summit', cont)) return null
+  const summit = campaignState(state).summit
+
+  return createPortal(
+    <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
+      <div ref={drag.ref} className="da-modal summit-modal" style={drag.style}>
+        <div className="da-head" {...drag.handle}>
+          <span className="da-title">The Summit</span>
+          {summit !== undefined ? (
+            <span className="sm-stage">
+              Called by <Who faction={summit.caller} />
+              {summit.stage === 'call to order' ? ' · Call to Order' : ' · Negotiations'}
+            </span>
+          ) : null}
+        </div>
+        <div className="da-prompt">
+          <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span>
+          {cont.prompt !== undefined ? ` — ${cont.prompt}` : null}
+        </div>
+        <SummitBody state={state} cont={cont} />
+      </div>
+    </div>,
+    document.body,
+  )
+}

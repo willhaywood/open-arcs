@@ -1,0 +1,79 @@
+/**
+ * How the Summit dialog words and draws a Negotiation action (campaign rulebook p17).
+ *
+ * The engine words one in full, for the log and for a list of options: "yellow cedes a ship in
+ * 1-Arrow to blue". On a deal sheet the side it sits in already says who gives and who gets, so
+ * here it is only *what* is given, with the piece or token beside it.
+ */
+
+import type { SummitItem } from '@arcs/campaign'
+import { CourtPile, contentsOf, courtCard } from '@arcs/engine'
+import type { GameState } from '@arcs/engine'
+
+import { asset } from './assets.js'
+import { figureArt } from './theme.js'
+
+/**
+ * The five Negotiation actions, in the rulebook's order: the headings a list of them is grouped
+ * under, each with the kinds of thing it gives. `lone` marks the two a player can take only one
+ * way for a given rival, which need no list under them.
+ */
+export const NEGOTIATION_ACTIONS: readonly {
+  readonly name: string
+  readonly kinds: readonly SummitItem['kind'][]
+  readonly lone: boolean
+}[] = [
+  { name: 'Cede Control', kinds: ['cede'], lone: false },
+  { name: 'Delegate Authority', kinds: ['delegate'], lone: false },
+  { name: 'Promise Favor', kinds: ['promise'], lone: true },
+  { name: 'Transfer Asset', kinds: ['favor', 'captive', 'trophy', 'resource'], lone: false },
+  { name: 'Invite to Empire', kinds: ['invite'], lone: true },
+]
+
+/** What a Negotiation action gives, without who gives it or who gets it. */
+export function giftPhrase(state: Pick<GameState, 'courtCards'>, item: SummitItem): string {
+  switch (item.kind) {
+    case 'invite':
+      return 'An invitation into the Empire'
+    case 'cede':
+      return `A ${item.damaged ? 'damaged ' : ''}${item.piece.toLowerCase()} in ${item.system}`
+    case 'delegate': {
+      const card = contentsOf(state.courtCards, CourtPile.slot(item.slot))[0]
+      return `An agent's place on ${card === undefined ? `court slot ${item.slot}` : courtCard(card).name}`
+    }
+    case 'promise':
+      return 'A Favor'
+    case 'favor':
+      // A Favor handed to the player whose agent it is goes home to their supply.
+      return item.of === item.to ? `${item.to}'s own Favor, returned` : `A Favor of ${item.of}`
+    case 'captive':
+    case 'trophy': {
+      const piece = item.piece.toLowerCase()
+      return item.of === item.to
+        ? `${item.to}'s own ${piece}, held as a ${item.kind}, returned`
+        : `A ${item.kind}: ${item.of} ${piece}`
+    }
+    case 'resource':
+      return item.resource
+  }
+}
+
+/** The piece or token a Negotiation action moves, as art. Null where there is none to show. */
+export function giftArt(item: SummitItem): string | null {
+  switch (item.kind) {
+    case 'invite':
+      return null
+    case 'cede':
+      return figureArt(item.from, item.piece.toLowerCase(), item.damaged)
+    case 'delegate':
+    case 'promise':
+      return figureArt(item.from, 'agent')
+    case 'favor':
+      return figureArt(item.of, 'agent')
+    case 'captive':
+    case 'trophy':
+      return figureArt(item.of, item.piece.toLowerCase())
+    case 'resource':
+      return asset(`game-assets/icon/${item.resource.toLowerCase()}.webp`)
+  }
+}

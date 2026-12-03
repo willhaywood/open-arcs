@@ -17,9 +17,8 @@
  * discarded, and the base rules need no telling. They count toward the First Regent's ambitions
  * through the `alsoHolds` hook (`laws.ts`).
  *
- * Not built here: Guild Envoys Depart, the two-player edict, which acts on the campaign Court
- * (docs/23); stealing from the Trust, by a card or by an outlaw at the Imperial Council; and what
- * a Favor buys, which is a Summit (slice 4).
+ * Not built here: stealing from the Trust by a card. What a Favor buys is a Summit's to say
+ * (`summit.ts`).
  */
 
 import {
@@ -316,8 +315,8 @@ export function performCollect(state: GameState, action: Action): RuleResult {
 }
 
 /**
- * A regent becomes an Outlaw, however it comes about: an edict's expulsion, a card, or (when it
- * is built) a Summit. From here the laws treat them as an outlaw (`laws.ts`).
+ * A regent becomes an Outlaw, however it comes about: an edict's expulsion, a card, or the Call
+ * to Order of a Summit. From here the laws treat them as an outlaw (`laws.ts`).
  *
  * The rule is the Summit's (p16, Leave the Empire): "Flip your Regent title card to Outlaw. If
  * you are the First Regent, give the First Regent tile to the Regent with the most Power.

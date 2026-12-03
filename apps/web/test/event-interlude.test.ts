@@ -3,7 +3,8 @@
  * says what the engine logged, queues the chapter's screen behind it, and stays shut on an undo.
  *
  * Headless against the singleton store, as `interlude.test.ts` is. The game is a hotseat campaign
- * with every answer taken by a fixed rule that plays an Event whenever one is offered.
+ * with every answer taken by a fixed rule that plays an Event whenever one is offered, and calls
+ * no Summit before the dice: the event is what these tests are about.
  */
 
 import { campaignOptions } from '@arcs/campaign'
@@ -23,6 +24,11 @@ const ESCAPEY = /skip|cancel|pass|turn\/end/
 
 /** Answer the current ask. Returns false when there is nothing to answer. */
 function step(i: number, seed: number): boolean {
+  // A Summit offered is declined as part of the same step, so the games are the ones they were.
+  const offer = store.result?.continue
+  if (offer?.kind === 'ask' && offer.actions.some((a) => a.type === 'campaign/summit-call')) {
+    store.apply(offer.actions.find((a) => a.type === 'action/skip')!)
+  }
   const cont = store.result?.continue
   if (cont?.kind !== 'ask' || cont.actions.length === 0) return false
   const real = cont.actions.filter((a) => !ESCAPEY.test(a.type))

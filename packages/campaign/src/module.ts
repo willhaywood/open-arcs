@@ -19,6 +19,7 @@ import {
   performCouncil,
   performCouncilCrises,
   performCouncilEdicts,
+  performCouncilResolve,
   performCouncilSteal,
   performCouncilStealDone,
   performCourtCrises,
@@ -64,6 +65,28 @@ import { performParade, performParadeLeave, performParadePlace } from './founder
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
+import {
+  performAccept,
+  performAdd,
+  performCall,
+  performCompose,
+  performDeal,
+  performDrop,
+  performFloor,
+  performForce,
+  performNegotiate,
+  performOffer,
+  performOrder,
+  performPass,
+  performPetition,
+  performPropose,
+  performRefuse,
+  performReturn,
+  performRevive,
+  performSettle,
+  performSummitLeave,
+  performUnadd,
+} from './summit.js'
 import {
   performConvene,
   performEmpire,
@@ -222,6 +245,49 @@ export const CampaignModule: RuleModule = {
         return performParadeLeave(state, action)
       case 'campaign/council':
         return performCouncil(state, action)
+      case 'campaign/council-resolve':
+        return performCouncilResolve(state, action)
+      // Summits: the call, the Call to Order and the Negotiations (`summit.ts`).
+      case 'campaign/summit-offer':
+        return performOffer(state, action)
+      case 'campaign/summit-call':
+        return performCall(state, action)
+      case 'campaign/summit-order':
+        return performOrder(state, action)
+      case 'campaign/summit-return':
+        return performReturn(state, action)
+      case 'campaign/summit-force':
+        return performForce(state, action)
+      case 'campaign/summit-petition':
+        return performPetition(state, action)
+      case 'campaign/summit-leave':
+        return performSummitLeave(state, action)
+      case 'campaign/summit-revive':
+        return performRevive(state, action)
+      case 'campaign/summit-negotiate':
+        return performNegotiate(state, action)
+      case 'campaign/summit-floor':
+        return performFloor(state, action)
+      case 'campaign/summit-pass':
+        return performPass(state, action)
+      case 'campaign/summit-deal':
+        return performDeal(state, action)
+      case 'campaign/summit-compose':
+        return performCompose(state, action)
+      case 'campaign/summit-add':
+        return performAdd(state, action)
+      case 'campaign/summit-unadd':
+        return performUnadd(state, action)
+      case 'campaign/summit-drop':
+        return performDrop(state, action)
+      case 'campaign/summit-propose':
+        return performPropose(state, action)
+      case 'campaign/summit-accept':
+        return performAccept(state, action)
+      case 'campaign/summit-refuse':
+        return performRefuse(state, action)
+      case 'campaign/summit-settle':
+        return performSettle(state, action)
       case 'campaign/council-steal':
         return performCouncilSteal(state, action)
       case 'campaign/council-steal-done':

@@ -30,13 +30,19 @@ import { defaultRegistry, loadGame } from '../src/index.js'
 
 const registry = defaultRegistry()
 const ROOT = join(import.meta.dirname, '..', '..', '..')
+/**
+ * Campaign games, which the engine cannot load: it does not know the campaign's rules and may
+ * not import them (docs/23). The campaign replays its own saves, in its own test of this name.
+ */
+const NOT_THE_ENGINES = 'saves/campaigns'
 
-/** Every save file in the repo, by path relative to the root. */
+/** Every save file in the repo the engine can load, by path relative to the root. */
 function saveFiles(): string[] {
   const out: string[] = []
   const walk = (dir: string): void => {
     for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
       const rel = `${dir}/${entry.name}`
+      if (rel === NOT_THE_ENGINES) continue
       if (entry.isDirectory()) walk(rel)
       else if (entry.name.endsWith('.json')) out.push(rel)
     }

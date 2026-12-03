@@ -17,6 +17,7 @@ import { LearnedScreen } from './components/LearnedScreen.js'
 import { ActionTray } from './components/ActionTray.js'
 import { PreludeScreen } from './components/PreludeScreen.js'
 import { SlotBoard } from './components/SlotBoard.js'
+import { SummitModal } from './components/SummitModal.js'
 import { CardShelf } from './components/CardShelf.js'
 import { RaidModal } from './components/RaidModal.js'
 import { Hand } from './components/Hand.js'
@@ -258,6 +259,9 @@ export function App(): JSX.Element {
 
         {/* The focused matrices: resource picks, card gifts and steals, the Broker's trade. */}
         <AskModal cont={cont} />
+
+        {/* Campaign: the Summit, from the call through the deals to the last pass. */}
+        <SummitModal state={state} cont={cont} />
       </Watching>
     </div>
   )

@@ -1,0 +1,205 @@
+/**
+ * Build campaign saves parked on a Summit, ready to load and try by hand.
+ *
+ * As `build-test-saves.ts` does for the lore cards, and for the same reason: a save is options
+ * and a journal (docs/11), so a position cannot be assembled, only played into. Games are walked
+ * by a seeded player who calls Summits, forces, deals and answers. Of the Summits offered along
+ * the way the one with the most to negotiate over is kept: the player asked holding Favors,
+ * Favors round the table, a Decided Council to petition, Captives, Trophies and an Outlaw.
+ *
+ *   npm run saves:campaign
+ *
+ * Output is `saves/campaigns/*.json` and a regenerated `saves/campaigns/README.md`.
+ * Deterministic: the same rules find the same seeds and write the same journals. A rules change
+ * that adds or moves a question changes every game after it, and
+ * `packages/campaign/test/saves-replay.test.ts` fails until this is run again.
+ */
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { campaignOptions, campaignRegistry, campaignState, favorsOf } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
+import { Location, applyExternal, contentsOf, serializeGame, startGame } from '@arcs/engine'
+import type { Action, Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
+
+const registry = campaignRegistry()
+const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
+const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
+const SEEDS = 60
+const STEPS = 3000
+
+type Ask = Extract<Continue, { kind: 'ask' }>
+
+const ESCAPEY = /skip|cancel|pass|turn\/end/
+
+/**
+ * The player who walks the games. Hashed and not a stride: a Summit's questions come round in a
+ * fixed cycle, and a stride that divides it gives the same answer every time.
+ */
+function summiteer(ask: Ask, seed: number, i: number): Action {
+  const roll = (n: number, salt: number): number => {
+    let x = (Math.imul(seed, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0
+    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d)
+    x = Math.imul(x ^ (x >>> 12), 0x297a2d39)
+    return ((x ^ (x >>> 15)) >>> 0) % n
+  }
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const any = (list: readonly Action[]): Action => list[roll(list.length, 3)]!
+
+  const call = of('campaign/summit-call')[0]
+  if (call !== undefined) return roll(4, 1) === 0 ? of('action/skip')[0]! : call
+  const open = of('campaign/summit-negotiate')[0]
+  if (open !== undefined) {
+    const others = ask.actions.filter((a) => a !== open)
+    return others.length > 0 && roll(3, 2) !== 0 ? any(others) : open
+  }
+  const forces = of('campaign/summit-force')
+  if (forces.length > 0) return roll(4, 4) === 0 ? of('action/skip')[0]! : any(forces)
+  const pass = of('campaign/summit-pass')[0]
+  if (pass !== undefined) return roll(3, 5) === 0 ? any(of('campaign/summit-deal')) : pass
+  const drop = of('campaign/summit-drop')[0]
+  if (drop !== undefined) {
+    const adds = of('campaign/summit-add')
+    const sized = of('campaign/summit-unadd').length > 0
+    if (adds.length > 0 && (!sized || roll(3, 6) !== 0)) return any(adds)
+    return of('campaign/summit-propose')[0] ?? drop
+  }
+  const accept = of('campaign/summit-accept')[0]
+  if (accept !== undefined) return roll(3, 7) === 0 ? of('campaign/summit-refuse')[0]! : accept
+
+  const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
+  const pool = roll(5, 8) !== 0 && real.length > 0 ? real : ask.actions
+  return of('campaign/mirror')[0] ?? pool[(seed * 7 + i * 13) % pool.length]!
+}
+
+interface Parked {
+  readonly file: string
+  readonly what: string
+  readonly seed: number
+  readonly options: NewGameOptions
+  readonly result: RuleResult
+}
+
+/** How much a Summit offered here would have to work with. */
+function worth(result: RuleResult, ask: Ask): number {
+  const s = result.state
+  const c = campaignState(s)
+  const mine = favorsOf(s, ask.faction).length
+  const everyone = s.factions.reduce((n, f) => n + favorsOf(s, f).length, 0)
+  const some = (pile: string): number => Math.min(contentsOf(s.figures, pile).length, 1)
+  return (
+    (mine >= 2 ? 5 : mine * 2) +
+    Math.min(everyone, 4) +
+    (c.council === 'decided' ? 3 : 0) +
+    some(Location.captives(ask.faction)) * 2 +
+    some(Location.trophies(ask.faction)) * 2 +
+    Math.min(s.factions.length - c.regents.length, 1) * 2 +
+    (c.regents.includes(ask.faction) ? 1 : 0)
+  )
+}
+
+/** The best Summit offer from the Council and the best after an Event, over the seeds walked. */
+function offers(fates: Partial<Record<FactionId, FateId>>, suffix: string): Parked[] {
+  const best: Partial<Record<'council' | 'event', Parked & { score: number }>> = {}
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const call = ask.actions.find((a) => a.type === 'campaign/summit-call')
+      if (call !== undefined) {
+        const from = (call['then'] as Action).type === 'campaign/council-resolve' ? 'council' : 'event'
+        const score = worth(r, ask)
+        if (best[from] === undefined || score > best[from].score) {
+          const where = from === 'council' ? 'from the Imperial Council, before its decision' : 'after an Event, before the dice'
+          best[from] = {
+            file: `summit-offer-${from}${suffix}.json`,
+            what: `${ask.faction} may call a Summit ${where}`,
+            seed,
+            options,
+            result: r,
+            score,
+          }
+        }
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  return (['council', 'event'] as const).flatMap((from) => {
+    const found = best[from]
+    if (found === undefined) throw new Error(`no Summit was offered ${from === 'council' ? 'at the Council' : 'after an Event'}`)
+    return [found]
+  })
+}
+
+/** Play on from a parked position by the labels of the options taken. */
+function played(from: Parked, file: string, what: string, labels: readonly (string | RegExp)[]): Parked {
+  let r = from.result
+  for (const label of labels) {
+    if (r.continue.kind !== 'ask') throw new Error(`${file}: nothing is asked where "${String(label)}" was wanted`)
+    const offered = r.continue.actions
+    const pick = offered.find((a) => (typeof label === 'string' ? a['label'] === label : label.test(String(a['label']))))
+    if (pick === undefined) {
+      throw new Error(`${file}: "${String(label)}" is not offered, only: ${offered.map((a) => String(a['label'])).join(' | ')}`)
+    }
+    r = applyExternal(r, pick, registry)
+  }
+  return { ...from, file, what, result: r }
+}
+
+/** Two more from inside the Summit the offer leads to: its Call to Order, and a deal half drawn up. */
+function inside(offer: Parked, suffix: string): Parked[] {
+  const ask = offer.result.continue
+  if (ask.kind !== 'ask') throw new Error('the offer is not a question')
+  const caller = ask.faction
+  const rival = offer.result.state.factions.find((f) => f !== caller)!
+  const order = played(offer, `summit-call-to-order${suffix}.json`, `${caller}'s Call to Order`, ['Call a Summit'])
+  const deal = played(
+    order,
+    `summit-deal-drafted${suffix}.json`,
+    `${caller} drawing up a deal with ${rival}: three actions in it, one that a later one depends on`,
+    [
+      'Open the Negotiations',
+      `Offer ${rival} a deal`,
+      `${caller} promises ${rival} a Favor`,
+      new RegExp(`^${caller} cedes a ship in `),
+      `${rival} returns a Favor to ${caller}`,
+    ],
+  )
+  return [order, deal]
+}
+
+const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
+
+const plain = offers({}, '')
+const fated = offers(FATED, '-fates')
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates')]
+
+mkdirSync(OUT, { recursive: true })
+for (const p of all) {
+  writeFileSync(join(OUT, p.file), serializeGame(p.options, p.result))
+  console.log(`${p.file}: ${p.what} (seed ${p.seed}, ${p.result.state.journal.length} actions in)`)
+}
+
+const readme = [
+  '# Campaign saves',
+  '',
+  '**Generated — do not edit.** Rebuild with `npm run saves:campaign`.',
+  '',
+  'Each file is a real campaign game played into a Summit, so every position here is one the',
+  'rules can reach. Load one with **Load** on the start screen or in the top bar. The four seats',
+  'are one browser, as the campaign has no bots.',
+  '',
+  'The `-fates` games have red as the Steward and yellow as the Founder. The others have no',
+  'fates, and more Favors, Captives and Trophies at the table.',
+  '',
+  '| Save | Parked on | Seed | Actions in |',
+  '| --- | --- | ---: | ---: |',
+  ...all.map((p) => `| \`${p.file}\` | ${p.what} | ${p.seed} | ${p.result.state.journal.length} |`),
+  '',
+  'The engine cannot load these, as it does not know the campaign, so its own replay test',
+  'passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.',
+  '',
+]
+writeFileSync(join(OUT, 'README.md'), readme.join('\n'))

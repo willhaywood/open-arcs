@@ -90,9 +90,9 @@ export function viewFor(cont: Continue, view: SeatView): Continue {
     return isPublicSurface(surface) ? cont : { ...cont, actions: [] }
   }
   /*
-   * `multiAsk` is simultaneous decisions — summits, phase 2. Nothing emits it yet, so this is not
-   * reachable, but leaving it to fall through would make the one case that most obviously needs a
-   * seat filter the one case without one.
+   * `multiAsk` is simultaneous decisions. Nothing emits it: the campaign's Summits, which it was
+   * kept for, ask one player at a time (docs/23). So this is not reachable, but leaving it to fall
+   * through would make the one case that most obviously needs a seat filter the one without one.
    */
   if (cont.kind === 'multiAsk') {
     return { ...cont, asks: cont.asks.filter((a) => a.faction === seatOf(view)) }

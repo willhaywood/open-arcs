@@ -31,6 +31,7 @@ import {
   campaignRegistry,
   isCampaign,
 } from '../src/index.js'
+import { noSummit } from './no-summit.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -76,7 +77,7 @@ function playOut(start: RuleResult, seed: number, steps = 6000): RuleResult {
     const a = r.continue
     const real = a.actions.filter((x) => !ESCAPEY.test(x.type))
     const pool = (seed * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : a.actions
-    r = applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry)
+    r = noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry)
   }
   return r
 }

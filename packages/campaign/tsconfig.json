@@ -9,8 +9,9 @@
     "composite": true
   },
   "include": ["src/**/*", "test/**/*"],
-  // `boundary.test.ts` reads the engine's files, so it needs Node's types — and adding those here
-  // would let `src` import `node:fs` and compile. Excluded instead; it still runs under vitest.
-  "exclude": ["test/boundary.test.ts"],
+  // `boundary.test.ts` reads the engine's files and `saves-replay.test.ts` the saves, so they
+  // need Node's types — and adding those here would let `src` import `node:fs` and compile.
+  // Excluded instead; they still run under vitest.
+  "exclude": ["test/boundary.test.ts", "test/saves-replay.test.ts"],
   "references": [{ "path": "../engine" }]
 }

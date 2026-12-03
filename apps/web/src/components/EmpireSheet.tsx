@@ -139,7 +139,7 @@ export function EmpireSheetBody({
                   </button>
                 )}
                 {favors > 0 ? (
-                  <span className="es-favors" title="Rivals' agents, taken for the Imperial Demand">
+                  <span className="es-favors" title="Rivals' agents, taken for the Imperial Demand or promised at a Summit">
                     {favors} favor{favors === 1 ? '' : 's'}
                   </span>
                 ) : null}
