@@ -124,6 +124,11 @@ export interface RuleHooks {
    * is on the ambition, which goes on to `then` when it is done. Base: nothing is added.
    */
   readonly afterDeclare?: (state: GameState, faction: FactionId, then: Action) => Action | undefined
+  /**
+   * Whether `faction` may use the actions printed on Guild cards: their Prelude actions and the
+   * new actions taken in place of a standard one. Not their other abilities. Base: yes.
+   */
+  readonly mayUseGuildActions?: (state: GameState, faction: FactionId) => boolean | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

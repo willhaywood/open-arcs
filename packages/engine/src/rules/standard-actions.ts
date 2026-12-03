@@ -51,7 +51,7 @@ import {
 } from '../resources.js'
 import type { GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
-import { CourtPile, courtCard, courtSlots, hasGuild, slotsInCourt } from '../court.js'
+import { CourtPile, attachedTo, courtCard, courtSlots, hasGuild, slotsInCourt } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
@@ -2100,6 +2100,14 @@ function performSecure(
     ...state.log,
     asTrophies ? `${faction} ransacked ${card.name}` : `${faction} secured ${card.name}`,
   ]
+
+  // "When you secure a card, also secure its attached card" (campaign rulebook p27). Only a mode
+  // attaches cards, and only Guild cards so far, which are kept as any secured Guild card is.
+  const attached = attachedTo(state, slot)
+  if (attached !== undefined) {
+    courtCards = move(courtCards, attached, CourtPile.secured(faction))
+    log.push(`${faction} also took ${courtCard(attached).name}, attached to it`)
+  }
   if (captured > 0) {
     log.push(
       asTrophies
@@ -2696,6 +2704,9 @@ function offerGuildAlt(
     // Dealmakers is a card only a mode gives, and what its Bargain does is that mode's to resolve.
     case 'bargain':
       throw new Error('Bargain is not resolved by the base rules')
+    // So is Guild Investigators' Recover.
+    case 'recover':
+      throw new Error('Recover is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

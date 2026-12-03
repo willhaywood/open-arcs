@@ -141,6 +141,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
 /*
  * `campaign/bargain` (the Steward's Dealmakers) picks a court card for a rival to secure. Same
  * `slot` field, and who leads on each card is the whole of it: the leader is who secures.
+ *
+ * `campaign/recover` (the Advocate's Guild Investigators) picks a court card to attach a discarded
+ * Guild card to. Same `slot` field again; the cards offered are the ones with no agents.
  */
 export const SHELF = [
   'action/influence',
@@ -148,6 +151,7 @@ export const SHELF = [
   'action/ransack',
   'action/abduct',
   'campaign/bargain',
+  'campaign/recover',
 ]
 
 /**

@@ -24,6 +24,8 @@ import {
   abductableSlots,
   UNION_SUITS,
   guildPreludes,
+  altsFor,
+  FORCE_BEAMS,
   parseCardId,
   rules,
   rivalAgentsOn,
@@ -1608,5 +1610,44 @@ describe('Sworn Guardians is itself stealable, then buried (bc22, docs/20 B2)', 
     expect(securedCards(step.state, 'red')).not.toContain('bc22')
     expect(contentsOf(step.state.courtCards, CourtPile.deck()).at(-1)).toBe('bc22')
     expect(step.state.log.some((l) => /stole Sworn Guardians from yellow — buried/.test(l))).toBe(true)
+  })
+})
+
+describe('a mode closing Guild cards’ actions (RuleHooks.mayUseGuildActions)', () => {
+  /** Red holds Mining Interest and Lattice Spies, with open slots for the first's Prelude. */
+  const holder = (): GameState => withCard2(withCard2(stripSlots(fresh(), 'red'), 'red', 'bc02'), 'red', 'bc16')
+  const closed = (state: GameState, faction: FactionId = 'red'): GameState => ({
+    ...state,
+    hooks: { ...state.hooks, mayUseGuildActions: (_s, f) => (f === faction ? false : undefined) },
+  })
+  const seizeLabels = (state: GameState): string[] =>
+    labels(
+      advance(stoppable(state), { type: 'turn/check-seize', faction: 'red', pips: 2, suit: 'Aggression' }, terminal)
+        .continue,
+    )
+
+  it('takes away their Prelude actions', () => {
+    expect(guildPreludes(holder(), 'red').map((g) => g.kind)).toContain('fill-slots')
+    expect(guildPreludes(closed(holder()), 'red')).toEqual([])
+  })
+
+  it('takes away Lattice Spies’ seize, which is its Prelude action', () => {
+    expect(seizeLabels(holder())).toContain('Seize with Lattice Spies')
+    expect(seizeLabels(closed(holder()))).not.toContain('Seize with Lattice Spies')
+  })
+
+  it('takes away their new actions, and leaves a lore card’s', () => {
+    expect(altsFor(holder(), 'red', 'Build').map((a) => a.id)).toContain('manufacture')
+    expect(altsFor(closed(holder()), 'red', 'Build').map((a) => a.id)).not.toContain('manufacture')
+    const beams: GameState = { ...holder(), lores: { ...holder().lores, red: [FORCE_BEAMS] } }
+    const guide = altsFor(beams, 'red', 'Move').map((a) => a.id)
+    expect(guide).toContain('guide')
+    expect(altsFor(closed(beams), 'red', 'Move').map((a) => a.id)).toEqual(guide)
+  })
+
+  it('closes them only for the faction it names, and an answer of undefined is the base rule', () => {
+    const other = closed(holder(), 'yellow')
+    expect(guildPreludes(other, 'red').map((g) => g.kind)).toContain('fill-slots')
+    expect(altsFor(other, 'red', 'Build').map((a) => a.id)).toContain('manufacture')
   })
 })

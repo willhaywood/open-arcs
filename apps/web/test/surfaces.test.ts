@@ -145,6 +145,8 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/mirror')).toBe('hand')
     // The Steward's Bargain picks a court card, so it is drawn as the cards.
     expect(lone('campaign/bargain')).toBe('shelf')
+    // So does the Advocate's Recover.
+    expect(lone('campaign/recover')).toBe('shelf')
   })
 })
 
@@ -248,6 +250,19 @@ describe('every Ask has a surface that draws it', () => {
           factions: [...seats],
           seed,
           fates: { [seats[seed % 3]!]: 'magnate', [seats[(seed + 1) % 3]!]: 'steward' },
+        })
+      },
+    },
+    {
+      // The Advocate's Recover asks which Court card to attach to, and Guild Overseers closes and
+      // opens its holder's Guild card actions as the ambitions stand.
+      name: 'campaign with an Advocate and a Founder, 4 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue', 'white'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 4]!]: 'advocate', [seats[(seed + 1) % 4]!]: 'founder' },
         })
       },
     },

@@ -72,9 +72,9 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
           title={
             s.cardId === undefined
               ? 'Empty slot'
-              : s.kind === 'council'
-                ? `${s.name}, ${decided ? 'Decided: closed to agents' : 'In Session'} — click to enlarge`
-                : `${s.name} — click to enlarge`
+              : `${
+                  s.kind === 'council' ? `${s.name}, ${decided ? 'Decided: closed to agents' : 'In Session'}` : s.name
+                }${s.attached === undefined ? '' : `, with ${s.attached.name} attached`} — click to enlarge`
           }
         >
           {s.cardId !== undefined && (
@@ -86,6 +86,13 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
                 ;(e.target as HTMLImageElement).style.visibility = 'hidden'
               }}
             />
+          )}
+          {/*
+            Campaign: a card attached above this one, drawn small over the art below the name band,
+            which is the one part of the card the rail shows legibly.
+          */}
+          {s.attached !== undefined && (
+            <img className="court-attached" src={courtArt(s.attached.id, state)} alt={`${s.attached.name}, attached`} />
           )}
           {/*
             The rail is ~74px wide, so this keeps the count: there is no room to draw one figure
@@ -147,6 +154,15 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               ? 'Tied — nobody may secure this card.'
               : `${zoomed.leader} leads and may secure it.`}
           </div>
+          {zoomed.attached === undefined ? null : (
+            <>
+              <div className="cm-agents-head">Attached</div>
+              <div className="cm-attached">
+                <img src={courtArt(zoomed.attached.id, state)} alt="" />
+                <span>{zoomed.attached.name}: whoever secures this card takes it too.</span>
+              </div>
+            </>
+          )}
         </CardZoom>
       ) : null}
     </div>

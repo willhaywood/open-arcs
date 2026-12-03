@@ -8,7 +8,7 @@
  */
 
 import { CAMPAIGN_MODULE, campaignState } from '@arcs/campaign'
-import { CourtPile, IMPERIAL_COUNCIL, Location, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
+import { CourtPile, IMPERIAL_COUNCIL, Location, attachedTo, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, CourtCardKind, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
@@ -57,6 +57,8 @@ export interface CourtSlot {
   agents: { faction: FactionId; count: number }[]
   /** Ahead on agents by a **strict** majority, so genuinely able to secure. A tie leaves nobody. */
   leader: FactionId | undefined
+  /** A card attached above this one (campaign), which goes with it to whoever secures it. */
+  attached: { id: string; name: string } | undefined
 }
 
 export function readSlot(state: GameState, n: number): CourtSlot {
@@ -74,7 +76,9 @@ export function readSlot(state: GameState, n: number): CourtSlot {
       : undefined
 
   const card = cardId === undefined ? undefined : courtCard(cardId)
-  return { n, cardId, name: card?.name ?? 'empty', kind: card?.kind, agents, leader }
+  const above = attachedTo(state, n)
+  const attached = above === undefined ? undefined : { id: above, name: courtCard(above).name }
+  return { n, cardId, name: card?.name ?? 'empty', kind: card?.kind, agents, leader, attached }
 }
 
 /**

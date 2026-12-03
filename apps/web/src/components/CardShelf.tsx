@@ -71,6 +71,13 @@ const COPY: Record<string, { title: string; note: string }> = {
       'Dealmakers: the rival leading on the card secures it and captures nobody. You then ' +
       'influence once for each agent they had on it, and secure once.',
   },
+  // Campaign: the Advocate's Guild Investigators. The prompt names the card being recovered.
+  'campaign/recover': {
+    title: 'Recover',
+    note:
+      'Guild Investigators: the top Guild card of the Court discard pile is attached to the ' +
+      'card you choose. Whoever secures that card takes both.',
+  },
 }
 
 /**
@@ -124,8 +131,9 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                 <button
                   className="shelf-item"
                   title={
-                    // A Bargain's label names who secures and how often you then influence.
-                    action.type === 'campaign/bargain'
+                    // A Bargain's label names who secures and how often you then influence, and a
+                    // Recover's names the card it attaches.
+                    action.type === 'campaign/bargain' || action.type === 'campaign/recover'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }
@@ -133,6 +141,10 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                 >
                   <img src={courtArt(id, state)} alt={slot.name} />
                   <span className="shelf-name">{slot.name}</span>
+                  {/* A card recovered onto this one goes with it to whoever secures it. */}
+                  {slot.attached !== undefined ? (
+                    <span className="shelf-attached">+ {slot.attached.name}</span>
+                  ) : null}
                   <Agents slot={slot} />
                 </button>
                 {/*

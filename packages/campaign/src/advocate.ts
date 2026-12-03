@@ -1,0 +1,138 @@
+/**
+ * The Advocate (Fate 4, Act I): the Guilds' champion, who keeps their cards in play.
+ *
+ *   - **Setup** (objective card, setup side): gain Guild Investigators and Guild Overseers.
+ *   - **Objective**: the marker starts at 18 at any count of players, and moves only while the
+ *     Advocate has Guild Overseers. Prove Yourself to the Overseers: 3 each time they use the
+ *     Prelude action of a Guild card that discards itself. Keep the Guilds in Power: 2 each time
+ *     they take the Recover action of their Guild Investigators.
+ *   - **Guild Investigators** (Guild, Psionic, protected): "Recover (Move)". Attach the topmost
+ *     Guild card of the Court discard pile to a Court card with no agents.
+ *   - **Guild Overseers** (Guild, Relic, protected): its holder uses the actions on Guild cards
+ *     only while in first or second place for a declared ambition. Its When Secured is for Act II,
+ *     and the setup card says not to resolve it now.
+ *
+ * Where the rules come from beyond the cards: attaching (campaign rulebook p27), the Council as a
+ * card to attach to (p14), and the official card library's two rulings on Guild Overseers, that
+ * its limit is on Prelude actions and new actions only, and that second place in an ambition
+ * worth 0 Power is still second place. A fan reference's ruling that Recover cannot be taken
+ * with no card to attach to is the alternative's availability (`recoverSlots`).
+ *
+ * The objective's reward and its penalty are the Intermission's, which is not built (docs/23).
+ *
+ * This file imports none of `laws.ts`, `setup.ts`, `fates.ts` or `module.ts`: they import it.
+ */
+
+import {
+  Continue as C,
+  CourtPile,
+  GUILD_INVESTIGATORS,
+  GUILD_OVERSEERS,
+  contentsOf,
+  courtCard,
+  hasGuild,
+  move,
+  place,
+  placesInDeclared,
+  recoverSlots,
+  register,
+  topDiscardedGuild,
+} from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState, RuleResult } from '@arcs/engine'
+
+import { campaignState, withCampaignState } from './state.js'
+
+/** Where the objective marker starts: the clock on the objective card, the same at any count. */
+export const ADVOCATE_OBJECTIVE: Readonly<Record<number, number>> = { 2: 18, 3: 18, 4: 18 }
+
+/** "Advance 3 each time you use the Prelude action of a Guild card that discards itself." */
+export const FOR_A_PRELUDE = 3
+
+/** "Advance 2 each time you take the Recover action of your Guild Investigators." */
+export const FOR_A_RECOVER = 2
+
+const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
+
+/** Setup step 2C for the Advocate: its two cards. */
+export function setUpAdvocate(state: GameState, faction: FactionId): GameState {
+  const start = ADVOCATE_OBJECTIVE[state.factions.length]
+  if (start === undefined) throw new Error(`the Advocate has no objective for ${state.factions.length} players`)
+  const next: GameState = {
+    ...said(
+      state,
+      `${faction} is the Advocate: Prove Yourself to the Overseers`,
+      `${faction} gained Guild Investigators and Guild Overseers`,
+      `${faction}'s objective marker starts at ${start}`,
+    ),
+    courtCards: place(state.courtCards, [GUILD_INVESTIGATORS, GUILD_OVERSEERS], CourtPile.secured(faction)),
+  }
+  return withCampaignState(next, { objectives: { ...campaignState(next).objectives, [faction]: start } })
+}
+
+/** Whether `faction` plays the Advocate and still has Guild Overseers, so that its objective moves. */
+export function advocateMoves(state: GameState, faction: FactionId): boolean {
+  return campaignState(state).fates[faction] === 'advocate' && hasGuild(state, faction, GUILD_OVERSEERS)
+}
+
+// --- Guild Overseers -----------------------------------------------------------------------------
+
+/**
+ * "To use actions on Guild cards, you must be in first or second place for a declared ambition."
+ * Undefined for anyone not holding the card, which leaves them to the base rule.
+ */
+export function overseersAllow(state: GameState, faction: FactionId): boolean | undefined {
+  return hasGuild(state, faction, GUILD_OVERSEERS) ? placesInDeclared(state, faction) : undefined
+}
+
+/**
+ * Whether `action` is the Prelude action of a Guild card that discards itself. Every Guild card's
+ * Prelude action pays with the card but Relic Fence's (`rules/turn.ts`), and Lattice Spies seizes
+ * the initiative by discarding itself in the Prelude, where the base rules ask about seizing.
+ */
+export function discardsItself(action: Action): boolean {
+  if (action.type === 'turn/lattice-seize') return true
+  return action.type === 'turn/prelude-guild' && action['ability'] !== 'relic-fence'
+}
+
+// --- Guild Investigators: Recover ----------------------------------------------------------------
+
+/** True when `action` takes Guild Investigators' Recover in place of a Move. */
+export function takesRecover(action: Action): boolean {
+  return action.type === 'action/guild-alt' && action['alt'] === 'recover'
+}
+
+/** "Attach the topmost Guild card from the Court discard pile to a card in the Court with no agents." */
+export function recoverAsk(state: GameState, action: Action): Continue {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const card = topDiscardedGuild(state)
+  if (card === undefined) throw new Error('there is no Guild card in the Court discard pile')
+  const name = courtCard(card).name
+  const options: Action[] = recoverSlots(state).map((slot) => {
+    const host = contentsOf(state.courtCards, CourtPile.slot(slot))[0]!
+    return { type: 'campaign/recover', faction, slot, then, label: `Attach ${name} to ${courtCard(host).name}` }
+  })
+  return C.ask(
+    faction,
+    [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+    `Recover: attach ${name} to a Court card with no agents`,
+  )
+}
+
+export function performRecover(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const slot = action['slot'] as number
+  const card = topDiscardedGuild(state)
+  if (card === undefined) throw new Error('there is no Guild card in the Court discard pile')
+  if (!recoverSlots(state).includes(slot)) throw new Error(`a card cannot be attached in court slot ${slot}`)
+  const host = contentsOf(state.courtCards, CourtPile.slot(slot))[0]!
+  const pile = CourtPile.attached(slot)
+  const courtCards = state.courtCards.contents.has(pile) ? state.courtCards : register(state.courtCards, pile)
+  return {
+    state: {
+      ...said(state, `${faction} recovered ${courtCard(card).name} and attached it to ${courtCard(host).name}`),
+      courtCards: move(courtCards, card, pile),
+    },
+    continue: C.then(action['then'] as Action),
+  }
+}

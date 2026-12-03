@@ -6,9 +6,18 @@
  * modules untouched, which is the whole of the "base turn loop" in slice 0.
  */
 
-import { Continue as C, StartChapter, unhandled } from '@arcs/engine'
+import { Continue as C, StartChapter, TurnModule, unhandled } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
+import {
+  FOR_A_PRELUDE,
+  FOR_A_RECOVER,
+  advocateMoves,
+  discardsItself,
+  performRecover,
+  recoverAsk,
+  takesRecover,
+} from './advocate.js'
 import {
   buriesWhenDone,
   departEnvoys,
@@ -63,7 +72,7 @@ import {
   performRoundEnd,
 } from './events.js'
 import { escortAsk, performEscort } from './movement.js'
-import { advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
+import { advance, advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
@@ -144,6 +153,13 @@ function performCheckAct(scored: GameState): RuleResult {
         'The campaign preview stops here',
     ),
   }
+}
+
+/** The Advocate's objective, moved after the action that moves it, while they have Guild Overseers. */
+function afterAdvocate(result: RuleResult, action: Action, by: number, why: string): RuleResult {
+  const faction = action['faction'] as FactionId
+  if (!advocateMoves(result.state, faction)) return result
+  return { ...result, state: advance(result.state, faction, by, why) }
 }
 
 export const CampaignModule: RuleModule = {
@@ -244,9 +260,23 @@ export const CampaignModule: RuleModule = {
       case 'action/ransack':
         // A lore card may be ransacked out of the Court like any other, and is lore all the same.
         return takesLore(state, action) ? performTakeLore(state, action) : unhandled(state)
-      // The Steward's Dealmakers (`steward.ts`).
+      // The Steward's Dealmakers (`steward.ts`) and the Advocate's Guild Investigators (`advocate.ts`).
       case 'action/guild-alt':
-        return takesBargain(action) ? { state, continue: bargainAsk(state, action) } : unhandled(state)
+        if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
+        if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
+        return unhandled(state)
+      case 'campaign/recover':
+        return afterAdvocate(performRecover(state, action), action, FOR_A_RECOVER, 'Recover')
+      // A Guild card's Prelude action that discards the card, which the Advocate's objective counts.
+      case 'turn/prelude-guild':
+      case 'turn/lattice-seize':
+        if (!discardsItself(action) || !advocateMoves(state, action['faction'] as FactionId)) return unhandled(state)
+        return afterAdvocate(
+          TurnModule.perform(state, action),
+          action,
+          FOR_A_PRELUDE,
+          'a Guild card that discarded itself',
+        )
       case 'campaign/bargain':
         return performBargain(state, action)
       case 'campaign/bargain-influence':

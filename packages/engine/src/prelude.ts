@@ -235,6 +235,8 @@ export function lorePreludes(state: GameState, faction: FactionId): LorePrelude[
 }
 
 export function guildPreludes(state: GameState, faction: FactionId): GuildPrelude[] {
+  // A mode may close a faction's Guild cards' actions (`RuleHooks.mayUseGuildActions`).
+  if (state.hooks.mayUseGuildActions?.(state, faction) === false) return []
   const out: GuildPrelude[] = []
   const cards = securedCards(state, faction)
   const mine = spendable(state, faction)

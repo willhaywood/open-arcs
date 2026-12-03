@@ -12,7 +12,17 @@
  */
 
 import { CAMPAIGN_GUILDS, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
-import { CourtPile, applyExternal, contentsOf, courtSlots, defaultRegistry, startGame } from '@arcs/engine'
+import {
+  CourtPile,
+  applyExternal,
+  contentsOf,
+  courtCard,
+  courtSlots,
+  defaultRegistry,
+  move,
+  register,
+  startGame,
+} from '@arcs/engine'
 import type { Action, Continue, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -33,6 +43,8 @@ interface Seen {
   asks: number
   /** Shelf Asks that were the Steward's Bargain. */
   bargains: number
+  /** Shelf Asks that were the Advocate's Recover. */
+  recovers: number
   undrawable: string[]
   /** Actions on a claimed Ask that the shelf renders nothing for. */
   undrawn: string[]
@@ -45,7 +57,7 @@ function sweep(
   pick: (a: Ask, i: number) => Action,
   rules: RuleRegistry = registry,
 ): Seen {
-  const out: Seen = { asks: 0, bargains: 0, undrawable: [], undrawn: [] }
+  const out: Seen = { asks: 0, bargains: 0, recovers: 0, undrawable: [], undrawn: [] }
   let r: RuleResult = startGame(options, rules)
   for (let i = 0; i < steps; i++) {
     if (r.continue.kind !== 'ask') break
@@ -53,6 +65,7 @@ function sweep(
     if (surfaceFor(ask) === 'shelf') {
       out.asks++
       if (ask.actions.some((a) => a.type === 'campaign/bargain')) out.bargains++
+      if (ask.actions.some((a) => a.type === 'campaign/recover')) out.recovers++
       const offered = shelfPickCount(ask)
       const drawable = shelfItems(r.state, ask).length
       if (drawable !== offered || drawable === 0) {
@@ -166,6 +179,37 @@ describe('the card shelf draws every pick it claims', () => {
     expect(bargains).toBeGreaterThan(5)
   })
 
+  it('campaign with an Advocate — Recover is a shelf of the cards with no agents', () => {
+    // Guild Investigators' Recover picks a court card to attach to, with the same `slot` field.
+    const app = gameRegistry()
+    let recovers = 0
+    const undrawable: string[] = []
+    const undrawn: string[] = []
+    for (let seed = 1; seed <= 30; seed++) {
+      const seats = ['red', 'yellow', 'blue'] as const
+      const seen = sweep(
+        campaignOptions({ factions: [...seats], seed, fates: { [seats[seed % 3]!]: 'advocate' } }),
+        1400,
+        (ask, i) => {
+          const recover = ask.actions.find(
+            (a) => a.type === 'campaign/recover' || (a.type === 'action/guild-alt' && a['alt'] === 'recover'),
+          )
+          if (recover !== undefined) return recover
+          const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
+          const pool = real.length > 0 ? real : ask.actions
+          return pool[(seed * 7 + i * 13) % pool.length]!
+        },
+        app,
+      )
+      recovers += seen.recovers
+      undrawable.push(...seen.undrawable)
+      undrawn.push(...seen.undrawn)
+    }
+    expect([...new Set(undrawable)]).toEqual([])
+    expect([...new Set(undrawn)]).toEqual([])
+    expect(recovers).toBeGreaterThan(0)
+  })
+
   it('claims influence, secure and ransack — and leaves the differently-shaped ones alone', () => {
     /*
      * The three excluded decisions were grouped under S1 in docs/15 but do not share the
@@ -238,6 +282,21 @@ describe('court card art', () => {
     const inBase = srcs(renderToStaticMarkup(createElement(CourtPanel, { state: base })))
     expect(inBase).toEqual(dealt(base))
     expect(inBase.filter((file) => file.startsWith('cc'))).toEqual([])
+  })
+
+  it('the court rail draws a card attached above another, and says so', () => {
+    const guild = contentsOf(campaign.courtCards, CourtPile.deck()).find((id) =>
+      (CAMPAIGN_GUILDS as readonly string[]).includes(id),
+    )!
+    const pile = CourtPile.attached(2)
+    const attached = { ...campaign, courtCards: move(register(campaign.courtCards, pile), guild, pile) }
+    const host = courtCard(contentsOf(campaign.courtCards, CourtPile.slot(2))[0]!).name
+    const markup = renderToStaticMarkup(createElement(CourtPanel, { state: attached }))
+    expect(markup).toContain('class="court-attached"')
+    expect(markup).toContain(`game-assets/court/${GUILD_PRINTING[guild]!}.webp`)
+    expect(markup).toContain(`${host}, with ${courtCard(guild).name} attached`)
+    // Nothing attached, nothing drawn.
+    expect(renderToStaticMarkup(createElement(CourtPanel, { state: campaign }))).not.toContain('court-attached')
   })
 
   it('a lore card dealt into the Court is drawn with its lore art', () => {
