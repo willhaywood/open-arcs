@@ -37,6 +37,12 @@ export interface FateInfo {
   readonly set: number
   /** The cards the fate's setup gives its player, for a table that wants to read them. */
   readonly cards: readonly string[]
+  /**
+   * What moves the objective marker, one short line each, in this project's words: a table's
+   * summary of the objective card, which stays the rule. `when` is the condition on all of them.
+   */
+  readonly advances: readonly string[]
+  readonly when: string
 }
 
 export const FATE: Readonly<Record<FateId, FateInfo>> = {
@@ -45,24 +51,32 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Consolidate Your Imperial Power',
     set: 1,
     cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
+    advances: ['the Power of each ambition won'],
+    when: 'while First Regent',
   },
   founder: {
     name: 'Founder',
     objective: 'Inspire Confidence in the Cause',
     set: 2,
     cards: [PARADE_FLEETS],
+    advances: ['3 for each ambition won', '1 for each system controlled at a chapter\'s end'],
+    when: 'while an Outlaw',
   },
   magnate: {
     name: 'Magnate',
     objective: 'Close Deals with Rivals',
     set: 3,
     cards: [MERCHANT_LEAGUE],
+    advances: ['2 for each Favor or resource a rival gives', '2 for each export of 3 resources'],
+    when: 'in a Summit\'s Negotiations',
   },
   advocate: {
     name: 'Advocate',
     objective: 'Prove Yourself to the Overseers',
     set: 4,
     cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
+    advances: ['3 for each Guild card Prelude that discards the card', '2 for each Recover'],
+    when: 'while holding Guild Overseers',
   },
 }
 

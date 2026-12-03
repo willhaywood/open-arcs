@@ -1640,3 +1640,42 @@ same-seed census was not run.
   from 18 to 15; and Lattice Spies secured with Shipping Interest attached, the shelf naming it,
   and both cards on the securer's board. No console errors.
 - The full suite passes, 1748 tests in 92 files, and the typecheck is clean.
+
+## 22. The fates on screen
+
+A fate's objective marker is public: it stands on the Power track in front of everyone, and it
+moves on other players' turns. The screen named each fate in a small chip on its player's board,
+with the number the marker stands on, and said nothing there about what the fate is after or
+what moves it. A marker that moved was a line in the log.
+
+- **A band on each fate player's board** takes the chip's place, on a line of its own at the
+  head of the board's cards, on the full board and the compact ones. It shows the fate, its
+  objective and the progress made as "2/18" with a bar (0/18 at the start, 18/18 complete). What
+  moves the marker, with the condition on all of it ("2 for each Recover", "while holding Guild
+  Overseers"), is its hover text, to keep the band to a line and a bar. Clicking it opens the
+  fate's reader, as the chip did.
+- **What moves it** is a short summary in this project's words, `advances` and `when` in the
+  campaign's `FATE` table; the objective card stays the rule. A test holds every fate to having
+  both.
+- **A banner over the top of the map** each time a marker moves: who, which fate, by how much,
+  what for and the progress made, as the band counts it, for five seconds. It reads the line
+  `advance` writes to the log, and only lines added since the last render, so an undo or a
+  loaded save shows nothing.
+
+**Tried and not kept.** A panel of the fates on the right rail, under the supply. At 1440 by 900
+the ambition track, the chapter and the supply already fill the rail, and the panel started
+below its fold.
+
+**Checks.**
+
+- Web tests: each fate's band on the full board and a compact one, with its objective and
+  marker, and its lines and condition in the hover text; a completed objective; the log reader against the lines `advance` writes,
+  and nothing read from a setup log. The board tests that read the chip now read the band.
+- The banner is drawn by an effect, which a render without a browser does not run, so it was
+  checked in the browser: a Recover from `advocate-recover.json` put "blue · Advocate −2 Recover
+  14 to go" over the map (since reworded to "+2 Recover 4/18"), and it was gone five seconds later.
+- In the browser at 1440 by 900 and 1280 by 800: the Advocate and Steward bands from
+  `advocate-recover.json`, and the Steward and Founder on compact boards from
+  `crises-heavy-fates.json`. With the lines moved to the hover text, the band is 33 pixels high
+  at 1440 by 900, and the map is that much shorter than with no fate shown at all.
+- The full suite passes, 1752 tests in 92 files, and the typecheck is clean.

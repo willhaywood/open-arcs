@@ -91,6 +91,25 @@ export function fateSheets(state: GameState): FateSheet[] {
   return state.factions.flatMap((f) => fateSheet(state, f) ?? [])
 }
 
+/** An objective marker moving, as the log reports it (`advance` in the campaign's `fates.ts`). */
+export interface ObjectiveMove {
+  readonly faction: FactionId
+  readonly by: number
+  /** What it was for: "Recover", "winning Tycoon". */
+  readonly why: string
+  readonly left: number
+}
+
+const ADVANCED = /^(\S+) advanced their objective (\d+) for (.+): (\d+) to go$/
+
+/** The marker moves among `lines`, in order. Any other line is skipped. */
+export function objectiveMoves(lines: readonly string[]): ObjectiveMove[] {
+  return lines.flatMap((line) => {
+    const m = ADVANCED.exec(line)
+    return m === null ? [] : [{ faction: m[1] as FactionId, by: Number(m[2]), why: m[3]!, left: Number(m[4]) }]
+  })
+}
+
 /** "14 to go", or "complete": the objective marker in the words every surface uses. */
 export function objectiveProgress(left: number): string {
   return left === 0 ? 'complete' : `${left} to go`

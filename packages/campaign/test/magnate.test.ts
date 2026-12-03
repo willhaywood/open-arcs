@@ -193,7 +193,8 @@ function floorTo(r: RuleResult, faction: FactionId): RuleResult {
 describe('the Magnate\'s setup', () => {
   it('the Magnate is the third fate built, and it is Fate Set 3', () => {
     expect(FATES.slice(0, 3)).toEqual(['steward', 'founder', 'magnate'])
-    expect(FATE.magnate).toEqual({ name: 'Magnate', objective: 'Close Deals with Rivals', set: 3, cards: [MERCHANT_LEAGUE] })
+    // The table's summary of what moves the marker is the web app's to check (`fates.test.ts`).
+    expect(FATE.magnate).toMatchObject({ name: 'Magnate', objective: 'Close Deals with Rivals', set: 3, cards: [MERCHANT_LEAGUE] })
     // A protected Guild card of the Fuel suit, numbered 02 in its set.
     expect(MERCHANT_LEAGUE).toBe('f03-02')
     expect(courtCard(MERCHANT_LEAGUE)).toMatchObject({ name: 'Merchant League', kind: 'guild', suit: 'Fuel', keys: 0 })

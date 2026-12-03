@@ -654,6 +654,8 @@ button {
 }
 .board-cell {
   grid-area: map;
+  /* Positioned for the fate callouts, which sit over the top of the map. */
+  position: relative;
   min-width: 0;
   min-height: 0;
 }
@@ -6802,4 +6804,140 @@ button {
 .cm-note.es-zoom-note {
   margin-top: 6px;
   margin-bottom: auto;
+}
+
+/* --- campaign: a fate on its player's board (PlayerBoards' FateBand), and the callout as a
+   marker moves (FateCallout.tsx) --- */
+.pb-fband {
+  flex: 1 0 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px 7px 5px;
+  border: 1px solid rgba(232, 232, 234, 0.4);
+  border-radius: 3px;
+  background: rgba(232, 232, 234, 0.07);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pb-fband:hover {
+  border-color: var(--gold);
+  background: rgba(232, 232, 234, 0.11);
+}
+.pb-fband-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.pb-fband-name {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.pb-fband-obj {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pb-fband-left {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pb-fband.done .pb-fband-left {
+  color: #8fd18f;
+}
+.pb-fband-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.pb-fband-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+.pb-fband.done .pb-fband-bar i {
+  background: #8fd18f;
+}
+.pb-fband.mini {
+  padding: 3px 6px 4px;
+}
+.pb-fband.mini .pb-fband-name,
+.pb-fband.mini .pb-fband-left {
+  font-size: 10px;
+}
+.pb-fband.mini .pb-fband-obj {
+  font-size: 9.5px;
+}
+.fate-callouts {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.fate-callout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--gold-dim);
+  border-left: 4px solid var(--fate-color);
+  border-radius: 3px;
+  background: linear-gradient(rgba(14, 17, 24, 0.94), rgba(10, 12, 18, 0.96));
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: fate-callout-in 0.35s ease-out;
+}
+.fate-callout-who {
+  color: var(--fate-color);
+  font-weight: 700;
+}
+.fate-callout-by {
+  font-size: 15px;
+  font-weight: 700;
+}
+.fate-callout-why {
+  color: var(--text);
+}
+@keyframes fate-callout-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fate-callout {
+    animation: none;
+  }
 }

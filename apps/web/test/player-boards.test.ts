@@ -9,7 +9,15 @@
  * Rendered to markup, with no browser: the cards' names are the thing asserted.
  */
 
-import { LEAGUE, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import {
+  FOUNDER_OBJECTIVE,
+  LEAGUE,
+  MAGNATE_OBJECTIVE,
+  STEWARD_OBJECTIVE,
+  campaignOptions,
+  campaignState,
+  withCampaignState,
+} from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { CourtPile, applyExternal, contentsOf, courtCard, move, startGame, supplyOf } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
@@ -116,15 +124,15 @@ describe('the player boards', () => {
     for (const current of SEATS) {
       const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current }))
       const board = boardOf(markup, 'blue')
-      expect(board).toContain('pb-fate')
+      expect(board).toContain('pb-fband')
       expect(board).toContain('>Steward<')
-      expect(board).toContain('<span class="pb-fate-left">9</span>')
-      expect(board).toContain('Consolidate Your Imperial Power, 9 to go')
+      expect(board).toContain('>Consolidate Your Imperial Power<')
+      expect(board).toContain(`>${STEWARD_OBJECTIVE[SEATS.length]! - 9}/${STEWARD_OBJECTIVE[SEATS.length]!}<`)
       // The fate's own cards sit with the rest of what blue holds.
       expect(board).toContain('>Imperial Authority<')
       expect(board).toContain('>Dealmakers<')
       for (const other of SEATS.filter((f) => f !== 'blue')) {
-        expect(boardOf(markup, other), other).not.toContain('pb-fate')
+        expect(boardOf(markup, other), other).not.toContain('pb-fband')
       }
     }
   })
@@ -153,7 +161,8 @@ describe('the player boards', () => {
     const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: started, current: 'yellow' }))
     const board = boardOf(markup, 'blue')
     expect(board).toContain('>Founder<')
-    expect(board).toContain('Inspire Confidence in the Cause, 14 to go')
+    expect(board).toContain('>Inspire Confidence in the Cause<')
+    expect(board).toContain(`>0/${FOUNDER_OBJECTIVE[SEATS.length]!}<`)
     expect(board.match(/--portrait-art:url\(&#x27;[^)]*fate\/fate02\.webp&#x27;\)/g) ?? []).toHaveLength(2)
     expect(board).toContain('Founder — blue&#x27;s fate, click to read')
     expect(board).toContain('Parade Fleets — Fuel, cannot be raided away')
@@ -179,7 +188,8 @@ describe('the player boards', () => {
     const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'yellow' }))
     const board = boardOf(markup, 'white')
     expect(board).toContain('>Magnate<')
-    expect(board).toContain('Close Deals with Rivals, 10 to go')
+    expect(board).toContain('>Close Deals with Rivals<')
+    expect(board).toContain(`>0/${MAGNATE_OBJECTIVE[SEATS.length]!}<`)
     expect(board).toMatch(/fate\/fate03\.webp/)
     expect(board).toContain('>Merchant League<')
     expect(board).toContain('On it, frozen and counted toward your ambitions: 2 Relic, 1 Fuel')
@@ -209,8 +219,8 @@ describe('the player boards', () => {
   it('a completed objective is marked done', () => {
     const state = withCampaignState(afterSetup(5, { blue: 'steward' }), { objectives: { blue: 0 } })
     const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' })), 'blue')
-    expect(board).toContain('pb-fate done')
-    expect(board).toContain('Consolidate Your Imperial Power, complete')
+    expect(board).toContain('pb-fband done')
+    expect(board).toContain(`>${STEWARD_OBJECTIVE[SEATS.length]!}/${STEWARD_OBJECTIVE[SEATS.length]!}<`)
   })
 
   it('a card that cannot be raided says so, not that it costs no keys', () => {
