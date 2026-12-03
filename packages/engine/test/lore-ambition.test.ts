@@ -205,9 +205,22 @@ describe('Warlord\'s Cruelty (lore23) — tax a city you already taxed', () => {
 })
 
 describe('the Keeper\'s pair — what a raider may take', () => {
-  /** red raids yellow with 4 keys; yellow holds `held` and has secured `cards`. */
-  function raid(opts: { yellowLore?: string[]; yellowHas?: string; redHas?: string; cards?: string[] }) {
+  /**
+   * red raids yellow with 4 keys; yellow holds `held` and has secured `cards`. `yellowElsewhere`
+   * is what a mode says yellow holds outside their slots (`RuleHooks.alsoHolds`).
+   */
+  function raid(opts: {
+    yellowLore?: string[]
+    yellowHas?: string
+    redHas?: string
+    cards?: string[]
+    yellowElsewhere?: Partial<Record<string, number>>
+  }) {
     let s = fresh()
+    const elsewhere = opts.yellowElsewhere
+    if (elsewhere !== undefined) {
+      s = { ...s, hooks: { ...s.hooks, alsoHolds: (_, f, r) => (f === 'yellow' ? elsewhere[r] : undefined) } }
+    }
     if (opts.yellowHas !== undefined) s = give(s, 'yellow', opts.yellowHas, 2)
     if (opts.redHas !== undefined) s = give(s, 'red', opts.redHas, 1)
     if (opts.cards !== undefined) {
@@ -273,6 +286,15 @@ describe('the Keeper\'s pair — what a raider may take', () => {
   it('Solidarity: a card whose suit you do not hold is still takeable', () => {
     const c = raid({ cards: ['bc23'], yellowHas: 'Fuel', yellowLore: ['lore22'] })
     expect(takes(c, 'card')).toBeGreaterThan(0)
+  })
+
+  it('Solidarity: resources a mode keeps for the owner outside their slots count, frozen or not', () => {
+    // The official FAQ: what you have is everything in your play area, even frozen resources on
+    // cards. A mode reports those through `alsoHolds`, as it does for the ambitions.
+    const shut = raid({ cards: ['bc23'], yellowHas: 'Fuel', yellowLore: ['lore22'], yellowElsewhere: { Relic: 1 } })
+    const open = raid({ cards: ['bc23'], yellowHas: 'Fuel', yellowLore: ['lore22'], yellowElsewhere: { Relic: 0 } })
+    expect(takes(shut, 'card')).toBe(0)
+    expect(takes(open, 'card')).toBeGreaterThan(0)
   })
 })
 

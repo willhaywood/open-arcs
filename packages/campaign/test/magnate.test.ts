@@ -12,6 +12,7 @@
 import {
   Continue as C,
   CourtPile,
+  KEEPERS_SOLIDARITY,
   Location,
   MERCHANT_LEAGUE,
   ResourceSlot,
@@ -26,6 +27,7 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
+  place,
   replayGame,
   slotsOf,
   startGame,
@@ -338,6 +340,35 @@ describe('Merchant League', () => {
     state = withCampaignState(state, { firstRegent: 'yellow' })
     state = { ...state, resources: move(state.resources, supplyOf(state.resources, 'Relic').at(-1)!, TRUST) }
     expect(CAMPAIGN_HOOKS.alsoHolds!(state, 'yellow', 'Relic')).toBe(2)
+  })
+
+  it('its resources are ones its holder has, for Keeper\'s Solidarity against a raid', () => {
+    // The official FAQ on Keeper's Solidarity: what you have includes frozen resources on cards.
+    // Yellow holds Gatekeepers (Fuel) and no Fuel in a slot; a Fuel on the card shields it.
+    const GATEKEEPERS = 'bc08'
+    let state = holding(traded(), 'yellow', ['Relic'])
+    const from = locationOf(state.courtCards, GATEKEEPERS)
+    state = {
+      ...state,
+      courtCards:
+        from === undefined
+          ? place(state.courtCards, [GATEKEEPERS], CourtPile.secured('yellow'))
+          : move(state.courtCards, GATEKEEPERS, CourtPile.secured('yellow')),
+      lores: { ...state.lores, yellow: [...(state.lores['yellow'] ?? []), KEEPERS_SOLIDARITY] },
+      declared: [...state.declared, { ambition: 'Keeper', marker: { high: 6, low: 3 }, round: 0 }],
+    }
+    const raided = (s: GameState): string[] =>
+      asked(
+        run(s, {
+          type: 'battle/finish',
+          ctx: { faction: 'red', system: '2-Arrow', enemy: 'yellow', self: 0, intercepted: 0,
+                 ships: 0, buildings: 0, keys: 4, razed: false, then: STOP },
+        }),
+      )
+        .filter((a) => a.type === 'battle/raid-take' && a['kind'] === 'card')
+        .map((a) => String(a['target']))
+    expect(raided(stocked(state, ['Relic']))).toContain(GATEKEEPERS)
+    expect(raided(stocked(state, ['Fuel']))).not.toContain(GATEKEEPERS)
   })
 })
 
