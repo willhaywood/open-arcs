@@ -49,6 +49,7 @@ export type {
 export { EVENT_CONTINUE } from './steps.js'
 export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
 export { FOUNDER_OBJECTIVE } from './founder.js'
+export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export {
   BLIGHT_PIECES,

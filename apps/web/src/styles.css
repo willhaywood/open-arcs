@@ -3275,6 +3275,16 @@ button {
   height: 13px;
   display: block;
 }
+/* Resources a card carries on it (the Merchant League's), drawn after its name. */
+.pb-guild-held {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+.pb-guilds.mini .pb-guild-held {
+  width: 10px;
+  height: 10px;
+}
 /* The raid price, in the same key art the player board uses for its resource slots. */
 .pb-guild-keys {
   height: 12px;
@@ -5234,6 +5244,13 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+}
+/* The resources already chosen for the Magnate's export. */
+.sm-export-chosen {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-left: 4px;
 }
 .sm-gift img {
   width: 20px;

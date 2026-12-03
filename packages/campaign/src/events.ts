@@ -17,9 +17,9 @@
  * Before the dice, the player with the initiative may call a Summit (`summit.ts`). In a round the
  * Imperial Council was secured in, the Council's decision replaces the event (`court.ts`).
  *
- * The dice and each Blight Crisis are a stop, which the roller sends on (`steps.ts`).
- *
- * Not built here: the Fate Crises, which need cards that do not exist yet.
+ * The dice, each Blight Crisis and each Fate Crisis are a stop, which the roller sends on
+ * (`steps.ts`). The one card with a Fate Crisis so far is the Magnate's Merchant League
+ * (`magnate.ts`).
  */
 
 import {
@@ -43,6 +43,7 @@ import {
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
 import { blightGround, pause, pauseOnRoll } from './steps.js'
@@ -375,7 +376,8 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   const at = action['at'] as number
   const of = action['of'] as number
   if (s === undefined) {
-    return { state, continue: C.then({ type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }) }
+    const court: Action = { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }
+    return { state, continue: C.then(FateCrises(1, fateCrises(state).length, court)) }
   }
 
   const blight = piecesOf(state, 'blights', 'Blight', s)
@@ -411,9 +413,35 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   )
 }
 
+const FateCrises = (at: number, of: number, then: Action): Action => ({ type: 'campaign/fate-crises', at, of, then })
+
+/**
+ * One Fate Crisis, then a stop on what it did: "Some Fates add cards with Crisis text that are
+ * held by players. Resolve all of these cards in turn order" (p18).
+ *
+ * The list is read again at each. A Crisis takes no card from anyone, so the one at `at` is the
+ * one that was there when the Fate Crises began.
+ */
+export function performFateCrises(state: GameState, action: Action): RuleResult {
+  const at = action['at'] as number
+  const of = action['of'] as number
+  const then = action['then'] as Action
+  const crisis = fateCrises(state)[at - 1]
+  if (at > of || crisis === undefined) return { state, continue: C.then(then) }
+  const { card, holder } = crisis
+  // Merchant League is the only card with a Fate Crisis so far.
+  const done = leagueCrisis(state, holder)
+  return pause(
+    done.state,
+    { kind: 'fate', card, holder, at, of, lines: [done.line] },
+    FateCrises(at + 1, of, then),
+    'The Fate Crisis: Merchant League',
+  )
+}
+
 /**
  * Resolve the Crises: "the Blight Crises, then Fate Crises, and finally Court Crises" (p18).
- * There are no Fate Crises yet (docs/23), so the Court's Vox cards follow the Blight directly
+ * The Fate Crises follow the last Blight Crisis, and the Court's Vox cards follow them
  * (`court.ts`).
  *
  * The Blight Crises are every system where a ship stands with Blight, in board order, one at a

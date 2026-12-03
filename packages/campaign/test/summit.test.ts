@@ -191,7 +191,7 @@ describe('calling a Summit', () => {
     const state = table()
     const order = choose(run(state, { type: 'campaign/summit-offer', faction: 'yellow', then: STOP }), 'Call a Summit')
     expect(order.state.log.at(-1)).toBe('yellow called a Summit')
-    expect(summitOf(order)).toEqual({ caller: 'yellow', stage: 'call to order', quiet: 0, deal: undefined })
+    expect(summitOf(order)).toEqual({ caller: 'yellow', stage: 'call to order', quiet: 0, deal: undefined, given: [] })
     expect(askedOf(order)).toBe('yellow')
     expect(prompt(order)).toBe('The Summit: Call to Order')
     // A game with no Summit in it has no Summit in its state.

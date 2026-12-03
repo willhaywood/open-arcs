@@ -1157,7 +1157,7 @@ Every question is an ordinary ask of one player. `multiAsk` still has nothing em
 - **Where a resource lands** is the first open slot, as for any resource gained. The receiver
   is asked only when it does not fit.
 - **Fate cards that act on a Summit.** None is built. The Magnate (Fate 3), whose objective
-  moves in the Negotiations, is next.
+  moves in the Negotiations, is next. (Built since: section 19.)
 - **Saves from before this change** replay only as far as their first Event or Council round
   end, where a new question now sits. As before, no migration is written.
 - **The dialog's frame** (its title, the line naming the caller and the stage, the dragging) is
@@ -1287,7 +1287,7 @@ Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step 
 **Not built, or open.**
 
 - **Fate Crises**, which would resolve between the Blight's and the Court's. No fate built so
-  far has one.
+  far has one. (Built since: section 19.)
 - **The Edicts' steps.** What the Policy does, the Demand, the Imperial action: none is a stop.
 - **No way to send the rest on at once.** A table with ships beside Blight in six systems
   presses Continue six times. Nothing was asked for here, and it is the first thing to hear
@@ -1399,3 +1399,115 @@ folder, `cc01` to `cc10`, and a campaign game now draws it.
   game with a question written by hand, and both drew the campaign's printing, as did the card
   opened from the raid.
 - The full suite passes, 1621 tests in 90 files, and the typecheck is clean.
+
+## 19. The third fate: the Magnate
+
+The rules are Fate Set 3's own cards (the Fate card, both sides of the objective card and the
+Merchant League), the rulebook's page on frozen resources (p27) and its order of the Crises
+(p18). The fan site's FAQ has one ruling that reaches the card: a rival can force the card's
+resources out by returning Favors, one Favor for each resource. What the cards leave open is a
+reading, listed below.
+
+**The Magnate as built** (Fate 3, Act I).
+
+- **Setup.** Its player gains the Merchant League and nothing else.
+- **The objective, Close Deals with Rivals.** The marker starts on 10 at any count of players,
+  and moves only in a Summit's Negotiations, in two ways. Each can happen any number of times in
+  one Summit.
+  - **A deal.** 2 each time a rival gives the Magnate a Favor or a resource, except one the
+    Magnate gave that rival earlier in the same Summit.
+  - **An export to the Galactic Core.** 2 each time the Magnate, holding the floor, chooses to
+    discard 3 resources from their slots. Resources on the Merchant League cannot be exported.
+- **Merchant League** (Guild, Fuel, cannot be raided). When its holder declares an ambition,
+  they may gain any 2 resources from the supply onto the card, each of any type the supply
+  holds, and either can be declined. The card acts on every way a marker is placed, as Parade
+  Fleets does (section 14). The resources on it are frozen: they cannot be spent, given or
+  discarded, but they count toward their holder's ambitions. The one way off is Transfer Asset
+  in a Summit, by a deal or forced at the price of one Favor each. The card's Crisis returns
+  every resource on it to the supply.
+
+**The Fate Crises.** The Event's Crises (section 17) now have a third part between the
+Blight's and the Court's: each card with a Crisis held by a player, in turn order. The
+Merchant League is the only such card so far. Its Crisis is a stop of its own, pressed on by
+the player who rolled, and the dice's panel lists it with its holder.
+
+**Where the card's resources are.** A pile of their own in the resource tracker, as the
+Imperial Trust's are (section 13). Nothing in the base rules reaches a token outside a
+faction's slots, so they are frozen with no rule to say so, and the `alsoHolds` hook counts
+them toward their holder's ambitions. `afterDeclare` and `alsoHolds` (`laws.ts`) each now
+combine two fates' cards.
+
+**What the engine gained.** One card, `MERCHANT_LEAGUE` in `FATE_GUILD`, with a key cost of 0.
+That list is read only to look a card up by its id, and no base deck or base game holds a fate
+card, so the same-seed census was not run.
+
+**On screen.**
+
+- **The gain** is a dialog of resource tiles under the card's name, one tile for each type the
+  supply holds, asked twice.
+- **The card's resources** are drawn as small icons on the Merchant League's chip on its
+  holder's board, and its tooltip lists them.
+- **The Summit dialog** offers the Magnate an Export button on the floor. Choosing it lists a
+  button for each resource held, three chosen one at a time, with a Back; nothing is discarded
+  until the third. A gift off the Merchant League is named as one, in the deal and in the
+  forcing.
+- **The Fate Crisis stop** names the card and its holder and says when a fate's Crisis
+  resolves, with the card's Crisis in this project's words.
+- **The start screen, the reader and the Empire sheet** needed no change: they read the fate
+  table.
+- **Art.** The deploy's trim keeps Fate Set 3's Fate card, objective card and the Merchant
+  League.
+
+**Readings.**
+
+- **Only the Negotiations advance the marker.** A gift forced in the Call to Order does not,
+  since the card says "During Summit Negotiations". It still counts as given, for the exception.
+- **"Except one you gave them"** is read by kind: a resource of the same type, or a Favor of the
+  same faction. The Magnate gives a rival a Relic, and a Relic back from that rival advances
+  nothing. The earlier gift is then used up, so a second Relic back advances 2.
+- **The Magnate's own Favor handed back** is not a Favor given: it is a Favor returned, and it
+  advances nothing.
+- **The export is not an offer.** It needs no one's consent, the Magnate keeps the floor, and
+  the count of players who passed in a row is left as it was. Which token of a type leaves is
+  the one cheapest to raid, as everywhere else in a Summit (section 16).
+- **Turn order for the Fate Crises** is the initiative order.
+- **The Fate Crisis stops with nothing on the card.** The stop says the holder had no
+  resources on it.
+
+**Not built, or open.**
+
+- **A raid on the Merchant League's resources.** Rivals can steal frozen resources (p27), but no
+  raid reaches the card's pile, as none reaches the Imperial Trust's.
+- **The card discarded by an outrage or Diplomatic Fiasco.** It is Fuel with no protection but
+  from a raid. The resources on it are left in the pile with no holder: they count for nobody,
+  and no rule frees them.
+- **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
+
+**Checks.**
+
+- `packages/campaign/test/magnate.test.ts`, 39 tests: the setup at two to four players and
+  beside the Steward and the Founder; the card through a real declaration, two resources, one,
+  none, an empty supply and the refusals; its resources counted toward an ambition, beside the
+  Imperial Trust for a First Regent; the Fate Crisis from the dice to its stop, with resources
+  on the card and without; a gift from a rival, a Favor promised and one of a third faction,
+  the exception and its use, the Magnate's own Favor, a gift forced in the Call to Order, and
+  the stop at 0; the export, a second one, Back, and where it is refused; Transfer Asset off
+  the card by a deal and forced for 1 Favor; and whole games at two to four players with a
+  trading Magnate, in which the marker only falls and only in a Summit, every token is
+  somewhere and every save replays.
+- Other campaign tests: the dice's step carries the Fate Crises, and the tests that listed the
+  fates built read three.
+- Engine tests: the card's data, that no base game holds it, and that it cannot be raided.
+- Web tests: the Magnate's sheet and board, the card's resources on the board, the gain on
+  its surface and the export in the Summit dialog, the Fate Crisis stop and the dice that list
+  it, the gift's phrase, the deploy's trim, and the surface sweep playing campaigns with a
+  Magnate and a Steward.
+- Four saves, `saves/campaigns/magnate-*.json`, each parked on its question: the gain, an
+  export on the floor, a deal with resources on the card, and the Fate Crisis.
+- In the browser, with real clicks, from those saves: two gains onto the card and its chip
+  and tooltip after them; an export backed out of with nothing discarded, then three chosen
+  and the marker from 10 to 8 with the floor still the Magnate's; a deal giving a Relic off
+  the card for a Favor of a third player and a Relic back, which advanced 2 for the Favor and
+  nothing for the Relic; and the dice, both Blight Crises, the Fate Crisis stop emptying the
+  card, and the Court Crisis after it. No console errors.
+- The full suite passes, 1677 tests in 91 files, and the typecheck is clean.

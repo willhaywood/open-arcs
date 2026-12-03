@@ -88,7 +88,7 @@ export function struckWords(strike: BlightStrike): string {
 }
 
 /**
- * Each Vox card's Crisis, in this project's words. The card's own text is on its art, which the
+ * Each Crisis, in this project's words: the Vox cards', and the Fate cards' players hold. The card's own text is on its art, which the
  * panel shows beside this.
  */
 export const CRISIS_RULE: Readonly<Record<string, string>> = {
@@ -97,6 +97,7 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   cc13: 'Each player with more Guild cards than agents in supply discards Guild cards until the two are level. Then the card is buried.',
   cc14: 'The player with the most Power replaces one of their cities with a Free city.',
   cc15: 'All Blight in the rolled cluster is repaired, and a damaged Blight is placed at each planet of the rolled symbol that has none. Then the card is buried.',
+  'f03-02': 'Every resource on the card goes back to the supply.',
 }
 
 /**

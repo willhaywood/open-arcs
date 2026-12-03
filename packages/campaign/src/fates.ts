@@ -13,10 +13,11 @@
  * which is not built.
  */
 
-import { DEALMAKERS, IMPERIAL_AUTHORITY, PARADE_FLEETS } from '@arcs/engine'
+import { DEALMAKERS, IMPERIAL_AUTHORITY, MERCHANT_LEAGUE, PARADE_FLEETS } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
+import { setUpMagnate } from './magnate.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
 import type { FateId } from './state.js'
 import { setUpSteward, stewardAdvance } from './steward.js'
@@ -42,6 +43,12 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Inspire Confidence in the Cause',
     set: 2,
     cards: [PARADE_FLEETS],
+  },
+  magnate: {
+    name: 'Magnate',
+    objective: 'Close Deals with Rivals',
+    set: 3,
+    cards: [MERCHANT_LEAGUE],
   },
 }
 
@@ -81,6 +88,9 @@ export function setUpFates(state: GameState): GameState {
       case 'founder':
         next = setUpFounder(next, faction)
         break
+      case 'magnate':
+        next = setUpMagnate(next, faction)
+        break
       case undefined:
         break
     }
@@ -115,6 +125,8 @@ export function advanceForWins(state: GameState): GameState {
       case 'founder':
         next = advance(next, win.faction, founderAdvance(next, win.faction), `winning ${win.ambition}`)
         break
+      // The Magnate's objective moves only in a Summit (`summit.ts`).
+      case 'magnate':
       case undefined:
         break
     }
@@ -131,6 +143,7 @@ export function advanceForChapterEnd(state: GameState): GameState {
         next = advance(next, faction, founderHolds(next, faction), 'the systems they control as an Outlaw')
         break
       case 'steward':
+      case 'magnate':
       case undefined:
         break
     }

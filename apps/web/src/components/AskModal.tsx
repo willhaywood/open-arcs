@@ -4,7 +4,7 @@
  *
  *   - **Tiles** — Outrage Spreads (which resource everyone provokes), Press Gang (which
  *     resource per returned captive, looping), Mythic's reshaping (which held token remakes
- *     the planet). The choice is a token, so the tokens are the buttons, exactly as the
+ *     the planet), and in a campaign the Merchant League's gain (which resource goes on it). The choice is a token, so the tokens are the buttons, exactly as the
  *     Prelude draws them.
  *   - **Cards** — Guild Struggle's steal (whose card to take) and Generous' gift (which card,
  *     to which poorest rival): the card art with the act on it, the shelf's shape.
@@ -27,7 +27,7 @@ import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
 
-const TILE_TYPES = ['vox/outrage', 'action/pressgang', 'leaders/mythic-place']
+const TILE_TYPES = ['vox/outrage', 'action/pressgang', 'leaders/mythic-place', 'campaign/league-gain']
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give']
 /** Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. */
 const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-switch']
@@ -49,6 +49,7 @@ const TITLES: Record<string, string> = {
   'campaign/council-steal': 'The Imperial Council',
   'campaign/fiasco-discard': 'Diplomatic Fiasco',
   'campaign/intrigue-place': 'Council Intrigue',
+  'campaign/league-gain': 'Merchant League',
 }
 
 /** The resource a tile option turns on. */

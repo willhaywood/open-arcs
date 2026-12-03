@@ -54,7 +54,8 @@ export function giftPhrase(state: Pick<GameState, 'courtCards'>, item: SummitIte
         : `A ${item.kind}: ${item.of} ${piece}`
     }
     case 'resource':
-      return item.resource
+      // The Merchant League's are frozen, and this is the one way they leave it.
+      return item.league === true ? `${item.resource}, from the Merchant League` : item.resource
   }
 }
 

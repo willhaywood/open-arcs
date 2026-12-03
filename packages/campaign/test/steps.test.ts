@@ -139,6 +139,8 @@ describe('the stop after the dice', () => {
       from: 'event',
       struck: [struck],
       quiet: blighted(r.state).filter((s) => s !== struck),
+      // No player holds a card with a Fate Crisis.
+      fate: [],
       // The Vox cards of the row, left to right. The Guild cards between them have no Crisis.
       vox: ['cc15', 'cc11'],
     })
@@ -159,7 +161,7 @@ describe('the stop after the dice', () => {
     expect(askedOf(r)).toBe('yellow')
     expect(r.continue.kind === 'ask' && r.continue.prompt).toBe('The event dice: the Edicts')
     // Nothing of the Crises is told of: they do not resolve.
-    expect(stepOf(r)).toEqual({ kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] })
+    expect(stepOf(r)).toEqual({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] })
     expect(r.state.log.some((l) => l.startsWith('Edicts:'))).toBe(false)
 
     const next = on(r)
@@ -514,7 +516,7 @@ describe('the stop after each Court Crisis', () => {
     // No step: nothing to mark, and none is made.
     expect(markStep(state, ['1-Arrow'])).toBe(state)
     // The dice's step and a Blight Crisis's are not a card's to mark.
-    const dice = withCampaignState(state, { step: { kind: 'roll', from: 'event', struck: [], quiet: [], vox: [] } })
+    const dice = withCampaignState(state, { step: { kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] } })
     expect(markStep(dice, ['1-Arrow'])).toBe(dice)
     // An open Court Crisis takes each system once, in the order they came.
     const open = withCampaignState(state, { step: { kind: 'court', card: 'cc15', slot: 1, lines: [], systems: ['2-Hex'] } })

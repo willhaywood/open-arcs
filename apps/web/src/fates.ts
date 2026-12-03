@@ -5,7 +5,7 @@
  * the reader says cannot differ, and so both can be checked against real games without a browser.
  */
 
-import { FATE, FOUNDER_OBJECTIVE, STEWARD_OBJECTIVE, fateOf, objectiveOf, standing } from '@arcs/campaign'
+import { FATE, FOUNDER_OBJECTIVE, MAGNATE_OBJECTIVE, STEWARD_OBJECTIVE, fateOf, objectiveOf, standing } from '@arcs/campaign'
 import type { FateId, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
@@ -38,6 +38,7 @@ export interface FateSheet {
 const START: Readonly<Record<FateId, Readonly<Record<number, number>>>> = {
   steward: STEWARD_OBJECTIVE,
   founder: FOUNDER_OBJECTIVE,
+  magnate: MAGNATE_OBJECTIVE,
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {

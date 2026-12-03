@@ -9,9 +9,9 @@
  * Rendered to markup, with no browser: the cards' names are the thing asserted.
  */
 
-import { campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { LEAGUE, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
-import { CourtPile, applyExternal, contentsOf, courtCard, move, startGame } from '@arcs/engine'
+import { CourtPile, applyExternal, contentsOf, courtCard, move, startGame, supplyOf } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -169,6 +169,28 @@ describe('the player boards', () => {
     const after = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state: left, current: 'yellow' })), 'blue')
     expect(after).toContain('class="pb-standing outlaw"')
     expect(after).toContain('>Parade Fleets<')
+  })
+
+  it('the Magnate\'s board wears its Fate card, and the Merchant League with what is on it', () => {
+    const started = afterSetup(5, { white: 'magnate' })
+    let resources = started.resources
+    for (const r of ['Relic', 'Relic', 'Fuel'] as const) resources = move(resources, supplyOf(resources, r).at(-1)!, LEAGUE)
+    const state = { ...started, resources }
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'yellow' }))
+    const board = boardOf(markup, 'white')
+    expect(board).toContain('>Magnate<')
+    expect(board).toContain('Close Deals with Rivals, 10 to go')
+    expect(board).toMatch(/fate\/fate03\.webp/)
+    expect(board).toContain('>Merchant League<')
+    expect(board).toContain('On it, frozen and counted toward your ambitions: 2 Relic, 1 Fuel')
+    expect(board.split('class="pb-guild-held"').length - 1).toBe(3)
+    // Nobody else's board carries them.
+    for (const f of ['red', 'yellow', 'blue'] as const) expect(boardOf(markup, f)).not.toContain('pb-guild-held')
+
+    // An empty card draws no resources.
+    const empty = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state: started, current: 'yellow' })), 'white')
+    expect(empty).toContain('>Merchant League<')
+    expect(empty).not.toContain('pb-guild-held')
   })
 
   it('a drafted leader is still the portrait where there is one', () => {

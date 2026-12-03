@@ -1,18 +1,19 @@
 /**
  * An event, a step at a time (campaign rulebook p13 and p18).
  *
- * The dice, each system's Blight Crisis and each Vox card's Crisis are each a stop. The step is
+ * The dice, each system's Blight Crisis, each Fate Crisis and each Vox card's Crisis are each a stop. The step is
  * resolved, the state is its result, `CampaignState.step` says what happened and by which
  * numbers, and the player who rolled the dice is asked one thing: to go on. So the table sees
  * each step on the board before the next one changes it, and every step is in the journal.
  *
- * This module is the stop itself and the dice's. The Blight Crises are `events.ts`, and the
- * Court's are `court.ts`.
+ * This module is the stop itself and the dice's. The Blight and Fate Crises are `events.ts`, and
+ * the Court's are `court.ts`.
  */
 
 import { CAMPAIGN_VOX, Continue as C, CourtPile, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
 import type { Action, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { fateCrises } from './magnate.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { EventStep } from './state.js'
 
@@ -82,7 +83,7 @@ export function pauseOnRoll(state: GameState, from: 'event' | 'council', then: A
   const ground = crises ? blightGround(state) : { struck: [], quiet: [] }
   return pause(
     state,
-    { kind: 'roll', from, ...ground, vox: crises ? voxInCourt(state) : [] },
+    { kind: 'roll', from, ...ground, fate: crises ? fateCrises(state) : [], vox: crises ? voxInCourt(state) : [] },
     then,
     crises ? 'The event dice: the Crises' : 'The event dice: the Edicts',
   )

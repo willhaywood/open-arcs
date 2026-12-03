@@ -55,6 +55,15 @@ function campaign(factions: FactionId[], steward?: FactionId, seed = 5, founder?
   return r.state
 }
 
+/** A campaign past its placement step, with the fates given. */
+function startedWith(factions: FactionId[], fates: Record<string, 'steward' | 'founder' | 'magnate'>): GameState {
+  let r = startGame(campaignOptions({ factions, seed: 5, fates }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r.state
+}
+
 const noop = (): void => {}
 
 describe('handing out fates on the start screen', () => {
@@ -117,6 +126,20 @@ describe('a fate, read off the game', () => {
     const state = campaign(FOUR, undefined, 5, 'yellow')
     const lost: GameState = { ...state, courtCards: move(state.courtCards, PARADE_FLEETS, CourtPile.discard()) }
     expect(fateSheet(lost, 'yellow')!.cards[0]).toMatchObject({ holder: undefined, where: 'in the Court discard' })
+  })
+
+  it('reads the Magnate the same way: 10 to go at any count, and its one card', () => {
+    for (const factions of [FOUR.slice(0, 2), FOUR.slice(0, 3), FOUR]) {
+      const state = startedWith(factions, { yellow: 'magnate' })
+      const sheet = fateSheet(state, 'yellow')!
+      expect(sheet.name).toBe('Magnate')
+      expect(sheet.objective).toBe('Close Deals with Rivals')
+      expect(sheet.start).toBe(10)
+      expect(sheet.left).toBe(10)
+      expect(sheet.cards.map((c) => [c.name, c.kind, c.holder, c.where])).toEqual([
+        ['Merchant League', 'guild', 'yellow', 'held by yellow'],
+      ])
+    }
   })
 
   it('lists every fate at the table, in seating order', () => {

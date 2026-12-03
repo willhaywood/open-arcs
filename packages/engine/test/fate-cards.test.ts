@@ -26,6 +26,7 @@ import {
   IMPERIAL_COUNCIL,
   LORE,
   Location,
+  MERCHANT_LEAGUE,
   MINING_INTEREST,
   PARADE_FLEETS,
   ResourceSlot,
@@ -90,7 +91,19 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       suit: 'Psionic',
       keys: 0,
     })
-    expect(FATE_GUILD.map((c) => c.id)).toEqual([DEALMAKERS, PARADE_FLEETS])
+    expect(FATE_GUILD.map((c) => c.id)).toEqual([DEALMAKERS, PARADE_FLEETS, MERCHANT_LEAGUE])
+  })
+
+  it('Merchant League is a Fuel Guild card with no key cost', () => {
+    expect(courtCard(MERCHANT_LEAGUE)).toMatchObject({
+      id: 'f03-02',
+      name: 'Merchant League',
+      kind: 'guild',
+      suit: 'Fuel',
+      keys: 0,
+    })
+    // What it does, it does on a declaration and in a Summit: nothing for a menu to offer.
+    expect(FATE_ALTS.map((a) => a.card)).not.toContain(MERCHANT_LEAGUE)
   })
 
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {
@@ -123,6 +136,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     const decks = [...BASE_COURT, ...CAMPAIGN_VOX].map((c) => c.id)
     expect(decks).not.toContain(DEALMAKERS)
     expect(decks).not.toContain(PARADE_FLEETS)
+    expect(decks).not.toContain(MERCHANT_LEAGUE)
     expect(decks).not.toContain(IMPERIAL_AUTHORITY)
     expect(LORE.map((c) => c.id)).not.toContain(IMPERIAL_AUTHORITY)
     // Every pool a draft can be dealt from, the widest included.
@@ -140,6 +154,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       const state = startGame({ board, factions: [...factions], seed: 3 }).state
       expect(locationOf(state.courtCards, DEALMAKERS), board).toBeUndefined()
       expect(locationOf(state.courtCards, PARADE_FLEETS), board).toBeUndefined()
+      expect(locationOf(state.courtCards, MERCHANT_LEAGUE), board).toBeUndefined()
       expect(locationOf(state.courtCards, IMPERIAL_AUTHORITY), board).toBeUndefined()
       for (const f of factions) {
         expect(hasGuild(state, f, DEALMAKERS)).toBe(false)
@@ -356,12 +371,14 @@ describe('Dealmakers cannot be raided away', () => {
     expect(raid(state, 6).filter((a) => a['kind'] === 'card')).toEqual([])
   })
 
-  it('and neither can Parade Fleets, which is printed with the same X', () => {
-    const { state, other } = victim()
-    const cards = raid(holding(state, 'yellow', PARADE_FLEETS), 6)
-      .filter((a) => a['kind'] === 'card')
-      .map((a) => a['target'])
-    expect(cards).toEqual([other])
-    expect(raid(holding(base(), 'yellow', PARADE_FLEETS), 6).filter((a) => a['kind'] === 'card')).toEqual([])
+  it('and neither can Parade Fleets or Merchant League, which are printed with the same X', () => {
+    for (const card of [PARADE_FLEETS, MERCHANT_LEAGUE]) {
+      const { state, other } = victim()
+      const cards = raid(holding(state, 'yellow', card), 6)
+        .filter((a) => a['kind'] === 'card')
+        .map((a) => a['target'])
+      expect(cards, card).toEqual([other])
+      expect(raid(holding(base(), 'yellow', card), 6).filter((a) => a['kind'] === 'card'), card).toEqual([])
+    }
   })
 })

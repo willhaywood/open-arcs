@@ -56,6 +56,7 @@ import {
   performBlightCrisis,
   performCrises,
   performEventRoll,
+  performFateCrises,
   performFollowMain,
   performMirror,
   performMulligan,
@@ -64,6 +65,7 @@ import {
 import { escortAsk, performEscort } from './movement.js'
 import { advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
+import { performLeague, performLeagueGain } from './magnate.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
 import { performEventContinue } from './steps.js'
@@ -75,6 +77,7 @@ import {
   performCompose,
   performDeal,
   performDrop,
+  performExport,
   performFloor,
   performForce,
   performNegotiate,
@@ -196,9 +199,11 @@ export const CampaignModule: RuleModule = {
         return performEventRoll(state, action)
       case 'campaign/crises':
         return performCrises(state, action)
-      // The event's stops: the dice, each Blight Crisis and each Court Crisis (`steps.ts`).
+      // The event's stops: the dice, each Blight, Fate and Court Crisis (`steps.ts`).
       case 'campaign/blight-crisis':
         return performBlightCrisis(state, action)
+      case 'campaign/fate-crises':
+        return performFateCrises(state, action)
       case 'campaign/court-report':
         return performCourtReport(state, action)
       case 'campaign/event-continue':
@@ -253,6 +258,11 @@ export const CampaignModule: RuleModule = {
         return performParadePlace(state, action)
       case 'campaign/parade-leave':
         return performParadeLeave(state, action)
+      // The Magnate's Merchant League, which the declare hook leads to (`magnate.ts`).
+      case 'campaign/league':
+        return performLeague(state, action)
+      case 'campaign/league-gain':
+        return performLeagueGain(state, action)
       case 'campaign/council':
         return performCouncil(state, action)
       case 'campaign/council-resolve':
@@ -278,6 +288,8 @@ export const CampaignModule: RuleModule = {
         return performNegotiate(state, action)
       case 'campaign/summit-floor':
         return performFloor(state, action)
+      case 'campaign/summit-export':
+        return performExport(state, action)
       case 'campaign/summit-pass':
         return performPass(state, action)
       case 'campaign/summit-deal':
