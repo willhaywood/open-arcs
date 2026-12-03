@@ -48,6 +48,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn, rolled } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -137,10 +138,14 @@ function quiet(): GameState {
 const secure = (state: GameState, faction: FactionId, slot: number): RuleResult =>
   advance(state, { type: 'action/secure', faction, slot, then: THEN }, registry)
 
+/** The Court Crises through to their end, each stop read and sent on. */
 const courtCrises = (state: GameState): RuleResult =>
-  advance(
-    state,
-    { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then: THEN },
+  readOn(
+    advance(
+      rolled(state),
+      { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then: THEN },
+      registry,
+    ),
     registry,
   )
 
@@ -347,10 +352,10 @@ describe('the Imperial Council', () => {
   })
 
   it('choosing the Crises rolls the cluster and the symbol, and the Crises resolve', () => {
-    const out = choose(decided(quiet(), 'blue'), 'Resolve the Crises')
-    const rolled = campaignState(out.state).lastEvent
-    expect(rolled?.outcome).toBe('crises')
-    expect(rolled?.roller).toBe('blue')
+    const out = readOn(choose(decided(quiet(), 'blue'), 'Resolve the Crises'), registry)
+    const dice = campaignState(out.state).lastEvent
+    expect(dice?.outcome).toBe('crises')
+    expect(dice?.roller).toBe('blue')
     expect(out.state.log.some((l) => /^blue rolled the event dice: Crises \(cluster [1-6], \w+\)$/.test(l))).toBe(true)
     expect(out.state.log.some((l) => l.startsWith('Blight cris'))).toBe(true)
   })
@@ -486,7 +491,10 @@ describe('Court Crises', () => {
     const out = courtCrises(state).state
     expect(out.declared).toEqual([{ ambition: 'Tycoon', marker: low, round: 1 }])
     expect(out.ambitionable).toEqual([mid, high])
-    expect(out.log.at(-1)).toBe(`Populist Demands: the ${high!.high}/${high!.low} marker left Warlord`)
+    expect(out.log.slice(-2)).toEqual([
+      `Populist Demands: the ${high!.high}/${high!.low} marker left Warlord`,
+      'Populist Demands: it was the highest of the 2 markers declared',
+    ])
     // The card stays in the Court.
     expect(rowOf(out)[0]).toBe('cc11')
 
@@ -548,7 +556,7 @@ describe('Court Crises', () => {
     expect(asked(asks).map((a) => a['city']).sort()).toEqual(cities.map(([, id]) => id).sort())
     const [s, city] = cities[0]!
     const before = freeCities(state, s)
-    const freed = advance(asks.state, asked(asks).find((a) => a['city'] === city)!, registry)
+    const freed = readOn(advance(asks.state, asked(asks).find((a) => a['city'] === city)!, registry), registry)
     // A Crisis is not a secure: nobody is offered the initiative for it, and the round goes on.
     expect(asked(freed).some((a) => a.type === 'vox/free-seize')).toBe(false)
     expect(askedOf(freed)).toBe('red')
@@ -654,7 +662,7 @@ describe('Court Crises', () => {
 
   it('follow the Blight Crises when the Crises resolve', () => {
     const state = withRow(quiet(), ['cc11', 'bc02', 'bc05', 'bc08'])
-    const out = advance(state, { type: 'campaign/crises', then: THEN }, registry).state
+    const out = readOn(advance(rolled(state), { type: 'campaign/crises', then: THEN }, registry), registry).state
     const log = out.log.slice(state.log.length)
     expect(log[0]).toMatch(/^Blight cris/)
     expect(log.at(-1)).toMatch(/^Populist Demands:/)
@@ -869,7 +877,7 @@ describe('whole games with the campaign Court', () => {
               : undefined) ??
             ((seed + i) % 3 !== 0 ? ask.actions.find((a) => a.type === 'campaign/council-crises') : undefined) ??
             pool[(seed * 7 + i * 13) % pool.length]!
-          r = noSummit(applyExternal(r, chosen, registry), registry)
+          r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
 
           const { state } = r
           // The fifteen cards and the Council, each in exactly one pile of the Court.

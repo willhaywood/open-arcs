@@ -1,11 +1,15 @@
 /**
- * Build campaign saves parked on a Summit, ready to load and try by hand.
+ * Build campaign saves parked on a Summit or on an event's stop, ready to load and try by hand.
  *
  * As `build-test-saves.ts` does for the lore cards, and for the same reason: a save is options
  * and a journal (docs/11), so a position cannot be assembled, only played into. Games are walked
  * by a seeded player who calls Summits, forces, deals and answers. Of the Summits offered along
  * the way the one with the most to negotiate over is kept: the player asked holding Favors,
  * Favors round the table, a Decided Council to petition, Captives, Trophies and an Outlaw.
+ * Of the stops an event makes, the one of each kind with the most to read is kept: the dice
+ * with the most ahead of them, the Blight Crisis that hit the most, the Court Crisis that did
+ * the most. One more is the dice of the heaviest event found, played ahead to see what it holds:
+ * the most ships hit and destroyed, a fresh Blight, and two Vox cards or more in the Court.
  *
  *   npm run saves:campaign
  *
@@ -18,8 +22,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { campaignOptions, campaignRegistry, campaignState, favorsOf } from '@arcs/campaign'
-import type { FateId } from '@arcs/campaign'
+import { EVENT_CONTINUE, campaignOptions, campaignRegistry, campaignState, favorsOf } from '@arcs/campaign'
+import type { EventStep, FateId } from '@arcs/campaign'
 import { Location, applyExternal, contentsOf, serializeGame, startGame } from '@arcs/engine'
 import type { Action, Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
 
@@ -133,6 +137,122 @@ function offers(fates: Partial<Record<FactionId, FateId>>, suffix: string): Park
   })
 }
 
+/** How much a stop has to show. Only the Crises' dice count: the Edicts' stop is the dice alone. */
+function toRead(step: EventStep, crises: boolean): number {
+  switch (step.kind) {
+    case 'roll':
+      return crises ? step.struck.length * 3 + step.vox.length * 2 + Math.min(step.quiet.length, 1) : 0
+    case 'blight': {
+      const players = step.strikes.filter((s) => s.whose !== 'empire').length
+      return step.hits + players * 2 + (players < step.strikes.length ? 2 : 0) + (step.left > 0 ? 2 : 0)
+    }
+    case 'court':
+      return step.lines.length + step.systems.length * 2
+  }
+}
+
+const STOP_NAME = { roll: 'dice', blight: 'blight', court: 'court' } as const
+
+/** The stop of each kind with the most to read, over the seeds walked. */
+function stops(): Parked[] {
+  const best: Partial<Record<EventStep['kind'], Parked & { score: number }>> = {}
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const { step, lastEvent } = campaignState(r.state)
+      if (step !== undefined && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
+        const score = toRead(step, lastEvent?.outcome === 'crises')
+        const held = best[step.kind]
+        if (score > 0 && (held === undefined || score > held.score)) {
+          const what =
+            step.kind === 'roll'
+              ? 'the event dice, rolled for the Crises'
+              : step.kind === 'blight'
+                ? `the Blight Crisis in ${step.system}`
+                : `a Court Crisis, ${ask.prompt?.replace('The Court Crisis: ', '') ?? step.card}`
+          best[step.kind] = {
+            file: `crises-${STOP_NAME[step.kind]}.json`,
+            what: `stopped on ${what}, for ${ask.faction} to send on`,
+            seed,
+            options,
+            result: r,
+            score,
+          }
+        }
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  return (['roll', 'blight', 'court'] as const).map((kind) => {
+    const found = best[kind]
+    if (found === undefined) throw new Error(`no game stopped on a ${kind} step`)
+    return found
+  })
+}
+
+/** What an event holds, found by playing it on from its dice with the first answer to any question. */
+function ahead(from: RuleResult): { systems: number; hit: number; destroyed: number; most: number; fresh: boolean; cards: number; asked: number } {
+  const held = { systems: 0, hit: 0, destroyed: 0, most: 0, fresh: false, cards: 0, asked: 0 }
+  let r = from
+  for (let i = 0; i < 200 && r.continue.kind === 'ask'; i++) {
+    const ask = r.continue
+    const step = campaignState(r.state).step
+    const stop = ask.actions.some((a) => a.type === EVENT_CONTINUE)
+    // Past the last stop no step is held, and the question is the next turn's.
+    if (!stop && step === undefined) break
+    if (stop && step?.kind === 'blight') {
+      const struck = step.strikes.reduce((n, s) => n + s.nowDamaged + s.destroyed, 0)
+      held.systems += 1
+      held.hit += struck
+      held.destroyed += step.strikes.reduce((n, s) => n + s.destroyed, 0)
+      held.most = Math.max(held.most, struck)
+      held.fresh ||= step.fresh > 0
+    }
+    if (stop && step?.kind === 'court') held.cards += 1
+    // A Court card's own question: the Guild card Diplomatic Fiasco costs, the city Song of Freedom frees.
+    if (!stop) held.asked += 1
+    r = applyExternal(r, ask.actions[0]!, registry)
+  }
+  return held
+}
+
+/**
+ * The dice of the heaviest event over the seeds walked: the one to load to step through a whole
+ * Crisis. Only an event with two Vox cards or more in the Court counts.
+ */
+function heaviest(fates: Partial<Record<FactionId, FateId>>, suffix: string): Parked {
+  let best: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const { step, lastEvent } = campaignState(r.state)
+      if (step?.kind === 'roll' && lastEvent?.outcome === 'crises' && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
+        const e = ahead(r)
+        const score = e.hit * 2 + e.destroyed * 2 + e.most * 3 + (e.fresh ? 4 : 0) + e.cards * 5 + e.asked * 3
+        if (e.cards >= 2 && (best === undefined || score > best.score)) {
+          best = {
+            file: `crises-heavy${suffix}.json`,
+            what:
+              `stopped on the event dice with the most ahead of them: ${e.hit} ships hit, ${e.destroyed} of them destroyed, ` +
+              `in ${e.systems} systems, and ${e.cards} Vox cards in the Court, for ${ask.faction} to send on`,
+            seed,
+            options,
+            result: r,
+            score,
+          }
+        }
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  if (best === undefined) throw new Error('no event had two Vox cards in the Court')
+  return best
+}
+
 /** Play on from a parked position by the labels of the options taken. */
 function played(from: Parked, file: string, what: string, labels: readonly (string | RegExp)[]): Parked {
   let r = from.result
@@ -174,7 +294,7 @@ const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'fou
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates')]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates')]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -187,12 +307,15 @@ const readme = [
   '',
   '**Generated — do not edit.** Rebuild with `npm run saves:campaign`.',
   '',
-  'Each file is a real campaign game played into a Summit, so every position here is one the',
-  'rules can reach. Load one with **Load** on the start screen or in the top bar. The four seats',
-  'are one browser, as the campaign has no bots.',
+  'Each file is a real campaign game played into a Summit or onto one of an event\'s stops, so',
+  'every position here is one the rules can reach. Load one with **Load** on the start screen or',
+  'in the top bar. The four seats are one browser, as the campaign has no bots.',
   '',
   'The `-fates` games have red as the Steward and yellow as the Founder. The others have no',
-  'fates, and more Favors, Captives and Trophies at the table.',
+  'fates, and more Favors, Captives and Trophies at the table. The `crises-` games are stopped',
+  'on a step of the Crises: press Continue to see the next one. `crises-heavy-fates` is the one',
+  'to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial',
+  'ships shield, and two Vox cards in the Court.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

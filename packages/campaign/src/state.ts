@@ -36,6 +36,75 @@ export interface EventRoll {
   readonly symbol: PlanetSymbol
 }
 
+/** One color's ships in a Blight Crisis: what stood in the system, and what the hits did to them. */
+export interface BlightStrike {
+  /** The Empire, or the player whose Loyal ships these are. */
+  readonly whose: ColorId
+  /** The ships that stood there before the hits, fresh and damaged. */
+  readonly fresh: number
+  readonly damaged: number
+  /** The hits they took: every hit offered, or as many as it took to destroy them all. */
+  readonly hits: number
+  /** How many the hits damaged, and how many they destroyed. */
+  readonly nowDamaged: number
+  readonly destroyed: number
+  /** The ships left standing there after the hits, fresh and damaged. */
+  readonly freshLeft: number
+  readonly damagedLeft: number
+}
+
+/**
+ * One step of an event, resolved and held for the table to read (`steps.ts`).
+ *
+ * An event used to resolve between two questions, with nobody asked anything. Each step is now
+ * a stop: the state is the step's result, this says what happened and by which numbers, and the
+ * player who rolled sends the game on.
+ */
+export type EventStep =
+  /** The dice (`CampaignState.lastEvent`), and what they lead to as the table stands. */
+  | {
+      readonly kind: 'roll'
+      /** Why they were rolled: an Event card was played, or the Council's securer chose the Crises. */
+      readonly from: 'event' | 'council'
+      /** For the Crises: the systems where ships stand with Blight, in the order they resolve. */
+      readonly struck: readonly SystemId[]
+      /** For the Crises: the systems with Blight and no ship beside it, where nothing happens. */
+      readonly quiet: readonly SystemId[]
+      /** For the Crises: the Vox cards in the Court whose Crisis resolves, left to right. */
+      readonly vox: readonly string[]
+    }
+  /** A Blight Crisis: the Blight in one system, and the ships it hit. */
+  | {
+      readonly kind: 'blight'
+      readonly system: SystemId
+      /** Which of the Blight Crises this is, from 1, and how many there are. */
+      readonly at: number
+      readonly of: number
+      /** The Blight there, fresh and damaged, and the hits it deals. */
+      readonly fresh: number
+      readonly damaged: number
+      readonly hits: number
+      /** The Imperial ships first, if any stood there, then each player with ships there. */
+      readonly strikes: readonly BlightStrike[]
+      /** The hits left once the Imperial ships had taken theirs: what each player's ships faced. */
+      readonly left: number
+      /** The buildings in the system, which a Blight Crisis does not hit. */
+      readonly buildings: number
+    }
+  /**
+   * A Court Crisis: one Vox card's. It is opened when the card's Crisis begins, so that what
+   * the card does can mark it, and is filled and shown when the Crisis is done.
+   */
+  | {
+      readonly kind: 'court'
+      readonly card: string
+      readonly slot: number
+      /** What the Crisis did, in the log's words. Empty until it is done. */
+      readonly lines: readonly string[]
+      /** The systems it changed, for the map to mark. */
+      readonly systems: readonly SystemId[]
+    }
+
 /**
  * One Negotiation action in a Summit (`summit.ts`): what `from` does, and the rival, `to`, it
  * affects. Each is the rulebook's (p17), with Transfer Asset split by what is handed over.
@@ -143,6 +212,8 @@ export interface CampaignState {
   readonly objectives: Readonly<Partial<Record<FactionId, number>>>
   /** The Summit in progress, if one is (`summit.ts`). */
   readonly summit: Summit | undefined
+  /** The step of an event being read or resolved, if one is (`steps.ts`). */
+  readonly step: EventStep | undefined
 }
 
 const NOT_STARTED: CampaignState = {
@@ -158,6 +229,7 @@ const NOT_STARTED: CampaignState = {
   fates: {},
   objectives: {},
   summit: undefined,
+  step: undefined,
 }
 
 /**

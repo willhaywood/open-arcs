@@ -4,7 +4,7 @@
  * The campaign's half of the engine's test of the same name, and for its reason: a save is
  * options and a journal, so a question added or moved anywhere before the point it was parked
  * makes it stop loading, at the moment someone reaches for it. Summits did exactly that to every
- * campaign save made before them.
+ * campaign save made before them, and an event's stops did it again to the ones made for Summits.
  *
  * Each save under `saves/campaigns` must replay its whole journal and land on a question with
  * something to choose. If this fails after a rules change that was meant, rebuild them with
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { loadGame } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { campaignRegistry } from '../src/index.js'
+import { EVENT_CONTINUE, campaignRegistry, campaignState } from '../src/index.js'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../saves/campaigns')
 const registry = campaignRegistry()
@@ -46,11 +46,37 @@ describe('checked-in campaign saves', () => {
     })
   }
 
-  it('each is parked in or on the way into a Summit, as the README says', () => {
+  it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
+    const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
     for (const file of files) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
-      expect(types.some((t) => t.startsWith('campaign/summit-')), file).toBe(true)
+      const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
+      if (stop === undefined) {
+        expect(file).toMatch(/^summit-/)
+        expect(types.some((t) => t.startsWith('campaign/summit-')), file).toBe(true)
+      } else {
+        expect(types, file).toEqual([EVENT_CONTINUE])
+        expect(campaignState(result.state).step?.kind, file).toBe(STOPS[stop])
+      }
     }
+  })
+
+  it('there is a stop of each kind among them', () => {
+    expect(files.filter((f) => f.startsWith('crises-'))).toEqual([
+      'crises-blight.json',
+      'crises-court.json',
+      'crises-dice.json',
+      'crises-heavy-fates.json',
+    ])
+  })
+
+  it('the heavy one is the dice of a whole Crisis: ships beside Blight in several systems, and two Vox cards', () => {
+    const { result } = loadGame(readFileSync(join(DIR, 'crises-heavy-fates.json'), 'utf8'), registry)
+    const { step, lastEvent } = campaignState(result.state)
+    expect(lastEvent?.outcome).toBe('crises')
+    if (step?.kind !== 'roll') throw new Error('not stopped on the dice')
+    expect(step.struck.length).toBeGreaterThanOrEqual(3)
+    expect(step.vox.length).toBeGreaterThanOrEqual(2)
   })
 })

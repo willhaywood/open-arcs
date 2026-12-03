@@ -17,6 +17,8 @@
  * Before the dice, the player with the initiative may call a Summit (`summit.ts`). In a round the
  * Imperial Council was secured in, the Council's decision replaces the event (`court.ts`).
  *
+ * The dice and each Blight Crisis are a stop, which the roller sends on (`steps.ts`).
+ *
  * Not built here: the Fate Crises, which need cards that do not exist yet.
  */
 
@@ -42,7 +44,8 @@ import {
 import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
-import type { EventRoll } from './state.js'
+import type { BlightStrike, EventRoll } from './state.js'
+import { blightGround, pause, pauseOnRoll } from './steps.js'
 
 /** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
 export const EVENT_CARDS = ['Event-1', 'Event-2', 'Event-3'] as const
@@ -254,10 +257,7 @@ export function performEventRoll(state: GameState, action: Action): RuleResult {
     },
     { lastEvent: rolled },
   )
-  return {
-    state: next,
-    continue: C.then(outcome === 'crises' ? ResolveCrises(then) : ResolveEdicts(then)),
-  }
+  return pauseOnRoll(next, 'event', outcome === 'crises' ? ResolveCrises(then) : ResolveEdicts(then))
 }
 
 // --- crises --------------------------------------------------------------------------------
@@ -280,6 +280,10 @@ function piecesOf(state: GameState, color: ColorId, piece: string, s: SystemId):
 
 interface Struck {
   readonly state: GameState
+  /** The ships that stood there, fresh and damaged, before the hits. */
+  readonly stood: { readonly fresh: number; readonly damaged: number }
+  /** The ships left there after them. */
+  readonly left: { readonly fresh: number; readonly damaged: number }
   readonly taken: number
   readonly destroyed: number
   readonly damaged: number
@@ -314,8 +318,13 @@ function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number
       damagedCount += 1
     }
   }
+  const after = { ...state, figures, damaged }
+  const standing = piecesOf(after, color, 'Ship', s)
+  const freshLeft = standing.filter((id) => !damaged.includes(id)).length
   return {
-    state: { ...state, figures, damaged },
+    state: after,
+    stood: { fresh: fresh.length, damaged: ships.length - fresh.length },
+    left: { fresh: freshLeft, damaged: standing.length - freshLeft },
     taken: queue.length,
     destroyed: destroyedCount,
     damaged: damagedCount,
@@ -331,55 +340,89 @@ function tally(struck: Struck, whose: string): string | undefined {
   return `${parts.join(' and ')} ${whose} ship${n === 1 ? '' : 's'}`
 }
 
+const BlightCrisis = (systems: readonly SystemId[], at: number, of: number, then: Action): Action => ({
+  type: 'campaign/blight-crisis',
+  systems,
+  at,
+  of,
+  then,
+})
+
+const struckAs = (whose: ColorId, struck: Struck): BlightStrike => ({
+  whose,
+  fresh: struck.stood.fresh,
+  damaged: struck.stood.damaged,
+  hits: struck.taken,
+  nowDamaged: struck.damaged,
+  destroyed: struck.destroyed,
+  freshLeft: struck.left.fresh,
+  damagedLeft: struck.left.damaged,
+})
+
+const BUILDINGS = ['City', 'Starport']
+
 /**
- * The Blight Crises: every system with Blight in it, in board order.
+ * One Blight Crisis: the Blight in the first of `systems`, then a stop on what it did.
  *
  * "The Blight deals hits to Imperial ships first. If no Imperial ships remain, it deals each
  * remaining hit to the Loyal ships of every player in its system" (p18). Each player there takes
  * all of the hits that are left, not a share of them. Buildings are not hit: "Blight hits
  * buildings only during the Intermission".
  */
-function blightCrises(state: GameState): GameState {
-  let next = state
-  const log: string[] = []
-  for (const s of state.board.systems) {
-    const blight = piecesOf(next, 'blights', 'Blight', s)
-    if (blight.length === 0) continue
-    const fresh = blight.filter((id) => !next.damaged.includes(id)).length
-    const hits = fresh * FRESH_BLIGHT_HITS + (blight.length - fresh) * DAMAGED_BLIGHT_HITS
-
-    const results: string[] = []
-    const imperial = strikeShips(next, 'empire', s, hits)
-    next = imperial.state
-    const onImperial = tally(imperial, 'Imperial')
-    if (onImperial !== undefined) results.push(onImperial)
-
-    const left = hits - imperial.taken
-    if (left > 0) {
-      for (const faction of next.factions) {
-        const loyal = strikeShips(next, faction, s, left)
-        next = loyal.state
-        const onLoyal = tally(loyal, faction)
-        if (onLoyal !== undefined) results.push(onLoyal)
-      }
-    }
-    if (results.length > 0) log.push(`Blight crisis in ${s}: ${results.join(', ')}`)
+export function performBlightCrisis(state: GameState, action: Action): RuleResult {
+  const [s, ...rest] = action['systems'] as readonly SystemId[]
+  const then = action['then'] as Action
+  const at = action['at'] as number
+  const of = action['of'] as number
+  if (s === undefined) {
+    return { state, continue: C.then({ type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }) }
   }
-  return {
-    ...next,
-    log: [...next.log, ...(log.length > 0 ? log : ['Blight crises: no ships stood with the Blight'])],
+
+  const blight = piecesOf(state, 'blights', 'Blight', s)
+  const fresh = blight.filter((id) => !state.damaged.includes(id)).length
+  const hits = fresh * FRESH_BLIGHT_HITS + (blight.length - fresh) * DAMAGED_BLIGHT_HITS
+
+  const strikes: BlightStrike[] = []
+  const results: string[] = []
+  const imperial = strikeShips(state, 'empire', s, hits)
+  let next = imperial.state
+  if (imperial.stood.fresh + imperial.stood.damaged > 0) strikes.push(struckAs('empire', imperial))
+  const onImperial = tally(imperial, 'Imperial')
+  if (onImperial !== undefined) results.push(onImperial)
+
+  const left = hits - imperial.taken
+  for (const faction of next.factions) {
+    // With no hit left the players' ships are not touched, and are still told of: they were there.
+    const loyal = strikeShips(next, faction, s, left)
+    next = loyal.state
+    if (loyal.stood.fresh + loyal.stood.damaged > 0) strikes.push(struckAs(faction, loyal))
+    const onLoyal = tally(loyal, faction)
+    if (onLoyal !== undefined) results.push(onLoyal)
   }
+
+  const buildings = contentsOf(next.figures, Location.system(s)).filter((id) =>
+    BUILDINGS.includes(parseFigureId(id).piece),
+  ).length
+  return pause(
+    { ...next, log: [...next.log, `Blight crisis in ${s}: ${results.join(', ')}`] },
+    { kind: 'blight', system: s, at, of, fresh, damaged: blight.length - fresh, hits, strikes, left, buildings },
+    BlightCrisis(rest, at + 1, of, then),
+    `The Blight Crisis in ${s}`,
+  )
 }
 
 /**
  * Resolve the Crises: "the Blight Crises, then Fate Crises, and finally Court Crises" (p18).
- * There are no fates yet (docs/23), so the Court's Vox cards follow the Blight directly
+ * There are no Fate Crises yet (docs/23), so the Court's Vox cards follow the Blight directly
  * (`court.ts`).
+ *
+ * The Blight Crises are every system where a ship stands with Blight, in board order, one at a
+ * time. A system with Blight and no ship beside it has nothing to hit and is passed by.
  */
 export function performCrises(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
-  return {
-    state: blightCrises(state),
-    continue: C.then({ type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }),
-  }
+  const { struck } = blightGround(state)
+  const next =
+    struck.length > 0 ? state : { ...state, log: [...state.log, 'Blight crises: no ships stood with the Blight'] }
+  return { state: next, continue: C.then(BlightCrisis(struck, 1, struck.length, then)) }
 }

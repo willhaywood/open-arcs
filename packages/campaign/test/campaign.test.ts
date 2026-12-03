@@ -32,6 +32,7 @@ import {
   isCampaign,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -77,7 +78,7 @@ function playOut(start: RuleResult, seed: number, steps = 6000): RuleResult {
     const a = r.continue
     const real = a.actions.filter((x) => !ESCAPEY.test(x.type))
     const pool = (seed * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : a.actions
-    r = noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry)
+    r = readOn(noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry), registry)
   }
   return r
 }

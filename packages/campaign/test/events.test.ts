@@ -35,6 +35,7 @@ import {
   isEventCard,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn, rolled } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -416,7 +417,7 @@ function scene(spec: Scene): { state: GameState; system: SystemId } {
 
 function afterCrises(spec: Scene) {
   const { state, system } = scene(spec)
-  const after = advance(state, { type: 'campaign/crises', then: THEN }, registry).state
+  const after = readOn(advance(rolled(state), { type: 'campaign/crises', then: THEN }, registry), registry).state
   const count = (color: string) => {
     const here = piecesAt(after, color, system, 'Ship')
     return {
@@ -498,7 +499,7 @@ describe('a Blight Crisis', () => {
 
   it('does not touch buildings, the Blight itself, or a system with no Blight', () => {
     const base = quietCourt(afterSetup(5).state)
-    const after = advance(base, { type: 'campaign/crises', then: THEN }, registry).state
+    const after = readOn(advance(rolled(base), { type: 'campaign/crises', then: THEN }, registry), registry).state
     const buildings = (state: GameState) =>
       state.board.systems.flatMap((s) =>
         contentsOf(state.figures, Location.system(s)).filter((id) =>
@@ -514,7 +515,7 @@ describe('a Blight Crisis', () => {
 
   it('hands on to whatever the round was about to do', () => {
     const { state } = scene({ blight: 'fresh' })
-    const after = advance(state, { type: 'campaign/crises', then: THEN }, registry)
+    const after = readOn(advance(rolled(state), { type: 'campaign/crises', then: THEN }, registry), registry)
     expect(after.continue.kind === 'ask' && after.continue.faction).toBe('red')
   })
 })
@@ -543,7 +544,7 @@ describe('whole games with Event cards in them', () => {
           // Lean on the Event cards: play one whenever it is offered.
           const chosen =
             ask.actions.find((a) => a.type === 'campaign/mirror') ?? pool[(seed * 7 + i * 13) % pool.length]!
-          r = noSummit(applyExternal(r, chosen, registry), registry)
+          r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
 
           const cards = allCards(r.state)
           expect(cards).toHaveLength(deckSize)

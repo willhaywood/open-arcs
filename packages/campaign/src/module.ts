@@ -23,6 +23,7 @@ import {
   performCouncilSteal,
   performCouncilStealDone,
   performCourtCrises,
+  performCourtReport,
   performFiasco,
   performFiascoDiscard,
   performFreeCity,
@@ -52,6 +53,7 @@ import {
   performSwitch,
 } from './edicts.js'
 import {
+  performBlightCrisis,
   performCrises,
   performEventRoll,
   performFollowMain,
@@ -64,6 +66,7 @@ import { advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from 
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
+import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
 import {
   performAccept,
@@ -193,6 +196,13 @@ export const CampaignModule: RuleModule = {
         return performEventRoll(state, action)
       case 'campaign/crises':
         return performCrises(state, action)
+      // The event's stops: the dice, each Blight Crisis and each Court Crisis (`steps.ts`).
+      case 'campaign/blight-crisis':
+        return performBlightCrisis(state, action)
+      case 'campaign/court-report':
+        return performCourtReport(state, action)
+      case 'campaign/event-continue':
+        return performEventContinue(state, action)
       // The Edicts: the First Regent governs (`edicts.ts`).
       case 'campaign/edicts':
         // At two players Guild Envoys Depart is in force too, and resolves first.

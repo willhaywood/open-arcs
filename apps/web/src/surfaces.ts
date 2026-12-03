@@ -37,6 +37,7 @@ export type Surface =
   | 'strip'
   | 'modal'
   | 'summit'
+  | 'event'
   | 'hand'
   | 'draft'
   | 'learned'
@@ -313,6 +314,16 @@ const SUMMIT = [
 ]
 
 /**
+ * Campaign: an event's stops, one after the dice, after each Blight Crisis and after each Court
+ * Crisis (`EventStop`).
+ *
+ * The one option is to go on, and a button would carry that anywhere. What the surface is for is
+ * the step itself: what was rolled, what the Blight dealt and to whom, what the card did. So it
+ * is a panel beside the board, which stays in view and marks where the step happened.
+ */
+const EVENT = ['campaign/event-continue']
+
+/**
  * What the bottom band's AskStrip draws as a row of labelled buttons.
  *
  * A real surface with a real claim, not a catch-all. Most of these are genuinely a yes/no or a
@@ -362,6 +373,7 @@ const TABLE: readonly (readonly [Surface, readonly string[]])[] = [
   // the gift matrix, not the forfeit, is the decision.
   ['modal', MODAL],
   ['summit', SUMMIT],
+  ['event', EVENT],
   /*
    * The tray outranks the map deliberately. A Build or Move ask that carries a guild alt
    * (`withAlts`) must resolve to the tray, which draws every plain option *and* the card chips —

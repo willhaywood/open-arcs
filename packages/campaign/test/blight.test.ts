@@ -31,6 +31,7 @@ import {
   campaignRegistry,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -186,7 +187,7 @@ describe('whole games with the Blight in them', () => {
           ask.actions.find((x) => x.type === 'battle/hit' && String(x['target']).startsWith('blights/')) ??
           pool[(seed * 7 + i * 13) % pool.length]!
         const logged = r.state.log.length
-        r = noSummit(applyExternal(r, chosen, registry), registry)
+        r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
         battles += r.state.log.slice(logged).filter((l) => /attacks blights/.test(l)).length
 
         const { state } = r

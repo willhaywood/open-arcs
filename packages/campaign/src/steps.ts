@@ -1,0 +1,101 @@
+/**
+ * An event, a step at a time (campaign rulebook p13 and p18).
+ *
+ * The dice, each system's Blight Crisis and each Vox card's Crisis are each a stop. The step is
+ * resolved, the state is its result, `CampaignState.step` says what happened and by which
+ * numbers, and the player who rolled the dice is asked one thing: to go on. So the table sees
+ * each step on the board before the next one changes it, and every step is in the journal.
+ *
+ * This module is the stop itself and the dice's. The Blight Crises are `events.ts`, and the
+ * Court's are `court.ts`.
+ */
+
+import { CAMPAIGN_VOX, Continue as C, CourtPile, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
+import type { Action, GameState, RuleResult, SystemId } from '@arcs/engine'
+
+import { campaignState, withCampaignState } from './state.js'
+import type { EventStep } from './state.js'
+
+/** The one thing asked at a stop. */
+export const EVENT_CONTINUE = 'campaign/event-continue'
+
+/**
+ * Stop on a step that has been resolved: hold it for the table, and ask the player who rolled
+ * the dice to go on to `then`.
+ */
+export function pause(state: GameState, step: EventStep, then: Action, prompt: string): RuleResult {
+  const roller = campaignState(state).lastEvent?.roller
+  if (roller === undefined) throw new Error('an event step with no roll of the dice before it')
+  return {
+    state: withCampaignState(state, { step }),
+    continue: C.ask(roller, [{ type: EVENT_CONTINUE, faction: roller, then, label: 'Continue' }], prompt),
+  }
+}
+
+/** The stop is read: the step is put away and the event goes on. */
+export function performEventContinue(state: GameState, action: Action): RuleResult {
+  return { state: withCampaignState(state, { step: undefined }), continue: C.then(action['then'] as Action) }
+}
+
+const has = (state: GameState, s: SystemId, test: (piece: string, color: string) => boolean): boolean =>
+  contentsOf(state.figures, Location.system(s)).some((id) => {
+    const f = parseFigureId(id)
+    return test(f.piece, f.color)
+  })
+
+/**
+ * The systems with Blight in them, in board order: those where a ship stands with it, which a
+ * Blight Crisis hits, and those where none does. Only Imperial ships and the players' are hit.
+ */
+export function blightGround(state: GameState): { struck: SystemId[]; quiet: SystemId[] } {
+  const hit = ['empire', ...state.factions]
+  const struck: SystemId[] = []
+  const quiet: SystemId[] = []
+  for (const s of state.board.systems) {
+    if (!has(state, s, (piece) => piece === 'Blight')) continue
+    const ships = has(state, s, (piece, color) => piece === 'Ship' && hit.includes(color))
+    ;(ships ? struck : quiet).push(s)
+  }
+  return { struck, quiet }
+}
+
+/** Whether a Court card is one of the campaign's Vox cards, each of which has a Crisis. */
+export function hasCrisis(card: string): boolean {
+  return CAMPAIGN_VOX.some((c) => c.id === card)
+}
+
+/** The Vox cards in the Court, left to right. */
+function voxInCourt(state: GameState): string[] {
+  return courtSlots(state.factions.length).flatMap((slot) =>
+    contentsOf(state.courtCards, CourtPile.slot(slot)).slice(0, 1).filter(hasCrisis),
+  )
+}
+
+/**
+ * The stop after the dice. `state` is the state with the roll in it; what the roll leads to is
+ * read off the table here, since nothing is chosen between the dice and the Blight.
+ */
+export function pauseOnRoll(state: GameState, from: 'event' | 'council', then: Action): RuleResult {
+  const rolled = campaignState(state).lastEvent
+  if (rolled === undefined) throw new Error('the dice have not been rolled')
+  const crises = rolled.outcome === 'crises'
+  const ground = crises ? blightGround(state) : { struck: [], quiet: [] }
+  return pause(
+    state,
+    { kind: 'roll', from, ...ground, vox: crises ? voxInCourt(state) : [] },
+    then,
+    crises ? 'The event dice: the Crises' : 'The event dice: the Edicts',
+  )
+}
+
+/** Open a Vox card's Crisis, so that what it does from here can mark its step. */
+export function openCourtStep(state: GameState, card: string, slot: number): GameState {
+  return withCampaignState(state, { step: { kind: 'court', card, slot, lines: [], systems: [] } })
+}
+
+/** Mark systems on the Court Crisis being resolved. Nothing, outside one. */
+export function markStep(state: GameState, systems: readonly SystemId[]): GameState {
+  const step = campaignState(state).step
+  if (step?.kind !== 'court') return state
+  return withCampaignState(state, { step: { ...step, systems: [...new Set([...step.systems, ...systems])] } })
+}

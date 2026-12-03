@@ -365,7 +365,8 @@ rules here are the campaign rulebook's setup step E (p4), Events (p12-13) and Cr
   trophy. Buildings are not hit.
 - **On screen.** The Event card sits at the end of the hand and its button says how many
   actions it will give. When the dice are rolled a screen shows the roll and what the crisis
-  did, ahead of the chapter's scoring if the round ended one.
+  did, ahead of the chapter's scoring if the round ended one. (Replaced since by a stop after
+  each step: section 17.)
 
 **What the engine gained.** One idea, general and empty in a base game: the action deck may hold
 cards that are not of the four suits.
@@ -1206,3 +1207,151 @@ Every question is an ordinary ask of one player. `multiAsk` still has nothing em
   middle action of three taken out by its cross; the dead cross on a promise its return
   depended on; and no crosses once the deal was offered.
 - The full suite passes, 1570 tests in 89 files, and the typecheck is clean.
+
+## 17. The Crises, a step at a time
+
+An event resolved between two questions. The dice were rolled, every Blight Crisis and every
+Court Crisis was carried out, and the next thing anyone saw was a screen over the board listing
+what had gone. Which ships went where, and by which rule, had to be worked out from the list.
+
+Two ways to slow it down were put to the table on 2026-12-03: the screen replaying a finished
+event one step at a time, or the game itself stopping after each step. The second was chosen.
+A stop is in the rules and in the save, so the board at a stop is that step's result and no
+later one's, and every seat in a joined game is at the same step.
+
+**The stops as built.**
+
+- **After the dice.** The roll is made and held. Nothing has resolved. This stop is made
+  whichever way the event die fell, and at the Council when its securer chooses the Crises.
+- **After each Blight Crisis.** One for each system where a ship stands with Blight, in board
+  order. The Blight there has struck, and the next system has not been touched. A system with
+  Blight and no ship beside it has nothing to hit and gets no stop.
+- **After each Court Crisis.** One for each Vox card in the Court, left to right. It comes after
+  any question the card asks: the Guild cards Diplomatic Fiasco costs, the city Song of Freedom
+  frees. A Guild or lore card in the row has no Crisis and gets no stop.
+- **Who sends it on.** The player who rolled: the holder of the initiative for an Event card,
+  the securer at the Council. They are asked one thing, Continue, and the answer is in the
+  journal like any other.
+- **The Edicts are not stepped.** After the stop on the dice they ask what they always asked.
+
+**What a stop holds.** `CampaignState.step`, which is undefined outside an event:
+
+- *The dice*: why they were rolled, and what they lead to as the table stands. For the Crises,
+  the systems that will be struck, the systems with Blight that will not, and the Vox cards in
+  the row. Nothing is chosen between the dice and the Blight, so this is what will happen.
+- *A Blight Crisis*: the system, its place in the count, the Blight there fresh and damaged and
+  the hits that comes to, and for the Empire and each player with ships there what stood, the
+  hits taken, how many those damaged or destroyed, and what is left standing, counted off the
+  board after the hits. A player the Imperial ships shielded is listed with no hits. The hits
+  left after the Imperial ships, and the buildings not hit.
+- *A Court Crisis*: the card, every line the log gained while it resolved, and the systems it
+  changed.
+
+**What the log gained.** A Court step shows the log's own lines, so the lines now say why:
+
+- Populist Demands says the marker was the highest of those declared, when there were others.
+- Diplomatic Fiasco says how each player stood, Guild cards to agents in supply, once.
+- Song of Freedom says who had the most Power, and who they were level with and ahead of.
+- Blight Looms names the planets of the rolled symbol that had Blight already, and any it had
+  no Blight left for.
+- A card buried out of the row is followed by the card drawn into its place.
+
+**What the engine gained.** Nothing: no engine source is touched. The stop is `steps.ts`. The
+Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step at a time.
+
+**On screen.**
+
+- **A panel on a surface of its own** (`event`), at the side of the board with no dim over it,
+  and draggable. The board is half of what a stop shows.
+- **Which side.** The right, and it stays there from step to step so the way on is in one
+  place. A step about a system in the east of the map, where the panel would sit over it, puts
+  the panel on the left instead. Once dragged it stays where it was put until the event ends.
+- **The map marks the step**: the system the Blight struck, the systems a Vox card changed, and
+  at the dice the systems where ships stand with Blight.
+- **The dice** are chips at the head of every stop: the event die's face where one decided it,
+  the cluster and the symbol.
+- **At the dice** the panel says why they were rolled and lists what follows. With nothing for
+  a part of the Crises to do, it says so there: that is the only place a Blight with no ship
+  beside it, or a Court with no Vox card, is explained.
+- **At a Blight Crisis**, the hits as the sum they are ("2 fresh Blight × 3 + 1 damaged Blight
+  × 1 = 7 hits"), a row for each color that stood there (what stood, the hits it took and
+  what they did, what is left), and the rules that ordered it: the Imperial ships first and
+  what was left after them, every player dealt all of what was left, hits left over once a
+  player's ships were all destroyed, fresh ships before damaged, and the buildings that were
+  not hit.
+- **At a Court Crisis**, the card, its Crisis in this project's words, and the log's lines
+  with each player's name as their chip.
+- **The screen that announced an event afterwards is gone**, with the module that rebuilt it
+  from the log. A chapter's scoring now follows the last stop.
+
+**Not built, or open.**
+
+- **Fate Crises**, which would resolve between the Blight's and the Court's. No fate built so
+  far has one.
+- **The Edicts' steps.** What the Policy does, the Demand, the Imperial action: none is a stop.
+- **No way to send the rest on at once.** A table with ships beside Blight in six systems
+  presses Continue six times. Nothing was asked for here, and it is the first thing to hear
+  about from play.
+- **Who presses at the Council.** The securer, as the one who rolled. The player with the
+  initiative was the other reading.
+- **A Vox card's own question comes before its stop.** Song of Freedom asks for the city on
+  the board, under the card's name, and the stop that says who had the most Power follows the
+  answer. A stop before the question as well would say it sooner and cost another press.
+- **The map's marks** are drawn by the board and were checked in the browser. What picks the
+  systems and the kind of mark is tested.
+- **The panel covers some of the board** at any width tried: about a quarter of the map on the
+  right at 1440 pixels, a ninth on the left. A Vox card that marks systems at both edges
+  (Blight Looms, with a planet of the rolled symbol in the far west) has one under the panel
+  until it is dragged. The panel names every marked system.
+- **Saves from before this change** replay only as far as their first roll of the event dice.
+  The saves of section 16 were rebuilt, and four were added: one stopped on each kind of step,
+  and `crises-heavy-fates`, the dice of the heaviest event found over sixty seeds, played ahead
+  to see what it holds. It is the one to step through a whole event with.
+
+**Checks.**
+
+- No engine source is touched, so the same-seed census of section 14 stands.
+- Campaign tests (`steps.test.ts`, 20): the stop on the dice for an Event's Crises, its Edicts
+  and the Council's, who is asked, and that a stop needs a roll before it; a Blight stop for
+  each struck system in board order, the rulebook's example by its numbers, damaged Blight,
+  the players the Imperial ships shield, the ships left, the buildings counted and not hit,
+  and no stop for a city alone beside Blight; a Court stop for each Vox card in order, after
+  the card's own question, with the lines each card now writes and the systems it marks; and
+  no step reported with none open.
+- Whole games: 24, at two to four players and seeds 1 to 8. Every stop offers the roller the
+  one thing; what a Blight stop says stood, was hit and is left is what the board shows
+  before and after; all nine kinds of stop are met; every Continue is in the journal, and
+  every save replays to the same log and the same step.
+- The campaign tests written before the stops press on through them (`test/read-on.ts`) and
+  play the games they played before.
+- Web tests (`event-stop.test.ts`, 23): the surface and who may answer it; which systems the
+  map marks and how; the side the panel sits on; the Blight's sum, rows and rules, with ships
+  the Imperial ships shielded, a player alone, and more hits than ships to take them; the dice
+  stop for an Event, the Council and
+  the Edicts, with a First Regent and without; a Court card's lines with each player's name
+  as their chip; one control for each option, and the way on drawn even with no step held;
+  and stops reached and undone through the store.
+- The surface sweep plays 200 campaign games, and the stop is claimed by the `event` surface.
+- 155 deliberate breakages were each run against the tests, 80 of the rules and 75 of the
+  screen, in a copy of the tree as the app was in use. Three got past at first and now have
+  tests: a city counted as a ship beside the Blight, a mark made outside a Court Crisis
+  opening one, and every row of the Blight's table dimmed.
+- Ten saves are in `saves/campaigns`: the six of section 16 rebuilt, one stopped on the dice,
+  one on a Blight Crisis, one on a Court Crisis, and the heavy one. Each replays its whole
+  journal and lands on the question it is named for, and the heavy one is checked for ships
+  beside Blight in three systems or more and two Vox cards in the Court.
+- In the browser, with real clicks: the dice stop with six systems marked; six Blight Crises
+  sent on in turn, the struck system ringed each time, and the panel moving left for one in
+  the east and back; a Crisis where an Imperial ship was destroyed and the hit left went to
+  two players; Populist Demands and Blight Looms with their cards, and Blight Looms' six
+  systems marked; the game going on after the last stop; the panel dragged, and staying
+  where it was put through a step that would have moved it. No console errors.
+- The heavy save was stepped through whole in the app: five Blight Crises, an Imperial ship
+  destroyed while five players' ships beside it went untouched, a fresh Blight's three hits
+  on two lone ships, Song of Freedom's city chosen on the board, and Populist Demands. That
+  walk found a rule line saying each player took three hits where the rows said two. The line
+  now says what was dealt, and another says where the hits left over went.
+- The panel's frame (its title, the count, the line naming who sends the game on, the
+  dragging and the side it is given) is not rendered by any test and was checked in the
+  browser, as were the map's marks.
+- The full suite passes, 1616 tests in 90 files, and the typecheck is clean.

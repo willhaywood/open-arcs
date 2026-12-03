@@ -1,0 +1,37 @@
+/**
+ * For the tests that are not about an event's stops.
+ *
+ * The dice, each Blight Crisis and each Court Crisis stop the game until the player who rolled
+ * presses on (`src/steps.ts`). A test of what a Crisis does wants the state after it, and a
+ * whole game walked by a seeded player wants to play the game it played before the stops were
+ * built, so both press on here. `steps.test.ts` is the test of the stops themselves.
+ */
+
+import { applyExternal } from '@arcs/engine'
+import type { FactionId, GameState, RuleRegistry, RuleResult } from '@arcs/engine'
+
+import { EVENT_CONTINUE, campaignState, withCampaignState } from '../src/index.js'
+
+/** Press Continue for as long as an event's stop is what is asked. */
+export function readOn(result: RuleResult, registry: RuleRegistry): RuleResult {
+  let next = result
+  for (;;) {
+    const ask = next.continue
+    if (ask.kind !== 'ask') return next
+    const on = ask.actions.find((a) => a.type === EVENT_CONTINUE)
+    if (on === undefined) return next
+    if (ask.actions.length !== 1) throw new Error('a stop offers something besides going on')
+    next = applyExternal(next, on, registry)
+  }
+}
+
+/**
+ * A state with the event dice rolled, for a test that resolves Crises without the roll before
+ * them: a stop is sent on by whoever rolled. A roll already in the state is kept.
+ */
+export function rolled(state: GameState, roller: FactionId = state.initiativeOrder[0]!): GameState {
+  if (campaignState(state).lastEvent !== undefined) return state
+  return withCampaignState(state, {
+    lastEvent: { chapter: state.chapter, round: state.round, roller, outcome: 'crises', cluster: 1, symbol: 'Arrow' },
+  })
+}

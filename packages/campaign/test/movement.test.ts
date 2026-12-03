@@ -30,6 +30,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
+import { readOn } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -256,7 +257,7 @@ describe('whole games with Imperial ships on the move', () => {
           // Always the largest escort, so Imperial ships really do travel.
           const most = offers.reduce((a, b) => ((a['imperial'] as number) >= (b['imperial'] as number) ? a : b))
           brought += most['imperial'] as number
-          r = noSummit(applyExternal(r, most, registry), registry)
+          r = readOn(noSummit(applyExternal(r, most, registry), registry), registry)
           if (!saved) {
             const again = loadGame(serializeGame(options, r), registry).result
             expect(again.state.log).toEqual(r.state.log)
@@ -266,7 +267,7 @@ describe('whole games with Imperial ships on the move', () => {
         } else {
           const real = ask.actions.filter((x) => !ESCAPEY.test(x.type))
           const pool = (seed * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : ask.actions
-          r = noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry)
+          r = readOn(noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry), registry)
         }
 
         // Fifteen Imperial ships, on the map or in reserve, at every step.
