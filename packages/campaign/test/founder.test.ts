@@ -52,6 +52,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
+import { noSummit } from './no-summit.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -717,7 +718,7 @@ describe('whole games with a Founder', () => {
           if (chosen.type === 'campaign/leave-empire') left += 1
           if (chosen.type === 'campaign/first-regent') handed += 1
           const wasRegent = isRegent(r.state, founder)
-          r = applyExternal(r, chosen, registry)
+          r = noSummit(applyExternal(r, chosen, registry), registry)
 
           const { state } = r
           const campaign = campaignState(state)

@@ -302,8 +302,8 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              Not in this preview yet: summits, the intermission, {UNBUILT_FATES} of the eight
-              opening fates, and bots.
+              Not in this preview yet: the intermission, {UNBUILT_FATES} of the eight opening
+              fates, and bots.
             </em>
           ) : null}
           {campaign ? (

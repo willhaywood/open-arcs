@@ -63,6 +63,31 @@ function sweep(options: NewGameOptions, steps: number, pick: (a: Ask, i: number)
 
 const ESCAPEY = /skip|cancel|pass|turn\/end/
 
+/**
+ * The sweep's answer at a Summit's floor or over a deal of three actions, or undefined anywhere
+ * else.
+ *
+ * Passing is the only way a Summit ends, and the picker below takes it for an escape and never
+ * would: every game with an Event in it would spend the rest of its steps dealing. So the floor
+ * passes two times in three. The mix is hashed and not a stride, because a Summit's questions
+ * come round in a fixed cycle and a stride that divides it gives the same answer every time.
+ *
+ * A deal is offered once three of its actions could be taken back. Left to the picker it grows
+ * to its limit every time, since most of what it is offered is something more to add, and a
+ * question about a full deal is the dearest in the game: every action in it is checked for
+ * whether the rest would stand without it.
+ */
+function atTheFloor(ask: Ask, seed: number, i: number): Action | undefined {
+  const offer = ask.actions.find((a) => a.type === 'campaign/summit-propose')
+  if (offer !== undefined && ask.actions.filter((a) => a.type === 'campaign/summit-unadd').length >= 3) return offer
+  const pass = ask.actions.find((a) => a.type === 'campaign/summit-pass')
+  if (pass === undefined) return undefined
+  let x = (Math.imul(seed, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b)) >>> 0
+  x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d)
+  x = Math.imul(x ^ (x >>> 12), 0x297a2d39)
+  return ((x ^ (x >>> 15)) >>> 0) % 3 === 0 ? undefined : pass
+}
+
 describe('the campaign\'s own asks', () => {
   /*
    * The sweep below plays campaign games, but some of these come up once in many games (a regent
@@ -92,6 +117,26 @@ describe('the campaign\'s own asks', () => {
     }
     for (const type of ['campaign/place', 'campaign/escort', 'campaign/requisition', 'campaign/parade-place']) {
       expect(lone(type), type).toBe('map')
+    }
+    // The Summit is one dialog from the call to the last pass.
+    for (const type of [
+      'campaign/summit-call',
+      'campaign/summit-return',
+      'campaign/summit-petition',
+      'campaign/summit-leave',
+      'campaign/summit-revive',
+      'campaign/summit-negotiate',
+      'campaign/summit-force',
+      'campaign/summit-deal',
+      'campaign/summit-pass',
+      'campaign/summit-add',
+      'campaign/summit-unadd',
+      'campaign/summit-propose',
+      'campaign/summit-drop',
+      'campaign/summit-accept',
+      'campaign/summit-refuse',
+    ]) {
+      expect(lone(type), type).toBe('summit')
     }
     expect(lone('campaign/mirror')).toBe('hand')
     // The Steward's Bargain picks a court card, so it is drawn as the cards.
@@ -197,6 +242,8 @@ describe('every Ask has a surface that draws it', () => {
       for (let seed = 1; seed <= 40; seed++) {
         orphans.push(
           ...sweep(options(seed), 900, (ask, i) => {
+            const pass = atTheFloor(ask, seed, i)
+            if (pass !== undefined) return pass
             const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
             const pool = real.length > 0 ? real : ask.actions
             return pool[(seed * 7 + i * 13) % pool.length]!

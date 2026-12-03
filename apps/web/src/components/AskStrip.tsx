@@ -69,7 +69,7 @@ export function AskStrip({
       <div className="at-tray ask-strip">
         <div className="at-inner">
           <div className="strip-actions">
-            <span className="strip-reason">Simultaneous decisions (summits) are not in phase 1.</span>
+            <span className="strip-reason">Simultaneous decisions are not built.</span>
           </div>
         </div>
       </div>

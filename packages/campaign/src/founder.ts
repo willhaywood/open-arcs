@@ -14,8 +14,8 @@
  * ambition, using your Parade Fleets card"). The reference offers the second only after ships
  * are placed (docs/23).
  *
- * The other way out the objective names, calling a Summit, is not built, and neither are the
- * objective's reward and penalty, which are the Intermission's (docs/23).
+ * The other way out the objective names is calling a Summit (`summit.ts`). The objective's
+ * reward and penalty are the Intermission's, which is not built (docs/23).
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */

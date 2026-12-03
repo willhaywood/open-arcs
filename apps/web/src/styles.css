@@ -5122,6 +5122,310 @@ button {
   margin-top: 10px;
 }
 
+/* --- the Summit (SummitModal): the table, the options, the deal sheet --- */
+.summit-modal {
+  width: min(780px, 100%);
+}
+.sm-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Who stands where, and who holds whose Favors: what every question in a Summit is about. */
+.sm-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.sm-seat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 6px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* The fate's illustration (`FaceArt` crops the card to it). Empty for a player with no fate. */
+.sm-face {
+  flex: none;
+  width: 88px;
+  aspect-ratio: 744 / 478;
+  border-radius: 5px;
+}
+.sm-seat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.sm-seat-who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sm-fate {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.sm-standing {
+  color: var(--text);
+}
+.sm-favors {
+  flex-wrap: wrap;
+}
+.sm-favors,
+.sm-favor {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+.sm-note {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.sm-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.sm-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(201, 169, 97, 0.4);
+  border-radius: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.sm-option:hover,
+.sm-add:hover {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.12);
+}
+/* A forced action's price sits at the row's far end, where a price list puts it. */
+.sm-cost {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.sm-gift {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.sm-gift img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+/* The deal: a side for each player, what they give at the top and what could be added under it. */
+.sm-sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sm-side-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sm-none {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-style: italic;
+}
+.sm-given {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+.sm-given li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 8px;
+  border-left: 3px solid var(--gold);
+  background: rgba(201, 169, 97, 0.08);
+  border-radius: 3px;
+}
+/* The cross that takes one action back out of the deal, at its row's far end. */
+.sm-take {
+  margin-left: auto;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sm-take:hover {
+  color: var(--text);
+  border-color: rgba(224, 96, 78, 0.6);
+  background: rgba(224, 96, 78, 0.14);
+}
+/* The cross of an action a later one depends on: in its place, and not to be pressed. */
+.sm-take-held,
+.sm-take-held:hover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  opacity: 0.35;
+  border-color: transparent;
+  background: none;
+  cursor: help;
+}
+.sm-adds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+/* What could be added or forced, under the five Negotiation actions. */
+.sm-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+/* A heading's row: a heading that opens, or for the two with nothing to open, the action itself. */
+.sm-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 12.5px;
+  color: var(--text);
+  padding: 6px 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(201, 169, 97, 0.35);
+  border-radius: 6px;
+  cursor: pointer;
+}
+/* The summary is a flex row, which drops the browser's own marker: this is it, redrawn. */
+.sm-cat > summary {
+  list-style: none;
+}
+.sm-cat > summary::-webkit-details-marker {
+  display: none;
+}
+.sm-cat > summary::before {
+  content: '';
+  flex: none;
+  margin: 0 2px;
+  border-left: 6px solid var(--gold);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 120ms ease;
+}
+.sm-cat[open] > summary::before {
+  transform: rotate(90deg);
+}
+.sm-cat > summary:hover {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.12);
+}
+.sm-cat[open] > summary {
+  border-color: var(--gold);
+}
+.sm-cat-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sm-cat-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 0 3px 10px;
+}
+.sm-adds-label {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sm-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(201, 169, 97, 0.35);
+  border-radius: 6px;
+  padding: 5px 9px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+/* Promise Favor and Invite to Empire: a heading's row that is the action. Its mark is a plus. */
+.sm-add.sm-cat-row {
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+.sm-add.sm-cat-row::before {
+  content: '+';
+  flex: none;
+  width: 10px;
+  font-size: 14px;
+  line-height: 1;
+  text-align: center;
+  color: var(--gold);
+}
+@media (max-width: 640px) {
+  .sm-sheet {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Last-resort list when the battle window owns an Ask no branch draws — see Battle.tsx. */
 .da-fallback {
   display: flex;

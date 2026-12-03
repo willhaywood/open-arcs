@@ -14,9 +14,10 @@
  * The round's end is not hooked. This module sits ahead of the base turn module, lets it end the
  * round, and puts the event between that and whatever the base rules were about to do next.
  *
- * Not built here: the Summit the initiative holder may call before rolling (docs/23, slice 4);
- * the Imperial Council, which replaces the event in a round it was secured (the campaign Court);
- * the Fate and Court Crises, which need cards that do not exist yet.
+ * Before the dice, the player with the initiative may call a Summit (`summit.ts`). In a round the
+ * Imperial Council was secured in, the Council's decision replaces the event (`court.ts`).
+ *
+ * Not built here: the Fate Crises, which need cards that do not exist yet.
  */
 
 import {
@@ -214,7 +215,11 @@ export function performRoundEnd(state: GameState, action: Action): RuleResult {
   }
   const holder = base.state.initiativeOrder[0]
   if (holder === undefined) throw new Error('nobody holds the initiative')
-  return { state: base.state, continue: C.then(RollEvent(holder, then)) }
+  // "The player with initiative may call the Summit. Then, they roll the event and number dice."
+  return {
+    state: base.state,
+    continue: C.then({ type: 'campaign/summit-offer', faction: holder, then: RollEvent(holder, then) }),
+  }
 }
 
 /**

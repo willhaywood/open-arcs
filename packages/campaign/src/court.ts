@@ -23,7 +23,7 @@
  *     card in the row is influenced and secured like any other, and whoever takes it holds that
  *     lore from then on, as if it had been drafted.
  *
- * Not built: cards attached to other cards, and the Summit a Council's securer may call.
+ * Not built: cards attached to other cards.
  */
 
 import {
@@ -299,7 +299,23 @@ const chooseEvent = (faction: FactionId, then: Action) =>
   )
 
 /**
- * The end of the round the Council was secured in (p14):
+ * The end of the round the Council was secured in (p14). First of its four steps:
+ *
+ *   1. "You may call a Summit." The rest waits on it (`summit.ts`), since a securer who leaves
+ *      the Empire in their Summit meets the next two steps as an outlaw.
+ */
+export function performCouncil(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const next = withCampaignState(said(state, `The Imperial Council has decided for ${faction}`), {
+    councilSecuredBy: undefined,
+  })
+  const resolve: Action = { type: 'campaign/council-resolve', faction, then }
+  return { state: next, continue: C.then({ type: 'campaign/summit-offer', faction, then: resolve }) }
+}
+
+/**
+ * The Council's other three steps (p14):
  *
  *   2. "If you're a Regent, take the First Regent tile, keeping all resources on the Imperial
  *      Trust."
@@ -307,12 +323,10 @@ const chooseEvent = (faction: FactionId, then: Action) =>
  *      empty resource slots. The First Regent loses 1 Power for each resource stolen."
  *   4. "You must choose to resolve either the Crises or the Edicts."
  */
-export function performCouncil(state: GameState, action: Action): RuleResult {
+export function performCouncilResolve(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
-  let next = withCampaignState(said(state, `The Imperial Council has decided for ${faction}`), {
-    councilSecuredBy: undefined,
-  })
+  let next = state
   if (!isRegent(next, faction)) {
     return { state: next, continue: C.then({ type: 'campaign/council-steal', faction, then }) }
   }

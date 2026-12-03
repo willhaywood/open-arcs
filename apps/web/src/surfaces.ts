@@ -36,6 +36,7 @@ import type { Continue } from '@arcs/engine'
 export type Surface =
   | 'strip'
   | 'modal'
+  | 'summit'
   | 'hand'
   | 'draft'
   | 'learned'
@@ -282,6 +283,36 @@ const MODAL = [
 ]
 
 /**
+ * Campaign: the Summit, from the call to the last pass (`SummitModal`).
+ *
+ * One surface for all of it, because every question in a Summit is asked about the same table:
+ * who stands where with the Empire, who holds whose Favors, and the deal being drawn up. A deal
+ * is built an action at a time, so the dialog has to show what is in it so far, which a list of
+ * labelled options cannot. What a Summit leads to keeps its own surface: the heir to the First
+ * Regent tile is the dialog's, and making room for a resource is the slot board's.
+ *
+ * `campaign/summit-pass` is claimed here and is not an escape: passing is a turn at the floor,
+ * counted toward the Summit's end.
+ */
+const SUMMIT = [
+  'campaign/summit-call',
+  'campaign/summit-return',
+  'campaign/summit-petition',
+  'campaign/summit-leave',
+  'campaign/summit-revive',
+  'campaign/summit-negotiate',
+  'campaign/summit-force',
+  'campaign/summit-deal',
+  'campaign/summit-pass',
+  'campaign/summit-add',
+  'campaign/summit-unadd',
+  'campaign/summit-propose',
+  'campaign/summit-drop',
+  'campaign/summit-accept',
+  'campaign/summit-refuse',
+]
+
+/**
  * What the bottom band's AskStrip draws as a row of labelled buttons.
  *
  * A real surface with a real claim, not a catch-all. Most of these are genuinely a yes/no or a
@@ -330,6 +361,7 @@ const TABLE: readonly (readonly [Surface, readonly string[]])[] = [
   // Before the tray and the track: a Generous ask's forfeit rider can be ambitions-listed, and
   // the gift matrix, not the forfeit, is the decision.
   ['modal', MODAL],
+  ['summit', SUMMIT],
   /*
    * The tray outranks the map deliberately. A Build or Move ask that carries a guild alt
    * (`withAlts`) must resolve to the tray, which draws every plain option *and* the card chips —

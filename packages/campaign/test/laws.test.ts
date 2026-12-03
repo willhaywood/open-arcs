@@ -34,6 +34,7 @@ import {
   isRegent,
   withCampaignState,
 } from '../src/index.js'
+import { noSummit } from './no-summit.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -380,7 +381,7 @@ describe('whole games under the laws', () => {
             (x) => x.type === 'action/tax-city' && String(x['city']).startsWith('free/'),
           ) ?? pool[(seed * 7 + i * 13) % pool.length]!
         const logged = state.log.length
-        r = applyExternal(r, chosen, registry)
+        r = noSummit(applyExternal(r, chosen, registry), registry)
         if (chosen.type === 'action/tax-city' && String(chosen['city']).startsWith('free/')) {
           freeTaxTaken++
           // The tax happened, and nobody was captured for it: a Free city has no agent to give.

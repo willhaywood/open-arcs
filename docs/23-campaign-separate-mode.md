@@ -88,7 +88,7 @@ All taken by the project owner on 2026-12-01.
 | 3 | Open location keys | In place |
 | 4 | Setup runs as actions | Partly: the actions are internal, and the court is dealt inside one |
 | 5 | Decks and board from config | Partly: the board is; the court deck is a constant |
-| 6 | Multi-ask continuation | In place; nothing emits it |
+| 6 | Multi-ask continuation | In place; nothing emits it. Summits ask one player at a time (section 16) |
 | 7 | Bot objective behind an interface | Not done; deferred with campaign bots (decision 4) |
 
 Also from docs/04 section 3: `act` is in state; an unknown action fails loudly; the conditional
@@ -125,7 +125,8 @@ have no art mapping; the surfaces test sweeps only base and Leaders & Lore confi
   from docs/01), and each slice must be before it is called done. Sections 7 and 8 say what the
   check changed.
 - **How summits ask.** The reference has one multi-ask call site in `game-summit.scala`. Whether
-  a summit works on one shared screen has not been checked.
+  a summit works on one shared screen has not been checked. (Settled since: the floor goes round
+  the table, one player asked at a time. Section 16.)
 
 ## 7. Slice 0 as built
 
@@ -391,7 +392,8 @@ a function.
 
 **Not built, or not as the rulebook has it.**
 
-- **The Summit** the initiative holder may call before rolling (slice 4).
+- **The Summit** the initiative holder may call before rolling (slice 4). (Built since:
+  section 16.)
 - **The Edicts.** In this part the roll is made and logged and nothing follows it. Section 10
   builds them.
 - **Fate and Court Crises.** Both read cards the campaign does not have yet. The cluster and
@@ -481,6 +483,7 @@ base rule that reads it.
 - **Stealing from the Trust** by a card such as Silver-Tongues. The Trust's tokens are outside
   every base rule that steals. An outlaw at the Council steals from it (section 11).
 - **What a Favor buys.** They are taken and counted. Spending one is a Summit (slice 4).
+  (Built since: section 16.)
 - **Which token is taken** when a regent holds two of the kind demanded: the one in its
   highest slot. The rulebook leaves it to the First Regent; the slots differ only in raid cost.
 - **The Policy is not drawn on the board.** It is in the First Regent's tooltip, the Govern
@@ -589,7 +592,7 @@ cards, about 0.7 MB. The rest of `empire/` is still removed.
   deal. It is left for a change of its own, with each lore card checked against the laws.
   (Built since: section 12.)
 - **The Summit** the Council's securer may call, and the Petition that flips the Council back
-  In Session (slice 4). Until then only Council Intrigue reopens it.
+  In Session (slice 4). Until then only Council Intrigue reopens it. (Built since: section 16.)
 - **Attached cards.** Nothing attaches a card to another yet.
 - **Protected Guild cards.** Diplomatic Fiasco counts them and does not discard them; no card in
   play protects one from a discard, so the count is all of them.
@@ -942,7 +945,7 @@ expulsion and Parade Fleets both go through and a Summit will.
 - **The other ways across.** The objective card names a Summit as a second way to leave, and a
   Summit is also how an outlaw returns and how an Empire with no regents is revived. None of
   that is built. An outlaw stays an outlaw, and an Empire that has lost its last regent stays
-  without one.
+  without one. (Built since: section 16.)
 - **What the objective earns or costs** is the Intermission's (section 13).
 - **The second half without the first** is a reading. A holder with no ship to place, or no
   Free city to place it at, is still asked whether to leave, and so is one who declines to
@@ -958,7 +961,7 @@ expulsion and Parade Fleets both go through and a Summit will.
   mode's addition after it. No card says which order.
 - **Parade Fleets can be lost.** It is a Fuel card with no protection but from a raid, so a Fuel
   outrage or Diplomatic Fiasco discards it like any Guild card. The Founder then has no card
-  and, if still a Regent, no way to leave until Summits are built.
+  and, if still a Regent, no way to leave but a Summit (section 16).
 - **The First Regent's control of Empire systems for objectives** (section 8) is still not
   built. It cannot reach the Founder's objective, which counts systems only for an Outlaw.
 - **The two dialogs and the map hint** are checked in the browser and not by a markup test.
@@ -1049,3 +1052,157 @@ stays as a line beneath it.
   the player with no fate.
 - The chapter screen and the act's end are not rendered by any test, as before. What they draw
   for a face is checked through `faceOf` and `FaceArt`.
+
+## 16. Slice 4: Summits
+
+The rules are the campaign rulebook's two pages on Summits (p16-17) and the two places one is
+called from: after an Event (p13) and at the Council (p14). The reference's `game-summit.scala`
+was read for how it asks, and is not followed (see below).
+
+**The Summit as built.**
+
+- **The call.** At the end of a round with an Event card in it, the player with the initiative
+  is asked whether to call a Summit, and the dice are rolled when it ends. At the end of a round
+  the Council was secured in, its securer is asked first, and the Council's other steps wait: a
+  securer who leaves the Empire in their own Summit meets them as an Outlaw, and steals from the
+  Trust where a regent would have taken the tile. The rulebook's example of exactly that (p14)
+  is a test. Declined, the round ends as it did before.
+- **Call to Order.** The caller's alone, any number of times, until they open the Negotiations.
+  - *Return Favors.* The caller returns a rival's agents to force a Negotiation action out of
+    that rival, with the caller as its target. Each costs 1 Favor. A resource costs its raid
+    cost, which is the keys of the slot it sits in: the rulebook's example, two Favors for a
+    Relic in a two-key slot, is a test. It is offered only for a rival the Favors held could
+    force something out of.
+  - *Petition the Council.* A Decided Council goes back In Session.
+  - *Leave the Empire.* `leaveEmpire` of section 14: the tile passes on, a tie is put to the one
+    leaving, and the last regent out empties the Trust.
+  - *Revive the Empire.* With no regents, the caller becomes one and takes the First Regent tile.
+- **The five Negotiation actions.** Each is taken by one player and affects one rival.
+  - *Cede Control.* A ship, city or starport on the map is replaced by the rival's piece of that
+    kind from their supply, damaged if the old one was. Never the last of its kind on the map,
+    and a building only where its owner has no ships.
+  - *Delegate Authority.* An agent on a card in the Court, the Council's card among them, is
+    replaced by one of the rival's from supply.
+  - *Promise Favor.* An agent from supply goes to the rival, who holds it as a Favor.
+  - *Transfer Asset.* A Captive, a Trophy, a Favor or a resource. A piece handed to the player
+    whose piece it is goes home to their supply. A resource goes into the receiver's first open
+    slot, and with no slot open it waits until they have made room.
+  - *Invite to Empire.* The First Regent makes an Outlaw a Regent.
+- **After pieces change hands** both players see to their resource slots. A ceded city takes a
+  slot with it, so its old owner may have to discard.
+
+**How the Negotiations are asked.** The rulebook has everyone deal at once, and the reference
+asks several players at the same time for it. Here the floor goes round the table, which was
+decided before building (2026-12-03) because one shared screen can play it and a joined game
+needs nothing new.
+
+- The caller has the floor first. The player with it draws up a deal with one rival, or passes.
+- A deal is a list of Negotiation actions going either way between its two players, twelve at
+  most. This is the rulebook's Multipart Negotiation between two players.
+- What may be added to a deal is what either player could do once the actions already in it
+  were taken. So a deal that is offered can always be carried out, and a player can agree to
+  hand on something the same deal gives them.
+- Any one action can be taken back out of a deal before it is offered, unless a later action
+  depends on it: a Favor promised and returned in the same deal keeps the promise until the
+  return is out. Taking back never removes more than the one action.
+- The rival takes all of it or none. Accepted, its actions are taken in order.
+- Either way the floor then moves to the player after the one who offered. Giving a deal up
+  before offering it keeps the floor and is not a pass.
+- The Summit ends when every player has passed in a row. An offer, accepted or refused, starts
+  that count again.
+
+Every question is an ordinary ask of one player. `multiAsk` still has nothing emitting it.
+
+**What the engine gained.** Nothing: no engine source is touched. `events.ts` and
+`court.ts` each lead to the Summit's offer and name what follows it, and the Summit itself is
+`summit.ts`. The Summit in progress, its stage, the passes so far and the deal on the table are
+`CampaignState.summit`, which is undefined outside one.
+
+**On screen.**
+
+- **One dialog** for the whole Summit, on a surface of its own (`summit`). Its head is the
+  table every question is about, a row to a player: the face and name of the fate they play,
+  their standing, and whose Favors they hold. The first cut ran the players across the dialog
+  with the words "holds 2 × blue", which nobody could read as Favors.
+- **Under it**, by the question: the call; the Call to Order's actions with the way on to the
+  Negotiations; what the Favors held would force, each with its price; the rivals to deal with
+  and how many have passed; and the deal.
+- **The deal is a sheet** with a side for each player: what they give so far, each action with
+  a cross that takes it back out, and what could be added. An action a later one depends on
+  has a dead cross that says so. The rival answers the same sheet, with Accept and Refuse under
+  it and no crosses. The first cut had one button, "Take back the last one".
+- **What could be added or forced is under the five Negotiation actions**, a heading opening
+  onto its options with a count beside it, one open at a time on a side. Promise Favor and
+  Invite to Empire can be taken only one way and are buttons themselves. The first cut was one
+  list, which for a player with a fleet on the map ran to thirty buttons.
+- **Everyone sees it.** In a joined game the dialog is drawn for every seat and spectator, and
+  only the player asked can press anything.
+- **What a Summit leads to keeps its surface**: the heir to the First Regent tile is the dialog
+  of section 14, and making room for a resource is the slot board.
+- The Favors tally's hint names Summits, and the start screen's note no longer lists them.
+
+**Not built, or open.**
+
+- **A deal among three or more.** A deal has two players. An exchange among three has to be
+  made as two deals, and nothing binds the second to the first.
+- **Dealing at once.** One player has the floor at a time. A player who keeps offering keeps
+  the Summit open, as at the table.
+- **Promise Favor cannot be forced.** It would buy back the Favor it cost. The rulebook does not
+  except it.
+- **"In the way you choose."** The caller chooses what a forced action is: which system and
+  whether a fresh or a damaged piece, which card, which kind of resource. Which token of a
+  resource leaves is not a choice here or in a deal: it is the one cheapest to raid, and the
+  price of forcing it is that slot's.
+- **Where a resource lands** is the first open slot, as for any resource gained. The receiver
+  is asked only when it does not fit.
+- **Fate cards that act on a Summit.** None is built. The Magnate (Fate 3), whose objective
+  moves in the Negotiations, is next.
+- **Saves from before this change** replay only as far as their first Event or Council round
+  end, where a new question now sits. As before, no migration is written.
+- **The dialog's frame** (its title, the line naming the caller and the stage, the dragging) is
+  checked in the browser. Everything under it is rendered by tests.
+
+**Checks.**
+
+- No engine source is touched, so the same-seed census of section 14 stands.
+- Campaign tests (`summit.test.ts`, 55): the call after an Event and at the Council, with the
+  rulebook's securer who leaves; the Call to Order's four actions, whose they are and that
+  they are refused once the Negotiations open; what Favors force and at what price; each of the
+  five Negotiation actions and what stops it; the floor, the passes, a deal drawn up, given
+  up, accepted and refused, its limit, and what may be added once the deal so far is taken;
+  and any one action taken back, the first as well as the last, but not one a later action
+  depends on, nor one that is not in the deal.
+- Whole games: 30, at two to four players and seeds 1 to 10, with a player who calls Summits,
+  forces, deals and answers. After every answer the pieces and tokens add up and any deal on
+  the table can be carried out; every game ends and every save replays.
+- The campaign tests written before Summits decline the offer (`test/no-summit.ts`) and play
+  the games they played before. The Council's and the Event's also check whose offer it is,
+  and that the dice are not rolled until it is answered.
+- Web tests (`summit.test.ts`, 15): each view draws one control for each option it is given,
+  and an option with no view is a labelled button; the table's rows, with the fate's face and
+  name and the column kept for a player with none; the prices of what is forced, and none on
+  a deal; the two sides of the sheet; a cross for each action that can come out and a dead one
+  for an action that cannot; the headings, their counts, the two that are buttons, and an
+  action no heading claims; what a seat and a spectator are shown; and the words and the art
+  for each kind of thing given.
+- The surface sweep's player takes the floor, deals and passes, and offers a deal once it
+  holds three actions: left to chance it filled every deal, and a question about a full deal
+  checks each of its twelve actions against the rest, about 6 ms where an empty one takes a
+  sixth of one. In its 200 games every one of the fifteen kinds of Summit option is offered
+  and taken, each claimed by the `summit` surface, and every game ends.
+- 185 deliberate breakages were each run against the tests, 132 of the rules and 53 of the
+  screen, in a copy of the tree as the app was in use. Two got past at first and now have
+  tests: any Favor held standing for the one named in a Transfer, and a price shown on what
+  could be added to a deal.
+- Six saves parked on a Summit are in `saves/campaigns`: the offer from the Council and after
+  an Event, with fates and without, a Call to Order, and a deal half drawn up. They are built
+  by `npm run saves:campaign` and replayed by the campaign's `saves-replay.test.ts`. The
+  engine's own replay test passes the folder by, as the engine cannot load a campaign game.
+- In the browser, with real clicks: a Summit called at the Council; a damaged ship forced out
+  of a rival for a Favor; a petition; a deal drawn up, the deal offered, accepted, and another
+  refused; four passes in a row, and the Council's decision going on from there. The table
+  read with a Steward and a Founder at it and two players with no fate. On the sheet: a
+  heading opened on each side, an action added from under it and the heading still open; the
+  middle action of three taken out by its cross; the dead cross on a promise its return
+  depended on; and no crosses once the deal was offered.
+- The full suite passes, 1570 tests in 89 files, and the typecheck is clean.

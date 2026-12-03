@@ -47,6 +47,7 @@ import {
   trustTokens,
   withCampaignState,
 } from '../src/index.js'
+import { noSummit } from './no-summit.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -283,7 +284,7 @@ describe('the Imperial Council', () => {
     expect(slotsInCourt(out.state)).not.toContain(COUNCIL_SLOT)
   })
 
-  /** The end of a round in which `faction` secured the Council. */
+  /** The end of a round in which `faction` secured the Council, with its Summit declined. */
   function decided(state: GameState, faction: FactionId): RuleResult {
     const led = advance(
       { ...state, initiativeOrder: [...SEATS], current: 'red' },
@@ -292,7 +293,7 @@ describe('the Imperial Council', () => {
     )
     const lead = advance(led.state, asked(led).find((a) => a.type === 'turn/lead')!, registry)
     const secured = withCampaignState(lead.state, { council: 'decided', councilSecuredBy: faction })
-    return advance(secured, { type: 'round/end' }, registry)
+    return noSummit(advance(secured, { type: 'round/end' }, registry), registry)
   }
 
   it('at the round\'s end a regent who secured it becomes First Regent, and the Trust goes with the tile', () => {
@@ -334,7 +335,12 @@ describe('the Imperial Council', () => {
     const mirrored = advance(follow.state, asked(follow).find((a) => a.type === 'campaign/mirror')!, registry)
     const both = withCampaignState(mirrored.state, { council: 'decided', councilSecuredBy: 'blue' })
 
-    const out = advance(both, { type: 'round/end' }, registry)
+    // The Summit that may be called is the securer's, not the initiative holder's.
+    const offer = advance(both, { type: 'round/end' }, registry)
+    expect(askedOf(offer)).toBe('blue')
+    expect(labels(offer)).toEqual(['Call a Summit', 'No Summit'])
+
+    const out = noSummit(offer, registry)
     expect(out.state.log.some((l) => l.includes('rolled the event dice'))).toBe(false)
     expect(askedOf(out)).toBe('blue')
     expect(labels(out)).toEqual(['Resolve the Crises', 'Resolve the Edicts'])
@@ -863,7 +869,7 @@ describe('whole games with the campaign Court', () => {
               : undefined) ??
             ((seed + i) % 3 !== 0 ? ask.actions.find((a) => a.type === 'campaign/council-crises') : undefined) ??
             pool[(seed * 7 + i * 13) % pool.length]!
-          r = applyExternal(r, chosen, registry)
+          r = noSummit(applyExternal(r, chosen, registry), registry)
 
           const { state } = r
           // The fifteen cards and the Council, each in exactly one pile of the Court.
