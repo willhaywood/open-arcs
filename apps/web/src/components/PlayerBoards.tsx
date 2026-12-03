@@ -30,13 +30,13 @@ import {
 } from '@arcs/engine'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
-import { POLICY_NAME, campaignState, favorsOf, leagueHolder, leagueTokens, standing, trustTokens } from '@arcs/campaign'
+import { FATE, POLICY_NAME, campaignState, favorsOf, leagueHolder, leagueTokens, standing, trustTokens } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
-import { fateSheet, objectiveProgress } from '../fates.js'
+import { fateSheet } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
@@ -606,8 +606,8 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
 
   return (
     <div className={`pb-guilds${mini ? ' mini' : ''}`}>
-      {/* Campaign: the fate leads the row. It is who this player is for the act. */}
-      {board.fate === undefined ? null : <FatePill sheet={board.fate} />}
+      {/* Campaign: the fate leads, on a line of its own. It is who this player is for the act. */}
+      {board.fate === undefined ? null : <FateBand sheet={board.fate} mini={mini} />}
       {rows.map(({ id, kind }) => (
         <CardPill key={id} id={id} kind={kind} owner={board.faction} />
       ))}
@@ -616,29 +616,41 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
 }
 
 /**
- * The fate a player plays, with its objective marker.
+ * The fate a player plays: what it is after, how far it has to go and what moves it.
  *
- * Named, like every other card on a board, and carrying the one number of a fate that changes:
- * how far the objective marker has to go. It is public: the marker stands on the Power track in
- * front of everyone. The fate's cards, its objective card and its setup are a click away.
+ * A band across the board rather than a pill in the row, because a fate is the one thing on a
+ * board every other player needs to understand: its objective marker is public, on the Power
+ * track, and it moves on everyone's turns. What moves it is on hover, to keep the band to one
+ * line and a bar; those lines are this project's summary (`FATE` in the campaign), and the cards
+ * are the rule, which a click opens.
  */
-function FatePill({ sheet }: { sheet: FateSheet }): JSX.Element {
+function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const info = FATE[sheet.fate]
   const done = sheet.left === 0
+  const gone = sheet.start <= 0 ? 1 : (sheet.start - sheet.left) / sheet.start
   return (
     <>
       <button
         type="button"
-        className={`pb-guild pb-fate${done ? ' done' : ''}`}
-        title={
-          `${sheet.name} — ${sheet.faction}'s fate. Objective: ${sheet.objective}, ` +
-          `${objectiveProgress(sheet.left)}. Click to read.`
-        }
+        className={`pb-fband${done ? ' done' : ''}${mini ? ' mini' : ''}`}
+        title={[
+          `${sheet.name} — ${sheet.faction}'s fate: ${sheet.objective}`,
+          ...info.advances.map((a) => `• ${a}`),
+          info.when,
+          'Click to read its cards.',
+        ].join('\n')}
         onClick={() => setOpen(true)}
       >
-        <span className="pb-guild-name">{sheet.name}</span>
-        <img className="pb-fate-mark" src={asset('game-assets/icon/objective.webp')} alt="objective" />
-        <span className="pb-fate-left">{done ? '✓' : sheet.left}</span>
+        <span className="pb-fband-top">
+          <span className="pb-fband-name">{sheet.name}</span>
+          <span className="pb-fband-obj">{sheet.objective}</span>
+          {/* Progress made, as the bar fills: 0/18 at the start, 18/18 complete. */}
+          <span className="pb-fband-left">{`${sheet.start - sheet.left}/${sheet.start}`}</span>
+        </span>
+        <span className="pb-fband-bar" aria-hidden="true">
+          <i style={{ width: `${Math.round(gone * 100)}%` }} />
+        </span>
       </button>
       {open ? <FateReader fate={sheet.fate} sheet={sheet} onClose={() => setOpen(false)} /> : null}
     </>

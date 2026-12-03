@@ -8,8 +8,11 @@
 
 import {
   ADVOCATE_OBJECTIVE,
+  FATE,
+  FATES,
   FOUNDER_OBJECTIVE,
   STEWARD_OBJECTIVE,
+  advance,
   campaignOptions,
   campaignState,
   withCampaignState,
@@ -37,7 +40,8 @@ import { buildChapterReport } from '../src/chapter-report.js'
 import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
 import { FateReaderBody, fateFaces } from '../src/components/FateReader.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
-import { fateSheet, fateSheets, giveFate, objectiveProgress, seatedFates } from '../src/fates.js'
+import { PlayerBoards } from '../src/components/PlayerBoards.js'
+import { fateSheet, fateSheets, giveFate, objectiveMoves, objectiveProgress, seatedFates } from '../src/fates.js'
 import { gameRegistry } from '../src/registry.js'
 
 const registry = gameRegistry()
@@ -410,5 +414,59 @@ describe('a player\'s face on the chapter screen and at the act\'s end', () => {
     expect(html).toContain(`src="${face.art}"`)
     expect(html).toContain('alt="Founder"')
     expect(html).toContain('title="Founder"')
+  })
+})
+
+describe('the fate band on a player board', () => {
+  it('every fate says what moves its marker, and when', () => {
+    for (const fate of FATES) {
+      expect(FATE[fate].advances.length).toBeGreaterThan(0)
+      expect(FATE[fate].when).not.toBe('')
+    }
+  })
+
+  it('draws each fate player\'s fate, objective and marker, with what moves it on hover, on full and compact boards', () => {
+    const state = startedWith(FOUR, { red: 'steward', blue: 'advocate' })
+    // Red acts, so red's board is the full one and blue's a compact one.
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
+    const bands = html.match(/class="pb-fband[ "]/g) ?? []
+    expect(bands.length).toBe(2)
+    expect(html).toContain('class="pb-fband mini"')
+    for (const [fate, start] of [
+      ['steward', STEWARD_OBJECTIVE[4]!],
+      ['advocate', ADVOCATE_OBJECTIVE[4]!],
+    ] as const) {
+      const info = FATE[fate]
+      expect(html).toContain(`>${info.name}<`)
+      expect(html).toContain(`>${info.objective}<`)
+      expect(html).toContain(`>0/${start}<`)
+      // What moves the marker is in the band's hover text, a line each.
+      for (const a of info.advances) expect(html).toContain(`\n• ${a.replace(/'/g, '&#x27;')}\n`)
+      expect(html).toContain(`\n${info.when.replace(/'/g, '&#x27;')}\n`)
+    }
+  })
+
+  it('a completed objective reads complete', () => {
+    const state = startedWith(FOUR, { red: 'advocate' })
+    const done = advance(state, 'red', ADVOCATE_OBJECTIVE[4]!, 'a test')
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state: done, current: 'red' }))
+    expect(html).toContain('class="pb-fband done"')
+    expect(html).toContain(`>${ADVOCATE_OBJECTIVE[4]!}/${ADVOCATE_OBJECTIVE[4]!}<`)
+  })
+})
+
+describe('objective moves, read off the log', () => {
+  it('reads the line the campaign writes as a marker moves, and nothing else', () => {
+    const state = startedWith(FOUR, { red: 'advocate', blue: 'steward' })
+    const from = state.log.length
+    let next = advance(state, 'red', 2, 'Recover')
+    next = advance(next, 'blue', 3, 'winning Tycoon')
+    next = advance(next, 'red', 99, 'a Guild card that discarded itself')
+    expect(objectiveMoves(next.log.slice(from))).toEqual([
+      { faction: 'red', by: 2, why: 'Recover', left: 16 },
+      { faction: 'blue', by: 3, why: 'winning Tycoon', left: STEWARD_OBJECTIVE[4]! - 3 },
+      { faction: 'red', by: 16, why: 'a Guild card that discarded itself', left: 0 },
+    ])
+    expect(objectiveMoves(state.log)).toEqual([])
   })
 })

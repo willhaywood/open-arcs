@@ -164,7 +164,8 @@ describe('the setup option: a fate for a seat', () => {
 
   it('the Steward is the first fate built, and it is Fate Set 1', () => {
     expect(FATES[0]).toBe('steward')
-    expect(FATE.steward).toEqual({
+    // The table's summary of what moves the marker is the web app's to check (`fates.test.ts`).
+    expect(FATE.steward).toMatchObject({
       name: 'Steward',
       objective: 'Consolidate Your Imperial Power',
       set: 1,

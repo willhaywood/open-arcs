@@ -158,7 +158,8 @@ function preludeOf(state: GameState, faction: FactionId, card: string): Action {
 describe('the Advocate\'s setup', () => {
   it('the Advocate is the fourth fate built, and it is Fate Set 4', () => {
     expect(FATES).toEqual(['steward', 'founder', 'magnate', 'advocate'])
-    expect(FATE.advocate).toEqual({
+    // The table's summary of what moves the marker is the web app's to check (`fates.test.ts`).
+    expect(FATE.advocate).toMatchObject({
       name: 'Advocate',
       objective: 'Prove Yourself to the Overseers',
       set: 4,

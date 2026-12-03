@@ -178,7 +178,8 @@ const powered = (state: GameState, power: Partial<Record<FactionId, number>>): G
 describe('the Founder\'s setup', () => {
   it('the Founder is the second fate built, and it is Fate Set 2', () => {
     expect(FATES[1]).toBe('founder')
-    expect(FATE.founder).toEqual({
+    // The table's summary of what moves the marker is the web app's to check (`fates.test.ts`).
+    expect(FATE.founder).toMatchObject({
       name: 'Founder',
       objective: 'Inspire Confidence in the Cause',
       set: 2,

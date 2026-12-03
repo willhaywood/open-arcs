@@ -10,6 +10,7 @@ import { ChapterInterlude } from './components/ChapterInterlude.js'
 import { EventStop } from './components/EventStop.js'
 import { GameOverScreen } from './components/GameOverScreen.js'
 import { Board } from './components/Board.js'
+import { FateCallout } from './components/FateCallout.js'
 import { CourtPanel } from './components/CourtPanel.js'
 import { DraftScreen } from './components/DraftScreen.js'
 import { EmpireSheet, hasEmpire } from './components/EmpireSheet.js'
@@ -180,6 +181,8 @@ export function App(): JSX.Element {
             <Watching canAct={acting}>
               <Board state={state} cont={cont} />
             </Watching>
+            {/* Campaign: a banner over the map as an objective marker moves. Every seat sees it. */}
+            <FateCallout state={state} />
           </div>
           <AmbitionTrack state={state} cont={cont} />
           {/*
