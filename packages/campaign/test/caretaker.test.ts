@@ -454,9 +454,11 @@ describe('Find the Golems', () => {
 // --- Stone-Speakers -----------------------------------------------------------------------------------
 
 describe('Stone-Speakers: ending the turn on a declaration', () => {
-  /** What a declaration by `faction` goes on to, as the campaign's hook answers it. */
-  const declared = (state: GameState, faction: FactionId): Action =>
-    stoppable(state).hooks.afterDeclare?.(stoppable(state), faction, STOP) ?? STOP
+  /** What a declaration by `faction` in `current`'s turn goes on to, as the campaign's hook answers it. */
+  const declared = (state: GameState, faction: FactionId, current: FactionId = faction): Action => {
+    const during = { ...stoppable(state), current }
+    return during.hooks.afterDeclare?.(during, faction, STOP) ?? STOP
+  }
 
   const endTurn: Action = { type: 'turn/end', faction: 'yellow' }
   const rollThen = (r: RuleResult): Action | undefined =>
@@ -470,6 +472,11 @@ describe('Stone-Speakers: ending the turn on a declaration', () => {
     const r = run(state, declared(state, 'yellow'))
     expect(prompt(r)).toBe('Stone-Speakers: end your turn now, take Golems from rivals and roll for Crises?')
     expect(labels(r)).toEqual(['End your turn now', 'Carry on with your turn'])
+  })
+
+  it('a declaration in a rival\'s turn asks nothing: there is no turn of the Caretaker\'s to end', () => {
+    // As when the Steward's Bargain has the Caretaker secure Populist Demands and declare.
+    expect(declared(set(), 'yellow', 'red')).toEqual(STOP)
   })
 
   it('carrying on goes on with the turn, and nothing is taken or rolled', () => {

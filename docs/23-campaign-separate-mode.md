@@ -1603,7 +1603,8 @@ same-seed census was not run.
   and nobody is second. A unique runner-up is second. A leader's traits that change the scoring
   are not read. At two players the second, absent rival counts.
 - **The Prelude actions that discard their card** are every Guild card's but Relic Fence's, and
-  Lattice Spies' seize. The Guild cards a loyal Guild grants in the Prelude are not limited by
+  Lattice Spies' seize. What counts is that the card went to the discard pile: Silver-Tongues and
+  the Cartels keep their card when the rival's resource is gone, and advance nothing. The Guild cards a loyal Guild grants in the Prelude are not limited by
   Overseers; no such card is in the campaign's Court deck.
 - **The marker moves only while the Advocate holds Overseers** at the moment of the action.
 - **The objective is 18** at two, three and four players, the one number the card prints.
@@ -1790,7 +1791,8 @@ census was not run.
   the Hearth would take them into empty slots.
 - **"Any Golems" is taken one at a time,** until the holder takes no more.
 - **Stone-Speakers asks on every declaration,** Golems with rivals or not, since the roll alone
-  may be worth ending the turn for.
+  may be worth ending the turn for. It asks only in its holder's own turn: a declaration in a
+  rival's turn (Populist Demands secured through the Steward's Bargain) has no turn of theirs to end.
 - **Stone-Speakers goes last** of what a declaration sets off. Parade Fleets and the Merchant
   League resolve first.
 - **Stone-Speakers rolls both dice,** as an Event does. The card names "the event die", but a

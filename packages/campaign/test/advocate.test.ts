@@ -15,6 +15,8 @@ import {
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   Location,
+  RESOURCES,
+  SILVER_TONGUES,
   advance,
   altsFor,
   applyExternal,
@@ -27,6 +29,7 @@ import {
   move,
   parseFigureId,
   replayGame,
+  spendable,
   startGame,
   unhandled,
 } from '@arcs/engine'
@@ -46,7 +49,6 @@ import {
   objectiveOf,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
-import { discardsItself } from '../src/advocate.js'
 import { departEnvoys } from '../src/court.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -441,15 +443,23 @@ describe('Prove Yourself to the Overseers', () => {
     expect(marker(r)).toBe(15)
   })
 
-  it('counts the Prelude actions that discard their card: every Guild card\'s but Relic Fence\'s, and Lattice Spies\' seize', () => {
-    const prelude = (ability: string): Action => ({ type: 'turn/prelude-guild', ability, faction: 'yellow' })
-    for (const ability of ['fill-slots', 'gates', 'gain-three', 'silver-tongues-card', 'farseers', 'cartel']) {
-      expect(discardsItself(prelude(ability)), ability).toBe(true)
+  it('a Prelude action that keeps its card advances nothing: Silver-Tongues finding the resource gone', () => {
+    const state = allowed(giving(set(), 'yellow', SILVER_TONGUES))
+    const gone = RESOURCES.find((r) => !spendable(state, 'blue').includes(r))!
+    const steal: Action = {
+      type: 'turn/prelude-guild',
+      ability: 'silver-tongues-resource',
+      kind: 'silver-tongues-resource',
+      card: SILVER_TONGUES,
+      rival: 'blue',
+      resource: gone,
+      faction: 'yellow',
+      suit: 'Administration',
+      pips: 2,
     }
-    expect(discardsItself(prelude('relic-fence'))).toBe(false)
-    expect(discardsItself({ type: 'turn/lattice-seize', faction: 'yellow' })).toBe(true)
-    expect(discardsItself({ type: 'turn/prelude-lore', faction: 'yellow' })).toBe(false)
-    expect(discardsItself({ type: 'turn/seize', faction: 'yellow' })).toBe(false)
+    const r = run(state, steal)
+    expect(hasGuild(r.state, 'yellow', SILVER_TONGUES)).toBe(true)
+    expect(marker(r)).toBe(18)
   })
 
   it('a rival\'s Prelude action moves no marker', () => {

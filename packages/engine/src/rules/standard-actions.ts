@@ -2713,6 +2713,9 @@ function offerGuildAlt(
     // And Golem Beacon's Awaken.
     case 'awaken':
       throw new Error('Awaken is not resolved by the base rules')
+    // And Informants' Spy.
+    case 'spy':
+      throw new Error('Spy is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

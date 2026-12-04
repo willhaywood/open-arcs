@@ -28,6 +28,7 @@ import {
   CourtPile,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
+  LATTICE_SPIES,
   contentsOf,
   courtCard,
   hasGuild,
@@ -85,13 +86,29 @@ export function overseersAllow(state: GameState, faction: FactionId): boolean | 
 }
 
 /**
- * Whether `action` is the Prelude action of a Guild card that discards itself. Every Guild card's
- * Prelude action pays with the card but Relic Fence's (`rules/turn.ts`), and Lattice Spies seizes
- * the initiative by discarding itself in the Prelude, where the base rules ask about seizing.
+ * The Guild card a Prelude action would pay with: the card on a Guild card's Prelude action, and
+ * Lattice Spies for its seize, which discards the card in the Prelude where the base rules ask
+ * about seizing. Undefined for any other action.
  */
-export function discardsItself(action: Action): boolean {
-  if (action.type === 'turn/lattice-seize') return true
-  return action.type === 'turn/prelude-guild' && action['ability'] !== 'relic-fence'
+function preludeCard(action: Action): string | undefined {
+  if (action.type === 'turn/lattice-seize') return LATTICE_SPIES
+  return action.type === 'turn/prelude-guild' ? (action['card'] as string) : undefined
+}
+
+/**
+ * Whether a Guild card's Prelude action discarded its card: held before, in the Court discard
+ * after. Read from what happened rather than from the action, since Relic Fence's never pays with
+ * the card and Silver-Tongues' and the Cartel's do not when the rival's resource is gone
+ * (`rules/turn.ts`).
+ */
+export function discardedItself(before: GameState, after: GameState, action: Action): boolean {
+  const card = preludeCard(action)
+  if (card === undefined) return false
+  const faction = action['faction'] as FactionId
+  return (
+    contentsOf(before.courtCards, CourtPile.secured(faction)).includes(card) &&
+    contentsOf(after.courtCards, CourtPile.discard()).includes(card)
+  )
 }
 
 // --- Guild Investigators: Recover ----------------------------------------------------------------

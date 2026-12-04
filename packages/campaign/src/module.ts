@@ -13,7 +13,7 @@ import {
   FOR_A_PRELUDE,
   FOR_A_RECOVER,
   advocateMoves,
-  discardsItself,
+  discardedItself,
   performRecover,
   recoverAsk,
   takesRecover,
@@ -303,14 +303,12 @@ export const CampaignModule: RuleModule = {
         return afterAdvocate(performRecover(state, action), action, FOR_A_RECOVER, 'Recover')
       // A Guild card's Prelude action that discards the card, which the Advocate's objective counts.
       case 'turn/prelude-guild':
-      case 'turn/lattice-seize':
-        if (!discardsItself(action) || !advocateMoves(state, action['faction'] as FactionId)) return unhandled(state)
-        return afterAdvocate(
-          TurnModule.perform(state, action),
-          action,
-          FOR_A_PRELUDE,
-          'a Guild card that discarded itself',
-        )
+      case 'turn/lattice-seize': {
+        if (!advocateMoves(state, action['faction'] as FactionId)) return unhandled(state)
+        const result = TurnModule.perform(state, action)
+        if (!discardedItself(state, result.state, action)) return result
+        return afterAdvocate(result, action, FOR_A_PRELUDE, 'a Guild card that discarded itself')
+      }
       // The Caretaker's Golems (`caretaker.ts`): spending one in a Prelude, its action, and where
       // a spent or discarded one goes.
       case 'campaign/golem-spend':

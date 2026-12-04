@@ -170,6 +170,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(FATE_ALTS.find((a) => a.id === 'spy')).toMatchObject({ card: INFORMANTS, on: 'Influence' })
   })
 
+  it('Informants\' Spy is refused by the base rules, which do not know what it does', () => {
+    const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'spy', then: THEN }
+    expect(() => advance(holding(base(), 'red', INFORMANTS), take, registry)).toThrow('Spy is not resolved by the base rules')
+  })
+
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {
     expect(courtCard(PARADE_FLEETS)).toMatchObject({
       id: 'f02-02',
