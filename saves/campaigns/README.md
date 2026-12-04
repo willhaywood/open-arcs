@@ -13,7 +13,8 @@ to step through a whole event with: Blight Crises that damage and destroy, ships
 ships shield, and two Vox cards in the Court.
 
 The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games
-have red as the Steward and blue as the Advocate.
+have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the
+Steward and blue as the Caretaker.
 
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
@@ -34,6 +35,9 @@ have red as the Steward and blue as the Advocate.
 | `advocate-recover.json` | blue, the Advocate, is at a Move with Guild Investigators' Recover on offer (3 Court cards to attach to) | 26 | 911 |
 | `advocate-prelude.json` | blue, the Advocate, is at a Prelude with 3 Guild card Prelude action(s) open under Guild Overseers | 23 | 446 |
 | `advocate-attached.json` | blue may secure a Court card with a Guild card attached to it | 35 | 442 |
+| `caretaker-awaken.json` | blue, the Caretaker, is at an Influence with Golem Beacon's Awaken on offer | 7 | 57 |
+| `caretaker-spend.json` | yellow is at a Prelude with 1 Awake Golem(s) to spend | 7 | 414 |
+| `caretaker-place.json` | blue chooses which of 3 rivals a spent or discarded Golem goes to | 7 | 147 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

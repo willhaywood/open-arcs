@@ -7,6 +7,7 @@
 
 import {
   ADVOCATE_OBJECTIVE,
+  CARETAKER_OBJECTIVE,
   FATE,
   FOUNDER_OBJECTIVE,
   MAGNATE_OBJECTIVE,
@@ -49,6 +50,7 @@ const START: Readonly<Record<FateId, Readonly<Record<number, number>>>> = {
   founder: FOUNDER_OBJECTIVE,
   magnate: MAGNATE_OBJECTIVE,
   advocate: ADVOCATE_OBJECTIVE,
+  caretaker: CARETAKER_OBJECTIVE,
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {

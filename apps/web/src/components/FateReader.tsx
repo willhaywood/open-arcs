@@ -42,6 +42,13 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined): Face[] {
     { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
     // A fate's cards are numbered within its set and drawn from its folder, in a game or before one.
     ...cards.map((c) => ({ key: c.id, label: c.name, art: fateCardArt(c.id)!, note: c.where })),
+    // The laws it brings into force, which bind every player.
+    ...(FATE[fate].laws ?? []).map((law) => ({
+      key: law.id,
+      label: law.name,
+      art: fateCardArt(law.id)!,
+      note: 'a law in force for every player' as string | undefined,
+    })),
   ]
 }
 

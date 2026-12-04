@@ -61,6 +61,7 @@ import {
   slotCapacity,
   openSlots,
   parseResourceToken,
+  tokenName,
   spendToken,
 } from '../resources.js'
 import { system as systemInfo } from '../board.js'
@@ -1209,7 +1210,20 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
       kind: 'resource',
       target: token,
       cost,
-      label: `Take ${parseResourceToken(token).resource} (${cost} key${cost === 1 ? '' : 's'})`,
+      label: `Take ${tokenName(token)} (${cost} key${cost === 1 ? '' : 's'})`,
+    })
+  }
+
+  // What a mode keeps for the victim outside their slots that a raid can take, at its own cost.
+  for (const { token, keys } of state.hooks.alsoRaidable?.(state, victim) ?? []) {
+    if (keys > ctx.keys) continue
+    options.push({
+      type: 'battle/raid-take',
+      ctx,
+      kind: 'resource',
+      target: token,
+      cost: keys,
+      label: `Take ${tokenName(token)} (${keys} key${keys === 1 ? '' : 's'})`,
     })
   }
 
@@ -1275,11 +1289,10 @@ function performRaidTake(
      * costing the raider the full key price.
      */
     const open = openSlots(next.resources, slotsOf(next, ctx.faction))[0]
-    const r = parseResourceToken(target).resource
     next = {
       ...next,
       resources: move(next.resources, target, open ?? ResourceSlot.overflow(ctx.faction)),
-      log: [...next.log, `${ctx.faction} raided ${r} from ${victim}`],
+      log: [...next.log, `${ctx.faction} raided ${tokenName(target)} from ${victim}`],
     }
     if (open === undefined) {
       const paid: Resolve = { ...ctx, keys: ctx.keys - cost }

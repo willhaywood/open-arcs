@@ -21,8 +21,21 @@ import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
 import { fateArt, fateCardArt } from '../campaign-art.js'
+import type { TokenArt } from '../golems.js'
 
 export type DraftKind = 'leader' | 'lore'
+
+/**
+ * What a held card carries on it, drawn in its pill and in its reader: the Golems on the
+ * Caretaker's Golem Hearth. `badge` is a small piece of art after the tokens (the Golem key art,
+ * their raid price) and `note` says what they are, in the hover text and the reader.
+ */
+export interface OnCard {
+  readonly tokens: readonly TokenArt[]
+  readonly badge?: string | undefined
+  readonly badgeLabel?: string | undefined
+  readonly note: string
+}
 
 /** A Fate Set's lore (the Steward's Imperial Authority) is drawn from its set, not the lore folder. */
 export function cardArt(id: string, kind: DraftKind): string {
@@ -93,12 +106,15 @@ export function CardPill({
   id,
   kind,
   owner,
+  onCard,
 }: {
   id: string
   kind: DraftKind
   owner?: FactionId | undefined
+  onCard?: OnCard | undefined
 }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const carried = onCard !== undefined && onCard.tokens.length > 0 ? onCard : undefined
   return (
     <>
       <button
@@ -110,13 +126,27 @@ export function CardPill({
          * appears in places where whose card it is carries the meaning — a battle interrupt is
          * only comprehensible if you know which side owns the card that fired.
          */
-        title={`${cardName(id, kind)} — ${owner === undefined ? kind : `${owner}'s ${kind}`}, click to read`}
+        title={
+          `${cardName(id, kind)} — ${owner === undefined ? kind : `${owner}'s ${kind}`}` +
+          (carried === undefined ? '' : `. ${carried.note}: ${carried.tokens.map((t) => t.label).join(', ')}`) +
+          ', click to read'
+        }
         onClick={() => setOpen(true)}
       >
         <span className="pb-guild-name">{cardName(id, kind)}</span>
+        {carried === undefined ? null : (
+          <>
+            {carried.tokens.map((t, i) => (
+              <img key={i} className={`pb-card-token ${t.ring}`} src={t.src} alt={t.label} />
+            ))}
+            {carried.badge === undefined ? null : (
+              <img className="pb-guild-keys" src={carried.badge} alt={carried.badgeLabel ?? ''} />
+            )}
+          </>
+        )}
       </button>
       {open ? (
-        <LeaderCardReader id={id} kind={kind} owner={owner} onClose={() => setOpen(false)} />
+        <LeaderCardReader id={id} kind={kind} owner={owner} onCard={onCard} onClose={() => setOpen(false)} />
       ) : null}
     </>
   )
@@ -127,12 +157,15 @@ export function LeaderCardReader({
   kind,
   owner,
   action,
+  onCard,
   onClose,
 }: {
   id: string
   kind: DraftKind
   /** Set when the card is already held, so the reader can say by whom. */
   owner?: FactionId | undefined
+  /** What the card carries, listed under it: the Golems on the Golem Hearth. */
+  onCard?: OnCard | undefined
   /** Present only while the card can still be taken. */
   action?: Action | undefined
   onClose: () => void
@@ -163,6 +196,29 @@ export function LeaderCardReader({
               held by {owner}
             </div>
           ) : null}
+
+          {onCard === undefined ? null : (
+            <div className="draft-on-card">
+              <div className="draft-on-card-head">
+                {onCard.note}
+                {onCard.badge === undefined ? null : (
+                  <img className="draft-on-card-badge" src={onCard.badge} alt={onCard.badgeLabel ?? ''} title={onCard.badgeLabel} />
+                )}
+              </div>
+              {onCard.tokens.length === 0 ? (
+                <div className="draft-on-card-empty">None</div>
+              ) : (
+                <ul>
+                  {onCard.tokens.map((t, i) => (
+                    <li key={i}>
+                      <img className={t.ring} src={t.src} alt="" />
+                      <span>{t.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           <div className="draft-reader-actions">
             {action !== undefined ? (

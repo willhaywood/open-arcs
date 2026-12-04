@@ -28,7 +28,7 @@
  */
 
 import { citiesInReserve } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -38,11 +38,9 @@ import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
+import { tokenArt } from '../golems.js'
+import type { TokenArt } from '../golems.js'
 
-const iconFor = (r: Resource): string => asset(`game-assets/icon/${r.toLowerCase()}.webp`)
-
-/** The resource a token id names, e.g. `Fuel#5`. */
-const resourceOf = (token: string): Resource => token.slice(0, token.indexOf('#')) as Resource
 
 interface Move {
   action: Action
@@ -190,7 +188,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
             <h3 className="da-force-head">Arriving — no room for it as things stand</h3>
             <div className="sb-tokens" data-drop="arrivals">
               {arrivals.map((t) => (
-                <Token key={t} token={t} held={held === t} onDown={() => put(t)} />
+                <Token key={t} token={t} art={tokenArt(state, t)} held={held === t} onDown={() => put(t)} />
               ))}
             </div>
           </section>
@@ -216,6 +214,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
                     move={held === null ? undefined : moveFor(held, slot.id)}
                     legal={legal(slot.id)}
                     heldToken={held}
+                    art={(t) => tokenArt(state, t)}
                     onDrop={() => {
                       if (held !== null) release(held, slot.id)
                     }}
@@ -259,7 +258,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
       </div>
 
       {at !== null && held !== null ? (
-        <img className="sb-ghost" src={iconFor(resourceOf(held))} alt="" style={{ left: at.x, top: at.y }} />
+        <img className="sb-ghost" src={tokenArt(state, held).src} alt="" style={{ left: at.x, top: at.y }} />
       ) : null}
     </div>,
     document.body,
@@ -278,6 +277,7 @@ function Slot({
   move,
   legal,
   heldToken,
+  art,
   onDrop,
   onLift,
 }: {
@@ -285,6 +285,7 @@ function Slot({
   move: Move | undefined
   legal: boolean
   heldToken: string | null
+  art: (token: string) => TokenArt
   onDrop: () => void
   onLift: (token: string) => void
 }): JSX.Element {
@@ -303,9 +304,9 @@ function Slot({
         slot.locked
           ? undefined // the group carries the explanation
           : move?.eject !== undefined
-            ? `Land here — the ${resourceOf(move.eject)} is returned to the supply`
+            ? `Land here — the ${art(move.eject).label} is discarded`
             : move?.swap !== undefined
-              ? `Swap with the ${resourceOf(move.swap)}`
+              ? `Swap with the ${art(move.swap).label}`
               : `Costs ${slot.keys} keys to raid`
       }
     >
@@ -318,6 +319,7 @@ function Slot({
         {slot.token === undefined ? null : (
           <Token
             token={slot.token}
+            art={art(slot.token)}
             held={heldToken === slot.token}
             onDown={() => onLift(slot.token!)}
           />
@@ -329,20 +331,22 @@ function Slot({
 
 function Token({
   token,
+  art,
   held,
   onDown,
 }: {
   token: string
+  art: TokenArt
   held: boolean
   onDown: () => void
 }): JSX.Element {
-  const r = resourceOf(token)
   return (
     <img
       className={`sb-token${held ? ' held' : ''}`}
-      src={iconFor(r)}
-      alt={r}
-      title={r}
+      data-token={token}
+      src={art.src}
+      alt={art.label}
+      title={art.label}
       draggable={false}
       onPointerDown={(e) => {
         e.stopPropagation()

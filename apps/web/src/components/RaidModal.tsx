@@ -23,11 +23,8 @@ import { useModalDrag } from '../modal-drag.js'
 import { colorName, colorOf } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
+import { tokenArt } from '../golems.js'
 
-const resourceIcon = (r: string): string => asset(`game-assets/icon/${r.toLowerCase()}.webp`)
-
-/** The resource a token id names, e.g. `Fuel#5`. */
-const resourceOf = (token: string): string => token.slice(0, token.indexOf('#'))
 
 /**
  * A price, drawn with the game's own key art — the same `keys-N` image the player board stamps on
@@ -123,16 +120,17 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
         </div>
 
         {shelf('Resources', resources, (a) => {
-          const r = resourceOf(String(a['target']))
+          // A resource by its type, or in a campaign a Golem by the face it shows.
+          const art = tokenArt(state, String(a['target']))
           return (
             <button
               key={String(a['target'])}
               className="raid-item"
-              title={`Take ${r} for ${String(a['cost'])} keys`}
+              title={`Take the ${art.label} for ${String(a['cost'])} keys`}
               onClick={() => store.apply(a)}
             >
-              <img src={resourceIcon(r)} alt={r} />
-              <span className="raid-name">{r}</span>
+              <img src={art.src} alt={art.label} />
+              <span className="raid-name">{art.label}</span>
               <Price n={a['cost'] as number} />
             </button>
           )

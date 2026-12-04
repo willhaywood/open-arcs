@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !f.startsWith('magnate-') && !f.startsWith('advocate-'))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -139,6 +139,21 @@ describe('the Magnate\'s saves', () => {
     const { result } = load('advocate-prelude.json')
     expect(types('advocate-prelude.json')).toContain('turn/prelude-guild')
     expect(hasGuild(result.state, 'blue', GUILD_OVERSEERS)).toBe(true)
+  })
+
+  it('there are three for the Caretaker, and the Caretaker is blue in each', () => {
+    const caretaker = readdirSync(DIR).filter((f) => f.startsWith('caretaker-')).sort()
+    expect(caretaker).toEqual(['caretaker-awaken.json', 'caretaker-place.json', 'caretaker-spend.json'])
+    for (const file of caretaker) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('caretaker')
+  })
+
+  it('the Awaken, a spend and a pass-on: each parked on its ask', () => {
+    const awaken = load('caretaker-awaken.json').result
+    const offered = awaken.continue.kind === 'ask' ? awaken.continue.actions : []
+    expect(awaken.continue.kind === 'ask' && awaken.continue.faction).toBe('blue')
+    expect(offered.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'awaken')).toBe(true)
+    expect(types('caretaker-spend.json')).toContain('campaign/golem-spend')
+    expect(types('caretaker-place.json')).toContain('campaign/golem-place')
   })
 
   it('the attached card: a Secure on offer of a Court card with a card attached to it', () => {

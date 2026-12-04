@@ -22,6 +22,8 @@ import {
   FATE_ALTS,
   FATE_GUILD,
   FATE_LORE,
+  GOLEM_BEACON,
+  GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
@@ -32,6 +34,7 @@ import {
   MINING_INTEREST,
   PARADE_FLEETS,
   ResourceSlot,
+  STONE_SPEAKERS,
   advance,
   altsFor,
   attachedTo,
@@ -104,6 +107,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       MERCHANT_LEAGUE,
       GUILD_INVESTIGATORS,
       GUILD_OVERSEERS,
+      STONE_SPEAKERS,
     ])
   })
 
@@ -138,6 +142,20 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(FATE_ALTS.map((a) => a.card)).not.toContain(GUILD_OVERSEERS)
   })
 
+  it('the Caretaker\'s cards: Golem Beacon and Golem Hearth are lore, Stone-Speakers a Material Guild card with no key cost', () => {
+    expect(loreCard(GOLEM_BEACON)).toEqual({ id: 'f05-02', name: 'Golem Beacon', set: 'fate' })
+    expect(loreCard(GOLEM_HEARTH)).toEqual({ id: 'f05-03', name: 'Golem Hearth', set: 'fate' })
+    expect(courtCard(STONE_SPEAKERS)).toMatchObject({
+      id: 'f05-04',
+      name: 'Stone-Speakers',
+      kind: 'guild',
+      suit: 'Material',
+      keys: 0,
+    })
+    // Awaken is the Beacon's, on Influence, and only a mode can say when it is open.
+    expect(FATE_ALTS.find((a) => a.id === 'awaken')).toMatchObject({ card: GOLEM_BEACON, source: 'lore', on: 'Influence' })
+  })
+
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {
     expect(courtCard(PARADE_FLEETS)).toMatchObject({
       id: 'f02-02',
@@ -151,7 +169,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
   it('Imperial Authority is lore, by either lookup, and reads as lore in the court', () => {
     expect(loreCard(IMPERIAL_AUTHORITY)).toEqual({ id: 'f01-02', name: 'Imperial Authority', set: 'fate' })
     expect(findLore(IMPERIAL_AUTHORITY)).toBe(loreCard(IMPERIAL_AUTHORITY))
-    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY])
+    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY, GOLEM_BEACON, GOLEM_HEARTH])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })
 

@@ -42,6 +42,7 @@ import {
   GALACTIC_RIFLES,
   LIVING_STRUCTURES,
   SURVIVAL_OVERRIDES,
+  GOLEM_BEACON,
   hasLore,
 } from './lore.js'
 import { riflesSources } from './rules/battle.js'
@@ -418,6 +419,16 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Recover — attach the top discarded Guild card to a Court card',
     on: 'Move',
     available: (state) => topDiscardedGuild(state) !== undefined && recoverSlots(state).length > 0,
+  },
+  // Golem Beacon — "Awaken (Influence)": take the Golems you control from the map onto your Golem
+  // Hearth. Where the Golems are is the mode's to know, so it says when there are any to take.
+  {
+    id: 'awaken',
+    card: GOLEM_BEACON,
+    source: 'lore',
+    label: 'Awaken — take the Golems you control onto your Golem Hearth',
+    on: 'Influence',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'awaken') === true,
   },
 ]
 

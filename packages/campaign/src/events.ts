@@ -18,13 +18,14 @@
  * Imperial Council was secured in, the Council's decision replaces the event (`court.ts`).
  *
  * The dice, each Blight Crisis and each Fate Crisis are a stop, which the roller sends on
- * (`steps.ts`). The one card with a Fate Crisis so far is the Magnate's Merchant League
- * (`magnate.ts`).
+ * (`steps.ts`). The cards with a Fate Crisis are the Magnate's Merchant League (`magnate.ts`)
+ * and the Caretaker's Golem Hearth (`caretaker.ts`).
  */
 
 import {
   CardLocation,
   CheckSeize,
+  GOLEM_HEARTH,
   Continue as C,
   Location,
   StartRound,
@@ -43,6 +44,7 @@ import {
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { hearthCrisis } from './caretaker.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
@@ -429,13 +431,13 @@ export function performFateCrises(state: GameState, action: Action): RuleResult 
   const crisis = fateCrises(state)[at - 1]
   if (at > of || crisis === undefined) return { state, continue: C.then(then) }
   const { card, holder } = crisis
-  // Merchant League is the only card with a Fate Crisis so far.
-  const done = leagueCrisis(state, holder)
+  const hearth = card === GOLEM_HEARTH
+  const done = hearth ? hearthCrisis(state, holder) : leagueCrisis(state, holder)
   return pause(
     done.state,
     { kind: 'fate', card, holder, at, of, lines: [done.line] },
     FateCrises(at + 1, of, then),
-    'The Fate Crisis: Merchant League',
+    `The Fate Crisis: ${hearth ? 'Golem Hearth' : 'Merchant League'}`,
   )
 }
 

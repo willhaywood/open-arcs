@@ -15,15 +15,19 @@
 
 import {
   DEALMAKERS,
+  GOLEM_BEACON,
+  GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  STONE_SPEAKERS,
 } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
 import { setUpAdvocate } from './advocate.js'
+import { caretakerAdvance, setUpCaretaker } from './caretaker.js'
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
@@ -37,6 +41,11 @@ export interface FateInfo {
   readonly set: number
   /** The cards the fate's setup gives its player, for a table that wants to read them. */
   readonly cards: readonly string[]
+  /**
+   * The laws the fate's setup brings into force, printed as cards of its set: `fNN-xx` and the
+   * law's name. Absent for a fate that adds none.
+   */
+  readonly laws?: readonly { readonly id: string; readonly name: string }[]
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
@@ -77,6 +86,18 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
     advances: ['3 for each Guild card Prelude that discards the card', '2 for each Recover'],
     when: 'while holding Guild Overseers',
+  },
+  caretaker: {
+    name: 'Caretaker',
+    objective: 'Find the Golems',
+    set: 5,
+    cards: [GOLEM_BEACON, GOLEM_HEARTH, STONE_SPEAKERS],
+    laws: [
+      { id: 'f05-05', name: 'Golems' },
+      { id: 'f05-06', name: 'Golem Actions' },
+    ],
+    advances: ['2 for each Golem held, on each ambition won', '2 each time any player spends a Golem in their Prelude'],
+    when: 'at any time',
   },
 }
 
@@ -122,6 +143,9 @@ export function setUpFates(state: GameState): GameState {
       case 'advocate':
         next = setUpAdvocate(next, faction)
         break
+      case 'caretaker':
+        next = setUpCaretaker(next, faction)
+        break
       case undefined:
         break
     }
@@ -156,6 +180,9 @@ export function advanceForWins(state: GameState): GameState {
       case 'founder':
         next = advance(next, win.faction, founderAdvance(next, win.faction), `winning ${win.ambition}`)
         break
+      case 'caretaker':
+        next = advance(next, win.faction, caretakerAdvance(next, win.faction), `winning ${win.ambition} with their Golems`)
+        break
       // The Magnate's objective moves only in a Summit (`summit.ts`), and the Advocate's only as
       // they use their Guild cards (`advocate.ts`).
       case 'magnate':
@@ -178,6 +205,7 @@ export function advanceForChapterEnd(state: GameState): GameState {
       case 'steward':
       case 'magnate':
       case 'advocate':
+      case 'caretaker':
       case undefined:
         break
     }

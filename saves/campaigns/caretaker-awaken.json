@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "options": {
+    "board": "BoardFull",
+    "factions": [
+      "red",
+      "yellow",
+      "blue",
+      "white"
+    ],
+    "seed": 7,
+    "npcColors": [
+      "empire",
+      "blights",
+      "free"
+    ],
+    "modules": [
+      "campaign"
+    ],
+    "ext": {
+      "campaign": {
+        "fates": {
+          "red": "steward",
+          "blue": "caretaker"
+        }
+      }
+    }
+  },
+  "journal": [
+    "campaign/place(faction=\"red\",piece=\"Starport\",system=\"4-Arrow\")",
+    "campaign/place(faction=\"yellow\",piece=\"City\",system=\"4-Crescent\")",
+    "campaign/place(faction=\"blue\",piece=\"Starport\",system=\"4-Crescent\")",
+    "campaign/place(faction=\"white\",piece=\"City\",system=\"5-Hex\")",
+    "campaign/place(faction=\"white\",piece=\"Starport\",system=\"4-Arrow\")",
+    "campaign/place(faction=\"blue\",piece=\"City\",system=\"5-Arrow\")",
+    "campaign/place(faction=\"yellow\",piece=\"Starport\",system=\"4-Hex\")",
+    "campaign/place(faction=\"red\",piece=\"City\",system=\"5-Crescent\")",
+    "turn/lead(card=\"Administration-3\",faction=\"red\",suit=\"Administration\")",
+    "ambition/declare(ambition=\"Tyrant\",faction=\"red\",pips=3,suit=\"Administration\")",
+    "turn/prelude-done(faction=\"red\",pips=3,suit=\"Administration\")",
+    "action/take(action=\"Tax\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":1,\"total\":3})",
+    "action/tax-city(city=\"yellow/City/1\",faction=\"red\",system=\"4-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":1,\"total\":3})",
+    "action/take(action=\"Tax\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3})",
+    "action/tax-city(city=\"free/City/5\",faction=\"red\",system=\"5-Hex\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3})",
+    "resources/arrange-move(faction=\"red\",swap=\"Relic#5\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Fuel#3\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Fuel#3\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Relic#5\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Relic#5\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Fuel#3\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Fuel#3\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Relic#5\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Relic#5\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Fuel#3\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Fuel#3\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Relic#5\")",
+    "resources/arrange-move(eject=\"Relic#5\",faction=\"red\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}},to=\"cityslot:red:0\",token=\"Psionic#4\")",
+    "resources/arrange-done(faction=\"red\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Hex\",\"city\":\"free/City/5\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Hex\",\"building\":\"free/City/5\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":2,\"total\":3},\"resource\":\"Psionic\"}})",
+    "action/take(action=\"Tax\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3})",
+    "action/tax-city(city=\"red/City/1\",faction=\"red\",system=\"5-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3})",
+    "resources/arrange-move(faction=\"red\",swap=\"Psionic#4\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},to=\"cityslot:red:0\",token=\"Fuel#3\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Fuel#3\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},to=\"cityslot:red:0\",token=\"Psionic#4\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Psionic#4\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},to=\"cityslot:red:0\",token=\"Fuel#3\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Fuel#3\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},to=\"cityslot:red:0\",token=\"Psionic#4\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Psionic#4\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},to=\"cityslot:red:0\",token=\"Fuel#3\")",
+    "resources/arrange-move(faction=\"red\",swap=\"Fuel#3\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},to=\"cityslot:red:0\",token=\"Psionic#4\")",
+    "resources/arrange-discard(faction=\"red\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},token=\"Psionic#4\")",
+    "resources/arrange-discard(faction=\"red\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},token=\"Relic#5\")",
+    "resources/arrange-discard(faction=\"red\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}},token=\"Fuel#3\")",
+    "resources/arrange-done(faction=\"red\",then={\"type\":\"leaders/mythic\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"city\":\"red/City/1\",\"then\":{\"type\":\"leaders/ruthless\",\"faction\":\"red\",\"system\":\"5-Crescent\",\"building\":\"red/City/1\",\"kind\":\"tax\",\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Administration\",\"done\":3,\"total\":3},\"resource\":\"Relic\"}})",
+    "turn/pivot(card=\"Aggression-1\",faction=\"yellow\",suit=\"Aggression\")",
+    "turn/seize(card=\"Construction-4\",faction=\"yellow\",pips=1,suit=\"Aggression\")",
+    "turn/prelude-discard(faction=\"yellow\",pips=1,resource=\"Fuel\",suit=\"Aggression\")",
+    "turn/prelude-done(faction=\"yellow\",pips=1,suit=\"Aggression\")",
+    "action/take(action=\"Move\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1})",
+    "action/skip(faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1})",
+    "campaign/mirror(card=\"Event-2\",faction=\"blue\",pips=3)",
+    "turn/prelude-battle(faction=\"blue\",pips=3,resource=\"Weapon\",suit=\"Administration\")",
+    "turn/prelude-spend(action=\"Move\",faction=\"blue\",pips=3,resource=\"Fuel\",suit=\"Administration\")",
+    "action/move-pick(faction=\"blue\",from=\"4-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Administration\",\"pips\":3},to=\"4-Gate\")",
+    "action/move-ships(count=1,faction=\"blue\",from=\"4-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Administration\",\"pips\":3},to=\"4-Gate\")",
+    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-ships\",\"faction\":\"blue\",\"from\":\"4-Crescent\",\"to\":\"4-Gate\",\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Administration\",\"pips\":3}},to=\"4-Gate\")",
+    "action/move-more(faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Administration\",\"pips\":3},to=\"3-Gate\")",
+    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-more-go\",\"faction\":\"blue\",\"to\":\"3-Gate\",\"group\":[\"blue/Ship/1\"],\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Administration\",\"pips\":3}},to=\"3-Gate\")",
+    "action/take(action=\"Battle\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":1,\"total\":3})",
+    "battle/system(faction=\"blue\",system=\"3-Gate\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":1,\"total\":3})",
+    "battle/roll(assault=0,enemy=\"blights\",faction=\"blue\",raid=0,skirmish=1,system=\"3-Gate\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":1,\"total\":3})",
+    "battle/finish(ctx={\"faction\":\"blue\",\"system\":\"3-Gate\",\"enemy\":\"blights\",\"self\":0,\"intercepted\":0,\"ships\":0,\"buildings\":0,\"keys\":0,\"dice\":[{\"die\":\"Skirmish\",\"face\":5}],\"razed\":false,\"then\":{\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":1,\"total\":3}},faction=\"blue\")",
+    "action/take(action=\"Battle\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":2,\"total\":3})",
+    "battle/system(faction=\"blue\",system=\"3-Gate\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":2,\"total\":3})",
+    "battle/cancel(faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":2,\"total\":3})",
+    "action/take(action=\"Influence\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Administration\",\"done\":3,\"total\":3})"
+  ]
+}
