@@ -60,7 +60,7 @@ function Line({ text, factions }: { text: string; factions: readonly string[] })
 }
 
 /** The dice as rolled. At the Council the event die's Crises face was not what decided it. */
-function Dice({ roll, from }: { roll: EventRoll; from: 'event' | 'council' | undefined }): JSX.Element {
+function Dice({ roll, from }: { roll: EventRoll; from: 'event' | 'council' | 'stone-speakers' | undefined }): JSX.Element {
   const crises = roll.outcome === 'crises'
   return (
     <p className="es-dice">
@@ -79,12 +79,27 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
         An Event card was played this round, so <Who faction={roll.roller} />, who holds the initiative, rolled the
         event dice.
       </>
+    ) : step.from === 'stone-speakers' ? (
+      <>
+        <Who faction={roll.roller} /> declared an ambition and ended their turn with Stone-Speakers, so they rolled
+        the event dice. Crises resolve; Edicts do not.
+      </>
     ) : (
       <>
         <Who faction={roll.roller} /> secured the Imperial Council and chose the Crises, so the dice were rolled for
         the cluster and the symbol.
       </>
     )
+
+  if (roll.outcome === 'edicts' && step.from === 'stone-speakers') {
+    return (
+      <>
+        <p className="es-why">{why}</p>
+        <h3 className="es-h">What follows</h3>
+        <p className="es-next">The Edicts, which Stone-Speakers does not resolve. Nothing happens, and the turn ends.</p>
+      </>
+    )
+  }
 
   if (roll.outcome === 'edicts') {
     return (

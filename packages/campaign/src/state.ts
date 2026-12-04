@@ -64,8 +64,11 @@ export type EventStep =
   /** The dice (`CampaignState.lastEvent`), and what they lead to as the table stands. */
   | {
       readonly kind: 'roll'
-      /** Why they were rolled: an Event card was played, or the Council's securer chose the Crises. */
-      readonly from: 'event' | 'council'
+      /**
+       * Why they were rolled: an Event card was played, the Council's securer chose the Crises, or
+       * the Caretaker ended their turn with Stone-Speakers, which resolves no Edicts.
+       */
+      readonly from: 'event' | 'council' | 'stone-speakers'
       /** For the Crises: the systems where ships stand with Blight, in the order they resolve. */
       readonly struck: readonly SystemId[]
       /** For the Crises: the systems with Blight and no ship beside it, where nothing happens. */

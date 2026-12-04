@@ -52,6 +52,8 @@ const TITLES: Record<string, string> = {
   'campaign/league-gain': 'Merchant League',
   'campaign/golem-harvest': 'Harvester Golem',
   'campaign/golem-place': 'Golems',
+  'campaign/stone-end': 'Stone-Speakers',
+  'campaign/stone-take': 'Stone-Speakers',
 }
 
 /** The resource a tile option turns on. */

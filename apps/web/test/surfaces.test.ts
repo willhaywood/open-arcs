@@ -156,6 +156,10 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/golem-harvest', 'campaign/golem-place']) {
       expect(lone(type), type).toBe('modal')
     }
+    // Stone-Speakers' questions on a declaration: end the turn, then which Golems to take.
+    for (const type of ['campaign/stone-end', 'campaign/stone-take']) {
+      expect(lone(type), type).toBe('modal')
+    }
   })
 })
 
