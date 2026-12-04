@@ -6,7 +6,7 @@
  * modules untouched, which is the whole of the "base turn loop" in slice 0.
  */
 
-import { Continue as C, StartChapter, TurnModule, unhandled } from '@arcs/engine'
+import { Continue as C, StartChapter, TurnModule, UNHANDLED, unhandled } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
 import {
@@ -85,6 +85,16 @@ import { escortAsk, performEscort } from './movement.js'
 import { advance, advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
+import {
+  afterInitiative,
+  partisan,
+  partisanCheckSeize,
+  performPartisanSeize,
+  performSpy,
+  performSpyGive,
+  performSpyReturn,
+  takesSpy,
+} from './partisan.js'
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
@@ -166,6 +176,11 @@ function performCheckAct(scored: GameState): RuleResult {
   }
 }
 
+/** A campaign rule's result, or the base rules' when the campaign has nothing to add. */
+function orBase(state: GameState, action: Action, result: RuleResult): RuleResult {
+  return result.continue === UNHANDLED ? TurnModule.perform(state, action) : result
+}
+
 /** The Advocate's objective, moved after the action that moves it, while they have Guild Overseers. */
 function afterAdvocate(result: RuleResult, action: Action, by: number, why: string): RuleResult {
   const faction = action['faction'] as FactionId
@@ -220,8 +235,14 @@ export const CampaignModule: RuleModule = {
         return performMirror(state, action)
       case 'turn/mulligan':
         return performMulligan(state, action)
+      // A round's end and a pass may move the initiative marker, which the Partisan's objective
+      // counts (`partisan.ts`). Without a Partisan, both are as they were.
       case 'round/end':
-        return performRoundEnd(state, action)
+        if (partisan(state) === undefined) return performRoundEnd(state, action)
+        return afterInitiative(state, orBase(state, action, performRoundEnd(state, action)), advance)
+      case 'turn/pass':
+        if (partisan(state) === undefined) return unhandled(state)
+        return afterInitiative(state, TurnModule.perform(state, action), advance)
       case 'campaign/event-roll':
         return performEventRoll(state, action)
       case 'campaign/crises':
@@ -276,6 +297,7 @@ export const CampaignModule: RuleModule = {
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
         if (takesAwaken(action)) return performAwaken(state, action)
+        if (takesSpy(action)) return performSpy(state, action)
         return unhandled(state)
       case 'campaign/recover':
         return afterAdvocate(performRecover(state, action), action, FOR_A_RECOVER, 'Recover')
@@ -315,6 +337,15 @@ export const CampaignModule: RuleModule = {
       case 'campaign/parade-leave':
         return performParadeLeave(state, action)
       // The Caretaker's Stone-Speakers, which the declare hook leads to (`stone-speakers.ts`).
+      // The Partisan's Informants and Partisan Seizing (`partisan.ts`).
+      case 'campaign/spy-give':
+        return performSpyGive(state, action)
+      case 'campaign/spy-return':
+        return performSpyReturn(state, action)
+      case 'turn/check-seize':
+        return partisanCheckSeize(state, action) ?? unhandled(state)
+      case 'campaign/partisan-seize':
+        return performPartisanSeize(state, action)
       case 'campaign/stone-speakers':
         return performStoneSpeakers(state, action)
       case 'campaign/stone-end':

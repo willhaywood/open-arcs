@@ -1838,3 +1838,103 @@ census was not run.
   Crisis woke the Golem taken, and the turn went to white. "Carry on with your turn" went back to
   blue's actions. No console errors.
 - The full suite passes, 1797 tests in 94 files, and the typecheck is clean.
+
+## 24. The sixth fate: the Partisan
+
+The rules are Fate Set 6's own cards: the Fate card, both sides of the objective card, Informants
+and Partisan Seizing. The rest of the set (the Resolution card and what it adds to the Court) is
+the Intermission's, which is not built. The official FAQ rules on four points, marked below. What
+the cards and the FAQ leave open is a reading, listed below.
+
+**The Partisan as built** (Fate 6, Act I).
+
+- **Setup.** Its player gains Informants and Partisan Seizing.
+- **The objective, Sow Division in the Reach.** The marker starts on 12, 11 or 10 for two, three
+  or four players. It moves in two ways.
+  - **Getting the initiative marker:** 1, each time it comes to the Partisan from another
+    player. Keeping it through a round's end is not getting it (the FAQ).
+  - **Appeal to Your Supporters, an ambition the Partisan wins:** 2, unless they have Outrage for
+    the resource it counts. Weapon Outrage blocks Warlord (the card), and no Outrage blocks Tyrant
+    (the FAQ).
+- **Informants** (Guild, Psionic). Spy, in place of an Influence, once a turn: give a rival the
+  action card of highest number in your hand, then they give you theirs. It can be the same card.
+  A tie is the giver's choice (the FAQ). With only Event cards in hand there is nothing to give,
+  so Spy is not offered (the FAQ).
+- **Partisan Seizing** (ability). The Partisan cannot seize the initiative by discarding a second
+  card. Instead they may seize when they play a card by Provoking Outrage with a resource type they
+  are not yet Outraged at: that type's resources and Guild cards are discarded, as for any
+  Outrage. Other ways to seize, a 7 that surpasses, Lattice Spies and Song of Freedom, are
+  unchanged.
+
+**What the engine gained.**
+
+- **Informants,** `INFORMANTS` (Psionic, key cost 0) in `FATE_GUILD`, and **Spy** among the fate
+  cards' alternatives, offered on Influence when the mode's `altReady` says so. The base rules
+  refuse to resolve it, as they refuse Awaken; the campaign answers it.
+
+The campaign's rules sit ahead of the base rules' seize check, round end and pass, as they do for
+other steps; with no Partisan at the table each goes on exactly as before. The existing campaign
+saves rebuild byte for byte.
+
+**On screen.**
+
+- **Spy** is offered under "Instead" in the Influence window. A modal then lists "Give red your
+  Construction-6" for each rival (and each card of a tie). Where the rival holds a tie for highest,
+  a modal asks them which to give back. Both modals name hand cards, so a watcher or another seat
+  is shown neither (`PRIVATE_ASKS` in `surfaces.ts`). The log says only that a card changed hands.
+- **The seize** asks in the hint bar under the map, as the base seize does, with a button for each
+  type the Partisan may provoke and "Do not seize". With five types the bar may wrap to a second
+  line rather than run off a narrow map.
+- **The fate band and reader** read the fate table. The reader shows Partisan Seizing after
+  Informants as "the Partisan's own ability", from `abilities`, a new field of the fate table for
+  cards a fate holds that are not Court cards.
+- **Art.** The deploy's trim keeps Fate Set 6's Fate card, objective card, Informants and Partisan
+  Seizing.
+
+**Readings.**
+
+- **Getting the initiative** is the marker coming to the Partisan from another player: at a
+  round's end, by a seize or the highest card of the lead suit, or by the holder passing it on.
+  It is counted when the marker moves, not at the seize. A seize earns nothing more than the
+  marker it brings. A pass with no other player holding cards moves nothing, so earns nothing
+  (the ArcsFates site).
+- **Tycoon counts Material and Fuel,** so Outrage for either blocks its advance. Keeper is blocked
+  by Relic Outrage, Empath by Psionic.
+- **Partisan Seizing may provoke any type not yet Outraged,** held or not: the card asks only that
+  the type is not Outraged. Provoking one with none held costs the Guild cards of that suit, and
+  that resource's Prelude action from then on.
+- **Partisan Seizing is the fate's,** not a Court card: nothing can take it, and its "Scrap this"
+  clause belongs to the Intermission.
+- **Spy's cards are named only to the two players.** Hands are hidden, so the log does not name
+  what was given.
+
+**Not built, or open.**
+
+- **The Resolution card** (Intermission): the Loyal cards, Galactic Bards, the Unions and the
+  Outrage Spreads added to or scrapped from the Court, and Partisan Seizing scrapped on a failure.
+- **Outrage's agent.** Provoking Outrage places an agent on the matching slot. The engine has
+  never spent an agent on Outrage, in the base game or here; that is unchanged.
+- **Acts II and III.**
+
+**Checks.**
+
+- `packages/campaign/test/partisan.test.ts`, 18 tests: the setup and the objective at two to four
+  players; the seize by Provoking Outrage offered for each type not Outraged and no discard, a
+  rival's discard seize unchanged, a seize with an empty hand, none once seized, the Outrage and its
+  Guild cards (Informants is Psionic), and a type held none of; Spy once a turn and only with a
+  numbered card, the trade, the same card back, a tie broken by each giver, and Event cards never
+  given; the ambition advance and each Outrage that blocks it, Tycoon by either, Tyrant by none;
+  the initiative at a round's end, kept not counting, and by a pass; and 18 whole games at two to
+  four players in which the Partisan is never offered a discard seize, the marker only falls, and
+  every game replays.
+- Engine tests: Informants' data and Spy among the fate alternatives.
+- Web tests: each new ask has its surface, the Spy asks are withheld from other seats, and the
+  surface sweep plays 40 campaigns with a Partisan and a Steward.
+- Three saves, `saves/campaigns/partisan-*.json`: Spy on offer, a rival choosing which of three
+  tied cards to give back, and a seize by Provoking Outrage on offer. The replay test replays them.
+- In the browser, with real clicks: Spy from the Influence window, Construction-6 given to white,
+  white's choice of three tied 6s and Aggression-6 back, the log naming no card, and Spy not
+  offered again that turn; the seize hint with five types and "Do not seize" on two lines, Weapon
+  Outrage provoked and the seize made, then the Prelude; the reader's Partisan Seizing card. No
+  console errors.
+- The full suite passes, 1822 tests in 95 files, and the typecheck is clean.

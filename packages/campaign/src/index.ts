@@ -65,6 +65,7 @@ export {
 } from './caretaker.js'
 export type { GolemKind } from './caretaker.js'
 export { FOUNDER_OBJECTIVE } from './founder.js'
+export { BLOCKED_BY, PARTISAN_OBJECTIVE, PARTISAN_SEIZING, highest, provokable } from './partisan.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export {

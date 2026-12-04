@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -147,6 +147,19 @@ describe('the Magnate\'s saves', () => {
     for (const file of caretaker) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('caretaker')
     const stone = load('caretaker-stone.json').result.continue
     expect(stone.kind === 'ask' && stone.actions.some((a) => a.type === 'campaign/stone-take')).toBe(true)
+  })
+
+  it('there are three for the Partisan, the Partisan is blue in each, and each is parked on its ask', () => {
+    const partisan = readdirSync(DIR).filter((f) => f.startsWith('partisan-')).sort()
+    expect(partisan).toEqual(['partisan-return.json', 'partisan-seize.json', 'partisan-spy.json'])
+    for (const file of partisan) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('partisan')
+    const parked = (file: string, test: (a: { type: string; [k: string]: unknown }) => boolean): boolean => {
+      const c = load(file).result.continue
+      return c.kind === 'ask' && c.actions.some(test)
+    }
+    expect(parked('partisan-spy.json', (a) => a.type === 'action/guild-alt' && a['alt'] === 'spy')).toBe(true)
+    expect(parked('partisan-return.json', (a) => a.type === 'campaign/spy-return')).toBe(true)
+    expect(parked('partisan-seize.json', (a) => a.type === 'campaign/partisan-seize')).toBe(true)
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {

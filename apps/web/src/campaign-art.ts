@@ -103,6 +103,7 @@ export function campaignArtFiles(): string[] {
       `f${set}/f${set}-01a.webp`,
       `f${set}/f${set}-01b.webp`,
       ...FATE[fate].cards.map((id) => `f${set}/${id}.webp`),
+      ...(FATE[fate].abilities ?? []).map((ability) => `f${set}/${ability.id}.webp`),
       ...(FATE[fate].laws ?? []).map((law) => `f${set}/${law.id}.webp`),
     ]
   })

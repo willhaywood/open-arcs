@@ -20,6 +20,7 @@ import {
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
+  INFORMANTS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
   STONE_SPEAKERS,
@@ -30,6 +31,7 @@ import { setUpAdvocate } from './advocate.js'
 import { caretakerAdvance, setUpCaretaker } from './caretaker.js'
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
+import { PARTISAN_SEIZING, partisanAdvance, setUpPartisan } from './partisan.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
 import type { FateId } from './state.js'
 import { setUpSteward, stewardAdvance } from './steward.js'
@@ -46,6 +48,11 @@ export interface FateInfo {
    * law's name. Absent for a fate that adds none.
    */
   readonly laws?: readonly { readonly id: string; readonly name: string }[]
+  /**
+   * The fate's own ability cards, which are not Court cards: the fate holds them, so nothing can
+   * take them. Printed as cards of its set. Absent for a fate with none.
+   */
+  readonly abilities?: readonly { readonly id: string; readonly name: string }[]
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
@@ -99,6 +106,15 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ['2 for each Golem held, on each ambition won', '2 each time any player spends a Golem in their Prelude'],
     when: 'at any time',
   },
+  partisan: {
+    name: 'Partisan',
+    objective: 'Sow Division in the Reach',
+    set: 6,
+    cards: [INFORMANTS],
+    abilities: [{ id: PARTISAN_SEIZING, name: 'Partisan Seizing' }],
+    advances: ['1 each time they get the initiative', '2 for each ambition won without its Outrage'],
+    when: 'at any time',
+  },
 }
 
 export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {
@@ -146,6 +162,9 @@ export function setUpFates(state: GameState): GameState {
       case 'caretaker':
         next = setUpCaretaker(next, faction)
         break
+      case 'partisan':
+        next = setUpPartisan(next, faction)
+        break
       case undefined:
         break
     }
@@ -183,6 +202,9 @@ export function advanceForWins(state: GameState): GameState {
       case 'caretaker':
         next = advance(next, win.faction, caretakerAdvance(next, win.faction), `winning ${win.ambition} with their Golems`)
         break
+      case 'partisan':
+        next = advance(next, win.faction, partisanAdvance(next, win.faction, win.ambition), `winning ${win.ambition} without its Outrage`)
+        break
       // The Magnate's objective moves only in a Summit (`summit.ts`), and the Advocate's only as
       // they use their Guild cards (`advocate.ts`).
       case 'magnate':
@@ -206,6 +228,7 @@ export function advanceForChapterEnd(state: GameState): GameState {
       case 'magnate':
       case 'advocate':
       case 'caretaker':
+      case 'partisan':
       case undefined:
         break
     }

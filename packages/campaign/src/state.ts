@@ -17,7 +17,7 @@ export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
  * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
  * of its own, cards of its own and an objective.
  */
-export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker'] as const
+export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan'] as const
 export type FateId = (typeof FATES)[number]
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */

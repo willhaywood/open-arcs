@@ -950,8 +950,20 @@ export function Board({ state, cont }: Props): JSX.Element {
           ) : null}
         </div>
       ) : handMode.kind === 'seize' ? (
-        <div className="board-hint">
-          Seize the initiative — press Seize on a card below
+        <div className={handMode.provokes.length > 0 ? 'board-hint wide' : 'board-hint'}>
+          {handMode.provokes.length > 0
+            ? 'Partisan Seizing — provoke an Outrage to seize'
+            : 'Seize the initiative — press Seize on a card below'}
+          {handMode.provokes.map((a) => (
+            <button
+              key={String(a['resource'])}
+              className="hint-out"
+              title={String(a['label'])}
+              onClick={() => store.apply(a)}
+            >
+              {String(a['resource'])}
+            </button>
+          ))}
           {handMode.lattice !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(handMode.lattice!)}>
               {String(handMode.lattice['label'] ?? 'Seize with Lattice Spies')}

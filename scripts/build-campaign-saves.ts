@@ -14,8 +14,10 @@
  * Summit with an export on offer, and with resources on the card to trade, and the dice before a
  * Fate Crisis that will discard what is on it. Three are the Advocate's: Recover on offer, a
  * Guild card's Prelude action open under Guild Overseers, and a Secure of a card with one attached.
- * Three are the Caretaker's: Golem Beacon's Awaken on offer, an Awake Golem to spend in a Prelude,
- * and a spent Golem waiting for its player to choose the rival it goes to.
+ * Four are the Caretaker's: Golem Beacon's Awaken on offer, an Awake Golem to spend in a Prelude,
+ * a spent Golem waiting for its player to choose the rival it goes to, and rivals' Golems to take
+ * with Stone-Speakers. Three are the Partisan's: Informants' Spy on offer, a rival choosing which of
+ * tied cards to give back, and a seize by Provoking Outrage on offer.
  *
  *   npm run saves:campaign
  *
@@ -536,11 +538,72 @@ function caretaker(): Parked[] {
   })
 }
 
+/**
+ * The Partisan's three: the Partisan at an Influence with Informants' Spy on offer, a rival choosing
+ * which of their tied highest cards to give back, and the Partisan offered a seize by Provoking
+ * Outrage. The player spies and seizes whenever it can, and otherwise plays as the Summit player
+ * does.
+ */
+function partisan(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'partisan' }
+  type Key = 'spy' | 'return' | 'seize'
+  const best: Partial<Record<Key, Parked & { score: number }>> = {}
+  const keep = (key: Key, score: number, found: Parked): void => {
+    const held = best[key]
+    if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
+  }
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const spy = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'spy')
+      const returns = ask.actions.filter((a) => a.type === 'campaign/spy-return')
+      const seizes = ask.actions.filter((a) => a.type === 'campaign/partisan-seize')
+      if (spy !== undefined) {
+        keep('spy', 1, {
+          file: 'partisan-spy.json',
+          what: 'blue, the Partisan, is at an Influence with Informants\' Spy on offer',
+          seed,
+          options,
+          result: r,
+        })
+      }
+      if (returns.length > 1) {
+        keep('return', returns.length, {
+          file: 'partisan-return.json',
+          what: `${ask.faction} chooses which of ${returns.length} tied cards to give blue back for Informants`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      if (seizes.length > 0) {
+        keep('seize', seizes.length, {
+          file: 'partisan-seize.json',
+          what: `blue, the Partisan, may seize by Provoking Outrage with ${seizes.length} resource type(s)`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const pick =
+        spy ?? (seizes.length > 0 && (seed + i) % 3 === 0 ? seizes[(seed + i) % seizes.length] : undefined) ?? summiteer(ask, seed, i)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  return (['spy', 'return', 'seize'] as const).map((key) => {
+    const found = best[key]
+    if (found === undefined) throw new Error(`no Partisan game reached its ${key}`)
+    return found
+  })
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -565,7 +628,8 @@ const readme = [
   '',
   'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
   'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
-  'Steward and blue as the Caretaker.',
+  'Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as',
+  'the Partisan.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

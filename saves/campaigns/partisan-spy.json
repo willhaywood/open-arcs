@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "options": {
+    "board": "BoardFull",
+    "factions": [
+      "red",
+      "yellow",
+      "blue",
+      "white"
+    ],
+    "seed": 1,
+    "npcColors": [
+      "empire",
+      "blights",
+      "free"
+    ],
+    "modules": [
+      "campaign"
+    ],
+    "ext": {
+      "campaign": {
+        "fates": {
+          "red": "steward",
+          "blue": "partisan"
+        }
+      }
+    }
+  },
+  "journal": [
+    "campaign/place(faction=\"red\",piece=\"Starport\",system=\"6-Arrow\")",
+    "campaign/place(faction=\"yellow\",piece=\"City\",system=\"5-Arrow\")",
+    "campaign/place(faction=\"blue\",piece=\"Starport\",system=\"5-Crescent\")",
+    "campaign/place(faction=\"white\",piece=\"City\",system=\"6-Hex\")",
+    "campaign/place(faction=\"white\",piece=\"Starport\",system=\"6-Crescent\")",
+    "campaign/place(faction=\"blue\",piece=\"City\",system=\"5-Hex\")",
+    "campaign/place(faction=\"yellow\",piece=\"Starport\",system=\"5-Hex\")",
+    "campaign/place(faction=\"red\",piece=\"City\",system=\"6-Crescent\")",
+    "turn/lead(card=\"Mobilization-6\",faction=\"red\",suit=\"Mobilization\")",
+    "ambition/declare(ambition=\"Empath\",faction=\"red\",pips=2,suit=\"Mobilization\")",
+    "turn/prelude-done(faction=\"red\",pips=2,suit=\"Mobilization\")",
+    "action/take(action=\"Move\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":1,\"total\":2})",
+    "action/move-pick(faction=\"red\",from=\"6-Arrow\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":1,\"total\":2},to=\"6-Crescent\")",
+    "action/move-ships(count=1,faction=\"red\",from=\"6-Arrow\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":1,\"total\":2},to=\"6-Crescent\")",
+    "campaign/escort(faction=\"red\",imperial=0,move={\"type\":\"action/move-ships\",\"faction\":\"red\",\"from\":\"6-Arrow\",\"to\":\"6-Crescent\",\"count\":1,\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":1,\"total\":2}},to=\"6-Crescent\")",
+    "action/take(action=\"Move\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":2,\"total\":2})",
+    "action/move-pick(faction=\"red\",from=\"6-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":2,\"total\":2},to=\"6-Hex\")",
+    "action/move-ships(count=4,faction=\"red\",from=\"6-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":2,\"total\":2},to=\"6-Hex\")",
+    "campaign/escort(faction=\"red\",imperial=0,move={\"type\":\"action/move-ships\",\"faction\":\"red\",\"from\":\"6-Crescent\",\"to\":\"6-Hex\",\"count\":4,\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Mobilization\",\"done\":2,\"total\":2}},to=\"6-Hex\")",
+    "turn/pivot(card=\"Aggression-3\",faction=\"yellow\",suit=\"Aggression\")",
+    "turn/seize(card=\"Mobilization-1\",faction=\"yellow\",pips=1,suit=\"Aggression\")",
+    "turn/prelude-arrange(faction=\"yellow\",pips=1,suit=\"Aggression\")",
+    "resources/arrange-done(faction=\"yellow\",then={\"type\":\"turn/prelude\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"pips\":1})",
+    "turn/prelude-spend(action=\"Move\",faction=\"yellow\",pips=1,resource=\"Psionic\",suit=\"Aggression\")",
+    "action/move-pick(faction=\"yellow\",from=\"5-Hex\",then={\"type\":\"turn/prelude\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"pips\":1},to=\"6-Arrow\")",
+    "action/move-ships(count=1,faction=\"yellow\",from=\"5-Hex\",then={\"type\":\"turn/prelude\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"pips\":1},to=\"6-Arrow\")",
+    "campaign/escort(faction=\"yellow\",imperial=0,move={\"type\":\"action/move-ships\",\"faction\":\"yellow\",\"from\":\"5-Hex\",\"to\":\"6-Arrow\",\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"pips\":1}},to=\"6-Arrow\")",
+    "turn/prelude-arrange(faction=\"yellow\",pips=1,suit=\"Aggression\")",
+    "resources/arrange-done(faction=\"yellow\",then={\"type\":\"turn/prelude\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"pips\":1})",
+    "turn/prelude-discard(faction=\"yellow\",pips=1,resource=\"Weapon\",suit=\"Aggression\")",
+    "action/take(action=\"Move\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1})",
+    "action/move-pick(faction=\"yellow\",from=\"5-Hex\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1},to=\"5-Crescent\")",
+    "action/move-ships(count=1,faction=\"yellow\",from=\"5-Hex\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1},to=\"5-Crescent\")",
+    "campaign/escort(faction=\"yellow\",imperial=1,move={\"type\":\"action/move-ships\",\"faction\":\"yellow\",\"from\":\"5-Hex\",\"to\":\"5-Crescent\",\"count\":1,\"then\":{\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1}},to=\"5-Crescent\")",
+    "campaign/mirror(card=\"Event-2\",faction=\"blue\",pips=2)",
+    "turn/prelude-spend(action=\"Move\",faction=\"blue\",pips=2,resource=\"Psionic\",suit=\"Mobilization\")",
+    "action/move-pick(faction=\"blue\",from=\"5-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"5-Gate\")",
+    "action/move-ships(count=1,faction=\"blue\",from=\"5-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"5-Gate\")",
+    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-ships\",\"faction\":\"blue\",\"from\":\"5-Crescent\",\"to\":\"5-Gate\",\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2}},to=\"5-Gate\")",
+    "action/move-more(faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"6-Gate\")",
+    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-more-go\",\"faction\":\"blue\",\"to\":\"6-Gate\",\"group\":[\"blue/Ship/1\"],\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2}},to=\"6-Gate\")",
+    "action/move-more(faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"1-Gate\")",
+    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-more-go\",\"faction\":\"blue\",\"to\":\"1-Gate\",\"group\":[\"blue/Ship/1\"],\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2}},to=\"1-Gate\")",
+    "turn/prelude-done(faction=\"blue\",pips=2,suit=\"Mobilization\")",
+    "action/take(action=\"Influence\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"done\":1,\"total\":2})"
+  ]
+}

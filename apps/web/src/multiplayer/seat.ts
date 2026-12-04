@@ -28,7 +28,7 @@
  * `actorOf` check refuses it against a tampered client; both are independent of anything here.
  */
 
-import { isPublicSurface, surfaceFor } from '../surfaces.js'
+import { isPublicAsk, surfaceFor } from '../surfaces.js'
 import type { Continue, FactionId } from '@arcs/engine'
 
 export type SeatView =
@@ -87,7 +87,7 @@ export function viewFor(cont: Continue, view: SeatView): Continue {
      */
     const surface = surfaceFor(cont)
     if (surface === undefined) return cont
-    return isPublicSurface(surface) ? cont : { ...cont, actions: [] }
+    return isPublicAsk(cont.actions, surface) ? cont : { ...cont, actions: [] }
   }
   /*
    * `multiAsk` is simultaneous decisions. Nothing emits it: the campaign's Summits, which it was

@@ -29,6 +29,7 @@ import {
   CourtPile,
   DEALMAKERS,
   GUILD_INVESTIGATORS,
+  INFORMANTS,
   attachedTo,
   courtCard,
   courtSlots,
@@ -429,6 +430,15 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Awaken — take the Golems you control onto your Golem Hearth',
     on: 'Influence',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'awaken') === true,
+  },
+  // Informants — "Spy (Influence)": once per turn, trade your highest-numbered action card for a
+  // rival's. Whether it is open (once a turn, a numbered card in hand) is the mode's to say.
+  {
+    id: 'spy',
+    card: INFORMANTS,
+    label: 'Spy — give a rival your highest card, take theirs',
+    on: 'Influence',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'spy') === true,
   },
 ]
 
