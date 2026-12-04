@@ -322,12 +322,13 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
   })
 
   it('a spend advances the Caretaker 2 even when its action is declined, and the Golem goes Sleeping to a rival', () => {
-    // Blue's slots are full, so yellow is the only rival with room and nobody is asked.
+    // Blue's slots are full, so yellow, the Caretaker, is the only rival with room and nobody is
+    // asked. The Caretaker takes it onto the Golem Hearth.
     const state = filled(holding(set(), 'red', HARVESTER), 'blue')
     let r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: STOP })
     expect(marker(r)).toBe(16)
     expect(r.state.log).toContain('yellow advanced their objective 2 for red spending a Golem: 16 to go')
-    expect(slotTokens(r.state.resources, slotsOf(r.state, 'yellow'))).toContain(HARVESTER)
+    expect(contentsOf(r.state.resources, HEARTH)).toEqual([HARVESTER])
     expect(isAwake(r.state, HARVESTER)).toBe(false)
     expect(prompt(r)).toBe('Harvester Golem — take its action?')
     r = choose(r, `Don't take its action`)
@@ -339,18 +340,27 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
     const state = holding(set(), 'red', HARVESTER)
     let r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: STOP })
     expect(prompt(r)).toBe('Place the Sleeping Harvester Golem in a rival\'s empty slot')
-    expect(labels(r)).toEqual(['Give it to yellow', 'Give it to blue'])
+    expect(labels(r)).toEqual(['Give it to yellow, onto the Golem Hearth', 'Give it to blue'])
     r = choose(r, 'Give it to blue')
     expect(slotTokens(r.state.resources, slotsOf(r.state, 'blue'))).toContain(HARVESTER)
     // Then its action, which was waiting.
     expect(prompt(r)).toBe('Harvester Golem — take its action?')
   })
 
-  it('with no rival room it goes to the Golem Hearth', () => {
+  it('the Caretaker always has room on the Hearth for a rival\'s Golem, its slots full or not', () => {
+    // The official FAQ: the Golem Hearth "has slots for" any number of Golems.
     const state = filled(filled(holding(set(), 'red', HARVESTER), 'blue'), 'yellow')
     const r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: STOP })
     expect(contentsOf(r.state.resources, HEARTH)).toEqual([HARVESTER])
-    expect(r.state.log).toContain('No rival of red had an empty slot: the Sleeping Golem went to the Golem Hearth')
+    expect(r.state.log).toContain('red placed a Sleeping Golem on yellow\'s Golem Hearth')
+  })
+
+  it('the Caretaker\'s own Golem, with no rival room, goes back onto the Hearth', () => {
+    const state = filled(filled(onHearth(set(), HARVESTER), 'red'), 'blue')
+    const r = run(state, { type: 'campaign/golem-spend', faction: 'yellow', golem: HARVESTER, then: STOP })
+    expect(contentsOf(r.state.resources, HEARTH)).toEqual([HARVESTER])
+    expect(isAwake(r.state, HARVESTER)).toBe(false)
+    expect(r.state.log).toContain('No rival of yellow had room: the Sleeping Golem went to the Golem Hearth')
   })
 
   it('Harvester gains any resource', () => {
@@ -414,11 +424,11 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
 // --- discarding a Golem ------------------------------------------------------------------------------
 
 describe('Golems: discarded', () => {
-  it('a Golem the base rules discard is released and placed Sleeping in a rival\'s slot', () => {
+  it('a Golem the base rules discard is released and placed Sleeping with a rival', () => {
     const state = filled(filled(holding(set(), 'red', WARRIOR), 'blue'), 'red')
-    // Red discards it from the arrange board.
+    // Red discards it from the arrange board. Blue is full, so it goes to yellow's Hearth.
     const r = run(state, { type: 'resources/arrange-discard', faction: 'red', token: WARRIOR, then: STOP })
-    expect(slotTokens(r.state.resources, slotsOf(r.state, 'yellow'))).toContain(WARRIOR)
+    expect(contentsOf(r.state.resources, HEARTH)).toEqual([WARRIOR])
     expect(isAwake(r.state, WARRIOR)).toBe(false)
     expect(campaignState(r.state).golemResume).toBeUndefined()
   })
@@ -438,5 +448,87 @@ describe('Find the Golems', () => {
     const state = holding(set(), 'red', WARRIOR)
     expect(marker(advanceForWins({ ...state, ambitionWins: [{ faction: 'yellow', ambition: 'Tycoon', power: 5 }] }))).toBe(18)
     expect(marker(advanceForWins({ ...state, ambitionWins: [{ faction: 'red', ambition: 'Tycoon', power: 5 }] }))).toBe(18)
+  })
+})
+
+// --- Stone-Speakers -----------------------------------------------------------------------------------
+
+describe('Stone-Speakers: ending the turn on a declaration', () => {
+  /** What a declaration by `faction` goes on to, as the campaign's hook answers it. */
+  const declared = (state: GameState, faction: FactionId): Action =>
+    stoppable(state).hooks.afterDeclare?.(stoppable(state), faction, STOP) ?? STOP
+
+  const endTurn: Action = { type: 'turn/end', faction: 'yellow' }
+  const rollThen = (r: RuleResult): Action | undefined =>
+    asked(r).find((a) => a.type === 'action/skip')?.['then'] as Action | undefined
+
+  it('the Caretaker is asked on every declaration whether to end the turn; nobody else is', () => {
+    const state = set()
+    expect(hasGuild(state, 'yellow', STONE_SPEAKERS)).toBe(true)
+    expect(declared(state, 'yellow')).toEqual({ type: 'campaign/stone-speakers', faction: 'yellow', then: STOP })
+    expect(declared(state, 'red')).toEqual(STOP)
+    const r = run(state, declared(state, 'yellow'))
+    expect(prompt(r)).toBe('Stone-Speakers: end your turn now, take Golems from rivals and roll for Crises?')
+    expect(labels(r)).toEqual(['End your turn now', 'Carry on with your turn'])
+  })
+
+  it('carrying on goes on with the turn, and nothing is taken or rolled', () => {
+    const state = holding(set(), 'red', WARRIOR)
+    const r = choose(run(state, declared(state, 'yellow')), 'Carry on with your turn')
+    expect(stopped(r)).toBe(true)
+    expect(golemsInPlay(r.state).filter((g) => contentsOf(r.state.resources, HEARTH).includes(g))).toEqual([])
+    expect(campaignState(r.state).lastEvent).toBeUndefined()
+  })
+
+  it('ending it takes rivals\' Golems one at a time onto the Hearth, each keeping its face', () => {
+    const state = holding(holding(set(), 'red', WARRIOR), 'blue', SEEKER, false)
+    let r = choose(run(state, declared(state, 'yellow')), 'End your turn now')
+    expect(r.state.log).toContain('yellow ended their turn with Stone-Speakers')
+    expect(prompt(r)).toBe('Stone-Speakers: take any Golems from rivals')
+    // A Sleeping Golem does not show which Golem it is.
+    expect(labels(r)).toEqual(["Take red's Awake Warrior Golem", "Take blue's Sleeping Golem", 'Take none'])
+    r = choose(r, "Take blue's Sleeping Golem")
+    expect(contentsOf(r.state.resources, HEARTH)).toEqual([SEEKER])
+    expect(isAwake(r.state, SEEKER)).toBe(false)
+    expect(r.state.log).toContain("yellow took blue's Sleeping Golem with Stone-Speakers, onto the Golem Hearth")
+    expect(prompt(r)).toBe('Stone-Speakers: take another Golem?')
+    expect(labels(r)).toEqual(["Take red's Awake Warrior Golem", 'Take no more'])
+    r = choose(r, "Take red's Awake Warrior Golem")
+    expect(isAwake(r.state, WARRIOR)).toBe(true)
+    // Nothing left to take: on to the dice, and the turn ends after them.
+    expect(campaignState(r.state).lastEvent?.roller).toBe('yellow')
+  })
+
+  it('then the dice, for the Crises only, and the end of the turn', () => {
+    const state = holding(set(), 'red', WARRIOR)
+    const r = choose(run(state, declared(state, 'yellow')), 'End your turn now')
+    expect(rollThen(r)).toEqual({ type: 'campaign/event-roll', faction: 'yellow', then: endTurn, crisesOnly: true })
+  })
+
+  it('with no rival holding a Golem it rolls straight away', () => {
+    const r = choose(run(set(), declared(set(), 'yellow')), 'End your turn now')
+    expect(r.state.log).toContain('Stone-Speakers: no rival has a Golem')
+    expect(campaignState(r.state).lastEvent?.roller).toBe('yellow')
+  })
+
+  it('Crises rolled resolve; Edicts rolled do nothing', () => {
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 12 && seen.size < 2; seed++) {
+      const roll: Action = { type: 'campaign/event-roll', faction: 'yellow', then: STOP, crisesOnly: true }
+      const r = run(set(seed), roll)
+      const outcome = campaignState(r.state).lastEvent!.outcome
+      seen.add(outcome)
+      expect(asked(r)[0]?.type).toBe('campaign/event-continue')
+      // Read on through every stop: an Edicts roll goes straight on, a Crises roll through them.
+      let on = readOn(r, registry)
+      for (let i = 0; i < 50 && !stopped(on); i++) {
+        expect(asked(on).some((a) => a.type.startsWith('campaign/policy'))).toBe(false)
+        on = readOn(advance(on.state, asked(on)[0]!, registry), registry)
+      }
+      expect(stopped(on)).toBe(true)
+      if (outcome === 'edicts') expect(on.state.log.some((l) => /Blight crises|Golem Hearth: a crisis/.test(l))).toBe(false)
+      else expect(on.state.log.some((l) => /Golem Hearth: a crisis/.test(l))).toBe(true)
+    }
+    expect([...seen].sort()).toEqual(['crises', 'edicts'])
   })
 })

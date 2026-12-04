@@ -1684,11 +1684,8 @@ below its fold.
 
 The rules are Fate Set 5's own cards: the Fate card, both sides of the objective card, Golem
 Beacon, Golem Hearth, Stone-Speakers, and the two laws it brings into play, Golems and Golem
-Actions. The official FAQ rules that a Golem with no rival's slot to go to goes to the Golem
-Hearth. What the cards leave open is a reading, listed below.
-
-This section is the Golems. Stone-Speakers is in play as a card, but its own ability is the next
-piece of work.
+Actions. The official FAQ rules that the Golem Hearth always has room, so its holder is always a
+rival with room for a released Golem. What the cards leave open is a reading, listed below.
 
 **The Caretaker as built** (Fate 5, Act I).
 
@@ -1708,14 +1705,18 @@ piece of work.
 - **The Golems law.** Only the Caretaker takes Golems from the map. A Golem fills a resource
   slot and is discarded, arranged, raided and spent like a resource, but it is not a resource: no
   ambition counts it and no cost takes it. A Golem spent or discarded flips Sleeping and goes to a
-  rival's empty slot. The player who let it go chooses the rival when more than one has room;
-  with one it goes there unasked, and with none it goes to the Golem Hearth.
+  rival with room: onto the Golem Hearth if the rival holds it, or into an empty slot. The player
+  who let it go chooses the rival when more than one has room; with one it goes there unasked.
+  The Caretaker's own Golem, with no rival's slot empty, goes back to the Hearth.
 - **The Golem Actions law.** In their Prelude a player may spend an Awake Golem, then may take
   its action.
   - **Warrior:** destroy every damaged ship in one system.
   - **Protector:** repair any ships, one at a time, until the player is done.
   - **Seeker:** a catapult move from one system.
   - **Harvester:** gain any resource.
+- **Stone-Speakers** (Guild). When its holder declares an ambition, they may end their turn
+  there. If they do, they take any Golems from rivals, then roll for the Crises: the Crises
+  resolve if rolled, and Edicts rolled do nothing.
 
 **What the engine gained.**
 
@@ -1753,6 +1754,12 @@ census was not run.
   after the card names with no ring, a Golem on the Hearth could hardly be seen.
 - **On the map,** a Sleeping Golem stands at its gate.
 - **Awaken** is offered beside Influence, as every card's alternative is.
+- **Stone-Speakers** asks in a modal after each of its holder's declarations: "End your turn
+  now" or "Carry on with your turn". Ending it, a second modal lists each rival's Golem by what the
+  table can see ("Take red's Sleeping Golem", "Take white's Awake Seeker Golem"), one at a time,
+  with "Take none" and then "Take no more". The dice then stop as an Event's do, saying the roll
+  is Stone-Speakers', that Crises resolve and Edicts do not; an Edicts roll says nothing happens
+  and the turn ends.
 - **The Prelude** lists each Awake Golem its player may spend, as a card with the Golem's art,
   its name and a line on its action.
 - **The Golem actions** use the gestures the base actions use. The Warrior rings the systems it
@@ -1768,8 +1775,10 @@ census was not run.
 
 - **"Winning a declared ambition"** is first place in one, alone.
 - **"The Golems you have"** are those in your slots and on your Hearth.
-- **With no rival's slot empty,** a spent or discarded Golem goes to the Golem Hearth (the
-  FAQ). The Hearth always has room.
+- **The Hearth always has room** (the FAQ), so a rival holding it can always take a released
+  Golem, which goes onto the Hearth rather than a slot. The Caretaker's own Golem, with no rival's
+  slot empty, goes back onto the Hearth: the FAQ does not say, and the Hearth is where Golems
+  wait.
 - **The Warrior's destroyed ships** that are not Loyal are the spender's trophies, as in a
   battle. A regent cannot strike a system where the Imperial Truce protects any of them.
 - **The Seeker's move launches from any system** the spender has ships in, starport or not.
@@ -1777,34 +1786,45 @@ census was not run.
 - **The Protector repairs one ship at a time,** back to the list each time, so "any ships of your
   choice" is as many as the player picks.
 - **Awaken takes every Golem** the Caretaker controls, not a choice of them.
+- **Stone-Speakers' Golems go onto the Golem Hearth,** each keeping its face. A holder without
+  the Hearth would take them into empty slots.
+- **"Any Golems" is taken one at a time,** until the holder takes no more.
+- **Stone-Speakers asks on every declaration,** Golems with rivals or not, since the roll alone
+  may be worth ending the turn for.
+- **Stone-Speakers goes last** of what a declaration sets off. Parade Fleets and the Merchant
+  League resolve first.
+- **Stone-Speakers rolls both dice,** as an Event does. The card names "the event die", but a
+  Court Crisis such as Blight Looms acts on the number die's cluster.
 
 **Not built, or open.**
 
-- **Stone-Speakers' ability.** The card is held and cannot be raided away; what it does is the
-  next piece of work.
 - **The Protector's flagship clause,** an Upgrade or Armor repaired with a Flagship. Flagships
   are not in the game.
 - **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
 
 **Checks.**
 
-- `packages/campaign/test/caretaker.test.ts`, 26 tests: the setup, the objective at two to four
+- `packages/campaign/test/caretaker.test.ts`, 33 tests: the setup, the objective at two to four
   players, a Golem at each gate without Imperial ships and the shuffle, and no Golems without a
   Caretaker; Awaken offered only with a Golem at a controlled gate, Sleeping when not winning and
   Awake when first alone; the Hearth's Crisis, which wakes only Golems off the map and is a stop,
   and its raid at 2 keys each; the Prelude spend from a slot and from the Hearth, a Prelude with
-  only a Golem in it, the 2 with the action declined, the choice of rival, the Hearth with no
-  rival room; each action, the Warrior's trophies and Loyal ships and the Truce, the Protector
+  only a Golem in it, the 2 with the action declined, the choice of rival, a Golem onto the
+  Caretaker's Hearth whether or not their slots are full, the Caretaker's own Golem back to the
+  Hearth; each action, the Warrior's trophies and Loyal ships and the Truce, the Protector
   until done, and the Seeker without a starport; a Golem the base rules discard; and the
-  ambition win at 2 a Golem, with nothing for no Golem or a rival's win.
+  ambition win at 2 a Golem, with nothing for no Golem or a rival's win. Stone-Speakers: asked of
+  its holder only, carrying on with the turn, Golems taken one at a time onto the Hearth with
+  their faces kept, the roll ending the turn, the roll with no Golem to take, and Crises resolved
+  but Edicts not.
 - Engine tests: the three cards' data, and the lists of fate cards.
 - Web tests: a Sleeping Golem in a rival's slot names nothing, an Awake one names itself and
   wears the gold ring, the Golem Hearth card's pill carrying its Golems ringed by face and the
   Golem key art, and an empty Hearth's pill carrying nothing;
-  each Golem ask has its surface; and the surface sweep plays 40 campaigns with a Caretaker and a
+  each Golem ask and each Stone-Speakers ask has its surface; and the surface sweep plays 40 campaigns with a Caretaker and a
   Magnate. Few Golems wake in those games, which is why each ask is also checked alone.
-- Three saves, `saves/campaigns/caretaker-*.json`: Awaken on offer, an Awake Golem to spend in
-  a Prelude, and the choice of rival for a released Golem. The replay test replays them.
+- Four saves, `saves/campaigns/caretaker-*.json`: Awaken on offer, an Awake Golem to spend in
+  a Prelude, the choice of rival for a released Golem, and Golems to take with Stone-Speakers. The replay test replays them.
 - In the browser, with real clicks: Awaken from the Influence chip, a Golem onto the Hearth,
   Sleeping, and three on the map; the Harvester spent, given to blue, a Relic gained and the
   marker from 2/18 to 4/18, with blue's slot showing a Sleeping Golem; the Seeker from 1-Gate to
@@ -1812,4 +1832,9 @@ census was not run.
   destroyed; the Protector's five ringed ships, one repaired, and "Done repairing". The
   Protector's rings first drew two ships of different colors in one system under one React key;
   that is fixed. No other console errors.
-- The full suite passes, 1789 tests in 94 files, and the typecheck is clean.
+- In the browser, with real clicks, Stone-Speakers: the question after blue declared Keeper,
+  "End your turn now", "Take white's Sleeping Golem" onto the Hearth, then straight to the dice,
+  with nothing more to take; Crises rolled and the stop's Stone-Speakers text; the Hearth's
+  Crisis woke the Golem taken, and the turn went to white. "Carry on with your turn" went back to
+  blue's actions. No console errors.
+- The full suite passes, 1797 tests in 94 files, and the typecheck is clean.

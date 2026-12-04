@@ -141,10 +141,12 @@ describe('the Magnate\'s saves', () => {
     expect(hasGuild(result.state, 'blue', GUILD_OVERSEERS)).toBe(true)
   })
 
-  it('there are three for the Caretaker, and the Caretaker is blue in each', () => {
+  it('there are four for the Caretaker, and the Caretaker is blue in each', () => {
     const caretaker = readdirSync(DIR).filter((f) => f.startsWith('caretaker-')).sort()
-    expect(caretaker).toEqual(['caretaker-awaken.json', 'caretaker-place.json', 'caretaker-spend.json'])
+    expect(caretaker).toEqual(['caretaker-awaken.json', 'caretaker-place.json', 'caretaker-spend.json', 'caretaker-stone.json'])
     for (const file of caretaker) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('caretaker')
+    const stone = load('caretaker-stone.json').result.continue
+    expect(stone.kind === 'ask' && stone.actions.some((a) => a.type === 'campaign/stone-take')).toBe(true)
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {

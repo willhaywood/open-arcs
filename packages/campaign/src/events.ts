@@ -197,6 +197,17 @@ const RollEvent = (faction: FactionId, then: Action): Action => ({
   then,
 })
 
+/**
+ * Stone-Speakers' roll (`stone-speakers.ts`): the same dice, and the Crises if they come up, but
+ * "don't resolve Edicts". The number die is rolled too, for a Court Crisis that reads the cluster.
+ */
+export const RollForCrises = (faction: FactionId, then: Action): Action => ({
+  type: 'campaign/event-roll',
+  faction,
+  then,
+  crisesOnly: true,
+})
+
 const ResolveCrises = (then: Action): Action => ({ type: 'campaign/crises', then })
 const ResolveEdicts = (then: Action): Action => ({ type: 'campaign/edicts', then })
 
@@ -236,6 +247,7 @@ export function performRoundEnd(state: GameState, action: Action): RuleResult {
 export function performEventRoll(state: GameState, action: Action): RuleResult {
   const roller = action['faction'] as FactionId
   const then = action['then'] as Action
+  const crisesOnly = action['crisesOnly'] === true
   const [outcome, afterOutcome] = pick(state.rng, ['crises', 'edicts'] as const)
   const [cluster, afterCluster] = roll(afterOutcome, 6)
   const [symbol, rng] = pick(afterCluster, PLANET_SYMBOLS)
@@ -260,6 +272,9 @@ export function performEventRoll(state: GameState, action: Action): RuleResult {
     },
     { lastEvent: rolled },
   )
+  if (crisesOnly) {
+    return pauseOnRoll(next, 'stone-speakers', outcome === 'crises' ? ResolveCrises(then) : then)
+  }
   return pauseOnRoll(next, 'event', outcome === 'crises' ? ResolveCrises(then) : ResolveEdicts(then))
 }
 

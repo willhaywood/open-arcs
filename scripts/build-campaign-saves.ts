@@ -460,14 +460,15 @@ function advocate(): Parked[] {
 }
 
 /**
- * The Caretaker's three: the Caretaker at an Influence with Golem Beacon's Awaken on offer, a
- * player at a Prelude with an Awake Golem to spend, and a player choosing which rival a spent
- * Golem goes to. The player takes Awaken and spends Golems whenever it can, and otherwise moves
- * and plays as the Summit player does.
+ * The Caretaker's four: the Caretaker at an Influence with Golem Beacon's Awaken on offer, a
+ * player at a Prelude with an Awake Golem to spend, a player choosing which rival a spent Golem
+ * goes to, and the Caretaker taking rivals' Golems with Stone-Speakers. The player takes Awaken,
+ * spends Golems and ends its turn with Stone-Speakers whenever it can, and otherwise moves and
+ * plays as the Summit player does.
  */
 function caretaker(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'caretaker' }
-  type Key = 'awaken' | 'spend' | 'place'
+  type Key = 'awaken' | 'spend' | 'place' | 'stone'
   const best: Partial<Record<Key, Parked & { score: number }>> = {}
   const keep = (key: Key, score: number, found: Parked): void => {
     const held = best[key]
@@ -481,6 +482,8 @@ function caretaker(): Parked[] {
       const awaken = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'awaken')
       const spends = ask.actions.filter((a) => a.type === 'campaign/golem-spend')
       const places = ask.actions.filter((a) => a.type === 'campaign/golem-place')
+      const stoneEnd = ask.actions.find((a) => a.type === 'campaign/stone-end')
+      const takes = ask.actions.filter((a) => a.type === 'campaign/stone-take')
       if (awaken !== undefined) {
         keep('awaken', golemsInPlay(r.state).filter((g) => golemGate(r.state, g) !== undefined).length, {
           file: 'caretaker-awaken.json',
@@ -508,11 +511,25 @@ function caretaker(): Parked[] {
           result: r,
         })
       }
-      const pick = awaken ?? spends[(seed + i) % Math.max(spends.length, 1)] ?? summiteer(ask, seed, i)
+      if (takes.length > 0) {
+        keep('stone', takes.length, {
+          file: 'caretaker-stone.json',
+          what: `blue, the Caretaker, has ended their turn with Stone-Speakers: ${takes.length} Golem(s) with rivals to take`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const pick =
+        awaken ??
+        stoneEnd ??
+        spends[(seed + i) % Math.max(spends.length, 1)] ??
+        takes[(seed + i) % Math.max(takes.length, 1)] ??
+        summiteer(ask, seed, i)
       r = applyExternal(r, pick, registry)
     }
   }
-  return (['awaken', 'spend', 'place'] as const).map((key) => {
+  return (['awaken', 'spend', 'place', 'stone'] as const).map((key) => {
     const found = best[key]
     if (found === undefined) throw new Error(`no Caretaker game reached its ${key}`)
     return found

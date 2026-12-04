@@ -85,6 +85,7 @@ import { escortAsk, performEscort } from './movement.js'
 import { advance, advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
+import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { CAMPAIGN_MODULE } from './state.js'
 import { performEventContinue } from './steps.js'
@@ -313,6 +314,13 @@ export const CampaignModule: RuleModule = {
         return performParadePlace(state, action)
       case 'campaign/parade-leave':
         return performParadeLeave(state, action)
+      // The Caretaker's Stone-Speakers, which the declare hook leads to (`stone-speakers.ts`).
+      case 'campaign/stone-speakers':
+        return performStoneSpeakers(state, action)
+      case 'campaign/stone-end':
+        return performStoneEnd(state, action)
+      case 'campaign/stone-take':
+        return performStoneTake(state, action)
       // The Magnate's Merchant League, which the declare hook leads to (`magnate.ts`).
       case 'campaign/league':
         return performLeague(state, action)

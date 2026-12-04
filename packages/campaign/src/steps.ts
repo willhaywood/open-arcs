@@ -76,7 +76,7 @@ function voxInCourt(state: GameState): string[] {
  * The stop after the dice. `state` is the state with the roll in it; what the roll leads to is
  * read off the table here, since nothing is chosen between the dice and the Blight.
  */
-export function pauseOnRoll(state: GameState, from: 'event' | 'council', then: Action): RuleResult {
+export function pauseOnRoll(state: GameState, from: 'event' | 'council' | 'stone-speakers', then: Action): RuleResult {
   const rolled = campaignState(state).lastEvent
   if (rolled === undefined) throw new Error('the dice have not been rolled')
   const crises = rolled.outcome === 'crises'
@@ -85,7 +85,7 @@ export function pauseOnRoll(state: GameState, from: 'event' | 'council', then: A
     state,
     { kind: 'roll', from, ...ground, fate: crises ? fateCrises(state) : [], vox: crises ? voxInCourt(state) : [] },
     then,
-    crises ? 'The event dice: the Crises' : 'The event dice: the Edicts',
+    crises ? 'The event dice: the Crises' : from === 'stone-speakers' ? 'The event dice: Edicts, not resolved' : 'The event dice: the Edicts',
   )
 }
 

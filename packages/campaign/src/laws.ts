@@ -31,6 +31,7 @@ import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueOnDeclare } from './magnate.js'
+import { stoneOnDeclare } from './stone-speakers.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
 
@@ -72,13 +73,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   actionDeck: campaignDeck,
 
   /*
-   * Not a law: Parade Fleets and Merchant League act when their holder declares an ambition
-   * (`founder.ts`, `magnate.ts`). A player holds one of them at most, since each is a fate's own
-   * and protected; were both held, Parade Fleets would go first.
+   * Not a law: Parade Fleets, Merchant League and Stone-Speakers act when their holder declares an
+   * ambition (`founder.ts`, `magnate.ts`, `stone-speakers.ts`). A player holds one of them at
+   * most, since each is a fate's own and protected; were more held, Parade Fleets would go first
+   * and Stone-Speakers last, since it may end the turn.
    */
   afterDeclare(state, faction, then) {
-    const league = leagueOnDeclare(state, faction, then)
-    return paradeOnDeclare(state, faction, league ?? then) ?? league
+    const stone = stoneOnDeclare(state, faction, then)
+    const league = leagueOnDeclare(state, faction, stone ?? then)
+    return paradeOnDeclare(state, faction, league ?? stone ?? then) ?? league ?? stone
   },
 
   /*

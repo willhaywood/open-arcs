@@ -18,7 +18,7 @@
  *     take its action. Warrior: destroy all damaged ships in one system. Protector: repair any
  *     ships. Seeker: a Catapult move from one system. Harvester: gain any resource.
  *
- * Stone-Speakers' own ability is not built yet (docs/23 section 23).
+ * Stone-Speakers' ability, which ends its holder's turn on a declaration, is `stone-speakers.ts`.
  *
  * A Golem is a token in the resource tracker, `Golem#warrior` and so on, which is how it fills a
  * slot and moves with the arrange board. On the map it stands on a pile of its own at its gate,
@@ -30,8 +30,9 @@
  * Readings this file makes, each in docs/23 section 23:
  *   - "Winning a declared ambition" is first place in one, alone.
  *   - "The Golems you have" are those in your slots and on your Hearth.
- *   - With no rival's slot empty, a spent or discarded Golem goes to the Golem Hearth (the
- *     official FAQ), which always has room.
+ *   - The Golem Hearth's holder always has room for a Golem (the official FAQ), so a rival who
+ *     spends or discards one may give it to the Caretaker, onto the Hearth. With no rival with
+ *     room, the Caretaker's own spent Golem goes back onto the Hearth.
  *   - The Warrior's destroyed ships that are not Loyal are the spender's trophies, as in a
  *     battle. A regent cannot use it where the Imperial Truce protects any of those ships.
  *   - The Seeker's move launches from any system the spender has ships in, starport or not.
@@ -507,15 +508,26 @@ function releasedGolems(state: GameState, faction: FactionId): readonly string[]
   return state.resources.contents.has(pile) ? contentsOf(state.resources, pile).filter(isGolem) : []
 }
 
-/** The rivals of `faction` with an empty slot, each one a place a released Golem may go. */
+/** Whether `faction` holds the Golem Hearth, which "has slots for" any number of Golems. */
+export function hasHearth(state: GameState, faction: FactionId): boolean {
+  return hasLore(state, faction, GOLEM_HEARTH) && state.resources.contents.has(HEARTH)
+}
+
+/**
+ * The rivals of `faction` with room, each one a place a released Golem may go: an empty slot on
+ * their board, or the Golem Hearth, whose holder always has room (the official FAQ).
+ */
 function rivalsWithRoom(state: GameState, faction: FactionId): FactionId[] {
-  return state.factions.filter((r) => r !== faction && openSlots(state.resources, slotsOf(state, r)).length > 0)
+  return state.factions.filter(
+    (r) => r !== faction && (hasHearth(state, r) || openSlots(state.resources, slotsOf(state, r)).length > 0),
+  )
 }
 
 /**
  * For the `interrupt` hook. "When a Golem is spent or discarded, flip it to Sleeping and place it
  * in a Rival's empty resource slot." The player who let it go chooses the rival when there is a
- * choice; with one rival it goes there unasked, and with none it goes to the Golem Hearth.
+ * choice; with one rival it goes there unasked, and with none it goes to the Golem Hearth. The
+ * Caretaker, as a rival, always has room on the Hearth.
  *
  * While a choice is waiting, `golemResume` holds what it interrupted and this answers nothing, so
  * the question is asked rather than asked again.
@@ -545,7 +557,7 @@ function placeNext(state: GameState): RuleResult {
         faction: from,
         golem,
         to,
-        label: `Give it to ${to}`,
+        label: hasHearth(next, to) ? `Give it to ${to}, onto the Golem Hearth` : `Give it to ${to}`,
       }))
       return { state: next, continue: C.ask(from, options, `Place the Sleeping ${golemName(golem)} in a rival's empty slot`) }
     }
@@ -553,16 +565,22 @@ function placeNext(state: GameState): RuleResult {
   }
 }
 
-/** Into `to`'s first empty slot, or onto the Golem Hearth when no rival has room. Sleeping. */
+/**
+ * Sleeping, into `to`'s first empty slot, or onto the Golem Hearth: when `to` holds it, which
+ * keeps the Caretaker's slots for resources, or when no rival has room.
+ */
 function placeGolem(state: GameState, from: FactionId, golem: string, to: FactionId | undefined): GameState {
-  const slot = to === undefined ? undefined : openSlots(state.resources, slotsOf(state, to))[0]
-  if (to !== undefined && slot === undefined) throw new Error(`${to} has no empty slot for the ${golemName(golem)}`)
-  if (slot === undefined && !state.resources.contents.has(HEARTH)) throw new Error('no Golem Hearth to take the Golem')
+  const onHearth = to === undefined || hasHearth(state, to)
+  const slot = onHearth ? undefined : openSlots(state.resources, slotsOf(state, to))[0]
+  if (!onHearth && slot === undefined) throw new Error(`${to} has no empty slot for the ${golemName(golem)}`)
+  if (onHearth && !state.resources.contents.has(HEARTH)) throw new Error('no Golem Hearth to take the Golem')
   const resources = move(state.resources, golem, slot ?? HEARTH)
   const line =
     to === undefined
-      ? `No rival of ${from} had an empty slot: the Sleeping Golem went to the Golem Hearth`
-      : `${from} placed a Sleeping Golem in ${to}'s empty slot`
+      ? `No rival of ${from} had room: the Sleeping Golem went to the Golem Hearth`
+      : onHearth
+        ? `${from} placed a Sleeping Golem on ${to}'s Golem Hearth`
+        : `${from} placed a Sleeping Golem in ${to}'s empty slot`
   return setAwake(said({ ...state, resources }, line), golem, false)
 }
 

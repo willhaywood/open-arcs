@@ -38,6 +38,7 @@ Steward and blue as the Caretaker.
 | `caretaker-awaken.json` | blue, the Caretaker, is at an Influence with Golem Beacon's Awaken on offer | 7 | 57 |
 | `caretaker-spend.json` | yellow is at a Prelude with 1 Awake Golem(s) to spend | 7 | 414 |
 | `caretaker-place.json` | blue chooses which of 3 rivals a spent or discarded Golem goes to | 7 | 147 |
+| `caretaker-stone.json` | blue, the Caretaker, has ended their turn with Stone-Speakers: 1 Golem(s) with rivals to take | 7 | 437 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.
