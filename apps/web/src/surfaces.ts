@@ -290,6 +290,8 @@ const MODAL = [
   'campaign/expel',
   'campaign/forgive',
   'campaign/arm',
+  // And the Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
+  'campaign/foundry',
   /*
    * Campaign: leaving the Empire. A regent's own choice to become an Outlaw (the Founder's Parade
    * Fleets asks it), and the departing First Regent's choice between regents tied for the tile.

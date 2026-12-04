@@ -56,6 +56,13 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined): Face[] {
       art: fateCardArt(law.id)!,
       note: 'a law in force for every player' as string | undefined,
     })),
+    // The edicts it adds to the rules booklet, which resolve with the others.
+    ...(FATE[fate].edicts ?? []).map((edict) => ({
+      key: edict.id,
+      label: edict.name,
+      art: fateCardArt(edict.id)!,
+      note: 'an edict in the rules booklet' as string | undefined,
+    })),
   ]
 }
 

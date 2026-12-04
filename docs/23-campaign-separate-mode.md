@@ -1940,3 +1940,117 @@ saves rebuild byte for byte.
   Outrage provoked and the seize made, then the Prelude; the reader's Partisan Seizing card. No
   console errors.
 - The full suite passes, 1822 tests in 95 files, and the typecheck is clean.
+
+## 25. The seventh fate: the Admiral
+
+The rules are Fate Set 7's own cards: the Fate card, both sides of the objective card, Imperial
+Officers and Use Imperial Foundries. The rest of the set (the Resolution card and what it adds to
+the Court) is the Intermission's, which is not built. The official FAQ rules on two points, marked
+below. Where the cards and the FAQ leave a point open, the reference implementation's reading is
+followed and named.
+
+This section is the first of two. Imperial Officers here lifts the Presence Law and the Movement
+Law's ship limit. Moving Imperial ships with no Loyal ship alongside is the second.
+
+**The Admiral as built** (Fate 7, Act I).
+
+- **Setup.** Its player gains Imperial Officers, Use Imperial Foundries is added to the rules
+  booklet, and the Admiral takes the First Regent tile unless the Steward is in play. The Steward
+  may set up after the Admiral, so the tile goes by the fates in play, not by who holds it yet.
+- **The objective.** The marker starts on 13 at two, three and four players, the one number the
+  card prints. It moves only while the Admiral is a regent, in two ways.
+  - **Prove Yourself as a New Admiral:** 1 for each Imperial ship anyone places on the map while
+    the Admiral is winning an ambition. The Policy of Escalation's two ships and Use Imperial
+    Foundries' replacements are the placements in Act I.
+  - **Demonstrate the Navy's Might:** 1 for each Trophy the Admiral takes in a battle they attack
+    with Imperial ships in the fleet. The agents taken by Ransacking the Court after a city
+    destroyed in that battle count (the FAQ).
+- **Imperial Officers** (Guild, Weapon, key cost X: cannot be raided). Its holder ignores the
+  Presence Law. On their turn they control every system the Empire controls, battle with the
+  Imperial ships in any system, and repair a damaged Imperial ship anywhere, with no Loyal piece of
+  theirs there. They also ignore the Movement Law's limit of one Imperial ship for each Loyal ship:
+  a fleet of theirs may bring every Imperial ship where it starts. "Bury this if you are an
+  Outlaw": the card goes to the bottom of the Court deck whenever an outlaw holds it.
+- **Use Imperial Foundries** (edict 55). It resolves after Govern the Imperial Reach (edict 03),
+  by whoever has Imperial Officers, First Regent or not. For each of their starports, they may
+  replace one of their ships in its system with an Imperial ship from the Empire's reserve. With
+  nobody holding the card, nothing happens.
+
+**What the engine gained.**
+
+- **Imperial Officers,** `IMPERIAL_OFFICERS` (Weapon, key cost 0) in `FATE_GUILD`. It has no action
+  of its own: what it lifts are the campaign's laws, so the base rules need no telling.
+
+The campaign's rules sit ahead of the base rules' battle roll, hit and ransack, as they do for
+other steps; with no Admiral at the table each goes on exactly as before. The existing campaign
+saves rebuild byte for byte.
+
+**On screen.**
+
+- **Use Imperial Foundries** asks in a modal, one starport at a time: "Replace a fresh ship in
+  … with an Imperial ship", the same for a damaged ship where there is one, and "Keep your ships
+  in …".
+- **Imperial ships** with Officers' holder: a move offers every Imperial ship where the fleet
+  starts, and the battle window offers any system with Imperial ships and a piece the holder may
+  battle, with or without ships of their own there.
+- **The fate band and reader** read the fate table. The reader shows Use Imperial Foundries after
+  Imperial Officers as "an edict in the rules booklet", from `edicts`, a new field of the fate
+  table for edicts a fate adds.
+- **Art.** The deploy's trim keeps Fate Set 7's Fate card, objective card, Imperial Officers and
+  Use Imperial Foundries.
+
+**Readings.**
+
+- **Winning an ambition** is being first, not tied, in a declared one. Nobody is winning an
+  undeclared ambition (the FAQ). It is read when the ship is placed.
+- **Attacking with Imperial ships** is read as the dice are rolled: the Admiral, a regent, attacks
+  with Imperial ships in the fleet. Every Trophy of that battle counts, after a self-hit has
+  destroyed those ships too ("the Imperial ship can be destroyed", the card). Galactic Rifles is not
+  a battle and counts nothing.
+- **"On your turn"** bounds Imperial Officers' Presence half, as the Presence Law itself is "during
+  their turn". The ship limit is lifted for any move of the holder's, which is always on their
+  turn.
+- **The Movement Law's gate rules still bind the holder:** a fleet with Imperial ships is stopped
+  at a gate an outlaw controls. Only the ship limit is lifted (a choice made for this slice).
+- **"Loyal" on Use Imperial Foundries is the resolver's own:** their starports and their ships. The
+  base game's Loyal is a player's own pieces, and an Imperial ship is not Loyal (the FAQ on
+  Sprinter Drives). The reference implementation reads it the same way.
+- **The Imperial ship takes the replaced ship's place as it stood:** damaged for a damaged ship,
+  fresh for a fresh one, as the reference implementation has it. Where both stand at a starport,
+  the holder chooses which to replace.
+- **A system with two of the holder's starports** is offered twice, once for each.
+- **Imperial Officers keeps its powers in any regent's hands.** The card lifts the laws for whoever
+  holds it, Admiral or not; only the objective is the Admiral's.
+
+**Not built, or open.**
+
+- **Moving Imperial ships with no Loyal ship alongside,** catapult runs included: the second half
+  of Imperial Officers, the next PR.
+- **The Resolution card** (Intermission): Rogue Admirals on a success; Court Enforcers and Imperial
+  Defectors to the Court and Use Imperial Foundries removed on a failure.
+- **Command Chaos** and the other Act II cards that read Imperial Officers.
+- **Acts II and III.**
+
+**Checks.**
+
+- `packages/campaign/test/admiral.test.ts`, 24 tests: the setup, the objective at two to four
+  players, and the First Regent tile with the Steward seated before or after; Imperial Officers'
+  control, battle fleet and repair on the holder's turn and not off it, the escort with no limit
+  against one for each Loyal ship, the burial when its holder leaves the Empire or an outlaw holds
+  it, and its powers in another regent's hands; winning an ambition, the Escalation advance while
+  winning and none while not or as an outlaw; the Foundries' choices, a damaged ship replaced by a
+  damaged Imperial ship and a fresh by a fresh, the advance while winning, nobody holding the card,
+  the order after Govern, and no Foundries without the Admiral; a Trophy attacking with Imperial
+  ships, and none without them, as an outlaw, or by Galactic Rifles; the attack read from the fleet
+  at the roll; and 18 whole games at two to four players in which the marker only falls, only while
+  the Admiral is a regent, no outlaw holds Officers, and every game replays.
+- Engine tests: Imperial Officers' data, and no alternative action of its own.
+- Web tests: the Foundries ask has its surface, and the surface sweep plays 40 campaigns with an
+  Admiral and a Partisan.
+- One save, `saves/campaigns/admiral-foundry.json`: the Admiral resolving Use Imperial Foundries
+  with ships to replace. The replay test replays it.
+- In the browser, with real clicks, from that save: the Foundries modal with a fresh ship, a
+  damaged ship and "Keep your ships"; the damaged ship replaced by a damaged Imperial ship, and the
+  log line; the fate band's Admiral and Imperial Officers; the reader's Use Imperial Foundries card
+  as an edict in the rules booklet. No console errors.
+- The full suite passes, 1852 tests in 96 files, and the typecheck is clean.

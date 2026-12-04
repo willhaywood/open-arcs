@@ -24,6 +24,7 @@ import {
 } from '@arcs/engine'
 import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
 
+import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { overseersAllow } from './advocate.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
@@ -107,8 +108,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   preludeExtras: golemPreludes,
 
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
-  // empty resource slot", before play goes on (`caretaker.ts`).
-  interrupt: settleGolems,
+  // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
+  // if you are an Outlaw" (`admiral.ts`).
+  interrupt: (state, next) => settleGolems(state, next) ?? buryOfficersOfOutlaws(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
@@ -120,7 +122,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   /*
    * Imperial Control & Command: "The Empire controls all systems that have any number of fresh
    * Imperial ships." And its Presence Law: "during their turn, Regents command the Imperial Fleet
-   * in systems with their Loyal pieces, inheriting Empire control as it applies."
+   * in systems with their Loyal pieces, inheriting Empire control as it applies." Imperial
+   * Officers' holder ignores the Presence Law, and commands it with no Loyal piece there
+   * (`admiral.ts`).
    */
   ruleValue(state, color, s) {
     if (color === 'empire') return freshShips(state, 'empire', s) > 0 ? EMPIRE_CONTROLS : 0
@@ -130,7 +134,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
       isRegent(state, color) &&
       state.current === color &&
       freshShips(state, 'empire', s) > 0 &&
-      present(state, color, s)
+      (present(state, color, s) || commandsAnywhere(state, color))
     return commands ? REGENT_COMMANDS : undefined
   },
 
@@ -157,9 +161,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * defending. "May" needs no question of its own: the attacker already chooses how many dice to
    * roll and which ships take its self-hits, and adding the Imperial ships only widens both
    * choices. Those self-hits are the one harm a regent may do an Imperial ship.
+   *
+   * Imperial Officers' holder, on their turn, battles with the Imperial ships anywhere, with or
+   * without ships of their own there (`admiral.ts`).
    */
   battleFleet(state, color, s) {
-    if (!isFaction(color) || !isRegent(state, color) || !present(state, color, s)) return undefined
+    if (!isFaction(color) || !isRegent(state, color)) return undefined
+    if (!present(state, color, s) && !commandsAnywhere(state, color)) return undefined
     const imperial = shipsOf(state, 'empire', s)
     return imperial.length === 0 ? undefined : [...shipsOf(state, color, s), ...imperial]
   },
@@ -175,14 +183,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   /*
    * Repairs beyond a player's own pieces (campaign rulebook p10 and p15): a regent repairs
-   * Imperial ships where the Presence Law lets it command them, and whoever controls a system
-   * repairs the Free buildings in it.
+   * Imperial ships where the Presence Law lets it command them (anywhere, for Imperial
+   * Officers' holder on their turn), and whoever controls a system repairs the Free buildings in it.
    */
   mayRepair(state, faction, piece) {
     const s = systemOf(state, piece)
     if (s === undefined) return undefined
     const owner = parseFigureId(piece).color
-    if (owner === 'empire') return isRegent(state, faction) && present(state, faction, s)
+    if (owner === 'empire') {
+      return isRegent(state, faction) && (present(state, faction, s) || commandsAnywhere(state, faction))
+    }
     if (owner === 'free') return rules(state, faction, s)
     return undefined
   },

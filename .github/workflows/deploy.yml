@@ -66,7 +66,7 @@ jobs:
           # objective card, Golem Beacon, Golem Hearth, Stone-Speakers and the two Golem laws;
           # the Partisan's Fate card, and from its set the objective card, Informants and
           # Partisan Seizing.
-          find f[0-9][0-9] fate -type f ! -name 'fate0[1-6].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' -delete
+          find f[0-9][0-9] fate -type f ! -name 'fate0[1-7].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' ! -name 'f07-0[1-3]*.webp' -delete
           find f[0-9][0-9] -type d -empty -delete
           # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
           # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
@@ -140,7 +140,7 @@ jobs:
           # objective card, Golem Beacon, Golem Hearth, Stone-Speakers and the two Golem laws;
           # the Partisan's Fate card, and from its set the objective card, Informants and
           # Partisan Seizing.
-          find f[0-9][0-9] fate -type f ! -name 'fate0[1-6].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' -delete
+          find f[0-9][0-9] fate -type f ! -name 'fate0[1-7].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' ! -name 'f07-0[1-3]*.webp' -delete
           find f[0-9][0-9] -type d -empty -delete
           # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
           # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to

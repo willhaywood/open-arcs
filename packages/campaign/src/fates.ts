@@ -20,6 +20,7 @@ import {
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
+  IMPERIAL_OFFICERS,
   INFORMANTS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
@@ -27,6 +28,7 @@ import {
 } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
+import { IMPERIAL_FOUNDRIES, setUpAdmiral } from './admiral.js'
 import { setUpAdvocate } from './advocate.js'
 import { caretakerAdvance, setUpCaretaker } from './caretaker.js'
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
@@ -48,6 +50,11 @@ export interface FateInfo {
    * law's name. Absent for a fate that adds none.
    */
   readonly laws?: readonly { readonly id: string; readonly name: string }[]
+  /**
+   * The edicts the fate's setup adds to the rules booklet, printed as cards of its set. Absent for
+   * a fate that adds none.
+   */
+  readonly edicts?: readonly { readonly id: string; readonly name: string }[]
   /**
    * The fate's own ability cards, which are not Court cards: the fate holds them, so nothing can
    * take them. Printed as cards of its set. Absent for a fate with none.
@@ -115,6 +122,18 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ['1 each time they get the initiative', '2 for each ambition won without its Outrage'],
     when: 'at any time',
   },
+  admiral: {
+    name: 'Admiral',
+    objective: 'Prove Yourself as a New Admiral',
+    set: 7,
+    cards: [IMPERIAL_OFFICERS],
+    edicts: [{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries' }],
+    advances: [
+      '1 for each Imperial ship placed while winning an ambition',
+      '1 for each Trophy taken attacking with Imperial ships',
+    ],
+    when: 'while a Regent',
+  },
 }
 
 export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {
@@ -165,6 +184,9 @@ export function setUpFates(state: GameState): GameState {
       case 'partisan':
         next = setUpPartisan(next, faction)
         break
+      case 'admiral':
+        next = setUpAdmiral(next, faction)
+        break
       case undefined:
         break
     }
@@ -205,10 +227,12 @@ export function advanceForWins(state: GameState): GameState {
       case 'partisan':
         next = advance(next, win.faction, partisanAdvance(next, win.faction, win.ambition), `winning ${win.ambition} without its Outrage`)
         break
-      // The Magnate's objective moves only in a Summit (`summit.ts`), and the Advocate's only as
-      // they use their Guild cards (`advocate.ts`).
+      // The Magnate's objective moves only in a Summit (`summit.ts`), the Advocate's only as they
+      // use their Guild cards (`advocate.ts`), and the Admiral's as Imperial ships are placed and
+      // Trophies taken (`admiral.ts`).
       case 'magnate':
       case 'advocate':
+      case 'admiral':
       case undefined:
         break
     }
@@ -229,6 +253,7 @@ export function advanceForChapterEnd(state: GameState): GameState {
       case 'advocate':
       case 'caretaker':
       case 'partisan':
+      case 'admiral':
       case undefined:
         break
     }
