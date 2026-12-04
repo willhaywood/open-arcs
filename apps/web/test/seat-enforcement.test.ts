@@ -269,6 +269,18 @@ describe('acting and watching are different questions', () => {
     expect(viewFor(mine, SEAT)).toBe(mine)
   })
 
+  it('withholds the Partisan\'s Spy, a public modal whose labels name hand cards', () => {
+    for (const type of ['campaign/spy-give', 'campaign/spy-return']) {
+      const theirs = askOf('blue', type)
+      expect(surfaceFor(theirs), type).toBe('modal')
+      expect((viewFor(theirs, SEAT) as Ask).actions, type).toEqual([])
+      expect((viewFor(theirs, WATCHING) as Ask).actions, type).toEqual([])
+      expect(viewFor(askOf('red', type), SEAT)).toEqual(askOf('red', type))
+    }
+    // The modal's other asks stay public.
+    expect(viewFor(askOf('blue', 'campaign/golem-place'), SEAT)).toEqual(askOf('blue', 'campaign/golem-place'))
+  })
+
   it('keeps the faction on a withheld ask, because the board still names whose turn it is', () => {
     expect((viewFor(learned('blue'), SEAT) as Ask).faction).toBe('blue')
   })

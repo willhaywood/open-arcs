@@ -49,15 +49,22 @@ function playLabel(a: Action): string {
 /** What the fan is being asked, beyond ordinary card plays. Read by `Board` for the hint bar. */
 export type HandMode =
   | { kind: 'plays' }
-  | { kind: 'seize'; lattice: Action | undefined; out: Action | undefined }
+  | {
+      kind: 'seize'
+      lattice: Action | undefined
+      out: Action | undefined
+      // Campaign: the Partisan seizes by Provoking Outrage, one option a resource, and no card.
+      provokes: readonly Action[]
+    }
   | { kind: 'mulligan'; draw: Action; keep: Action }
   | { kind: 'farseers'; done: Action; picked: readonly string[] }
 
 export function modeOf(cont: Continue): HandMode {
   if (cont.kind !== 'ask') return { kind: 'plays' }
   const find = (t: string): Action | undefined => cont.actions.find((a) => a.type === t)
-  if (find('turn/seize') !== undefined || find('turn/lattice-seize') !== undefined) {
-    return { kind: 'seize', lattice: find('turn/lattice-seize'), out: find('turn/skip-seize') }
+  const provokes = cont.actions.filter((a) => a.type === 'campaign/partisan-seize')
+  if (find('turn/seize') !== undefined || find('turn/lattice-seize') !== undefined || provokes.length > 0) {
+    return { kind: 'seize', lattice: find('turn/lattice-seize'), out: find('turn/skip-seize'), provokes }
   }
   const draw = find('turn/mulligan')
   const keep = find('turn/keep-hand')

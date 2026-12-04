@@ -160,6 +160,11 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/stone-end', 'campaign/stone-take']) {
       expect(lone(type), type).toBe('modal')
     }
+    // The Partisan: Informants' Spy is a modal, and the seize by Provoking Outrage is the hand's.
+    for (const type of ['campaign/spy-give', 'campaign/spy-return']) {
+      expect(lone(type), type).toBe('modal')
+    }
+    expect(lone('campaign/partisan-seize')).toBe('hand')
   })
 })
 
@@ -289,6 +294,18 @@ describe('every Ask has a surface that draws it', () => {
           factions: [...seats],
           seed,
           fates: { [seats[seed % 3]!]: 'caretaker', [seats[(seed + 1) % 3]!]: 'magnate' },
+        })
+      },
+    },
+    {
+      // The Partisan: Informants' Spy and the rival's card back, and the seize by Provoking Outrage.
+      name: 'campaign with a Partisan and a Steward, 4 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue', 'white'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 4]!]: 'partisan', [seats[(seed + 1) % 4]!]: 'steward' },
         })
       },
     },

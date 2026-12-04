@@ -2479,6 +2479,17 @@ button {
   pointer-events: none;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
 }
+/*
+ * A hint with a row of choices, such as the Partisan's five Outrages to seize by: it may wrap to a
+ * second line rather than run off the map's edge on a narrow screen.
+ */
+.board-hint.wide {
+  white-space: normal;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
+  line-height: 2.1;
+}
 /* Battle speaks in the game's red, the same split the reticles make. */
 .board-hint.battle {
   border-color: rgba(224, 96, 78, 0.55);

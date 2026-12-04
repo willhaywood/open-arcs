@@ -54,6 +54,8 @@ const TITLES: Record<string, string> = {
   'campaign/golem-place': 'Golems',
   'campaign/stone-end': 'Stone-Speakers',
   'campaign/stone-take': 'Stone-Speakers',
+  'campaign/spy-give': 'Informants',
+  'campaign/spy-return': 'Informants',
 }
 
 /** The resource a tile option turns on. */

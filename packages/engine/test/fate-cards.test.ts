@@ -35,6 +35,7 @@ import {
   PARADE_FLEETS,
   ResourceSlot,
   STONE_SPEAKERS,
+  INFORMANTS,
   advance,
   altsFor,
   attachedTo,
@@ -108,6 +109,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       GUILD_INVESTIGATORS,
       GUILD_OVERSEERS,
       STONE_SPEAKERS,
+      INFORMANTS,
     ])
   })
 
@@ -154,6 +156,18 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     })
     // Awaken is the Beacon's, on Influence, and only a mode can say when it is open.
     expect(FATE_ALTS.find((a) => a.id === 'awaken')).toMatchObject({ card: GOLEM_BEACON, source: 'lore', on: 'Influence' })
+  })
+
+  it('Informants, the Partisan\'s, is a Psionic Guild card with no key cost and Spy in place of Influence', () => {
+    expect(courtCard(INFORMANTS)).toMatchObject({
+      id: 'f06-02',
+      name: 'Informants',
+      kind: 'guild',
+      suit: 'Psionic',
+      keys: 0,
+    })
+    // Spy is open once a turn with a numbered card in hand, which only a mode can say.
+    expect(FATE_ALTS.find((a) => a.id === 'spy')).toMatchObject({ card: INFORMANTS, on: 'Influence' })
   })
 
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {

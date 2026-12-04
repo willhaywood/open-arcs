@@ -26,6 +26,7 @@ import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, Syst
 
 import { overseersAllow } from './advocate.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
+import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
@@ -96,8 +97,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   },
 
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
-  // (`caretaker.ts`).
-  altReady: awakenReady,
+  // (`caretaker.ts`), and Informants' Spy once a turn with a numbered card in hand (`partisan.ts`).
+  altReady: (state, faction, alt) => awakenReady(state, faction, alt) ?? spyReady(state, faction, alt),
 
   // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`).
   alsoRaidable: hearthRaidable,

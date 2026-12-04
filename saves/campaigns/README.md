@@ -14,7 +14,8 @@ ships shield, and two Vox cards in the Court.
 
 The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games
 have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the
-Steward and blue as the Caretaker.
+Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as
+the Partisan.
 
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
@@ -39,6 +40,9 @@ Steward and blue as the Caretaker.
 | `caretaker-spend.json` | yellow is at a Prelude with 1 Awake Golem(s) to spend | 7 | 414 |
 | `caretaker-place.json` | blue chooses which of 3 rivals a spent or discarded Golem goes to | 7 | 147 |
 | `caretaker-stone.json` | blue, the Caretaker, has ended their turn with Stone-Speakers: 1 Golem(s) with rivals to take | 7 | 437 |
+| `partisan-spy.json` | blue, the Partisan, is at an Influence with Informants' Spy on offer | 1 | 45 |
+| `partisan-return.json` | white chooses which of 3 tied cards to give blue back for Informants | 1 | 47 |
+| `partisan-seize.json` | blue, the Partisan, may seize by Provoking Outrage with 5 resource type(s) | 1 | 78 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

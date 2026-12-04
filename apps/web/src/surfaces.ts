@@ -73,6 +73,18 @@ export function isPublicSurface(surface: Surface): boolean {
   return !PRIVATE.includes(surface)
 }
 
+/**
+ * Asks drawn on a public surface whose option labels name hand cards, and so are private all the
+ * same: the Partisan's Informants, which trades hand cards between two players (a modal, since the
+ * choice is of a rival as much as a card).
+ */
+const PRIVATE_ASKS: readonly string[] = ['campaign/spy-give', 'campaign/spy-return']
+
+/** Whether an ask may be drawn for someone who is not the one being asked. */
+export function isPublicAsk(actions: readonly { readonly type: string }[], surface: Surface): boolean {
+  return isPublicSurface(surface) && !actions.some((a) => PRIVATE_ASKS.includes(a.type))
+}
+
 /** Card plays live in the fanned hand at the bottom of the screen. */
 /*
  * The card plays, and every other decision whose subject is *your own cards*: seizing by
@@ -91,6 +103,8 @@ const HAND = [
   'turn/seize',
   'turn/skip-seize',
   'turn/lattice-seize',
+  // Campaign: the Partisan's seize by Provoking Outrage, in place of a discard (`partisan.ts`).
+  'campaign/partisan-seize',
   'turn/mulligan',
   'turn/keep-hand',
   'turn/farseers-pick',
@@ -308,6 +322,10 @@ const MODAL = [
   // Campaign: Stone-Speakers, whether to end the turn on a declaration and which Golems to take.
   'campaign/stone-end',
   'campaign/stone-take',
+  // Campaign: Informants' Spy, which rival and which card, and the rival's card back. Private
+  // (`PRIVATE_ASKS`): the labels name hand cards.
+  'campaign/spy-give',
+  'campaign/spy-return',
 ]
 
 /**
