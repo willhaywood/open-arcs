@@ -61,22 +61,23 @@ describe('a Golem on the boards', () => {
     expect(markup).toContain('class="pb-token golem-ring awake"')
   })
 
-  it('the Golems on the Caretaker\'s Hearth are drawn with its cards, and say their raid cost', () => {
+  it('the Golems on the Hearth ride on the Golem Hearth card\'s pill, with their raid cost', () => {
     let state = withCaretaker()
     state = { ...state, resources: move(move(state.resources, warrior, HEARTH), seeker, HEARTH) }
     state = withCampaignState(state, { awakeGolems: [seeker] })
     const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' }))
-    expect(markup).toContain('pb-hearth')
-    expect(markup).toContain('On the Golem Hearth: Sleeping Golem, Awake Seeker Golem. 2 keys each to raid.')
-    // A pill of its own in the card row, each Golem ringed by its face, with the Golem key art.
-    expect(markup).toContain('>Hearth</span>')
-    expect(markup).toContain('class="pb-hearth-golem golem-ring" src="/game-assets/icon/golem-sleep.webp"')
-    expect(markup).toContain('class="pb-hearth-golem golem-ring awake" src="/game-assets/icon/golem-seeker.webp"')
-    expect(markup).toContain('keys-2-golem.webp')
+    // In the card's own pill, after its name: each Golem ringed by its face, then the Golem key art.
+    const pill = /<button[^>]*title="Golem Hearth[^"]*"[^>]*>(.*?)<\/button>/.exec(markup)
+    expect(pill?.[0]).toContain('Golems on the Hearth: Sleeping Golem, Awake Seeker Golem')
+    expect(pill?.[1]).toContain('<span class="pb-guild-name">Golem Hearth</span>')
+    expect(pill?.[1]).toContain('class="pb-card-token golem-ring" src="/game-assets/icon/golem-sleep.webp"')
+    expect(pill?.[1]).toContain('class="pb-card-token golem-ring awake" src="/game-assets/icon/golem-seeker.webp"')
+    expect(pill?.[1]).toContain('keys-2-golem.webp')
   })
 
-  it('a board with no Golems has no Hearth', () => {
+  it('an empty Hearth\'s pill carries nothing', () => {
     const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: withCaretaker(), current: 'blue' }))
-    expect(markup).not.toContain('pb-hearth')
+    const pill = /<button[^>]*title="Golem Hearth[^"]*"[^>]*>(.*?)<\/button>/.exec(markup)
+    expect(pill?.[1]).toBe('<span class="pb-guild-name">Golem Hearth</span>')
   })
 })

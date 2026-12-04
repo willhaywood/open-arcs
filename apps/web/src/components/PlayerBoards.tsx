@@ -57,7 +57,7 @@ import { CardZoom } from './CardZoom.js'
 import { EmpireSheet, STANDING_MARK, STANDING_MEANS } from './EmpireSheet.js'
 import { FateReader } from './FateReader.js'
 import { CardPill, LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
-import type { DraftKind } from './LeaderCardReader.js'
+import type { DraftKind, OnCard } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
 
 /**
@@ -615,6 +615,16 @@ function portraitBackdrop(board: FactionBoard): React.CSSProperties | undefined 
   return { ['--portrait-art']: `url('${portrait.art}')` } as React.CSSProperties
 }
 
+/** The Golems on the Golem Hearth, as its card carries them. */
+function hearthOnCard(golems: readonly TokenArt[]): OnCard {
+  return {
+    tokens: golems,
+    badge: asset('game-assets/icon/keys-2-golem.webp'),
+    badgeLabel: '2 keys each to raid',
+    note: 'Golems on the Hearth',
+  }
+}
+
 /**
  * The leader and lore this faction drafted.
  *
@@ -636,24 +646,15 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
       {/* Campaign: the fate leads, on a line of its own. It is who this player is for the act. */}
       {board.fate === undefined ? null : <FateBand sheet={board.fate} mini={mini} />}
       {rows.map(({ id, kind }) => (
-        <CardPill key={id} id={id} kind={kind} owner={board.faction} />
+        <CardPill
+          key={id}
+          id={id}
+          kind={kind}
+          owner={board.faction}
+          // Campaign: the Golems on the Golem Hearth ride on its card, with the kit's Golem key art.
+          onCard={id === GOLEM_HEARTH ? hearthOnCard(board.hearth) : undefined}
+        />
       ))}
-      {/*
-       * Campaign: the Golems on the Caretaker's Golem Hearth. A pill of their own, shaped like the
-       * cards beside it, with the Hearth's raid price in the kit's Golem key art.
-       */}
-      {board.hearth.length === 0 ? null : (
-        <span
-          className="pb-guild pb-hearth"
-          title={`On the Golem Hearth: ${board.hearth.map((g) => g.label).join(', ')}. 2 keys each to raid.`}
-        >
-          <span className="pb-guild-name">Hearth</span>
-          {board.hearth.map((g, i) => (
-            <img key={i} className={`pb-hearth-golem ${g.ring}`} src={g.src} alt={g.label} />
-          ))}
-          <img className="pb-guild-keys" src={asset('game-assets/icon/keys-2-golem.webp')} alt="2 keys each" />
-        </span>
-      )}
     </div>
   )
 }

@@ -3303,21 +3303,14 @@ button {
   height: 13px;
   display: block;
 }
-/* Campaign: the Golems on the Golem Hearth, a pill of their own in the card row. Not a card, so
-   nothing to click: its hover text says what is on it. */
-.pb-hearth {
-  cursor: default;
-}
-.pb-hearth:hover {
-  border-color: var(--gold-dim);
-  background: rgba(255, 255, 255, 0.045);
-}
-.pb-hearth-golem {
+/* Campaign: tokens a card carries, drawn in its pill after the name: the Golems on the Golem
+   Hearth. */
+.pb-card-token {
   width: 18px;
   height: 18px;
   display: block;
 }
-.pb-guilds.mini .pb-hearth-golem {
+.pb-guilds.mini .pb-card-token {
   width: 14px;
   height: 14px;
 }
@@ -3703,6 +3696,49 @@ button {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+/* What a card carries, listed in its reader: the Golems on the Golem Hearth. */
+.draft-on-card {
+  border-top: 1px solid var(--gold-dim);
+  padding-top: 8px;
+}
+.draft-on-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.draft-on-card-badge {
+  width: 20px;
+  height: 20px;
+}
+.draft-on-card ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.draft-on-card li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.draft-on-card li img {
+  width: 40px;
+  height: 40px;
+}
+.draft-on-card-empty {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
 }
 .draft-reader-actions {
   margin-top: auto;

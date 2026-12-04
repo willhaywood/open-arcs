@@ -1744,9 +1744,10 @@ census was not run.
 - **A Golem in a slot** is drawn in it, Awake with its own art and name, Sleeping as a Sleeping
   Golem that does not say which Golem it is. The arrange board and the raid window draw them the
   same way.
-- **The Golem Hearth** is a pill of its own in the Caretaker's card row, "Hearth", with each
-  Golem on it in its face and the kit's Golem key art for its raid price; its hover text names
-  them.
+- **The Golem Hearth's Golems ride on its card.** The card's pill draws each Golem after the
+  name, in its face, then the kit's Golem key art for their raid price; its hover text names
+  them. The card's reader lists them under "Golems on the Hearth", each at a readable size with
+  its name, or "None".
 - **A ring round every Golem,** dark with a gold edge when Awake and a pale one when Sleeping.
   The art is a pale disc that sank into the parchment of the card pills; first drawn at 16 pixels
   after the card names with no ring, a Golem on the Hearth could hardly be seen.
@@ -1798,8 +1799,8 @@ census was not run.
   ambition win at 2 a Golem, with nothing for no Golem or a rival's win.
 - Engine tests: the three cards' data, and the lists of fate cards.
 - Web tests: a Sleeping Golem in a rival's slot names nothing, an Awake one names itself and
-  wears the gold ring, the Hearth's pill with its Golems ringed by face and the Golem key art,
-  and no Hearth with no Golems;
+  wears the gold ring, the Golem Hearth card's pill carrying its Golems ringed by face and the
+  Golem key art, and an empty Hearth's pill carrying nothing;
   each Golem ask has its surface; and the surface sweep plays 40 campaigns with a Caretaker and a
   Magnate. Few Golems wake in those games, which is why each ask is also checked alone.
 - Three saves, `saves/campaigns/caretaker-*.json`: Awaken on offer, an Awake Golem to spend in
