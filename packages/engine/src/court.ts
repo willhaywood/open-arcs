@@ -186,6 +186,9 @@ export const STONE_SPEAKERS = 'f05-04'
 /** Informants, the Partisan's Guild card. Its Spy is the mode's to resolve. */
 export const INFORMANTS = 'f06-02'
 
+/** Imperial Officers, the Admiral's Guild card. What it lifts of the Empire's laws is the mode's to say. */
+export const IMPERIAL_OFFICERS = 'f07-02'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -201,6 +204,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(GUILD_OVERSEERS, 'Guild Overseers', 'Relic', 0),
   guild(STONE_SPEAKERS, 'Stone-Speakers', 'Material', 0),
   guild(INFORMANTS, 'Informants', 'Psionic', 0),
+  guild(IMPERIAL_OFFICERS, 'Imperial Officers', 'Weapon', 0),
 ]
 
 const BY_ID = new Map(

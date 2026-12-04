@@ -21,6 +21,7 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { escortsAny } from './admiral.js'
 import { isRegent, withCampaignState } from './state.js'
 
 /**
@@ -96,13 +97,18 @@ export function escortAsk(state: GameState, moving: Action): Continue | undefine
   const from = originOf(state, moving)
   if (from === undefined) return undefined
 
-  const most = Math.min(loyalShipsMoving(state, moving, from), imperialShipsAt(state, from).length)
+  // Imperial Officers' holder ignores the Movement Law's limit, one for each of their own (`admiral.ts`).
+  const any = escortsAny(state, faction)
+  const loyal = loyalShipsMoving(state, moving, from)
+  if (loyal === 0) return undefined
+  const imperial = imperialShipsAt(state, from).length
+  const most = any ? imperial : Math.min(loyal, imperial)
   if (most === 0) return undefined
 
   const to = moving['to'] as SystemId
   const options: Action[] = []
   for (let n = most; n >= 0; n--) options.push(Escort(faction, to, n, moving))
-  return C.ask(faction, options, `Imperial ships to ${to} — one for each of your own`)
+  return C.ask(faction, options, any ? `Imperial ships to ${to}` : `Imperial ships to ${to} — one for each of your own`)
 }
 
 /**

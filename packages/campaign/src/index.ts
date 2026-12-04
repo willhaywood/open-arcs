@@ -49,6 +49,7 @@ export type {
 } from './state.js'
 export { EVENT_CONTINUE } from './steps.js'
 export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
+export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'
 export { ADVOCATE_OBJECTIVE } from './advocate.js'
 export {
   CARETAKER_OBJECTIVE,

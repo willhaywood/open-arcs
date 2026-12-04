@@ -43,6 +43,7 @@ const TITLES: Record<string, string> = {
   'campaign/collect': 'The Imperial Demand',
   'campaign/expel': 'The Imperial Demand',
   'campaign/arm': 'Distribute Arms',
+  'campaign/foundry': 'Use Imperial Foundries',
   'campaign/leave-empire': 'Leave the Empire',
   'campaign/first-regent': 'The First Regent',
   'campaign/council-crises': 'The Imperial Council',

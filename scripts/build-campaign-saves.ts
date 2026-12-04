@@ -599,11 +599,42 @@ function partisan(): Parked[] {
   })
 }
 
+/**
+ * The Admiral's one: blue, the Admiral, resolving Use Imperial Foundries with a ship to replace.
+ * The player takes a starport at setup and otherwise plays as the Summit player does.
+ */
+function admiral(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', blue: 'admiral' }
+  let best: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const replaces = ask.actions.filter((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined)
+      if (replaces.length > 0 && (best === undefined || replaces.length > best.score)) {
+        best = {
+          file: 'admiral-foundry.json',
+          what: 'blue, the Admiral, resolves Use Imperial Foundries at a starport with ships to replace',
+          seed,
+          options,
+          result: r,
+          score: replaces.length,
+        }
+      }
+      const starport = ask.actions.find((a) => a.type === 'campaign/place' && a['piece'] === 'Starport')
+      r = applyExternal(r, starport ?? replaces[0] ?? summiteer(ask, seed, i), registry)
+    }
+  }
+  if (best === undefined) throw new Error('no Admiral game reached Use Imperial Foundries with a ship to replace')
+  return [best]
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -629,7 +660,7 @@ const readme = [
   'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
   'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
   'Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as',
-  'the Partisan.',
+  'the Partisan. The `admiral-` game has red as the Partisan and blue as the Admiral.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

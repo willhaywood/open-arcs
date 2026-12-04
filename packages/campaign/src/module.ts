@@ -6,9 +6,26 @@
  * modules untouched, which is the whole of the "base turn loop" in slice 0.
  */
 
-import { Continue as C, StartChapter, TurnModule, UNHANDLED, unhandled } from '@arcs/engine'
+import {
+  BattleModule,
+  Continue as C,
+  StandardActionsModule,
+  StartChapter,
+  TurnModule,
+  UNHANDLED,
+  unhandled,
+} from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
+import {
+  admiral,
+  afterPlacing,
+  afterTrophies,
+  noteImperialAttack,
+  performFoundries,
+  performFoundry,
+  withFoundries,
+} from './admiral.js'
 import {
   FOR_A_PRELUDE,
   FOR_A_RECOVER,
@@ -228,6 +245,14 @@ export const CampaignModule: RuleModule = {
       }
       case 'battle/raid-take':
         return isFreeRaid(action) ? performFreeRaid(state, action) : unhandled(state)
+      // The Admiral's objective counts the Trophies of a battle they attack with Imperial ships in
+      // (`admiral.ts`): whether they do is read as the dice are rolled, and counted at each hit.
+      case 'battle/roll':
+        if (admiral(state) === undefined) return unhandled(state)
+        return BattleModule.perform(noteImperialAttack(state, action), action)
+      case 'battle/hit':
+        if (admiral(state) === undefined) return unhandled(state)
+        return afterTrophies(state, action, BattleModule.perform(state, action), advance)
       // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
       case 'turn/follow-main':
         return performFollowMain(state, action)
@@ -258,8 +283,14 @@ export const CampaignModule: RuleModule = {
         return performEventContinue(state, action)
       // The Edicts: the First Regent governs (`edicts.ts`).
       case 'campaign/edicts':
-        // At two players Guild Envoys Depart is in force too, and resolves first.
-        return performEdicts(departEnvoys(state), action)
+        // At two players Guild Envoys Depart is in force too, and resolves first. With the Admiral
+        // in play, Use Imperial Foundries resolves last (`admiral.ts`).
+        return performEdicts(departEnvoys(state), { ...action, then: withFoundries(state, action['then'] as Action) })
+      case 'campaign/foundries':
+        return performFoundries(state, action)
+      // Imperial ships placed, which the Admiral's objective counts (`admiral.ts`).
+      case 'campaign/foundry':
+        return afterPlacing(state, performFoundry(state, action), advance)
       case 'campaign/policy-switch':
         return performSwitch(state, action)
       case 'campaign/policy-enforce':
@@ -280,7 +311,7 @@ export const CampaignModule: RuleModule = {
       case 'campaign/imperial-action':
         return performImperialAction(state, action)
       case 'campaign/requisition':
-        return performRequisition(state, action)
+        return afterPlacing(state, performRequisition(state, action), advance)
       case 'campaign/arm':
         return performArm(state, action)
       // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards (`court.ts`).
@@ -289,9 +320,14 @@ export const CampaignModule: RuleModule = {
         if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
         if (takesLore(state, action)) return performTakeLore(state, action)
         return unhandled(state)
-      case 'action/ransack':
+      case 'action/ransack': {
         // A lore card may be ransacked out of the Court like any other, and is lore all the same.
-        return takesLore(state, action) ? performTakeLore(state, action) : unhandled(state)
+        // The agents ransacked are Trophies, which the Admiral's objective may count (`admiral.ts`).
+        const lore = takesLore(state, action)
+        if (!lore && admiral(state) === undefined) return unhandled(state)
+        const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
+        return afterTrophies(state, action, result, advance)
+      }
       // The Steward's Dealmakers (`steward.ts`) and the Advocate's Guild Investigators (`advocate.ts`).
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }

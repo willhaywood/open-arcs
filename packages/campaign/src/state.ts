@@ -17,7 +17,7 @@ export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
  * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
  * of its own, cards of its own and an objective.
  */
-export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan'] as const
+export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan', 'admiral'] as const
 export type FateId = (typeof FATES)[number]
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
@@ -252,6 +252,11 @@ export interface CampaignState {
    * player chooses where (`caretaker.ts`). Undefined at every other time.
    */
   readonly golemResume: Continue | undefined
+  /**
+   * Whether the battle last rolled for is one the Admiral attacks in, as a regent, with Imperial
+   * ships in the fleet (`admiral.ts`). Its hits and its ransack read it.
+   */
+  readonly imperialAttack: boolean
 }
 
 const NOT_STARTED: CampaignState = {
@@ -270,6 +275,7 @@ const NOT_STARTED: CampaignState = {
   step: undefined,
   awakeGolems: [],
   golemResume: undefined,
+  imperialAttack: false,
 }
 
 /**

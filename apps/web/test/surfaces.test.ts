@@ -165,6 +165,8 @@ describe('the campaign\'s own asks', () => {
       expect(lone(type), type).toBe('modal')
     }
     expect(lone('campaign/partisan-seize')).toBe('hand')
+    // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
+    expect(lone('campaign/foundry')).toBe('modal')
   })
 })
 
@@ -306,6 +308,18 @@ describe('every Ask has a surface that draws it', () => {
           factions: [...seats],
           seed,
           fates: { [seats[seed % 4]!]: 'partisan', [seats[(seed + 1) % 4]!]: 'steward' },
+        })
+      },
+    },
+    {
+      // The Admiral: Use Imperial Foundries at each Edicts, and Imperial Officers' fleet anywhere.
+      name: 'campaign with an Admiral and a Partisan, 3 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 3]!]: 'admiral', [seats[(seed + 1) % 3]!]: 'partisan' },
         })
       },
     },

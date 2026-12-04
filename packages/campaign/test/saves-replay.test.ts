@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -160,6 +160,15 @@ describe('the Magnate\'s saves', () => {
     expect(parked('partisan-spy.json', (a) => a.type === 'action/guild-alt' && a['alt'] === 'spy')).toBe(true)
     expect(parked('partisan-return.json', (a) => a.type === 'campaign/spy-return')).toBe(true)
     expect(parked('partisan-seize.json', (a) => a.type === 'campaign/partisan-seize')).toBe(true)
+  })
+
+  it('there is one for the Admiral, blue, parked on Use Imperial Foundries with a ship to replace', () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-'))).toEqual(['admiral-foundry.json'])
+    const { result } = load('admiral-foundry.json')
+    expect(campaignState(result.state).fates['blue']).toBe('admiral')
+    const offered = result.continue.kind === 'ask' ? result.continue.actions : []
+    expect(result.continue.kind === 'ask' && result.continue.faction).toBe('blue')
+    expect(offered.some((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined)).toBe(true)
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {

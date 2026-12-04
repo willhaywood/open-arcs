@@ -35,6 +35,7 @@ import {
   PARADE_FLEETS,
   ResourceSlot,
   STONE_SPEAKERS,
+  IMPERIAL_OFFICERS,
   INFORMANTS,
   advance,
   altsFor,
@@ -110,6 +111,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       GUILD_OVERSEERS,
       STONE_SPEAKERS,
       INFORMANTS,
+      IMPERIAL_OFFICERS,
     ])
   })
 
@@ -173,6 +175,18 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
   it('Informants\' Spy is refused by the base rules, which do not know what it does', () => {
     const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'spy', then: THEN }
     expect(() => advance(holding(base(), 'red', INFORMANTS), take, registry)).toThrow('Spy is not resolved by the base rules')
+  })
+
+  it('Imperial Officers, the Admiral\'s, is a Weapon Guild card with no key cost and no action of its own', () => {
+    expect(courtCard(IMPERIAL_OFFICERS)).toMatchObject({
+      id: 'f07-02',
+      name: 'Imperial Officers',
+      kind: 'guild',
+      suit: 'Weapon',
+      keys: 0,
+    })
+    // What it does is lift two of the Empire's laws, which only a mode has.
+    expect(FATE_ALTS.map((a) => a.card)).not.toContain(IMPERIAL_OFFICERS)
   })
 
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {

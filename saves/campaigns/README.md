@@ -15,7 +15,7 @@ ships shield, and two Vox cards in the Court.
 The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games
 have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the
 Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as
-the Partisan.
+the Partisan. The `admiral-` game has red as the Partisan and blue as the Admiral.
 
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
@@ -43,6 +43,7 @@ the Partisan.
 | `partisan-spy.json` | blue, the Partisan, is at an Influence with Informants' Spy on offer | 1 | 45 |
 | `partisan-return.json` | white chooses which of 3 tied cards to give blue back for Informants | 1 | 47 |
 | `partisan-seize.json` | blue, the Partisan, may seize by Provoking Outrage with 5 resource type(s) | 1 | 78 |
+| `admiral-foundry.json` | blue, the Admiral, resolves Use Imperial Foundries at a starport with ships to replace | 9 | 303 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.
