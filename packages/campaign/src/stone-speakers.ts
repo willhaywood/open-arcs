@@ -26,9 +26,14 @@ const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, l
 
 const EndTurn = (faction: FactionId): Action => ({ type: 'turn/end', faction })
 
-/** "When you declare an ambition": what the card's holder goes on to once the marker is placed. */
+/**
+ * "When you declare an ambition": what the card's holder goes on to once the marker is placed.
+ * Only on the holder's own turn: a declaration in a rival's turn (Populist Demands secured through
+ * the Steward's Bargain) has no turn of the holder's to end.
+ */
 export function stoneOnDeclare(state: GameState, faction: FactionId, then: Action): Action | undefined {
-  return hasGuild(state, faction, STONE_SPEAKERS) ? { type: 'campaign/stone-speakers', faction, then } : undefined
+  if (state.current !== faction || !hasGuild(state, faction, STONE_SPEAKERS)) return undefined
+  return { type: 'campaign/stone-speakers', faction, then }
 }
 
 /** "You may end your turn immediately." */
