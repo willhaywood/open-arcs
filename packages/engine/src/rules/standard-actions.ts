@@ -42,6 +42,8 @@ import {
   gain,
   heldTokens,
   parseResourceToken,
+  slotTokens,
+  tokenName,
   slotCapacity,
   slotKeys,
   openSlots,
@@ -2244,7 +2246,8 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
   const usable = slotsOf(state, faction)
   const waiting = overflowTokens(state.resources, faction)
   const stranded = strandedTokens(state, faction)
-  const held = heldTokens(state.resources, usable)
+  // A mode's own tokens (the campaign's Golems) fill slots and move like resources here.
+  const held = slotTokens(state.resources, usable)
   const repositioned = state.arrangeMoves ?? 0
   const options: Action[] = []
 
@@ -2254,7 +2257,7 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
 
   for (const token of movable) {
     const from = state.resources.at.get(token)
-    const r = parseResourceToken(token).resource
+    const r = tokenName(token)
     for (const slot of usable) {
       if (slot === from) continue
       const occupant = contentsOf(state.resources, slot)[0]
@@ -2283,7 +2286,7 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
           to: slot,
           eject: occupant,
           then,
-          label: `Land the ${r} here, discarding ${parseResourceToken(occupant).resource}`,
+          label: `Land the ${r} here, discarding ${tokenName(occupant)}`,
         })
       } else {
         options.push({
@@ -2293,7 +2296,7 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
           to: slot,
           swap: occupant,
           then,
-          label: `Swap the ${r} with ${parseResourceToken(occupant).resource}`,
+          label: `Swap the ${r} with ${tokenName(occupant)}`,
         })
       }
     }
@@ -2312,7 +2315,7 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
 
   const prompt =
     waiting.length > 0
-      ? `${faction} has no room for a ${parseResourceToken(waiting[0]!).resource} — make room or let it go`
+      ? `${faction} has no room for a ${tokenName(waiting[0]!)} — make room or let it go`
       : stranded.length > 0
         ? `${faction} can no longer hold every resource — discard down to ${usable.length}`
         : `${faction} — arrange your resource slots`
@@ -2334,7 +2337,7 @@ function performArrangeMove(
 
   if (eject !== undefined) {
     resources = spendToken(resources, eject)
-    log.push(`${faction} discarded ${parseResourceToken(eject).resource} (no room)`)
+    log.push(`${faction} discarded ${tokenName(eject)} (no room)`)
   } else if (swap !== undefined && from !== undefined) {
     // Both are the faction's own, so nothing is lost — they change places.
     resources = move(resources, swap, from)
@@ -2342,9 +2345,9 @@ function performArrangeMove(
   resources = move(resources, token, to)
   log.push(
     swap === undefined
-      ? `${faction} moved ${parseResourceToken(token).resource} into a ${slotKeys(to)}-key slot`
-      : `${faction} swapped ${parseResourceToken(token).resource} with ` +
-        `${parseResourceToken(swap).resource} (${slotKeys(to)}-key slot)`,
+      ? `${faction} moved ${tokenName(token)} into a ${slotKeys(to)}-key slot`
+      : `${faction} swapped ${tokenName(token)} with ` +
+        `${tokenName(swap)} (${slotKeys(to)}-key slot)`,
   )
 
   /*
@@ -2371,7 +2374,7 @@ function performArrangeDiscard(
   const next: GameState = {
     ...state,
     resources: spendToken(state.resources, token),
-    log: [...state.log, `${faction} discarded ${parseResourceToken(token).resource} (no room)`],
+    log: [...state.log, `${faction} discarded ${tokenName(token)} (no room)`],
   }
   return { state: next, continue: offerArrange(next, faction, then) }
 }
@@ -2384,7 +2387,7 @@ function performOverflowDiscard(
   then: PipReturn,
 ): RuleResult {
   let resources = spendToken(state.resources, token)
-  const log = [...state.log, `${faction} discarded ${parseResourceToken(token).resource} (no room)`]
+  const log = [...state.log, `${faction} discarded ${tokenName(token)} (no room)`]
   if (keep !== undefined) {
     // The discard freed a slot; the token that was waiting takes it.
     const open = openSlots(resources, slotsOf(state, faction))[0]
@@ -2707,6 +2710,9 @@ function offerGuildAlt(
     // So is Guild Investigators' Recover.
     case 'recover':
       throw new Error('Recover is not resolved by the base rules')
+    // And Golem Beacon's Awaken.
+    case 'awaken':
+      throw new Error('Awaken is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

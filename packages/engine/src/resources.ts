@@ -27,6 +27,22 @@ export function resourceToken(resource: Resource, index: number): EntityId {
   return `${resource}#${index}`
 }
 
+/**
+ * Whether a token is one of the five resources. A mode may put tokens of its own into the
+ * resource slots: the campaign's Golems fill slots, can be rearranged, discarded and raided, and
+ * are not resources. Everything that reads a slot for its resources skips them.
+ */
+export function isResourceToken(id: EntityId): boolean {
+  const hash = id.indexOf('#')
+  return hash !== -1 && (RESOURCES as readonly string[]).includes(id.slice(0, hash))
+}
+
+/** What a token in a slot is called, for a label or a log line: its resource, or its kind. */
+export function tokenName(id: EntityId): string {
+  const hash = id.indexOf('#')
+  return hash === -1 ? id : id.slice(0, hash)
+}
+
 export function parseResourceToken(id: EntityId): { resource: Resource; index: number } {
   const hash = id.indexOf('#')
   if (hash === -1) throw new Error(`not a resource token: ${id}`)
@@ -43,7 +59,19 @@ export const ResourceSlot = {
    */
   cardSlot: (f: FactionId, card: string): LocationId => `cardslot:${f}:${card}`,
   overflow: (f: FactionId): LocationId => `overflow:${f}`,
+  /**
+   * Where a token that is not a resource goes when it is spent or discarded: it has no supply to
+   * go back to. The mode that put it in a slot decides where it goes from here (the `interrupt`
+   * hook); nothing in the base game is ever released.
+   */
+  released: (f: FactionId): LocationId => `released:${f}`,
 } as const
+
+/** The faction whose slot, card slot, overflow or released pile `location` is. */
+export function slotOwner(location: LocationId): FactionId | undefined {
+  const m = /^(?:cityslot|cardslot|overflow|released):([^:]+)/.exec(location)
+  return m === null ? undefined : (m[1] as FactionId)
+}
 
 /** Ancient Holdings prints a raid cost of four keys, dearer than any city slot. */
 export const ANCIENT_HOLDINGS_KEYS = 4
@@ -90,6 +118,7 @@ export function registerResources(tracker: Tracker, factions: readonly FactionId
     for (let i = 0; i < CITY_SLOT_COUNT; i++) t = register(t, ResourceSlot.citySlot(f, i))
     t = register(t, ResourceSlot.cardSlot(f, 'lore13'))
     t = register(t, ResourceSlot.overflow(f))
+    t = register(t, ResourceSlot.released(f))
   }
   return t
 }
@@ -120,8 +149,13 @@ export function openSlots(tracker: Tracker, slots: readonly LocationId[]): Locat
   return slots.filter((s) => contentsOf(tracker, s).length === 0)
 }
 
-/** Every resource token a faction holds across those slots. */
+/** Every resource token a faction holds across those slots. A mode's own tokens are left out. */
 export function heldTokens(tracker: Tracker, slots: readonly LocationId[]): EntityId[] {
+  return slotTokens(tracker, slots).filter(isResourceToken)
+}
+
+/** Every token in those slots, a mode's own tokens included: what rearranging and raiding see. */
+export function slotTokens(tracker: Tracker, slots: readonly LocationId[]): EntityId[] {
   return slots.flatMap((s) => [...contentsOf(tracker, s)])
 }
 
@@ -173,8 +207,22 @@ export function overflowTokens(tracker: Tracker, f: FactionId): readonly EntityI
   return contentsOf(tracker, ResourceSlot.overflow(f))
 }
 
-/** Return a specific held token to the supply (spending / paying it). */
+/**
+ * Return a specific held token to the supply (spending / paying it). A token that is not a
+ * resource has no supply: it is released, to its holder's released pile, for the mode to place.
+ */
 export function spendToken(tracker: Tracker, token: EntityId): Tracker {
+  if (!isResourceToken(token)) {
+    const at = tracker.at.get(token)
+    const owner = at === undefined ? undefined : slotOwner(at)
+    if (owner === undefined) throw new Error(`${token} is not held by anyone, so it cannot be released`)
+    return move(tracker, token, ResourceSlot.released(owner))
+  }
   const { resource } = parseResourceToken(token)
   return move(tracker, token, ResourceSlot.supply(resource))
+}
+
+/** Tokens a faction has spent or discarded that are not resources, waiting to be placed. */
+export function releasedTokens(tracker: Tracker, f: FactionId): readonly EntityId[] {
+  return contentsOf(tracker, ResourceSlot.released(f))
 }

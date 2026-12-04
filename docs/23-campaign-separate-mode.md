@@ -1679,3 +1679,136 @@ below its fold.
   `crises-heavy-fates.json`. With the lines moved to the hover text, the band is 33 pixels high
   at 1440 by 900, and the map is that much shorter than with no fate shown at all.
 - The full suite passes, 1752 tests in 92 files, and the typecheck is clean.
+
+## 23. The fifth fate: the Caretaker
+
+The rules are Fate Set 5's own cards: the Fate card, both sides of the objective card, Golem
+Beacon, Golem Hearth, Stone-Speakers, and the two laws it brings into play, Golems and Golem
+Actions. The official FAQ rules that a Golem with no rival's slot to go to goes to the Golem
+Hearth. What the cards leave open is a reading, listed below.
+
+This section is the Golems. Stone-Speakers is in play as a card, but its own ability is the next
+piece of work.
+
+**The Caretaker as built** (Fate 5, Act I).
+
+- **Setup.** Its player gains Golem Beacon, Golem Hearth and Stone-Speakers. The four Golems are
+  shuffled, and one is placed Sleeping at the gate of each cluster without Imperial ships. The two
+  laws are in force for every player.
+- **The objective, Find the Golems.** The marker starts on 18 at any count of players. It moves
+  in two ways.
+  - **An ambition the Caretaker wins:** 2 for each Golem they have.
+  - **A Golem spent in any player's Prelude:** 2, whether or not its action is taken.
+- **Golem Beacon** (lore). Awaken, in place of an Influence: take every Golem standing at a gate
+  the Caretaker controls onto the Golem Hearth, and flip them Awake if the Caretaker is winning a
+  declared ambition. It is offered only while a Golem stands at such a gate.
+- **Golem Hearth** (lore). It holds any number of Golems, and its holder may spend the Awake
+  ones in the Prelude. A raider takes a Golem from it at 2 keys each. Its Crisis, among the Fate
+  Crises, flips every Sleeping Golem that is off the map to Awake.
+- **The Golems law.** Only the Caretaker takes Golems from the map. A Golem fills a resource
+  slot and is discarded, arranged, raided and spent like a resource, but it is not a resource: no
+  ambition counts it and no cost takes it. A Golem spent or discarded flips Sleeping and goes to a
+  rival's empty slot. The player who let it go chooses the rival when more than one has room;
+  with one it goes there unasked, and with none it goes to the Golem Hearth.
+- **The Golem Actions law.** In their Prelude a player may spend an Awake Golem, then may take
+  its action.
+  - **Warrior:** destroy every damaged ship in one system.
+  - **Protector:** repair any ships, one at a time, until the player is done.
+  - **Seeker:** a catapult move from one system.
+  - **Harvester:** gain any resource.
+
+**What the engine gained.**
+
+- **Three cards,** `GOLEM_BEACON` and `GOLEM_HEARTH` in `FATE_LORE`, and `STONE_SPEAKERS`
+  (Material, key cost 0) in `FATE_GUILD`.
+- **Awaken** among the fate cards' alternatives, offered on Influence. The base rules refuse to
+  resolve it, as they refuse the Bargain and Recover; the campaign answers it.
+- **Tokens that fill slots but are not resources.** `slotTokens` reads every token in a slot.
+  `isResourceToken` keeps them out of the ambitions and the costs. When the base rules spend or
+  discard one, it goes to its holder's released pile rather than a supply.
+- **Four hooks,** each with no answer in a base game:
+  - `altReady`: whether a fate card's alternative is open, read by Awaken.
+  - `alsoRaidable`: tokens a raider may take beyond the slots, with their key cost. The Hearth's
+    Golems.
+  - `preludeExtras`: Prelude options a mode adds. Spending a Golem.
+  - `interrupt`: asked at each step of `advance`, before the next one runs. The campaign places
+    released Golems here, so a Golem discarded by any base rule is placed before play goes on.
+- **`performPrelude`** goes into the Prelude when a mode offers something there, even with
+  nothing in the slots.
+
+No base game holds a fate card, keeps a released pile or answers the hooks, so the same-seed
+census was not run.
+
+**On screen.**
+
+- **A Golem in a slot** is drawn in it, Awake with its own art and name, Sleeping as a Sleeping
+  Golem that does not say which Golem it is. The arrange board and the raid window draw them the
+  same way.
+- **The Golem Hearth** is a pill of its own in the Caretaker's card row, "Hearth", with each
+  Golem on it in its face and the kit's Golem key art for its raid price; its hover text names
+  them.
+- **A ring round every Golem,** dark with a gold edge when Awake and a pale one when Sleeping.
+  The art is a pale disc that sank into the parchment of the card pills; first drawn at 16 pixels
+  after the card names with no ring, a Golem on the Hearth could hardly be seen.
+- **On the map,** a Sleeping Golem stands at its gate.
+- **Awaken** is offered beside Influence, as every card's alternative is.
+- **The Prelude** lists each Awake Golem its player may spend, as a card with the Golem's art,
+  its name and a line on its action.
+- **The Golem actions** use the gestures the base actions use. The Warrior rings the systems it
+  may strike, the Protector the damaged ships (and names each ship's color in its hover text),
+  and the Seeker lights the systems to launch from and then the destinations. Each has a hint
+  with "Don't take its action". The Harvester's resources and the choice of rival are modals.
+- **The start screen, the reader and the fate band** read the fate table. The reader shows the
+  two laws after the fate's cards.
+- **Art.** The deploy's trim keeps Fate Set 5's Fate card, objective card, the three cards and
+  the two laws.
+
+**Readings.**
+
+- **"Winning a declared ambition"** is first place in one, alone.
+- **"The Golems you have"** are those in your slots and on your Hearth.
+- **With no rival's slot empty,** a spent or discarded Golem goes to the Golem Hearth (the
+  FAQ). The Hearth always has room.
+- **The Warrior's destroyed ships** that are not Loyal are the spender's trophies, as in a
+  battle. A regent cannot strike a system where the Imperial Truce protects any of them.
+- **The Seeker's move launches from any system** the spender has ships in, starport or not.
+  Launching is what the Golem gives.
+- **The Protector repairs one ship at a time,** back to the list each time, so "any ships of your
+  choice" is as many as the player picks.
+- **Awaken takes every Golem** the Caretaker controls, not a choice of them.
+
+**Not built, or open.**
+
+- **Stone-Speakers' ability.** The card is held and cannot be raided away; what it does is the
+  next piece of work.
+- **The Protector's flagship clause,** an Upgrade or Armor repaired with a Flagship. Flagships
+  are not in the game.
+- **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
+
+**Checks.**
+
+- `packages/campaign/test/caretaker.test.ts`, 26 tests: the setup, the objective at two to four
+  players, a Golem at each gate without Imperial ships and the shuffle, and no Golems without a
+  Caretaker; Awaken offered only with a Golem at a controlled gate, Sleeping when not winning and
+  Awake when first alone; the Hearth's Crisis, which wakes only Golems off the map and is a stop,
+  and its raid at 2 keys each; the Prelude spend from a slot and from the Hearth, a Prelude with
+  only a Golem in it, the 2 with the action declined, the choice of rival, the Hearth with no
+  rival room; each action, the Warrior's trophies and Loyal ships and the Truce, the Protector
+  until done, and the Seeker without a starport; a Golem the base rules discard; and the
+  ambition win at 2 a Golem, with nothing for no Golem or a rival's win.
+- Engine tests: the three cards' data, and the lists of fate cards.
+- Web tests: a Sleeping Golem in a rival's slot names nothing, an Awake one names itself and
+  wears the gold ring, the Hearth's pill with its Golems ringed by face and the Golem key art,
+  and no Hearth with no Golems;
+  each Golem ask has its surface; and the surface sweep plays 40 campaigns with a Caretaker and a
+  Magnate. Few Golems wake in those games, which is why each ask is also checked alone.
+- Three saves, `saves/campaigns/caretaker-*.json`: Awaken on offer, an Awake Golem to spend in
+  a Prelude, and the choice of rival for a released Golem. The replay test replays them.
+- In the browser, with real clicks: Awaken from the Influence chip, a Golem onto the Hearth,
+  Sleeping, and three on the map; the Harvester spent, given to blue, a Relic gained and the
+  marker from 2/18 to 4/18, with blue's slot showing a Sleeping Golem; the Seeker from 1-Gate to
+  6-Gate, with the Regent's escort asked after; the Warrior's one lit system and its damaged ship
+  destroyed; the Protector's five ringed ships, one repaired, and "Done repairing". The
+  Protector's rings first drew two ships of different colors in one system under one React key;
+  that is fixed. No other console errors.
+- The full suite passes, 1789 tests in 94 files, and the typecheck is clean.

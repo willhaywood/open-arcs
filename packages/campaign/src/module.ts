@@ -71,6 +71,16 @@ import {
   performMulligan,
   performRoundEnd,
 } from './events.js'
+import {
+  performAwaken,
+  performGolemPlace,
+  performGolemSpend,
+  performHarvest,
+  performRepair,
+  performSeek,
+  performWarrior,
+  takesAwaken,
+} from './caretaker.js'
 import { escortAsk, performEscort } from './movement.js'
 import { advance, advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
@@ -264,6 +274,7 @@ export const CampaignModule: RuleModule = {
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
+        if (takesAwaken(action)) return performAwaken(state, action)
         return unhandled(state)
       case 'campaign/recover':
         return afterAdvocate(performRecover(state, action), action, FOR_A_RECOVER, 'Recover')
@@ -277,6 +288,20 @@ export const CampaignModule: RuleModule = {
           FOR_A_PRELUDE,
           'a Guild card that discarded itself',
         )
+      // The Caretaker's Golems (`caretaker.ts`): spending one in a Prelude, its action, and where
+      // a spent or discarded one goes.
+      case 'campaign/golem-spend':
+        return performGolemSpend(state, action, advance)
+      case 'campaign/golem-warrior':
+        return performWarrior(state, action)
+      case 'campaign/golem-repair':
+        return performRepair(state, action)
+      case 'campaign/golem-seek':
+        return performSeek(state, action)
+      case 'campaign/golem-harvest':
+        return performHarvest(state, action)
+      case 'campaign/golem-place':
+        return performGolemPlace(state, action)
       case 'campaign/bargain':
         return performBargain(state, action)
       case 'campaign/bargain-influence':

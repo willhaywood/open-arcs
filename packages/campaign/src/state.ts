@@ -5,7 +5,7 @@
  * base rule except through a hook (`laws.ts`).
  */
 
-import type { ColorId, FactionId, GameState, Resource, SystemId } from '@arcs/engine'
+import type { ColorId, Continue, FactionId, GameState, Resource, SystemId } from '@arcs/engine'
 
 export const CAMPAIGN_MODULE = 'campaign'
 
@@ -17,7 +17,7 @@ export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
  * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
  * of its own, cards of its own and an objective.
  */
-export const FATES = ['steward', 'founder', 'magnate', 'advocate'] as const
+export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker'] as const
 export type FateId = (typeof FATES)[number]
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
@@ -242,6 +242,13 @@ export interface CampaignState {
   readonly summit: Summit | undefined
   /** The step of an event being read or resolved, if one is (`steps.ts`). */
   readonly step: EventStep | undefined
+  /** The Golems with their Awake side up (`caretaker.ts`). Every other Golem is Sleeping. */
+  readonly awakeGolems: readonly string[]
+  /**
+   * What play was about to do when a spent or discarded Golem had to be placed, held while its
+   * player chooses where (`caretaker.ts`). Undefined at every other time.
+   */
+  readonly golemResume: Continue | undefined
 }
 
 const NOT_STARTED: CampaignState = {
@@ -258,6 +265,8 @@ const NOT_STARTED: CampaignState = {
   objectives: {},
   summit: undefined,
   step: undefined,
+  awakeGolems: [],
+  golemResume: undefined,
 }
 
 /**

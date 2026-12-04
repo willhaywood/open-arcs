@@ -13,6 +13,8 @@
 
 import type { Action } from './action.js'
 import type { BoardVariant } from './board.js'
+import type { Continue } from './continue.js'
+import type { RuleResult } from './dispatch.js'
 import type { DieRoll } from './dice.js'
 import type { LeadersAndLoreOptions } from './leaders.js'
 import type { Suit } from './cards.js'
@@ -129,6 +131,30 @@ export interface RuleHooks {
    * new actions taken in place of a standard one. Not their other abilities. Base: yes.
    */
   readonly mayUseGuildActions?: (state: GameState, faction: FactionId) => boolean | undefined
+  /**
+   * Whether a card's new action that only a mode can judge is open to `faction` now: one whose
+   * condition reads what the mode keeps, as Golem Beacon's Awaken reads where the Golems are.
+   * Base: closed.
+   */
+  readonly altReady?: (state: GameState, faction: FactionId, alt: string) => boolean | undefined
+  /**
+   * Tokens a mode keeps for `faction` outside their slots that a raid on them can take, each at
+   * its own key cost: the campaign's Golems on a Golem Hearth. The raider takes one as they would
+   * a resource from a slot. With no answer, a raid sees only the slots.
+   */
+  readonly alsoRaidable?: (state: GameState, faction: FactionId) => readonly { token: string; keys: number }[] | undefined
+  /**
+   * Prelude actions a mode adds to `faction`'s Prelude, beside the base rules' own: the
+   * campaign's spending of a Golem. Each comes back to `then`, the Prelude, when it is done.
+   */
+  readonly preludeExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
+  /**
+   * Checked before every step the rules take. A mode with something that must be settled first
+   * (the campaign's Golems, spent or discarded and waiting to be placed) answers with the result
+   * that settles it, and later resumes `next`, the continuation it interrupted. With no answer,
+   * the step goes ahead.
+   */
+  readonly interrupt?: (state: GameState, next: Continue) => RuleResult | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

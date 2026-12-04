@@ -1,0 +1,575 @@
+/**
+ * The Caretaker (Fate 5, Act I): who finds the sleeping Golems and wakes them.
+ *
+ *   - **Setup** (objective card, setup side): gain Golem Beacon, Golem Hearth and Stone-Speakers.
+ *     The four Golems are shuffled and one is placed, Sleeping, at the gate of each cluster
+ *     without Imperial ships. The Golems law and the Golem Actions law come into force.
+ *   - **Objective**: the marker starts at 18 at any count of players. Find the Golems: 2 for each
+ *     Golem the Caretaker has, each time they win an ambition. Use the Golems: 2 each time any
+ *     player spends a Golem in their Prelude, whether or not they take its action.
+ *   - **Golem Beacon** (lore), Awaken in place of an Influence: take the Golems you control from
+ *     the map onto your Golem Hearth, and flip them Awake if you are winning a declared ambition.
+ *   - **Golem Hearth** (lore): holds any number of Golems, and Awake ones may be spent from it.
+ *     Each costs 2 keys to raid. Its Crisis flips every Sleeping Golem off the map Awake.
+ *   - **Golems** (law): only the Caretaker takes them from the map. They fill resource slots and
+ *     are discarded, arranged and spent like resources, though they are not resources. A Golem
+ *     spent or discarded flips Sleeping and goes to a rival's empty slot.
+ *   - **Golem Actions** (law): in their Prelude a player may spend an Awake Golem, and may then
+ *     take its action. Warrior: destroy all damaged ships in one system. Protector: repair any
+ *     ships. Seeker: a Catapult move from one system. Harvester: gain any resource.
+ *
+ * Stone-Speakers' own ability is not built yet (docs/23 section 23).
+ *
+ * A Golem is a token in the resource tracker, `Golem#warrior` and so on, which is how it fills a
+ * slot and moves with the arrange board. On the map it stands on a pile of its own at its gate,
+ * and on the Hearth on the Hearth's pile. The engine reads it as a token that is not a resource:
+ * no ambition counts it and no cost takes it, and when the base rules discard one they release it
+ * to its holder's released pile, where `settleGolems` finds it and asks where it goes. Which face
+ * is up is the campaign's to keep: `CampaignState.awakeGolems`.
+ *
+ * Readings this file makes, each in docs/23 section 23:
+ *   - "Winning a declared ambition" is first place in one, alone.
+ *   - "The Golems you have" are those in your slots and on your Hearth.
+ *   - With no rival's slot empty, a spent or discarded Golem goes to the Golem Hearth (the
+ *     official FAQ), which always has room.
+ *   - The Warrior's destroyed ships that are not Loyal are the spender's trophies, as in a
+ *     battle. A regent cannot use it where the Imperial Truce protects any of those ships.
+ *   - The Seeker's move launches from any system the spender has ships in, starport or not.
+ *
+ * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `events.ts` or `module.ts`: they
+ * import it.
+ */
+
+import {
+  Continue as C,
+  CourtPile,
+  GOLEM_BEACON,
+  GOLEM_HEARTH,
+  Location,
+  RESOURCES,
+  ResourceSlot,
+  STONE_SPEAKERS,
+  connectedSystems,
+  contentsOf,
+  gain,
+  hasLore,
+  metric,
+  move,
+  openSlots,
+  overflowThen,
+  parseFigureId,
+  place,
+  register,
+  rules,
+  shuffle,
+  slotTokens,
+  slotsOf,
+  supplyOf,
+  system,
+} from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+
+import { campaignState, withCampaignState } from './state.js'
+
+/** Where the objective marker starts: the clock on the objective card, the same at any count. */
+export const CARETAKER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 18, 3: 18, 4: 18 }
+
+/** "Advance 2 for each Golem you have", each time the Caretaker wins an ambition. */
+export const FOR_A_GOLEM_HELD = 2
+
+/** "Advance 2 each time any player spends a Golem in their Prelude." */
+export const FOR_A_GOLEM_SPENT = 2
+
+/** "Their raid cost is 2 keys each", for a Golem on the Golem Hearth. */
+export const HEARTH_RAID_KEYS = 2
+
+export const GOLEMS = ['warrior', 'protector', 'seeker', 'harvester'] as const
+export type GolemKind = (typeof GOLEMS)[number]
+
+const GOLEM_NAME: Readonly<Record<GolemKind, string>> = {
+  warrior: 'Warrior',
+  protector: 'Protector',
+  seeker: 'Seeker',
+  harvester: 'Harvester',
+}
+
+const GOLEM_PREFIX = 'Golem#'
+
+export const golemToken = (kind: GolemKind): string => `${GOLEM_PREFIX}${kind}`
+
+export const isGolem = (token: string): boolean => token.startsWith(GOLEM_PREFIX)
+
+export function golemKind(token: string): GolemKind {
+  const kind = token.slice(GOLEM_PREFIX.length) as GolemKind
+  if (!GOLEMS.includes(kind)) throw new Error(`${token} is not a Golem`)
+  return kind
+}
+
+/** "The Warrior Golem", for the log and the menus. */
+export const golemName = (token: string): string => `${GOLEM_NAME[golemKind(token)]} Golem`
+
+/** The Golems on the Golem Hearth: a pile in the resource tracker. */
+export const HEARTH = 'hearth'
+
+/** The pile a Golem sleeps on at its gate. */
+export const golemPile = (s: SystemId): string => `golem:${s}`
+
+const PILE_PREFIX = 'golem:'
+
+/** The gate a Golem stands at, or undefined when it is off the map. */
+export function golemGate(state: GameState, token: string): SystemId | undefined {
+  const at = state.resources.at.get(token)
+  return at?.startsWith(PILE_PREFIX) === true ? (at.slice(PILE_PREFIX.length) as SystemId) : undefined
+}
+
+/** Every Golem in the game: the four, if the Caretaker is playing, and none otherwise. */
+export function golemsInPlay(state: GameState): readonly string[] {
+  return GOLEMS.map(golemToken).filter((g) => state.resources.at.has(g))
+}
+
+export function isAwake(state: GameState, token: string): boolean {
+  return campaignState(state).awakeGolems.includes(token)
+}
+
+const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
+
+function setAwake(state: GameState, token: string, awake: boolean): GameState {
+  const was = campaignState(state).awakeGolems
+  if (was.includes(token) === awake) return state
+  return withCampaignState(state, {
+    awakeGolems: awake ? [...was, token] : was.filter((g) => g !== token),
+  })
+}
+
+/** The player who plays the Caretaker, if one does. */
+export function caretaker(state: GameState): FactionId | undefined {
+  const { fates } = campaignState(state)
+  return state.factions.find((f) => fates[f] === 'caretaker')
+}
+
+// --- setup ---------------------------------------------------------------------------------------
+
+/** Setup step 2C for the Caretaker: its three cards, and a Hearth for the Golems to stand on. */
+export function setUpCaretaker(state: GameState, faction: FactionId): GameState {
+  const start = CARETAKER_OBJECTIVE[state.factions.length]
+  if (start === undefined) throw new Error(`the Caretaker has no objective for ${state.factions.length} players`)
+  const next: GameState = {
+    ...said(
+      state,
+      `${faction} is the Caretaker: Find the Golems`,
+      `${faction} gained Golem Beacon, Golem Hearth and Stone-Speakers`,
+      `${faction}'s objective marker starts at ${start}`,
+    ),
+    lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), GOLEM_BEACON, GOLEM_HEARTH] },
+    courtCards: place(state.courtCards, [STONE_SPEAKERS], CourtPile.secured(faction)),
+    resources: state.resources.contents.has(HEARTH) ? state.resources : register(state.resources, HEARTH),
+  }
+  return withCampaignState(next, { objectives: { ...campaignState(next).objectives, [faction]: start } })
+}
+
+/**
+ * "Shuffle the 4 Sleeping Golems and place one at each gate of the clusters without Imperial
+ * ships." Run once the Empire's clusters are known (setup step 3), and only with a Caretaker.
+ */
+export function placeGolems(state: GameState, imperial: readonly number[]): GameState {
+  if (caretaker(state) === undefined) return state
+  const gates = state.board.systems.filter((s) => system(s).isGate && !imperial.includes(system(s).cluster))
+  const [order, rng] = shuffle(state.rng, GOLEMS.map(golemToken))
+  let resources = state.resources
+  const placed: string[] = []
+  gates.forEach((gate, i) => {
+    const golem = order[i]
+    if (golem === undefined) return
+    const pile = golemPile(gate)
+    if (!resources.contents.has(pile)) resources = register(resources, pile)
+    resources = place(resources, [golem], pile)
+    placed.push(gate)
+  })
+  return said({ ...state, resources, rng }, `Sleeping Golems were placed at ${placed.join(', ')}`)
+}
+
+// --- Golem Beacon: Awaken ------------------------------------------------------------------------
+
+/** The Golems standing at gates `faction` controls, which Awaken would take. */
+export function golemsControlled(state: GameState, faction: FactionId): readonly string[] {
+  return golemsInPlay(state).filter((g) => {
+    const gate = golemGate(state, g)
+    return gate !== undefined && rules(state, faction, gate)
+  })
+}
+
+/** For the `altReady` hook: Awaken is open while a Golem stands at a gate its holder controls. */
+export function awakenReady(state: GameState, faction: FactionId, alt: string): boolean | undefined {
+  if (alt !== 'awaken') return undefined
+  return golemsControlled(state, faction).length > 0
+}
+
+export function takesAwaken(action: Action): boolean {
+  return action.type === 'action/guild-alt' && action['alt'] === 'awaken'
+}
+
+/** "Winning a declared ambition": first place in one, alone. */
+export function winningDeclared(state: GameState, faction: FactionId): boolean {
+  return state.declared.some(({ ambition }) => {
+    const mine = metric(state, faction, ambition)
+    return mine > 0 && state.factions.every((r) => r === faction || metric(state, r, ambition) < mine)
+  })
+}
+
+/**
+ * "Take any Golems you control from the map and place them on your Golem Hearth. Flip these
+ * Golems to Awake if you are winning a declared ambition." All of them: a Golem left behind would
+ * only wait for the next Awaken.
+ */
+export function performAwaken(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const taken = golemsControlled(state, faction)
+  const awake = winningDeclared(state, faction)
+  let next = state
+  for (const g of taken) {
+    next = setAwake({ ...next, resources: move(next.resources, g, HEARTH) }, g, awake)
+  }
+  const which = taken.map((g) => (awake ? golemName(g) : 'a Sleeping Golem'))
+  return {
+    state: said(
+      next,
+      `${faction} awakened ${which.join(', ')} onto the Golem Hearth` +
+        (awake ? '' : ' (not winning a declared ambition, so they stay Sleeping)'),
+    ),
+    continue: C.then(then),
+  }
+}
+
+// --- Golem Hearth ----------------------------------------------------------------------------------
+
+/** The Golems on the Hearth, which its holder has. Empty for anyone else. */
+export function hearthGolems(state: GameState, faction: FactionId): readonly string[] {
+  if (!hasLore(state, faction, GOLEM_HEARTH) || !state.resources.contents.has(HEARTH)) return []
+  return contentsOf(state.resources, HEARTH)
+}
+
+/** For the `alsoRaidable` hook: the Hearth's Golems, 2 keys each. */
+export function hearthRaidable(state: GameState, faction: FactionId): readonly { token: string; keys: number }[] | undefined {
+  const held = hearthGolems(state, faction)
+  return held.length === 0 ? undefined : held.map((token) => ({ token, keys: HEARTH_RAID_KEYS }))
+}
+
+/** The Golem Hearth's holder, when its Crisis resolves among the Fate Crises (`events.ts`). */
+export function hearthHolders(state: GameState): FactionId[] {
+  return state.initiativeOrder.filter((f) => hasLore(state, f, GOLEM_HEARTH))
+}
+
+/** "Crisis: Flip all Sleeping Golems that are not on the map to Awake." */
+export function hearthCrisis(state: GameState, holder: FactionId): { state: GameState; line: string } {
+  const woken = golemsInPlay(state).filter((g) => golemGate(state, g) === undefined && !isAwake(state, g))
+  let next = state
+  for (const g of woken) next = setAwake(next, g, true)
+  const line =
+    woken.length === 0
+      ? `Golem Hearth: a crisis, and no Sleeping Golem off the map to wake (${holder}'s card)`
+      : `Golem Hearth: a crisis, and ${woken.map(golemName).join(', ')} woke (${holder}'s card)`
+  return { state: said(next, line), line }
+}
+
+// --- the Golems a player has ------------------------------------------------------------------------
+
+/** The Golems in `faction`'s slots, and on their Hearth if they hold it. */
+export function golemsHeld(state: GameState, faction: FactionId): readonly string[] {
+  return [...slotTokens(state.resources, slotsOf(state, faction)).filter(isGolem), ...hearthGolems(state, faction)]
+}
+
+/** What the Caretaker's ambition win is worth: 2 for each Golem they have. */
+export function caretakerAdvance(state: GameState, faction: FactionId): number {
+  return FOR_A_GOLEM_HELD * golemsHeld(state, faction).length
+}
+
+// --- Golem Actions: the Prelude ------------------------------------------------------------------
+
+/** For the `preludeExtras` hook: spending each Awake Golem `faction` has. */
+export function golemPreludes(state: GameState, faction: FactionId, then: Action): readonly Action[] | undefined {
+  const awake = golemsHeld(state, faction).filter((g) => isAwake(state, g))
+  if (awake.length === 0) return undefined
+  return awake.map((golem) => ({
+    type: 'campaign/golem-spend',
+    faction,
+    golem,
+    then,
+    label: `Spend the ${golemName(golem)}`,
+  }))
+}
+
+/**
+ * Spend an Awake Golem in the Prelude. It flips Sleeping and is released, for `settleGolems` to
+ * place before anything else happens; the Caretaker advances whether or not its action is taken;
+ * and then the player is asked about its action.
+ */
+export function performGolemSpend(
+  state: GameState,
+  action: Action,
+  advance: (state: GameState, faction: FactionId, by: number, why: string) => GameState,
+): RuleResult {
+  const faction = action['faction'] as FactionId
+  const golem = action['golem'] as string
+  const then = action['then'] as Action
+  if (!golemsHeld(state, faction).includes(golem) || !isAwake(state, golem)) {
+    throw new Error(`${faction} has no Awake ${golem} to spend`)
+  }
+  let next = setAwake(
+    said({ ...state, resources: move(state.resources, golem, ResourceSlot.released(faction)) }, `${faction} spent the ${golemName(golem)}`),
+    golem,
+    false,
+  )
+  const keeper = caretaker(next)
+  if (keeper !== undefined) next = advance(next, keeper, FOR_A_GOLEM_SPENT, `${faction} spending a Golem`)
+  return { state: next, continue: golemActionAsk(next, faction, golem, then) }
+}
+
+/** The Golem's action, as the choices it offers, and declining it. */
+function golemActionAsk(state: GameState, faction: FactionId, golem: string, then: Action): Continue {
+  const options = golemOptions(state, faction, golemKind(golem), then)
+  if (options.length === 0) return C.then(then)
+  const decline: Action = { type: 'action/skip', faction, then, label: `Don't take its action` }
+  return C.ask(faction, [...options, decline], `${golemName(golem)} — take its action?`)
+}
+
+function golemOptions(state: GameState, faction: FactionId, kind: GolemKind, then: Action): Action[] {
+  switch (kind) {
+    case 'warrior':
+      return warriorSystems(state, faction).map((s) => ({
+        type: 'campaign/golem-warrior',
+        faction,
+        system: s,
+        then,
+        label: `Destroy every damaged ship in ${s}`,
+      }))
+    case 'protector':
+      return repairOptions(state, faction, then)
+    case 'seeker':
+      return seekerOptions(state, faction, then)
+    case 'harvester':
+      return RESOURCES.filter((r) => supplyOf(state.resources, r).length > 0).map((resource) => ({
+        type: 'campaign/golem-harvest',
+        faction,
+        resource,
+        then,
+        label: `Gain ${resource}`,
+      }))
+  }
+}
+
+function shipsIn(state: GameState, s: SystemId): string[] {
+  return contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).piece === 'Ship')
+}
+
+const damagedShipsIn = (state: GameState, s: SystemId): string[] =>
+  shipsIn(state, s).filter((id) => state.damaged.includes(id))
+
+/**
+ * Warrior: "Destroy all damaged ships in one system." The systems with any, where every one of
+ * them may be harmed: a regent may not use it where the Imperial Truce protects one of them.
+ */
+export function warriorSystems(state: GameState, faction: FactionId): SystemId[] {
+  return state.board.systems.filter((s) => {
+    const damaged = damagedShipsIn(state, s)
+    if (damaged.length === 0) return false
+    return damaged.every((id) => {
+      const color = parseFigureId(id).color
+      return color === faction || state.hooks.mayHarm?.(state, faction, color, s) !== false
+    })
+  })
+}
+
+/** "(Return Loyal ships to your supply.)" The rest are the spender's trophies, as in a battle. */
+export function performWarrior(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const s = action['system'] as SystemId
+  const then = action['then'] as Action
+  if (!warriorSystems(state, faction).includes(s)) throw new Error(`the Warrior cannot strike ${s}`)
+  const doomed = damagedShipsIn(state, s)
+  let figures = state.figures
+  for (const id of doomed) {
+    const color = parseFigureId(id).color
+    figures = move(figures, id, color === faction ? Location.reserve(faction) : Location.trophies(faction))
+  }
+  const colors = doomed.map((id) => parseFigureId(id).color)
+  const counted = [...new Set(colors)].map((c) => `${colors.filter((x) => x === c).length} ${c}`)
+  return {
+    state: said(
+      { ...state, figures, damaged: state.damaged.filter((id) => !doomed.includes(id)) },
+      `${faction}'s Warrior Golem destroyed every damaged ship in ${s}: ${counted.join(', ')}`,
+    ),
+    continue: C.then(then),
+  }
+}
+
+/**
+ * Protector: "Repair any ships of your choice." One at a time, back to the list, until done. One
+ * option for each color's damaged ships in a system, naming one of them: they are alike.
+ */
+function repairOptions(state: GameState, faction: FactionId, then: Action, started = false): Action[] {
+  const options: Action[] = []
+  for (const s of state.board.systems) {
+    const seen = new Set<string>()
+    for (const figure of damagedShipsIn(state, s)) {
+      const color = parseFigureId(figure).color
+      if (seen.has(color)) continue
+      seen.add(color)
+      options.push({
+        type: 'campaign/golem-repair',
+        faction,
+        figure,
+        then,
+        label: `Repair a ${color} ship in ${s}`,
+      })
+    }
+  }
+  return options.length === 0 || !started ? options : [...options, { type: 'action/skip', faction, then, label: 'Done repairing' }]
+}
+
+export function performRepair(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const ship = action['figure'] as string
+  const then = action['then'] as Action
+  if (!state.damaged.includes(ship)) throw new Error(`${ship} is not damaged`)
+  const at = state.figures.at.get(ship) ?? ''
+  const s = at.startsWith('system:') ? at.slice('system:'.length) : at
+  const color = parseFigureId(ship).color
+  const next = said(
+    { ...state, damaged: state.damaged.filter((id) => id !== ship) },
+    `${faction}'s Protector Golem repaired a ${color} ship in ${s}`,
+  )
+  const more = repairOptions(next, faction, then, true)
+  return {
+    state: next,
+    continue: more.length === 0 ? C.then(then) : C.ask(faction, more, 'Protector Golem — repair another?'),
+  }
+}
+
+/**
+ * Seeker: "Take a Catapult move from one system." Where from and where to, as a move is chosen;
+ * then the ships leave by the base rules' catapult leg, `action/move-more`, which asks how many
+ * go and carries on along the gates as a catapult does. Launching it is what the Golem gives: no
+ * starport is needed.
+ */
+function seekerOptions(state: GameState, faction: FactionId, then: Action): Action[] {
+  const options: Action[] = []
+  for (const from of state.board.systems) {
+    const mine = shipsIn(state, from).filter((id) => parseFigureId(id).color === faction)
+    if (mine.length === 0) continue
+    for (const to of connectedSystems(state.board, from)) {
+      options.push({
+        type: 'campaign/golem-seek',
+        faction,
+        from,
+        to,
+        then,
+        label: `Catapult from ${from} → ${to} (${mine.length} ship${mine.length === 1 ? '' : 's'})`,
+      })
+    }
+  }
+  return options
+}
+
+export function performSeek(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const from = action['from'] as SystemId
+  const mine = shipsIn(state, from).filter((id) => parseFigureId(id).color === faction)
+  if (mine.length === 0) throw new Error(`${faction} has no ships in ${from}`)
+  // Fresh ships first, as the base rules order a fleet: the first to go are the first counted.
+  const group = [...mine.filter((id) => !state.damaged.includes(id)), ...mine.filter((id) => state.damaged.includes(id))]
+  return {
+    state: said(state, `${faction}'s Seeker Golem launched a catapult from ${from}`),
+    continue: C.then({ type: 'action/move-more', faction, to: action['to'] as SystemId, group, then: action['then'] as Action }),
+  }
+}
+
+/** Harvester: "Gain any resource." */
+export function performHarvest(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const resource = action['resource'] as Resource
+  const then = action['then'] as Action
+  const got = gain(state.resources, slotsOf(state, faction), resource, ResourceSlot.overflow(faction))
+  const next = said(
+    { ...state, resources: got.tracker },
+    got.gained || got.overflowed
+      ? `${faction}'s Harvester Golem gained ${resource}`
+      : `${faction}'s Harvester Golem found no ${resource} in the supply`,
+  )
+  return { state: next, continue: overflowThen(next, faction, then) }
+}
+
+// --- a Golem spent or discarded: where it goes --------------------------------------------------------
+
+/** The Golems released by `faction`, waiting to be placed. */
+function releasedGolems(state: GameState, faction: FactionId): readonly string[] {
+  const pile = ResourceSlot.released(faction)
+  return state.resources.contents.has(pile) ? contentsOf(state.resources, pile).filter(isGolem) : []
+}
+
+/** The rivals of `faction` with an empty slot, each one a place a released Golem may go. */
+function rivalsWithRoom(state: GameState, faction: FactionId): FactionId[] {
+  return state.factions.filter((r) => r !== faction && openSlots(state.resources, slotsOf(state, r)).length > 0)
+}
+
+/**
+ * For the `interrupt` hook. "When a Golem is spent or discarded, flip it to Sleeping and place it
+ * in a Rival's empty resource slot." The player who let it go chooses the rival when there is a
+ * choice; with one rival it goes there unasked, and with none it goes to the Golem Hearth.
+ *
+ * While a choice is waiting, `golemResume` holds what it interrupted and this answers nothing, so
+ * the question is asked rather than asked again.
+ */
+export function settleGolems(state: GameState, next: Continue): RuleResult | undefined {
+  if (campaignState(state).golemResume !== undefined) return undefined
+  const from = state.factions.find((f) => releasedGolems(state, f).length > 0)
+  if (from === undefined) return undefined
+  return placeNext(withCampaignState(state, { golemResume: next }))
+}
+
+/** Place released Golems until one needs a choice, then ask it; or, with none left, resume. */
+function placeNext(state: GameState): RuleResult {
+  let next = state
+  for (;;) {
+    const from = next.factions.find((f) => releasedGolems(next, f).length > 0)
+    if (from === undefined) {
+      const resume = campaignState(next).golemResume
+      if (resume === undefined) throw new Error('no play to resume after placing the Golems')
+      return { state: withCampaignState(next, { golemResume: undefined }), continue: resume }
+    }
+    const golem = releasedGolems(next, from)[0]!
+    const rivals = rivalsWithRoom(next, from)
+    if (rivals.length > 1) {
+      const options: Action[] = rivals.map((to) => ({
+        type: 'campaign/golem-place',
+        faction: from,
+        golem,
+        to,
+        label: `Give it to ${to}`,
+      }))
+      return { state: next, continue: C.ask(from, options, `Place the Sleeping ${golemName(golem)} in a rival's empty slot`) }
+    }
+    next = placeGolem(next, from, golem, rivals[0])
+  }
+}
+
+/** Into `to`'s first empty slot, or onto the Golem Hearth when no rival has room. Sleeping. */
+function placeGolem(state: GameState, from: FactionId, golem: string, to: FactionId | undefined): GameState {
+  const slot = to === undefined ? undefined : openSlots(state.resources, slotsOf(state, to))[0]
+  if (to !== undefined && slot === undefined) throw new Error(`${to} has no empty slot for the ${golemName(golem)}`)
+  if (slot === undefined && !state.resources.contents.has(HEARTH)) throw new Error('no Golem Hearth to take the Golem')
+  const resources = move(state.resources, golem, slot ?? HEARTH)
+  const line =
+    to === undefined
+      ? `No rival of ${from} had an empty slot: the Sleeping Golem went to the Golem Hearth`
+      : `${from} placed a Sleeping Golem in ${to}'s empty slot`
+  return setAwake(said({ ...state, resources }, line), golem, false)
+}
+
+export function performGolemPlace(state: GameState, action: Action): RuleResult {
+  const from = action['faction'] as FactionId
+  const golem = action['golem'] as string
+  const to = action['to'] as FactionId
+  if (!releasedGolems(state, from).includes(golem)) throw new Error(`${from} has not released the ${golemName(golem)}`)
+  return placeNext(placeGolem(state, from, golem, to))
+}

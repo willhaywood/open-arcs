@@ -37,6 +37,16 @@ import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
+import { golemFace, tokenArt } from '../golems.js'
+import type { GolemFace } from '../golems.js'
+
+/** What each Golem's action does, paraphrasing the Golem Actions law. Taking it is a may. */
+const GOLEM_DOES: Record<GolemFace['kind'], string> = {
+  warrior: 'Destroy all damaged ships in a system',
+  protector: 'Repair any ships',
+  seeker: 'Catapult from one system',
+  harvester: 'Gain any resource',
+}
 
 const iconFor = (r: Resource, outraged: boolean): string =>
   asset(`game-assets/icon/${r.toLowerCase()}${outraged ? '-outrage' : ''}.webp`)
@@ -103,6 +113,7 @@ export function PreludeScreen({
   const done = asked.find((a) => a.type === 'turn/prelude-done')
   const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
   const guild = asked.filter((a) => a.type === 'turn/prelude-guild')
+  const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
   const spends = asked.filter(
     (a) =>
       a.type === 'turn/prelude-spend' ||
@@ -151,7 +162,8 @@ export function PreludeScreen({
 
         <div className="pr-body">
         {tiles.length === 0 ? (
-          <p className="pr-empty">Nothing in your slots to spend.</p>
+          // A Golem in a slot is spent below, so the slots are not empty of things to spend.
+          golems.length > 0 ? null : <p className="pr-empty">Nothing in your slots to spend.</p>
         ) : (
           <div className="pr-tiles">
             {tiles.map((t) => (
@@ -213,6 +225,39 @@ export function PreludeScreen({
                       onClick={() => setReading(id)}
                     >
                       ⌕
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Campaign: an Awake Golem is spent like a token, and its action is a may (`caretaker.ts`). */}
+        {golems.length > 0 ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Golems — passed on to a rival when spent</h3>
+            <div className="pr-cards">
+              {golems.map((a) => {
+                const golem = String(a['golem'])
+                const face = golemFace(state, golem)
+                const art = tokenArt(state, golem)
+                return (
+                  <div key={golem} className="pr-card-slot">
+                    <button
+                      className="pr-card golem"
+                      onClick={() => store.apply(a)}
+                      title={`${String(a['label'])}, then you may take its action. It goes, Sleeping, to a rival.`}
+                    >
+                      <img className={art.ring} src={art.src} alt={art.label} />
+                      <span>
+                        {/* Under the "Golems" head, and only Awake ones are offered: the kind says it. */}
+                        <span className="pr-card-name">{art.label.replace(/^Awake (\w+) Golem$/, '$1')}</span>
+                        <br />
+                        <span className="pr-card-what">
+                          {face === undefined ? '' : GOLEM_DOES[face.kind]}
+                        </span>
+                      </span>
                     </button>
                   </div>
                 )

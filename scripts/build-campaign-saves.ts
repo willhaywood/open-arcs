@@ -14,6 +14,8 @@
  * Summit with an export on offer, and with resources on the card to trade, and the dice before a
  * Fate Crisis that will discard what is on it. Three are the Advocate's: Recover on offer, a
  * Guild card's Prelude action open under Guild Overseers, and a Secure of a card with one attached.
+ * Three are the Caretaker's: Golem Beacon's Awaken on offer, an Awake Golem to spend in a Prelude,
+ * and a spent Golem waiting for its player to choose the rival it goes to.
  *
  *   npm run saves:campaign
  *
@@ -32,6 +34,8 @@ import {
   campaignRegistry,
   campaignState,
   favorsOf,
+  golemGate,
+  golemsInPlay,
   leagueTokens,
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
@@ -455,11 +459,71 @@ function advocate(): Parked[] {
   })
 }
 
+/**
+ * The Caretaker's three: the Caretaker at an Influence with Golem Beacon's Awaken on offer, a
+ * player at a Prelude with an Awake Golem to spend, and a player choosing which rival a spent
+ * Golem goes to. The player takes Awaken and spends Golems whenever it can, and otherwise moves
+ * and plays as the Summit player does.
+ */
+function caretaker(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'caretaker' }
+  type Key = 'awaken' | 'spend' | 'place'
+  const best: Partial<Record<Key, Parked & { score: number }>> = {}
+  const keep = (key: Key, score: number, found: Parked): void => {
+    const held = best[key]
+    if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
+  }
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const awaken = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'awaken')
+      const spends = ask.actions.filter((a) => a.type === 'campaign/golem-spend')
+      const places = ask.actions.filter((a) => a.type === 'campaign/golem-place')
+      if (awaken !== undefined) {
+        keep('awaken', golemsInPlay(r.state).filter((g) => golemGate(r.state, g) !== undefined).length, {
+          file: 'caretaker-awaken.json',
+          what: 'blue, the Caretaker, is at an Influence with Golem Beacon\'s Awaken on offer',
+          seed,
+          options,
+          result: r,
+        })
+      }
+      if (spends.length > 0) {
+        keep('spend', spends.length * 10 + (ask.faction === 'blue' ? 0 : 1), {
+          file: 'caretaker-spend.json',
+          what: `${ask.faction} is at a Prelude with ${spends.length} Awake Golem(s) to spend`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      if (places.length > 0) {
+        keep('place', places.length, {
+          file: 'caretaker-place.json',
+          what: `${ask.faction} chooses which of ${places.length} rivals a spent or discarded Golem goes to`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const pick = awaken ?? spends[(seed + i) % Math.max(spends.length, 1)] ?? summiteer(ask, seed, i)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  return (['awaken', 'spend', 'place'] as const).map((key) => {
+    const found = best[key]
+    if (found === undefined) throw new Error(`no Caretaker game reached its ${key}`)
+    return found
+  })
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -483,7 +547,8 @@ const readme = [
   'ships shield, and two Vox cards in the Court.',
   '',
   'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
-  'have red as the Steward and blue as the Advocate.',
+  'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
+  'Steward and blue as the Caretaker.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

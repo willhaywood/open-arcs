@@ -3303,6 +3303,33 @@ button {
   height: 13px;
   display: block;
 }
+/* Campaign: the Golems on the Golem Hearth, a pill of their own in the card row. Not a card, so
+   nothing to click: its hover text says what is on it. */
+.pb-hearth {
+  cursor: default;
+}
+.pb-hearth:hover {
+  border-color: var(--gold-dim);
+  background: rgba(255, 255, 255, 0.045);
+}
+.pb-hearth-golem {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+.pb-guilds.mini .pb-hearth-golem {
+  width: 14px;
+  height: 14px;
+}
+/* A Golem's art is a pale disc that sinks into parchment and the dark board alike. A dark edge
+   sets it off, and a gold one says it is Awake: public, and ready to be spent. */
+.golem-ring {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0b0b0b, 0 0 0 2px rgba(255, 255, 255, 0.4);
+}
+.golem-ring.awake {
+  box-shadow: 0 0 0 1px #0b0b0b, 0 0 0 2px var(--gold);
+}
 /* Resources a card carries on it (the Merchant League's), drawn after its name. */
 .pb-guild-held {
   width: 12px;
@@ -4397,6 +4424,9 @@ button {
   height: auto;
   border-radius: 2px;
   display: block;
+}
+.pr-card.golem img {
+  border-radius: 50%;
 }
 .pr-card-name {
   font-family: var(--font-display);

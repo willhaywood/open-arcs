@@ -113,6 +113,8 @@ const PRELUDE = [
   'turn/prelude-spoils',
   'turn/prelude-charm',
   'turn/prelude-tycoon',
+  // Campaign: spending an Awake Golem (`packages/campaign/src/caretaker.ts`).
+  'campaign/golem-spend',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -224,6 +226,13 @@ const MAP = [
   'campaign/requisition',
   // Campaign: the Free city the Founder's Parade Fleets places its ships at. The same gesture.
   'campaign/parade-place',
+  /*
+   * Campaign: three of the Golem actions. The Warrior's system is a system pick, the Protector's
+   * ships are rung where they stand as Repair's are, and the Seeker's move is chosen as a move is.
+   */
+  'campaign/golem-warrior',
+  'campaign/golem-repair',
+  'campaign/golem-seek',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */
@@ -290,6 +299,12 @@ const MODAL = [
    * drawn as the tokens, the way Outrage Spreads and Press Gang are.
    */
   'campaign/league-gain',
+  /*
+   * Campaign: the Harvester Golem's resource, drawn as the tokens like the League's, and which
+   * rival a spent or discarded Golem goes to, a short list of players.
+   */
+  'campaign/golem-harvest',
+  'campaign/golem-place',
 ]
 
 /**

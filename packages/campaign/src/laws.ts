@@ -25,6 +25,7 @@ import {
 import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
 
 import { overseersAllow } from './advocate.js'
+import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { campaignCourtSlots } from './court.js'
 import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
@@ -90,6 +91,20 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const league = leagueHolding(state, faction, resource)
     return trust === undefined && league === undefined ? undefined : (trust ?? 0) + (league ?? 0)
   },
+
+  // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
+  // (`caretaker.ts`).
+  altReady: awakenReady,
+
+  // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`).
+  alsoRaidable: hearthRaidable,
+
+  // Golem Actions: "You may spend your Awake Golems to optionally take their actions" (`caretaker.ts`).
+  preludeExtras: golemPreludes,
+
+  // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
+  // empty resource slot", before play goes on (`caretaker.ts`).
+  interrupt: settleGolems,
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,

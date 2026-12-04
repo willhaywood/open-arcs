@@ -21,6 +21,7 @@ import {
   system as systemInfo,
 } from '@arcs/engine'
 import type { Action, Continue, GameState, SystemInfo } from '@arcs/engine'
+import { golemGate, golemsInPlay } from '@arcs/campaign'
 import { useEffect, useRef, useState } from 'react'
 
 import { store, useBotUi } from '../store.js'
@@ -113,7 +114,9 @@ function uprisingSystems(
       a.type === 'turn/ships-place' ||
       // Campaign: the Policy of Escalation's two Imperial ships, and Parade Fleets' two Loyal ones.
       a.type === 'campaign/requisition' ||
-      a.type === 'campaign/parade-place'
+      a.type === 'campaign/parade-place' ||
+      // And the Warrior Golem's system, where every damaged ship is destroyed.
+      a.type === 'campaign/golem-warrior'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -133,29 +136,32 @@ function uprisingSystems(
 function repairTargets(
   state: GameState,
   cont: Continue,
-): { system: string; piece: string; at: readonly [number, number]; action: Action }[] {
+): { key: string; system: string; piece: string; color: string; at: readonly [number, number]; action: Action }[] {
   if (cont.kind !== 'ask') return []
-  const repairs = cont.actions.filter((a) => a.type === 'action/repair')
+  // Campaign: the Protector Golem repairs any ships, rival or Imperial, on the same rings.
+  const repairs = cont.actions.filter((a) => a.type === 'action/repair' || a.type === 'campaign/golem-repair')
   if (repairs.length === 0) return []
-  const byGroup = new Map<string, { system: string; piece: string; figure?: string; action: Action }>()
+  const byGroup = new Map<string, { system: string; piece: string; color: string; figure?: string; action: Action }>()
   for (const a of repairs) {
     const id = String(a['figure'])
     const loc = state.figures.at.get(id)
     if (loc === undefined || !loc.startsWith('system:')) continue
     const system = loc.slice('system:'.length)
-    const piece = parseFigureId(id).piece
+    const { piece, color } = parseFigureId(id)
     // Buildings sit one per slot, so each damaged one is its own target; a ship stack is one.
     const building = piece === 'City' || piece === 'Starport'
-    const key = building ? id : `${system}/${piece}`
+    const key = building ? id : `${system}/${color}/${piece}`
     if (!byGroup.has(key)) {
-      byGroup.set(key, { system, piece, ...(building ? { figure: id } : {}), action: a })
+      byGroup.set(key, { system, piece, color, ...(building ? { figure: id } : {}), action: a })
     }
   }
-  return [...byGroup.values()].map((t) => ({
+  return [...byGroup.entries()].map(([key, t]) => ({
+    key,
     system: t.system,
     piece: t.piece,
+    color: t.color,
     action: t.action,
-    at: stackPosition(state, t.system, cont.faction, t.piece, true, t.figure),
+    at: stackPosition(state, t.system, t.color, t.piece, true, t.figure),
   }))
 }
 
@@ -275,7 +281,8 @@ function moveGraph(cont: Continue): {
   const onward = new Map<string, Action>()
   if (cont.kind !== 'ask') return { origins, onward }
   for (const a of cont.actions) {
-    if (a.type === 'action/move-pick') {
+    // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is.
+    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek') {
       const from = a['from'] as string
       const to = a['to'] as string
       const dests = origins.get(from) ?? new Map<string, Action>()
@@ -570,6 +577,9 @@ export function Board({ state, cont }: Props): JSX.Element {
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
   // Which system's build popover is open. Reset with the ask, like `from`.
   const [buildAt, setBuildAt] = useState<string | null>(null)
+  // Campaign: the Golem actions that borrow the move and the repair gestures name themselves.
+  const seeking = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-seek')
+  const protecting = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-repair')
   const repairOut =
     cont.kind === 'ask' && repairs.length > 0
       ? cont.actions.find((a) => a.type === 'action/skip')
@@ -747,6 +757,8 @@ export function Board({ state, cont }: Props): JSX.Element {
           )
         })}
 
+        <GolemsOnMap state={state} />
+
         {fleet !== null ? (
           <FleetPicker state={state} choice={fleet} scale={unitsPerPx} />
         ) : null}
@@ -809,11 +821,12 @@ export function Board({ state, cont }: Props): JSX.Element {
         {/* Repair — the damaged pieces themselves, ringed: click one to fix it. */}
         {repairs.map((t) => (
           <g
-            key={`repair-${t.system}-${t.piece}`}
+            key={`repair-${t.key}`}
             className="sys-hit repair"
             onClick={() => store.apply(t.action)}
           >
-            <title>{`Repair ${t.piece} in ${t.system}`}</title>
+            {/* The Protector can mend anyone's ships, so its targets say whose. */}
+            <title>{protecting ? `Repair a ${t.color} ship in ${t.system}` : `Repair ${t.piece} in ${t.system}`}</title>
             <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
             <circle className="sys-target" cx={t.at[0]} cy={t.at[1]} r={110} />
           </g>
@@ -978,7 +991,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : repairs.length > 0 ? (
         <div className="board-hint">
-          Repair — click the damaged piece to fix it
+          {protecting ? 'Protector Golem — click a damaged ship to repair it' : 'Repair — click the damaged piece to fix it'}
           {repairOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(repairOut)}>
               {String(repairOut['label'] ?? 'Cancel')}
@@ -1029,6 +1042,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                     ? 'Requisition Ships — click a system to place 2 Imperial ships'
                     : placeType === 'campaign/parade-place'
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
+                      : placeType === 'campaign/golem-warrior'
+                        ? 'Warrior Golem — click a system to destroy every damaged ship in it'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1058,7 +1073,9 @@ export function Board({ state, cont }: Props): JSX.Element {
           {onward.size > 0
             ? 'Catapult — click a system to continue'
             : from === null
-              ? 'Click a system to move from'
+              ? seeking
+                ? 'Seeker Golem — click a system to catapult from'
+                : 'Click a system to move from'
               : `Moving from ${from} — click a destination`}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
@@ -1309,6 +1326,44 @@ function MapFrame(): JSX.Element {
 }
 
 /** Footprint of whatever is currently rendered at a system. */
+/** A Golem token on the map, about the size of a city. */
+const GOLEM_SIZE = 84
+
+/**
+ * Campaign: the Caretaker's Sleeping Golems, each at its gate until the Caretaker takes it
+ * (`packages/campaign/src/caretaker.ts`). On the map a Golem is always Sleeping, so it shows
+ * only that. It sits on the edge of the gate's ring, clear of the pieces in it, and takes no
+ * clicks.
+ */
+function GolemsOnMap({ state }: { state: GameState }): JSX.Element | null {
+  const gates = golemsInPlay(state).flatMap((g) => {
+    const gate = golemGate(state, g)
+    return gate === undefined ? [] : [gate]
+  })
+  if (gates.length === 0) return null
+  return (
+    <g className="golems" pointerEvents="none">
+      {gates.map((gate) => {
+        const { cx, cy, r } = centreOf(state, gate)
+        return (
+          <image
+            key={gate}
+            className="golem-on-map"
+            data-gate={gate}
+            href={asset('game-assets/icon/golem-sleep.webp')}
+            x={cx + r * 0.62 - GOLEM_SIZE / 2}
+            y={cy - r * 0.62 - GOLEM_SIZE / 2}
+            width={GOLEM_SIZE}
+            height={GOLEM_SIZE}
+          >
+            <title>A Sleeping Golem at {gate}</title>
+          </image>
+        )
+      })}
+    </g>
+  )
+}
+
 function centreOf(state: GameState, id: string): { cx: number; cy: number; r: number } {
   const info = systemInfo(id)
   const occupied = slotsAndPieces(state, id, groupPieces(state, id)).length

@@ -25,11 +25,13 @@
 import {
   Continue as C,
   CourtPile,
+  GOLEM_HEARTH,
   MERCHANT_LEAGUE,
   RESOURCES,
   ResourceSlot,
   contentsOf,
   hasGuild,
+  hasLore,
   move,
   parseResourceToken,
   place,
@@ -170,8 +172,11 @@ export function giveFromLeague(state: GameState, from: FactionId, resource: Reso
 
 // --- the Fate Crises ---------------------------------------------------------------------------
 
-/** The cards a fate gives that carry a Crisis. */
-const WITH_A_CRISIS = [MERCHANT_LEAGUE] as const
+/**
+ * The cards a fate gives that carry a Crisis: the Magnate's Merchant League, a Guild card, and the
+ * Caretaker's Golem Hearth, a lore card (`caretaker.ts`).
+ */
+const WITH_A_CRISIS = [MERCHANT_LEAGUE, GOLEM_HEARTH] as const
 
 /**
  * "Some Fates add cards with Crisis text that are held by players. Resolve all of these cards in
@@ -179,7 +184,10 @@ const WITH_A_CRISIS = [MERCHANT_LEAGUE] as const
  */
 export function fateCrises(state: GameState): { card: string; holder: FactionId }[] {
   return state.initiativeOrder.flatMap((holder) =>
-    WITH_A_CRISIS.filter((card) => hasGuild(state, holder, card)).map((card) => ({ card, holder })),
+    WITH_A_CRISIS.filter((card) => hasGuild(state, holder, card) || hasLore(state, holder, card)).map((card) => ({
+      card,
+      holder,
+    })),
   )
 }
 

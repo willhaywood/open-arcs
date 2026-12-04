@@ -78,11 +78,21 @@ export const LORE: readonly LoreCard[] = [
 /** Imperial Authority, the Steward's lore. What it does is the campaign's to resolve. */
 export const IMPERIAL_AUTHORITY = 'f01-02'
 
+/** Golem Beacon, the Caretaker's lore. Its Awaken is the campaign's to resolve. */
+export const GOLEM_BEACON = 'f05-02'
+
+/** Golem Hearth, the Caretaker's other lore. The Golems on it are the campaign's to keep. */
+export const GOLEM_HEARTH = 'f05-03'
+
 /**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
-export const FATE_LORE: readonly LoreCard[] = [lore(IMPERIAL_AUTHORITY, 'Imperial Authority', 'fate')]
+export const FATE_LORE: readonly LoreCard[] = [
+  lore(IMPERIAL_AUTHORITY, 'Imperial Authority', 'fate'),
+  lore(GOLEM_BEACON, 'Golem Beacon', 'fate'),
+  lore(GOLEM_HEARTH, 'Golem Hearth', 'fate'),
+]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))
 

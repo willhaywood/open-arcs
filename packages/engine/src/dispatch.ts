@@ -89,6 +89,15 @@ export function advance(
       throw new Error(`rule chain did not settle after ${maxSteps} steps`)
     }
 
+    // A mode may need something settled before the rules go on (`RuleHooks.interrupt`).
+    if (result.continue.kind !== 'gameOver') {
+      const settled = result.state.hooks.interrupt?.(result.state, result.continue)
+      if (settled !== undefined) {
+        result = settled
+        continue
+      }
+    }
+
     const c = result.continue
     if (c.kind === 'log') {
       result = { state: { ...result.state, log: [...result.state.log, c.message] }, continue: c.then }

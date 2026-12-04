@@ -52,6 +52,7 @@ import type {
   Tracker,
 } from '@arcs/engine'
 
+import { placeGolems } from './caretaker.js'
 import { dealCampaignCourt } from './court.js'
 import { setUpFates } from './fates.js'
 import { POLICY_NAME, registerEdictPiles } from './edicts.js'
@@ -206,7 +207,8 @@ export function performEmpire(state: GameState): RuleResult {
     ],
   }
   return {
-    state: withCampaignState(next, { imperialClusters: [...clusters] }),
+    // The Caretaker's Golems sleep at the gates of the clusters the Empire is not in (`caretaker.ts`).
+    state: placeGolems(withCampaignState(next, { imperialClusters: [...clusters] }), clusters),
     continue: C.then(RollFreeCities()),
   }
 }

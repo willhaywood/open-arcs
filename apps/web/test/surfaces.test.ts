@@ -147,6 +147,15 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/bargain')).toBe('shelf')
     // So does the Advocate's Recover.
     expect(lone('campaign/recover')).toBe('shelf')
+    // The Caretaker's Golems: spent in the Prelude, their actions on the map or in a modal, and
+    // the rival a released one goes to. A sweep seldom reaches them; few Golems ever wake.
+    expect(lone('campaign/golem-spend')).toBe('prelude')
+    for (const type of ['campaign/golem-warrior', 'campaign/golem-repair', 'campaign/golem-seek']) {
+      expect(lone(type), type).toBe('map')
+    }
+    for (const type of ['campaign/golem-harvest', 'campaign/golem-place']) {
+      expect(lone(type), type).toBe('modal')
+    }
   })
 })
 
@@ -263,6 +272,19 @@ describe('every Ask has a surface that draws it', () => {
           factions: [...seats],
           seed,
           fates: { [seats[seed % 4]!]: 'advocate', [seats[(seed + 1) % 4]!]: 'founder' },
+        })
+      },
+    },
+    {
+      // The Caretaker's Golems: Awaken, a Golem spent in any player's Prelude with its action on
+      // the map or in a modal, and where a released Golem goes. The Hearth's Crisis is a stop.
+      name: 'campaign with a Caretaker and a Magnate, 3 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 3]!]: 'caretaker', [seats[(seed + 1) % 3]!]: 'magnate' },
         })
       },
     },

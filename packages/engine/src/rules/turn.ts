@@ -707,7 +707,11 @@ function performPrelude(
   const offers = preludeOffers(state, faction, suit, leadSuit).filter((o) =>
     o.kind === 'action' ? canTake(state, faction, o.action, Prelude(faction, suit, pips)) : true,
   )
-  if (offers.length === 0) {
+  // A mode's own Prelude spends (the campaign's Golems). They return to this menu when done, so
+  // their `then` is the Prelude re-entry. Counted before the early exit: a player holding only
+  // a Golem still has a Prelude.
+  const extras = state.hooks.preludeExtras?.(state, faction, Prelude(faction, suit, pips)) ?? []
+  if (offers.length === 0 && extras.length === 0) {
     return { state, continue: C.then(Turn(faction, suit, 0, pips)) }
   }
 
@@ -889,7 +893,17 @@ function performPrelude(
     state,
     continue: C.ask(
       faction,
-      [...options, ...guild, ...lore, ...spoils, ...charm, ...tycoon, arrange, EndPrelude(faction, suit, pips)],
+      [
+        ...options,
+        ...guild,
+        ...lore,
+        ...spoils,
+        ...charm,
+        ...tycoon,
+        ...extras,
+        arrange,
+        EndPrelude(faction, suit, pips),
+      ],
       `${faction} — Prelude`,
     ),
   }

@@ -22,12 +22,16 @@ import {
   ResourceSlot,
   citiesInReserve,
   contentsOf,
+  isResourceToken,
   parseResourceToken,
   slotCapacity,
   slotKeys,
   slotsOf,
 } from '@arcs/engine'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
+
+import { golemFace } from './golems.js'
+import type { GolemFace } from './golems.js'
 
 export const CITIES_PER_FACTION = 5
 
@@ -37,6 +41,8 @@ export interface SlotInfo {
   keys: number
   locked: boolean
   resource: Resource | undefined
+  /** The Golem in it, if it holds one rather than a resource (the campaign's Caretaker). */
+  golem: GolemFace | undefined
   /** The token in it, if any — `SlotBoard` moves tokens, not resource types. */
   token: string | undefined
   /** How many cities must be off your board before this slot is usable. */
@@ -78,7 +84,8 @@ export function slotRow(state: GameState, faction: FactionId): SlotInfo[] {
       id,
       keys: CITY_SLOT_KEYS[i]!,
       locked: i >= capacity,
-      resource: held === undefined ? undefined : parseResourceToken(held).resource,
+      resource: held === undefined || !isResourceToken(held) ? undefined : parseResourceToken(held).resource,
+      golem: held === undefined ? undefined : golemFace(state, held),
       token: held,
       needs: citiesToUnlock(i, CITIES_PER_FACTION),
     }
@@ -92,7 +99,8 @@ export function slotRow(state: GameState, faction: FactionId): SlotInfo[] {
         id,
         keys: slotKeys(id),
         locked: false,
-        resource: held === undefined ? undefined : parseResourceToken(held).resource,
+        resource: held === undefined || !isResourceToken(held) ? undefined : parseResourceToken(held).resource,
+        golem: held === undefined ? undefined : golemFace(state, held),
         token: held,
         needs: 0,
       }

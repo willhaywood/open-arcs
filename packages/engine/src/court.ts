@@ -180,6 +180,9 @@ export const GUILD_INVESTIGATORS = 'f04-02'
 /** Guild Overseers, the Advocate's other Guild card. Its limit is the mode's to apply. */
 export const GUILD_OVERSEERS = 'f04-03'
 
+/** Stone-Speakers, the Caretaker's Guild card. Its ability is the mode's to resolve. */
+export const STONE_SPEAKERS = 'f05-04'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -193,6 +196,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(MERCHANT_LEAGUE, 'Merchant League', 'Fuel', 0),
   guild(GUILD_INVESTIGATORS, 'Guild Investigators', 'Psionic', 0),
   guild(GUILD_OVERSEERS, 'Guild Overseers', 'Relic', 0),
+  guild(STONE_SPEAKERS, 'Stone-Speakers', 'Material', 0),
 ]
 
 const BY_ID = new Map(

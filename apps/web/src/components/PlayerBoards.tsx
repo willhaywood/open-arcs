@@ -22,6 +22,8 @@ import {
   citiesInReserve,
   contentsOf,
   courtCard,
+  hasLore,
+  GOLEM_HEARTH,
   outragedResources,
   parseFigureId,
   parseResourceToken,
@@ -30,13 +32,25 @@ import {
 } from '@arcs/engine'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
-import { FATE, POLICY_NAME, campaignState, favorsOf, leagueHolder, leagueTokens, standing, trustTokens } from '@arcs/campaign'
+import {
+  FATE,
+  HEARTH,
+  POLICY_NAME,
+  campaignState,
+  favorsOf,
+  leagueHolder,
+  leagueTokens,
+  standing,
+  trustTokens,
+} from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
 import { fateSheet } from '../fates.js'
+import { golemArt, tokenArt } from '../golems.js'
+import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
@@ -91,6 +105,8 @@ interface FactionBoard {
    * frozen and count toward this player's ambitions.
    */
   league: readonly Resource[]
+  /** Campaign only, and only for the Golem Hearth's holder: the Golems on it, by the face each shows. */
+  hearth: readonly TokenArt[]
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -151,6 +167,10 @@ function read(state: GameState, faction: FactionId): FactionBoard {
           }
         : undefined,
     league: leagueHolder(state) === faction ? leagueTokens(state).map((id) => parseResourceToken(id).resource) : [],
+    hearth:
+      hasLore(state, faction, GOLEM_HEARTH) && state.resources.contents.has(HEARTH)
+        ? contentsOf(state.resources, HEARTH).map((id) => tokenArt(state, id))
+        : [],
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     leader: state.leaders[faction],
@@ -373,7 +393,7 @@ function SlotGroup({
       title={group.locked ? title : undefined}
     >
       {group.items.map((s, i) => (
-        <Slot key={i} keys={s.keys} locked={s.locked} resource={s.resource} mini={mini} />
+        <Slot key={i} keys={s.keys} locked={s.locked} resource={s.resource} golem={s.golem} mini={mini} />
       ))}
       {group.locked && city !== null ? (
         <>
@@ -426,18 +446,23 @@ function Slot({
   keys,
   locked,
   resource,
+  golem,
   mini = false,
 }: {
   keys: number
   locked: boolean
   resource: Resource | undefined
+  golem?: GolemFace | undefined
   mini?: boolean
 }): JSX.Element {
+  const art = golem === undefined ? undefined : golemArt(golem)
   const title = locked
     ? undefined // the group carries the explanation
-    : resource === undefined
-      ? `Empty slot — costs ${keys} keys to raid`
-      : `${resource} — costs ${keys} keys to raid`
+    : art !== undefined
+      ? `${art.label} — costs ${keys} keys to raid`
+      : resource === undefined
+        ? `Empty slot — costs ${keys} keys to raid`
+        : `${resource} — costs ${keys} keys to raid`
 
   return (
     <div className={`pb-slot${locked ? ' locked' : ''}`} title={title}>
@@ -445,7 +470,9 @@ function Slot({
         <img className="pb-keys" src={asset(`game-assets/icon/keys-${keys}.webp`)} alt={`${keys} keys`} />
       )}
       <div className="pb-well">
-        {resource === undefined ? null : (
+        {art !== undefined ? (
+          <img className={`pb-token ${art.ring}`} src={art.src} alt={art.label} />
+        ) : resource === undefined ? null : (
           <img className="pb-token" src={iconFor(resource, false)} alt={resource} />
         )}
       </div>
@@ -611,6 +638,22 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
       {rows.map(({ id, kind }) => (
         <CardPill key={id} id={id} kind={kind} owner={board.faction} />
       ))}
+      {/*
+       * Campaign: the Golems on the Caretaker's Golem Hearth. A pill of their own, shaped like the
+       * cards beside it, with the Hearth's raid price in the kit's Golem key art.
+       */}
+      {board.hearth.length === 0 ? null : (
+        <span
+          className="pb-guild pb-hearth"
+          title={`On the Golem Hearth: ${board.hearth.map((g) => g.label).join(', ')}. 2 keys each to raid.`}
+        >
+          <span className="pb-guild-name">Hearth</span>
+          {board.hearth.map((g, i) => (
+            <img key={i} className={`pb-hearth-golem ${g.ring}`} src={g.src} alt={g.label} />
+          ))}
+          <img className="pb-guild-keys" src={asset('game-assets/icon/keys-2-golem.webp')} alt="2 keys each" />
+        </span>
+      )}
     </div>
   )
 }
