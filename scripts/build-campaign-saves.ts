@@ -648,16 +648,24 @@ function admiral(): Parked[] {
   return [alone, best]
 }
 
+/** The ask without its follows with a Faithful card, unless those are all there is. */
+function keepingFaithful(ask: Ask): Ask {
+  const follow = /^turn\/(surpass|pivot|copy)$/
+  const kept = ask.actions.filter((a) => !(follow.test(a.type) && String(a['card']).startsWith('Faithful-')))
+  return kept.length > 0 ? { ...ask, actions: kept } : ask
+}
+
 /**
- * The Believer's two: blue at an Influence with Teach on offer, the most Guild cards to teach onto
- * kept; and a lead with a Faithful card in hand, both its sides on offer. The player teaches when
- * it can, secures a card with a Faithful card attached, and plays a Faithful card it holds, and
- * otherwise plays as the Summit player does.
+ * The Believer's three: blue at an Influence with Teach on offer, the most Guild cards to teach
+ * onto kept; a lead with a Faithful card in hand, both its sides on offer; and blue, having led a
+ * Faithful card, at a declaration Faithful Disciples gives one more pip for. Blue influences and
+ * secures a card it taught, teaches when it can, and leads a Faithful card it holds rather than
+ * following with one; otherwise everyone plays as the Summit player does.
  */
 function believer(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'believer' }
-  const best: Partial<Record<'teach' | 'lead', Parked & { score: number }>> = {}
-  const keep = (key: 'teach' | 'lead', score: number, found: Parked): void => {
+  const best: Partial<Record<'teach' | 'lead' | 'disciples', Parked & { score: number }>> = {}
+  const keep = (key: 'teach' | 'lead' | 'disciples', score: number, found: Parked): void => {
     const held = best[key]
     if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
   }
@@ -687,18 +695,42 @@ function believer(): Parked[] {
           result: r,
         })
       }
+      // A declaration Faithful Disciples gives one more action pip for.
+      const declares = ask.faction === 'blue' ? ask.actions.filter((a) => a.type === 'ambition/declare') : []
+      const blessed = declares.find((a) =>
+        applyExternal(r, a, registry).state.log.includes('blue gained one more action pip with Faithful Disciples'),
+      )
+      if (blessed !== undefined) {
+        keep('disciples', 1, {
+          file: 'believer-disciples.json',
+          what: `blue, the Believer, has led a Faithful card and declaring ${String(blessed['ambition'])} gains one more action pip with Faithful Disciples`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      // Once a card is taught, blue influences it and secures it, so the Faithful card reaches a hand.
+      const taught = (a: Action): boolean => attachedTo(r.state, a['slot'] as number)?.startsWith('Faithful-') === true
+      const onTaught = (type: string): Action | undefined => ask.actions.find((a) => a.type === type && taught(a))
+      const secure = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Secure')
+      const securesTaught = (a: Action): boolean => {
+        const next = applyExternal(r, a, registry).continue
+        return next.kind === 'ask' && next.actions.some((b) => b.type === 'action/secure' && taught(b))
+      }
       const pick =
+        (ask.faction === 'blue' && secure !== undefined && securesTaught(secure) ? secure : undefined) ??
+        onTaught('action/secure') ??
+        onTaught('action/influence') ??
         teach ??
         ask.actions.find((a) => a.type === 'campaign/teach') ??
-        ask.actions.find(
-          (a) => a.type === 'action/secure' && attachedTo(r.state, a['slot'] as number)?.startsWith('Faithful-') === true,
-        ) ??
-        ask.actions.find((a) => (a.type === 'turn/lead' || a.type === 'turn/pivot' || a.type === 'turn/surpass') && faithful(a)) ??
-        summiteer(ask, seed, i)
+        ask.actions.find((a) => a.type === 'turn/lead' && faithful(a)) ??
+        // Blue keeps its Faithful cards to lead, where Faithful Disciples applies; others play them freely.
+        ask.actions.find((a) => ask.faction !== 'blue' && (a.type === 'turn/pivot' || a.type === 'turn/surpass') && faithful(a)) ??
+        summiteer(ask.faction === 'blue' ? keepingFaithful(ask) : ask, seed, i)
       r = applyExternal(r, pick, registry)
     }
   }
-  return (['teach', 'lead'] as const).map((key) => {
+  return (['teach', 'lead', 'disciples'] as const).map((key) => {
     const found = best[key]
     if (found === undefined) throw new Error(`no Believer game reached its ${key}`)
     return found

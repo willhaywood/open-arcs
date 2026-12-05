@@ -50,7 +50,8 @@ as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resol
 | `admiral-alone.json` | blue, the Admiral, is at a Move with Imperial ships to move alone | 39 | 356 |
 | `admiral-foundry.json` | blue, the Admiral, resolves Use Imperial Foundries at a starport with ships to replace | 9 | 303 |
 | `believer-teach.json` | blue, the Believer, is at an Influence with Spreading the Faith's Teach on offer | 2 | 490 |
-| `believer-lead.json` | red may lead a Faithful card on its Zeal or its Wisdom side | 3 | 329 |
+| `believer-lead.json` | blue may lead a Faithful card on its Zeal or its Wisdom side | 3 | 325 |
+| `believer-disciples.json` | blue, the Believer, has led a Faithful card and declaring Keeper gains one more action pip with Faithful Disciples | 8 | 319 |
 | `act-end.json` | the last choice of Act I: any choice resolves the fates | 2 | 558 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test

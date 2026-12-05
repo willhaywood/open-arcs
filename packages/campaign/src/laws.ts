@@ -26,7 +26,7 @@ import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, Syst
 
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { overseersAllow } from './advocate.js'
-import { faithfulDeclaresAny, teachReady } from './believer.js'
+import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
@@ -80,12 +80,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Not a law: Parade Fleets, Merchant League and Stone-Speakers act when their holder declares an
    * ambition (`founder.ts`, `magnate.ts`, `stone-speakers.ts`). A player holds one of them at
    * most, since each is a fate's own and protected; were more held, Parade Fleets would go first
-   * and Stone-Speakers last, since it may end the turn.
+   * and Stone-Speakers last, since it may end the turn. Faithful Disciples adds a pip to the
+   * card's actions (`believer.ts`), so it wraps them directly and the others come before it.
    */
   afterDeclare(state, faction, then) {
-    const stone = stoneOnDeclare(state, faction, then)
-    const league = leagueOnDeclare(state, faction, stone ?? then)
-    return paradeOnDeclare(state, faction, league ?? stone ?? then) ?? league ?? stone
+    const disciples = disciplesOnDeclare(state, faction, then)
+    const inner = disciples ?? then
+    const stone = stoneOnDeclare(state, faction, inner)
+    const league = leagueOnDeclare(state, faction, stone ?? inner)
+    return paradeOnDeclare(state, faction, league ?? stone ?? inner) ?? league ?? stone ?? disciples
   },
 
   /*

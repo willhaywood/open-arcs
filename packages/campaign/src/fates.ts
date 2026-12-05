@@ -32,7 +32,7 @@ import type { FactionId, GameState } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES, setUpAdmiral } from './admiral.js'
 import { setUpAdvocate } from './advocate.js'
-import { setUpBeliever } from './believer.js'
+import { believerAdvance, setUpBeliever } from './believer.js'
 import { caretakerAdvance, setUpCaretaker } from './caretaker.js'
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
@@ -246,13 +246,17 @@ export function advanceForWins(state: GameState): GameState {
       case 'partisan':
         next = advance(next, win.faction, partisanAdvance(next, win.faction, win.ambition), `winning ${win.ambition} without its Outrage`)
         break
+      case 'believer': {
+        const { by, why } = believerAdvance(next)
+        next = advance(next, win.faction, by, `winning ${win.ambition} ${why}`)
+        break
+      }
       // The Magnate's objective moves only in a Summit (`summit.ts`), the Advocate's only as they
       // use their Guild cards (`advocate.ts`), and the Admiral's as Imperial ships are placed and
-      // Trophies taken (`admiral.ts`). What the Believer's wins are worth is not built yet.
+      // Trophies taken (`admiral.ts`).
       case 'magnate':
       case 'advocate':
       case 'admiral':
-      case 'believer':
       case undefined:
         break
     }

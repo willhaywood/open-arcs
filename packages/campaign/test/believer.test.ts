@@ -1,9 +1,6 @@
 /**
- * The Believer (Fate 8, Act I): its setup, the Faithful stack, Spreading the Faith's Teach, and
- * the two laws that let a Faithful card be played.
- *
- * What moves the objective, Faithful Disciples' extra pip and whole games with the Believer are
- * not built yet.
+ * The Believer (Fate 8, Act I): its setup, the Faithful stack, Spreading the Faith's Teach, the
+ * two laws that let a Faithful card be played, Spread the Good Word and Faithful Disciples.
  */
 
 import {
@@ -21,14 +18,19 @@ import {
   contentsOf,
   courtCard,
   drawCourtCard,
+  gain,
   hasGuild,
   locationOf,
+  metric,
   move,
   parseFigureId,
+  replayGame,
+  rivalHoldings,
+  slotsOf,
   startGame,
   unhandled,
 } from '@arcs/engine'
-import type { Action, FactionId, GameState, Lead, RuleResult, Suit } from '@arcs/engine'
+import type { Action, Ambition, FactionId, GameState, Lead, RoundPlay, RuleResult, Suit } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -50,6 +52,8 @@ import {
   campaignState,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
+import { FOR_AN_EMPTY_STACK, disciplesOnDeclare } from '../src/believer.js'
+import { advanceForWins } from '../src/fates.js'
 import { CAMPAIGN_HOOKS } from '../src/laws.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
@@ -366,5 +370,172 @@ describe("the Believer's Resolution card", () => {
     expect(resolutionOf(endAct(none, 2), 'yellow')!.steps.at(-1)).toBe(
       'no Faithful card was left in the stack to add to the Court deck',
     )
+  })
+})
+
+describe('Spread the Good Word', () => {
+  const marker = (state: GameState): number => campaignState(state).objectives.yellow!
+  const wins = (state: GameState, ...factions: FactionId[]): GameState =>
+    advanceForWins({ ...state, ambitionWins: factions.map((faction) => ({ faction, ambition: 'Tycoon' as const, power: 5 })) })
+  const drawn = (state: GameState, n: number): GameState => ({
+    ...state,
+    courtCards: FAITHFUL_IDS.slice(0, n).reduce((t, id) => move(t, id, CourtPile.drawn()), state.courtCards),
+  })
+
+  it('each ambition the Believer wins advances it the action pips on the top Faithful card', () => {
+    const won = wins(set(), 'yellow')
+    expect(marker(won)).toBe(8)
+    expect(won.log).toContain('yellow advanced their objective 1 for winning Tycoon with Faithful 9 on top of the Faithful stack: 8 to go')
+    // The 4 is on top once five cards have gone: 3 pips.
+    expect(marker(wins(drawn(set(), 5), 'yellow'))).toBe(6)
+  })
+
+  it('reads the stack once a win, and a rival\'s win advances nothing', () => {
+    expect(marker(wins(drawn(set(), 7), 'yellow', 'red', 'yellow'))).toBe(1)
+    expect(marker(wins(set(), 'red'))).toBe(9)
+  })
+
+  it('advances it 10, enough to complete it, once the stack is empty', () => {
+    expect(FOR_AN_EMPTY_STACK).toBe(10)
+    const won = wins(drawn(set(), 9), 'yellow')
+    expect(marker(won)).toBe(0)
+    expect(won.log.some((line) => line.includes('for winning Tycoon with the Faithful stack empty'))).toBe(true)
+  })
+})
+
+describe('Faithful Disciples', () => {
+  /** Yellow leads `card` as `suit` and declares `ambition`. */
+  const declaring = (state: GameState, card: string, suit: Suit, ambition: string): RuleResult => {
+    const led = advance(leadingWith(state, card), { type: 'turn/lead', faction: 'yellow', card, suit }, registry)
+    const declare = optionsOf(led).find((a) => a['ambition'] === ambition)!
+    return advance(led.state, declare, registry)
+  }
+  const pips = (r: RuleResult): number => optionsOf(r).find((a) => a.type === 'turn/prelude-done')!['pips'] as number
+  const LINE = 'yellow gained one more action pip with Faithful Disciples'
+
+  it('leading a Faithful card and declaring an ambition its holder is first in, untied, gives one more pip', () => {
+    // Faithful Disciples is a Relic: yellow alone is in Keeper.
+    const r = declaring(set(), 'Faithful-5', 'Wisdom', 'Keeper')
+    expect(pips(r)).toBe(4)
+    expect(r.state.log).toContain(LINE)
+    expect(pips(declaring(set(), 'Faithful-1', 'Zeal', 'Keeper'))).toBe(5)
+  })
+
+  it('no extra pip for an ambition its holder is tied in or behind in', () => {
+    const base = set()
+    expect(metric(base, 'yellow', 'Tycoon')).toBeLessThan(Math.max(...rivalHoldings(base, 'yellow', 'Tycoon')))
+    const behind = declaring(base, 'Faithful-5', 'Wisdom', 'Tycoon')
+    expect(pips(behind)).toBe(3)
+    expect(behind.state.log).not.toContain(LINE)
+    const tied = { ...base, resources: gain(base.resources, slotsOf(base, 'red'), 'Relic').tracker }
+    expect(metric(tied, 'red', 'Keeper')).toBe(metric(tied, 'yellow', 'Keeper'))
+    expect(pips(declaring(tied, 'Faithful-5', 'Wisdom', 'Keeper'))).toBe(3)
+  })
+
+  it('no extra pip for a deck card led, or without Faithful Disciples', () => {
+    const base = set()
+    const five = declaring(base, 'Aggression-5', 'Aggression', 'Keeper')
+    expect(pips(five)).toBe(2)
+    expect(five.state.log).not.toContain(LINE)
+    const without = { ...base, courtCards: move(base.courtCards, FAITHFUL_DISCIPLES, CourtPile.deck()) }
+    expect(hasGuild(without, 'yellow', FAITHFUL_DISCIPLES)).toBe(false)
+    expect(pips(declaring(without, 'Faithful-5', 'Wisdom', 'Keeper'))).toBe(3)
+  })
+
+  it('a declaration with Galactic Bards counts; one after a copy, or with no pips to give, does not', () => {
+    const base = set()
+    const declared = (play: RoundPlay): GameState => ({
+      ...base,
+      roundPlays: [{ faction: 'red', cardId: 'Faithful-3', kind: 'lead' }, play],
+      declared: [{ ambition: 'Keeper', marker: { high: 5, low: 3 }, round: 1 }],
+    })
+    const checkSeize: Action = { type: 'turn/check-seize', faction: 'yellow', pips: 3 }
+    const surpassed = declared({ faction: 'yellow', cardId: 'Faithful-5', kind: 'surpass' })
+    expect(disciplesOnDeclare(surpassed, 'yellow', checkSeize)).toEqual({ type: 'campaign/disciples', faction: 'yellow', then: checkSeize })
+    const copied = declared({ faction: 'yellow', cardId: 'Faithful-5', kind: 'copy' })
+    expect(disciplesOnDeclare(copied, 'yellow', checkSeize)).toBeUndefined()
+    expect(disciplesOnDeclare(surpassed, 'yellow', { type: 'campaign/vox-next', faction: 'yellow' })).toBeUndefined()
+  })
+})
+
+// --- whole games -------------------------------------------------------------------------------
+
+const ESCAPEY = /skip|cancel|pass|turn\/end/
+const takesTeachAlt = (a: Action): boolean => a.type === 'action/guild-alt' && a['alt'] === 'teach'
+
+/**
+ * A player who answers at random, but leans to Influence and Secure, teaches, leads Faithful cards
+ * and declares what it is ahead in, so that Faithful cards reach a hand and Faithful Disciples has a
+ * chance to apply.
+ */
+function player(state: GameState, ask: { faction: FactionId; actions: readonly Action[] }, seed: number, i: number): Action {
+  const roll = (n: number, salt: number): number => {
+    let x = (Math.imul(seed, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0
+    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d)
+    x = Math.imul(x ^ (x >>> 12), 0x297a2d39)
+    return ((x ^ (x >>> 15)) >>> 0) % n
+  }
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const ahead = (a: Action): boolean => {
+    const ambition = a['ambition'] as Ambition
+    const mine = metric(state, ask.faction, ambition)
+    return mine > 0 && rivalHoldings(state, ask.faction, ambition).every((v) => v < mine)
+  }
+  const teach = ask.actions.find((a) => a.type === 'campaign/teach' || takesTeachAlt(a))
+  if (teach !== undefined && roll(4, 1) !== 0) return teach
+  const take = of('action/take').find((a) => a['action'] === (roll(2, 4) === 0 ? 'Influence' : 'Secure'))
+  if (take !== undefined && roll(3, 5) !== 0) return take
+  const faithful = of('turn/lead').filter((a) => FAITHFUL_IDS.includes(a['card'] as string))
+  if (faithful.length > 0 && roll(3, 2) !== 0) return faithful[roll(faithful.length, 3)]!
+  const call = of('campaign/summit-call')[0]
+  if (call !== undefined) return of('action/skip')[0] ?? call
+  const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
+  const pool = roll(5, 8) !== 0 && real.length > 0 ? real : ask.actions
+  return (
+    of('campaign/mirror')[0] ??
+    (roll(3, 10) !== 0 ? of('ambition/declare').find(ahead) ?? of('ambition/declare')[0] : undefined) ??
+    pool[(seed * 7 + i * 13) % pool.length]!
+  )
+}
+
+describe('whole games with a Believer', () => {
+  it('the marker only moves down, and never below 0; every save replays', () => {
+    const seen = { taught: 0, advanced: 0, disciples: 0 }
+
+    for (const players of [2, 3, 4]) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const holder = SEATS[seed % players]!
+        const fates = { [holder]: 'believer' as const }
+        let r = afterSetup(seed, players, fates)
+        let now = BELIEVER_OBJECTIVE[players]!
+
+        for (let i = 0; i < 9000 && r.continue.kind === 'ask'; i++) {
+          const ask = r.continue
+          if (ask.actions.length === 0) break // the base game's Farseers dead end
+          r = applyExternal(r, player(r.state, ask, seed, i), registry)
+          const at = objectiveOf(r.state, holder)!
+          expect(Object.keys(campaignState(r.state).objectives)).toEqual([holder])
+          expect(at).toBeGreaterThanOrEqual(0)
+          expect(at).toBeLessThanOrEqual(now)
+          now = at
+        }
+        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+
+        for (const line of r.state.log) {
+          if (line.startsWith(`${holder} taught `)) seen.taught += 1
+          if (line.includes('on top of the Faithful stack')) seen.advanced += 1
+          if (line.includes('with Faithful Disciples')) seen.disciples += 1
+        }
+
+        const again = replayGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates }), r.state.journal, registry)
+        expect(again.state.log).toEqual(r.state.log)
+        expect(campaignState(again.state)).toEqual(campaignState(r.state))
+      }
+    }
+
+    expect(seen.taught).toBeGreaterThan(0)
+    expect(seen.advanced).toBeGreaterThan(0)
+    // Rare in random play (once in these 60 games): the directed tests above are its real cover.
+    expect(seen.disciples).toBeGreaterThan(0)
   })
 })
