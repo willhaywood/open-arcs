@@ -327,6 +327,19 @@ describe('every Ask has a surface that draws it', () => {
         })
       },
     },
+    {
+      // The Believer: Teach onto a Guild card, a Faithful card led or followed on either side, and
+      // one drawn into a hand by securing the card it is attached to.
+      name: 'campaign with a Believer and an Advocate, 4 players',
+      options: (seed) => {
+        const seats = ['red', 'yellow', 'blue', 'white'] as const
+        return campaignOptions({
+          factions: [...seats],
+          seed,
+          fates: { [seats[seed % 4]!]: 'believer', [seats[(seed + 1) % 4]!]: 'advocate' },
+        })
+      },
+    },
   ]
 
   for (const { name, options } of configs) {

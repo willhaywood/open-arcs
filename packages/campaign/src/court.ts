@@ -35,6 +35,7 @@ import {
   SWORN_GUARDIANS,
   StandardActionsModule,
   attachedTo,
+  drawCourtCard,
   contentsOf,
   courtCard,
   courtSlots,
@@ -184,19 +185,19 @@ export function campaignCourtSlots(state: GameState): readonly number[] | undefi
 
 /**
  * "When you secure a card, also secure its attached card" (p27), for the secures this module
- * resolves itself. The base Secure does the same for the rest. Only Guild cards are attached so far.
+ * resolves itself. The base Secure does the same for the rest. A Faithful card attached is drawn
+ * into the securer's hand, as the Faithful Cards law says of securing one.
  */
 function takeAttached(
   state: GameState,
   slot: number,
   faction: FactionId,
-): { courtCards: GameState['courtCards']; lines: string[] } {
+): { courtCards: GameState['courtCards']; cards: GameState['cards']; lines: string[] } {
   const attached = attachedTo(state, slot)
-  if (attached === undefined) return { courtCards: state.courtCards, lines: [] }
-  return {
-    courtCards: move(state.courtCards, attached, CourtPile.secured(faction)),
-    lines: [`${faction} also took ${courtCard(attached).name}, attached to it`],
-  }
+  if (attached === undefined) return { courtCards: state.courtCards, cards: state.cards, lines: [] }
+  const lines = [`${faction} also took ${courtCard(attached).name}, attached to it`]
+  if (courtCard(attached).kind === 'action') return { ...drawCourtCard(state, attached, faction), lines }
+  return { courtCards: move(state.courtCards, attached, CourtPile.secured(faction)), cards: state.cards, lines }
 }
 
 /**
@@ -286,6 +287,7 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
     ...said(state, ...lines, ...taking.lines),
     figures,
     courtCards: move(taking.courtCards, card, LORE_TAKEN),
+    cards: taking.cards,
     lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), card] },
   }
   // The slot is refilled first: a card its taker must bury goes under the deck, not back in the row.
@@ -316,7 +318,7 @@ export function performSecureCouncil(state: GameState, action: Action): RuleResu
   // The Council stays in its slot, and the card attached to it is secured (p14 and p27).
   const taking = takeAttached(state, COUNCIL_SLOT, faction)
   const next = withCampaignState(
-    { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards },
+    { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards, cards: taking.cards },
     { council: 'decided', councilSecuredBy: faction },
   )
   return { state: next, continue: C.then(action['then'] as Action) }

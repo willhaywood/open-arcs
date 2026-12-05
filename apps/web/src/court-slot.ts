@@ -8,20 +8,31 @@
  */
 
 import { CAMPAIGN_MODULE, campaignState } from '@arcs/campaign'
-import { CourtPile, IMPERIAL_COUNCIL, Location, attachedTo, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
+import {
+  CourtPile,
+  IMPERIAL_COUNCIL,
+  Location,
+  attachedTo,
+  contentsOf,
+  courtCard,
+  isFaithfulCard,
+  parseCardId,
+  parseFigureId,
+} from '@arcs/engine'
 import type { Action, Continue, CourtCardKind, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
-import { COUNCIL_ART, GUILD_PRINTING, empireArt, fateCardArt } from './campaign-art.js'
+import { COUNCIL_ART, GUILD_PRINTING, empireArt, faithfulArt, fateCardArt } from './campaign-art.js'
 import { SHELF } from './surfaces.js'
 
 /**
  * The art for a card in the court, or one a player holds from it, as this game shows it.
  *
- * Three kinds are not in the court folder: the campaign's Imperial Council, which is two-sided
+ * Four kinds are not in the court folder: the campaign's Imperial Council, which is two-sided
  * and lives with the Empire's other cards (the game says which face is up); a lore card the
- * campaign has dealt into the Court deck; and a Fate Set's card, which lives with its set
- * whatever its kind.
+ * campaign has dealt into the Court deck; a Fate Set's card, which lives with its set whatever
+ * its kind; and the Believer's Faithful action cards, attached by Teach, which live with its set
+ * too.
  *
  * The game is asked for, and not left to each caller, because the same card id is two pictures:
  * a Guild card the campaign shares with the base game is drawn in the campaign's printing in a
@@ -33,6 +44,7 @@ export function courtArt(cardId: string, state: Pick<GameState, 'ext' | 'ruleCha
   }
   const fate = fateCardArt(cardId)
   if (fate !== undefined) return fate
+  if (isFaithfulCard(cardId)) return faithfulArt(parseCardId(cardId).strength)
   if (courtCard(cardId).kind === 'lore') return asset(`game-assets/lore/${cardId}.webp`)
   const printed = state.ruleChain.includes(CAMPAIGN_MODULE) ? (GUILD_PRINTING[cardId] ?? cardId) : cardId
   return asset(`game-assets/court/${printed}.webp`)

@@ -18,6 +18,7 @@ import {
   defaultRegistry,
   isWaiting,
   parseCardId,
+  sidesOf,
   parseFigureId,
   startGame,
   standardBot,
@@ -300,7 +301,7 @@ describe('initiative passes to the strongest lead-suit card', () => {
     seized?: string,
   ) {
     const s = base()
-    const suit = parseCardId(lead.cardId).suit
+    const suit = sidesOf(lead.cardId)[0]!
     const state: GameState = {
       ...s,
       lead: {

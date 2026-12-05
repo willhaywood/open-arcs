@@ -17,7 +17,7 @@
  * raised card shows a button per option; a single-option card plays on click.
  */
 
-import { CardLocation, SUITS, contentsOf, isSuitCard, parseCardId } from '@arcs/engine'
+import { CardLocation, SUITS, contentsOf, isFaithfulCard, isSuitCard, parseCardId } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import type { CSSProperties } from 'react'
 
@@ -37,13 +37,18 @@ const PLAY_LABEL: Record<string, string> = {
   'turn/farseers-pick': 'Discard',
 }
 
-/** What the button on a raised card says. An Event says how many actions it will give. */
-function playLabel(a: Action): string {
+/**
+ * What the button on a raised card says. An Event says how many actions it will give, and a
+ * Faithful card led or pivoted says which of its two sides it is played on.
+ */
+export function playLabel(a: Action): string {
   if (a.type === 'campaign/mirror') {
     const pips = a['pips'] as number
     return pips > 0 ? `Mirror (${pips})` : 'Play, no actions'
   }
-  return PLAY_LABEL[a.type] ?? 'Play'
+  const label = PLAY_LABEL[a.type] ?? 'Play'
+  const sided = (a.type === 'turn/lead' || a.type === 'turn/pivot') && isFaithfulCard(a['card'] as string)
+  return sided ? `${label} as ${String(a['suit'])}` : label
 }
 
 /** What the fan is being asked, beyond ordinary card plays. Read by `Board` for the hint bar. */
@@ -193,8 +198,10 @@ function bySuitThenStrength(a: string, b: string): number {
   if (suited !== 0 || !isSuitCard(a)) return suited !== 0 ? suited : a.localeCompare(b)
   const ca = parseCardId(a)
   const cb = parseCardId(b)
-  const sa = SUITS.indexOf(ca.suit)
-  const sb = SUITS.indexOf(cb.suit)
+  // The Believer's Faithful cards, a suit of their own, sit after the four deck suits.
+  const order = [...SUITS, 'Faithful'] as const
+  const sa = order.indexOf(ca.suit)
+  const sb = order.indexOf(cb.suit)
   if (sa !== sb) return sa - sb
   return ca.strength - cb.strength
 }

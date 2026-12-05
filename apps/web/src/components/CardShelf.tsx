@@ -78,6 +78,14 @@ const COPY: Record<string, { title: string; note: string }> = {
       'Guild Investigators: the top Guild card of the Court discard pile is attached to the ' +
       'card you choose. Whoever secures that card takes both.',
   },
+  // Campaign: the Believer's Spreading the Faith. The prompt names the Faithful card taught.
+  'campaign/teach': {
+    title: 'Teach',
+    note:
+      'Spreading the Faith: the top Faithful card of your stack is attached to the Guild card you ' +
+      'choose, and whoever secures that card draws it into their hand. Then the bottom card of ' +
+      'the action discard pile that is not an Event is scrapped.',
+  },
 }
 
 /**
@@ -132,8 +140,10 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                   className="shelf-item"
                   title={
                     // A Bargain's label names who secures and how often you then influence, and a
-                    // Recover's names the card it attaches.
-                    action.type === 'campaign/bargain' || action.type === 'campaign/recover'
+                    // Recover's or a Teach's names the card it attaches.
+                    action.type === 'campaign/bargain' ||
+                    action.type === 'campaign/recover' ||
+                    action.type === 'campaign/teach'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }

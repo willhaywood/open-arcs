@@ -44,6 +44,7 @@ import {
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { faithfulInPlay, scrapped } from './believer.js'
 import { hearthCrisis } from './caretaker.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
@@ -66,10 +67,16 @@ export function eventCardCount(players: number): number {
   return players >= 4 ? 3 : 2
 }
 
-/** The campaign's action deck: the suit cards for the player count, then the Event cards. */
+/**
+ * The campaign's action deck: the suit cards for the player count, then the Event cards, then the
+ * Faithful cards that have left the Court for a hand (`believer.ts`). A scrapped card is left out.
+ */
 export function campaignDeck(state: GameState): readonly string[] {
   const players = state.factions.length
-  return [...deckFor(players).map(cardId), ...EVENT_CARDS.slice(0, eventCardCount(players))]
+  const gone = new Set(scrapped(state))
+  return [...deckFor(players).map(cardId), ...EVENT_CARDS.slice(0, eventCardCount(players)), ...faithfulInPlay(state)].filter(
+    (id) => !gone.has(id),
+  )
 }
 
 // --- the play ------------------------------------------------------------------------------

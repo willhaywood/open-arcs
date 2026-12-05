@@ -30,6 +30,7 @@ import {
   DEALMAKERS,
   GUILD_INVESTIGATORS,
   INFORMANTS,
+  SPREADING_THE_FAITH,
   attachedTo,
   courtCard,
   courtSlots,
@@ -140,10 +141,11 @@ export interface GuildAlt {
   readonly card: string
   /**
    * Where the card is held. Guild cards are secured into the court pile; lore is held from the
-   * draft, so the two are looked up differently. Absent means guild, which keeps every existing
-   * entry unchanged.
+   * draft, so the two are looked up differently. A fate's ability card is held by the fate,
+   * which only the mode knows, so `available` alone says whether it is open. Absent means guild,
+   * which keeps every existing entry unchanged.
    */
-  readonly source?: 'guild' | 'lore'
+  readonly source?: 'guild' | 'lore' | 'fate'
   readonly label: string
   /** The standard action whose menu this joins. */
   readonly on: StandardAction
@@ -440,6 +442,17 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     on: 'Influence',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'spy') === true,
   },
+  // Spreading the Faith — "Teach (Influence)": attach the top Faithful card of the Believer's stack
+  // to a Guild card in the Court, then scrap a card from the action discard pile. The card is an
+  // ability the fate holds, and where the stack and the Court stand is the mode's to read.
+  {
+    id: 'teach',
+    card: SPREADING_THE_FAITH,
+    source: 'fate',
+    label: 'Teach — attach your top Faithful card to a Guild card in the Court',
+    on: 'Influence',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'teach') === true,
+  },
 ]
 
 const ALL_ALTS = [...GUILD_ALTS, ...LORE_ALTS, ...FATE_ALTS]
@@ -463,7 +476,8 @@ export function altsFor(
   return ALL_ALTS.filter(
     (a) =>
       a.on === on &&
-      (a.source === 'lore' ? hasLore(state, faction, a.card) : guilds && hasGuild(state, faction, a.card)) &&
+      (a.source === 'fate' ||
+        (a.source === 'lore' ? hasLore(state, faction, a.card) : guilds && hasGuild(state, faction, a.card))) &&
       (a.available === undefined || a.available(state, faction)),
   )
 }

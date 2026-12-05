@@ -2146,8 +2146,9 @@ steps beneath: open for the winner, folded for the others.
   choosing new fates.
 - **What the steps do:** the Court cards, the law and the lore they name, and the Resolution
   cards' changes to the Court deck. They are Act II's.
-- **The eighth fate,** the Believer.
 - **Acts II and III.**
+
+The eighth fate's card, the Believer's, came after, with its first part (section 27).
 
 **Checks.**
 
@@ -2166,3 +2167,117 @@ steps beneath: open for the winner, folded for the others.
   and lost the 5 they had, and white, on 0, had "no power to lose"; blue's folded card opened to the Advocate's steps, the Relic Liaisons among them.
   No console errors.
 - The full suite passes, 1869 tests in 97 files, and the typecheck is clean.
+
+## 27. The eighth fate: the Believer, part one
+
+The rules are Fate Set 8's own cards, read from the repo's art: both sides of the objective card,
+Faithful Disciples, Spreading the Faith, the nine Faithful action cards, the two laws Faithful
+Cards and Pluralistic Faith, and the Act I Resolution card. The campaign rulebook says nothing of
+the Believer. The official errata rule on Teach, marked below.
+
+It is built in two parts. This first part puts Faithful cards in play: the setup, the stack,
+Teach, a Faithful card secured into a hand, and the two laws that let it be played. The second
+part is the objective's advance, Faithful Disciples' extra action pip, and whole games with the
+Believer. The Resolution card is in this part, because the Intermission resolves every fate's.
+
+**The Believer as built so far** (Fate 8, Act I).
+
+- **Setup.** Its player gains Faithful Disciples and Spreading the Faith. The nine Faithful cards
+  are stacked with the 1 at the bottom and the 9 on top, and the two laws are in force while the
+  Believer plays. The objective marker starts on 10, 9 or 8 for two, three or four players.
+- **The objective,** Spread the Good Word: each ambition won advances 1 for each action pip on the
+  top card of the stack, or 10 once it is empty. **Not built yet:** the marker does not move.
+- **Faithful Disciples** (Guild, Relic, key cost X: cannot be raided): one more action pip for a
+  Faithful card played while declaring an ambition you are winning. **Not built yet.**
+- **Spreading the Faith** (ability), Teach in place of an Influence: attach the top card of the
+  stack to a Guild card in the Court whose suit matches a planet with one of the Believer's cities.
+  If it attached, scrap the bottom card of the action discard pile that is not an Event card.
+- **Faithful Cards** (law). Faithful cards are a suit of their own, played on their Zeal side
+  (Move, Influence, Battle or Tax) or their Wisdom side (Build, Repair or Secure). Only a Faithful
+  card on the same side surpasses one; a card may pivot onto either side. A Faithful 7 surpassing
+  does not seize the initiative. Securing one from the Court draws it into your hand.
+- **Pluralistic Faith** (law): a Faithful card led may declare any ambition, as a 7 may.
+- **The Resolution card** (section 26): The Young Light and Plot to Kidnap on a success, The
+  Prodigal One and Secret Order on a failure, and the Faithful cards left in the stack to the Court
+  deck either way, named one by one.
+
+**What the engine gained.**
+
+- **Two-sided cards.** `ActionCard.suit` may be `Faithful`, and the play suits gain `Zeal` and
+  `Wisdom`. `sidesOf(id)` lists the suits a card can be played as: its own, or both Faithful sides.
+  Lead, surpass, pivot and the round's winner read it. A pivot records the side it was played on.
+- **`FAITHFUL_CARDS`,** the nine (`Faithful-1` to `Faithful-9`). They are in no deck: a mode puts
+  them in play.
+- **Action cards in the Court.** A court card may be of kind `action`. Securing one, from a slot or
+  attached, draws it into the securer's hand (`drawCourtCard`), and from then on it is an action
+  card like any other. No base card is one.
+- **`RuleHooks.declaresAny`,** a card a mode lets declare any ambition. Galactic Bards reads it
+  too.
+- **A fate's ability can grant an alternative action** (`source: 'fate'`). Whether its holder has
+  it is the mode's to say, through `altReady`. Teach is the first.
+- **Faithful Disciples** in `FATE_GUILD`, and `SPREADING_THE_FAITH`.
+
+**The campaign's side.**
+
+- The stack is a pile of its own in the Court cards' tracker, not a Court card.
+- The action deck the campaign names (`actionDeck`) now adds the Faithful cards that have left the
+  Court for a hand and leaves out the scrapped cards. A chapter's shuffle reads it, so a Faithful
+  card held, played or discarded goes back with the rest, and a scrapped one never does.
+- The secures the campaign resolves itself (the Council and lore in the Court) draw an attached
+  Faithful card into the hand too.
+
+**On screen.**
+
+- **Teach** joins the Influence menu under "Instead", and asks on the court shelf, as Recover does,
+  naming the Faithful card it attaches. The court rail and the enlarged card show it attached.
+- **The hand** gives a Faithful card one button a side: "Lead as Zeal", "Lead as Wisdom", and the
+  same for a pivot. Faithful cards sort after the four deck suits.
+- **The play rail** turns a Faithful card so the side it was played on reads upright. The rail lays
+  each card a quarter turn anticlockwise, which leaves Wisdom upright, so a Zeal play is turned over.
+- **The fate band** names the stack on hover, and **the reader** shows its top card as "Faithful
+  stack", with Spreading the Faith as the Believer's own ability and the two laws.
+- **Art.** The Faithful cards are drawn from the Fate Set (`f08-04` is the 9, `f08-12` the 1). The
+  deploy's trim keeps the Fate card and `f08-01` to `f08-14`.
+
+**Readings.**
+
+- **Teach attaches first and scraps only if it attached** (the official errata). A Court card
+  takes one attached card, so a Guild card with one already is no target.
+- **"A planet with your Loyal city"** is a planet with one of the Believer's own cities on it.
+- **A scrapped card leaves the game:** the action deck is built without it from then on.
+- **The stack's Faithful cards are not Court cards** until Teach attaches them. A Faithful card that
+  slides down into a slot, when the card it was attached to leaves, is secured like any card there,
+  and drawn into the securer's hand.
+- **A Faithful card in a hand** is an action card for every rule: Informants' Spy may give it, a
+  seize may discard it, and a hand's highest card may be one.
+
+**Not built, or open.**
+
+- **The objective's advance** and **Faithful Disciples' extra pip:** part two.
+- **Whole games with the Believer** and their checks: part two.
+- **Acts II and III,** where the Resolution card's cards are played.
+
+**Checks.**
+
+- `packages/campaign/test/believer.test.ts`, 16 tests: the fate table, the setup, the stack's
+  order, the objective at two to four players, and no stack without the Believer; Teach offered
+  only with a card in the stack and a target, not to a rival, not onto a Guild card of a suit with
+  none of the Believer's cities or with a card attached; the attach, then the bottom non-Event card
+  scrapped, and nothing scrapped from a discard of Event cards; securing the card draws the
+  Faithful card into the hand; a drawn Faithful card shuffled in at the next chapter and a scrapped
+  card left out, and a played one dealt again; a Faithful card led on either side, declaring any
+  ambition, surpassed only on its own side and pivoting onto either, and a Faithful 7 not seizing;
+  the Resolution card with all nine, one and none left in the stack.
+- Engine tests: Faithful Disciples' data, and Teach joining Influence from a fate's ability.
+- Web tests: the art the deploy keeps; Teach on the court shelf over 10 games; the surface sweep
+  plays 40 campaigns with a Believer and an Advocate; the play buttons and the rail's turn.
+- Two saves, replayed by the replay test: `saves/campaigns/believer-teach.json`, blue at an
+  Influence with Teach on offer, and `believer-lead.json`, red holding Faithful 9 secured from the
+  Court, at a lead.
+- In the browser, with real clicks, from those saves: Teach from the Influence shelf, the two
+  Material Guild cards offered, Faithful 9 attached to Mining Interest and drawn on the rail and the
+  enlarged card, and the log's attach and scrap lines; the fate band's "8 Faithful cards in the
+  stack, Faithful 8 on top" and the reader's stack face; "Lead as Zeal" and "Lead as Wisdom" on
+  the card, and the Wisdom lead logged with its Build, Repair and Secure pips. The rail's turn was
+  checked from saves one play on, as Zeal and as Wisdom. No console errors.
+- The full suite passes, 1895 tests in 99 files, and the typecheck is clean.

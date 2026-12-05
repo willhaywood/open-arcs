@@ -106,6 +106,7 @@ import {
   performImperialMove,
   withImperialOnly,
 } from './movement.js'
+import { performTeach, takesTeach, teachAsk } from './believer.js'
 import { advance, advanceForChapterEnd, advanceForWins } from './fates.js'
 import { resolveFates } from './resolution.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
@@ -342,13 +343,18 @@ export const CampaignModule: RuleModule = {
         const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
         return afterTrophies(state, action, result, advance)
       }
-      // The Steward's Dealmakers (`steward.ts`) and the Advocate's Guild Investigators (`advocate.ts`).
+      // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
+      // the Caretaker's Golem Beacon, the Partisan's Informants and the Believer's Spreading the Faith.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
         if (takesAwaken(action)) return performAwaken(state, action)
         if (takesSpy(action)) return performSpy(state, action)
+        if (takesTeach(action)) return { state, continue: teachAsk(state, action) }
         return unhandled(state)
+      // The Believer's Spreading the Faith (`believer.ts`).
+      case 'campaign/teach':
+        return performTeach(state, action)
       case 'campaign/recover':
         return afterAdvocate(performRecover(state, action), action, FOR_A_RECOVER, 'Recover')
       // A Guild card's Prelude action that discards the card, which the Advocate's objective counts.

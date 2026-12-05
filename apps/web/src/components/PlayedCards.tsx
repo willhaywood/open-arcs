@@ -8,7 +8,8 @@
  * are played in the real game.
  */
 
-import type { GameState, RoundPlay } from '@arcs/engine'
+import { isFaithfulCard } from '@arcs/engine'
+import type { GameState, RoundPlay, Suit } from '@arcs/engine'
 
 import { liveFlash, playedCardFlash } from '../bot-events.js'
 import { store, useBotUi } from '../store.js'
@@ -21,6 +22,8 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
   const follows = state.roundPlays.filter((p) => p.kind !== 'lead')
   // Declaring an ambition zeroes the played card; the zero marker goes on top of it.
   const zeroedCard = state.lead?.zeroed === true ? state.lead.cardId : undefined
+  // The side a two-sided card was played on: a pivot names its own, the rest are the lead suit's.
+  const sideOf = (p: RoundPlay): Suit | undefined => p.suit ?? state.lead?.suit
 
   // A bot's lead, surpass, copy or pivot flashes the card it just laid down (see bot-events.ts).
   useBotUi()
@@ -28,10 +31,20 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
 
   return (
     <div className="play-rail">
-      <Slot label="Surpass, Copy or Pivot" plays={follows} tall zeroedCard={zeroedCard} flash={flash} />
-      <Slot label="Lead" plays={lead ? [lead] : []} zeroedCard={zeroedCard} flash={flash} />
+      <Slot label="Surpass, Copy or Pivot" plays={follows} tall zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
+      <Slot label="Lead" plays={lead ? [lead] : []} zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
     </div>
   )
+}
+
+/**
+ * Whether a card in the rail is drawn upside down. A Faithful card's two halves are printed facing
+ * opposite ways along its long edges, and the rail lays every card on its side, a quarter turn
+ * anticlockwise, which leaves the Wisdom half reading upright. A card played as Zeal is turned
+ * over so that its Zeal half does.
+ */
+export function turnedOver(cardId: string, side: Suit | undefined): boolean {
+  return isFaithfulCard(cardId) && side === 'Zeal'
 }
 
 function Slot({
@@ -40,12 +53,14 @@ function Slot({
   tall = false,
   zeroedCard,
   flash,
+  sideOf,
 }: {
   label: string
   plays: RoundPlay[]
   tall?: boolean
   zeroedCard?: string | undefined
   flash?: { value: string; id: number } | undefined
+  sideOf: (p: RoundPlay) => Suit | undefined
 }): JSX.Element {
   return (
     <div className={`play-slot${tall ? ' tall' : ''}`}>
@@ -75,7 +90,7 @@ function Slot({
                     alt="face down"
                   />
                 ) : (
-                  <CardFace cardId={p.cardId} />
+                  <CardFace cardId={p.cardId} side={sideOf(p)} turned={turnedOver(p.cardId, sideOf(p))} />
                 )}
                 {p.cardId === zeroedCard ? (
                   <div

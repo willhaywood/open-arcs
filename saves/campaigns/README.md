@@ -15,7 +15,8 @@ ships shield, and two Vox cards in the Court.
 The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games
 have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the
 Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as
-the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral.
+the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral. The
+`believer-` games have red as the Steward and blue as the Believer.
 
 `act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white
 as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resolution card.
@@ -48,6 +49,8 @@ as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resol
 | `partisan-seize.json` | blue, the Partisan, may seize by Provoking Outrage with 5 resource type(s) | 1 | 78 |
 | `admiral-alone.json` | blue, the Admiral, is at a Move with Imperial ships to move alone | 39 | 356 |
 | `admiral-foundry.json` | blue, the Admiral, resolves Use Imperial Foundries at a starport with ships to replace | 9 | 303 |
+| `believer-teach.json` | blue, the Believer, is at an Influence with Spreading the Faith's Teach on offer | 2 | 490 |
+| `believer-lead.json` | red may lead a Faithful card on its Zeal or its Wisdom side | 3 | 329 |
 | `act-end.json` | the last choice of Act I: any choice resolves the fates | 2 | 558 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test

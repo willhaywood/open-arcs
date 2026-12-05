@@ -15,6 +15,7 @@
 
 import {
   DEALMAKERS,
+  FAITHFUL_DISCIPLES,
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
@@ -24,12 +25,14 @@ import {
   INFORMANTS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  SPREADING_THE_FAITH,
   STONE_SPEAKERS,
 } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES, setUpAdmiral } from './admiral.js'
 import { setUpAdvocate } from './advocate.js'
+import { setUpBeliever } from './believer.js'
 import { caretakerAdvance, setUpCaretaker } from './caretaker.js'
 import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
@@ -134,6 +137,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     when: 'while a Regent',
   },
+  believer: {
+    name: 'Believer',
+    objective: 'Spread the Good Word',
+    set: 8,
+    cards: [FAITHFUL_DISCIPLES],
+    abilities: [{ id: SPREADING_THE_FAITH, name: 'Spreading the Faith' }],
+    laws: [
+      { id: 'f08-13', name: 'Faithful Cards' },
+      { id: 'f08-14', name: 'Pluralistic Faith' },
+    ],
+    advances: ["the action pips on the top Faithful card of the stack, for each ambition won (10 once it is empty)"],
+    when: 'at any time',
+  },
 }
 
 export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {
@@ -187,6 +203,9 @@ export function setUpFates(state: GameState): GameState {
       case 'admiral':
         next = setUpAdmiral(next, faction)
         break
+      case 'believer':
+        next = setUpBeliever(next, faction)
+        break
       case undefined:
         break
     }
@@ -229,10 +248,11 @@ export function advanceForWins(state: GameState): GameState {
         break
       // The Magnate's objective moves only in a Summit (`summit.ts`), the Advocate's only as they
       // use their Guild cards (`advocate.ts`), and the Admiral's as Imperial ships are placed and
-      // Trophies taken (`admiral.ts`).
+      // Trophies taken (`admiral.ts`). What the Believer's wins are worth is not built yet.
       case 'magnate':
       case 'advocate':
       case 'admiral':
+      case 'believer':
       case undefined:
         break
     }
@@ -254,6 +274,7 @@ export function advanceForChapterEnd(state: GameState): GameState {
       case 'caretaker':
       case 'partisan':
       case 'admiral':
+      case 'believer':
       case undefined:
         break
     }

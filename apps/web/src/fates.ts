@@ -8,8 +8,10 @@
 import {
   ADMIRAL_OBJECTIVE,
   ADVOCATE_OBJECTIVE,
+  BELIEVER_OBJECTIVE,
   CARETAKER_OBJECTIVE,
   FATE,
+  faithfulStack,
   PARTISAN_OBJECTIVE,
   FOUNDER_OBJECTIVE,
   MAGNATE_OBJECTIVE,
@@ -44,6 +46,8 @@ export interface FateSheet {
   readonly start: number
   readonly standing: Standing | undefined
   readonly cards: readonly FateCard[]
+  /** The Believer's Faithful stack, top first: the cards Teach has still to attach. Absent for any other fate. */
+  readonly stack?: readonly string[]
 }
 
 /** Where the objective marker starts. Each fate's objective card prints its own three spaces. */
@@ -55,6 +59,7 @@ const START: Readonly<Record<FateId, Readonly<Record<number, number>>>> = {
   caretaker: CARETAKER_OBJECTIVE,
   partisan: PARTISAN_OBJECTIVE,
   admiral: ADMIRAL_OBJECTIVE,
+  believer: BELIEVER_OBJECTIVE,
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {
@@ -89,6 +94,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
       const card = courtCard(id)
       return { id, name: card.name, kind: card.kind === 'lore' ? 'lore' : 'guild', ...whereIs(state, id) }
     }),
+    ...(fate === 'believer' ? { stack: faithfulStack(state) } : {}),
   }
 }
 
@@ -114,6 +120,12 @@ export function objectiveMoves(lines: readonly string[]): ObjectiveMove[] {
     const m = ADVANCED.exec(line)
     return m === null ? [] : [{ faction: m[1] as FactionId, by: Number(m[2]), why: m[3]!, left: Number(m[4]) }]
   })
+}
+
+/** The Believer's Faithful stack in words: how many cards are left, and which is on top. */
+export function stackLine(stack: readonly string[]): string {
+  if (stack.length === 0) return 'the Faithful stack is empty'
+  return `${stack.length} Faithful card${stack.length === 1 ? '' : 's'} in the stack, ${courtCard(stack[0]!).name} on top`
 }
 
 /** "14 to go", or "complete": the objective marker in the words every surface uses. */

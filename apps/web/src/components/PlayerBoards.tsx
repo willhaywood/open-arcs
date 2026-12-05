@@ -48,7 +48,7 @@ import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
-import { fateSheet } from '../fates.js'
+import { fateSheet, stackLine } from '../fates.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
@@ -682,6 +682,7 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           `${sheet.name} — ${sheet.faction}'s fate: ${sheet.objective}`,
           ...info.advances.map((a) => `• ${a}`),
           info.when,
+          ...(sheet.stack === undefined ? [] : [stackLine(sheet.stack)]),
           'Click to read its cards.',
         ].join('\n')}
         onClick={() => setOpen(true)}
