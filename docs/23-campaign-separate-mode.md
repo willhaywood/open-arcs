@@ -2347,3 +2347,49 @@ are read from the cards, as in part one, and checked against the reference imple
   from chapter 2's scoring, "advanced their objective 2 for winning Keeper with Faithful 7 on top
   of the Faithful stack: 5 to go". The fate band read 3/8. No console errors.
 - The full suite passes, 1904 tests in 99 files, and the typecheck is clean.
+
+## 29. The eight fates together
+
+Each fate's tests seat it alone, or beside the Steward. This check seats them together. The fates
+share the turn's hooks: what a declaration adds (Faithful Disciples, Stone-Speakers, the Leagues,
+Parade), the alternatives an action offers (Teach, Recover, Awaken), and what a won ambition is
+worth to each objective, which all run in one pass after scoring.
+
+**What was found.** No rules fault. Before the test was committed, a sweep played 616 games: four
+for every set of two, three and four fates, half of them with the Leaders & Lore cards. Every
+game finished, every offered option on every fifth question could be taken, and every objective
+moved only as its own card allows. The one stall was the test player's: answering at random, it
+kept a Summit open by offering deal after deal and never passing the floor, which section 16
+allows ("a player who keeps offering keeps the Summit open"). The player now passes as the Summit
+tests' player does.
+
+**The tables.** The four-player tables seat every pair of fates together: the eight are split
+into four pairs, and each table is two of the pairs, six tables in all. Eight three-player and
+four two-player tables put each fate at every player count. Each table is played twice, once with
+the Leaders & Lore cards, and seats its fates in a different order.
+
+**What each game checks.**
+
+- It reaches the end of Act I, every holder has a Resolution card, and it replays to the same log
+  and campaign state.
+- No question is asked with nothing to choose, and on every fifth question every option offered
+  can be taken.
+- An objective moves only down, never below 0, and by exactly what the log says. Each move's
+  reason is one its own fate names, so no fate's advance fires for another's holder. Each moves
+  only when its card allows: the Steward's while First Regent, the Founder's wins while an Outlaw,
+  the Magnate's in a Summit, the Advocate's while holding Guild Overseers, the Admiral's while a
+  regent.
+- Imperial Officers is never an Outlaw's.
+
+**Coverage.** Across the tables every fate's objective moves except the Caretaker's, which needs
+a Golem held, and a Golem is taken from a gate its holder controls. It moved 4 times in 154
+random games, and its own tests move it both ways.
+
+**Checks.**
+
+- `packages/campaign/test/fates-together.test.ts`, 20 tests: 18 tables of two games each, the
+  tables' coverage of every pair and player count, and every fate's objective but the Caretaker's
+  moving. About 4 seconds.
+- Two bugs were planted to show the checks can fail: a log line understating a move by one, and
+  the Founder's reason reworded. The test failed on each.
+- The full suite passes, 1924 tests in 100 files, and the typecheck is clean.
