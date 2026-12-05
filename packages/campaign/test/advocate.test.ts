@@ -489,8 +489,12 @@ describe('Prove Yourself to the Overseers', () => {
 
 const ESCAPEY = /skip|cancel|pass|turn\/end/
 
-/** A player who answers at random, declares when it can, and takes the Advocate's actions when offered. */
-function advocate(ask: { actions: readonly Action[] }, seed: number, i: number): Action {
+/**
+ * A player who answers at random, declares when it can, and takes the Advocate's actions when
+ * offered. They influence and secure a Court card with a card attached to it before any other,
+ * which random play rarely does on its own.
+ */
+function advocate(ask: { actions: readonly Action[] }, seed: number, i: number, state: GameState): Action {
   const roll = (n: number, salt: number): number => {
     let x = (Math.imul(seed, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0
     x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d)
@@ -505,9 +509,15 @@ function advocate(ask: { actions: readonly Action[] }, seed: number, i: number):
   const prelude = of('turn/prelude-guild')
   if (prelude.length > 0) return prelude[roll(prelude.length, 5)]!
   // Work the Court, where the Guild cards are: secure what can be, influence often.
+  const carries = (a: Action): boolean =>
+    (state.courtCards.contents.get(CourtPile.attached(a['slot'] as number)) ?? []).length > 0
   const secure = of('action/secure')
+  const carrying = secure.find(carries)
+  if (carrying !== undefined) return carrying
   if (secure.length > 0) return secure[roll(secure.length, 6)]!
   const influence = of('action/influence')
+  const towards = influence.find(carries)
+  if (towards !== undefined) return towards
   if (influence.length > 0 && roll(2, 7) === 0) return influence[roll(influence.length, 9)]!
   const call = of('campaign/summit-call')[0]
   if (call !== undefined) return of('action/skip')[0] ?? call
@@ -537,7 +547,7 @@ describe('whole games with an Advocate', () => {
           const ask = r.continue
           if (ask.actions.length === 0) break // the base game's Farseers dead end
           const before = r.state
-          r = applyExternal(r, advocate(ask, seed, i), registry)
+          r = applyExternal(r, advocate(ask, seed, i, before), registry)
           const { state } = r
 
           // Every card is somewhere, once: an attached card is in a pile of its own.

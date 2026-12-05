@@ -677,9 +677,9 @@ describe('whole games with the expansion lore in play', () => {
       }
     }
 
-    // Six of the cards have an action of their own, and the games take all six. The other eight
+    // Seven of the cards have an action of their own, and the games take all seven. The other seven
     // change a rule without a label to count; they are held throughout, and nothing throws.
-    expect([...used].sort()).toEqual(['annex', 'guide', 'martyr', "tycoon's ambition", "tycoon's charm", "warlord's terror"])
+    expect([...used].sort()).toEqual(['annex', 'guide', 'martyr', "tycoon's ambition", "tycoon's charm", "tyrant's ego", "warlord's terror"])
     expect(martyrs).toBeGreaterThan(50)
     expect(taxes).toBeGreaterThan(300)
   })

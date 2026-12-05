@@ -86,7 +86,7 @@ const THREE_PLAYERS: NewGameOptions = {
 }
 
 /**
- * A Leaders & Lore game whose 132nd decision is Generous's "give a card, then declare".
+ * A Leaders & Lore game whose 133rd decision is Generous's "give a card, then declare".
  *
  * That offer carries the declare its player took a step earlier, and a replayed position holds
  * that action differently from a played one (`actionKey`). Matched by `encodeAction`, the Worker's
@@ -130,7 +130,7 @@ describe('a bot decision taken in the Worker', () => {
     ['easy', THREE_PLAYERS, 120],
     ['normal', { ...THREE_PLAYERS, botLevel: 'normal' }, 120],
     ['hard', { ...THREE_PLAYERS, botLevel: 'hard' }, 120],
-    ["hard, through Generous's give", GENEROUS, 135],
+    ["hard, through Generous's give", GENEROUS, 136],
   ] as const)('is the one this thread takes — %s', (_name, options, decisions) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     start(options)
@@ -140,7 +140,7 @@ describe('a bot decision taken in the Worker', () => {
     }
     const here = journal()
     expect(here).toHaveLength(decisions)
-    if (options === GENEROUS) expect(here[131]).toContain('leaders/generous-give')
+    if (options === GENEROUS) expect(here[132]).toContain('leaders/generous-give')
 
     vi.stubGlobal('Worker', FakeWorker)
     start(options)
