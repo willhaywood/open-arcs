@@ -483,7 +483,8 @@ base rule that reads it.
   (section 11). A First Regent who leaves, and the Empire with no regents, arrive with the
   Founder (section 14).
 - **Stealing from the Trust** by a card such as Silver-Tongues. The Trust's tokens are outside
-  every base rule that steals. An outlaw at the Council steals from it (section 11).
+  every base rule that steals. An outlaw at the Council steals from it (section 11). (Built
+  since: section 34.)
 - **What a Favor buys.** They are taken and counted. Spending one is a Summit (slice 4).
   (Built since: section 16.)
 - **Which token is taken** when a regent holds two of the kind demanded: the one in its
@@ -1484,7 +1485,9 @@ card, so the same-seed census was not run.
 **Not built, or open.**
 
 - **A raid on the Merchant League's resources.** Rivals can steal frozen resources (p27), but no
-  raid reaches the card's pile, as none reaches the Imperial Trust's.
+  raid reaches the card's pile, as none reaches the Imperial Trust's. (Right for a raid: the
+  card prints no raid cost for them. Silver-Tongues and the Imperial Demand reach them since
+  section 34.)
 - **The card discarded by an outrage or Diplomatic Fiasco.** It is Fuel with no protection but
   from a raid. The resources on it are left in the pile with no holder: they count for nobody,
   and no rule frees them. (It is protected, so since section 33 only a Fuel outrage discards it.)
@@ -2684,3 +2687,70 @@ Merchant League.
 
   The tests failed on each.
 - The full suite passes, 1951 tests in 102 files, and the typecheck is clean.
+
+## 34. Rivals steal and take frozen resources
+
+The rules are the campaign rulebook's. Frozen resources cannot be spent, given or discarded except
+as the piece freezing them says, but rivals can steal and take them, the Imperial Demand included
+(p27). The Imperial Trust's resources have no raid cost, so a raid cannot take them, while a card
+such as Silver-Tongues can steal them (p21). Act I has two places with frozen resources: the
+Imperial Trust, which is the First Regent's, and the Merchant League, which is its holder's. The
+Merchant League prints no raid cost for the resources on it either.
+
+Until now nothing outside a player's slots could be stolen or demanded, so a Magnate could keep a
+Relic on the League out of the Demand's reach, and Silver-Tongues could not touch the Trust.
+
+**As built.**
+
+- **A hook in the engine,** `RuleHooks.alsoStealable(state, faction)`: the resources a mode keeps
+  for a player outside their slots that a rival's steal can take, each with where it is. A raid
+  does not read it. The campaign answers with `frozenOf` (`edicts.ts`): the Trust's tokens for the
+  First Regent, and the League's for its holder.
+- **Silver-Tongues** offers each frozen type in each place as its own steal, beside the slots:
+  "steal Relic from red's Imperial Trust", "steal Fuel from yellow's Merchant League". The stolen
+  resource goes into the thief's slots like any other, and is no longer frozen. Sworn Guardians
+  blocks these as it blocks the slots. A steal named by a token that is no longer offered takes
+  nothing.
+- **The Imperial Demand** takes a rival regent's frozen resources of the kinds the Policy names.
+  Where a rival has the kind both in a slot and on the League, the First Regent chooses: "Take
+  yellow's Psionic" or "Take yellow's Relic from the Merchant League". A rival whose only Relic is
+  on the League gives it and no Favor.
+- **Raids** are unchanged: they take neither place's resources.
+
+**Readings.**
+
+- **The First Regent's own frozen resources** are not added to the Trust by the Demand. The rule
+  lets rivals take frozen resources, and the First Regent cannot give their own. They add only
+  from their slots, as before.
+- **Keeper's Trust** is still read only in a raid, as section 20 left it. Whether it stops a
+  Silver-Tongues steal is open.
+
+**Not built, or open.**
+
+- **Material and Fuel Cartels** take a resource from a rival too. They are in no Act I Court, and
+  the Magnate's Act II Resolution brings them, so they still read the slots only.
+- **Skirmishers' count** of a player's Weapons misses frozen ones (the readiness list's item 9).
+- **A player with no resources has no Prelude,** so they cannot use a Guild or lore card's Prelude
+  ability. This is the base engine's and is not changed here.
+
+**Checks.**
+
+- `packages/engine/test/guilds.test.ts`, 3 tests, with a mode keeping two Relics in a pile of its
+  own: Silver-Tongues offers one steal for the type and takes that token into the thief's slots;
+  a token the mode no longer offers is not taken; Sworn Guardians blocks the steal.
+- `packages/campaign/test/edicts.test.ts`, 5 tests:
+  - the Demand takes a rival's Relic off the League, and no Favor;
+  - the First Regent chooses between a rival's slot and the League;
+  - the First Regent's own League resources are not given;
+  - Silver-Tongues steals from the Trust and the League in a real Prelude;
+  - neither place is raidable, and both are stealable.
+- Six bugs were planted, one at a time:
+  - Silver-Tongues not reading the hook;
+  - the steal ignoring the named token;
+  - the steal skipping the check that the token is still offered;
+  - the Demand offering no frozen resources;
+  - the Demand taking the First Regent's own;
+  - the hook not wired in the campaign.
+
+  The tests failed on each.
+- The full suite passes, 1959 tests in 102 files, and the typecheck is clean.

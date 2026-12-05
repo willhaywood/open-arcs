@@ -30,7 +30,7 @@ import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
-import { trustHolding } from './edicts.js'
+import { frozenOf, trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueOnDeclare } from './magnate.js'
@@ -114,6 +114,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`).
   alsoRaidable: hearthRaidable,
+
+  // Frozen resources, on the Imperial Trust and the Merchant League: no raid cost, so a raid
+  // takes none, but "Rivals can steal and take frozen resources" (p21, p27; `edicts.ts`).
+  alsoStealable: (state, faction) => {
+    const frozen = frozenOf(state, faction)
+    return frozen.length === 0 ? undefined : frozen
+  },
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions" (`caretaker.ts`).
   preludeExtras: golemPreludes,

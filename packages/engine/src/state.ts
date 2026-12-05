@@ -144,6 +144,13 @@ export interface RuleHooks {
    */
   readonly alsoRaidable?: (state: GameState, faction: FactionId) => readonly { token: string; keys: number }[] | undefined
   /**
+   * Resources a mode keeps for `faction` outside their slots that a rival's steal can still
+   * take, though a raid cannot: the campaign's frozen resources, on the Imperial Trust and the
+   * Merchant League, which have no raid cost (campaign rulebook p21, p27). `from` names where
+   * each one is, for the table. With no answer, a steal sees only the slots.
+   */
+  readonly alsoStealable?: (state: GameState, faction: FactionId) => readonly { token: string; from: string }[] | undefined
+  /**
    * Prelude actions a mode adds to `faction`'s Prelude, beside the base rules' own: the
    * campaign's spending of a Golem. Each comes back to `then`, the Prelude, when it is done.
    */

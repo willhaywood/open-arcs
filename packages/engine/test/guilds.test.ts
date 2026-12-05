@@ -13,6 +13,7 @@ import {
   defaultRegistry,
   metric,
   move,
+  register,
   Continue as C,
   gain,
   unhandled,
@@ -1623,6 +1624,57 @@ describe('Sworn Guardians is itself stealable, then buried (bc22, docs/20 B2)', 
     expect(securedCards(step.state, 'red')).not.toContain('bc22')
     expect(contentsOf(step.state.courtCards, CourtPile.deck()).at(-1)).toBe('bc22')
     expect(step.state.log.some((l) => /stole Sworn Guardians from yellow — buried/.test(l))).toBe(true)
+  })
+})
+
+describe('Silver Tongues and what a mode keeps outside the slots (RuleHooks.alsoStealable)', () => {
+  /** Yellow keeps two Relics in a pile of a mode's, which a steal may reach. Red holds Silver Tongues. */
+  const VAULT = 'test:vault'
+  const vaulted = (): GameState => {
+    let state = withCard2(stripSlots(fresh(), 'red'), 'red', 'bc20')
+    let resources = register(state.resources, VAULT)
+    for (const token of supplyOf(resources, 'Relic').slice(0, 2)) resources = move(resources, token, VAULT)
+    state = { ...state, resources }
+    return {
+      ...state,
+      hooks: {
+        ...state.hooks,
+        alsoStealable: (s, f) =>
+          f === 'yellow' ? contentsOf(s.resources, VAULT).map((token) => ({ token, from: 'Vault' })) : undefined,
+      },
+    }
+  }
+
+  it('offers one steal per type there, and takes that token into the thief’s slots', () => {
+    const state = vaulted()
+    const [first] = contentsOf(state.resources, VAULT)
+    const offers = guildPreludes(state, 'red').filter(
+      (o) => o.kind === 'silver-tongues-resource' && o.rival === 'yellow' && o.token !== undefined,
+    )
+    expect(offers).toEqual([
+      { kind: 'silver-tongues-resource', card: 'bc20', rival: 'yellow', resource: 'Relic', token: first, from: 'Vault' },
+    ])
+
+    const step = preludeGuild(state, { ability: 'silver-tongues-resource', card: 'bc20', rival: 'yellow', resource: 'Relic', token: first, from: 'Vault' })
+    expect(contentsOf(step.state.resources, VAULT)).toHaveLength(1)
+    expect(countResource(step.state.resources, slotsOf(step.state, 'red'), 'Relic')).toBe(1)
+    expect(contentsOf(step.state.courtCards, CourtPile.discard())).toContain('bc20')
+    expect(step.state.log.some((l) => /stole Relic from yellow's Vault/.test(l))).toBe(true)
+  })
+
+  it('takes nothing once the mode no longer offers the token', () => {
+    const state = vaulted()
+    const [first] = contentsOf(state.resources, VAULT)
+    const closed: GameState = { ...state, hooks: { ...state.hooks, alsoStealable: () => undefined } }
+    expect(guildPreludes(closed, 'red').some((o) => o.kind === 'silver-tongues-resource' && o.token !== undefined)).toBe(false)
+    const step = preludeGuild(closed, { ability: 'silver-tongues-resource', card: 'bc20', rival: 'yellow', resource: 'Relic', token: first, from: 'Vault' })
+    expect(contentsOf(step.state.resources, VAULT)).toHaveLength(2)
+    expect(securedCards(step.state, 'red')).toContain('bc20')
+  })
+
+  it('Sworn Guardians blocks these as it blocks the slots', () => {
+    const state = withCard2(vaulted(), 'yellow', 'bc22')
+    expect(guildPreludes(state, 'red').some((o) => o.kind === 'silver-tongues-resource' && o.rival === 'yellow')).toBe(false)
   })
 })
 

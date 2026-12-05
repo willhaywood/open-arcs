@@ -15,10 +15,10 @@
  * The Imperial Trust is a pile of its own in the resource tracker. Its tokens are frozen: nothing
  * in the base rules reaches a token outside a faction's slots, so they cannot be spent, given or
  * discarded, and the base rules need no telling. They count toward the First Regent's ambitions
- * through the `alsoHolds` hook (`laws.ts`).
+ * through the `alsoHolds` hook (`laws.ts`). A rival's steal reaches them through the
+ * `alsoStealable` hook (`frozenOf`), and the Demand takes a rival's frozen resources too.
  *
- * Not built here: stealing from the Trust by a card. What a Favor buys is a Summit's to say
- * (`summit.ts`).
+ * What a Favor buys is a Summit's to say (`summit.ts`).
  */
 
 import {
@@ -40,6 +40,7 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
+import { leagueHolder, leagueTokens } from './magnate.js'
 import { POLICIES, campaignState, isRegent, withCampaignState } from './state.js'
 import type { Policy } from './state.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
@@ -79,6 +80,21 @@ export function trustTokens(state: Pick<GameState, 'resources'>): readonly strin
 /** The agents `holder` has taken as Favors. */
 export function favorsOf(state: Pick<GameState, 'figures'>, holder: FactionId): readonly FigureId[] {
   return contentsOf(state.figures, Favors(holder))
+}
+
+/**
+ * A player's frozen resources, and where each is: the Imperial Trust's if they are the First
+ * Regent, and the Merchant League's if they hold it. "Rivals can steal and take frozen
+ * resources, including for the Imperial Demand" (p27). Neither place has a raid cost, so a raid
+ * takes none of them (p21), while a steal such as Silver-Tongues' can (`RuleHooks.alsoStealable`).
+ */
+export function frozenOf(state: GameState, faction: FactionId): readonly { token: string; from: string }[] {
+  const trust = campaignState(state).firstRegent === faction ? trustTokens(state) : []
+  const league = leagueHolder(state) === faction ? leagueTokens(state) : []
+  return [
+    ...trust.map((token) => ({ token, from: 'Imperial Trust' })),
+    ...league.map((token) => ({ token, from: 'Merchant League' })),
+  ]
 }
 
 /**
@@ -174,6 +190,10 @@ function isImperialOrRegent(state: GameState, piece: FigureId): boolean {
 /**
  * What the First Regent may take from `payer` under the Policy, one option for each kind: a
  * resource by its type, a trophy or captive by whose piece it was and what.
+ *
+ * A rival's frozen resources may be taken as well (p27), one option for each type in each place,
+ * named by a token. The First Regent's own frozen resources cannot be given, so they add only
+ * from their slots.
  */
 function demandOffers(state: GameState, faction: FactionId, payer: FactionId, then: Action): Action[] {
   const { policy } = campaignState(state)
@@ -183,7 +203,7 @@ function demandOffers(state: GameState, faction: FactionId, payer: FactionId, th
 
   if (policy !== 'war') {
     const held = heldTokens(state.resources, slotsOf(state, payer)).map((id) => parseResourceToken(id).resource)
-    return DEMANDED[policy]
+    const fromSlots: Action[] = DEMANDED[policy]
       .filter((r) => held.includes(r))
       .map((resource) => ({
         type: 'campaign/collect',
@@ -193,6 +213,24 @@ function demandOffers(state: GameState, faction: FactionId, payer: FactionId, th
         then,
         label: take(resource),
       }))
+    const frozen: Action[] = []
+    const seen = new Set<string>()
+    for (const { token, from } of payer === faction ? [] : frozenOf(state, payer)) {
+      const resource = parseResourceToken(token).resource
+      if (!DEMANDED[policy].includes(resource) || seen.has(`${from}|${resource}`)) continue
+      seen.add(`${from}|${resource}`)
+      frozen.push({
+        type: 'campaign/collect',
+        faction,
+        payer,
+        resource,
+        token,
+        from,
+        then,
+        label: take(`${resource} from the ${from}`),
+      })
+    }
+    return [...fromSlots, ...frozen]
   }
 
   const offers: Action[] = []
@@ -284,14 +322,25 @@ export function performCollect(state: GameState, action: Action): RuleResult {
   const resource = action['resource'] as Resource | undefined
 
   if (resource !== undefined) {
-    const token = heldTokens(state.resources, slotsOf(state, payer))
-      .filter((id) => parseResourceToken(id).resource === resource)
-      .at(-1)
+    // A frozen resource is named by its token: a rival's, still where it was offered from.
+    const named = action['token'] as string | undefined
+    const frozen =
+      named === undefined || payer === faction ? undefined : frozenOf(state, payer).find((o) => o.token === named)
+    if (named !== undefined && (frozen === undefined || parseResourceToken(named).resource !== resource)) {
+      throw new Error(`${payer} holds no frozen ${resource} to collect: ${named}`)
+    }
+    const token =
+      frozen?.token ??
+      heldTokens(state.resources, slotsOf(state, payer))
+        .filter((id) => parseResourceToken(id).resource === resource)
+        .at(-1)
     if (token === undefined) throw new Error(`${payer} holds no ${resource} to collect`)
     const line =
       payer === faction
         ? `${faction} added ${resource} to the Imperial Trust`
-        : `${faction} collected ${resource} from ${payer} for the Imperial Trust`
+        : frozen !== undefined
+          ? `${faction} collected ${resource} from ${payer}'s ${frozen.from} for the Imperial Trust`
+          : `${faction} collected ${resource} from ${payer} for the Imperial Trust`
     return {
       state: { ...said(state, line), resources: move(state.resources, token, TRUST) },
       continue: C.then(then),

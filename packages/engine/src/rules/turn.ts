@@ -942,7 +942,9 @@ function guildPreludeLabel(g: GuildPrelude): string {
     case 'relic-fence':
       return `${name} — spend ${g.spend} for a Relic`
     case 'silver-tongues-resource':
-      return `${name} — steal ${g.resource} from ${g.rival}`
+      return g.token === undefined
+        ? `${name} — steal ${g.resource} from ${g.rival}`
+        : `${name} — steal ${g.resource} from ${g.rival}'s ${g.from ?? 'play area'}`
     case 'silver-tongues-card':
       return `${name} — steal ${courtCard(g.stolen).name} from ${g.rival}`
     case 'farseers':
@@ -1053,13 +1055,23 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
     case 'silver-tongues-resource': {
       const rival = action['rival'] as FactionId
       const resource = action['resource'] as Resource
-      const token = tokenOf(state, rival, resource)
+      // A resource a mode keeps outside the rival's slots is named by its token, and taken only
+      // while the mode still says it can be.
+      const named = action['token'] as string | undefined
+      const from = action['from'] as string | undefined
+      const token =
+        named === undefined
+          ? tokenOf(state, rival, resource)
+          : state.hooks.alsoStealable?.(state, rival)?.some((o) => o.token === named) === true
+            ? named
+            : undefined
       if (token === undefined) return { state, continue: back }
       let resources = spendToken(state.resources, token)
       const capacity = slotsOf(state, faction)
       resources = gain(resources, capacity, resource, ResourceSlot.overflow(faction)).tracker
+      const where = named === undefined ? rival : `${rival}'s ${from ?? 'play area'}`
       return {
-        state: spent({ ...state, resources }, `stole ${resource} from ${rival}`),
+        state: spent({ ...state, resources }, `stole ${resource} from ${where}`),
         continue: back,
       }
     }
