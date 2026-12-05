@@ -162,13 +162,17 @@ describe('the Magnate\'s saves', () => {
     expect(parked('partisan-seize.json', (a) => a.type === 'campaign/partisan-seize')).toBe(true)
   })
 
-  it('there is one for the Admiral, blue, parked on Use Imperial Foundries with a ship to replace', () => {
-    expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-'))).toEqual(['admiral-foundry.json'])
+  it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-'))).toEqual(['admiral-alone.json', 'admiral-foundry.json'])
     const { result } = load('admiral-foundry.json')
     expect(campaignState(result.state).fates['blue']).toBe('admiral')
     const offered = result.continue.kind === 'ask' ? result.continue.actions : []
     expect(result.continue.kind === 'ask' && result.continue.faction).toBe('blue')
     expect(offered.some((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined)).toBe(true)
+    const alone = load('admiral-alone.json').result
+    expect(campaignState(alone.state).fates['blue']).toBe('admiral')
+    expect(alone.continue.kind === 'ask' && alone.continue.faction).toBe('blue')
+    expect(types('admiral-alone.json')).toContain('campaign/imperial-pick')
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {

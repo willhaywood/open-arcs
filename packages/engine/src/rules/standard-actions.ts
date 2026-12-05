@@ -260,7 +260,9 @@ function offerMove(state: GameState, faction: FactionId, then: PipReturn): Conti
       })
     }
   }
-  const all = withAlts(state, faction, 'Move', then, options)
+  // A mode's own moves (`RuleHooks.moveExtras`), after the fleets and before the cards' alternatives.
+  const extras = state.hooks.moveExtras?.(state, faction, then as Action) ?? []
+  const all = withAlts(state, faction, 'Move', then, [...options, ...extras])
   if (all.length === 0) return C.then(then as Action)
   return C.ask(faction, [...all, skip(faction, then)], 'Move')
 }
@@ -722,8 +724,11 @@ function spendSprint(state: GameState): GameState {
 /**
  * The fleet has landed on a gate and may continue. The chain stays live for each further
  * leg, so it can run the gate ring — HRF re-enters with `cascade = true`.
+ *
+ * Exported for a mode that launches a catapult of its own: the campaign's Imperial ships moved
+ * alone carry on by these same legs.
  */
-function offerMoveMore(
+export function offerMoveMore(
   state: GameState,
   faction: FactionId,
   from: SystemId,

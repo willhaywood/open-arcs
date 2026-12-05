@@ -98,7 +98,14 @@ import {
   performWarrior,
   takesAwaken,
 } from './caretaker.js'
-import { escortAsk, performEscort } from './movement.js'
+import {
+  escortAsk,
+  offerImperialCount,
+  performEscort,
+  performImperialLeg,
+  performImperialMove,
+  withImperialOnly,
+} from './movement.js'
 import { advance, advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
@@ -232,12 +239,22 @@ export const CampaignModule: RuleModule = {
         return performCheckAct(state)
       case 'action/move-ships':
       case 'action/move-more-go': {
+        // Imperial ships moved alone by Imperial Officers' holder go on by a leg of their own.
+        const leg = performImperialLeg(state, action)
+        if (leg !== undefined) return leg
         // A regent leaving Imperial ships behind is asked whether they come; else the base moves.
         const ask = escortAsk(state, action)
         return ask === undefined ? unhandled(state) : { state, continue: ask }
       }
       case 'campaign/escort':
         return performEscort(state, action)
+      // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`).
+      case 'action/move-pick':
+        return withImperialOnly(state, action, StandardActionsModule.perform(state, action))
+      case 'campaign/imperial-pick':
+        return offerImperialCount(state, action)
+      case 'campaign/imperial-move':
+        return performImperialMove(state, action)
       case 'battle/settle': {
         // Before a battle against the Free States settles, the raider may spend a key.
         const ask = freeRaidAsk(state, action)

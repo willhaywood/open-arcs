@@ -33,6 +33,7 @@ import { trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueOnDeclare } from './magnate.js'
+import { endsImperialRun, imperialMoves } from './movement.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
@@ -106,6 +107,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions" (`caretaker.ts`).
   preludeExtras: golemPreludes,
+
+  // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside (`movement.ts`).
+  moveExtras: imperialMoves,
 
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
@@ -249,7 +253,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     if (present(state, 'blights', gate)) return true
     if (!isRegent(state, faction)) return rules(state, 'empire', gate) ? true : undefined
     if (!campaignState(state).escorting) return undefined
-    return state.factions.some((e) => e !== faction && !isRegent(state, e) && rules(state, e, gate))
+    return endsImperialRun(state, faction, gate)
   },
 
   mayTax(state, faction, city: FigureId, s) {

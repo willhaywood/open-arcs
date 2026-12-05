@@ -247,6 +247,12 @@ const MAP = [
   'campaign/golem-warrior',
   'campaign/golem-repair',
   'campaign/golem-seek',
+  /*
+   * Campaign: Imperial Officers' holder moving Imperial ships alone. Chosen from and to as a move
+   * is, or from a fleet's own question where the holder has ships; then how many, as an escort is.
+   */
+  'campaign/imperial-pick',
+  'campaign/imperial-move',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

@@ -1949,8 +1949,8 @@ the Court) is the Intermission's, which is not built. The official FAQ rules on 
 below. Where the cards and the FAQ leave a point open, the reference implementation's reading is
 followed and named.
 
-This section is the first of two. Imperial Officers here lifts the Presence Law and the Movement
-Law's ship limit. Moving Imperial ships with no Loyal ship alongside is the second.
+It was built in two parts: first the Presence Law and the Movement Law's ship limit, then
+Imperial ships moved with no Loyal ship alongside.
 
 **The Admiral as built** (Fate 7, Act I).
 
@@ -1969,8 +1969,10 @@ Law's ship limit. Moving Imperial ships with no Loyal ship alongside is the seco
   Presence Law. On their turn they control every system the Empire controls, battle with the
   Imperial ships in any system, and repair a damaged Imperial ship anywhere, with no Loyal piece of
   theirs there. They also ignore the Movement Law's limit of one Imperial ship for each Loyal ship:
-  a fleet of theirs may bring every Imperial ship where it starts. "Bury this if you are an
-  Outlaw": the card goes to the bottom of the Court deck whenever an outlaw holds it.
+  a fleet of theirs may bring every Imperial ship where it starts. And they move Imperial ships
+  with no Loyal ship at all, from any system: a catapult run when they launch from a starport they
+  may use, as a fleet's is. "Bury this if you are an Outlaw": the card goes to the bottom of the
+  Court deck whenever an outlaw holds it.
 - **Use Imperial Foundries** (edict 55). It resolves after Govern the Imperial Reach (edict 03),
   by whoever has Imperial Officers, First Regent or not. For each of their starports, they may
   replace one of their ships in its system with an Imperial ship from the Empire's reserve. With
@@ -1980,6 +1982,11 @@ Law's ship limit. Moving Imperial ships with no Loyal ship alongside is the seco
 
 - **Imperial Officers,** `IMPERIAL_OFFICERS` (Weapon, key cost 0) in `FATE_GUILD`. It has no action
   of its own: what it lifts are the campaign's laws, so the base rules need no telling.
+- **`RuleHooks.moveExtras`,** moves a mode adds to a Move beside the mover's fleets, as
+  `preludeExtras` adds Prelude actions. With them on offer, a Move can be taken with no fleet of
+  one's own. The campaign offers Imperial ships moved alone.
+- **`offerMoveMore`,** the catapult's "where next?" question, is exported, so a run a mode
+  launches carries on by the base rules' own legs.
 
 The campaign's rules sit ahead of the base rules' battle roll, hit and ransack, as they do for
 other steps; with no Admiral at the table each goes on exactly as before. The existing campaign
@@ -1993,6 +2000,11 @@ saves rebuild byte for byte.
 - **Imperial ships** with Officers' holder: a move offers every Imperial ship where the fleet
   starts, and the battle window offers any system with Imperial ships and a piece the holder may
   battle, with or without ships of their own there.
+- **Imperial ships moved alone.** The map rings a system with Imperial ships and none of the
+  holder's as a move's origin. Where the holder has ships, their fleet's picker has an "Only
+  Imperial ships" button in the hint bar. Either way the next picker counts Imperial ships, and a
+  catapult leg of Imperial ships is drawn with the Empire's ships. The escort's hint is now the
+  rules' own question, which says whether the one-for-each limit applies.
 - **The fate band and reader** read the fate table. The reader shows Use Imperial Foundries after
   Imperial Officers as "an edict in the rules booklet", from `edicts`, a new field of the fate
   table for edicts a fate adds.
@@ -2012,6 +2024,13 @@ saves rebuild byte for byte.
   turn.
 - **The Movement Law's gate rules still bind the holder:** a fleet with Imperial ships is stopped
   at a gate an outlaw controls. Only the ship limit is lifted (a choice made for this slice).
+  Imperial ships moved alone are bound the same way: an outlaw's gate or Blight ends their run, and
+  the Empire's or a rival regent's gate does not.
+- **Imperial ships moved alone launch a catapult** from a starport the holder may use, their own or
+  a Free one in a system they control, as a fleet does in the campaign (the reference
+  implementation's reading). Fresh ships go first, as the base rules order a fleet.
+- **Gate Ports takes no toll** from Imperial ships moved alone. The reference implementation takes
+  it only when the mover's own ships move.
 - **"Loyal" on Use Imperial Foundries is the resolver's own:** their starports and their ships. The
   base game's Loyal is a player's own pieces, and an Imperial ship is not Loyal (the FAQ on
   Sprinter Drives). The reference implementation reads it the same way.
@@ -2024,8 +2043,6 @@ saves rebuild byte for byte.
 
 **Not built, or open.**
 
-- **Moving Imperial ships with no Loyal ship alongside,** catapult runs included: the second half
-  of Imperial Officers, the next PR.
 - **The Resolution card** (Intermission): Rogue Admirals on a success; Court Enforcers and Imperial
   Defectors to the Court and Use Imperial Foundries removed on a failure.
 - **Command Chaos** and the other Act II cards that read Imperial Officers.
@@ -2033,7 +2050,7 @@ saves rebuild byte for byte.
 
 **Checks.**
 
-- `packages/campaign/test/admiral.test.ts`, 24 tests: the setup, the objective at two to four
+- `packages/campaign/test/admiral.test.ts`, 30 tests: the setup, the objective at two to four
   players, and the First Regent tile with the Steward seated before or after; Imperial Officers'
   control, battle fleet and repair on the holder's turn and not off it, the escort with no limit
   against one for each Loyal ship, the burial when its holder leaves the Empire or an outlaw holds
@@ -2042,15 +2059,24 @@ saves rebuild byte for byte.
   damaged Imperial ship and a fresh by a fresh, the advance while winning, nobody holding the card,
   the order after Govern, and no Foundries without the Admiral; a Trophy attacking with Imperial
   ships, and none without them, as an outlaw, or by Galactic Rifles; the attack read from the fleet
-  at the roll; and 18 whole games at two to four players in which the marker only falls, only while
-  the Admiral is a regent, no outlaw holds Officers, and every game replays.
+  at the roll; Imperial ships moved alone, offered to the holder and nobody else, fresh first, from
+  a fleet's question where the holder has ships, with a Move open to a holder with no ships of
+  their own, a run from the holder's starport that carries on and leaves ships behind, and an
+  outlaw's gate ending it where a rival regent's does not; and 18 whole games at two to four
+  players in which the marker only falls, only while the Admiral is a regent, no outlaw holds
+  Officers, Imperial ships are moved alone and run on along the gates, and every game replays.
 - Engine tests: Imperial Officers' data, and no alternative action of its own.
-- Web tests: the Foundries ask has its surface, and the surface sweep plays 40 campaigns with an
+- Web tests: the Foundries ask and both asks of Imperial ships moved alone have their surfaces,
+  and the surface sweep plays 40 campaigns with an
   Admiral and a Partisan.
-- One save, `saves/campaigns/admiral-foundry.json`: the Admiral resolving Use Imperial Foundries
-  with ships to replace. The replay test replays it.
+- Two saves, replayed by the replay test: `saves/campaigns/admiral-foundry.json`, the Admiral
+  resolving Use Imperial Foundries with ships to replace, and `admiral-alone.json`, the Admiral at
+  a Move with Imperial ships to move alone, a catapult run among them.
 - In the browser, with real clicks, from that save: the Foundries modal with a fresh ship, a
   damaged ship and "Keep your ships"; the damaged ship replaced by a damaged Imperial ship, and the
   log line; the fate band's Admiral and Imperial Officers; the reader's Use Imperial Foundries card
-  as an edict in the rules booklet. No console errors.
-- The full suite passes, 1852 tests in 96 files, and the typecheck is clean.
+  as an edict in the rules booklet. From `admiral-alone.json`: Imperial ships moved alone from the
+  Admiral's starport into a gate, the run carried on with one ship left behind, and the log lines;
+  "Only Imperial ships" from a system with the Admiral's own ship, which stayed behind. No console
+  errors.
+- The full suite passes, 1859 tests in 96 files, and the typecheck is clean.
