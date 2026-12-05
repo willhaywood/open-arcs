@@ -167,6 +167,8 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/partisan-seize')).toBe('hand')
     // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
     expect(lone('campaign/foundry')).toBe('modal')
+    // Setup's drawn fates: which of two Fate cards to keep, drawn as the cards.
+    expect(lone('campaign/keep-fate')).toBe('modal')
     // And Imperial Officers' Imperial ships moved alone: chosen from and to, then how many, as a move is.
     for (const type of ['campaign/imperial-pick', 'campaign/imperial-move']) {
       expect(lone(type), type).toBe('map')
@@ -339,6 +341,11 @@ describe('every Ask has a surface that draws it', () => {
           fates: { [seats[seed % 4]!]: 'believer', [seats[(seed + 1) % 4]!]: 'advocate' },
         })
       },
+    },
+    {
+      // Drawn fates: each player keeps one of two at setup, and every seat plays the one it kept.
+      name: 'campaign with drawn fates, 4 players',
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed, drawFates: true }),
     },
   ]
 

@@ -74,11 +74,12 @@ export function isPublicSurface(surface: Surface): boolean {
 }
 
 /**
- * Asks drawn on a public surface whose option labels name hand cards, and so are private all the
- * same: the Partisan's Informants, which trades hand cards between two players (a modal, since the
- * choice is of a rival as much as a card).
+ * Asks drawn on a public surface whose options are secret all the same: the Partisan's Informants,
+ * which trades hand cards between two players (a modal, since the choice is of a rival as much as
+ * a card), and the two Fate cards a player chooses between at setup, which are chosen secretly
+ * (campaign rulebook p6).
  */
-const PRIVATE_ASKS: readonly string[] = ['campaign/spy-give', 'campaign/spy-return']
+const PRIVATE_ASKS: readonly string[] = ['campaign/spy-give', 'campaign/spy-return', 'campaign/keep-fate']
 
 /** Whether an ask may be drawn for someone who is not the one being asked. */
 export function isPublicAsk(actions: readonly { readonly type: string }[], surface: Surface): boolean {
@@ -338,6 +339,9 @@ const MODAL = [
   // (`PRIVATE_ASKS`): the labels name hand cards.
   'campaign/spy-give',
   'campaign/spy-return',
+  // Campaign setup: which of two drawn Fate cards to keep, drawn as the cards. Private
+  // (`PRIVATE_ASKS`): the choice is secret until everyone has made it.
+  'campaign/keep-fate',
 ]
 
 /**

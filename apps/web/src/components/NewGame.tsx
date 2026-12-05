@@ -51,9 +51,6 @@ const OFFERED_LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard']
 
 const ALL_FACTIONS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
-/** Eight fates can open a campaign. How many are still to build, in the word the note uses. */
-const UNBUILT_FATES = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][8 - FATES.length]
-
 /*
  * The setup deck's own back, not the action deck's — they are different cards and the action back
  * was standing in. There is only one setup back: the physical cards are **double-sided with a
@@ -106,11 +103,12 @@ export function NewGame(): JSX.Element {
    */
   const [campaignLore, setCampaignLore] = useState(false)
   /**
-   * Campaign only: the fate each seat plays. The rulebook has each player draw two and choose
-   * one; with fewer than the eight opening fates built there is nothing to draw from, so the
-   * table hands them out: each fate to one seat at most, and a seat without one plays with no
-   * objective (docs/23 section 13).
+   * Campaign only: how the seats get their fates. As the rulebook has it, each player draws two
+   * Fate cards and keeps one, in the game (p6). Or the table hands them out here: each fate to one
+   * seat at most, and a seat without one plays with no objective (docs/23 section 13).
    */
+  const [drawFates, setDrawFates] = useState(true)
+  /** Campaign only, when the fates are handed out: the fate each seat plays. */
   const [fates, setFates] = useState<FatePicks>({})
   /** The fate being read from this screen, before any game exists. */
   const [readingFate, setReadingFate] = useState<FateId | null>(null)
@@ -151,7 +149,7 @@ export function NewGame(): JSX.Element {
       factions: seats,
       seed,
       expansionLore: campaignLore,
-      fates: seatedFates(fates, seats),
+      ...(drawFates ? { drawFates: true } : { fates: seatedFates(fates, seats) }),
     })
   }
 
@@ -302,8 +300,8 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              Not in this preview yet: the intermission, {UNBUILT_FATES} of the eight opening
-              fates, and bots.
+              Not in this preview yet: the rest of the intermission after the fates resolve, Acts II
+              and III, and bots.
             </em>
           ) : null}
           {campaign ? (
@@ -342,9 +340,10 @@ export function NewGame(): JSX.Element {
         </div>
 
         {/*
-          * Campaign: who plays which fate. A row a seat, because the question is asked of each
-          * player in turn, and each fate is offered on every row so it is plain that taking it
-          * for one seat takes it from another.
+          * Campaign: who plays which fate. Drawn in the game by default, as the rulebook has it.
+          * Handed out here, it is a dropdown a seat, because the question is asked of each player
+          * in turn. Each fate is offered in every dropdown, marked with the seat that holds it, so
+          * it is plain that taking it for one seat takes it from another.
           */}
         {campaign ? (
           <div className="ng-field">
@@ -352,42 +351,63 @@ export function NewGame(): JSX.Element {
               Fates
               <em className="ng-hint">a role for the act, with cards and an objective of its own</em>
             </span>
-            <div className="ng-fates">
-              {ALL_FACTIONS.slice(0, players).map((f) => (
-                <div key={f} className="ng-fate-row">
-                  <span className="ng-fate-seat" style={{ color: colorOf(f) }}>
-                    {f}
-                  </span>
-                  <div className="ng-bot-row">
-                    <button
-                      type="button"
-                      className={`ng-bot${fates[f] === undefined ? ' on' : ''}`}
-                      aria-pressed={fates[f] === undefined}
-                      disabled={revealed}
-                      onClick={() => setFates((cur) => giveFate(cur, f, undefined))}
-                    >
-                      No fate
-                    </button>
-                    {FATES.map((id) => {
-                      const on = fates[f] === id
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          className={`ng-bot${on ? ' on' : ''}`}
-                          aria-pressed={on}
-                          disabled={revealed}
-                          style={on ? { borderColor: colorOf(f), color: colorOf(f) } : undefined}
-                          title={`${f} plays the ${FATE[id].name}: ${FATE[id].objective}`}
-                          onClick={() => setFates((cur) => giveFate(cur, f, id))}
-                        >
-                          {FATE[id].name}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+            <div className="seg">
+              <button className={drawFates ? 'on' : ''} disabled={revealed} onClick={() => setDrawFates(true)}>
+                Draw
+              </button>
+              <button className={drawFates ? '' : 'on'} disabled={revealed} onClick={() => setDrawFates(false)}>
+                Choose
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {campaign && drawFates ? (
+          <div className="ng-field">
+            <em className="ng-bot-note">
+              Each player draws two Fate cards and keeps one, in secret, when the game starts.{' '}
+              {FATES.map((id) => (
+                <button key={id} type="button" className="ng-fate-read" onClick={() => setReadingFate(id)}>
+                  Read the {FATE[id].name}
+                </button>
               ))}
+            </em>
+          </div>
+        ) : null}
+        {campaign && !drawFates ? (
+          <div className="ng-field">
+            <div className="ng-fates">
+              {ALL_FACTIONS.slice(0, players).map((f) => {
+                const mine = fates[f]
+                return (
+                  <label key={f} className="ng-fate-row">
+                    <span className="ng-fate-seat" style={{ color: colorOf(f) }}>
+                      {f}
+                    </span>
+                    <select
+                      className="ng-fate-select"
+                      value={mine ?? ''}
+                      disabled={revealed}
+                      style={mine !== undefined ? { borderColor: colorOf(f) } : undefined}
+                      title={mine !== undefined ? `${f} plays the ${FATE[mine].name}: ${FATE[mine].objective}` : undefined}
+                      onChange={(e) =>
+                        setFates((cur) => giveFate(cur, f, e.target.value === '' ? undefined : (e.target.value as FateId)))
+                      }
+                    >
+                      <option value="">No fate</option>
+                      {FATES.map((id) => {
+                        // A fate another seat holds is still offered: taking it here takes it from them.
+                        const holder = ALL_FACTIONS.slice(0, players).find((s) => s !== f && fates[s] === id)
+                        return (
+                          <option key={id} value={id}>
+                            {FATE[id].name}
+                            {holder !== undefined ? ` (${holder} has it)` : ''}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </label>
+                )
+              })}
             </div>
             <em className="ng-bot-note">
               Each fate goes to one player. A player with no fate plays without an objective.{' '}

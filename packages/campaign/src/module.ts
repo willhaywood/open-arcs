@@ -107,7 +107,7 @@ import {
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
-import { advance, advanceForChapterEnd, advanceForWins } from './fates.js'
+import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import { resolveFates } from './resolution.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
@@ -216,6 +216,8 @@ export const CampaignModule: RuleModule = {
     switch (action.type) {
       case 'setup/start':
         return performStart(state, action)
+      case 'campaign/keep-fate':
+        return performKeepFate(state, action)
       case 'campaign/empire':
         return performEmpire(state)
       case 'campaign/free-cities':
