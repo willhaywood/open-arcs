@@ -2186,9 +2186,9 @@ Believer. The Resolution card is in this part, because the Intermission resolves
   are stacked with the 1 at the bottom and the 9 on top, and the two laws are in force while the
   Believer plays. The objective marker starts on 10, 9 or 8 for two, three or four players.
 - **The objective,** Spread the Good Word: each ambition won advances 1 for each action pip on the
-  top card of the stack, or 10 once it is empty. **Not built yet:** the marker does not move.
+  top card of the stack, or 10 once it is empty. Built in part two (section 28).
 - **Faithful Disciples** (Guild, Relic, key cost X: cannot be raided): one more action pip for a
-  Faithful card played while declaring an ambition you are winning. **Not built yet.**
+  Faithful card played while declaring an ambition you are winning. Built in part two (section 28).
 - **Spreading the Faith** (ability), Teach in place of an Influence: attach the top card of the
   stack to a Guild card in the Court whose suit matches a planet with one of the Believer's cities.
   If it attached, scrap the bottom card of the action discard pile that is not an Event card.
@@ -2253,8 +2253,8 @@ Believer. The Resolution card is in this part, because the Intermission resolves
 
 **Not built, or open.**
 
-- **The objective's advance** and **Faithful Disciples' extra pip:** part two.
-- **Whole games with the Believer** and their checks: part two.
+- **The objective's advance**, **Faithful Disciples' extra pip** and **whole games with the
+  Believer:** part two, section 28.
 - **Acts II and III,** where the Resolution card's cards are played.
 
 **Checks.**
@@ -2281,3 +2281,69 @@ Believer. The Resolution card is in this part, because the Intermission resolves
   the card, and the Wisdom lead logged with its Build, Repair and Secure pips. The rail's turn was
   checked from saves one play on, as Zeal and as Wisdom. No console errors.
 - The full suite passes, 1895 tests in 99 files, and the typecheck is clean.
+
+## 28. The eighth fate: the Believer, part two
+
+The rest of the Believer: what moves its objective, and Faithful Disciples' extra action pip. Both
+are read from the cards, as in part one, and checked against the reference implementation.
+
+**What was built.**
+
+- **The objective,** Spread the Good Word. Each ambition the Believer wins advances it the action
+  pips on the top card of the Faithful stack, as the stack is when the chapter is scored, or 10
+  once the stack is empty. With the 9 on top that is 1, and it grows as Teach takes cards: the 1
+  is worth 4. The log names the card: "advanced their objective 1 for winning Tycoon with Faithful
+  9 on top of the Faithful stack". Two wins in one chapter read the same top card.
+- **Faithful Disciples.** When its holder declares an ambition off a face-up Faithful card, and
+  once the marker is placed they are first in that ambition and not tied, the card's actions gain
+  one pip. The log says "gained one more action pip with Faithful Disciples", and the prelude's
+  "Begin actions" button counts it.
+
+**How.**
+
+- `believerAdvance` in `believer.ts`, called from `advanceForWins` with the other fates that move
+  on a win.
+- `disciplesOnDeclare`, on the `afterDeclare` hook the other declaration effects use. It wraps the
+  continuation that carries the card's pips in a `campaign/disciples` step, which logs the line and
+  passes the continuation on with one more pip. The hook's other effects (Stone-Speakers, the
+  Leagues, Parade) come before it, so the extra pip is on the card's own actions.
+
+**Readings.**
+
+- **"Winning"** is read as the declaration is made, the marker included: first in that ambition,
+  untied, by the same count the chapter's scoring uses. No count is no lead.
+- **"A Faithful card played"** is the holder's latest play this round, face up. A copy is face down
+  and plays no suit, so it does not count.
+- **Any declaration that goes on to the card's actions counts:** off a lead, with Galactic Bards
+  after a surpass, or by Tycoon's Ambition. The reference implementation gives the pip only on a
+  declaration off the led card. The card does not say "led", so this follows the card. A
+  declaration with no pips to give, such as Populist Demands', gains nothing.
+- **The stack is read when the chapter is scored,** not when the ambition was declared. The
+  objective card says "for each ambition you win", and an ambition is won at scoring.
+
+**Not built, or open.**
+
+- **Acts II and III,** where the Resolution card's cards are played.
+
+**Checks.**
+
+- `packages/campaign/test/believer.test.ts`, now 24 tests. Eight are new:
+  - The objective: 1 for a win with the 9 on top, 3 with the 4 on top, three wins read once
+    each, a rival's win advancing nothing, and 10 with the stack empty.
+  - Faithful Disciples: one more pip for a Faithful card led as Wisdom or Zeal into Keeper, which
+    its holder leads through the card's own Relic. No pip when behind or tied, for a deck card, or
+    without the card. A Bards declaration after a surpass counts; one after a copy, or with no pips
+    to give, does not.
+  - Whole games: 60 at two to four players. The marker only falls and never below 0, every game
+    reaches its end and replays, and Teach, the objective's advance and the extra pip all occur.
+    The extra pip is rare in random play, once in these 60, so the directed tests are its real
+    cover.
+- A third save, replayed by the replay test: `saves/campaigns/believer-disciples.json`, blue, the
+  Believer, having led a Faithful card, where declaring Keeper gains the extra pip. The builder now
+  has blue influence and secure the cards it taught, and keep its Faithful cards to lead, which
+  also moved `believer-lead.json` to blue.
+- In the browser, with a real click, from that save: Declare Keeper placed the marker, and the
+  action bar offered 2 pips for Faithful 9, a 1-pip card. The log showed the extra pip's line and,
+  from chapter 2's scoring, "advanced their objective 2 for winning Keeper with Faithful 7 on top
+  of the Faithful stack: 5 to go". The fate band read 3/8. No console errors.
+- The full suite passes, 1904 tests in 99 files, and the typecheck is clean.

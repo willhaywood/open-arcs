@@ -106,7 +106,7 @@ import {
   performImperialMove,
   withImperialOnly,
 } from './movement.js'
-import { performTeach, takesTeach, teachAsk } from './believer.js'
+import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { advance, advanceForChapterEnd, advanceForWins } from './fates.js'
 import { resolveFates } from './resolution.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
@@ -355,6 +355,8 @@ export const CampaignModule: RuleModule = {
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':
         return performTeach(state, action)
+      case 'campaign/disciples':
+        return performDisciples(state, action)
       case 'campaign/recover':
         return afterAdvocate(performRecover(state, action), action, FOR_A_RECOVER, 'Recover')
       // A Guild card's Prelude action that discards the card, which the Advocate's objective counts.

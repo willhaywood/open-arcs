@@ -1,10 +1,12 @@
 /**
  * The Believer, the eighth fate (Fate Set 8, Act I).
  *
- * Its cards, as built so far:
+ * Its cards, as built:
  *   - **The objective, Spread the Good Word.** The marker starts at 10, 9 or 8 for two, three or
- *     four players. What moves it is not built yet.
- *   - **Faithful Disciples** (Guild). Its extra action pip is not built yet.
+ *     four players. Each ambition the Believer wins advances it 1 for each action pip on the top
+ *     card of the Faithful stack, or 10 once the stack is empty.
+ *   - **Faithful Disciples** (Guild): one more action pip for a Faithful card played while
+ *     declaring an ambition its holder is then winning.
  *   - **Spreading the Faith** (ability), Teach in place of an Influence: attach the top card of
  *     the Faithful stack to a Guild card in the Court whose suit matches a planet with one of the
  *     Believer's cities. If you do, scrap the bottom action card of the action discard pile that
@@ -21,6 +23,13 @@
  *   - A Faithful card that leaves the Court for a hand is an action card from then on. It goes
  *     where action cards go and is shuffled into the action deck at a chapter's start.
  *   - A scrapped action card leaves the game: the action deck is built without it from then on.
+ *   - The objective reads the stack as each ambition is scored: a win at the end of a chapter is
+ *     worth the pips of whatever card is on top then.
+ *   - Faithful Disciples reads the declaration as it is made: the card its holder played this
+ *     round is a Faithful card, played face up, and once the marker is placed they are first in
+ *     that ambition, not tied. Any declaration that goes on to the card's actions counts: off the
+ *     led card, with Galactic Bards or by Tycoon's Ambition. The reference implementation gives it
+ *     on the declaration off the led card only.
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `events.ts` or `module.ts`: they
  * import it.
@@ -32,6 +41,9 @@ import {
   CourtPile,
   FAITHFUL_CARDS,
   FAITHFUL_DISCIPLES,
+  hasGuild,
+  metric,
+  rivalHoldings,
   Location,
   attachedTo,
   cardId,
@@ -39,6 +51,7 @@ import {
   courtCard,
   isFaithfulCard,
   move,
+  parseCardId,
   parseFigureId,
   place,
   register,
@@ -124,6 +137,52 @@ export function faithfulInPlay(state: Pick<GameState, 'cards'>): readonly string
 export function faithfulDeclaresAny(state: GameState, cardId: string): boolean | undefined {
   if (!isFaithfulCard(cardId)) return undefined
   return believer(state) !== undefined
+}
+
+// --- the objective -------------------------------------------------------------------------------
+
+/** "If the stack is empty, advance 10 instead." */
+export const FOR_AN_EMPTY_STACK = 10
+
+/**
+ * "Spread the Good Word": what an ambition won is worth, the action pips on the top Faithful card
+ * of the stack, or 10 once it is empty. And the reason, for the log.
+ */
+export function believerAdvance(state: GameState): { by: number; why: string } {
+  const top = faithfulStack(state)[0]
+  if (top === undefined) return { by: FOR_AN_EMPTY_STACK, why: 'with the Faithful stack empty' }
+  return { by: parseCardId(top).pips, why: `with ${courtCard(top).name} on top of the Faithful stack` }
+}
+
+// --- Faithful Disciples --------------------------------------------------------------------------
+
+/** The steps a declaration goes on to that carry the played card's action pips. */
+const TAKES_PIPS = ['turn/prelude', 'leaders/after-declare', 'turn/check-seize']
+
+/**
+ * For the `afterDeclare` hook. Faithful Disciples: "If you play a Faithful action card and declare
+ * an ambition you're winning, gain one more action pip." Undefined where it does not apply.
+ */
+export function disciplesOnDeclare(state: GameState, faction: FactionId, then: Action): Action | undefined {
+  if (!hasGuild(state, faction, FAITHFUL_DISCIPLES)) return undefined
+  if (!TAKES_PIPS.includes(then.type) || typeof then['pips'] !== 'number') return undefined
+  const played = state.roundPlays.filter((p) => p.faction === faction).at(-1)
+  if (played === undefined || played.kind === 'copy' || !isFaithfulCard(played.cardId)) return undefined
+  const ambition = state.declared.at(-1)?.ambition
+  if (ambition === undefined) return undefined
+  const mine = metric(state, faction, ambition)
+  if (mine <= 0 || !rivalHoldings(state, faction, ambition).every((v) => v < mine)) return undefined
+  return { type: 'campaign/disciples', faction, then }
+}
+
+/** The extra action pip, then on to the card's actions. */
+export function performDisciples(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  return {
+    state: said(state, `${faction} gained one more action pip with Faithful Disciples`),
+    continue: C.then({ ...then, pips: (then['pips'] as number) + 1 }),
+  }
 }
 
 // --- Spreading the Faith: Teach ------------------------------------------------------------------

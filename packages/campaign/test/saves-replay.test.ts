@@ -175,8 +175,12 @@ describe('the Magnate\'s saves', () => {
     expect(types('admiral-alone.json')).toContain('campaign/imperial-pick')
   })
 
-  it("two for the Believer, blue: Teach on offer, and a lead with a Faithful card's two sides", () => {
-    expect(readdirSync(DIR).filter((f) => f.startsWith('believer-'))).toEqual(['believer-lead.json', 'believer-teach.json'])
+  it("three for the Believer, blue: Teach on offer, a lead with a Faithful card's two sides, and a declaration Faithful Disciples adds to", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('believer-'))).toEqual([
+      'believer-disciples.json',
+      'believer-lead.json',
+      'believer-teach.json',
+    ])
     const teach = load('believer-teach.json').result
     expect(campaignState(teach.state).fates['blue']).toBe('believer')
     expect(teach.continue.kind === 'ask' && teach.continue.faction).toBe('blue')
@@ -187,6 +191,11 @@ describe('the Magnate\'s saves', () => {
     const leads = lead.continue.kind === 'ask' ? lead.continue.actions.filter((a) => a.type === 'turn/lead') : []
     const sides = leads.filter((a) => String(a['card']).startsWith('Faithful-')).map((a) => a['suit'])
     expect(sides).toEqual(expect.arrayContaining(['Zeal', 'Wisdom']))
+    const disciples = load('believer-disciples.json').result
+    const declares = disciples.continue.kind === 'ask' ? disciples.continue.actions.filter((a) => a.type === 'ambition/declare') : []
+    expect(disciples.continue.kind === 'ask' && disciples.continue.faction).toBe('blue')
+    const keeper = declares.find((a) => a['ambition'] === 'Keeper')!
+    expect(applyExternal(disciples, keeper, registry).state.log).toContain('blue gained one more action pip with Faithful Disciples')
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {
