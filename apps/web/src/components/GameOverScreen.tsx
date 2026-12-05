@@ -17,7 +17,7 @@
 
 import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { resolutionOf } from '@arcs/campaign'
+import { actPowerOf, resolutionOf } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
@@ -54,6 +54,8 @@ export function GameOverScreen({
 
   const winner = history.winner
   const reason = cont.kind === 'gameOver' ? cont.reason : history.reason
+  // Campaign: the act's result is ranked; the Intermission then halved the Power for the next act.
+  const intermission = actPowerOf(state) !== undefined
 
   return createPortal(
     <div className="draft interlude gos" role="dialog" aria-label="Game over">
@@ -65,6 +67,13 @@ export function GameOverScreen({
             {state.act >= 1 ? `Act ${roman(state.act)} complete` : 'Victory'}
           </h1>
           <span className="il-sub">{reason}</span>
+          {intermission ? (
+            <span className="il-sub">
+              The Intermission cleared the Court, destroyed the damaged pieces and halved the Power, and{' '}
+              <span style={{ color: colorOf(state.initiativeOrder[0]!) }}>{state.initiativeOrder[0]}</span> took
+              the initiative for Act II.
+            </span>
+          ) : null}
         </header>
 
         <div className="gos-hero-row">
@@ -74,6 +83,7 @@ export function GameOverScreen({
             <span className="gos-final-power">
               {history.standings[0]!.power} <em>power</em>
             </span>
+            {intermission ? <NextAct state={state} faction={winner} /> : null}
             <FateOutcome state={state} faction={winner} open />
             <ChapterWins history={history} faction={winner} />
             <FinalHoldings state={state} faction={winner} />
@@ -88,6 +98,7 @@ export function GameOverScreen({
                 <LeaderPortrait state={state} faction={s.faction} />
                 <FactionChip faction={s.faction} />
                 <span className="gos-runner-power">{s.power} power</span>
+                {intermission ? <NextAct state={state} faction={s.faction} /> : null}
                 <FateOutcome state={state} faction={s.faction} />
                 <ChapterWins history={history} faction={s.faction} compact />
               </div>
@@ -144,6 +155,15 @@ function LeaderPortrait({
         {faction}
       </span>
     </div>
+  )
+}
+
+/** Campaign: the Power a player starts the next act with, once the Intermission has halved it. */
+function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element {
+  return (
+    <span className="gos-next-act">
+      Act II from {state.power[faction] ?? 0} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
+    </span>
   )
 }
 

@@ -300,8 +300,7 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              Not in this preview yet: the rest of the intermission after the fates resolve, Acts II
-              and III, and bots.
+              Not in this preview yet: choosing the fates for Act II, Acts II and III, and bots.
             </em>
           ) : null}
           {campaign ? (

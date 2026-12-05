@@ -108,6 +108,7 @@ import {
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
+import { clearForNextAct, shiftInitiativeAndPower, unsettled } from './intermission.js'
 import { resolveFates } from './resolution.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
@@ -123,7 +124,7 @@ import {
 } from './partisan.js'
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
-import { CAMPAIGN_MODULE } from './state.js'
+import { CAMPAIGN_MODULE, campaignState } from './state.js'
 import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
 import {
@@ -168,26 +169,34 @@ export const ACT_ONE_CHAPTERS = 3
  * The end of a chapter, in place of the base game's win check.
  *
  * The base check ends the game at a power threshold or after chapter five. An act has no power
- * threshold and Act I has three chapters, so both halves differ. After the third, the
- * Intermission's first step resolves each fate (`resolution.ts`), and the game stops there and
- * names the power leader, the way the base game's last chapter does.
+ * threshold and Act I has three chapters, so both halves differ. After the third comes the
+ * Intermission: each fate is resolved (`resolution.ts`), then the table is cleared for the next act
+ * (`intermission.ts`).
  */
 function performCheckAct(scored: GameState): RuleResult {
   // The chapter has just been scored: each first place moves its winner's objective marker, and
   // then the objectives that read the map at the end of a chapter read it.
-  let state = advanceForChapterEnd(advanceForWins(scored))
+  const state = advanceForChapterEnd(advanceForWins(scored))
   if (state.chapter < ACT_ONE_CHAPTERS) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
+  return endAct(clearForNextAct(resolveFates(state)))
+}
 
-  // The Intermission's first step, Resolve Fate. A failed objective costs Power, so the leader is
-  // named after it. The rest of the Intermission, and Act II, are not built.
-  state = resolveFates(state)
+/**
+ * The rest of the Intermission once the table is cleared: any player whose slots a returned city
+ * covered arranges them, then the initiative and the Power shift. Choose Fate and Act II are not
+ * built, so the game stops there and names the act's leader, the way the base game's last chapter
+ * does. The act's result is the Power before it was halved.
+ */
+function endAct(cleared: GameState): RuleResult {
+  const arrange = unsettled(cleared)
+  if (arrange !== undefined) return { state: cleared, continue: arrange }
 
-  const leader = state.factions.reduce((a, b) =>
-    (state.power[b] ?? 0) > (state.power[a] ?? 0) ? b : a,
-  )
-  const power = state.power[leader] ?? 0
+  const state = shiftInitiativeAndPower(cleared)
+  const { actPower } = campaignState(state)
+  const leader = state.factions.reduce((a, b) => ((actPower[b] ?? 0) > (actPower[a] ?? 0) ? b : a))
+  const power = actPower[leader] ?? 0
   return {
     state: { ...state, isOver: true, winners: [leader] },
     continue: C.gameOver(
@@ -237,6 +246,8 @@ export const CampaignModule: RuleModule = {
         return performFillFreeCities(state)
       case 'ambition/check-win':
         return performCheckAct(state)
+      case 'campaign/intermission-settle':
+        return endAct(state)
       case 'action/move-ships':
       case 'action/move-more-go': {
         // Imperial ships moved alone by Imperial Officers' holder go on by a leg of their own.

@@ -40,6 +40,7 @@ import {
   CAMPAIGN_COURT,
   CAMPAIGN_GUILDS,
   COUNCIL_SLOT,
+  COURT_SCRAP,
   campaignOptions,
   campaignRegistry,
   campaignState,
@@ -880,12 +881,14 @@ describe('whole games with the campaign Court', () => {
           r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
 
           const { state } = r
-          // The fifteen cards and the Council, each in exactly one pile of the Court.
+          // The fifteen cards and the Council, each in exactly one pile of the Court, or scrapped
+          // once the Intermission has scrapped the discard pile.
           const piles = [
             CourtPile.deck(),
             CourtPile.discard(),
             ...courtSlots(players).map((n) => CourtPile.slot(n)),
             ...factions.map((f) => CourtPile.secured(f)),
+            ...(state.courtCards.contents.has(COURT_SCRAP) ? [COURT_SCRAP] : []),
           ]
           const inPlay = piles.flatMap((p) => [...contentsOf(state.courtCards, p)])
           expect(inPlay.filter((id) => courtCard(id).kind !== 'lore').sort()).toEqual([...CAMPAIGN_COURT].sort())

@@ -6586,6 +6586,14 @@ button {
   font-size: 14px;
   color: var(--gold);
 }
+/* Campaign: the Power the Intermission leaves for the next act, under the act's result. */
+.gos-next-act {
+  font-size: 12px;
+  color: var(--muted);
+}
+.gos-runner .gos-next-act {
+  text-align: center;
+}
 
 /* --- campaign: fates ------------------------------------------------------
    The fate on a player board: named like every other card there, pale where a leader is gold,

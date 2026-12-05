@@ -2147,7 +2147,7 @@ steps beneath: open for the winner, folded for the others.
 **Not built, or open.**
 
 - **The rest of the Intermission:** clear the Court, the pieces, damage and initiative steps, and
-  choosing new fates.
+  choosing new fates. (Built since, except choosing new fates: section 32.)
 - **What the steps do:** the Court cards, the law and the lore they name, and the Resolution
   cards' changes to the Court deck. They are Act II's.
 - **Acts II and III.**
@@ -2522,3 +2522,107 @@ III, and bots.
   became First Regent, red's board showed the Admiral, and the placements began. No console
   errors.
 - The full suite passes, 1939 tests in 101 files, and the typecheck is clean.
+
+## 32. The rest of the Intermission
+
+The rules are the campaign rulebook's Intermission (p28-29), steps B to E, after Resolve Fate
+(section 26). Step F, Choose Fate, draws from the "B" fates, which are Act II's, and stays unbuilt
+with Act II.
+
+**As built** (`packages/campaign/src/intermission.ts`), in order, once each fate is resolved:
+
+- **The act's result is kept first.** Each player's Power as Resolve Fate left it goes into
+  `CampaignState.actPower` before anything below changes it. The game's end names the act's leader
+  from it.
+- **Clear Court.** Every card in the Court row goes back to the Court deck, with any card attached
+  to a Court card, the Council's included. The Imperial Council stays in its slot. The agents in the
+  Court, the Council's slot included, go back to their players. The Court discard pile is scrapped,
+  into a scrap pile of its own (`COURT_SCRAP`).
+- **Clear Pieces.** Trophies and captives go back to their owners' supplies: players' pieces, and
+  Imperial ships, Free buildings and Blight. Frozen resources go back to the supply: those in the
+  Imperial Trust and on the Merchant League. At two players the ambition boxes are emptied.
+- **Repair & Destroy Pieces.** Damaged Blight is repaired. Damaged ships and buildings are
+  destroyed, whoever's they are. Then the buildings in each system with Blight and no ship are
+  destroyed, so a building beside Blight and only damaged ships goes too.
+- **Slots.** A city that goes back to its player's supply covers one of their resource slots. A
+  player who can no longer hold every resource arranges them on the base game's arrange board
+  before the game goes on, in turn order.
+- **Shift Initiative & Power.** The player with the most Power takes the initiative. Each player
+  with more than 1 Power loses half of it, rounding to lose less: 7 becomes 4, 3 becomes 2, 1
+  stays 1.
+- Each step is a line in the log ("Intermission: …").
+
+**On screen.** The Game Over screen still ranks the players by the act's result, the Power before
+it was halved (decided by the project owner). Under each player's Power it gives the Power they
+start Act II with, and "with the initiative" for the holder. A line under the reason sums up the
+Intermission and names who took the initiative. The board shows the table as the Intermission left
+it, so its Power is the halved Power.
+
+**Also changed.** The start screen's note on what the preview leaves out now names choosing the
+fates for Act II, Acts II and III, and bots.
+
+**Readings.**
+
+- **A tie for the most Power** goes to whoever is earliest in turn order, as Song of Freedom's
+  Crisis does here (section 11). The rulebook does not say.
+- **"No ships"** counts every ship, Imperial ships among them. **"All buildings"** counts every
+  building, Free ones among them. Setup leaves Free cities beside Blight with no ship, so most games
+  lose a few at the Intermission: the save below loses 4.
+- **The order the cards go back** to the Court deck does not matter: Act II's setup shuffles the
+  deck (p7). It also flips the Council to In Session, so the Intermission leaves its face alone.
+- **The two-player ambition boxes** are not tokens here. The two-player setup counts the planets of
+  the Empire's two clusters (section 8), so emptying the boxes empties that list of clusters. Act
+  II's setup rolls two new clusters for them (p7).
+- **Arranging comes after Repair & Destroy,** the last step that can send a city back. The rulebook
+  does not place it; the base rules make a player discard a resource they cannot hold.
+- **The leader** is named by the act's result, earliest in seating order if level, as before.
+
+**Not built, or open.**
+
+- **Choose Fate** (step F) and **Act II**.
+- **A player with no ship or starport left** after the Intermission places 3 fresh ships in a gate,
+  by the base game's elimination rule (p28's note). The base rule does that at the end of the
+  player's turn, so it is Act II's first turn that will.
+- **Flagship Upgrades and Armor** are Act II's, and so is destroying the damaged ones.
+- **A scrapped Faithful card** in the Court discard pile goes to the Court scrap pile. The action
+  deck the Believer's scraps are read from (section 27) does not read that pile; Act II's deck will
+  need to.
+
+**Checks.**
+
+- `packages/campaign/test/intermission.test.ts`, 9 tests:
+  - the Court cleared, the Council kept, an attached card and the agents returned, and the discard
+    pile scrapped;
+  - trophies, captives and frozen resources returned;
+  - the ambition boxes emptied at two players and only there;
+  - the Blight repaired, damaged pieces destroyed, and buildings with Blight and no ship destroyed,
+    with an Imperial ship counting as a ship;
+  - a player whose returned city covers a slot asked to discard before the game ends, with the Power
+    halved only after;
+  - a tie for the initiative settled by turn order and not seating;
+  - halving rounded to lose less, with 1 or less left alone;
+  - the leader named by the Power before halving;
+  - nothing of it before the act ends.
+- `resolution.test.ts` now checks the act's result and the halved Power. The Court and Founder
+  whole-game checks count the Court scrap pile as a place a card can be after the act.
+- Seven bugs were planted, one at a time:
+  - the Council returned with the row;
+  - halving rounding to lose more;
+  - a tie settled by seating;
+  - Imperial ships not counting as ships;
+  - no arranging;
+  - the Merchant League not cleared;
+  - the leader named after halving.
+
+  The tests failed on each. The tie test first passed on the seating bug, because its turn order and
+  seating agreed, and was changed so they differ.
+- In the browser, with a real click, from `saves/campaigns/act-end.json`:
+  - Cancel ended the act;
+  - Game Over ranked yellow first with 3 power, the act's result, with "Act II from 2 power, with
+    the initiative" beneath, and red's 1 power "Act II from 1 power";
+  - the log showed each step: 4 cards and 21 agents back, 2 frozen resources back, 16 Blight
+    repaired, 4 Free cities beside Blight destroyed, yellow taking the initiative, and yellow's 3
+    halved to 2.
+
+  No console errors.
+- The full suite passes, 1948 tests in 102 files, and the typecheck is clean.
