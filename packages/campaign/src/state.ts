@@ -232,10 +232,20 @@ export interface CampaignState {
    */
   readonly expansionLore: boolean
   /**
-   * A setup option: the fate each player plays. A player with none plays without an objective.
-   * It arrives in the game's options and is never changed.
+   * The fate each player plays. A player with none plays without an objective. It arrives in the
+   * game's options, or is set when the drawn fates are revealed, and is never changed after.
    */
   readonly fates: Readonly<Partial<Record<FactionId, FateId>>>
+  /**
+   * A setup option: each player draws two Fate cards and keeps one (p6, 2B), instead of the
+   * options naming the fates. It arrives in the game's options and is never changed.
+   */
+  readonly drawFates: boolean
+  /**
+   * The Fate cards each player holds while the fates are drawn (`fates.ts`): the two dealt, then
+   * the one kept. Empty before the deal and once the fates are revealed.
+   */
+  readonly fateDraw: Readonly<Partial<Record<FactionId, readonly FateId[]>>>
   /**
    * Each fate player's objective marker: the space of the Power track it stands on. It starts
    * where the objective card says and moves down; at 0 the objective is complete (p8).
@@ -287,6 +297,8 @@ const NOT_STARTED: CampaignState = {
   councilSecuredBy: undefined,
   expansionLore: false,
   fates: {},
+  drawFates: false,
+  fateDraw: {},
   objectives: {},
   summit: undefined,
   step: undefined,

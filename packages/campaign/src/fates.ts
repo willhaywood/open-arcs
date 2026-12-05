@@ -5,15 +5,15 @@
  * objective card, and places an objective marker on the Power track. The marker moves down as
  * the objective card says; at 0 the objective is complete.
  *
- * Eight fates can open a campaign and `FATES` lists the ones that are built. Until all eight
- * are, a fate is not drawn: the game's options say who plays which, and a player with no fate
- * plays without an objective (docs/23).
+ * The fates are drawn when the game's options ask for it (`drawFates`, below). Otherwise the
+ * options say who plays which, and a player with no fate plays without an objective (docs/23).
  *
  * What a completed or a failed objective does when the act ends is each fate's Resolution card,
  * resolved by `resolution.ts`.
  */
 
 import {
+  Continue as C,
   DEALMAKERS,
   FAITHFUL_DISCIPLES,
   GOLEM_BEACON,
@@ -27,8 +27,9 @@ import {
   PARADE_FLEETS,
   SPREADING_THE_FAITH,
   STONE_SPEAKERS,
+  shuffle,
 } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES, setUpAdmiral } from './admiral.js'
 import { setUpAdvocate } from './advocate.js'
@@ -211,6 +212,79 @@ export function setUpFates(state: GameState): GameState {
     }
   }
   return next
+}
+
+// --- Drawing the fates (p6, 2B) -------------------------------------------------------------------
+
+/** "Each player draws 2 'A' Fate cards." */
+export const FATE_CARDS_DRAWN = 2
+
+/** A player's choice of which drawn Fate card to keep. `then` is what setup does once all are revealed. */
+export const KeepFate = (faction: FactionId, fate: FateId, then: Action): Action => ({
+  type: 'campaign/keep-fate',
+  faction,
+  fate,
+  then,
+  label: `Choose the ${FATE[fate].name}`,
+})
+
+/**
+ * Setup step 2B, when the options ask for the fates to be drawn: "Each player draws 2 'A' Fate
+ * cards ... and chooses one secretly. After everyone chooses, reveal them." The eight Act I fates
+ * are shuffled and dealt two to each player in turn order, and each is asked in turn order which
+ * to keep. The log names no fate until the last has chosen. The fates not kept go back to the box.
+ */
+export function dealFates(state: GameState, then: Action): RuleResult {
+  const [deck, rng] = shuffle(state.rng, FATES)
+  const fateDraw = Object.fromEntries(
+    state.factions.map((faction, i) => [faction, deck.slice(i * FATE_CARDS_DRAWN, (i + 1) * FATE_CARDS_DRAWN)]),
+  )
+  const dealt = withCampaignState({ ...state, rng, log: [...state.log, 'Each player drew two Fate cards'] }, { fateDraw })
+  return keepNext(dealt, then)
+}
+
+export function performKeepFate(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const fate = action['fate'] as FateId
+  const { fateDraw } = campaignState(state)
+  const held = fateDraw[faction] ?? []
+  if (held.length !== FATE_CARDS_DRAWN || !held.includes(fate)) {
+    throw new Error(`${faction} has no choice of the ${FATE[fate].name} to make`)
+  }
+  const kept = withCampaignState(
+    { ...state, log: [...state.log, `${faction} chose a Fate card`] },
+    { fateDraw: { ...fateDraw, [faction]: [fate] } },
+  )
+  return keepNext(kept, action['then'] as Action)
+}
+
+/** The next player still holding two Fate cards chooses; once nobody is, the fates are revealed. */
+function keepNext(state: GameState, then: Action): RuleResult {
+  const { fateDraw } = campaignState(state)
+  const next = state.factions.find((faction) => fateDraw[faction]?.length === FATE_CARDS_DRAWN)
+  if (next === undefined) return { state: revealFates(state), continue: C.then(then) }
+  return {
+    state,
+    continue: C.ask(
+      next,
+      fateDraw[next]!.map((fate) => KeepFate(next, fate, then)),
+      'Choose your fate',
+    ),
+  }
+}
+
+/**
+ * Each player's kept card is revealed, and each sets up from its objective card (2C and 2D). The
+ * setup's own line names the fate ("red is the Steward: ..."), so the reveal adds only that it is one.
+ */
+function revealFates(state: GameState): GameState {
+  const { fateDraw } = campaignState(state)
+  const fates = Object.fromEntries(state.factions.map((faction) => [faction, fateDraw[faction]![0]!]))
+  const revealed = withCampaignState(
+    { ...state, log: [...state.log, 'Everyone has chosen, and the Fate cards are revealed'] },
+    { fates, fateDraw: {} },
+  )
+  return setUpFates(revealed)
 }
 
 /** "Advance": the objective marker moves down the Power track, and stops at 0. */

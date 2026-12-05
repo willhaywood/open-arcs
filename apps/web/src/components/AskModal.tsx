@@ -10,22 +10,29 @@
  *     to which poorest rival): the card art with the act on it, the shelf's shape.
  *   - **Trade** — Elder Broker's take/give swap, one row per combination with the tokens drawn.
  *
+ *   - **Fates** — in a campaign's setup, which of two drawn Fate cards to keep: the two Fate cards
+ *     side by side, one or the other, each with its choice. A card opens the whole fate to read.
+ *
  * The partition is total, shelfParts-style: family items get their layout, escapes become the
  * way out, and anything else the engine adds to one of these asks renders as a labelled button
  * rather than vanishing. Draggable like every console dialog.
  */
 
+import { FATE } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
 import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
+import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { POLICY_ART, TITLE_ART, empireArt } from '../campaign-art.js'
+import { POLICY_ART, TITLE_ART, empireArt, fateArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { useModalDrag } from '../modal-drag.js'
 import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
+import { FateReader } from './FateReader.js'
 
 const TILE_TYPES = ['vox/outrage', 'action/pressgang', 'leaders/mythic-place', 'campaign/league-gain', 'campaign/golem-harvest']
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give']
@@ -69,6 +76,8 @@ function tileResource(a: Action): string {
 
 export function AskModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
+  /** A drawn fate being read in full before it is kept. */
+  const [reading, setReading] = useState<FateId | null>(null)
   if (cont.kind !== 'ask' || !owns('modal', cont)) return null
 
   /*
@@ -90,6 +99,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
+  const fates = cont.actions.filter((a) => a.type === 'campaign/keep-fate')
   // The total partition's remainder: whatever else the engine offered, drawn rather than lost.
   const others = cont.actions.filter(
     (a) =>
@@ -98,19 +108,21 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !cards.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
+      !fates.includes(a) &&
       a !== leave &&
       a !== stay,
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? leave ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? others[0]
   const title = first !== undefined ? (TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal ask-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
-          <span className="da-title">{title}</span>
+          {/* The fate choice's prompt says it all ("red — Choose your fate"), so it has no title. */}
+          {fates.length > 0 ? null : <span className="da-title">{title}</span>}
           <span className="da-prompt">
             <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span>
             {cont.prompt !== undefined ? ` — ${cont.prompt}` : null}
@@ -160,6 +172,32 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     {enforce ? 'Enforce this Policy' : 'Change to this'}
                   </button>
                 </div>
+              )
+            })}
+          </div>
+        ) : null}
+
+        {fates.length > 0 ? (
+          <div className="am-fates">
+            {fates.map((a, i) => {
+              const fate = a['fate'] as FateId
+              return (
+                <Fragment key={i}>
+                  {i > 0 ? <span className="am-or">or</span> : null}
+                  <div className="am-card-slot am-fate">
+                    <button
+                      type="button"
+                      className="am-fate-card"
+                      title={`Read the ${FATE[fate].name}`}
+                      onClick={() => setReading(fate)}
+                    >
+                      <img src={fateArt(fate).card} alt={`The ${FATE[fate].name}: ${FATE[fate].objective}`} />
+                    </button>
+                    <button type="button" className="am-act" onClick={() => store.apply(a)}>
+                      {String(a['label'] ?? `Choose the ${FATE[fate].name}`)}
+                    </button>
+                  </div>
+                </Fragment>
               )
             })}
           </div>
@@ -260,6 +298,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           ))}
         </div>
       </div>
+      {reading !== null ? <FateReader fate={reading} onClose={() => setReading(null)} /> : null}
     </div>,
     document.body,
   )

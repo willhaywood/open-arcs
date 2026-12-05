@@ -5167,6 +5167,43 @@ button {
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
+/* The two drawn Fate cards, one or the other, in the middle of the dialog. */
+.am-fates {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+.am-or {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+/* A drawn Fate card is read before it is kept, so it is drawn larger than a Court card. */
+.am-card-slot.am-fate {
+  width: 210px;
+}
+.am-card-slot.am-fate img {
+  width: 210px;
+  display: block;
+}
+/* The card opens the whole fate in the reader. */
+.am-fate-card {
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  cursor: zoom-in;
+  transition: transform 0.15s ease;
+}
+.am-fate-card:hover,
+.am-fate-card:focus-visible {
+  transform: translateY(-3px);
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
 .am-act {
   font-family: inherit;
   font-size: 12px;
@@ -6685,10 +6722,25 @@ button {
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
-/* The seat's choice. A fate taken wears the seat's color (inline); no fate wears the gold. */
-.ng-fates .ng-bot.on {
-  border-color: var(--gold);
-  color: var(--gold);
+/* The seat's choice, a dropdown. A fate taken edges it in the seat's color (inline). */
+.ng-fate-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.ng-fate-select:hover:not(:disabled) {
+  border-color: var(--gold-dim);
+}
+.ng-fate-select option {
+  background: var(--panel);
+  color: var(--text);
 }
 .ng-fate-read {
   padding: 0;

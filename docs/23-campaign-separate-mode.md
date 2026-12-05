@@ -766,7 +766,8 @@ fate or an objective. On the New Game screen it is a Fates field with a row for 
 fate, or any fate that is built. Giving a fate to one seat takes it from the seat that had it,
 so the screen cannot hold a choice the game would refuse, and a link beside the rows opens the
 fate to be read before the game starts. Drawing two and keeping one becomes the default once
-there are eight to draw from.
+there are eight to draw from. (Built since: section 31. The rows are now the Choose side of the
+field, and Draw is the default.)
 
 The option travels in the game's options as the expansion lore does, so a save carries it. A
 game set up without fates has exactly the options it had before the option existed.
@@ -837,7 +838,8 @@ what a player could see of it. What was missing and is now drawn:
 
 - **What an objective earns or costs** is the Intermission's, which is not built. A completed
   objective is announced and nothing follows from it yet.
-- **The other seven fates,** and the draw.
+- **The other seven fates,** and the draw. (Built since: sections 14 to 28, and the draw in
+  section 31.)
 - **An ordinary tax beside the card** is a reading. The card says its tax takes no captive.
   Where its holder could have taxed the city without the card, by controlling the system with
   no truce in the way, the tax is read as an ordinary one and takes its captive.
@@ -2450,3 +2452,73 @@ An Act II card that asks who controls a system for an ambition, an objective or 
   of the Founder's tests, which shows the Founder's count goes through the check.
 - The saves replay as before, and the full suite passes, 1928 tests in 100 files. The typecheck is
   clean.
+
+## 31. Drawing the fates
+
+The rule is the campaign rulebook's setup step 2B (p6): each player draws two "A" Fate cards and
+chooses one in secret, and once everyone has chosen they are revealed. Section 13 had the options
+name the fates until all eight were built, and said the draw would become the default then.
+
+**As built.**
+
+- **A setup option, `drawFates`** (`campaignOptions`), carried in the game's options as the fates
+  and the expansion lore are, so a save carries it. It cannot be given with named fates. A game set
+  up without it has the options it had before.
+- **The deal** comes where the fates' setup came, after the base setup and before the Empire's
+  clusters are rolled. The eight Act I fates are shuffled with the game's dice and dealt two to
+  each player in turn order. At four players all eight are dealt. The fates not kept go back to
+  the box.
+- **The choice** is asked of each player in turn order, offering their own two cards. The log says
+  only that a player chose a Fate card, and nothing on the boards shows a fate, until the last
+  player has chosen. Then the log says the cards are revealed, and each player sets up from the
+  card they kept exactly as a named fate sets up, its setup line naming the fate.
+- **The same seed deals the same cards.** A game with the option rolls the deal before the Empire,
+  so its map differs from the same seed without it.
+
+**On screen.**
+
+- **New Game:** the Fates field is Draw or Choose, Draw by default. Draw says what happens and
+  keeps the links that read each fate. Choose is now a dropdown for each seat in place of section
+  13's row of eight buttons, which ran off the panel. Each list names all eight fates and marks
+  the ones another seat holds ("Steward (blue has it)"). Taking a held fate moves it, as before.
+- **The choice** is a dialog, "Choose your fate": the player's two Fate cards side by side with
+  "or" between them, each with its button ("Choose the Steward"). Clicking a card opens the whole
+  fate in the reader.
+- **In a joined game** the choice is private: the other seats and spectators are not shown the two
+  cards (`PRIVATE_ASKS`). On one screen the player being asked is the one at it, as with a hand.
+
+**Also changed.** The start screen's note on what the preview leaves out said "none of the eight
+opening fates" once the eighth was built. It now names the rest of the intermission, Acts II and
+III, and bots.
+
+**Readings.**
+
+- **Turn order** for the choice. The rulebook has everyone choose secretly and reveal at once, so
+  the order changes nothing a player can see.
+
+**Not built, or open.**
+
+- **The Intermission's draw** for Act II (a completed objective draws one, a failed one two, from
+  the "B" Fates) is Act II's.
+- **No checked-in save** is parked on the choice; a new campaign reaches it at once.
+
+**Checks.**
+
+- `packages/campaign/test/fate-draw.test.ts`, 9 tests: the option carried and refused beside named
+  fates; two cards a player and none to two players, all eight at four players; each player asked
+  in turn order with their own two; no fate named until the last choice, then the reveal and each
+  setup in turn order; each player set up from the card kept, the Steward's holder taking the First
+  Regent tile, then the placements; a card not dealt refused; the same seed dealing the same cards;
+  and whole games at two to four players that end and replay identically.
+- `apps/web/test/surfaces.test.ts`: the choice drawn by the dialog, and 40 four-player games with
+  drawn fates swept for asks no surface draws. `seat-enforcement.test.ts`: the choice withheld from
+  other seats and spectators, and shown on one screen.
+- Six bugs were planted: a choice naming its fate, an overlapping deal, the choice asked from the
+  last seat, the setup skipped at the reveal, the dialog not claiming the choice, and the choice
+  not private. The tests failed on each.
+- In the browser, with real clicks: a four-player campaign started from New Game with Draw;
+  red's two cards shown, a fate's reader opened by clicking its card and closed; four choices made,
+  the log showing only "chose a Fate card" until the reveal; then blue, who kept the Steward,
+  became First Regent, red's board showed the Admiral, and the placements began. No console
+  errors.
+- The full suite passes, 1939 tests in 101 files, and the typecheck is clean.

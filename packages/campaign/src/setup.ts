@@ -54,7 +54,7 @@ import type {
 
 import { placeGolems } from './caretaker.js'
 import { dealCampaignCourt } from './court.js'
-import { setUpFates } from './fates.js'
+import { dealFates, setUpFates } from './fates.js'
 import { POLICY_NAME, registerEdictPiles } from './edicts.js'
 import { CAMPAIGN_HOOKS } from './laws.js'
 import { PLANET_SYMBOLS, POLICIES, campaignState, withCampaignState } from './state.js'
@@ -175,7 +175,9 @@ export function performStart(state: GameState, action: Action): RuleResult {
       councilSecuredBy: undefined,
     },
   )
-  // Step 2C and 2D: each player with a fate sets up from its objective card.
+  // Step 2B, when the fates are drawn: each player keeps one of two, and sets up from it once all
+  // are revealed. Otherwise step 2C and 2D at once: each player with a fate sets up from it.
+  if (campaignState(started).drawFates) return dealFates(started, RollEmpire())
   return { state: setUpFates(started), continue: C.then(RollEmpire()) }
 }
 

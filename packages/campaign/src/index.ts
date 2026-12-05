@@ -110,6 +110,11 @@ export interface CampaignSetup {
    * player left out plays without a fate or an objective.
    */
   readonly fates?: Readonly<Partial<Record<FactionId, FateId>>>
+  /**
+   * Each player draws two Fate cards and keeps one, as the rulebook has it (p6, 2B), instead of
+   * `fates` naming them. Off unless asked for, and not with `fates`.
+   */
+  readonly drawFates?: boolean
 }
 
 /**
@@ -122,9 +127,13 @@ export interface CampaignSetup {
 export function campaignOptions(setup: CampaignSetup): NewGameOptions {
   const fates = setup.fates ?? {}
   checkFates(setup.factions, fates)
+  if (setup.drawFates === true && Object.keys(fates).length > 0) {
+    throw new Error('the fates are either drawn or named, not both')
+  }
   const asked = {
     ...(setup.expansionLore === true ? { expansionLore: true } : {}),
     ...(Object.keys(fates).length > 0 ? { fates: { ...fates } } : {}),
+    ...(setup.drawFates === true ? { drawFates: true } : {}),
   }
   return {
     board: CAMPAIGN_BOARD,
