@@ -30,6 +30,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  controls,
   isFirstRegent,
   isRegent,
   withCampaignState,
@@ -177,6 +178,38 @@ describe('Imperial Control & Command', () => {
     expect(ruleValue(state, 'blights', blighted)).toBe(0)
     expect(rules(state, 'blights', blighted)).toBe(false)
     expect(ruleValue(state, 'free', free)).toBe(0)
+  })
+
+  // Nothing in Act I reaches this yet: the Founder's objective, its one reader, counts only for an
+  // Outlaw. Red is the First Regent here; yellow is made First Regent where red must be a plain regent.
+  describe('for ambitions, objectives and events', () => {
+    const yellowFirst = withCampaignState(state, { firstRegent: 'yellow' })
+
+    it("the First Regent controls every system the Empire controls, on anyone's turn and with no piece there", () => {
+      const empty = find(state, (s) => has(state, s, 'empire', 'Ship') && !present(state, 'red', s))
+      for (const turn of SEATS) {
+        expect(controls(onTurn(state, turn), 'red', home), `${turn}'s turn`).toBe(true)
+        expect(controls(onTurn(state, turn), 'red', empty), `${turn}'s turn`).toBe(true)
+      }
+    })
+
+    it('no other regent does, even one in command on its own turn', () => {
+      const redsTurn = onTurn(yellowFirst, 'red')
+      expect(rules(redsTurn, 'red', home)).toBe(true)
+      expect(controls(redsTurn, 'red', home)).toBe(false)
+      expect(controls(redsTurn, 'yellow', home)).toBe(true)
+    })
+
+    it('with no First Regent, no player controls a system the Empire controls', () => {
+      const none = onTurn(withCampaignState(state, { firstRegent: undefined }), 'red')
+      expect(SEATS.filter((f) => controls(none, f, home))).toEqual([])
+    })
+
+    it('where the Empire does not control, it is the base rule', () => {
+      const damaged = onTurn({ ...yellowFirst, damaged: [...yellowFirst.damaged, imperialShip] }, 'yellow')
+      expect(controls(damaged, 'red', home)).toBe(true)
+      expect(controls(damaged, 'yellow', home)).toBe(false)
+    })
   })
 })
 

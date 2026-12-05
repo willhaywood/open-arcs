@@ -299,6 +299,7 @@ one are built, and nothing puts one on the map before the events do.
   target. Court cards that damage or destroy a rival's pieces do not ask.
 - **The First Regent's control** of Empire systems "for the purpose of ambitions, objectives, and
   events" (law 14): no base ambition reads control, and objectives and events are not built.
+  (Built since: section 30.)
 - **When the Blight supply runs out**, a Blight is taken from the player with the most Blight
   trophies. Nothing places Blight after setup yet, so the supply cannot run out.
 - **Which Imperial ships travel** is not a choice: fresh ones go first, the order the base rules
@@ -965,6 +966,7 @@ expulsion and Parade Fleets both go through and a Summit will.
   and, if still a Regent, no way to leave but a Summit (section 16).
 - **The First Regent's control of Empire systems for objectives** (section 8) is still not
   built. It cannot reach the Founder's objective, which counts systems only for an Outlaw.
+  (Built since: section 30. It still cannot reach the Founder.)
 - **The two dialogs and the map hint** are checked in the browser and not by a markup test.
 
 **Checks.**
@@ -2393,3 +2395,58 @@ random games, and its own tests move it both ways.
 - Two bugs were planted to show the checks can fail: a log line understating a move by one, and
   the Founder's reason reworded. The test failed on each.
 - The full suite passes, 1924 tests in 100 files, and the typecheck is clean.
+
+## 30. The First Regent's control
+
+The rule is the second sentence of law 14, Imperial Control & Command (`assets/images/empire/aid14`):
+the First Regent controls every system the Empire controls "for the purpose of ambitions,
+objectives, and events". The first sentence, the Empire's control, and the third, the Presence
+Law, were built with slice 1 (section 8).
+
+**As built.**
+
+- **`controls`** (`packages/campaign/src/control.ts`) is control for an ambition, an objective or
+  an event, beside the engine's `rules`, which is control for actions. A system with a fresh
+  Imperial ship is the First Regent's, whoever has ships there, and no other player's. With no
+  First Regent, no player controls it. Anywhere else it is the base rule: more fresh ships than
+  each rival.
+- **The Founder's chapter-end count** asks `controls`. It counts only for an Outlaw, for whom the
+  answer is the same as before, so no game changes.
+
+**Readings.**
+
+- **A regent's command is for actions only.** The Presence Law gives a regent the Empire's control
+  on its own turn so that actions can be taken there, and the second sentence names only the First
+  Regent. So a regent in command does not control the system for an objective, and neither does
+  the holder of Imperial Officers, which lifts the Presence Law.
+
+**Nothing in Act I reads it yet.** Checked on 2026-12-06, with all eight fates built, against every
+call of `rules`:
+
+- **Ambitions.** The five count resources, captives, trophies, relics and psionics. None reads
+  control.
+- **Objectives.** Only the Founder's counts controlled systems, and only while the Founder is an
+  Outlaw, which the First Regent never is.
+- **Events.** None reads a player's control: not the Blight Crises, the Court Crises (Populist
+  Demands, Council Intrigue, Diplomatic Fiasco, Song of Freedom, Blight Looms), the Fate Crises
+  (Merchant League, Golem Hearth) or the edicts (Govern the Imperial Reach, Use Imperial
+  Foundries, Guild Envoys Depart). Escalation places Imperial ships where the Empire itself
+  controls.
+- **Everything else** that asks who controls a system is an action, where the Presence Law
+  applies. Song of Freedom's When Secured ("a city you control") is read as one: it happens when
+  the card is secured on a turn, not in an event.
+
+An Act II card that asks who controls a system for an ambition, an objective or an event asks
+`controls`, not `rules`.
+
+**Checks.**
+
+- `packages/campaign/test/laws.test.ts`, 4 new tests: the First Regent controls every system the
+  Empire controls, on anyone's turn and with no piece there; a regent in command on its own turn
+  does not; with no First Regent nobody does; and where the Empire does not control, the base rule
+  applies.
+- Three bugs were planted in `controls`: plain `rules` everywhere, nobody controlling the Empire's
+  systems, and everybody controlling them. The tests failed on each, and the last also failed six
+  of the Founder's tests, which shows the Founder's count goes through the check.
+- The saves replay as before, and the full suite passes, 1928 tests in 100 files. The typecheck is
+  clean.

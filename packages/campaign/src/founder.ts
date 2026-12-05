@@ -30,10 +30,10 @@ import {
   move,
   parseFigureId,
   place,
-  rules,
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { controls } from './control.js'
 import { leavingMeans } from './edicts.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 
@@ -72,12 +72,13 @@ export function founderAdvance(state: GameState, faction: FactionId): number {
 /**
  * What the end of a chapter is worth: 1 for each system the Founder controls, while an Outlaw.
  *
- * An outlaw controls a system by the base rule and only where the Empire does not: "the Empire
- * controls all systems that have any number of fresh Imperial ships" (`laws.ts`).
+ * Control for an objective (`control.ts`): an outlaw controls a system by the base rule and only
+ * where the Empire does not, since "the Empire controls all systems that have any number of fresh
+ * Imperial ships".
  */
 export function founderHolds(state: GameState, faction: FactionId): number {
   if (isRegent(state, faction)) return 0
-  return state.board.systems.filter((s) => rules(state, faction, s)).length
+  return state.board.systems.filter((s) => controls(state, faction, s)).length
 }
 
 // --- Parade Fleets -----------------------------------------------------------------------------
