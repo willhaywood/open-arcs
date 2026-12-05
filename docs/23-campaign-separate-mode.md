@@ -546,7 +546,8 @@ The Arcs Fates reference (docs/01 section 8) was read for rulings on them.
   - Council Intrigue: the Council is back In Session, the agents on this card move to it, and
     the card is buried.
   - Diplomatic Fiasco: in turn order, each player with more Guild cards than agents in its
-    supply discards Guild cards until they are level, choosing which. The card is buried.
+    supply discards Guild cards until they are level, choosing which. The card is buried. A
+    protected card counts and stays (section 33).
   - Song of Freedom: the player with the most power replaces one of its cities with a Free city.
   - Blight Looms: Blight in the rolled cluster is repaired, and each planet of the rolled symbol
     with no Blight gets a damaged one, from the trophies of whoever holds the most if the supply
@@ -597,7 +598,8 @@ cards, about 0.7 MB. The rest of `empire/` is still removed.
   In Session (slice 4). Until then only Council Intrigue reopens it. (Built since: section 16.)
 - **Attached cards.** Nothing attaches a card to another yet.
 - **Protected Guild cards.** Diplomatic Fiasco counts them and does not discard them; no card in
-  play protects one from a discard, so the count is all of them.
+  play protects one from a discard, so the count is all of them. (The fates' Guild cards are
+  protected, which this missed. Built since: section 33.)
 - **A ransacked Vox card.** Taking one by razing a city resolves it as secured, except Council
   Intrigue, which only reopens the Council: there are no agents of the taker's to move.
 - **The Guild cards' art** is the base printing's (`bc`), not the campaign's (`cc`). The text is
@@ -964,7 +966,8 @@ expulsion and Parade Fleets both go through and a Summit will.
 - **Farseers and Parade Fleets** both act on a declaration. Farseers' look comes first and the
   mode's addition after it. No card says which order.
 - **Parade Fleets can be lost.** It is a Fuel card with no protection but from a raid, so a Fuel
-  outrage or Diplomatic Fiasco discards it like any Guild card. The Founder then has no card
+  outrage or Diplomatic Fiasco discards it like any Guild card. (Wrong for the Fiasco: the card
+  is protected, so only a Fuel outrage discards it. Section 33.) The Founder then has no card
   and, if still a Regent, no way to leave but a Summit (section 16).
 - **The First Regent's control of Empire systems for objectives** (section 8) is still not
   built. It cannot reach the Founder's objective, which counts systems only for an Outlaw.
@@ -1484,7 +1487,7 @@ card, so the same-seed census was not run.
   raid reaches the card's pile, as none reaches the Imperial Trust's.
 - **The card discarded by an outrage or Diplomatic Fiasco.** It is Fuel with no protection but
   from a raid. The resources on it are left in the pile with no holder: they count for nobody,
-  and no rule frees them.
+  and no rule frees them. (It is protected, so since section 33 only a Fuel outrage discards it.)
 - **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
 
 **Checks.**
@@ -2626,3 +2629,58 @@ fates for Act II, Acts II and III, and bots.
 
   No console errors.
 - The full suite passes, 1948 tests in 102 files, and the typecheck is clean.
+
+## 33. Protected Guild cards
+
+The rule is the campaign rulebook's (p27): a Guild card with an X where its raid cost would be is
+protected, and it leaves its holder's play area only when the holder provokes Outrage of its suit.
+Diplomatic Fiasco's own text adds that protected cards count toward a player's Guild cards and are
+not discarded. The nine Fate Guild cards of the eight Act I fates are protected: Dealmakers, Parade
+Fleets, Merchant League, Guild Investigators, Guild Overseers, Stone-Speakers, Informants, Imperial
+Officers and Faithful Disciples.
+
+Section 11 read "protected" as a mark no card in play had, so the Fiasco discarded these cards,
+and Silver-Tongues could steal them. Sections 14 and 19 repeated that for Parade Fleets and the
+Merchant League.
+
+**As built.**
+
+- `isProtected(card)` in the engine (`packages/engine/src/court.ts`) is true for a Guild card with
+  a key cost of 0, which is how the Fate cards already held the X. A raid already skipped them.
+- **Diplomatic Fiasco** counts every Guild card and discards only unprotected ones. A player asked
+  to choose is offered only those. A player whose excess is more than their unprotected cards
+  discards all of those and keeps the rest, so they can end with more Guild cards than agents.
+- **Silver-Tongues** and **Guild Struggle** do not offer a protected card. Guild Struggle is not in
+  the Act I Court; it is guarded because the Advocate's Resolution can add it for Act II.
+- **Outrage** is unchanged: it discards the holder's Guild cards of the outraged suit, protected or
+  not, as the rulebook allows.
+- The Fiasco's log line counts the protected cards: "yellow has 3 Guild cards (1 protected) to 1
+  agent in supply, so 2 must go".
+
+**Readings.**
+
+- **The Leaders' Generous** gives a secured card away, but the campaign has no leaders, so it
+  never meets a protected card and is left alone.
+
+**Not built, or open.**
+
+- **Agents back before the count.** A Fiasco FAQ ruling returns agents before counting. The count
+  still runs first. It is a separate item on the Act I readiness list.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`: the Fiasco with a protected card at three players. One
+  player loses both unprotected cards with no question. One chooses from the unprotected cards only.
+  One with only a protected card and no agents keeps it. The test also checks the log lines, and
+  that a hand-made discard of a protected card is refused.
+- `packages/engine/test/guilds.test.ts`: Silver-Tongues offers the rival's ordinary card and not
+  the protected one.
+- `packages/engine/test/vox.test.ts`: Guild Struggle does not offer a protected card.
+- Four bugs were planted, one at a time:
+  - Silver-Tongues unguarded;
+  - Guild Struggle unguarded;
+  - the Fiasco offering protected cards;
+  - the Fiasco's excess not capped at the unprotected cards.
+
+  The tests failed on each.
+- The full suite passes, 1951 tests in 102 files, and the typecheck is clean.

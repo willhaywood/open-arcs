@@ -13,7 +13,10 @@ import {
   CardLocation,
   CourtPile,
   IMPERIAL_COUNCIL,
+  IMPERIAL_OFFICERS,
   Location,
+  MERCHANT_LEAGUE,
+  PARADE_FLEETS,
   advance,
   applyExternal,
   contentsOf,
@@ -24,6 +27,7 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
+  place,
   replayGame,
   rules,
   securedCards,
@@ -544,6 +548,38 @@ describe('Court Crises', () => {
     // And the card is buried.
     expect(deckOf(out).at(-1)).toBe('cc13')
     expect(rowOf(out)[2]).not.toBe('cc13')
+  })
+
+  it('Diplomatic Fiasco: a protected Guild card counts, and is never discarded', () => {
+    let state = withRow(quiet(), ['bc02', 'bc05', 'cc13', 'bc08'])
+    const fate = (s: GameState, f: FactionId, card: string): GameState => ({
+      ...s,
+      courtCards: place(s.courtCards, [card], CourtPile.secured(f)),
+    })
+    // Yellow: Parade Fleets and two others to one agent. All three count, so two must go, and the
+    // two others go without a question. Blue: Merchant League and three others to two agents, so
+    // two of the three others go, and blue chooses. White: Imperial Officers alone, no agents.
+    state = agentSupply(holdingGuilds(fate(state, 'yellow', PARADE_FLEETS), 'yellow', ['bc09', 'bc13']), 'yellow', 1)
+    state = agentSupply(holdingGuilds(fate(state, 'blue', MERCHANT_LEAGUE), 'blue', ['bc11', 'bc16', 'bc20']), 'blue', 2)
+    state = agentSupply(fate(state, 'white', IMPERIAL_OFFICERS), 'white', 0)
+
+    const asks = courtCrises(state)
+    expect(askedOf(asks)).toBe('blue')
+    expect(labels(asks)).toEqual(['bc11', 'bc16', 'bc20'].map((id) => `Discard ${courtCard(id).name}`))
+    const again = choose(asks, `Discard ${courtCard('bc11').name}`)
+    expect(labels(again)).toEqual(['bc16', 'bc20'].map((id) => `Discard ${courtCard(id).name}`))
+
+    const out = choose(again, `Discard ${courtCard('bc20').name}`).state
+    expect(securedCards(out, 'yellow')).toEqual([PARADE_FLEETS])
+    expect(securedCards(out, 'blue')).toEqual([MERCHANT_LEAGUE, 'bc16'])
+    expect(securedCards(out, 'white')).toEqual([IMPERIAL_OFFICERS])
+    expect(out.log).toContain('Diplomatic Fiasco: yellow has 3 Guild cards (1 protected) to 1 agent in supply, so 2 must go')
+    expect(out.log).toContain('Diplomatic Fiasco: blue has 4 Guild cards (1 protected) to 2 agents in supply, so 2 must go')
+    expect(out.log).toContain('Diplomatic Fiasco: white has 1 Guild card (1 protected) to 0 agents in supply, so none must go')
+    // The discard is asked for by hand only with a card that may go.
+    expect(() =>
+      advance(out, { ...asked(asks)[0]!, card: MERCHANT_LEAGUE, factions: ['blue'], then: THEN }, registry),
+    ).toThrow(/protected/)
   })
 
   it('Song of Freedom: the player with the most power replaces one of its cities with a Free city', () => {

@@ -40,6 +40,7 @@ import {
   courtCard,
   courtSlots,
   hasGuild,
+  isProtected,
   lorePool,
   move,
   moveAll,
@@ -567,7 +568,8 @@ const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' :
 /**
  * Diplomatic Fiasco: "each player with more Guild cards than agents in their supply must discard
  * Guild cards until their Guild cards equal their agents." Each such player chooses which, unless
- * every card has to go.
+ * every card that can go has to. A protected card counts and is never discarded, as the card
+ * itself reminds and the campaign rulebook says (p27), so a player may end above their agents.
  */
 export function performFiasco(state: GameState, action: Action): RuleResult {
   const [faction, ...rest] = action['factions'] as readonly FactionId[]
@@ -575,28 +577,31 @@ export function performFiasco(state: GameState, action: Action): RuleResult {
   if (faction === undefined) return { state, continue: C.then(then) }
 
   const guilds = guildsOf(state, faction)
+  const open = guilds.filter((card) => !isProtected(card))
+  const kept = guilds.length - open.length
   const agents = agentsInReserve(state, faction)
-  const excess = guilds.length - agents
+  const excess = Math.min(guilds.length - agents, open.length)
   // Said once for each player: a player still choosing is asked again, and not told of again.
   const stood =
     action['again'] === true
       ? state
       : said(
           state,
-          `Diplomatic Fiasco: ${faction} has ${count(guilds.length, 'Guild card')} to ` +
+          `Diplomatic Fiasco: ${faction} has ${count(guilds.length, 'Guild card')}` +
+            `${kept > 0 ? ` (${kept} protected)` : ''} to ` +
             `${count(agents, 'agent')} in supply, so ${excess > 0 ? `${excess} must go` : 'none must go'}`,
         )
   if (excess <= 0) return { state: stood, continue: C.then(Fiasco(rest, then)) }
-  if (excess >= guilds.length) {
+  if (excess >= open.length) {
     let next = stood
-    for (const card of guilds) next = discardGuild(next, faction, card)
+    for (const card of open) next = discardGuild(next, faction, card)
     return { state: next, continue: C.then(Fiasco(rest, then)) }
   }
   return {
     state: stood,
     continue: C.ask(
       faction,
-      guilds.map((card) => ({
+      open.map((card) => ({
         type: 'campaign/fiasco-discard',
         faction,
         card,
@@ -621,6 +626,7 @@ export function performFiascoDiscard(state: GameState, action: Action): RuleResu
   const faction = action['faction'] as FactionId
   const card = action['card'] as string
   if (!guildsOf(state, faction).includes(card)) throw new Error(`${faction} holds no ${card}`)
+  if (isProtected(card)) throw new Error(`${card} is protected and cannot be discarded`)
   return {
     state: discardGuild(state, faction, card),
     continue: C.then({ ...Fiasco(action['factions'] as readonly FactionId[], action['then'] as Action), again: true }),

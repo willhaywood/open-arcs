@@ -41,6 +41,7 @@ import {
   SWORN_GUARDIANS,
   UNION_SUITS,
   courtCard,
+  isProtected,
   loyalSuits,
   securedCards,
 } from './court.js'
@@ -259,7 +260,8 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * Silver Tongues — steal a resource or a guild card from a rival. Sworn Guardians blocks the
    * resources and every OTHER guild card, but Sworn Guardians itself is stealable — "Rivals
    * cannot steal your resources and other Guild cards. If this card is stolen, bury it." — and
-   * the thief gets a buried card, not a kept one (docs/20 B2).
+   * the thief gets a buried card, not a kept one (docs/20 B2). A protected card is never offered
+   * (`isProtected`).
    */
   if (cards.includes(SILVER_TONGUES)) {
     for (const rival of state.factions) {
@@ -272,6 +274,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
         out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource })
       }
       for (const stolen of securedCards(state, rival)) {
+        if (isProtected(stolen)) continue
         out.push({ kind: 'silver-tongues-card', card: SILVER_TONGUES, rival, stolen })
       }
     }

@@ -7,6 +7,7 @@ import {
   Continue as C,
   CourtPile,
   Location,
+  MERCHANT_LEAGUE,
   advance,
   contentsOf,
   courtCard,
@@ -335,6 +336,16 @@ describe('Guild Struggle (bc30) — steal, then recycle the discard', () => {
     )
     expect(contentsOf(step.state.courtCards, CourtPile.secured('red'))).toContain('bc02')
     expect(contentsOf(step.state.courtCards, CourtPile.secured('yellow'))).not.toContain('bc02')
+  })
+
+  it('does not offer a protected Guild card (campaign rulebook p27)', () => {
+    let state = putCard(fresh(), 'bc30', CourtPile.discard())
+    state = putCard(state, 'bc02', CourtPile.secured('yellow'))
+    state = putCard(state, MERCHANT_LEAGUE, CourtPile.secured('yellow'))
+
+    const offered = labels(fire(state, 'bc30').continue)
+    expect(offered).toContain('Steal Mining Interest from yellow')
+    expect(offered.join()).not.toMatch(/Merchant League/)
   })
 
   it('returns guild cards from the discard to the deck but leaves vox cards there', () => {

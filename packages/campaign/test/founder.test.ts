@@ -747,8 +747,8 @@ describe('whole games with a Founder', () => {
           const choosing = r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type === 'campaign/first-regent')
           if (regents.length > 0 && !choosing) expect(firstRegent).toBeDefined()
           if (regents.length === 0) expect(trustTokens(state)).toEqual([])
-          // Parade Fleets is one player's until an outrage or a Fiasco discards it: never two's. The
-          // Intermission scraps the discard pile.
+          // Parade Fleets is one player's until a Fuel outrage discards it: never two's. It is
+          // protected, so nothing else takes it. The Intermission scraps the discard pile.
           const holders = state.factions.filter((f) => hasGuild(state, f, PARADE_FLEETS))
           expect(holders.length).toBeLessThanOrEqual(1)
           const discarded = actPowerOf(state) === undefined ? CourtPile.discard() : COURT_SCRAP
