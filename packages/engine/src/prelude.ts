@@ -92,8 +92,12 @@ export function preludeGrants(resource: Resource, leadSuit: Suit): readonly Stan
 export type GuildPrelude =
   /** Relic Fence: spend any resource to gain a Relic. */
   | { kind: 'relic-fence'; card: string; spend: Resource }
-  /** Silver Tongues: steal a resource, or a guild card, from a rival. */
-  | { kind: 'silver-tongues-resource'; card: string; rival: FactionId; resource: Resource }
+  /**
+   * Silver Tongues: steal a resource, or a guild card, from a rival. A resource from the rival's
+   * slots is named by its type. One a mode keeps outside them (`RuleHooks.alsoStealable`) is
+   * named by its `token`, with `from` saying where it is.
+   */
+  | { kind: 'silver-tongues-resource'; card: string; rival: FactionId; resource: Resource; token?: string; from?: string }
   | { kind: 'silver-tongues-card'; card: string; rival: FactionId; stolen: string }
   /** Farseers: discard your hand and draw the same number again. */
   | { kind: 'farseers'; card: string }
@@ -272,6 +276,14 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
       }
       for (const resource of spendable(state, rival)) {
         out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource })
+      }
+      // One offer per type in each place a mode keeps resources outside the slots.
+      const seen = new Set<string>()
+      for (const { token, from } of state.hooks.alsoStealable?.(state, rival) ?? []) {
+        const resource = parseResourceToken(token).resource
+        if (seen.has(`${from}|${resource}`)) continue
+        seen.add(`${from}|${resource}`)
+        out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource, token, from })
       }
       for (const stolen of securedCards(state, rival)) {
         if (isProtected(stolen)) continue

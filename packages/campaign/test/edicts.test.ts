@@ -7,9 +7,12 @@
  */
 
 import {
+  CourtPile,
   Location,
+  MERCHANT_LEAGUE,
   RESOURCES,
   ResourceSlot,
+  SILVER_TONGUES,
   advance,
   applyExternal,
   citiesInReserve,
@@ -19,6 +22,7 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
+  place,
   register,
   replayGame,
   slotsOf,
@@ -29,13 +33,16 @@ import type { Action, FactionId, GameState, Resource, RuleResult, SystemId } fro
 import { describe, expect, it } from 'vitest'
 
 import {
+  LEAGUE,
   POLICIES,
   POLICY_NAME,
+  TRUST,
   campaignOptions,
   campaignRegistry,
   campaignState,
   favorsOf,
   isRegent,
+  leagueTokens,
   standing,
   trustTokens,
   withCampaignState,
@@ -547,6 +554,71 @@ describe('the Imperial Trust', () => {
     // Red's turn offers no Prelude spend of a resource it holds only in the Trust.
     const lead = advance({ ...state, current: 'red' }, { type: 'turn/prelude', faction: 'red', suit: 'Construction', pips: 1 }, registry)
     expect(asked(lead).filter((a) => a.type === 'turn/prelude-spend')).toEqual([])
+  })
+})
+
+describe('frozen resources: rivals steal and take them (p21, p27)', () => {
+  /** `faction` holding the Merchant League, with these resources frozen on it. */
+  function withLeague(state: GameState, faction: FactionId, resources: readonly Resource[]): GameState {
+    let tracker = state.resources.contents.has(LEAGUE) ? state.resources : register(state.resources, LEAGUE)
+    for (const r of resources) tracker = move(tracker, supplyOf(tracker, r).at(-1)!, LEAGUE)
+    return { ...state, resources: tracker, courtCards: place(state.courtCards, [MERCHANT_LEAGUE], CourtPile.secured(faction)) }
+  }
+  const withTrust = (state: GameState, resources: readonly Resource[]): GameState => {
+    let tracker = state.resources
+    for (const r of resources) tracker = move(tracker, supplyOf(tracker, r).at(-1)!, TRUST)
+    return { ...state, resources: tracker }
+  }
+  const league = (state: GameState): Resource[] => leagueTokens(state).map((id) => parseResourceToken(id).resource).sort()
+
+  it('the Demand takes a rival regent’s frozen resource, and no Favor', () => {
+    // Yellow's only Relic is on the Merchant League: it is taken, so no agent is.
+    const state = withLeague(under('peace'), 'yellow', ['Relic', 'Fuel'])
+    const agents = agentsLeft(state, 'yellow')
+    const out = finish(enforce(state))
+    expect(trust(out.state)).toEqual(['Relic'])
+    expect(league(out.state)).toEqual(['Fuel'])
+    expect(agentsLeft(out.state, 'yellow')).toBe(agents)
+    expect(out.state.log).toContain("red collected Relic from yellow's Merchant League for the Imperial Trust")
+  })
+
+  it('the First Regent chooses between a rival’s slot and its frozen resource', () => {
+    const state = withLeague(holding(under('peace'), 'yellow', ['Psionic']), 'yellow', ['Relic'])
+    const asks = enforce(state)
+    expect(labels(asks)).toEqual(["Take yellow's Psionic", "Take yellow's Relic from the Merchant League"])
+    const took = choose(asks, "Take yellow's Relic from the Merchant League")
+    expect(trust(took.state)).toEqual(['Relic'])
+    expect(held(took.state, 'yellow')).toEqual(['Psionic'])
+    expect(league(took.state)).toEqual([])
+  })
+
+  it('the First Regent’s own frozen resources cannot be given', () => {
+    const state = withLeague(under('peace'), 'red', ['Relic'])
+    const out = finish(enforce(state))
+    expect(league(out.state)).toEqual(['Relic'])
+    expect(out.state.log).toContain('red had nothing the Demand asks for')
+  })
+
+  it('Silver-Tongues steals from the Imperial Trust and the Merchant League', () => {
+    // Blue holds a Material: the Prelude opens only for a player holding a resource.
+    let state = withLeague(withTrust(holding(under('peace'), 'blue', ['Material']), ['Relic']), 'yellow', ['Fuel'])
+    state = { ...state, courtCards: move(state.courtCards, SILVER_TONGUES, CourtPile.secured('blue')), current: 'blue' }
+    const prelude = advance(state, { type: 'turn/prelude', faction: 'blue', suit: 'Construction', pips: 1 }, registry)
+    const steals = labels(prelude).filter((l) => l.includes('steal'))
+    expect(steals).toContain("Silver Tongues — steal Relic from red's Imperial Trust")
+    expect(steals).toContain("Silver Tongues — steal Fuel from yellow's Merchant League")
+
+    const stole = choose(prelude, "Silver Tongues — steal Relic from red's Imperial Trust")
+    expect(trust(stole.state)).toEqual([])
+    expect(held(stole.state, 'blue')).toEqual(['Material', 'Relic'])
+    expect(league(stole.state)).toEqual(['Fuel'])
+  })
+
+  it('a raid takes none of them: they have no raid cost', () => {
+    const state = withLeague(withTrust(under('peace'), ['Relic']), 'red', ['Fuel'])
+    // What a raid on red can take outside its slots is the mode's `alsoRaidable`, which names none.
+    expect(state.hooks.alsoRaidable?.(state, 'red') ?? []).toEqual([])
+    expect(state.hooks.alsoStealable?.(state, 'red')?.map((o) => o.from)).toEqual(['Imperial Trust', 'Merchant League'])
   })
 })
 
