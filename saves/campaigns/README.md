@@ -17,6 +17,9 @@ have red as the Steward and blue as the Advocate. The `caretaker-` games have re
 Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as
 the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral.
 
+`act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white
+as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resolution card.
+
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
 | `summit-offer-council.json` | white may call a Summit from the Imperial Council, before its decision | 59 | 509 |
@@ -45,6 +48,7 @@ the Partisan. The `admiral-` games have red as the Partisan and blue as the Admi
 | `partisan-seize.json` | blue, the Partisan, may seize by Provoking Outrage with 5 resource type(s) | 1 | 78 |
 | `admiral-alone.json` | blue, the Admiral, is at a Move with Imperial ships to move alone | 39 | 356 |
 | `admiral-foundry.json` | blue, the Admiral, resolves Use Imperial Foundries at a starport with ships to replace | 9 | 303 |
+| `act-end.json` | the last choice of Act I: any choice resolves the fates | 2 | 558 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

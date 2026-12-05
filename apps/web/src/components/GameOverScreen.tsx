@@ -17,6 +17,7 @@
 
 import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
+import { resolutionOf } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
@@ -73,7 +74,7 @@ export function GameOverScreen({
             <span className="gos-final-power">
               {history.standings[0]!.power} <em>power</em>
             </span>
-            <FateOutcome state={state} faction={winner} />
+            <FateOutcome state={state} faction={winner} open />
             <ChapterWins history={history} faction={winner} />
             <FinalHoldings state={state} faction={winner} />
           </div>
@@ -147,18 +148,48 @@ function LeaderPortrait({
 }
 
 /**
- * Campaign: how the act left a fate player's objective. What a completed or a failed objective
- * then earns or costs is the Intermission's, which is not built, so this says only where the
- * marker stopped.
+ * Campaign: how the act left a fate player's objective, and their Resolution card as the
+ * Intermission resolved it (`resolution.ts`). A failure's Power is already off the total shown
+ * beside it, and Power stops at 0, so it can cost less than the marker's space. The card's other steps are for Act II, which is not built, so they are listed for
+ * the table to read and change nothing yet. The winner's list is open, the runners-up's folded.
  */
-function FateOutcome({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element | null {
+function FateOutcome({
+  state,
+  faction,
+  open = false,
+}: {
+  state: GameState
+  faction: FactionId
+  open?: boolean
+}): JSX.Element | null {
   const sheet = fateSheet(state, faction)
   if (sheet === undefined) return null
+  const resolution = resolutionOf(state, faction)
   const done = sheet.left === 0
+  const outcome =
+    resolution === undefined
+      ? done
+        ? 'objective complete'
+        : `${sheet.left} short of the objective`
+      : resolution.completed
+        ? 'objective complete'
+        : `failed by ${resolution.short}: ${resolution.powerLost === 0 ? 'no power to lose' : `−${resolution.powerLost} power`}`
   return (
-    <span className={`gos-fate${done ? ' done' : ''}`}>
-      {sheet.name}: {sheet.objective} — {done ? 'objective complete' : `${sheet.left} short of the objective`}
-    </span>
+    <>
+      <span className={`gos-fate${done ? ' done' : ''}`}>
+        {sheet.name}: {sheet.objective} — {outcome}
+      </span>
+      {resolution === undefined ? null : (
+        <details className="gos-resolution" open={open}>
+          <summary>Resolution card</summary>
+          <ul>
+            {resolution.steps.map((step, i) => (
+              <li key={i}>{step[0]!.toUpperCase() + step.slice(1)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   )
 }
 

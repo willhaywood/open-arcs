@@ -14,7 +14,8 @@
  *     captured. The holder then influences once for each agent the rival had on the card, and
  *     secures once.
  *
- * The objective's reward and its penalty are the Intermission's, which is not built (docs/23).
+ * The objective's Resolution card, and the Power a failure costs, are resolved when the act
+ * ends (`resolution.ts`).
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */

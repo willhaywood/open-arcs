@@ -646,11 +646,42 @@ function admiral(): Parked[] {
   return [alone, best]
 }
 
+/**
+ * The end of Act I: a four-fate game on its last question, where every choice ends the act and
+ * each fate's Resolution card resolves. Preferred: one where a failed objective's Power changes
+ * who leads, then one where an objective was completed.
+ */
+function actEnd(): Parked {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
+  let best: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const next = applyExternal(r, summiteer(ask, seed, i), registry)
+      if (next.continue.kind === 'gameOver') {
+        const ends = ask.actions.every((a) => applyExternal(r, a, registry).continue.kind === 'gameOver')
+        const before = r.state.factions.reduce((a, b) => ((r.state.power[b] ?? 0) > (r.state.power[a] ?? 0) ? b : a))
+        const after = next.continue.winners[0]
+        const done = Object.values(campaignState(next.state).resolutions).filter((x) => x?.completed === true).length
+        const score = (after !== before ? 100 : 0) + done * 10
+        if (ends && (best === undefined || score > best.score)) {
+          best = { file: 'act-end.json', what: 'the last choice of Act I: any choice resolves the fates', seed, options, result: r, score }
+        }
+      }
+      r = next
+    }
+  }
+  if (best === undefined) throw new Error('no four-fate game reached a last question where every choice ends Act I')
+  return best
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), actEnd()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -677,6 +708,9 @@ const readme = [
   'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
   'Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as',
   'the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral.',
+  '',
+  '`act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white',
+  'as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resolution card.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

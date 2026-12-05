@@ -31,7 +31,8 @@
  *     ships. The Imperial ship that replaces one takes its place as it stood, fresh or damaged, as
  *     the reference implementation has it.
  *
- * The objective's reward and its penalty are the Intermission's, which is not built (docs/23).
+ * The objective's Resolution card, and the Power a failure costs, are resolved when the act
+ * ends (`resolution.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `movement.ts` or `module.ts`: they
  * import it. The objective's `advance` is passed in.

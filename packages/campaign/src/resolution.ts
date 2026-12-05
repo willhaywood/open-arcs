@@ -1,0 +1,216 @@
+/**
+ * The Intermission's first step, Resolve Fate (campaign rulebook p28).
+ *
+ * "Each player resolves the Resolution card in their Fate Set for the current Act": one list of
+ * steps if they completed their objective, another if they failed it. A player who failed also
+ * loses Power equal to the space their objective marker stands on (p8, p28), down to 0: Power
+ * does not go below 0.
+ *
+ * Act I's Resolution card is the first of the two in each Fate Set (`fNN-04` for the Admiral).
+ * Its steps change the Court deck, the rules booklet and what the player holds for Act II, which
+ * is not built. So here they are worked out from the table as it stands when the act ends, kept
+ * in `CampaignState.resolutions` and logged, and only the Power is taken. The cards they name are
+ * named only: what they do is Act II's.
+ *
+ * The steps are this project's words for each card's, and the cards' text stays the rule.
+ */
+
+import { CourtPile, contentsOf, courtCard, securedCards } from '@arcs/engine'
+import type { FactionId, GameState, Resource } from '@arcs/engine'
+
+import { golemGate, golemKind, golemName, golemsInPlay } from './caretaker.js'
+import type { GolemKind } from './caretaker.js'
+import { FATE, fateOf, objectiveOf } from './fates.js'
+import { campaignState, withCampaignState } from './state.js'
+import type { FateId, Resolution } from './state.js'
+
+const RESOURCES: readonly Resource[] = ['Material', 'Fuel', 'Weapon', 'Relic', 'Psionic']
+
+/** The Advocate's Liaison cards, by the suit each matches. The card names Weapon's "Weapons". */
+const LIAISONS: Readonly<Record<Resource, string>> = {
+  Material: 'Material Liaisons',
+  Fuel: 'Fuel Liaisons',
+  Weapon: 'Weapons Liaisons',
+  Relic: 'Relic Liaisons',
+  Psionic: 'Psionic Liaisons',
+}
+
+/** The Caretaker's Unstable cards, by the Golem each matches. */
+const UNSTABLE: Readonly<Record<GolemKind, string>> = {
+  warrior: 'Unstable Warrior',
+  protector: 'Unstable Protector',
+  seeker: 'Unstable Seeker',
+  harvester: 'Unstable Harvester',
+}
+
+const LOYAL_CARDS = 'the 5 Loyal cards (Engineers, Pilots, Marines, Empaths and Keepers)'
+
+/** "a, b and c". */
+function list(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+/** The steps of one fate's Act I Resolution card, for a completed or a failed objective. */
+function steps(state: GameState, faction: FactionId, fate: FateId, completed: boolean): string[] {
+  switch (fate) {
+    case 'steward':
+      return completed
+        ? [
+            'add Council Intrigue, Tax Collectors and Hunter Squads to the Court deck',
+            'add the Imperial Protectors law to the rules booklet',
+            'scrap Empire Falls and the 2 Lesser Regents',
+          ]
+        : [
+            'scrap Council Intrigue, Tax Collectors, Hunter Squads and Imperial Protectors',
+            'add Empire Falls and the 2 Lesser Regents to the Court deck',
+            'add Dealmakers to the Court deck',
+          ]
+
+    case 'founder':
+      return completed
+        ? [
+            'gain Book of Liberation',
+            'add the 3 Political Intrigues to the Court deck',
+            "set the 2 Construction Unions and 2 Admin Unions aside for the Founder's Act II Resolution card",
+          ]
+        : [
+            'scrap Book of Liberation and the 3 Political Intrigues',
+            'add the 2 Construction Unions and 2 Admin Unions to the Court deck',
+          ]
+
+    case 'magnate': {
+      if (!completed) {
+        return ['scrap Elder Broker, Relic Fence and Prison Wardens', 'add the 5 Cartels to the Court deck']
+      }
+      // Only what is in the discard pile comes back; a step with nothing to move is left out.
+      const discard = contentsOf(state.courtCards, CourtPile.discard())
+      const back = ['bc02', 'bc09'].filter((id) => discard.includes(id)).map((id) => courtCard(id).name)
+      return [
+        'add Elder Broker, Relic Fence and Prison Wardens to the Court deck',
+        "set the 5 Cartels aside for the Magnate's Act II Resolution card",
+        ...(back.length === 0 ? [] : [`return ${list(back)} from the Court discard pile to the Court deck`]),
+      ]
+    }
+
+    case 'advocate': {
+      if (completed) {
+        return [
+          'add Guild Overseers, the 5 Liaisons and Diplomatic Fiasco to the Court deck',
+          'scrap Guild Struggle',
+        ]
+      }
+      // A suit counts where the Advocate holds more of its Guild cards than each rival does.
+      const count = (f: FactionId, suit: Resource): number =>
+        securedCards(state, f).filter((id) => courtCard(id).suit === suit).length
+      const rivals = state.factions.filter((f) => f !== faction)
+      const most = RESOURCES.filter((suit) => rivals.every((r) => count(faction, suit) > count(r, suit)))
+      const added = most.map((suit) => LIAISONS[suit])
+      const scrapped = RESOURCES.filter((suit) => !most.includes(suit)).map((suit) => LIAISONS[suit])
+      return [
+        'add Guild Overseers to the Court deck',
+        added.length === 0
+          ? 'scrap the 5 Liaisons, holding the most Guild cards of no suit'
+          : `add ${list(added)} to the Court deck${scrapped.length === 0 ? '' : ` and scrap ${list(scrapped)}`}`,
+        'scrap Diplomatic Fiasco',
+        'add Guild Struggle to the Court deck',
+      ]
+    }
+
+    case 'caretaker': {
+      const onMap = golemsInPlay(state).filter((g) => golemGate(state, g) !== undefined)
+      const named = onMap.length === 0 ? undefined : list(onMap.map(golemName))
+      if (completed) {
+        return [
+          'scrap Golem Beacon',
+          named === undefined ? 'no Golem was on the map for the Golem Hearth' : `place ${named} from the map onto the Golem Hearth`,
+          `add ${state.factions.length} lore cards, 1 per player, at random from the lore deck to the Court deck`,
+          'add the 4 Unstable cards to the Court deck',
+        ]
+      }
+      // The Golems on the map are scrapped first; the ones left are those still in play.
+      const kept = golemsInPlay(state).filter((g) => golemGate(state, g) === undefined).map(golemKind)
+      const added = kept.map((k) => UNSTABLE[k])
+      return [
+        'scrap Golem Beacon',
+        'add Stone-Speakers to the Court deck',
+        named === undefined ? 'no Golem was on the map to scrap' : `scrap ${named} from the map`,
+        added.length === 0
+          ? 'scrap the 4 Unstable cards, with no Golem still in play'
+          : `add ${list(added)} to the Court deck${added.length === 4 ? '' : ' and scrap the other Unstable cards'}`,
+      ]
+    }
+
+    case 'partisan': {
+      if (completed) {
+        return [
+          `add ${LOYAL_CARDS} to the Court deck`,
+          'gain Galactic Bards',
+          'scrap Spacing Union, Arms Union and the 2 Outrage Spreads',
+        ]
+      }
+      const outrage = state.outraged[faction] ?? []
+      return [
+        `scrap ${LOYAL_CARDS}`,
+        'add Galactic Bards, Spacing Union, Arms Union and the 2 Outrage Spreads to the Court deck',
+        `scrap Partisan Seizing and clear their Outrage${outrage.length === 0 ? ', of which they had none' : ` (${list(outrage)})`}`,
+      ]
+    }
+
+    case 'admiral':
+      return completed
+        ? [
+            'gain Honor Guard',
+            'add the 2 Rogue Admirals and 2 Court Enforcers to the Court deck',
+            'scrap the 2 Imperial Defectors',
+          ]
+        : [
+            'scrap the Use Imperial Foundries edict from the rules booklet',
+            'scrap Honor Guard and the 2 Rogue Admirals',
+            'add the 2 Court Enforcers and 2 Imperial Defectors to the Court deck',
+          ]
+  }
+}
+
+/**
+ * Resolve Fate: each fate player, in turn order, resolves their Resolution card, and a player who
+ * failed loses the Power their objective marker stands on, down to 0. A player with no fate has
+ * no card.
+ */
+export function resolveFates(state: GameState): GameState {
+  let next = state
+  const resolutions: Partial<Record<FactionId, Resolution>> = {}
+  for (const faction of state.factions) {
+    const fate = fateOf(state, faction)
+    const left = objectiveOf(state, faction)
+    if (fate === undefined || left === undefined) continue
+    const completed = left === 0
+    const power = next.power[faction] ?? 0
+    const resolution: Resolution = {
+      fate,
+      completed,
+      short: left,
+      powerLost: Math.min(left, Math.max(power, 0)),
+      steps: steps(state, faction, fate, completed),
+    }
+    resolutions[faction] = resolution
+    const who = `${faction}, the ${FATE[fate].name}`
+    next = {
+      ...next,
+      power: completed ? next.power : { ...next.power, [faction]: power - resolution.powerLost },
+      log: [
+        ...next.log,
+        completed
+          ? `${who}, completed their objective`
+          : `${who}, failed their objective by ${left} and lost ${resolution.powerLost} Power`,
+        ...resolution.steps.map((s) => `${faction}'s Resolution: ${s}`),
+      ],
+    }
+  }
+  return withCampaignState(next, { resolutions })
+}
+
+/** A player's resolved Resolution card, once the act has ended. */
+export function resolutionOf(state: Pick<GameState, 'ext'>, faction: FactionId): Resolution | undefined {
+  return campaignState(state).resolutions[faction]
+}

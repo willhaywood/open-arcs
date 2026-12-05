@@ -2080,3 +2080,89 @@ saves rebuild byte for byte.
   "Only Imperial ships" from a system with the Admiral's own ship, which stayed behind. No console
   errors.
 - The full suite passes, 1859 tests in 96 files, and the typecheck is clean.
+
+## 26. Resolve Fate: the Resolution cards
+
+The rules are the campaign rulebook's Intermission (p28) and its page on objectives (p8), and the
+first Resolution card of each of the seven Fate Sets that are built, read from the repo's own art
+(`fNN-04` for most; `f02-03`, `f03-03` and `f05-07`). The second Resolution card in each set is
+Act II's. The official errata touch one Act I Resolution card, the Founder's, and only its pointer
+to the Founder's next Resolution card, which is Act II's.
+
+The Intermission comes after Acts I and II. Its first step, Resolve Fate, is the one built: each
+player resolves the Resolution card in their Fate Set for the act, by whether they completed or
+failed their objective, and a player who failed loses Power equal to the space their objective
+marker stands on, down to 0. This replaces the "Intermission, not built" items in sections 13 and 17 to 25
+as far as the Resolution card goes.
+
+**As built.**
+
+- **When the third chapter has been scored,** and the objectives that read the map at a chapter's
+  end have read it, each fate player resolves their card in turn order. A marker on 0 is a
+  completed objective, any other space a failed one. A player with no fate has no card.
+- **A failure's Power is taken,** down to 0, and the game names the power leader after it, so a
+  player who led into the Intermission can finish behind one who completed their objective.
+- **The card's other steps are worked out from the table and kept,** in
+  `CampaignState.resolutions`, and logged one line a step ("blue's Resolution: …"). They add
+  cards to the Court deck, scrap them, set them aside, change the rules booklet and hand cards to
+  the player, all for Act II, which is not built. So nothing on the table changes but the Power,
+  and the cards the steps name are named only.
+- **Steps that read the table** read it as the act ends:
+  - **Magnate, completed:** Mining Interest and Shipping Interest come back to the Court deck only
+    from the Court discard pile; the step is left out when neither is there.
+  - **Advocate, failed:** a Liaison card is added for each suit of which the Advocate holds more
+    Guild cards than each rival, and the rest are scrapped.
+  - **Caretaker:** the Golems on the map go onto the Golem Hearth on a success and are scrapped on a
+    failure. On a failure, an Unstable card is added for each Golem still in play, off the map,
+    and the rest are scrapped. On a success, the lore cards added are counted, 1 per player.
+  - **Partisan, failed:** the Outrage cleared is named.
+
+**On screen.** The Game Over screen gives each fate player's outcome, "objective complete",
+"failed by 9: −9 power" or "failed by 13: no power to lose", beside a Power total that already
+counts it, and their Resolution card's
+steps beneath: open for the winner, folded for the others.
+
+**Readings.**
+
+- **Power does not go below 0** (decided by the project owner). A failure costs the marker's
+  space or the player's Power, whichever is less. The rulebook's mention of a player with less than
+  1 Power reads as a player on 0.
+- **The order is turn order.** Each step reads only its own player's cards and the table as the act
+  ended, so the order changes nothing but the log.
+- **"Your Guild Overseers" and "your Stone-Speakers"** are the Fate Set's own cards, added
+  wherever they are (confirmed by the project owner). The reference implementation adds them only
+  from the player's hand, and adds the Steward's Dealmakers only from the Steward's; the cards say
+  only to add them.
+- **"Set aside"** is this project's word for the Founder's and the Magnate's "place behind the next
+  Resolution card": the cards wait for Act II's Resolution card.
+- **The Caretaker's lore cards** are counted, not drawn. The draw is random and reads the lore deck
+  as Act II will build it.
+- **Golems still in play** are those not on the map once the map's are scrapped: in a player's
+  slots or on the Golem Hearth.
+
+**Not built, or open.**
+
+- **The rest of the Intermission:** clear the Court, the pieces, damage and initiative steps, and
+  choosing new fates.
+- **What the steps do:** the Court cards, the law and the lore they name, and the Resolution
+  cards' changes to the Court deck. They are Act II's.
+- **The eighth fate,** the Believer.
+- **Acts II and III.**
+
+**Checks.**
+
+- `packages/campaign/test/resolution.test.ts`, 8 tests: a failure's Power taken, stopping at 0,
+  and the leader named after it; no card for a player with no fate; nothing resolved
+  before the last chapter; each fate's card completed and failed; the Magnate's Interests only from
+  the discard pile; the Advocate's Liaisons by suit, a tie not counting; the Caretaker's Golems on
+  and off the map; the Partisan's Outrage.
+- The Steward's and the Founder's act-end tests now expect the failure's line and its Power.
+- A save, replayed by the replay test: `saves/campaigns/act-end.json`, a four-fate game on its last
+  question, where every choice ends Act I. Red, the Steward, leads with 10 Power and fails by 9;
+  yellow, the Magnate, completes their objective and finishes first with 3. Blue and white fail by
+  more than they have and end on 0.
+- In the browser, with a real click, from that save: Cancel ended the act; the Game Over screen
+  showed yellow first with the Magnate's card open; red failed by 9 and lost 9, blue failed by 18
+  and lost the 5 they had, and white, on 0, had "no power to lose"; blue's folded card opened to the Advocate's steps, the Relic Liaisons among them.
+  No console errors.
+- The full suite passes, 1869 tests in 97 files, and the typecheck is clean.

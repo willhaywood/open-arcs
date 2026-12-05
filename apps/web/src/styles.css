@@ -6731,6 +6731,28 @@ button {
 .gos-runner .gos-fate {
   text-align: center;
 }
+/* The Resolution card's steps: what the act's end does to the Court and the booklet for Act II. */
+.gos-resolution {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.gos-resolution summary {
+  cursor: pointer;
+  color: #c9b8f5;
+  font-variant: small-caps;
+}
+.gos-resolution ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gos-runner .gos-resolution {
+  font-size: 11px;
+  align-self: stretch;
+}
 
 /* --- campaign: the Empire sheet -------------------------------------------
    A console dialog like the rest, edged in Imperial purple where a battle is edged in red. */

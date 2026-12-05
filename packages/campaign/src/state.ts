@@ -257,6 +257,23 @@ export interface CampaignState {
    * ships in the fleet (`admiral.ts`). Its hits and its ransack read it.
    */
   readonly imperialAttack: boolean
+  /**
+   * Each fate player's Resolution card, resolved when the act ends (`resolution.ts`). Empty until
+   * then.
+   */
+  readonly resolutions: Readonly<Partial<Record<FactionId, Resolution>>>
+}
+
+/** A fate player's Act I Resolution card, as the act left it (`resolution.ts`). */
+export interface Resolution {
+  readonly fate: FateId
+  readonly completed: boolean
+  /** The space the objective marker stood on: how far short a failed objective fell. */
+  readonly short: number
+  /** The Power the failure cost: `short`, or what the player had if that was less. 0 if completed. */
+  readonly powerLost: number
+  /** The card's steps for the outcome, worked out from the table, in this project's words. */
+  readonly steps: readonly string[]
 }
 
 const NOT_STARTED: CampaignState = {
@@ -276,6 +293,7 @@ const NOT_STARTED: CampaignState = {
   awakeGolems: [],
   golemResume: undefined,
   imperialAttack: false,
+  resolutions: {},
 }
 
 /**

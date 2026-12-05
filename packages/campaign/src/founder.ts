@@ -15,7 +15,7 @@
  * are placed (docs/23).
  *
  * The other way out the objective names is calling a Summit (`summit.ts`). The objective's
- * reward and penalty are the Intermission's, which is not built (docs/23).
+ * Resolution card, and the Power a failure costs, are resolved when the act ends (`resolution.ts`).
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */
