@@ -17,6 +17,8 @@ import {
   advance,
   applyExternal,
   battleFleet,
+  canTake,
+  connectedSystems,
   contentsOf,
   courtCard,
   hasGuild,
@@ -25,6 +27,7 @@ import {
   replayGame,
   rules,
   startGame,
+  system as systemInfo,
   unhandled,
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
@@ -240,6 +243,107 @@ describe('Imperial Officers: the Presence Law lifted', () => {
 
 // --- the objective -----------------------------------------------------------------------------
 
+describe('Imperial Officers: Imperial ships moved alone', () => {
+  /** Every piece off `s`. */
+  const emptied = (state: GameState, s: SystemId): GameState =>
+    ['red', 'yellow', 'blue', 'empire', 'free', 'blights'].reduce((x, c) => clearing(x, s, c), state)
+
+  /**
+   * A planet beside a gate that has a further gate beyond it, all three cleared, with `ships`
+   * Imperial ships on the planet and, where `port` says so, a starport of yellow's there.
+   */
+  function launchpad(ships: number, port: boolean): { state: GameState; planet: SystemId; gate: SystemId; beyond: SystemId } {
+    const base = set()
+    for (const planet of base.board.systems) {
+      if (systemInfo(planet).isGate) continue
+      for (const gate of connectedSystems(base.board, planet)) {
+        if (!systemInfo(gate).isGate) continue
+        const beyond = connectedSystems(base.board, gate).find((x) => x !== planet && systemInfo(x).isGate)
+        if (beyond === undefined) continue
+        let state = [planet, gate, beyond].reduce(emptied, base)
+        state = adding(state, planet, 'empire', 'Ship', ships)
+        if (port) state = adding(state, planet, 'yellow', 'Starport')
+        return { state, planet, gate, beyond }
+      }
+    }
+    throw new Error('no planet beside a gate with a gate beyond')
+  }
+
+  const take = (state: GameState, faction: FactionId = 'yellow'): RuleResult =>
+    run(state, { type: 'action/take', faction, action: 'Move', then: STOP })
+  const picks = (r: RuleResult): Action[] => asked(r).filter((a) => a.type === 'campaign/imperial-pick')
+
+  it('a Move offers the holder Imperial ships from a system with none of theirs; nobody else', () => {
+    const { state, planet, gate } = launchpad(2, false)
+    const r = take(state)
+    expect(picks(r).map((a) => [a['from'], a['to']])).toContainEqual([planet, gate])
+    expect(labels(r)).toContain(`Move Imperial ships ${planet} → ${gate} (2 ships)`)
+    // Blue is a regent without the card.
+    expect(picks(take({ ...state, current: 'blue' }, 'blue'))).toEqual([])
+  })
+
+  it('moves the number chosen, fresh ships first, and with no starport the move ends there', () => {
+    let { state, planet, gate } = launchpad(3, false)
+    const damaged = piecesAt(state, planet, 'empire', 'Ship')[0]!
+    state = { ...state, damaged: [...state.damaged, damaged] }
+    let r = choose(take(state), `Move Imperial ships ${planet} → ${gate} (3 ships)`)
+    expect(labels(r)).toEqual(['Move 3 Imperial ships to ' + gate, 'Move 2 Imperial ships to ' + gate, 'Move 1 Imperial ship to ' + gate, 'Cancel'])
+    r = choose(r, `Move 2 Imperial ships to ${gate}`)
+    expect(stopped(r)).toBe(true)
+    expect(piecesAt(r.state, gate, 'empire', 'Ship')).not.toContain(damaged)
+    expect(piecesAt(r.state, gate, 'empire', 'Ship')).toHaveLength(2)
+    expect(piecesAt(r.state, planet, 'empire', 'Ship')).toEqual([damaged])
+    expect(r.state.log).toContain(`yellow moved 2 Imperial ships ${planet} → ${gate}`)
+  })
+
+  it('a Move is open to the holder with Imperial ships and no ship of their own on the map', () => {
+    let { state } = launchpad(2, false)
+    for (const s of state.board.systems) state = clearing(state, s, 'yellow')
+    expect(canTake(state, 'yellow', 'Move', STOP)).toBe(true)
+    expect(canTake(withCampaignState(state, { regents: ['red', 'blue'] }), 'yellow', 'Move', STOP)).toBe(false)
+  })
+
+  it('where the holder has ships, their fleet\'s question offers the Imperial ships alone', () => {
+    let { state, planet, gate } = launchpad(2, false)
+    state = adding(state, planet, 'yellow', 'Ship', 2)
+    const pick: Action = { type: 'action/move-pick', faction: 'yellow', from: planet, to: gate, then: STOP }
+    expect(picks(take(state)).some((a) => a['from'] === planet)).toBe(false)
+    let r = run(state, pick)
+    expect(labels(r)).toEqual(['Move 2 ships to ' + gate, 'Move 1 ship to ' + gate, 'Only Imperial ships', 'Cancel'])
+    r = choose(choose(r, 'Only Imperial ships'), `Move 2 Imperial ships to ${gate}`)
+    expect(piecesAt(r.state, gate, 'empire', 'Ship')).toHaveLength(2)
+    expect(piecesAt(r.state, planet, 'yellow', 'Ship')).toHaveLength(2)
+    // A regent without the card is not offered it.
+    const given = { ...state, courtCards: move(state.courtCards, IMPERIAL_OFFICERS, CourtPile.secured('red')) }
+    expect(labels(run(given, pick))).not.toContain('Only Imperial ships')
+  })
+
+  it('from the holder\'s starport into a gate, the Imperial ships run on along the gates', () => {
+    const { state, planet, gate, beyond } = launchpad(2, true)
+    expect(labels(take(state))).toContain(`Move Imperial ships ${planet} → ${gate} (2 ships) — and further`)
+    let r = choose(choose(take(state), `Move Imperial ships ${planet} → ${gate} (2 ships) — and further`), `Move 2 Imperial ships to ${gate}`)
+    expect(labels(r)).toContain('Stop here')
+    const onward = asked(r).find((a) => a.type === 'action/move-more' && a['to'] === beyond)!
+    r = advance(r.state, onward, registry)
+    r = choose(r, `Continue 1 ship to ${beyond} (leave 1 behind)`)
+    expect(piecesAt(r.state, beyond, 'empire', 'Ship')).toHaveLength(1)
+    expect(piecesAt(r.state, gate, 'empire', 'Ship')).toHaveLength(1)
+    expect(r.state.log).toContain(`yellow continued 1 Imperial ship to ${beyond} (1 stayed behind)`)
+    expect(campaignState(r.state).escorting).toBe(false)
+  })
+
+  it('an Outlaw\'s gate ends the run; a rival regent\'s does not', () => {
+    const { state, planet, gate } = launchpad(2, true)
+    const go = (s: GameState): RuleResult =>
+      choose(run(s, { type: 'campaign/imperial-pick', faction: 'yellow', from: planet, to: gate, then: STOP }), `Move 2 Imperial ships to ${gate}`)
+    const regentGate = adding(state, gate, 'blue', 'Ship', 3)
+    expect(stopped(go(regentGate))).toBe(false)
+    const outlawGate = outlaw(adding(state, gate, 'red', 'Ship', 3), 'red')
+    expect(rules(outlawGate, 'red', gate)).toBe(true)
+    expect(stopped(go(outlawGate))).toBe(true)
+  })
+})
+
 describe('Prove Yourself as a New Admiral', () => {
   it('winning is first and untied in a declared ambition; an undeclared lead wins nothing', () => {
     const state = set()
@@ -418,7 +522,7 @@ function player(ask: { actions: readonly Action[] }, seed: number, i: number): A
 
 describe('whole games with an Admiral', () => {
   it('the marker only moves down, and only while a regent; Officers is never an Outlaw\'s; every save replays', () => {
-    const seen = { ships: 0, trophies: 0, foundries: 0 }
+    const seen = { ships: 0, trophies: 0, foundries: 0, alone: 0, runs: 0 }
 
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 6; seed++) {
@@ -450,6 +554,8 @@ describe('whole games with an Admiral', () => {
           if (line.includes('for Imperial ships placed')) seen.ships += 1
           if (line.includes('for Trophies taken')) seen.trophies += 1
           if (line.includes('(Use Imperial Foundries)')) seen.foundries += 1
+          if (/ moved \d+ Imperial ships? /.test(line)) seen.alone += 1
+          if (/ continued \d+ Imperial ships? /.test(line)) seen.runs += 1
         }
 
         const again = replayGame(o, r.state.journal, registry)
@@ -461,6 +567,8 @@ describe('whole games with an Admiral', () => {
     expect(seen.foundries).toBeGreaterThan(3)
     expect(seen.ships).toBeGreaterThan(0)
     expect(seen.trophies).toBeGreaterThan(0)
+    expect(seen.alone).toBeGreaterThan(0)
+    expect(seen.runs).toBeGreaterThan(0)
     // Random play does not leave the Empire with the card in hand; the burial has its own tests above.
   })
 })

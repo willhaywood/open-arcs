@@ -9,15 +9,25 @@
  * to the base rules untouched and sets the Imperial ships down beside the fleet. The same question
  * is asked again at every leg of a catapult run, since the fleet may pick up or drop Imperial
  * ships at each gate.
+ *
+ * Imperial Officers' holder ignores the Movement Law (`admiral.ts`): any number of Imperial ships
+ * come along, and Imperial ships move with no Loyal ship at all. That second move is this module's
+ * own, offered beside the holder's fleets on a Move. Its opening leg is made here, catapult
+ * included, and further legs go by the base rules' catapult, as a fleet's do.
  */
 
 import {
   Continue as C,
   Location,
   StandardActionsModule,
+  connectedSystems,
   contentsOf,
   move,
+  offerMoveMore,
   parseFigureId,
+  present,
+  rules,
+  system as systemInfo,
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
@@ -152,4 +162,187 @@ export function performEscort(state: GameState, action: Action): RuleResult {
     ),
     continue: base.continue,
   }
+}
+
+// --- Imperial ships alone ----------------------------------------------------------------------
+
+/**
+ * Whether gate `gate` ends a regent's catapult run with Imperial ships in it, mixed or alone:
+ * Blight in the gate, or an outlaw's control of it ("Outlaw control of gates ends Catapult moves of
+ * Regent and/or Imperial pieces"). Neither the Empire's control nor a rival regent's stops it.
+ */
+export function endsImperialRun(state: GameState, faction: FactionId, gate: SystemId): boolean {
+  if (present(state, 'blights', gate)) return true
+  return state.factions.some((e) => e !== faction && !isRegent(state, e) && rules(state, e, gate))
+}
+
+const isImperialShip = (id: FigureId): boolean => {
+  const f = parseFigureId(id)
+  return f.color === 'empire' && f.piece === 'Ship'
+}
+
+/** The faction's own ships in a system. */
+function ownShipsAt(state: GameState, faction: FactionId, s: SystemId): FigureId[] {
+  return contentsOf(state.figures, Location.system(s)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.color === faction && f.piece === 'Ship'
+  })
+}
+
+/**
+ * Whether Imperial ships moved alone from `from` to `to` may carry on as a catapult: the holder
+ * launches from a starport they may use, their own or a Free one in a system they control (the
+ * base rule and `laws.ts`), into a gate their run is not stopped at.
+ */
+function launches(state: GameState, faction: FactionId, from: SystemId, to: SystemId): boolean {
+  if (!systemInfo(to).isGate) return false
+  const port = contentsOf(state.figures, Location.system(from)).some((id) => {
+    const f = parseFigureId(id)
+    if (f.piece !== 'Starport') return false
+    return f.color === faction || (f.color === 'free' && rules(state, faction, from))
+  })
+  return port && !endsImperialRun(state, faction, to)
+}
+
+/**
+ * Where and to: a move of Imperial ships alone. `only` marks the one offered inside a fleet's "how
+ * many?" question, from a system where the holder has ships of their own.
+ */
+const ImperialPick = (faction: FactionId, from: SystemId, to: SystemId, then: Action, only = false): Action => ({
+  type: 'campaign/imperial-pick',
+  faction,
+  from,
+  to,
+  then,
+  ...(only ? { only: true } : {}),
+})
+
+/**
+ * For the `moveExtras` hook: the holder's moves of Imperial ships alone, from each system with
+ * Imperial ships and none of the holder's own. Where the holder has ships, the same move is offered
+ * in that fleet's "how many?" question instead (`withImperialOnly`), so the map has one move for
+ * each system and destination.
+ */
+export function imperialMoves(state: GameState, faction: FactionId, then: Action): Action[] {
+  if (!escortsAny(state, faction)) return []
+  const options: Action[] = []
+  for (const from of state.board.systems) {
+    const n = imperialShipsAt(state, from).length
+    if (n === 0 || ownShipsAt(state, faction, from).length > 0) continue
+    for (const to of connectedSystems(state.board, from)) {
+      options.push({
+        ...ImperialPick(faction, from, to, then),
+        label:
+          `Move Imperial ships ${from} → ${to} (${n} ship${n === 1 ? '' : 's'})` +
+          (launches(state, faction, from, to) ? ' — and further' : ''),
+      })
+    }
+  }
+  return options
+}
+
+/**
+ * A fleet's "how many?" question, with Imperial ships where it starts: the holder may instead move
+ * the Imperial ships alone, leaving their own behind.
+ */
+export function withImperialOnly(state: GameState, action: Action, base: RuleResult): RuleResult {
+  const faction = action['faction'] as FactionId
+  const from = action['from'] as SystemId
+  if (base.continue.kind !== 'ask' || !escortsAny(state, faction)) return base
+  if (imperialShipsAt(state, from).length === 0) return base
+  const only: Action = {
+    ...ImperialPick(faction, from, action['to'] as SystemId, action['then'] as Action, true),
+    label: 'Only Imperial ships',
+  }
+  const actions = base.continue.actions
+  const out = actions.findIndex((a) => a.type === 'action/skip')
+  const at = out === -1 ? actions.length : out
+  return {
+    state: base.state,
+    continue: { ...base.continue, actions: [...actions.slice(0, at), only, ...actions.slice(at)] },
+  }
+}
+
+/** How many Imperial ships go. */
+export function offerImperialCount(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const from = action['from'] as SystemId
+  const to = action['to'] as SystemId
+  const then = action['then'] as Action
+  const n = imperialShipsAt(state, from).length
+  if (n === 0) return { state, continue: C.then(then) }
+  const options: Action[] = []
+  for (let k = n; k >= 1; k--) {
+    options.push({
+      type: 'campaign/imperial-move',
+      faction,
+      from,
+      to,
+      count: k,
+      then,
+      label: `Move ${k} Imperial ship${k === 1 ? '' : 's'} to ${to}`,
+    })
+  }
+  options.push({ type: 'action/skip', faction, then, label: 'Cancel' })
+  return { state, continue: C.ask(faction, options, `Imperial ships to ${to} — how many?`) }
+}
+
+/**
+ * The opening leg. Fresh ships go first, as the base rules order a fleet. Whether the run goes on
+ * is read from the board before the ships land, as the base rules read it; further legs are the
+ * base rules' own (`offerMoveMore`), with the run marked as carrying Imperial ships.
+ */
+export function performImperialMove(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const from = action['from'] as SystemId
+  const to = action['to'] as SystemId
+  const then = action['then'] as Action
+  const group = imperialShipsAt(state, from).slice(0, action['count'] as number)
+  if (group.length === 0) return { state, continue: C.then(then) }
+
+  const onward = launches(state, faction, from, to)
+  let figures = state.figures
+  for (const id of group) figures = move(figures, id, Location.system(to))
+  const n = group.length
+  const next: GameState = {
+    ...state,
+    figures,
+    log: [...state.log, `${faction} moved ${n} Imperial ship${n === 1 ? '' : 's'} ${from} → ${to}`],
+  }
+  if (!onward) return { state: next, continue: C.then(then) }
+  return { state: next, continue: offerMoveMore(withCampaignState(next, { escorting: true }), faction, to, group, then) }
+}
+
+/**
+ * A further leg of a run of Imperial ships alone: `count` of the group go on to `to`, the rest
+ * stay. It is the base rules' catapult leg less Gate Ports' toll, which the reference implementation
+ * takes only when the mover's own ships move. Whether the run goes on is read before the ships land,
+ * as the base rules read it. Undefined for a fleet of the mover's own, which goes on as before.
+ */
+export function performImperialLeg(state: GameState, action: Action): RuleResult | undefined {
+  if (action.type !== 'action/move-more-go') return undefined
+  const group = action['group'] as readonly FigureId[]
+  if (!group.some(isImperialShip)) return undefined
+  const faction = action['faction'] as FactionId
+  const to = action['to'] as SystemId
+  const then = action['then'] as Action
+  const home = state.figures.at.get(group[0]!)
+  const going = group.filter((id) => state.figures.at.get(id) === home).slice(0, action['count'] as number)
+  if (going.length === 0) return { state, continue: C.then(then) }
+
+  const onward = systemInfo(to).isGate && !endsImperialRun(state, faction, to)
+  let figures = state.figures
+  for (const id of going) figures = move(figures, id, Location.system(to))
+  const n = going.length
+  const left = group.length - n
+  const next: GameState = {
+    ...state,
+    figures,
+    log: [
+      ...state.log,
+      `${faction} continued ${n} Imperial ship${n === 1 ? '' : 's'} to ${to}` + (left > 0 ? ` (${left} stayed behind)` : ''),
+    ],
+  }
+  if (!onward) return { state: next, continue: C.then(then) }
+  return { state: next, continue: offerMoveMore(withCampaignState(next, { escorting: true }), faction, to, going, then) }
 }

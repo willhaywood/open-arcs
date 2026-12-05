@@ -149,6 +149,11 @@ export interface RuleHooks {
    */
   readonly preludeExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
   /**
+   * Moves a mode adds to `faction`'s Move, beside its own fleets: the campaign's Imperial ships
+   * moved alone by Imperial Officers' holder. Each comes back to `then` when it is done.
+   */
+  readonly moveExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
+  /**
    * Checked before every step the rules take. A mode with something that must be settled first
    * (the campaign's Golems, spent or discarded and waiting to be placed) answers with the result
    * that settles it, and later resumes `next`, the continuation it interrupted. With no answer,

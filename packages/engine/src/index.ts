@@ -62,6 +62,7 @@ export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,
   canTake,
+  offerMoveMore,
   overflowThen,
 } from './rules/standard-actions.js'
 export {

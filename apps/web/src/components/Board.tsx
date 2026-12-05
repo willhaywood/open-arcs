@@ -281,8 +281,10 @@ function moveGraph(cont: Continue): {
   const onward = new Map<string, Action>()
   if (cont.kind !== 'ask') return { origins, onward }
   for (const a of cont.actions) {
-    // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is.
-    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek') {
+    // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is, and so are
+    // Imperial ships moved alone, except the one a fleet's own question offers (`only`).
+    const imperial = a.type === 'campaign/imperial-pick' && a['only'] !== true
+    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial) {
       const from = a['from'] as string
       const to = a['to'] as string
       const dests = origins.get(from) ?? new Map<string, Action>()
@@ -295,6 +297,12 @@ function moveGraph(cont: Continue): {
   return { origins, onward }
 }
 
+/** Whose ships a move carries: a catapult leg names them in its group, an opening leg is the mover's. */
+function shipColor(a: Action): string {
+  const first = (a['group'] as readonly string[] | undefined)?.[0]
+  return first === undefined ? (a['faction'] as string) : parseFigureId(first).color
+}
+
 /**
  * A pending "how many ships continue?" decision, if the engine is asking one.
  *
@@ -304,23 +312,27 @@ function moveGraph(cont: Continue): {
 function fleetChoice(cont: Continue): {
   to: string
   faction: string
-  /** The campaign's "how many Imperial ships come too", rather than a count of your own. */
+  /** The campaign's "how many Imperial ships", rather than a count of your own. */
   escort: boolean
+  /** The engine's own question, which says whether the Movement Law's limit applies. */
+  prompt: string
   options: { count: number; action: Action }[]
 } | null {
   if (cont.kind !== 'ask') return null
   /*
    * The campaign's escort question is the same picture — rows of ships at the destination, pick a
-   * row — so it rides the same picker, drawn with the Empire's ships and with a row for none.
+   * row — so it rides the same picker, drawn with the Empire's ships and with a row for none. So
+   * does Imperial Officers' "how many Imperial ships" for Imperial ships moved alone.
    */
-  const escorts = cont.actions.filter((a) => a.type === 'campaign/escort')
+  const escorts = cont.actions.filter((a) => a.type === 'campaign/escort' || a.type === 'campaign/imperial-move')
   if (escorts.length > 0) {
     return {
       to: escorts[0]!['to'] as string,
       faction: 'empire',
       escort: true,
+      prompt: cont.prompt ?? '',
       options: escorts
-        .map((a) => ({ count: a['imperial'] as number, action: a }))
+        .map((a) => ({ count: (a['imperial'] ?? a['count']) as number, action: a }))
         .sort((a, b) => b.count - a.count),
     }
   }
@@ -330,8 +342,11 @@ function fleetChoice(cont: Continue): {
   if (opts.length === 0) return null
   return {
     to: opts[0]!['to'] as string,
-    faction: opts[0]!['faction'] as string,
+    // Drawn in the color of the ships going, not the mover's: a catapult leg may be Imperial ships
+    // moved alone by Imperial Officers' holder.
+    faction: shipColor(opts[0]!),
     escort: false,
+    prompt: cont.prompt ?? '',
     options: opts
       .map((a) => ({ count: a['count'] as number, action: a }))
       .sort((a, b) => b.count - a.count),
@@ -596,6 +611,11 @@ export function Board({ state, cont }: Props): JSX.Element {
   const moveOut =
     cont.kind === 'ask' && (picking || fleet !== null)
       ? cont.actions.find((a) => a.type === 'action/skip')
+      : undefined
+  // Campaign: Imperial Officers' holder may send the Imperial ships alone from a fleet's question.
+  const imperialOnly =
+    cont.kind === 'ask' && fleet !== null
+      ? cont.actions.find((a) => a.type === 'campaign/imperial-pick' && a['only'] === true)
       : undefined
   const buildOut =
     cont.kind === 'ask' && builds.size > 0
@@ -932,8 +952,13 @@ export function Board({ state, cont }: Props): JSX.Element {
       {fleet !== null ? (
         <div className="board-hint">
           {fleet.escort
-            ? `Imperial ships to bring along to ${fleet.to} — one for each of your own`
+            ? fleet.prompt
             : `Click the ships that carry on to ${fleet.to} — the rest stay behind`}
+          {imperialOnly !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(imperialOnly)}>
+              {String(imperialOnly['label'] ?? 'Only Imperial ships')}
+            </button>
+          ) : null}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}

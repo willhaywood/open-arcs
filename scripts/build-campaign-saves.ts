@@ -606,11 +606,26 @@ function partisan(): Parked[] {
 function admiral(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', blue: 'admiral' }
   let best: (Parked & { score: number }) | undefined
+  // And a Move with Imperial ships to move alone, preferring one that runs on along the gates.
+  let alone: (Parked & { score: number }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
+      const picks = ask.actions.filter((a) => a.type === 'campaign/imperial-pick')
+      const runs = picks.filter((a) => String(a['label']).endsWith('and further')).length
+      const score = runs * 100 + picks.length
+      if (picks.length > 0 && (alone === undefined || score > alone.score)) {
+        alone = {
+          file: 'admiral-alone.json',
+          what: 'blue, the Admiral, is at a Move with Imperial ships to move alone',
+          seed,
+          options,
+          result: r,
+          score,
+        }
+      }
       const replaces = ask.actions.filter((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined)
       if (replaces.length > 0 && (best === undefined || replaces.length > best.score)) {
         best = {
@@ -627,7 +642,8 @@ function admiral(): Parked[] {
     }
   }
   if (best === undefined) throw new Error('no Admiral game reached Use Imperial Foundries with a ship to replace')
-  return [best]
+  if (alone === undefined) throw new Error('no Admiral game reached a Move with Imperial ships to move alone')
+  return [alone, best]
 }
 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
@@ -660,7 +676,7 @@ const readme = [
   'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
   'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
   'Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as',
-  'the Partisan. The `admiral-` game has red as the Partisan and blue as the Admiral.',
+  'the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

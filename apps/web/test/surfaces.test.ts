@@ -167,6 +167,10 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/partisan-seize')).toBe('hand')
     // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
     expect(lone('campaign/foundry')).toBe('modal')
+    // And Imperial Officers' Imperial ships moved alone: chosen from and to, then how many, as a move is.
+    for (const type of ['campaign/imperial-pick', 'campaign/imperial-move']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 
