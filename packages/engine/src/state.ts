@@ -154,6 +154,12 @@ export interface RuleHooks {
    */
   readonly moveExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
   /**
+   * Whether the card `cardId`, played, may declare any ambition, as a 7 may: the campaign's
+   * Pluralistic Faith, for a Faithful action card led. With no answer, a card declares the
+   * ambition of its number, and a 7 any.
+   */
+  readonly declaresAny?: (state: GameState, cardId: string) => boolean
+  /**
    * Checked before every step the rules take. A mode with something that must be settled first
    * (the campaign's Golems, spent or discarded and waiting to be placed) answers with the result
    * that settles it, and later resumes `next`, the continuation it interrupted. With no answer,
@@ -206,6 +212,11 @@ export interface RoundPlay {
    * rule makes that play; a mode that adds such cards does (`isSuitCard` in `cards.ts`).
    */
   readonly kind: 'lead' | 'surpass' | 'copy' | 'pivot' | 'mirror'
+  /**
+   * For a Pivot with a card of two sides (a Faithful card), the side it was played on. A lead and
+   * a Surpass are played as the lead's suit (`GameState.lead`), and a Copy face down.
+   */
+  readonly suit?: Suit
 }
 
 export interface GameState {

@@ -9,7 +9,18 @@
 import type { EntityId } from './tracker.js'
 
 export const SUITS = ['Administration', 'Aggression', 'Construction', 'Mobilization'] as const
-export type Suit = (typeof SUITS)[number]
+/** The four suits of the action deck. */
+export type DeckSuit = (typeof SUITS)[number]
+
+/**
+ * The two sides a Faithful action card is played on (the campaign's Faithful Cards law): "place
+ * the card on either its Zeal or Wisdom side". No base card has them; a mode deals the cards.
+ */
+export const FAITHFUL_SIDES = ['Zeal', 'Wisdom'] as const
+export type FaithfulSide = (typeof FAITHFUL_SIDES)[number]
+
+/** The suit a card is played as: its own for a deck card, a side for a Faithful card. */
+export type Suit = DeckSuit | FaithfulSide
 
 /**
  * The seven standard actions a pip can buy. Which are available depends on the played
@@ -27,18 +38,21 @@ export const STANDARD_ACTIONS = [
 export type StandardAction = (typeof STANDARD_ACTIONS)[number]
 
 /**
- * Suit -> the actions its pips may buy. Verified against game-common.scala:2082-2111.
- * Zeal and Wisdom (the Faithful campaign suit) are omitted; they arrive in phase 2.
+ * Suit -> the actions its pips may buy. Verified against game-common.scala:2082-2111. Zeal and
+ * Wisdom are the Faithful card's sides, as printed on it.
  */
 export const SUIT_ACTIONS: Readonly<Record<Suit, readonly StandardAction[]>> = {
   Construction: ['Build', 'Repair'],
   Administration: ['Tax', 'Repair', 'Influence'],
   Mobilization: ['Move', 'Influence'],
   Aggression: ['Battle', 'Move', 'Secure'],
+  Zeal: ['Move', 'Influence', 'Battle', 'Tax'],
+  Wisdom: ['Build', 'Repair', 'Secure'],
 }
 
 export interface ActionCard {
-  readonly suit: Suit
+  /** One of the deck's four suits, or 'Faithful' for a Faithful action card. */
+  readonly suit: DeckSuit | 'Faithful'
   readonly strength: number
   readonly pips: number
 }
@@ -47,17 +61,23 @@ export function cardId(card: ActionCard): EntityId {
   return `${card.suit}-${card.strength}`
 }
 
-export function parseCardId(id: EntityId): ActionCard {
+function findCard(id: EntityId): ActionCard | undefined {
   const dash = id.lastIndexOf('-')
-  const suit = id.slice(0, dash) as Suit
+  if (dash === -1) return undefined
+  const suit = id.slice(0, dash)
   const strength = Number(id.slice(dash + 1))
-  const card = FULL_DECK.find((c) => c.suit === suit && c.strength === strength)
+  return [...FULL_DECK, ...FAITHFUL_CARDS].find((c) => c.suit === suit && c.strength === strength)
+}
+
+export function parseCardId(id: EntityId): ActionCard {
+  const card = findCard(id)
   if (card === undefined) throw new Error(`unknown card id: ${id}`)
   return card
 }
 
 /**
- * True for a card of the four suits.
+ * True for a card with a suit, a number and pips: one of the deck's four suits, or a Faithful
+ * action card.
  *
  * A mode may shuffle other cards into the action deck (`RuleHooks.actionDeck`). Such a card has
  * no suit, strength or pips, so it cannot be led, used to surpass, copy or pivot, or discarded
@@ -65,15 +85,24 @@ export function parseCardId(id: EntityId): ActionCard {
  * base game every card is a suit card.
  */
 export function isSuitCard(id: EntityId): boolean {
-  const dash = id.lastIndexOf('-')
-  if (dash === -1) return false
-  const suit = id.slice(0, dash)
-  const strength = Number(id.slice(dash + 1))
-  return FULL_DECK.some((c) => c.suit === suit && c.strength === strength)
+  return findCard(id) !== undefined
+}
+
+export function isFaithfulCard(id: EntityId): boolean {
+  return findCard(id)?.suit === 'Faithful'
+}
+
+/**
+ * The suits a card can be played as: its own, or a Faithful card's two sides. Leading, a
+ * Surpass and a Pivot each play it as one of these.
+ */
+export function sidesOf(id: EntityId): readonly Suit[] {
+  const card = parseCardId(id)
+  return card.suit === 'Faithful' ? FAITHFUL_SIDES : [card.suit]
 }
 
 // game.scala:289-320. Pip counts are per card, not derivable from strength.
-const PIPS: Readonly<Record<Suit, readonly number[]>> = {
+const PIPS: Readonly<Record<DeckSuit, readonly number[]>> = {
   //          str: 1  2  3  4  5  6  7
   Administration: [4, 4, 3, 3, 3, 2, 1],
   Aggression: [3, 3, 2, 2, 2, 2, 1],
@@ -88,6 +117,23 @@ export const FULL_DECK: readonly ActionCard[] = SUITS.flatMap((suit) =>
     pips: PIPS[suit][strength - 1]!,
   })),
 )
+
+/**
+ * The nine Faithful action cards of the campaign's Fate Set 8, numbered 1 to 9, the same pips on
+ * both sides. No deck holds them: the Believer's setup stacks them, and they reach a hand only by
+ * being secured from the Court.
+ */
+export const FAITHFUL_CARDS: readonly ActionCard[] = [
+  [1, 4],
+  [2, 4],
+  [3, 3],
+  [4, 3],
+  [5, 3],
+  [6, 2],
+  [7, 2],
+  [8, 1],
+  [9, 1],
+].map(([strength, pips]) => ({ suit: 'Faithful' as const, strength: strength!, pips: pips! }))
 
 /**
  * The deck actually used, by player count. At three players the 1s and 7s are dropped

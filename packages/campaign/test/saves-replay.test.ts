@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|act)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|act)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -173,6 +173,20 @@ describe('the Magnate\'s saves', () => {
     expect(campaignState(alone.state).fates['blue']).toBe('admiral')
     expect(alone.continue.kind === 'ask' && alone.continue.faction).toBe('blue')
     expect(types('admiral-alone.json')).toContain('campaign/imperial-pick')
+  })
+
+  it("two for the Believer, blue: Teach on offer, and a lead with a Faithful card's two sides", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('believer-'))).toEqual(['believer-lead.json', 'believer-teach.json'])
+    const teach = load('believer-teach.json').result
+    expect(campaignState(teach.state).fates['blue']).toBe('believer')
+    expect(teach.continue.kind === 'ask' && teach.continue.faction).toBe('blue')
+    const offered = teach.continue.kind === 'ask' ? teach.continue.actions : []
+    expect(offered.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'teach')).toBe(true)
+    const lead = load('believer-lead.json').result
+    expect(campaignState(lead.state).fates['blue']).toBe('believer')
+    const leads = lead.continue.kind === 'ask' ? lead.continue.actions.filter((a) => a.type === 'turn/lead') : []
+    const sides = leads.filter((a) => String(a['card']).startsWith('Faithful-')).map((a) => a['suit'])
+    expect(sides).toEqual(expect.arrayContaining(['Zeal', 'Wisdom']))
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {

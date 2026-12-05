@@ -17,7 +17,8 @@
  * Four are the Caretaker's: Golem Beacon's Awaken on offer, an Awake Golem to spend in a Prelude,
  * a spent Golem waiting for its player to choose the rival it goes to, and rivals' Golems to take
  * with Stone-Speakers. Three are the Partisan's: Informants' Spy on offer, a rival choosing which of
- * tied cards to give back, and a seize by Provoking Outrage on offer.
+ * tied cards to give back, and a seize by Provoking Outrage on offer. Two are the Believer's:
+ * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand.
  *
  *   npm run saves:campaign
  *
@@ -39,6 +40,7 @@ import {
   golemGate,
   golemsInPlay,
   leagueTokens,
+  teachSlots,
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
@@ -647,6 +649,63 @@ function admiral(): Parked[] {
 }
 
 /**
+ * The Believer's two: blue at an Influence with Teach on offer, the most Guild cards to teach onto
+ * kept; and a lead with a Faithful card in hand, both its sides on offer. The player teaches when
+ * it can, secures a card with a Faithful card attached, and plays a Faithful card it holds, and
+ * otherwise plays as the Summit player does.
+ */
+function believer(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', blue: 'believer' }
+  const best: Partial<Record<'teach' | 'lead', Parked & { score: number }>> = {}
+  const keep = (key: 'teach' | 'lead', score: number, found: Parked): void => {
+    const held = best[key]
+    if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
+  }
+  const faithful = (a: Action): boolean => String(a['card']).startsWith('Faithful-')
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const teach = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'teach')
+      if (teach !== undefined) {
+        keep('teach', teachSlots(r.state, 'blue').length, {
+          file: 'believer-teach.json',
+          what: "blue, the Believer, is at an Influence with Spreading the Faith's Teach on offer",
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const leads = ask.actions.filter((a) => a.type === 'turn/lead' && faithful(a))
+      if (leads.length > 0) {
+        keep('lead', leads.length, {
+          file: 'believer-lead.json',
+          what: `${ask.faction} may lead a Faithful card on its Zeal or its Wisdom side`,
+          seed,
+          options,
+          result: r,
+        })
+      }
+      const pick =
+        teach ??
+        ask.actions.find((a) => a.type === 'campaign/teach') ??
+        ask.actions.find(
+          (a) => a.type === 'action/secure' && attachedTo(r.state, a['slot'] as number)?.startsWith('Faithful-') === true,
+        ) ??
+        ask.actions.find((a) => (a.type === 'turn/lead' || a.type === 'turn/pivot' || a.type === 'turn/surpass') && faithful(a)) ??
+        summiteer(ask, seed, i)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  return (['teach', 'lead'] as const).map((key) => {
+    const found = best[key]
+    if (found === undefined) throw new Error(`no Believer game reached its ${key}`)
+    return found
+  })
+}
+
+/**
  * The end of Act I: a four-fate game on its last question, where every choice ends the act and
  * each fate's Resolution card resolves. Preferred: one where a failed objective's Power changes
  * who leads, then one where an objective was completed.
@@ -681,7 +740,7 @@ const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'fou
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), actEnd()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), actEnd()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -707,7 +766,8 @@ const readme = [
   'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
   'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
   'Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as',
-  'the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral.',
+  'the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral. The',
+  '`believer-` games have red as the Steward and blue as the Believer.',
   '',
   '`act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white',
   'as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resolution card.',

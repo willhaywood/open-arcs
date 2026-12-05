@@ -282,7 +282,10 @@ function performCheckDeclare(
   strength: number,
   pips: number,
 ): RuleResult {
-  const eligible = ambitionsForStrength(strength)
+  // The card just led, read from the lead: a mode may let it declare any ambition (`declaresAny`).
+  const led = state.lead?.cardId
+  const eligible =
+    led !== undefined && state.hooks.declaresAny?.(state, led) === true ? AMBITIONS : ambitionsForStrength(strength)
   // An ambition can only be declared while a marker is available this chapter.
   const canDeclare = eligible.length > 0 && state.ambitionable.length > 0
   if (!canDeclare) {

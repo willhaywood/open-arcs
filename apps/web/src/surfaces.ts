@@ -160,6 +160,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
  *
  * `campaign/recover` (the Advocate's Guild Investigators) picks a court card to attach a discarded
  * Guild card to. Same `slot` field again; the cards offered are the ones with no agents.
+ *
+ * `campaign/teach` (the Believer's Spreading the Faith) picks a Guild card to attach the top
+ * Faithful card to. Same `slot` field; the cards offered match a planet with the Believer's city.
  */
 export const SHELF = [
   'action/influence',
@@ -168,6 +171,7 @@ export const SHELF = [
   'action/abduct',
   'campaign/bargain',
   'campaign/recover',
+  'campaign/teach',
 ]
 
 /**

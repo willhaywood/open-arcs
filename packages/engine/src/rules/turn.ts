@@ -26,6 +26,7 @@ import {
   deckFor,
   isSuitCard,
   parseCardId,
+  sidesOf,
 } from '../cards.js'
 import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
@@ -394,9 +395,14 @@ function performLeadMain(state: GameState, faction: FactionId): RuleResult {
     // Nothing to lead; treat as a pass.
     return { state, continue: C.then(Pass(faction)) }
   }
-  const options: Action[] = cards.map((id) => {
-    const card = parseCardId(id)
-    return { ...Lead(faction, id, card.suit), faction, label: `Lead ${id}` }
+  // A Faithful card is led on either side; every other card on its own suit.
+  const options: Action[] = cards.flatMap((id) => {
+    const sides = sidesOf(id)
+    return sides.map((suit) => ({
+      ...Lead(faction, id, suit),
+      faction,
+      label: sides.length > 1 ? `Lead ${id} as ${suit}` : `Lead ${id}`,
+    }))
   })
   return {
     state: { ...state, current: faction },
@@ -421,7 +427,10 @@ function performLead(state: GameState, faction: FactionId, cardIdStr: string, su
     lead,
     roundPlays: [{ faction, cardId: cardIdStr, kind: 'lead' }],
     passed: 0,
-    log: [...state.log, `${faction} led with ${cardIdStr} (${card.pips} pips)`],
+    log: [
+      ...state.log,
+      `${faction} led with ${cardIdStr}${sidesOf(cardIdStr).length > 1 ? ` as ${suit}` : ''} (${card.pips} pips)`,
+    ],
   }
   // The lead player may declare an ambition matching the card strength before spending pips.
   return { state: next, continue: C.then(CheckDeclare(faction, suit, card.strength, card.pips)) }
@@ -446,18 +455,29 @@ function performFollowMain(state: GameState, faction: FactionId): RuleResult {
   //
   // The earlier code only offered Copy on same-suit cards, so a follower holding nothing of
   // the lead suit saw Pivot alone and could never copy.
+  //
+  // A Faithful card plays on either side, so it surpasses a lead on one of its sides and pivots to
+  // the other: "To Surpass a Faithful card, you must play a Faithful card on the same side ... You
+  // can still Pivot to Wisdom" (the campaign's Faithful Cards law).
   const options: Action[] = []
   for (const id of cards) {
     const card = parseCardId(id)
-    if (card.suit === leadSuit) {
+    const sides = sidesOf(id)
+    if (sides.includes(leadSuit)) {
       // Equality is unreachable — (suit, strength) is unique across the deck, so a same-suit
       // card of equal strength *is* the lead card, and that is in the leader's played pile,
       // not a follower's hand. The deck-uniqueness test in turn.test.ts pins that assumption.
+      // The Faithful cards are numbered once each too.
       if (lead.zeroed || card.strength > lead.strength) {
         options.push({ ...Surpass(faction, id), faction, label: `Surpass with ${id}` })
       }
-    } else {
-      options.push({ ...Pivot(faction, id, card.suit), faction, label: `Pivot with ${id}` })
+    }
+    for (const side of sides.filter((suit) => suit !== leadSuit)) {
+      options.push({
+        ...Pivot(faction, id, side),
+        faction,
+        label: sides.length > 1 ? `Pivot with ${id} as ${side}` : `Pivot with ${id}`,
+      })
     }
     options.push({ ...Copy(faction, id), faction, label: `Copy with ${id}` })
   }
@@ -492,10 +512,11 @@ function performSurpass(state: GameState, faction: FactionId, cardIdStr: string)
   const card = parseCardId(cardIdStr)
   const cards = move(state.cards, cardIdStr, CardLocation.played(faction))
 
-  // Surpassing with a 7 seizes the initiative automatically (game-common.scala:1501).
+  // Surpassing with a 7 seizes the initiative automatically (game-common.scala:1501). "You do
+  // not seize the initiative when you Surpass with a '7' Faithful action card" (Faithful Cards).
   let seized = state.seized
   let log = [...state.log, `${faction} surpassed with ${cardIdStr}`]
-  if (seized === undefined && card.strength === 7) {
+  if (seized === undefined && card.strength === 7 && card.suit !== 'Faithful') {
     seized = faction
     log = [...log, `${faction} seized the initiative (surpassed with a 7)`]
   }
@@ -535,7 +556,13 @@ function performPivot(state: GameState, faction: FactionId, cardIdStr: string, s
     ...state,
     cards,
     passed: 0,
-    roundPlays: [...state.roundPlays, { faction, cardId: cardIdStr, kind: 'pivot' as const }],
+    roundPlays: [
+      ...state.roundPlays,
+      // The side is kept for a card with two, so the table can show which way up it lies.
+      sidesOf(cardIdStr).length > 1
+        ? { faction, cardId: cardIdStr, kind: 'pivot' as const, suit }
+        : { faction, cardId: cardIdStr, kind: 'pivot' as const },
+    ],
     log: [...state.log, `${faction} pivoted with ${cardIdStr} as ${suit}`],
   }
   // Pivot grants a single pip, in the new suit.
@@ -566,8 +593,8 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
     isSuitCard(played.cardId)
   ) {
     const strength = parseCardId(played.cardId).strength
-    const eligible =
-      strength === 7 ? [...state.ambitions] : ambitionsForStrength(strength).filter((a) => state.ambitions.includes(a))
+    const any = strength === 7 || state.hooks.declaresAny?.(state, played.cardId) === true
+    const eligible = any ? [...state.ambitions] : ambitionsForStrength(strength).filter((a) => state.ambitions.includes(a))
     const options: Action[] = eligible.map((a) => ({
       type: 'turn/bards-declare',
       faction,
@@ -1749,7 +1776,7 @@ function nextInitiative(state: GameState): FactionId {
     if (play.kind !== 'lead' && play.kind !== 'surpass') continue
     if (play.faction === lead.faction && lead.zeroed) continue
     const card = parseCardId(play.cardId)
-    if (card.suit !== lead.suit) continue
+    if (!sidesOf(play.cardId).includes(lead.suit)) continue
     if (best === undefined || card.strength > best.strength) {
       best = { faction: play.faction, strength: card.strength }
     }

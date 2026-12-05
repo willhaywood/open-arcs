@@ -37,6 +37,8 @@ import {
   STONE_SPEAKERS,
   IMPERIAL_OFFICERS,
   INFORMANTS,
+  FAITHFUL_DISCIPLES,
+  SPREADING_THE_FAITH,
   advance,
   altsFor,
   attachedTo,
@@ -112,6 +114,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       STONE_SPEAKERS,
       INFORMANTS,
       IMPERIAL_OFFICERS,
+      FAITHFUL_DISCIPLES,
     ])
   })
 
@@ -187,6 +190,22 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     })
     // What it does is lift two of the Empire's laws, which only a mode has.
     expect(FATE_ALTS.map((a) => a.card)).not.toContain(IMPERIAL_OFFICERS)
+  })
+
+  it("Faithful Disciples, the Believer's, is a Relic Guild card with no key cost and no action of its own", () => {
+    expect(courtCard(FAITHFUL_DISCIPLES)).toMatchObject({
+      id: 'f08-02',
+      name: 'Faithful Disciples',
+      kind: 'guild',
+      suit: 'Relic',
+      keys: 0,
+    })
+    expect(FATE_ALTS.map((a) => a.card)).not.toContain(FAITHFUL_DISCIPLES)
+  })
+
+  it("Spreading the Faith's Teach joins Influence, open only where the mode says so", () => {
+    const teach = FATE_ALTS.find((a) => a.id === 'teach')!
+    expect(teach).toMatchObject({ card: SPREADING_THE_FAITH, source: 'fate', on: 'Influence' })
   })
 
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {

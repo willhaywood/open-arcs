@@ -21,10 +21,13 @@
  *     the base game's source of captives, and so of the Tyrant ambition.
  */
 
+import { isFaithfulCard, parseCardId } from './cards.js'
+import { CardLocation } from './ids.js'
 import type { FactionId, LocationId } from './ids.js'
 import { findLore } from './lore.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
+import { locationOf, move, place } from './tracker.js'
 
 /**
  * Cards whose effects are referenced by name elsewhere in the rules. Named so the guards
@@ -77,7 +80,11 @@ export const AGENTS_PER_FACTION = 10
  * The base rules offer both for Influence and Secure and count the agents on them. What securing
  * one *does* is its mode's to resolve.
  */
-export type CourtCardKind = 'guild' | 'vox' | 'council' | 'lore'
+/**
+ * `action` is an action card that sits in the Court: a mode's Faithful action card, attached to a
+ * Court card. Whoever secures it draws it into their hand (`drawCourtCard`).
+ */
+export type CourtCardKind = 'guild' | 'vox' | 'council' | 'lore' | 'action'
 
 export interface CourtCard {
   readonly id: string
@@ -189,6 +196,15 @@ export const INFORMANTS = 'f06-02'
 /** Imperial Officers, the Admiral's Guild card. What it lifts of the Empire's laws is the mode's to say. */
 export const IMPERIAL_OFFICERS = 'f07-02'
 
+/** Faithful Disciples, the Believer's Guild card. Its extra action is the mode's to give. */
+export const FAITHFUL_DISCIPLES = 'f08-02'
+
+/**
+ * Spreading the Faith, the Believer's ability card. It is not a Court card: the fate holds it, so
+ * whether a player has it is the mode's to say. Its Teach is the mode's to resolve.
+ */
+export const SPREADING_THE_FAITH = 'f08-03'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -205,6 +221,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(STONE_SPEAKERS, 'Stone-Speakers', 'Material', 0),
   guild(INFORMANTS, 'Informants', 'Psionic', 0),
   guild(IMPERIAL_OFFICERS, 'Imperial Officers', 'Weapon', 0),
+  guild(FAITHFUL_DISCIPLES, 'Faithful Disciples', 'Relic', 0),
 ]
 
 const BY_ID = new Map(
@@ -217,6 +234,8 @@ export function courtCard(id: string): CourtCard {
   // A lore card in the court, where a mode has dealt one: it has its lore name and no suit.
   const lore = findLore(id)
   if (lore !== undefined) return { id, name: lore.name, kind: 'lore' }
+  // A Faithful action card in the court, where a mode has put one.
+  if (isFaithfulCard(id)) return { id, name: `Faithful ${parseCardId(id).strength}`, kind: 'action' }
   throw new Error(`unknown court card: ${id}`)
 }
 
@@ -233,7 +252,28 @@ export const CourtPile = {
    * one, so a base game has none.
    */
   attached: (n: number): LocationId => `court:attached:${n}`,
+  /**
+   * Action cards that have left the court for a hand (`drawCourtCard`): from then on the card is
+   * in `GameState.cards`. A mode that puts action cards in the court registers the pile.
+   */
+  drawn: (): LocationId => 'court:drawn',
 } as const
+
+/**
+ * Secure a court card that is an action card: it leaves the court, and `faction` draws it into
+ * their hand ("When you secure one from the Court, draw it into your hand", the campaign's
+ * Faithful Cards law). No base card is one.
+ */
+export function drawCourtCard(
+  state: Pick<GameState, 'courtCards' | 'cards'>,
+  id: string,
+  faction: FactionId,
+): Pick<GameState, 'courtCards' | 'cards'> {
+  const courtCards = move(state.courtCards, id, CourtPile.drawn())
+  const hand = CardLocation.hand(faction)
+  const cards = locationOf(state.cards, id) === undefined ? place(state.cards, [id], hand) : move(state.cards, id, hand)
+  return { courtCards, cards }
+}
 
 /** The card attached to the card in court slot `n`, if there is one. */
 export function attachedTo(state: Pick<GameState, 'courtCards'>, n: number): string | undefined {

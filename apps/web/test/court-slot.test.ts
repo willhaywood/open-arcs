@@ -45,6 +45,8 @@ interface Seen {
   bargains: number
   /** Shelf Asks that were the Advocate's Recover. */
   recovers: number
+  /** Shelf Asks that were the Believer's Teach. */
+  teaches: number
   undrawable: string[]
   /** Actions on a claimed Ask that the shelf renders nothing for. */
   undrawn: string[]
@@ -57,7 +59,7 @@ function sweep(
   pick: (a: Ask, i: number) => Action,
   rules: RuleRegistry = registry,
 ): Seen {
-  const out: Seen = { asks: 0, bargains: 0, recovers: 0, undrawable: [], undrawn: [] }
+  const out: Seen = { asks: 0, bargains: 0, recovers: 0, teaches: 0, undrawable: [], undrawn: [] }
   let r: RuleResult = startGame(options, rules)
   for (let i = 0; i < steps; i++) {
     if (r.continue.kind !== 'ask') break
@@ -66,6 +68,7 @@ function sweep(
       out.asks++
       if (ask.actions.some((a) => a.type === 'campaign/bargain')) out.bargains++
       if (ask.actions.some((a) => a.type === 'campaign/recover')) out.recovers++
+      if (ask.actions.some((a) => a.type === 'campaign/teach')) out.teaches++
       const offered = shelfPickCount(ask)
       const drawable = shelfItems(r.state, ask).length
       if (drawable !== offered || drawable === 0) {
@@ -208,6 +211,37 @@ describe('the card shelf draws every pick it claims', () => {
     expect([...new Set(undrawable)]).toEqual([])
     expect([...new Set(undrawn)]).toEqual([])
     expect(recovers).toBeGreaterThan(0)
+  })
+
+  it('campaign with a Believer — Teach is a shelf of the Guild cards it may attach to', () => {
+    // Spreading the Faith's Teach picks a Guild card in the Court, with the same `slot` field.
+    const app = gameRegistry()
+    let teaches = 0
+    const undrawable: string[] = []
+    const undrawn: string[] = []
+    for (let seed = 1; seed <= 10; seed++) {
+      const seats = ['red', 'yellow', 'blue'] as const
+      const seen = sweep(
+        campaignOptions({ factions: [...seats], seed, fates: { [seats[seed % 3]!]: 'believer' } }),
+        1400,
+        (ask, i) => {
+          const teach = ask.actions.find(
+            (a) => a.type === 'campaign/teach' || (a.type === 'action/guild-alt' && a['alt'] === 'teach'),
+          )
+          if (teach !== undefined) return teach
+          const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
+          const pool = real.length > 0 ? real : ask.actions
+          return pool[(seed * 7 + i * 13) % pool.length]!
+        },
+        app,
+      )
+      teaches += seen.teaches
+      undrawable.push(...seen.undrawable)
+      undrawn.push(...seen.undrawn)
+    }
+    expect([...new Set(undrawable)]).toEqual([])
+    expect([...new Set(undrawn)]).toEqual([])
+    expect(teaches).toBeGreaterThan(0)
   })
 
   it('claims influence, secure and ransack — and leaves the differently-shaped ones alone', () => {

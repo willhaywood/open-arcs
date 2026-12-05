@@ -53,7 +53,7 @@ import {
 } from '../resources.js'
 import type { GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
-import { CourtPile, attachedTo, courtCard, courtSlots, hasGuild, slotsInCourt } from '../court.js'
+import { CourtPile, attachedTo, courtCard, courtSlots, drawCourtCard, hasGuild, slotsInCourt } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
@@ -2099,9 +2099,15 @@ function performSecure(
     }
   }
 
-  // Guild cards are kept; a Vox card triggers and is discarded. Neither has its effect yet.
-  const destination = card.kind === 'guild' ? CourtPile.secured(faction) : CourtPile.discard()
-  let courtCards = move(state.courtCards, cardId, destination)
+  // Guild cards are kept; a Vox card triggers and is discarded. Neither has its effect yet. An
+  // action card is drawn into the hand.
+  let courtCards: GameState['courtCards']
+  let cards = state.cards
+  if (card.kind === 'action') {
+    ;({ courtCards, cards } = drawCourtCard(state, cardId, faction))
+  } else {
+    courtCards = move(state.courtCards, cardId, card.kind === 'guild' ? CourtPile.secured(faction) : CourtPile.discard())
+  }
 
   const log = [
     ...state.log,
@@ -2110,9 +2116,14 @@ function performSecure(
 
   // "When you secure a card, also secure its attached card" (campaign rulebook p27). Only a mode
   // attaches cards, and only Guild cards so far, which are kept as any secured Guild card is.
+  // An attached action card is drawn into the hand instead.
   const attached = attachedTo(state, slot)
   if (attached !== undefined) {
-    courtCards = move(courtCards, attached, CourtPile.secured(faction))
+    if (courtCard(attached).kind === 'action') {
+      ;({ courtCards, cards } = drawCourtCard({ courtCards, cards }, attached, faction))
+    } else {
+      courtCards = move(courtCards, attached, CourtPile.secured(faction))
+    }
     log.push(`${faction} also took ${courtCard(attached).name}, attached to it`)
   }
   if (captured > 0) {
@@ -2131,7 +2142,7 @@ function performSecure(
     log.push('No cards left to refill the court')
   }
 
-  const next: GameState = { ...state, figures, courtCards, log }
+  const next: GameState = { ...state, figures, courtCards, cards, log }
   // A Vox card fires as it is secured, then disposes of itself (rules/vox.ts). Guild cards
   // are simply kept.
   return {

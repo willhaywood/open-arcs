@@ -12,13 +12,13 @@
 
 import { FATE } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
-import { courtCard } from '@arcs/engine'
+import { courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { fateArt, fateCardArt } from '../campaign-art.js'
-import { objectiveProgress } from '../fates.js'
+import { faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
+import { objectiveProgress, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { colorOf } from '../theme.js'
 
@@ -56,6 +56,20 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined): Face[] {
       art: fateCardArt(law.id)!,
       note: 'a law in force for every player' as string | undefined,
     })),
+    // The Believer's Faithful stack, by its top card: the next one Teach attaches. Before a game it
+    // is all nine, the 9 on top; once empty there is nothing to show.
+    ...(fate !== 'believer' || sheet?.stack?.length === 0
+      ? []
+      : [
+          {
+            key: 'stack',
+            label: 'Faithful stack',
+            art: faithfulArt(sheet?.stack === undefined ? 9 : parseCardId(sheet.stack[0]!).strength),
+            note: (sheet?.stack === undefined ? '9 Faithful cards, the 9 on top' : stackLine(sheet.stack)) as
+              | string
+              | undefined,
+          },
+        ]),
     // The edicts it adds to the rules booklet, which resolve with the others.
     ...(FATE[fate].edicts ?? []).map((edict) => ({
       key: edict.id,

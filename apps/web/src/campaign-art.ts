@@ -13,6 +13,7 @@
 
 import { FATE, FATES } from '@arcs/campaign'
 import type { FateId, Policy } from '@arcs/campaign'
+import { FAITHFUL_CARDS } from '@arcs/engine'
 
 import { asset } from './assets.js'
 
@@ -40,6 +41,16 @@ export function fateArt(fate: FateId): { card: string; setup: string; objective:
     objective: asset(`game-assets/f${set}/f${set}-01b.webp`),
   }
 }
+
+/**
+ * One of the Believer's nine Faithful action cards, by its number. They are in its Fate Set,
+ * numbered from the 9 down: the 9 is `f08-04` and the 1 is `f08-12`.
+ */
+export function faithfulArt(strength: number): string {
+  return asset(`game-assets/f08/${faithfulFile(strength)}`)
+}
+
+const faithfulFile = (strength: number): string => `f08-${two(13 - strength)}.webp`
 
 /** One of the Empire's aid cards, by its number. */
 export function empireArt(id: string): string {
@@ -106,6 +117,8 @@ export function campaignArtFiles(): string[] {
       ...(FATE[fate].abilities ?? []).map((ability) => `f${set}/${ability.id}.webp`),
       ...(FATE[fate].laws ?? []).map((law) => `f${set}/${law.id}.webp`),
       ...(FATE[fate].edicts ?? []).map((edict) => `f${set}/${edict.id}.webp`),
+      // The Believer's Faithful action cards, which are drawn wherever an action card is.
+      ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
     ]
   })
   const empire = [

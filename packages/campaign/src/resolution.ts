@@ -18,6 +18,7 @@
 import { CourtPile, contentsOf, courtCard, securedCards } from '@arcs/engine'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 
+import { faithfulStack } from './believer.js'
 import { golemGate, golemKind, golemName, golemsInPlay } from './caretaker.js'
 import type { GolemKind } from './caretaker.js'
 import { FATE, fateOf, objectiveOf } from './fates.js'
@@ -169,6 +170,27 @@ function steps(state: GameState, faction: FactionId, fate: FateId, completed: bo
             'scrap Honor Guard and the 2 Rogue Admirals',
             'add the 2 Court Enforcers and 2 Imperial Defectors to the Court deck',
           ]
+
+    case 'believer': {
+      // The Faithful cards still in the stack go to the Court deck, whichever the outcome.
+      const left = faithfulStack(state).map((id) => courtCard(id).name)
+      const stack =
+        left.length === 0
+          ? 'no Faithful card was left in the stack to add to the Court deck'
+          : `add the Faithful card${left.length === 1 ? '' : 's'} left in the stack (${list(left)}) to the Court deck`
+      return completed
+        ? [
+            'gain The Young Light',
+            'add Plot to Kidnap to the Court deck',
+            'scrap Spreading the Faith, The Prodigal One and Secret Order',
+            stack,
+          ]
+        : [
+            'scrap Spreading the Faith, The Young Light and Plot to Kidnap',
+            'add The Prodigal One and Secret Order to the Court deck',
+            stack,
+          ]
+    }
   }
 }
 

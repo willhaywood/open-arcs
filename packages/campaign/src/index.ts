@@ -54,6 +54,18 @@ export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
 export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'
 export { ADVOCATE_OBJECTIVE } from './advocate.js'
 export {
+  ACTION_SCRAP,
+  BELIEVER_OBJECTIVE,
+  FAITHFUL_IDS,
+  FAITHFUL_STACK,
+  believer,
+  citySuits,
+  faithfulInPlay,
+  faithfulStack,
+  scrapped,
+  teachSlots,
+} from './believer.js'
+export {
   CARETAKER_OBJECTIVE,
   GOLEMS,
   HEARTH,

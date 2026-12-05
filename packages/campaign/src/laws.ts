@@ -26,6 +26,7 @@ import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, Syst
 
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { overseersAllow } from './advocate.js'
+import { faithfulDeclaresAny, teachReady } from './believer.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
@@ -99,8 +100,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   },
 
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
-  // (`caretaker.ts`), and Informants' Spy once a turn with a numbered card in hand (`partisan.ts`).
-  altReady: (state, faction, alt) => awakenReady(state, faction, alt) ?? spyReady(state, faction, alt),
+  // (`caretaker.ts`), Informants' Spy once a turn with a numbered card in hand (`partisan.ts`), and
+  // Spreading the Faith's Teach while the Faithful stack has a card and the Court a target
+  // (`believer.ts`).
+  altReady: (state, faction, alt) =>
+    awakenReady(state, faction, alt) ?? spyReady(state, faction, alt) ?? teachReady(state, faction, alt),
+
+  // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
+  declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
 
   // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`).
   alsoRaidable: hearthRaidable,
