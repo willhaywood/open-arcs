@@ -206,7 +206,8 @@ export interface CampaignState {
   readonly firstRegent: FactionId | undefined
   /**
    * The two clusters the Empire was set up in. The ships move on; the clusters are remembered,
-   * because the two-player setup lays its ambition tokens out by them.
+   * because the two-player setup lays its ambition tokens out by them. The Intermission clears
+   * the ambition boxes, and so empties this (`intermission.ts`).
    */
   readonly imperialClusters: readonly number[]
   /**
@@ -272,6 +273,11 @@ export interface CampaignState {
    * then.
    */
   readonly resolutions: Readonly<Partial<Record<FactionId, Resolution>>>
+  /**
+   * Each player's Power as the act ended, after Resolve Fate and before the Intermission halves
+   * it: the act's result (`intermission.ts`). Empty until the act ends.
+   */
+  readonly actPower: Readonly<Partial<Record<FactionId, number>>>
 }
 
 /** A fate player's Act I Resolution card, as the act left it (`resolution.ts`). */
@@ -306,6 +312,7 @@ const NOT_STARTED: CampaignState = {
   golemResume: undefined,
   imperialAttack: false,
   resolutions: {},
+  actPower: {},
 }
 
 /**

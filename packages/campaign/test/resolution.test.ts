@@ -7,7 +7,14 @@ import { CourtPile, applyExternal, advance, move, startGame } from '@arcs/engine
 import type { FactionId, GameState, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { campaignOptions, campaignRegistry, campaignState, resolutionOf, withCampaignState } from '../src/index.js'
+import {
+  actPowerOf,
+  campaignOptions,
+  campaignRegistry,
+  campaignState,
+  resolutionOf,
+  withCampaignState,
+} from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { HEARTH, golemToken } from '../src/caretaker.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
@@ -42,8 +49,9 @@ describe('Resolve Fate', () => {
     const r = endAct(powered, { red: 9, yellow: 0, blue: 2, white: 4 })
     expect(r.state.isOver).toBe(true)
     // Red led by 4 and failed by 9; yellow completed theirs and keeps all 6. White, 4 short with
-    // no Power, stays on 0.
-    expect(r.state.power).toEqual({ red: 1, yellow: 6, blue: 1, white: 0 })
+    // no Power, stays on 0. That is the act's result; the Intermission then halves yellow's 6.
+    expect(actPowerOf(r.state)).toEqual({ red: 1, yellow: 6, blue: 1, white: 0 })
+    expect(r.state.power).toEqual({ red: 1, yellow: 3, blue: 1, white: 0 })
     expect(r.continue.kind === 'gameOver' && r.continue.winners).toEqual(['yellow'])
     expect(r.state.winners).toEqual(['yellow'])
     expect(resolutionOf(r.state, 'red')).toMatchObject({ fate: 'steward', completed: false, short: 9, powerLost: 9 })
@@ -59,7 +67,7 @@ describe('Resolve Fate', () => {
     const base = afterSetup(THREE)
     const r = endAct({ ...base, power: { red: 2, yellow: 2, blue: 2, white: 5 } }, { red: 3, yellow: 3, blue: 3 })
     expect(resolutionOf(r.state, 'white')).toBeUndefined()
-    expect(r.state.power['white']).toBe(5)
+    expect(actPowerOf(r.state)?.['white']).toBe(5)
     expect(Object.keys(campaignState(r.state).resolutions).sort()).toEqual(['blue', 'red', 'yellow'])
   })
 

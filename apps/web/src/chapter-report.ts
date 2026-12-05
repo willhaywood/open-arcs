@@ -17,6 +17,7 @@
  * Presentation-only throughout: nothing here writes state or touches the journal.
  */
 
+import { actPowerOf } from '@arcs/campaign'
 import {
   AMBITIONS,
   FACTION_IDS,
@@ -76,7 +77,10 @@ export interface GameHistory {
   readonly chapters: readonly ChapterReport[]
   readonly winner: FactionId
   readonly reason: string
-  /** Final power, best first; seating order breaks ties, matching the engine's winner pick. */
+  /**
+   * Final power, best first; seating order breaks ties, matching the engine's winner pick. In a
+   * campaign it is the act's result, before the Intermission halves it.
+   */
   readonly standings: readonly { faction: FactionId; power: number }[]
 }
 
@@ -221,8 +225,10 @@ export function buildGameHistory(
   }
 
   const state = result.state
+  // Campaign: the act's result is the Power before the Intermission halved it for the next act.
+  const final = actPowerOf(state) ?? state.power
   const standings = state.factions
-    .map((faction) => ({ faction, power: state.power[faction] ?? 0 }))
+    .map((faction) => ({ faction, power: final[faction] ?? 0 }))
     .sort((a, b) => b.power - a.power) // Array.sort is stable: seating order breaks ties.
   const over = result.continue
   return {

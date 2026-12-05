@@ -50,6 +50,7 @@ export type {
   Summit,
   SummitItem,
 } from './state.js'
+export { COURT_SCRAP, actPowerOf } from './intermission.js'
 export { resolutionOf } from './resolution.js'
 export { EVENT_CONTINUE } from './steps.js'
 export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
