@@ -106,7 +106,8 @@ import {
   performImperialMove,
   withImperialOnly,
 } from './movement.js'
-import { advance, advanceForChapterEnd, advanceForWins, FATE, fateOf, objectiveOf } from './fates.js'
+import { advance, advanceForChapterEnd, advanceForWins } from './fates.js'
+import { resolveFates } from './resolution.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
 import {
@@ -166,8 +167,9 @@ export const ACT_ONE_CHAPTERS = 3
  * The end of a chapter, in place of the base game's win check.
  *
  * The base check ends the game at a power threshold or after chapter five. An act has no power
- * threshold and Act I has three chapters, so both halves differ. Slice 0 stops the game where the
- * intermission will go and names the power leader, the way the base game's last chapter does.
+ * threshold and Act I has three chapters, so both halves differ. After the third, the
+ * Intermission's first step resolves each fate (`resolution.ts`), and the game stops there and
+ * names the power leader, the way the base game's last chapter does.
  */
 function performCheckAct(scored: GameState): RuleResult {
   // The chapter has just been scored: each first place moves its winner's objective marker, and
@@ -177,14 +179,9 @@ function performCheckAct(scored: GameState): RuleResult {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
 
-  // Where each objective stands when the act ends. What that earns or costs is the Intermission's.
-  const standings = state.factions.flatMap((f) => {
-    const fate = fateOf(state, f)
-    const left = objectiveOf(state, f)
-    if (fate === undefined || left === undefined) return []
-    return [`${f}, the ${FATE[fate].name}, ${left === 0 ? 'completed their objective' : `ended the act ${left} short of their objective`}`]
-  })
-  state = { ...state, log: [...state.log, ...standings] }
+  // The Intermission's first step, Resolve Fate. A failed objective costs Power, so the leader is
+  // named after it. The rest of the Intermission, and Act II, are not built.
+  state = resolveFates(state)
 
   const leader = state.factions.reduce((a, b) =>
     (state.power[b] ?? 0) > (state.power[a] ?? 0) ? b : a,

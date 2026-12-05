@@ -17,7 +17,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GUILD_OVERSEERS, attachedTo, hasGuild, loadGame } from '@arcs/engine'
+import { GUILD_OVERSEERS, applyExternal, attachedTo, hasGuild, loadGame } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens } from '../src/index.js'
@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|act)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -189,5 +189,16 @@ describe('the Magnate\'s saves', () => {
     const offered = result.continue.kind === 'ask' ? result.continue.actions : []
     const slots = offered.filter((a) => a.type === 'action/secure').map((a) => a['slot'] as number)
     expect(slots.some((n) => attachedTo(result.state, n) !== undefined)).toBe(true)
+  })
+
+  it('the end of Act I: every choice ends the act, with a Resolution for each of the four fates', () => {
+    const { result } = load('act-end.json')
+    const offered = result.continue.kind === 'ask' ? result.continue.actions : []
+    expect(offered.length).toBeGreaterThan(0)
+    for (const action of offered) {
+      const next = applyExternal(result, action, registry)
+      expect(next.continue.kind).toBe('gameOver')
+      expect(Object.keys(campaignState(next.state).resolutions).sort()).toEqual(['blue', 'red', 'white', 'yellow'])
+    }
   })
 })

@@ -365,12 +365,15 @@ describe('the Founder\'s objective', () => {
     expect(campaignState(after).objectives).toEqual({ red: 14, yellow: 14 })
   })
 
-  it('the act ends by saying where the marker stands', () => {
+  it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, down to 0', () => {
     const { state, planets } = exile()
     const last = { ...bring(cleared(state, planets[0]!), 'yellow', planets[0]!, 'Ship', 1), chapter: 3 }
     const short = scored(last)
     expect(short.isOver).toBe(true)
-    expect(short.log).toContain('yellow, the Founder, ended the act 13 short of their objective')
+    // Power does not go below 0, so the failure costs the marker's space or what yellow had.
+    const lost = Math.min(13, last.power['yellow'] ?? 0)
+    expect(short.log).toContain(`yellow, the Founder, failed their objective by 13 and lost ${lost} Power`)
+    expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - lost)
     expect(scored(withCampaignState(last, { objectives: { yellow: 1 } })).log).toContain(
       'yellow, the Founder, completed their objective',
     )

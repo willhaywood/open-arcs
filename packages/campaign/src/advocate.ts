@@ -18,7 +18,8 @@
  * worth 0 Power is still second place. A fan reference's ruling that Recover cannot be taken
  * with no card to attach to is the alternative's availability (`recoverSlots`).
  *
- * The objective's reward and its penalty are the Intermission's, which is not built (docs/23).
+ * The objective's Resolution card, and the Power a failure costs, are resolved when the act
+ * ends (`resolution.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts` or `module.ts`: they import it.
  */

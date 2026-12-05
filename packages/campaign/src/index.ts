@@ -43,10 +43,12 @@ export type {
   EventStep,
   FateId,
   Policy,
+  Resolution,
   Standing,
   Summit,
   SummitItem,
 } from './state.js'
+export { resolutionOf } from './resolution.js'
 export { EVENT_CONTINUE } from './steps.js'
 export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
 export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'

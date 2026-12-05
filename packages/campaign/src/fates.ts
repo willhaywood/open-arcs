@@ -9,8 +9,8 @@
  * are, a fate is not drawn: the game's options say who plays which, and a player with no fate
  * plays without an objective (docs/23).
  *
- * The reward for a completed objective and the penalty for a failed one are the Intermission's,
- * which is not built.
+ * What a completed or a failed objective does when the act ends is each fate's Resolution card,
+ * resolved by `resolution.ts`.
  */
 
 import {

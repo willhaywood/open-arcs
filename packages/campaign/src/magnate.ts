@@ -16,7 +16,8 @@
  * token outside a faction's slots, and counted toward their holder's ambitions through the
  * `alsoHolds` hook (`laws.ts`). "Frozen resources still add to your ambitions!" (p27).
  *
- * The objective's reward and its penalty are the Intermission's, which is not built (docs/23).
+ * The objective's Resolution card, and the Power a failure costs, are resolved when the act
+ * ends (`resolution.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `events.ts`, `steps.ts` or `summit.ts`:
  * they import it.
