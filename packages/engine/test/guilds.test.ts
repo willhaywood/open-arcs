@@ -24,6 +24,8 @@ import {
   abductableSlots,
   UNION_SUITS,
   guildPreludes,
+  isProtected,
+  PARADE_FLEETS,
   altsFor,
   FORCE_BEAMS,
   parseCardId,
@@ -961,6 +963,17 @@ describe('Guild Prelude abilities — the card is the cost', () => {
     expect(
       guarded.some((o) => o.kind === 'silver-tongues-resource' && o.rival === 'yellow'),
     ).toBe(false)
+  })
+
+  it('Silver Tongues cannot steal a protected Guild card (campaign rulebook p27)', () => {
+    // Yellow holds Mining Interest and Parade Fleets, a Fate card with an X for its raid cost.
+    const state = withCard2(withCard2(withCard2(fresh(), 'red', 'bc20'), 'yellow', 'bc02'), 'yellow', PARADE_FLEETS)
+    expect(isProtected(PARADE_FLEETS)).toBe(true)
+    expect(isProtected('bc02')).toBe(false)
+    const stolen = guildPreludes(state, 'red')
+      .filter((o) => o.kind === 'silver-tongues-card' && o.rival === 'yellow')
+      .map((o) => (o as { stolen: string }).stolen)
+    expect(stolen).toEqual(['bc02'])
   })
 
   it('Farseers opens a picker: any number of discards, drawn +1 from the discard bottom', () => {

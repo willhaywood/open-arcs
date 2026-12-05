@@ -209,8 +209,8 @@ export const SPREADING_THE_FAITH = 'f08-03'
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
  *
- * A key cost of 0 is a card that cannot be raided, which is what the X in the key corner of
- * these cards means: a raid offers only cards with a cost.
+ * A key cost of 0 is the X in the key corner of these cards: each is protected (`isProtected`),
+ * and a raid offers only cards with a cost.
  */
 export const FATE_GUILD: readonly CourtCard[] = [
   guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
@@ -237,6 +237,17 @@ export function courtCard(id: string): CourtCard {
   // A Faithful action card in the court, where a mode has put one.
   if (isFaithfulCard(id)) return { id, name: `Faithful ${parseCardId(id).strength}`, kind: 'action' }
   throw new Error(`unknown court card: ${id}`)
+}
+
+/**
+ * A protected Guild card: an X where its raid cost would be, held as a key cost of 0. "Protected
+ * Guild cards cannot be removed from the holder's play area unless the holder Provokes Outrage of
+ * its suit" (campaign rulebook p27). So a raid, a steal or a discard passes it over, and only an
+ * outrage of its suit takes it. Only the campaign's Fate cards are protected.
+ */
+export function isProtected(id: string): boolean {
+  const card = courtCard(id)
+  return card.kind === 'guild' && card.keys === 0
 }
 
 /** Where court *cards* live. Agents standing on a slot live in `Location.court(n)`. */
