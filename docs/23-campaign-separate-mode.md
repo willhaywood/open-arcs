@@ -1301,7 +1301,15 @@ Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step 
 - **The Edicts' steps.** What the Policy does, the Demand, the Imperial action: none is a stop.
 - **No way to send the rest on at once.** A table with ships beside Blight in six systems
   presses Continue six times. Nothing was asked for here, and it is the first thing to hear
-  about from play.
+  about from play. *Built since (Act I readiness, item 12 of its list):* **Continue all**
+  beside Continue, offered only when going on lands on another stop
+  (`stopFollows` in `apps/web/src/event-step.ts`). It presses the same Continue at each stop
+  until the event asks anything else: a Vox card's own question, as Song of Freedom's city in
+  `crises-heavy-fates`, or the game going on. The journal, the log and Undo hold every step as
+  before. In a joined game each Continue waits for the server to take the one before, since
+  sent together they could arrive out of order and be refused for their lengths. It is a
+  control in the web app, not an engine action: the engine would offer it to bots at every
+  stop, and every bot game would change. Tests: `apps/web/test/continue-all.test.ts`.
 - **Who presses at the Council.** The securer, as the one who rolled. The player with the
   initiative was the other reading.
 - **A Vox card's own question comes before its stop.** Song of Freedom asks for the city on

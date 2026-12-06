@@ -29,15 +29,19 @@ import {
   stepShown,
   stepSide,
   stoodWords,
+  stopFollows,
   struckWords,
   withoutName,
 } from '../event-step.js'
 import { useModalDrag } from '../modal-drag.js'
+import { gameRegistry } from '../registry.js'
 import { store } from '../store.js'
 import { owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
 
 type Ask = Extract<Continue, { kind: 'ask' }>
+
+const REGISTRY = gameRegistry()
 
 function Who({ faction }: { faction: string }): JSX.Element {
   return (
@@ -314,6 +318,15 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
             {String(a['label'] ?? a.type)}
           </button>
         ))}
+        {stopFollows(state, cont, REGISTRY) ? (
+          <button
+            className="ghost"
+            onClick={() => void store.continueAll()}
+            title="Go on through every stop left in this event. The log keeps each step."
+          >
+            Continue all
+          </button>
+        ) : null}
         {go.map((a, i) => (
           <button key={i} className="sb-done" onClick={() => store.apply(a)}>
             {String(a['label'] ?? 'Continue')}
