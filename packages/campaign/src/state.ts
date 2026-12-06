@@ -243,6 +243,11 @@ export interface CampaignState {
    */
   readonly drawFates: boolean
   /**
+   * A setup option: the initiative marker goes to a random player (p4, 1B), instead of the first
+   * seat. It arrives in the game's options and is never changed.
+   */
+  readonly randomInitiative: boolean
+  /**
    * The Fate cards each player holds while the fates are drawn (`fates.ts`): the two dealt, then
    * the one kept. Empty before the deal and once the fates are revealed.
    */
@@ -304,6 +309,7 @@ const NOT_STARTED: CampaignState = {
   expansionLore: false,
   fates: {},
   drawFates: false,
+  randomInitiative: false,
   fateDraw: {},
   objectives: {},
   summit: undefined,
