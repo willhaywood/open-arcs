@@ -612,6 +612,7 @@ class GameStore {
 
   undo(): void {
     if (this.result === null || this.options === null) return
+    if (!this.canUndo()) return
     /*
      * Undo must not let the bot immediately replay the action you just took back. With no panel to
      * resume from, stopping outright would deadlock a bot turn instead — so the next bot step is
@@ -628,7 +629,16 @@ class GameStore {
     this.scheduleBot(BOT_PACE * 2)
   }
 
+  /**
+   * **False in a joined game.** The journal there is the server's: a local undo truncates only this
+   * client's copy, the server keeps the action, and the next poll reads from the shorter length and
+   * puts it back. A move made before that poll is worse off: it is published against a stale
+   * length, the server refuses it, and the resync drops it.
+   * docs/17 section 7 designs the real rule (undo your own action until the next player acts, with
+   * the server refusing any other truncation). Until that is built, Undo is off rather than broken.
+   */
   canUndo(): boolean {
+    if (this.session !== null) return false
     return (this.result?.state.journal.length ?? 0) > 0
   }
 

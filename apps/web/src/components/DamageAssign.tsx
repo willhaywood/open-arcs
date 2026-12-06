@@ -240,7 +240,7 @@ export function DamageAssign({
             <button className="da-ghost" onClick={undoLast} disabled={!store.canUndo()}>
               {assigned > 0 ? 'Undo last' : 'Undo roll'}
             </button>
-            <button className="da-ghost" onClick={startOver} disabled={assigned === 0}>
+            <button className="da-ghost" onClick={startOver} disabled={assigned === 0 || !store.canUndo()}>
               Start over
             </button>
             <span className="da-spacer" />
