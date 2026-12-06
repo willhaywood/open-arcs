@@ -116,6 +116,11 @@ export interface CampaignSetup {
    * `fates` naming them. Off unless asked for, and not with `fates`.
    */
   readonly drawFates?: boolean
+  /**
+   * Give the initiative marker to a random player, as the rulebook has it (p4, 1B), instead of
+   * the first seat. Off unless asked for, so a game saved without it replays as it was.
+   */
+  readonly randomInitiative?: boolean
 }
 
 /**
@@ -135,6 +140,7 @@ export function campaignOptions(setup: CampaignSetup): NewGameOptions {
     ...(setup.expansionLore === true ? { expansionLore: true } : {}),
     ...(Object.keys(fates).length > 0 ? { fates: { ...fates } } : {}),
     ...(setup.drawFates === true ? { drawFates: true } : {}),
+    ...(setup.randomInitiative === true ? { randomInitiative: true } : {}),
   }
   return {
     board: CAMPAIGN_BOARD,

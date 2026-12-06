@@ -137,8 +137,9 @@ over the deployed multiplayer.
 of their eight systems), puts one damaged Blight in each of the other sixteen systems, and rolls
 one planet symbol whose planets outside the Empire keep a Free city. Each player then places a
 City or a Starport with three ships in a system the Empire holds, in seating order and then in
-reverse, taking that planet's resource; Free cities fill the Imperial slots left open. From there
-the base turn loop runs unchanged for three chapters, and the game stops with "Act I complete".
+reverse (turn order from a random first player since section 35), taking that planet's resource;
+Free cities fill the Imperial slots left open. From there the base turn loop runs unchanged for
+three chapters, and the game stops with "Act I complete".
 
 **What the engine gained.** Two things, both inert in a base game:
 
@@ -217,8 +218,9 @@ The rules here are the game's own law cards, which the repo holds as art
 
 **Built.**
 
-- **Regents.** Every player starts inside the Empire, and the first player becomes First Regent
-  before anyone places (section 15; at first it was when setup ended). The player boards mark
+- **Regents.** Every player starts inside the Empire, and the player with the initiative becomes
+  First Regent before anyone places (section 15; at first it was when setup ended; the
+  initiative is a random player's since section 35). The player boards mark
   the First Regent, and will mark an outlaw.
 - **Imperial Control & Command (law 14).** The Empire controls every system holding a fresh
   Imperial ship. On its own turn a regent commands the Imperial fleet wherever it has a piece of
@@ -2754,3 +2756,57 @@ Relic on the League out of the Demand's reach, and Silver-Tongues could not touc
 
   The tests failed on each.
 - The full suite passes, 1959 tests in 102 files, and the typecheck is clean.
+
+## 35. A random first player
+
+Setup gives the initiative marker to a random player (p4, 1B). If no fate gave anyone the First
+Regent tile, the player with the initiative takes it (2G). Everyone places in turn order from that
+player, then in reverse (2H, 2I). Until now the first seat always held the initiative, and New Game
+always seats red first, so red always started, placed first, and was First Regent in any game
+without a Steward.
+
+**As built.**
+
+- **A setup option,** `CampaignSetup.randomInitiative`. With it, setup draws the holder from the
+  game's seed before anything else, turns the initiative order to start at their seat, and logs
+  "yellow takes the initiative". Turn order goes on clockwise, which is the seating order from
+  the holder's seat.
+- **New Game asks for it** in every campaign game, local or shared.
+- **The First Regent** without a fate's tile is the initiative holder, not the first seat.
+- **The placements** follow the initiative order, then the reverse.
+- **The rest follows from the order:** the holder leads the first round, and with two players the
+  other player is offered the new hand (2K).
+
+**Readings.**
+
+- **Off unless asked for.** A game saved without the option replays as it was, with the first
+  seat holding the initiative, and the draw takes nothing from its seed. This is how the drawn
+  fates were added (section 31).
+
+**Not built, or open.**
+
+- **The base game** also gives the initiative to the first seat, and New Game seats red first
+  there too. Changing it moves every base game and every pinned bot test, so it is left for its
+  own change.
+
+**Checks.**
+
+- `packages/campaign/test/campaign.test.ts`, 6 tests:
+  - without the option, the first seat holds the initiative and the options are unchanged;
+  - with it, each seat holds it in some game, the order is the seating from the holder, and the
+    log says so;
+  - the holder is First Regent and places first, and the placements go in turn order, then in
+    reverse;
+  - the holder leads the first round, and with two players the other is offered the new hand;
+  - a Steward keeps the First Regent tile whoever holds the initiative;
+  - twelve four-player games play to the end of Act I, and each player leads in some of them.
+- Four bugs were planted, one at a time:
+  - placements in seating order;
+  - the First Regent from the first seat;
+  - the order not turned to the holder;
+  - the option not passed into the game.
+
+  The tests failed on each.
+- The full suite passes, 1969 tests in 102 files, and the typecheck is clean.
+- In the web app at a test origin, New Game started a four-player campaign in which white took
+  the initiative, became First Regent and placed first.

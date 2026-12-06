@@ -5,7 +5,9 @@
  * `FillFreeCitiesSetupAction`), then checked against the campaign rulebook's Act I setup
  * (p4-6), which agrees on every step here. The steps, in order:
  *
- *   1. The base setup, for the players alone: their reserves, the cards, the resources, the court.
+ *   1. The initiative marker goes to a random player, when the game asks for it (1B); otherwise
+ *      the first seat holds it. Then the base setup, for the players alone: their reserves, the
+ *      cards, the resources, the court.
  *   2. The non-player reserves.
  *   3. The Empire takes two adjacent clusters, one ship in every system there. Every other system
  *      takes one damaged Blight.
@@ -13,8 +15,8 @@
  *      a Free city.
  *   5. The First Regent takes the tile, the Policy is turned up and the campaign Court is dealt,
  *      the Imperial Council ahead of its row.
- *   6. In seating order, then in reverse, each player places a City or a Starport and three Ships
- *      in a system the Empire holds, and takes that planet's resource.
+ *   6. In turn order from the initiative holder, then in reverse, each player places a City or a
+ *      Starport and three Ships in a system the Empire holds, and takes that planet's resource.
  *   7. Every building slot still open in the Empire's systems takes a Free city.
  *
  * What the reference does between these and slice 0 does not: the three starting laws, the
@@ -126,6 +128,25 @@ function deploy(figures: Tracker, color: ColorId, piece: Piece, s: SystemId): Tr
 }
 
 /**
+ * Step 1B: "Give the initiative marker to a random player." Turn order goes on clockwise from them,
+ * which is the seating order turned to start at their seat.
+ *
+ * Only when the game asks for it (`randomInitiative`): a game saved before it replays as it was,
+ * the first seat holding the initiative, and draws nothing here.
+ */
+function initiative(state: GameState): GameState {
+  if (!campaignState(state).randomInitiative) return state
+  const [holder, rng] = pick(state.rng, state.factions)
+  const at = state.factions.indexOf(holder)
+  return {
+    ...state,
+    rng,
+    initiativeOrder: [...state.factions.slice(at), ...state.factions.slice(0, at)],
+    log: [...state.log, `${holder} takes the initiative`],
+  }
+}
+
+/**
  * Steps 1 and 2.
  *
  * The base setup is run, not copied, and it is shown a game with the players as its only colors.
@@ -144,7 +165,7 @@ export function performStart(state: GameState, action: Action): RuleResult {
     throw new Error('the campaign does not use the Leaders and Lore draft')
   }
 
-  const base = SetupModule.perform({ ...state, colors: state.factions }, action)
+  const base = SetupModule.perform({ ...initiative(state), colors: state.factions }, action)
   if (base.continue.kind === 'unhandled') throw new Error('the base setup did not start')
 
   let figures = base.state.figures
@@ -248,7 +269,7 @@ export function performFreeCities(state: GameState): RuleResult {
 export function performConvene(state: GameState): RuleResult {
   // "If no one has the First Regent tile from their setup, the player with initiative takes it."
   const held = campaignState(state).firstRegent
-  const first = held ?? state.factions[0]
+  const first = held ?? state.initiativeOrder[0]
   // "Shuffle the 3 Govern the Imperial Reach edict cards": the one that lands on top is the Policy.
   const [policy, rng] = pick(state.rng, POLICIES)
   const log = [
@@ -275,14 +296,16 @@ function buildingsOnMap(state: GameState, faction: FactionId): number {
 /**
  * Step 6: who places next, and where they may.
  *
- * Everyone places a first building in seating order, then a second in reverse, so the last
- * player to place first is the first to place second. The Empire's two clusters always hold
- * eight or nine building slots, which covers four players' eight buildings.
+ * Everyone places a first building in turn order, from the initiative holder, then a second in
+ * reverse, so the last player to place first is the first to place second (2H, 2I). The Empire's
+ * two clusters always hold eight or nine building slots, which covers four players' eight
+ * buildings.
  */
 export function performNextPlacement(state: GameState): RuleResult {
+  const order = state.initiativeOrder
   const next =
-    state.factions.find((f) => buildingsOnMap(state, f) === 0) ??
-    [...state.factions].reverse().find((f) => buildingsOnMap(state, f) === 1)
+    order.find((f) => buildingsOnMap(state, f) === 0) ??
+    [...order].reverse().find((f) => buildingsOnMap(state, f) === 1)
   if (next === undefined) return { state, continue: C.then(FillFreeCities()) }
 
   const open = state.board.systems.filter(

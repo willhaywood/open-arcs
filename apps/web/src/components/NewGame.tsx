@@ -149,6 +149,7 @@ export function NewGame(): JSX.Element {
       factions: seats,
       seed,
       expansionLore: campaignLore,
+      randomInitiative: true,
       ...(drawFates ? { drawFates: true } : { fates: seatedFates(fates, seats) }),
     })
   }

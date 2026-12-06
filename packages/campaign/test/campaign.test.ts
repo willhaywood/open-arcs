@@ -29,16 +29,18 @@ import {
   EMPIRE_CLUSTER_PAIRS,
   campaignOptions,
   campaignRegistry,
+  campaignState,
   isCampaign,
 } from '../src/index.js'
+import type { CampaignSetup } from '../src/index.js'
 import { noSummit } from './no-summit.js'
 import { readOn } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
-const options = (players: number, seed: number): NewGameOptions =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed })
+const options = (players: number, seed: number, extra: Partial<CampaignSetup> = {}): NewGameOptions =>
+  campaignOptions({ factions: SEATS.slice(0, players), seed, ...extra })
 
 type Ask = Extract<RuleResult['continue'], { kind: 'ask' }>
 
@@ -55,8 +57,9 @@ function setUp(
   players: number,
   seed: number,
   choose: (a: Ask, i: number) => Action = (a) => a.actions[0]!,
+  extra: Partial<CampaignSetup> = {},
 ): { result: RuleResult; placers: FactionId[] } {
-  let result = startGame(options(players, seed), registry)
+  let result = startGame(options(players, seed, extra), registry)
   const placers: FactionId[] = []
   for (let i = 0; isPlacement(result); i++) {
     const a = ask(result)
@@ -307,6 +310,65 @@ describe('campaign setup', () => {
   })
 })
 
+describe('the initiative at setup (p4, 1B)', () => {
+  const RANDOM = { randomInitiative: true } as const
+  const first = (r: RuleResult): FactionId => r.state.initiativeOrder[0]!
+
+  it('goes to the first seat when the game does not ask for a random player, and draws nothing', () => {
+    const { result } = setUp(4, 5)
+    expect(result.state.initiativeOrder).toEqual(SEATS)
+    expect(result.state.log.some((l) => l.endsWith('takes the initiative'))).toBe(false)
+    expect(options(4, 5).ext).toBeUndefined()
+    expect(options(4, 5, RANDOM).ext).toEqual({ campaign: { randomInitiative: true } })
+  })
+
+  it('goes to a random player, each seat in some game, and turn order goes on clockwise from them', () => {
+    const held = new Set<FactionId>()
+    for (let seed = 1; seed <= 24; seed++) {
+      const r = startGame(options(4, seed, RANDOM), registry)
+      const holder = first(r)
+      held.add(holder)
+      const at = SEATS.indexOf(holder)
+      expect(r.state.initiativeOrder).toEqual([...SEATS.slice(at), ...SEATS.slice(0, at)])
+      expect(r.state.log[0]).toBe(`${holder} takes the initiative`)
+    }
+    expect([...held].sort()).toEqual([...SEATS].sort())
+  })
+
+  it('the holder is First Regent, places first, and the rest place in turn order and then in reverse', () => {
+    for (const players of [2, 3, 4]) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const { result, placers } = setUp(players, seed, undefined, RANDOM)
+        const order = result.state.initiativeOrder
+        expect(placers).toEqual([...order, ...[...order].reverse()])
+        expect(campaignState(result.state).firstRegent).toBe(order[0])
+        expect(result.state.log).toContain(`${order[0]} became the First Regent`)
+      }
+    }
+  })
+
+  it('the holder leads the first round, and with two players the other may draw a new hand', () => {
+    const led = new Set<FactionId>()
+    for (let seed = 1; seed <= 8; seed++) {
+      const four = setUp(4, seed, undefined, RANDOM).result
+      expect(ask(four).faction).toBe(first(four))
+      led.add(first(four))
+
+      const two = setUp(2, seed, undefined, RANDOM).result
+      expect(ask(two).prompt).toBe('Keep this hand, or draw a new six?')
+      expect(ask(two).faction).toBe(two.state.initiativeOrder[1])
+    }
+    expect(led.size).toBeGreaterThan(1)
+  })
+
+  it('a fate that brings the First Regent tile keeps it, whoever holds the initiative', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const { result } = setUp(4, seed, undefined, { ...RANDOM, fates: { white: 'steward' } })
+      expect(campaignState(result.state).firstRegent).toBe('white')
+    }
+  })
+})
+
 describe('Act I', () => {
   it('stops after three chapters and names the power leader', () => {
     for (const players of [2, 3, 4]) {
@@ -325,6 +387,18 @@ describe('Act I', () => {
         }
       }
     }
+  })
+
+  it('plays to its end from a random first player, and each player leads it in some game', () => {
+    const holders = new Set<FactionId>()
+    for (let seed = 1; seed <= 12; seed++) {
+      const start = setUp(4, seed, undefined, { randomInitiative: true }).result
+      holders.add(start.state.initiativeOrder[0]!)
+      const end = playOut(start, seed)
+      expect(end.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(end.state.chapter).toBe(3)
+    }
+    expect(holders.size).toBe(4)
   })
 
   it('does not end on power before the third chapter, as the base game would', () => {
