@@ -536,8 +536,8 @@ The Arcs Fates reference (docs/01 section 8) was read for rulings on them.
   round:
   - a regent becomes First Regent, and the Imperial Trust goes with the tile;
   - an outlaw steals from the Trust, one resource at a time, for as long as it has an empty slot
-    and chooses to. The First Regent loses a power for each, and the First Regent's Sworn
-    Guardians stops it;
+    and chooses to. The First Regent loses a power for each, below 0 if need be (section 26),
+    and the First Regent's Sworn Guardians stops it;
   - the securer then chooses the Crises or the Edicts. Choosing the Crises rolls the cluster and
     the symbol.
 
@@ -964,8 +964,10 @@ expulsion and Parade Fleets both go through and a Summit will.
 - **Regents tied for the most Power** when the First Regent leaves: the rulebook does not say.
   The one leaving chooses among them, as the reference has it. At the start of a game every
   regent is tied on 0.
-- **Power lost for the Trust** stops at 0. The rulebook does not say what a regent with less
-  Power than the Trust holds tokens loses.
+- **Power lost for the Trust** goes below 0 if need be. The rulebook does not say what a regent
+  with less Power than the Trust holds tokens loses. It stopped at 0 until 2026-12-06, when the
+  project owner chose the rulebook's own example of a failed objective (p28), which goes below
+  0, for every Power loss (section 26's readings).
 - **Farseers and Parade Fleets** both act on a declaration. Farseers' look comes first and the
   mode's addition after it. No card says which order.
 - **Parade Fleets can be lost.** It is a Fuel card with no protection but from a raid, so a Fuel
@@ -2104,7 +2106,7 @@ to the Founder's next Resolution card, which is Act II's.
 The Intermission comes after Acts I and II. Its first step, Resolve Fate, is the one built: each
 player resolves the Resolution card in their Fate Set for the act, by whether they completed or
 failed their objective, and a player who failed loses Power equal to the space their objective
-marker stands on, down to 0. This replaces the "Intermission, not built" items in sections 13 and 17 to 25
+marker stands on, below 0 if need be. This replaces the "Intermission, not built" items in sections 13 and 17 to 25
 as far as the Resolution card goes.
 
 **As built.**
@@ -2112,7 +2114,7 @@ as far as the Resolution card goes.
 - **When the third chapter has been scored,** and the objectives that read the map at a chapter's
   end have read it, each fate player resolves their card in turn order. A marker on 0 is a
   completed objective, any other space a failed one. A player with no fate has no card.
-- **A failure's Power is taken,** down to 0, and the game names the power leader after it, so a
+- **A failure's Power is taken,** below 0 if need be, and the game names the power leader after it, so a
   player who led into the Intermission can finish behind one who completed their objective.
 - **The card's other steps are worked out from the table and kept,** in
   `CampaignState.resolutions`, and logged one line a step ("blue's Resolution: …"). They add
@@ -2130,15 +2132,18 @@ as far as the Resolution card goes.
   - **Partisan, failed:** the Outrage cleared is named.
 
 **On screen.** The Game Over screen gives each fate player's outcome, "objective complete",
-"failed by 9: −9 power" or "failed by 13: no power to lose", beside a Power total that already
-counts it, and their Resolution card's
+"failed by 9: −9 power", beside a Power total that already counts it and can be below 0, and
+their Resolution card's
 steps beneath: open for the winner, folded for the others.
 
 **Readings.**
 
-- **Power does not go below 0** (decided by the project owner). A failure costs the marker's
-  space or the player's Power, whichever is less. The rulebook's mention of a player with less than
-  1 Power reads as a player on 0.
+- **Power can go below 0** (decided by the project owner on 2026-12-06, Act I readiness item 7).
+  A failure costs the whole of the marker's space: the rulebook's worked example (p28) takes a
+  player from 2 Power to −3. The same holds for the Power the Imperial Trust costs (section 14)
+  and for a steal from it at the Council. Until then Power stopped at 0 and a failure cost the
+  marker's space or the player's Power, whichever was less. The Intermission halves only Power
+  above 1, so a player below 0 keeps what they have.
 - **The order is turn order.** Each step reads only its own player's cards and the table as the act
   ended, so the order changes nothing but the log.
 - **"Your Guild Overseers" and "your Stone-Speakers"** are the Fate Set's own cards, added
@@ -2176,7 +2181,9 @@ The eighth fate's card, the Believer's, came after, with its first part (section
   more than they have and end on 0.
 - In the browser, with a real click, from that save: Cancel ended the act; the Game Over screen
   showed yellow first with the Magnate's card open; red failed by 9 and lost 9, blue failed by 18
-  and lost the 5 they had, and white, on 0, had "no power to lose"; blue's folded card opened to the Advocate's steps, the Relic Liaisons among them.
+  and lost the 5 they had, and white, on 0, had "no power to lose"; blue's folded card opened to
+  the Advocate's steps, the Relic Liaisons among them. (Since Power can go below 0, blue and white
+  both end that act on −13, and the screen says so.)
   No console errors.
 - The full suite passes, 1869 tests in 97 files, and the typecheck is clean.
 
