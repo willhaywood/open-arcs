@@ -395,6 +395,12 @@ Fully in **docs/03 section 9a**, written after this document. The short version:
   multiplayer that could rewind someone else's turn. Simplest rule: you may undo only your own
   actions, and only until the next player acts. The server enforces it by refusing to truncate
   past another seat's entry.
+
+  **Not built yet, so Undo is off in a joined game** (`canUndo` in `apps/web/src/store.ts`, and
+  the toolbar button says why). Without the rule, a local undo truncates only this client's copy of
+  the journal: the next poll reads from the shorter length and puts the action back, and a move
+  made before that poll is refused for its stale `expectedLength` and dropped by the resync. The
+  battle panel's "Undo last" and "Start over" read the same check. Hotseat undo is unchanged.
 - **Disconnects just block.** With sequential turns, an absent player stalls the game rather than
   corrupting it. Show whose turn it is and how long it has been; add a nudge later.
 - **The hotseat mode should stay.** It is how the game is tested and the fastest way to try a rule.
