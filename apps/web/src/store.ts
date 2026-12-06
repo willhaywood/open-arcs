@@ -28,6 +28,7 @@ import type {
   NewGameOptions,
   RuleResult,
 } from '@arcs/engine'
+import { EVENT_CONTINUE } from '@arcs/campaign'
 import { useSyncExternalStore } from 'react'
 
 import { Session } from './multiplayer/session.js'
@@ -587,9 +588,13 @@ class GameStore {
     this.scheduleBot()
   }
 
-  apply(action: Action): void {
-    if (this.result === null) return
-    if (!this.mayAct(action)) return
+  /**
+   * Take `action`. The promise is the publish in a joined game, settled once the server has
+   * answered, and already settled otherwise. Only `continueAll` waits on it.
+   */
+  apply(action: Action): Promise<void> {
+    if (this.result === null) return Promise.resolve()
+    if (!this.mayAct(action)) return Promise.resolve()
     this.cancelBotStep()
     /*
      * The first hook. Read the length *before* applying: that is what the server compares against,
@@ -604,10 +609,46 @@ class GameStore {
      * response is a conflict — which `Session.publish` resolves by replaying the authoritative
      * journal, so there is nothing here to await or unwind.
      */
-    void this.session?.publish(action, expectedLength)
+    const sent = this.session?.publish(action, expectedLength) ?? Promise.resolve()
     this.persist()
     // A human's own action can end the chapter too; the interlude then holds the bots.
     if (!this.detectInterlude(prev)) this.scheduleBot()
+    return sent
+  }
+
+  /**
+   * Every stop left in an event, sent on with one press: `EventStop`'s "Continue all".
+   *
+   * It takes the Continue the panel offers, stop after stop, until the engine asks anything else.
+   * The journal is what pressing Continue at each stop would have made, so each step is still in
+   * the log and Undo takes them back one at a time. It is not an engine action because the engine
+   * would offer it to bots too, at every stop, and every bot game would change.
+   *
+   * In a joined game each Continue waits for the server to take the one before it: sent together,
+   * they could arrive out of order and be refused for their lengths.
+   */
+  async continueAll(): Promise<void> {
+    // A cap and not a bound anyone reaches: an event has a stop per struck system and per card.
+    for (let i = 0; i < 100; i++) {
+      const go = this.eventContinue()
+      if (go === undefined || this.result === null) return
+      const before = this.result.state.journal.length
+      try {
+        await this.apply(go)
+      } catch {
+        return
+      }
+      // A refused Continue leaves the journal where it was, and pressing on would repeat it.
+      if ((this.result?.state.journal.length ?? 0) <= before) return
+    }
+  }
+
+  /** The way on from an event's stop, when this client may take it. */
+  private eventContinue(): Action | undefined {
+    const cont = this.result?.continue
+    if (cont?.kind !== 'ask') return undefined
+    const go = cont.actions.find((a) => a.type === EVENT_CONTINUE)
+    return go !== undefined && this.mayAct(go) ? go : undefined
   }
 
   undo(): void {

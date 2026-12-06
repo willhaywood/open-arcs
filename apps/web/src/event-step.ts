@@ -9,13 +9,34 @@
 
 import { EVENT_CONTINUE, campaignState } from '@arcs/campaign'
 import type { BlightStrike, EventStep } from '@arcs/campaign'
-import { MAP_SIZE, system } from '@arcs/engine'
-import type { Continue, GameState } from '@arcs/engine'
+import { MAP_SIZE, applyExternal, system } from '@arcs/engine'
+import type { Continue, GameState, RuleRegistry } from '@arcs/engine'
 
 /** The step on show: the one held, when what is asked is to go on from it. */
 export function stepShown(state: GameState, cont: Continue): EventStep | undefined {
   if (cont.kind !== 'ask' || !cont.actions.some((a) => a.type === EVENT_CONTINUE)) return undefined
   return campaignState(state).step
+}
+
+/**
+ * Whether going on from this stop lands on another, which is when "Continue all" is offered: at
+ * the last stop it would be Continue under another name.
+ *
+ * Found by playing the Continue forward rather than by counting the step's lists. A Blight stop
+ * does not know which Fate and Court Crises follow it, and a Vox card that asks a question first
+ * ends the run of stops there, as it ends `store.continueAll`.
+ */
+export function stopFollows(state: GameState, cont: Continue, registry: RuleRegistry): boolean {
+  if (cont.kind !== 'ask') return false
+  const go = cont.actions.find((a) => a.type === EVENT_CONTINUE)
+  if (go === undefined) return false
+  try {
+    const next = applyExternal({ state, continue: cont }, go, registry).continue
+    return next.kind === 'ask' && next.actions.some((a) => a.type === EVENT_CONTINUE)
+  } catch {
+    // A position the engine cannot go on from offers what it always did: Continue alone.
+    return false
+  }
 }
 
 /** How the map marks a step's systems: struck, changed, or only pointed at ahead of time. */
