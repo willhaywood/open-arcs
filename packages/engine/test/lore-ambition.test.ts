@@ -446,6 +446,15 @@ describe("Tycoon's Ambition (lore27)", () => {
     expect(countResource(after.resources, slotsOf(after, 'red'), 'Relic')).toBe(2)
   })
 
+  it('is offered holding no resources at all: the Prelude opens for it', () => {
+    // `give` with none empties red's slots, so only the card can open the Prelude.
+    const bare = give(declared(withLore(fresh(), 'red', 'lore27'), 'Tycoon'), 'red', 'Relic', 0)
+    const offered = labels(prelude(bare))
+    expect(offered.some((l) => l.startsWith("Tycoon's Ambition"))).toBe(true)
+    // Nothing is in the slots, so there is nothing to arrange.
+    expect(offered).not.toContain('Arrange your resource slots')
+  })
+
   it('discards ALL Material and Fuel, not just one, and declares the ambition', () => {
     const mixed = giveMix(declared(withLore(fresh(), 'red', 'lore27'), 'Tycoon'), 'red', {
       Material: 2,

@@ -709,7 +709,7 @@ describe('whole games with a Magnate', () => {
     const seen = { gained: 0, exported: 0, gifts: 0, crises: 0, given: 0 }
 
     for (const players of [2, 3, 4]) {
-      for (let seed = 1; seed <= 8; seed++) {
+      for (let seed = 1; seed <= 10; seed++) {
         const magnate = SEATS[seed % players]!
         const fates = { [magnate]: 'magnate' as const }
         const o = options(players, seed, fates)

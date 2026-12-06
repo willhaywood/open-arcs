@@ -600,8 +600,8 @@ describe('frozen resources: rivals steal and take them (p21, p27)', () => {
   })
 
   it('Silver-Tongues steals from the Imperial Trust and the Merchant League', () => {
-    // Blue holds a Material: the Prelude opens only for a player holding a resource.
-    let state = withLeague(withTrust(holding(under('peace'), 'blue', ['Material']), ['Relic']), 'yellow', ['Fuel'])
+    // Blue holds nothing: the card alone opens its Prelude.
+    let state = withLeague(withTrust(under('peace'), ['Relic']), 'yellow', ['Fuel'])
     state = { ...state, courtCards: move(state.courtCards, SILVER_TONGUES, CourtPile.secured('blue')), current: 'blue' }
     const prelude = advance(state, { type: 'turn/prelude', faction: 'blue', suit: 'Construction', pips: 1 }, registry)
     const steals = labels(prelude).filter((l) => l.includes('steal'))
@@ -610,7 +610,7 @@ describe('frozen resources: rivals steal and take them (p21, p27)', () => {
 
     const stole = choose(prelude, "Silver Tongues — steal Relic from red's Imperial Trust")
     expect(trust(stole.state)).toEqual([])
-    expect(held(stole.state, 'blue')).toEqual(['Material', 'Relic'])
+    expect(held(stole.state, 'blue')).toEqual(['Relic'])
     expect(league(stole.state)).toEqual(['Fuel'])
   })
 

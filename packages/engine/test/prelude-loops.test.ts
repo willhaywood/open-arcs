@@ -23,7 +23,8 @@
  *
  * Each is pinned at the decision where that happens: the same game, driven by the level's own bot.
  * The drive is part of the pin — if the bots change it will land elsewhere, and the checks on the
- * menu and on the decisions before it say so.
+ * menu and on the decisions before it say so. The Build loop no longer turns up in the games easy
+ * plays, so its seat is taken over, at a real position, by a bot that always goes round.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -31,16 +32,20 @@ import { describe, expect, it } from 'vitest'
 import { botForLevel, botToAct, defaultRegistry, startGame, turnKey } from '../src/index.js'
 import { NO_ASKS, stepBot } from '../src/ai/play.js'
 import type { AskedThisTurn, BotStep } from '../src/ai/play.js'
-import type { BotLevel, FactionId, NewGameOptions, RuleResult } from '../src/index.js'
+import type { Bot, BotLevel, FactionId, NewGameOptions, RuleResult } from '../src/index.js'
 
 const registry = defaultRegistry()
 const LORE = { leadersAndLore: { expansion: true, lorePerPlayer: 1 } } as const
 
-/** Every seat the level's bot, driven `steps` decisions; then that position's own decision. */
+/**
+ * Every seat the level's bot, driven `steps` decisions; then that position's own decision. With
+ * `takeover`, `takeover.bot` decides from decision `takeover.at` on.
+ */
 function decisionAt(
   level: BotLevel,
   options: NewGameOptions,
   steps: number,
+  takeover?: { at: number; bot: Bot },
 ): {
   /** What each decision of the drive chose, by label. */
   chose: string[]
@@ -56,7 +61,8 @@ function decisionAt(
   const take = (): BotStep => {
     const f = botToAct(cur, factions)
     expect(f, 'a bot is to act').toBeDefined()
-    const step = stepBot(cur, bot, f!, registry, asked)
+    const by = takeover !== undefined && chose.length >= takeover.at ? takeover.bot : bot
+    const step = stepBot(cur, by, f!, registry, asked)
     chose.push(String(step.decision.action['label']))
     cur = step.result
     asked = step.asked
@@ -91,32 +97,44 @@ function weighed(step: BotStep): string[] {
 describe('a turn that has come full circle does not go round again', () => {
   it('a Material spent on a Build that could only gain it back — easy, one pip', () => {
     /*
-     * Board3MixUp seed 25, base game, blue following with one pip. Blue spends a Material on Build,
+     * Board3MixUp seed 257, base game, red following with one pip. Red spends a Material on Build,
      * and the Build offers only Manufacture, which gains one back: the Prelude again, token for
-     * token. It used to go round 200 times and counting.
+     * token. Easy used to go round 200 times and counting, at Board3MixUp seed 25. Since the
+     * Prelude opens for a card ability with nothing in the slots, the games easy plays no longer
+     * reach that turn, and none of 763 base games on all twelve boards went round twice. Here easy
+     * goes round once and then begins, so the seat is played on by a bot that takes the way round
+     * whenever it is offered: the gate holds whatever the bot wants.
      */
     const spend = 'Material: Build'
+    const manufacture = 'Manufacture — gain 1 Material'
+    const easy = botForLevel('easy')
+    const roundAgain: Bot = {
+      ...easy,
+      id: 'round-again',
+      decide(observed, actions, ...rest) {
+        const round = actions.find((a) => a['label'] === spend || a['label'] === manufacture)
+        return round === undefined
+          ? easy.decide(observed, actions, ...rest)
+          : { action: round, because: 'round again' }
+      },
+    }
     const { chose, before, step, drive } = decisionAt(
       'easy',
-      { board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 25 },
-      775,
+      { board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 257 },
+      654,
+      { at: 652, bot: roundAgain },
     )
-    // Round once to arrive back, and once more to be seen arriving back.
-    expect(chose.slice(771, 775)).toEqual([
-      spend,
-      'Manufacture — gain 1 Material',
-      spend,
-      'Manufacture — gain 1 Material',
-    ])
+    // Round once by easy's choice to arrive back, and once more to be seen arriving back.
+    expect(chose.slice(650, 654)).toEqual([spend, manufacture, spend, manufacture])
     const { prompt, labels } = menu(before)
-    expect(prompt).toBe('blue — Prelude')
+    expect(prompt).toBe('red — Prelude')
     expect(labels).toContain(spend)
 
     // The third time the spend is on the engine's menu and not on the bot's.
     expect(weighed(step)).not.toContain(spend)
     expect(step.decision.action.type).toBe('turn/prelude-done')
     // And the turn ends: the one pip is spent and the next seat is asked.
-    expect(turnKey(drive(4).state)).not.toBe(turnKey(before.state))
+    expect(turnKey(drive(8).state)).not.toBe(turnKey(before.state))
     // What the turn remembers is strings, so it crosses to the web app's Worker with `asked`.
     for (const [position, names] of step.asked.taken ?? []) {
       expect(typeof position).toBe('string')
@@ -158,9 +176,9 @@ describe('a turn that has come full circle does not go round again', () => {
     const { chose, before, step } = decisionAt(
       'hard',
       { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 5030, ...LORE },
-      308,
+      311,
     )
-    expect(chose.slice(306, 308)).toEqual([there, "Tycoon's Charm — trade Material for Fuel"])
+    expect(chose.slice(309, 311)).toEqual([there, "Tycoon's Charm — trade Material for Fuel"])
     const { prompt, labels } = menu(before)
     expect(prompt).toBe('yellow — Prelude')
     expect(labels).toContain(there)

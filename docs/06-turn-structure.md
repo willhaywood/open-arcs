@@ -119,6 +119,14 @@ both are safe because the flag is a boolean: a second Weapon would set what is a
 be discarded for the slot. Verified across 20 games: 266 Prelude menus, 192 actions bought,
 60 Battle options, and **zero** offers for an outraged type.
 
+**The Prelude opens for a card ability with nothing in the slots.** A Guild card's or a lore
+card's Prelude line is the card's own, and holding no resources does not take it away: Silver
+Tongues steals into empty slots, Mining Interest fills them, and the official FAQ says Tycoon's
+Ambition works at zero Material and Fuel (docs/21 A4). `performPrelude` used to skip the Prelude
+whenever a player held nothing and no mode added an option of its own, so none of these could be
+used from empty slots. Now it asks whenever anything is on offer, and goes straight to the pips
+only when nothing is. "Arrange your resource slots" is offered only with something in the slots.
+
 Not implemented: HRF's `PreludeHold`, which parks spent tokens until the phase ends so they
 can be un-spent — ours go straight back to supply, and undo covers the same ground.
 

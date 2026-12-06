@@ -163,12 +163,12 @@ describe('menuBot', () => {
 
   it('scores a swap on the arrange board without deciding the board again inside the probe', () => {
     /*
-     * Seed 1 step 489, blue on the arrange board. Each swap's line comes straight back to the board
+     * Seed 4 step 266, blue on the arrange board. Each swap's line comes straight back to the board
      * being decided and stops there, so its probe resolves nothing. Re-deciding the board inside
      * every candidate's probe is what made the review's build cost the square of the options — a
      * median 3.1 s per four-player arrange decision.
      */
-    const menu = seenAt(drive(1, 489), menuBot)
+    const menu = seenAt(drive(4, 266), menuBot)
     const swaps = menu.seen.filter((s) => s.label.startsWith('Swap'))
     expect(swaps.length).toBeGreaterThan(0)
     for (const s of swaps) {

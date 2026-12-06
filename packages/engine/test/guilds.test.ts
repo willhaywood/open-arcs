@@ -14,6 +14,7 @@ import {
   metric,
   move,
   register,
+  heldTokens,
   Continue as C,
   gain,
   unhandled,
@@ -1624,6 +1625,33 @@ describe('Sworn Guardians is itself stealable, then buried (bc22, docs/20 B2)', 
     expect(securedCards(step.state, 'red')).not.toContain('bc22')
     expect(contentsOf(step.state.courtCards, CourtPile.deck()).at(-1)).toBe('bc22')
     expect(step.state.log.some((l) => /stole Sworn Guardians from yellow — buried/.test(l))).toBe(true)
+  })
+})
+
+describe('the Prelude opens for a card ability with nothing in the slots', () => {
+  const prelude = (state: GameState): Continue =>
+    advance(stoppable(state), { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 1 }, terminal).continue
+
+  it('Silver Tongues: offered to a player holding no resources, with nothing to arrange', () => {
+    const state = withCard2(stripSlots(fresh(), 'red'), 'red', 'bc20')
+    expect(heldTokens(state.resources, slotsOf(state, 'red'))).toEqual([])
+    const offered = labels(prelude(state))
+    expect(offered.some((l) => l.startsWith('Silver Tongues — steal'))).toBe(true)
+    expect(offered).not.toContain('Arrange your resource slots')
+  })
+
+  it('Mining Interest: fills empty slots from the Prelude', () => {
+    const state = withCard2(stripSlots(fresh(), 'red'), 'red', 'bc02')
+    const c = prelude(state)
+    const fill = c.kind === 'ask' ? c.actions.find((a) => a['ability'] === 'fill-slots') : undefined
+    expect(fill).toBeDefined()
+    const after = advance(stoppable(state), fill!, terminal).state
+    expect(countResource(after.resources, slotsOf(after, 'red'), 'Material')).toBe(slotsOf(after, 'red').length)
+  })
+
+  it('a player with no resources and no ability still goes straight to the turn', () => {
+    const c = prelude(stripSlots(fresh(), 'red'))
+    expect(c.kind === 'ask' && c.actions.some((a) => a.type === 'turn/prelude-done')).toBe(false)
   })
 })
 

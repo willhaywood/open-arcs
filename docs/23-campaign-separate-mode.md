@@ -2730,8 +2730,8 @@ Relic on the League out of the Demand's reach, and Silver-Tongues could not touc
 - **Material and Fuel Cartels** take a resource from a rival too. They are in no Act I Court, and
   the Magnate's Act II Resolution brings them, so they still read the slots only.
 - **Skirmishers' count** of a player's Weapons misses frozen ones (the readiness list's item 9).
-- **A player with no resources has no Prelude,** so they cannot use a Guild or lore card's Prelude
-  ability. This is the base engine's and is not changed here.
+- **A player with no resources had no Prelude,** so they could not use a Guild or lore card's
+  Prelude ability. This was the base engine's, and is fixed separately (docs/06 section 4).
 
 **Checks.**
 

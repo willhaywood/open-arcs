@@ -74,6 +74,8 @@ destroyed — no raid dice are offered.
 Official FAQ: "You can use its ability even if you have zero Material and Fuel." Engine
 (rules/turn.ts, the `tycoon` offer): gated on `fuelish > 0`, so the free declaration is denied to
 a player holding neither resource. Drop the gate; "discard all" of nothing is a legal cost.
+The gate was dropped, but a player holding no resources at all still had no Prelude to offer it
+in. That was fixed with the Prelude for card abilities (docs/06 section 4).
 
 ## Findings — B
 

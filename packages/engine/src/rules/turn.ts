@@ -735,12 +735,8 @@ function performPrelude(
     o.kind === 'action' ? canTake(state, faction, o.action, Prelude(faction, suit, pips)) : true,
   )
   // A mode's own Prelude spends (the campaign's Golems). They return to this menu when done, so
-  // their `then` is the Prelude re-entry. Counted before the early exit: a player holding only
-  // a Golem still has a Prelude.
+  // their `then` is the Prelude re-entry. A player holding only a Golem still has a Prelude.
   const extras = state.hooks.preludeExtras?.(state, faction, Prelude(faction, suit, pips)) ?? []
-  if (offers.length === 0 && extras.length === 0) {
-    return { state, continue: C.then(Turn(faction, suit, 0, pips)) }
-  }
 
   const options: Action[] = offers.map((o) => {
     switch (o.kind) {
@@ -789,18 +785,6 @@ function performPrelude(
     label: guildPreludeLabel(g),
   }))
 
-  /*
-   * "You may rearrange any resources in your resource slots." The forced half of that rule runs
-   * itself, off any gain that leaves the board illegal. The *optional* half needs a door, and the
-   * Prelude is the right one: it is the moment you are already looking at your resources, and its
-   * `then` is the Prelude itself, so arranging returns you to the same menu having spent nothing.
-   *
-   * Not offered after every gain instead, which was tried: it puts a modal between every tax and
-   * everything downstream of it, and reorders every trait that hangs off taxing.
-   *
-   * Unconditional, because reaching this menu at all means `preludeOffers` found something, which
-   * means you are holding a resource. A guard for "nothing to arrange" could never be false here.
-   */
   /*
    * Lore Prelude abilities. Like the guild ones these **discard the card** as their cost, so none
    * needs a once-per-turn marker. The five outrage-clearing cards are deliberately *not* gated on
@@ -908,29 +892,37 @@ function performPrelude(
     }
   }
 
-  const arrange: Action = {
-    type: 'turn/prelude-arrange',
-    faction,
-    suit,
-    pips,
-    label: 'Arrange your resource slots',
-  }
+  /*
+   * A Prelude with nothing in it is skipped. A card's Prelude ability needs no resource to be
+   * open: Silver Tongues steals into empty slots, Mining Interest fills them, and the official FAQ
+   * lets Tycoon's Ambition discard all of no Material and Fuel (docs/21 A4). So every kind of
+   * option counts, not only the spends of resources held.
+   */
+  const chosen = [...options, ...guild, ...lore, ...spoils, ...charm, ...tycoon, ...extras]
+  if (chosen.length === 0) return { state, continue: C.then(Turn(faction, suit, 0, pips)) }
+
+  /*
+   * "You may rearrange any resources in your resource slots." The forced half of that rule runs
+   * itself, off any gain that leaves the board illegal. The *optional* half needs a door, and the
+   * Prelude is the right one: it is the moment you are already looking at your resources, and its
+   * `then` is the Prelude itself, so arranging returns you to the same menu having spent nothing.
+   *
+   * Not offered after every gain instead, which was tried: it puts a modal between every tax and
+   * everything downstream of it, and reorders every trait that hangs off taxing.
+   *
+   * Offered only with something in the slots: a player may now reach this menu holding nothing,
+   * on a card's ability alone, and then there is nothing to arrange.
+   */
+  const arrange: Action[] =
+    heldTokens(state.resources, slotsOf(state, faction)).length === 0
+      ? []
+      : [{ type: 'turn/prelude-arrange', faction, suit, pips, label: 'Arrange your resource slots' }]
 
   return {
     state,
     continue: C.ask(
       faction,
-      [
-        ...options,
-        ...guild,
-        ...lore,
-        ...spoils,
-        ...charm,
-        ...tycoon,
-        ...extras,
-        arrange,
-        EndPrelude(faction, suit, pips),
-      ],
+      [...chosen, ...arrange, EndPrelude(faction, suit, pips)],
       `${faction} — Prelude`,
     ),
   }

@@ -890,7 +890,7 @@ describe('whole games with the campaign Court', () => {
     const securedVox = new Set<string>()
 
     for (const players of [2, 3, 4]) {
-      for (let seed = 1; seed <= 14; seed++) {
+      for (let seed = 1; seed <= 18; seed++) {
         const o = options(players, seed)
         let r = afterSetup(seed, players)
         const factions = r.state.factions
