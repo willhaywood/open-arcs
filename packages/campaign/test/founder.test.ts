@@ -367,15 +367,14 @@ describe('the Founder\'s objective', () => {
     expect(campaignState(after).objectives).toEqual({ red: 14, yellow: 14 })
   })
 
-  it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, down to 0', () => {
+  it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, below 0 if need be', () => {
     const { state, planets } = exile()
     const last = { ...bring(cleared(state, planets[0]!), 'yellow', planets[0]!, 'Ship', 1), chapter: 3 }
     const short = scored(last)
     expect(short.isOver).toBe(true)
-    // Power does not go below 0, so the failure costs the marker's space or what yellow had.
-    const lost = Math.min(13, last.power['yellow'] ?? 0)
-    expect(short.log).toContain(`yellow, the Founder, failed their objective by 13 and lost ${lost} Power`)
-    expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - lost)
+    // The whole of the marker's space, whatever yellow had: Power can go below 0 (rulebook p28).
+    expect(short.log).toContain('yellow, the Founder, failed their objective by 13 and lost 13 Power')
+    expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - 13)
     expect(scored(withCampaignState(last, { objectives: { yellow: 1 } })).log).toContain(
       'yellow, the Founder, completed their objective',
     )
@@ -620,10 +619,10 @@ describe('leaving the Empire', () => {
     ])
   })
 
-  it('loses no more Power than there is to lose, and none for an empty Trust', () => {
+  it('loses a Power for each resource, below 0 if need be, and none for an empty Trust', () => {
     const alone = outlawed(founded(), 'yellow', 'blue', 'white')
     const poor = run(powered(entrusted(alone, ['Fuel', 'Fuel']), { red: 1 }), Leave('red'))
-    expect(poor.state.power['red']).toBe(0)
+    expect(poor.state.power['red']).toBe(-1)
     expect(poor.state.log.at(-2)).toBe('The Imperial Trust\'s 2 resources returned to the supply')
 
     const one = run(powered(entrusted(alone, ['Fuel']), { red: 6 }), Leave('red'))
@@ -753,7 +752,6 @@ describe('whole games with a Founder', () => {
           expect(holders.length).toBeLessThanOrEqual(1)
           const discarded = actPowerOf(state) === undefined ? CourtPile.discard() : COURT_SCRAP
           if (holders.length === 0) expect(locationOf(state.courtCards, PARADE_FLEETS)).toBe(discarded)
-          for (const f of state.factions) expect(state.power[f] ?? 0).toBeGreaterThanOrEqual(0)
         }
 
         const again = replayGame(o, r.state.journal, registry)

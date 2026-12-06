@@ -196,8 +196,8 @@ function steps(state: GameState, faction: FactionId, fate: FateId, completed: bo
 
 /**
  * Resolve Fate: each fate player, in turn order, resolves their Resolution card, and a player who
- * failed loses the Power their objective marker stands on, down to 0. A player with no fate has
- * no card.
+ * failed loses the Power their objective marker stands on, below 0 if need be: the rulebook's
+ * example (p28) takes a player from 2 Power to -3. A player with no fate has no card.
  */
 export function resolveFates(state: GameState): GameState {
   let next = state
@@ -212,7 +212,7 @@ export function resolveFates(state: GameState): GameState {
       fate,
       completed,
       short: left,
-      powerLost: Math.min(left, Math.max(power, 0)),
+      powerLost: left,
       steps: steps(state, faction, fate, completed),
     }
     resolutions[faction] = resolution

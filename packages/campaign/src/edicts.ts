@@ -418,7 +418,8 @@ function dissolveTrust(state: GameState, faction: FactionId): GameState {
   return {
     ...said(state, ...lines),
     resources,
-    power: { ...state.power, [faction]: Math.max(0, (state.power[faction] ?? 0) - tokens.length) },
+    // Below 0 if need be: the rulebook's own example (p28) takes a player under it.
+    power: { ...state.power, [faction]: (state.power[faction] ?? 0) - tokens.length },
   }
 }
 
