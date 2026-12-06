@@ -22,6 +22,7 @@ import {
   digest,
   encodeAction,
   figureId,
+  freeSlots,
   isFaction,
   move,
   martyrPairs,
@@ -649,6 +650,20 @@ describe('rule hooks: where a mode changes a base rule', () => {
       }
       expect(shipAt(withPort)).toBeUndefined()
       expect(shipAt({ ...withPort, hooks: { mayUseStarport: (_st, _f, starport) => starport === port } })).toBeDefined()
+    })
+
+    it('mayBuildIn: a mode may let a faction build where it has no piece', () => {
+      const away = state.board.systems.find(
+        (s) => freeSlots(state, s) > 0 && !contentsOf(state.figures, Location.system(s)).some((id) => parseFigureId(id).color === 'red'),
+      )!
+      const buildsAt = (st: GameState): unknown[] => {
+        const c = advance(st, { type: 'action/take', faction: 'red', action: 'Build', then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask' ? c.actions.filter((a) => a.type === 'action/build' && a['system'] === away).map((a) => a['piece']) : []
+      }
+      expect(buildsAt(state)).toEqual([])
+      expect(buildsAt({ ...state, hooks: { mayBuildIn: (_st, f, s) => f === 'red' && s === away } })).toEqual(['City', 'Starport'])
+      // `undefined` is the base rule: a piece of one's own in the system.
+      expect(buildsAt({ ...state, hooks: { mayBuildIn: () => undefined } })).toEqual([])
     })
 
     it('phantomHolding: a mode may lay out the two-player tokens itself', () => {

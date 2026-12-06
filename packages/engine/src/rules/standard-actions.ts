@@ -26,7 +26,6 @@ import {
   planetResource,
   present,
   rules,
-  systemsWherePresent,
   slotsOf,
 } from '../control.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
@@ -1323,7 +1322,7 @@ const BuildPiece = (
 
 /**
  * Build a City or Starport into an open building slot of a system the faction is **present** in
- * (rulebook 7.2.1), or a Ship at one of its starports. Building where someone else rules is
+ * (rulebook 7.2.1), or one a mode opens to it, or a Ship at one of its starports. Building where someone else rules is
  * legal and the piece arrives damaged (7.2.2, in `performBuild`) — docs/21 A1+A2 retired the
  * ruled-only simplification this comment used to record.
  */
@@ -1332,8 +1331,12 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
   const hasCityPiece = reservePiece(state, faction, 'City') !== undefined
   const hasPortPiece = reservePiece(state, faction, 'Starport') !== undefined
   const hasShipPiece = reservePiece(state, faction, 'Ship') !== undefined
+  // A mode may let a faction build where it has no piece, as if it had one (`mayBuildIn`).
+  const sites = state.board.systems.filter(
+    (s) => present(state, faction, s) || state.hooks.mayBuildIn?.(state, faction, s) === true,
+  )
 
-  for (const s of systemsWherePresent(state, faction)) {
+  for (const s of sites) {
     const slotFree = freeSlots(state, s) > 0
     /*
      * Presence is the whole eligibility test — rulebook 7.2.1: "Place 1 starport or city in an

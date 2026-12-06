@@ -16,10 +16,10 @@
  *     each of their starports, they may replace 1 of their ships in its system with an Imperial
  *     ship.
  *
- * Imperial Officers lifts the Presence Law (control, battle and repair) and the Movement Law: any
- * number of Imperial ships come along with a fleet, and Imperial ships move with no Loyal ship at
- * all, catapult runs included (`movement.ts`). The Movement Law's gate rules still bind the holder
- * (docs/23 section 25).
+ * Imperial Officers lifts the Presence Law (control, battle, repair and building at Imperial ships,
+ * `laws.ts`) and the Movement Law: any number of Imperial ships come along with a fleet, and
+ * Imperial ships move with no Loyal ship at all, catapult runs included (`movement.ts`). The
+ * Movement Law's gate rules still bind the holder (docs/23 section 25).
  *
  * Rulings and readings, each in docs/23 section 25:
  *   - Winning an ambition is being first, untied, in a declared one (the official FAQ: nobody can
