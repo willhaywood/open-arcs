@@ -155,9 +155,12 @@ import {
   performEmpire,
   performFillFreeCities,
   performFreeCities,
+  performGovern,
   performNextPlacement,
   performPlace,
+  performSeatPlayers,
   performStart,
+  performTakeRegency,
 } from './setup.js'
 
 export { CAMPAIGN_MODULE } from './state.js'
@@ -233,6 +236,12 @@ export const CampaignModule: RuleModule = {
         return performFreeCities(state)
       case 'campaign/convene':
         return performConvene(state)
+      case 'campaign/govern':
+        return performGovern(state)
+      case 'campaign/players':
+        return performSeatPlayers(state)
+      case 'campaign/take-regency':
+        return performTakeRegency(state)
       case 'campaign/place-next':
         return performNextPlacement(state)
       case 'campaign/place':

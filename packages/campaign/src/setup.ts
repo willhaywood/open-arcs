@@ -19,6 +19,10 @@
  *      Starport and three Ships in a system the Empire holds, and takes that planet's resource.
  *   7. Every building slot still open in the Empire's systems takes a Free city.
  *
+ * The fates set up (and are drawn, when the game asks for that) after step 2. When the game asks
+ * for the table first (`tableFirst`), the order is the rulebook's: the Policy and the Court, then
+ * steps 3 and 4, then the fates, then the First Regent tile, then steps 6 and 7.
+ *
  * What the reference does between these and slice 0 does not: the three starting laws, the
  * first edict, the Council, lore dealt into the court, and the fates.
  */
@@ -94,6 +98,9 @@ type StartingBuilding = 'City' | 'Starport'
 export const RollEmpire = (): Action => ({ type: 'campaign/empire' })
 export const RollFreeCities = (): Action => ({ type: 'campaign/free-cities' })
 export const Convene = (): Action => ({ type: 'campaign/convene' })
+export const Govern = (): Action => ({ type: 'campaign/govern' })
+export const SeatPlayers = (): Action => ({ type: 'campaign/players' })
+export const TakeRegency = (): Action => ({ type: 'campaign/take-regency' })
 export const NextPlacement = (): Action => ({ type: 'campaign/place-next' })
 export const FillFreeCities = (): Action => ({ type: 'campaign/fill-free' })
 
@@ -196,6 +203,9 @@ export function performStart(state: GameState, action: Action): RuleResult {
       councilSecuredBy: undefined,
     },
   )
+  // The rulebook sets the table (step 1) before the players set up (step 2), so the fates are
+  // chosen with the map, the Court and the Policy in view (`performGovern`, `performSeatPlayers`).
+  if (campaignState(started).tableFirst) return { state: started, continue: C.then(Govern()) }
   // Step 2B, when the fates are drawn: each player keeps one of two, and sets up from it once all
   // are revealed. Otherwise step 2C and 2D at once: each player with a fate sets up from it.
   if (campaignState(started).drawFates) return dealFates(started, RollEmpire())
@@ -229,9 +239,11 @@ export function performEmpire(state: GameState): RuleResult {
       'Blight spreads through the rest of the map',
     ],
   }
+  const ruled = withCampaignState(next, { imperialClusters: [...clusters] })
   return {
     // The Caretaker's Golems sleep at the gates of the clusters the Empire is not in (`caretaker.ts`).
-    state: placeGolems(withCampaignState(next, { imperialClusters: [...clusters] }), clusters),
+    // With the table set first, the fates come after this and the Caretaker's own setup places them.
+    state: campaignState(state).tableFirst ? ruled : placeGolems(ruled, clusters),
     continue: C.then(RollFreeCities()),
   }
 }
@@ -255,31 +267,61 @@ export function performFreeCities(state: GameState): RuleResult {
       rng,
       log: [...state.log, `Free cities remain on the ${symbol} planets: ${kept.join(', ')}`],
     },
-    continue: C.then(Convene()),
+    continue: C.then(campaignState(state).tableFirst ? SeatPlayers() : Convene()),
   }
 }
 
+/** 2G: "If no one has the First Regent tile from their setup, the player with initiative takes it." */
+function takeRegency(state: GameState): GameState {
+  const held = campaignState(state).firstRegent
+  const first = held ?? state.initiativeOrder[0]
+  const log = first === undefined || held !== undefined ? [] : [`${first} became the First Regent`]
+  return withCampaignState({ ...state, log: [...state.log, ...log] }, { firstRegent: first })
+}
+
 /**
- * Step 5: the First Regent, the Policy and the Court.
+ * 1I to 1M: the Policy and the Court. "Shuffle the 3 Govern the Imperial Reach edict cards": the
+ * one that lands on top is the Policy. The Court is the campaign's fifteen cards, in place of the
+ * base Court the base setup dealt.
+ */
+function govern(state: GameState): GameState {
+  const [policy, rng] = pick(state.rng, POLICIES)
+  const log = [...state.log, `The Imperial Policy is ${POLICY_NAME[policy]}`]
+  return dealCampaignCourt(withCampaignState({ ...state, rng, log }, { policy }))
+}
+
+/**
+ * Step 5: the First Regent, the Policy and the Court, for a game set up with the fates first.
  *
  * The rulebook sets these out (1I to 1M, and 2F) ahead of the players' placements (2G, 2H), so a
  * player choosing where to start sees the Court they will play for, the Council in it, the Policy
  * in force and who is First Regent. Nothing here reads the map, and the placements roll nothing.
  */
 export function performConvene(state: GameState): RuleResult {
-  // "If no one has the First Regent tile from their setup, the player with initiative takes it."
-  const held = campaignState(state).firstRegent
-  const first = held ?? state.initiativeOrder[0]
-  // "Shuffle the 3 Govern the Imperial Reach edict cards": the one that lands on top is the Policy.
-  const [policy, rng] = pick(state.rng, POLICIES)
-  const log = [
-    ...state.log,
-    ...(first === undefined || held !== undefined ? [] : [`${first} became the First Regent`]),
-    `The Imperial Policy is ${POLICY_NAME[policy]}`,
-  ]
-  // The Court: the campaign's fifteen cards in place of the base Court the base setup dealt.
-  const governed = withCampaignState({ ...state, rng, log }, { firstRegent: first, policy })
-  return { state: dealCampaignCourt(governed), continue: C.then(NextPlacement()) }
+  return { state: govern(takeRegency(state)), continue: C.then(NextPlacement()) }
+}
+
+/**
+ * With the table set first: the Policy and the Court (1I to 1M), which the rulebook sets out ahead
+ * of the Empire's clusters (1N), and then the Empire.
+ */
+export function performGovern(state: GameState): RuleResult {
+  return { state: govern(state), continue: C.then(RollEmpire()) }
+}
+
+/**
+ * With the table set first: the players set up (step 2) once the map, the Court and the Policy are
+ * on the table. The fates are drawn (2B) or were named, and each player sets up from theirs (2C,
+ * 2D); then the First Regent tile goes out.
+ */
+export function performSeatPlayers(state: GameState): RuleResult {
+  if (campaignState(state).drawFates) return dealFates(state, TakeRegency())
+  return { state: setUpFates(state), continue: C.then(TakeRegency()) }
+}
+
+/** With the table set first: the First Regent (2G), once every fate is set up, and then the placements. */
+export function performTakeRegency(state: GameState): RuleResult {
+  return { state: takeRegency(state), continue: C.then(NextPlacement()) }
 }
 
 function buildingsOnMap(state: GameState, faction: FactionId): number {
