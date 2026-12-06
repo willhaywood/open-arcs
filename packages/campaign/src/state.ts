@@ -248,6 +248,12 @@ export interface CampaignState {
    */
   readonly randomInitiative: boolean
   /**
+   * A setup option: the table is set (step 1) before the players set up (step 2), as the rulebook
+   * orders them, so the fates are drawn with the map, the Court and the Policy in view. It
+   * arrives in the game's options and is never changed.
+   */
+  readonly tableFirst: boolean
+  /**
    * The Fate cards each player holds while the fates are drawn (`fates.ts`): the two dealt, then
    * the one kept. Empty before the deal and once the fates are revealed.
    */
@@ -310,6 +316,7 @@ const NOT_STARTED: CampaignState = {
   fates: {},
   drawFates: false,
   randomInitiative: false,
+  tableFirst: false,
   fateDraw: {},
   objectives: {},
   summit: undefined,

@@ -30,6 +30,8 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  golemGate,
+  golemsInPlay,
   isCampaign,
 } from '../src/index.js'
 import type { CampaignSetup } from '../src/index.js'
@@ -307,6 +309,84 @@ describe('campaign setup', () => {
     expect(a.log).toEqual(b.log)
     expect(a.journal).toEqual(b.journal)
     expect(setUp(4, 22).result.state.log).not.toEqual(a.log)
+  })
+})
+
+describe('the table set before the players (p4-6)', () => {
+  const TABLE = { tableFirst: true } as const
+  const isFate = (r: RuleResult): boolean =>
+    r.continue.kind === 'ask' && r.continue.actions.every((a) => a.type === 'campaign/keep-fate')
+
+  /** Keep the first Fate card offered and take the first placement, to the first turn. */
+  function seated(players: number, seed: number, extra: Partial<CampaignSetup>): RuleResult {
+    let r = startGame(options(players, seed, extra), registry)
+    while (isFate(r) || isPlacement(r)) r = applyExternal(r, ask(r).actions[0]!, registry)
+    return r
+  }
+  const line = (log: readonly string[], start: string): number => log.findIndex((l) => l.startsWith(start))
+
+  it('the fates are drawn with the Court, the Policy, the Empire, the Free cities and the Blight on the table', () => {
+    for (const players of [2, 3, 4]) {
+      const r = startGame(options(players, 3, { ...TABLE, drawFates: true }), registry)
+      expect(isFate(r)).toBe(true)
+      const { log } = r.state
+      const order = [
+        'The Imperial Policy is ',
+        'The Court: the Imperial Council in session',
+        'The Empire controls clusters ',
+        'Blight spreads through the rest of the map',
+        'Free cities remain on the ',
+        'Each player drew two Fate cards',
+      ].map((start) => line(log, start))
+      expect(order.every((at) => at > -1)).toBe(true)
+      expect(order).toEqual([...order].sort((a, b) => a - b))
+      expect(empireSystems(r.state)).toHaveLength(8)
+      expect(campaignState(r.state).firstRegent).toBeUndefined()
+    }
+  })
+
+  it('the First Regent tile goes out once every fate is set up, and then the placements begin', () => {
+    const r = startGame(options(4, 3, { ...TABLE, drawFates: true }), registry)
+    let s = r
+    while (isFate(s)) s = applyExternal(s, ask(s).actions[0]!, registry)
+    expect(isPlacement(s)).toBe(true)
+    const { log } = s.state
+    const regent = log.findIndex((l) => l.endsWith(' became the First Regent'))
+    expect(regent).toBeGreaterThan(line(log, 'Everyone has chosen, and the Fate cards are revealed'))
+    expect(regent).toBeGreaterThan(line(log, 'Free cities remain on the '))
+  })
+
+  it('named fates set up after the table too, and a Steward still takes the tile', () => {
+    const { log } = seated(4, 3, { ...TABLE, fates: { blue: 'steward', yellow: 'magnate' } }).state
+    expect(line(log, 'blue is the Steward')).toBeGreaterThan(line(log, 'Free cities remain on the '))
+    expect(line(log, 'yellow is the Magnate')).toBeGreaterThan(line(log, 'The Court: the Imperial Council'))
+    expect(log.filter((l) => l.endsWith(' became the First Regent'))).toEqual(['blue became the First Regent'])
+  })
+
+  it("the Caretaker's Golems sleep at the gates outside the Empire, placed at its setup", () => {
+    for (const fates of [{ white: 'caretaker' as const }, { red: 'caretaker' as const }]) {
+      const { state } = seated(4, 7, { ...TABLE, fates })
+      const golems = golemsInPlay(state)
+      expect(golems).toHaveLength(4)
+      const imperial = campaignState(state).imperialClusters
+      for (const g of golems) {
+        const gate = golemGate(state, g)!
+        expect(system(gate).isGate).toBe(true)
+        expect(imperial).not.toContain(system(gate).cluster)
+      }
+      const { log } = state
+      expect(state.log.filter((l) => l.startsWith('Sleeping Golems were placed at '))).toHaveLength(1)
+      expect(line(log, 'Sleeping Golems were placed at ')).toBeGreaterThan(line(log, 'The Empire controls clusters '))
+    }
+  })
+
+  it('whole games set up this way play to the end of Act I', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const start = seated(4, seed, { ...TABLE, drawFates: true, randomInitiative: true })
+      const end = playOut(start, seed)
+      expect(end.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(end.state.chapter).toBe(3)
+    }
   })
 })
 

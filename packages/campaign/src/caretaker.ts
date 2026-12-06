@@ -165,12 +165,16 @@ export function setUpCaretaker(state: GameState, faction: FactionId): GameState 
     courtCards: place(state.courtCards, [STONE_SPEAKERS], CourtPile.secured(faction)),
     resources: state.resources.contents.has(HEARTH) ? state.resources : register(state.resources, HEARTH),
   }
-  return withCampaignState(next, { objectives: { ...campaignState(next).objectives, [faction]: start } })
+  const set = withCampaignState(next, { objectives: { ...campaignState(next).objectives, [faction]: start } })
+  // With the table set first the Empire's clusters are already known, and the Golems go out now.
+  const { imperialClusters } = campaignState(set)
+  return imperialClusters.length === 0 ? set : placeGolems(set, imperialClusters)
 }
 
 /**
  * "Shuffle the 4 Sleeping Golems and place one at each gate of the clusters without Imperial
- * ships." Run once the Empire's clusters are known (setup step 3), and only with a Caretaker.
+ * ships." Run once the Empire's clusters are known and there is a Caretaker: at the Empire's roll
+ * when the fates come first, at the Caretaker's setup when the table does.
  */
 export function placeGolems(state: GameState, imperial: readonly number[]): GameState {
   if (caretaker(state) === undefined) return state

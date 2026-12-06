@@ -121,6 +121,12 @@ export interface CampaignSetup {
    * the first seat. Off unless asked for, so a game saved without it replays as it was.
    */
   readonly randomInitiative?: boolean
+  /**
+   * Set the table before the players, as the rulebook orders setup (p4-6): the Court, the Policy,
+   * the Empire, the Free cities and the Blight, and then the fates. Off unless asked for, so a
+   * game saved without it replays as it was.
+   */
+  readonly tableFirst?: boolean
 }
 
 /**
@@ -141,6 +147,7 @@ export function campaignOptions(setup: CampaignSetup): NewGameOptions {
     ...(Object.keys(fates).length > 0 ? { fates: { ...fates } } : {}),
     ...(setup.drawFates === true ? { drawFates: true } : {}),
     ...(setup.randomInitiative === true ? { randomInitiative: true } : {}),
+    ...(setup.tableFirst === true ? { tableFirst: true } : {}),
   }
   return {
     board: CAMPAIGN_BOARD,

@@ -2473,7 +2473,7 @@ name the fates until all eight were built, and said the draw would become the de
   and the expansion lore are, so a save carries it. It cannot be given with named fates. A game set
   up without it has the options it had before.
 - **The deal** comes where the fates' setup came, after the base setup and before the Empire's
-  clusters are rolled. The eight Act I fates are shuffled with the game's dice and dealt two to
+  clusters are rolled (after the whole table since section 36, in games set up that way). The eight Act I fates are shuffled with the game's dice and dealt two to
   each player in turn order. At four players all eight are dealt. The fates not kept go back to
   the box.
 - **The choice** is asked of each player in turn order, offering their own two cards. The log says
@@ -2810,3 +2810,50 @@ without a Steward.
 - The full suite passes, 1969 tests in 102 files, and the typecheck is clean.
 - In the web app at a test origin, New Game started a four-player campaign in which white took
   the initiative, became First Regent and placed first.
+
+## 36. The table before the players
+
+The rulebook sets up the table (step 1) before the players (step 2): the Court and its lore, the
+Council, the Policy, the Empire's clusters, the Free cities and the Blight all come before anyone
+draws a fate (p4-6). Setup here drew the fates first, an order kept from when the fates were named
+in the options and carried into the fate draw (section 31). So players chose a fate without seeing
+the map, the Court or the Policy.
+
+**As built.**
+
+- **A setup option,** `CampaignSetup.tableFirst`. With it setup runs in the rulebook's order:
+  - the Policy and the Court (1I to 1M);
+  - the Empire's clusters and the Blight (1N, 1P), and the Free cities (1O);
+  - the fates, drawn (2B) or named, and each player's setup from theirs (2C, 2D);
+  - the First Regent tile, to the initiative holder if no fate brought it (2G);
+  - the placements and the Free cities in the open slots (2H to 2J), as before.
+- **New Game asks for it** in every campaign game, with the other two setup options.
+- **The Caretaker's Golems** are placed at the Caretaker's own setup, at the gates of the clusters
+  the Empire is not in. They used to go out at the Empire's roll, which the fates came before.
+- **Three new setup steps:** `campaign/govern` (the Policy and the Court), `campaign/players`
+  (the fates) and `campaign/take-regency` (the First Regent tile). A game without the option
+  still runs `campaign/convene`, which does the First Regent, the Policy and the Court together.
+
+**Readings.**
+
+- **Off unless asked for,** like the random first player (section 35): a game saved without it
+  replays as it was. With it the dice are rolled in a different order, so the same seed sets a
+  different table.
+
+**Checks.**
+
+- `packages/campaign/test/campaign.test.ts`, 5 tests:
+  - the fates are drawn with the Policy, the Court, the Empire, the Blight and the Free cities
+    already on the table, in that order, at two to four players;
+  - the First Regent tile goes out after the fates are revealed, and the placements follow;
+  - named fates set up after the table, and a Steward still takes the tile;
+  - the Caretaker's four Golems sleep at gates outside the Empire, placed once, at its setup;
+  - eight four-player games set up this way, with drawn fates and a random first player, play to
+    the end of Act I.
+- Four bugs were planted, one at a time:
+  - the option ignored at the start;
+  - the Golems placed at the Empire's roll as well;
+  - no Golems at the Caretaker's setup;
+  - named fates not set up.
+
+  The tests failed on each.
