@@ -146,7 +146,12 @@ export function App(): JSX.Element {
         ) : null}
         <SeatBadge view={seatView} current={current} />
         <div className="toolbar">
-          <button className="ghost" onClick={() => store.undo()} disabled={!store.canUndo()}>
+          <button
+            className="ghost"
+            onClick={() => store.undo()}
+            disabled={!store.canUndo()}
+            title={store.sessionLink() !== null ? 'Undo is off in online games' : undefined}
+          >
             Undo
           </button>
           <button className="ghost" onClick={saveGame}>
