@@ -17,6 +17,7 @@ import {
   Location,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  RESOURCES,
   advance,
   applyExternal,
   contentsOf,
@@ -941,6 +942,7 @@ describe('whole games with the campaign Court', () => {
               Location.reserve(f),
               ...[COUNCIL_SLOT, ...courtSlots(players)].map((n) => Location.court(n)),
               ...factions.flatMap((g) => [Location.captives(g), Location.trophies(g)]),
+              ...RESOURCES.map((r) => Location.outrage(f, r)),
             ]
             const agents =
               places.flatMap((p) => [...contentsOf(state.figures, p)]).filter((id) => {

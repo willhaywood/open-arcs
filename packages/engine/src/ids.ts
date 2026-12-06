@@ -105,6 +105,11 @@ export const Location = {
   captives: (f: FactionId): LocationId => `captives:${f}`,
   /** Agents standing on court slot `n` (the cards themselves live in `CourtPile`). */
   court: (n: number): LocationId => `court:agents:${n}`,
+  /**
+   * The agent covering a player's Outrage slot for one resource (`outrage.ts`). It is out of the
+   * player's supply until the Outrage is cleared.
+   */
+  outrage: (f: FactionId, resource: string): LocationId => `outrage:${f}:${resource}`,
   scrap: (): LocationId => 'scrap',
 } as const
 

@@ -8,7 +8,7 @@
  * `outrage_agent_layout`), and guild card text ("You ignore Outrage when spending Material
  * for its Prelude action") confirming what it blocks.
  *
- * Three things about this rule are easy to get backwards, so they are stated plainly:
+ * Four things about this rule are easy to get backwards, so they are stated plainly:
  *
  * 1. **The attacker is outraged, not the city's owner.** In HRF the destroyed cities are
  *    collected into `outraged`, then `OutrageAction(f, r, ...)` is applied with `f` bound to
@@ -17,7 +17,12 @@
  * 2. **Provoking it discards what you already hold.** `OutrageAction` returns every token of
  *    that resource you hold to the supply. This is the part with teeth today, because it
  *    moves Tycoon scoring immediately.
- * 3. **Nothing clears it in the base game.** Every `ClearOutrageAction` call site in HRF is
+ * 3. **It costs an agent.** One of the player's agents goes from their supply onto the slot
+ *    (`Location.outrage`), as the Mystic's Cryptic and the Quartermaster's Greedy print it ("place
+ *    an agent on your Material Outrage slot") and HRF counts it (`pooled(Agent) - outraged.num`).
+ *    It stays there until the Outrage is cleared. A player with no agent in supply is outraged
+ *    all the same, and nothing is placed: the slot is not filled later.
+ * 4. **Nothing clears it in the base game.** Every `ClearOutrageAction` call site in HRF is
  *    campaign: building a *Free* city or starport (`game-common.scala:971`, `:1005`),
  *    discarding a lore card (`:1950`), fates, and Blighted Reach setup. Outrage you provoke
  *    in a base game lasts the rest of it, which is what makes razing cities a real decision.
@@ -29,6 +34,7 @@
  */
 
 import { CourtPile, courtCard, securedCards } from './court.js'
+import { Location, parseFigureId } from './ids.js'
 import type { FactionId } from './ids.js'
 import { GUILD_LOYALTY, hasLore } from './lore.js'
 import { RESOURCES } from './resources.js'
@@ -119,15 +125,22 @@ export function provokeOutrage(
   }
   if (lost.length > 0) log.push(`${faction} lost ${lost.join(', ')} to the outrage`)
 
+  // The slot's agent, once: provoking the same Outrage again covers nothing new.
+  const agent = already ? undefined : agentInSupply(state, faction)
   return {
     ...state,
     resources,
     courtCards,
+    figures: agent === undefined ? state.figures : move(state.figures, agent, Location.outrage(faction, r)),
     outraged: already
       ? state.outraged
       : { ...state.outraged, [faction]: [...held, r] },
     log,
   }
+}
+
+function agentInSupply(state: GameState, faction: FactionId): string | undefined {
+  return contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')
 }
 
 /**
@@ -143,8 +156,16 @@ export function clearOutrage(
   const held = outragedResources(state, faction)
   const next = held.filter((r) => !types.includes(r))
   if (next.length === held.length) return state
+  // Each cleared slot's agent goes back to the supply.
+  let figures = state.figures
+  for (const r of held.filter((t) => types.includes(t))) {
+    for (const agent of contentsOf(figures, Location.outrage(faction, r))) {
+      figures = move(figures, agent, Location.reserve(faction))
+    }
+  }
   return {
     ...state,
+    figures,
     outraged: { ...state.outraged, [faction]: next },
     log: [...state.log, `${faction} cleared ${held.filter((r) => types.includes(r)).join(', ')} outrage`],
   }

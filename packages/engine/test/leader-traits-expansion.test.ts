@@ -13,7 +13,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  AGENTS_PER_FACTION,
   Location,
+  RESOURCES,
   advance,
   citiesInReserve,
   CourtPile,
@@ -197,7 +199,9 @@ describe('Hated (Overseer, leader10) — scrap 2 Loyal ships and 3 Loyal agents 
   it('costs the Overseer reserve the rivals keep', () => {
     const s = seated('leader10')
     const other = rival(s)
-    expect(reserve(s, 'red', 'Agent')).toBe(reserve(s, other, 'Agent') - 3)
+    // A rival whose own leader starts outraged (the Mystic) has agents on its Outrage slots.
+    const onSlots = RESOURCES.flatMap((r) => contentsOf(s.figures, Location.outrage(other, r))).length
+    expect(reserve(s, 'red', 'Agent')).toBe(reserve(s, other, 'Agent') + onSlots - 3)
     // Ships: the Overseer's own opening places the standard 8, so the gap is the scrapping alone
     // only when the rival opened the same way. Assert the scrap, and that nothing came back.
     expect(reserve(s, 'red', 'Ship')).toBeLessThan(reserve(s, other, 'Ship') + 1)
@@ -242,10 +246,12 @@ describe('Greedy (Quartermaster, leader16) — an agent on the Material Outrage 
     expect(isOutraged(s, rival(s), 'Material')).toBe(false)
   })
 
-  it('scraps nothing — it is an outrage marker, not a cost in pieces', () => {
+  it('scraps nothing: the agent goes on the slot, out of supply but still the Quartermaster\'s', () => {
     const s = seated('leader16')
     expect(scrapped(s, 'red', 'Agent')).toBe(0)
     expect(scrapped(s, 'red', 'Ship')).toBe(0)
+    expect(contentsOf(s.figures, Location.outrage('red', 'Material'))).toHaveLength(1)
+    expect(reserve(s, 'red', 'Agent')).toBe(AGENTS_PER_FACTION - 1)
   })
 })
 
