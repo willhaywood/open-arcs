@@ -397,7 +397,8 @@ export function performCouncilSteal(state: GameState, action: Action): RuleResul
     const lines = [`${faction} stole ${taking} from the Imperial Trust`]
     const power = { ...state.power }
     if (firstRegent !== undefined) {
-      power[firstRegent] = Math.max(0, (power[firstRegent] ?? 0) - 1)
+      // Below 0 if need be: the rulebook's own example (p28) takes a player under it.
+      power[firstRegent] = (power[firstRegent] ?? 0) - 1
       lines.push(`${firstRegent} lost 1 power`)
     }
     next = { ...said(state, ...lines), resources: move(state.resources, token, slot), power }

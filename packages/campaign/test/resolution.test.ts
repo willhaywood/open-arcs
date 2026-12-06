@@ -43,23 +43,24 @@ const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magn
 const THREE: Partial<Record<FactionId, FateId>> = { red: 'caretaker', yellow: 'partisan', blue: 'founder' }
 
 describe('Resolve Fate', () => {
-  it('a failed objective costs the Power its marker stands on, down to 0, and the leader is named after', () => {
+  it('a failed objective costs the Power its marker stands on, below 0 if need be, and the leader is named after', () => {
     const base = afterSetup(FOUR)
     const powered = { ...base, power: { red: 10, yellow: 6, blue: 3, white: 0 } }
     const r = endAct(powered, { red: 9, yellow: 0, blue: 2, white: 4 })
     expect(r.state.isOver).toBe(true)
     // Red led by 4 and failed by 9; yellow completed theirs and keeps all 6. White, 4 short with
-    // no Power, stays on 0. That is the act's result; the Intermission then halves yellow's 6.
-    expect(actPowerOf(r.state)).toEqual({ red: 1, yellow: 6, blue: 1, white: 0 })
-    expect(r.state.power).toEqual({ red: 1, yellow: 3, blue: 1, white: 0 })
+    // no Power, goes to -4, as the rulebook's example (p28) goes below 0. That is the act's
+    // result; the Intermission then halves yellow's 6 and leaves the others, none above 1.
+    expect(actPowerOf(r.state)).toEqual({ red: 1, yellow: 6, blue: 1, white: -4 })
+    expect(r.state.power).toEqual({ red: 1, yellow: 3, blue: 1, white: -4 })
     expect(r.continue.kind === 'gameOver' && r.continue.winners).toEqual(['yellow'])
     expect(r.state.winners).toEqual(['yellow'])
     expect(resolutionOf(r.state, 'red')).toMatchObject({ fate: 'steward', completed: false, short: 9, powerLost: 9 })
     expect(resolutionOf(r.state, 'yellow')).toMatchObject({ fate: 'magnate', completed: true, short: 0, powerLost: 0 })
-    expect(resolutionOf(r.state, 'white')).toMatchObject({ fate: 'admiral', completed: false, short: 4, powerLost: 0 })
+    expect(resolutionOf(r.state, 'white')).toMatchObject({ fate: 'admiral', completed: false, short: 4, powerLost: 4 })
     expect(r.state.log).toContain('red, the Steward, failed their objective by 9 and lost 9 Power')
     expect(r.state.log).toContain('yellow, the Magnate, completed their objective')
-    expect(r.state.log).toContain('white, the Admiral, failed their objective by 4 and lost 0 Power')
+    expect(r.state.log).toContain('white, the Admiral, failed their objective by 4 and lost 4 Power')
     expect(r.state.log).toContain("white's Resolution: scrap the Use Imperial Foundries edict from the rules booklet")
   })
 

@@ -312,14 +312,13 @@ describe('the Steward\'s objective: Consolidate Your Imperial Power', () => {
     expect(campaignState(after).objectives).toEqual({ yellow: 14 })
   })
 
-  it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, down to 0', () => {
+  it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, below 0 if need be', () => {
     const last = { ...stewarded(), chapter: 3 }
     const short = scoreTycoon(last, { red: 2 })
     expect(short.isOver).toBe(true)
-    // Power does not go below 0, so the failure costs the marker's space or what yellow had.
-    const lost = Math.min(14, last.power['yellow'] ?? 0)
-    expect(short.log).toContain(`yellow, the Steward, failed their objective by 14 and lost ${lost} Power`)
-    expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - lost)
+    // The whole of the marker's space, whatever yellow had: Power can go below 0 (rulebook p28).
+    expect(short.log).toContain('yellow, the Steward, failed their objective by 14 and lost 14 Power')
+    expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - 14)
     const done = scoreTycoon(withCampaignState(last, { objectives: { yellow: 1 } }), { yellow: 2 })
     expect(done.log).toContain('yellow, the Steward, completed their objective')
   })

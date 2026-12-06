@@ -412,11 +412,10 @@ describe('the Imperial Council', () => {
 
       const two = choose(one, 'Steal Fuel from the Imperial Trust')
       expect(two.state.power['red']).toBe(0)
-      // Power does not go below nothing, whatever else is stolen.
-      const three = asked(two).some((a) => a['label'] === 'Steal Relic from the Imperial Trust')
-        ? choose(two, 'Steal Relic from the Imperial Trust')
-        : two
-      expect(three.state.power['red']).toBe(0)
+      // Power goes below 0 for a further steal, as the rulebook's example (p28) goes below it.
+      const three = choose(two, 'Steal Relic from the Imperial Trust')
+      expect(three.state.power['red']).toBe(-1)
+      expect(three.state.log).toContain('red lost 1 power')
     })
 
     it('stops when its slots are full, when the Trust is empty, or when it chooses to', () => {

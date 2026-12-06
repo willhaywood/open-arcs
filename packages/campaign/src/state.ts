@@ -297,7 +297,7 @@ export interface Resolution {
   readonly completed: boolean
   /** The space the objective marker stood on: how far short a failed objective fell. */
   readonly short: number
-  /** The Power the failure cost: `short`, or what the player had if that was less. 0 if completed. */
+  /** The Power the failure cost, which is `short` and can take the player below 0. 0 if completed. */
   readonly powerLost: number
   /** The card's steps for the outcome, worked out from the table, in this project's words. */
   readonly steps: readonly string[]
