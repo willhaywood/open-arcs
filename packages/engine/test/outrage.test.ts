@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  AGENTS_PER_FACTION,
   CourtPile,
+  Location,
   ResourceSlot,
   advance,
   applyExternal,
@@ -15,6 +17,7 @@ import {
   isOutraged,
   slotsOf,
   loadGame,
+  move as moveFigure,
   outragedResources,
   provokeOutrage,
   serializeGame,
@@ -23,7 +26,7 @@ import {
   supplyOf,
   system as systemInfo,
 } from '../src/index.js'
-import type { Action, Continue, GameState, RuleResult } from '../src/index.js'
+import type { Action, Continue, FactionId, GameState, RuleResult } from '../src/index.js'
 
 const THREE = ['red', 'yellow', 'blue'] as const
 const FOUR = ['red', 'yellow', 'blue', 'white'] as const
@@ -123,6 +126,56 @@ describe('outrage state', () => {
     state = provokeOutrage(state, 'red', 'Relic')
     const after = clearOutrage(state, 'red', ['Fuel'])
     expect(outragedResources(after, 'red')).toEqual(['Relic'])
+  })
+})
+
+/** Agents of `faction` in its supply. */
+const agentsInSupply = (state: GameState, faction: FactionId): number =>
+  contentsOf(state.figures, Location.reserve(faction)).filter((id) => id.startsWith(`${faction}/Agent/`)).length
+const onSlot = (state: GameState, faction: FactionId, r: string): readonly string[] =>
+  contentsOf(state.figures, Location.outrage(faction, r))
+
+describe('the agent on an Outrage slot', () => {
+  it('provoking Outrage moves one of your agents from your supply onto that slot', () => {
+    const before = fresh()
+    expect(agentsInSupply(before, 'red')).toBe(AGENTS_PER_FACTION)
+    const after = provokeOutrage(before, 'red', 'Fuel')
+    expect(agentsInSupply(after, 'red')).toBe(AGENTS_PER_FACTION - 1)
+    expect(onSlot(after, 'red', 'Fuel')).toHaveLength(1)
+    expect(onSlot(after, 'red', 'Fuel')[0]).toMatch(/^red\/Agent\//)
+    // A rival's supply is untouched.
+    expect(agentsInSupply(after, 'yellow')).toBe(AGENTS_PER_FACTION)
+  })
+
+  it('one slot holds one agent: provoking the same Outrage again places none', () => {
+    const twice = provokeOutrage(provokeOutrage(fresh(), 'red', 'Fuel'), 'red', 'Fuel')
+    expect(onSlot(twice, 'red', 'Fuel')).toHaveLength(1)
+    expect(agentsInSupply(twice, 'red')).toBe(AGENTS_PER_FACTION - 1)
+  })
+
+  it('each type is its own slot', () => {
+    const two = provokeOutrage(provokeOutrage(fresh(), 'red', 'Fuel'), 'red', 'Relic')
+    expect(agentsInSupply(two, 'red')).toBe(AGENTS_PER_FACTION - 2)
+    expect(onSlot(two, 'red', 'Relic')).toHaveLength(1)
+  })
+
+  it('with no agent in supply the player is outraged all the same, and the slot stays empty', () => {
+    const state = fresh()
+    let figures = state.figures
+    for (const id of contentsOf(figures, Location.reserve('red'))) {
+      if (id.startsWith('red/Agent/')) figures = moveFigure(figures, id, Location.scrap())
+    }
+    const after = provokeOutrage({ ...state, figures }, 'red', 'Fuel')
+    expect(outragedResources(after, 'red')).toEqual(['Fuel'])
+    expect(onSlot(after, 'red', 'Fuel')).toEqual([])
+  })
+
+  it('clearing an Outrage puts its agent back in the supply', () => {
+    const two = provokeOutrage(provokeOutrage(fresh(), 'red', 'Fuel'), 'red', 'Relic')
+    const cleared = clearOutrage(two, 'red', ['Fuel'])
+    expect(onSlot(cleared, 'red', 'Fuel')).toEqual([])
+    expect(onSlot(cleared, 'red', 'Relic')).toHaveLength(1)
+    expect(agentsInSupply(cleared, 'red')).toBe(AGENTS_PER_FACTION - 1)
   })
 })
 

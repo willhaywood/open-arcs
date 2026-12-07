@@ -1937,7 +1937,10 @@ saves rebuild byte for byte.
 - **The Resolution card** (Intermission): the Loyal cards, Galactic Bards, the Unions and the
   Outrage Spreads added to or scrapped from the Court, and Partisan Seizing scrapped on a failure.
 - **Outrage's agent.** Provoking Outrage places an agent on the matching slot. The engine has
-  never spent an agent on Outrage, in the base game or here; that is unchanged.
+  never spent an agent on Outrage, in the base game or here; that is unchanged. *Built since
+  (2026-12-07, Act I readiness):* the agent goes from the supply to the slot, and back when the
+  Outrage is cleared (docs/09). A Partisan who seizes often has that many fewer agents to
+  influence with, and Diplomatic Fiasco counts the smaller supply.
 - **Acts II and III.**
 
 **Checks.**

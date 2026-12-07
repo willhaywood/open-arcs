@@ -6,6 +6,7 @@ import {
   COURT_SLOTS,
   CourtPile,
   Location,
+  RESOURCES,
   advance,
   contentsOf,
   courtCard,
@@ -73,7 +74,7 @@ describe('influence and secure, driven through a real game', () => {
     expect(run.influences).toBeGreaterThan(0)
   })
 
-  it('never loses an agent — every one is in reserve, on a card, or a captive', () => {
+  it('never loses an agent — every one is in reserve, on a card, a captive, or on an Outrage slot', () => {
     expect(run.agentsConserved).toBe(true)
   })
 
@@ -187,7 +188,8 @@ function drive(seeds: number) {
             ).length,
           0,
         )
-        if (inReserve + onCards + held !== AGENTS_PER_FACTION) agentsConserved = false
+        const onOutrage = RESOURCES.reduce((n, r) => n + contentsOf(step.state.figures, Location.outrage(f, r)).length, 0)
+        if (inReserve + onCards + held + onOutrage !== AGENTS_PER_FACTION) agentsConserved = false
       }
 
       const deckLeft = contentsOf(step.state.courtCards, CourtPile.deck()).length

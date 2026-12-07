@@ -271,7 +271,7 @@ function FullBoard({
                 className={`pb-res${out ? ' outraged' : ''}`}
                 src={iconFor(r, out)}
                 alt={r}
-                title={out ? `${r} — OUTRAGED, cannot be spent` : `${r}: ${PRELUDE[r]}`}
+                title={out ? `${r} — OUTRAGED, cannot be spent; one of your agents covers the slot` : `${r}: ${PRELUDE[r]}`}
               />
             )
           })}

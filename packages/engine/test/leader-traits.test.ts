@@ -334,6 +334,9 @@ describe('Cryptic (Mystic) — starts outraged on Material and Fuel', () => {
     expect(isOutraged(s, 'red', 'Psionic')).toBe(false)
     expect(isOutraged(s, 'red', 'Relic')).toBe(false)
     expect(isOutraged(s, 'red', 'Weapon')).toBe(false)
+    // "Place an agent on your Material and Fuel Outrage slots": two agents out of supply.
+    expect(contentsOf(s.figures, Location.outrage('red', 'Material'))).toHaveLength(1)
+    expect(contentsOf(s.figures, Location.outrage('red', 'Fuel'))).toHaveLength(1)
   })
 
   it('leaves factions without the trait unoutraged', () => {

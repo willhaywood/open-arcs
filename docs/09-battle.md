@@ -108,8 +108,15 @@ it blocks: "You ignore Outrage when spending Material **for its Prelude action**
 
 **Now enforced:** the Prelude (docs/06 section 4) checks `canSpendForPrelude`, so an outraged
 resource buys no action there — it can still be discarded, and it still counts for the
-resource ambitions. Outrage blocks the Prelude action, not ownership. The agent cost is still
-not modelled: our engine has no agent pool to draw down.
+resource ambitions. Outrage blocks the Prelude action, not ownership.
+
+**The agent cost** (built 2026-12-07, Act I readiness): provoking Outrage moves one of the
+player's agents from their supply onto that resource's slot (`Location.outrage`), and clearing it
+moves the agent back. The agent is out of reach for Influence, for a Diplomatic Fiasco count and
+for anything else that reads the supply. Provoking the same Outrage again places nothing; a player
+with no agent in supply is outraged all the same and the slot stays empty, which is this project's
+reading where the reference counts a shortfall instead (`pooled(Agent) - outraged.num`). The
+Mystic's Cryptic and the Quartermaster's Greedy place theirs at setup, as their cards print.
 
 **Ordering:** outrage resolves *after* the raid, so the discard takes what the attacker holds
 once the battle is over. It only differs when one battle both raids a resource and razes a

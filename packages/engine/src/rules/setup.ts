@@ -19,7 +19,7 @@ import { ANCIENT_HOLDINGS, hasLore } from '../lore.js'
 import { shuffle } from '../rng.js'
 import type { GameState } from '../state.js'
 import type { Resource } from '../resources.js'
-import { ResourceSlot, gain, registerResources, slotCapacity, usableSlots } from '../resources.js'
+import { RESOURCES, ResourceSlot, gain, registerResources, slotCapacity, usableSlots } from '../resources.js'
 import { contentsOf, move, place, register } from '../tracker.js'
 import { StartChapter } from './turn.js'
 
@@ -41,6 +41,8 @@ function performStartSetup(state: GameState): RuleResult {
   for (const faction of state.factions) {
     figures = register(figures, Location.trophies(faction))
     figures = register(figures, Location.captives(faction))
+    // An Outrage slot holds the agent that covers it (`outrage.ts`).
+    for (const r of RESOURCES) figures = register(figures, Location.outrage(faction, r))
   }
   // Agents stand on court slots, so the slots are figure locations too.
   for (const n of courtSlots(state.factions.length)) figures = register(figures, Location.court(n))
