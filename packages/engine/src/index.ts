@@ -80,7 +80,7 @@ export {
 } from './rules/ambitions.js'
 export { BattleModule, battleFleet, canBattle, interceptionRisk, riflesSources, targetsAt } from './rules/battle.js'
 export { LeadersModule } from './rules/leaders.js'
-export { VoxModule } from './rules/vox.js'
+export { VoxModule, settleSlots } from './rules/vox.js'
 
 import { board } from './board.js'
 import { RuleRegistry, advance } from './dispatch.js'

@@ -53,6 +53,7 @@ import {
   roll,
   rules,
   securedCards,
+  settleSlots,
   shuffle,
   slotsInCourt,
   slotsOf,
@@ -714,6 +715,8 @@ export function performFreeCity(state: GameState, action: Action): RuleResult {
   let figures = move(state.figures, city, Location.reserve(owner))
   const free = contentsOf(figures, Location.reserve('free')).find((id) => parseFigureId(id).piece === 'City')
   if (free !== undefined) figures = move(figures, free, Location.system(s))
+  // "If the old piece was damaged, the new piece is placed damaged" (p17).
+  const damaged = state.damaged.filter((id) => id !== city)
   const next: GameState = {
     ...said(
       state,
@@ -722,18 +725,21 @@ export function performFreeCity(state: GameState, action: Action): RuleResult {
         : `Song of Freedom: ${owner}'s city in ${s} was removed (no Free city is left)`,
     ),
     figures,
-    damaged: state.damaged.filter((id) => id !== city),
+    damaged: free !== undefined && state.damaged.includes(city) ? [...damaged, free] : damaged,
   }
-  if (action['crisis'] === true) return { state: markStep(next, [s]), continue: C.then(then as Action) }
+  // The city back on its owner's board covers a resource slot, so the owner then discards what
+  // they can no longer hold.
+  const after = settleSlots(owner, then) as Action
+  if (action['crisis'] === true) return { state: markStep(next, [s]), continue: C.then(after) }
 
-  const done: Action = { type: 'vox/done', faction, card: SONG_OF_FREEDOM, then, bury: true, label: 'Skip' }
+  const done: Action = { type: 'vox/done', faction, card: SONG_OF_FREEDOM, then: after, bury: true, label: 'Skip' }
   // "If you do, you may seize the initiative": only if nobody has, and you are not leading.
   if (next.seized === undefined && next.initiativeOrder[0] !== faction) {
     return {
       state: next,
       continue: C.ask(
         faction,
-        [{ type: 'vox/free-seize', faction, card: SONG_OF_FREEDOM, then, label: 'Seize the initiative' }, done],
+        [{ type: 'vox/free-seize', faction, card: SONG_OF_FREEDOM, then: after, label: 'Seize the initiative' }, done],
         'Song of Freedom',
       ),
     }

@@ -165,6 +165,21 @@ function finish(r: RuleResult): RuleResult {
   throw new Error('did not finish')
 }
 
+/** `faction` with a resource in every slot it can use. */
+function full(state: GameState, faction: FactionId): GameState {
+  let resources = state.resources
+  for (const slot of slotsOf(state, faction)) {
+    if (contentsOf(resources, slot).length === 0) resources = move(resources, supplyOf(resources, 'Material')[0]!, slot)
+  }
+  return { ...state, resources }
+}
+
+/** The Free city in `s` that was not there in `before`. */
+function freeCityIn(state: GameState, s: SystemId, before: GameState): string | undefined {
+  const old = contentsOf(before.figures, Location.system(s))
+  return contentsOf(state.figures, Location.system(s)).find((id) => id.startsWith('free/City/') && !old.includes(id))
+}
+
 /** A player's cities on the map, with the systems they stand in. */
 const cityOf = (state: GameState, f: FactionId): [SystemId, string][] =>
   state.board.systems.flatMap((s) =>
@@ -646,6 +661,35 @@ describe('Court Crises', () => {
     expect(out.seized).toBeUndefined()
   })
 
+  it('Song of Freedom: a damaged city is replaced damaged, and its owner discards what they can no longer hold', () => {
+    let state = withRow(quiet(), ['bc02', 'bc05', 'bc08', 'cc14'])
+    state = { ...state, power: { ...state.power, blue: 3 } }
+    const [s, city] = cityOf(state, 'blue')[0]!
+    state = { ...full(state, 'blue'), damaged: [...state.damaged, city] }
+    const held = slotsOf(state, 'blue').length
+
+    const asks = courtCrises(state)
+    const freed = advance(asks.state, asked(asks).find((a) => a['city'] === city)!, registry)
+    const free = freeCityIn(freed.state, s, state)
+    // "If the old piece was damaged, the new piece is placed damaged" (p17).
+    expect(freed.state.damaged).toContain(free)
+    expect(freed.state.damaged).not.toContain(city)
+    // The city back on blue's board covers a slot, so blue discards down before the round goes on.
+    expect(slotsOf(freed.state, 'blue').length).toBe(held - 1)
+    expect(askedOf(freed)).toBe('blue')
+    expect(freed.continue.kind === 'ask' && freed.continue.prompt).toMatch(/can no longer hold every resource/)
+    const settled = readOn(choose(choose(freed, /^Discard/), 'Done'), registry)
+    expect(heldTokens(settled.state.resources, slotsOf(settled.state, 'blue'))).toHaveLength(held - 1)
+    expect(asked(settled).some((a) => a.type === 'turn/lead')).toBe(true)
+
+    // A fresh city is replaced fresh.
+    const fresh = withRow(quiet(), ['bc02', 'bc05', 'bc08', 'cc14'])
+    const [fs, fcity] = cityOf(fresh, 'blue')[0]!
+    const fasks = courtCrises({ ...fresh, power: { ...fresh.power, blue: 3 } })
+    const ffreed = advance(fasks.state, asked(fasks).find((a) => a['city'] === fcity)!, registry)
+    expect(ffreed.state.damaged).not.toContain(freeCityIn(ffreed.state, fs, fresh))
+  })
+
   it('Song of Freedom: a tie in power goes to the earliest in turn order, and a player with no city loses none', () => {
     const state = withRow(quiet(), ['cc14', 'bc02', 'bc05', 'bc08'])
     const tied = courtCrises({ ...state, initiativeOrder: ['white', 'red', 'yellow', 'blue'] })
@@ -832,6 +876,23 @@ describe('the Vox cards, secured', () => {
     expect(seized.state.seized).toBe('yellow')
     // "Shuffle this card into the Court deck": it is in the deck, wherever.
     expect(deckOf(seized.state)).toContain('cc14')
+  })
+
+  it('Song of Freedom, secured: the city\'s owner discards what they can no longer hold, after the seize', () => {
+    let state = agentsTo(withRow(quiet(), ['cc14', 'bc02', 'bc05', 'bc08']), 'yellow', 1, 1)
+    state = { ...state, current: 'yellow', initiativeOrder: [...SEATS] }
+    const asks = secure(state, 'yellow', 1)
+    const pick = asked(asks).find((a) => a.type === 'vox/free-city')!
+    const owner = parseFigureId(String(pick['city'])).color as FactionId
+    const filled = full(asks.state, owner)
+
+    for (const answer of ['Seize the initiative', 'Skip']) {
+      const freed = advance(filled, pick, registry)
+      const after = choose(freed, answer)
+      expect(askedOf(after)).toBe(owner)
+      expect(after.continue.kind === 'ask' && after.continue.prompt).toMatch(/can no longer hold every resource/)
+      expect(deckOf(after.state)).toContain('cc14')
+    }
   })
 
   it('Song of Freedom: a Free city the securer controls is not on offer', () => {

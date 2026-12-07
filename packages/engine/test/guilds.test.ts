@@ -1744,3 +1744,46 @@ describe('a mode closing Guild cards’ actions (RuleHooks.mayUseGuildActions)',
     expect(altsFor(other, 'red', 'Build').map((a) => a.id)).toContain('manufacture')
   })
 })
+
+describe('A Guild card that discards itself to act may simply be discarded', () => {
+  /** Every slot red can use holds a Fuel. */
+  const fullSlots = (state: GameState): GameState => give(stripSlots(state, 'red'), 'red', 'Fuel', 6)
+  const forCard = (state: GameState, card: string) => guildPreludes(state, 'red').filter((o) => o.card === card)
+
+  it('Mining Interest with no open slot is offered as a plain discard, which costs the card and nothing else', () => {
+    const state = fullSlots(withCard2(fresh(), 'red', 'bc02'))
+    expect(forCard(state, 'bc02')).toEqual([{ kind: 'discard-card', card: 'bc02' }])
+
+    const menu = advance(stoppable(state), { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 1 }, terminal)
+    expect(labels(menu.continue)).toContain('Mining Interest — discard with no effect')
+
+    const step = preludeGuild(state, { ability: 'discard-card', card: 'bc02' })
+    expect(contentsOf(step.state.courtCards, CourtPile.discard())).toContain('bc02')
+    expect(securedCards(step.state, 'red')).not.toContain('bc02')
+    expect(step.state.resources).toEqual(state.resources)
+    expect(step.state.log.at(-1)).toBe('red discarded Mining Interest — with no effect')
+    // Back to the Prelude, as after any other Prelude action.
+    expect(step.continue.kind === 'ask' && step.continue.prompt).toBe('red — Prelude')
+  })
+
+  it('with its own action on offer, the card offers that and no plain discard', () => {
+    const state = stripSlots(withCard2(fresh(), 'red', 'bc02'), 'red')
+    expect(forCard(state, 'bc02').map((o) => o.kind)).toEqual(['fill-slots'])
+  })
+
+  it('Silver Tongues with nothing to steal, and Gatekeepers and Skirmishers with no ship in reserve', () => {
+    let state = withCard2(withCard2(withCard2(fresh(), 'red', 'bc20'), 'red', 'bc08'), 'red', 'bc13')
+    state = stripSlots(stripSlots(state, 'yellow'), 'blue')
+    let figures = state.figures
+    for (const id of contentsOf(figures, Location.reserve('red'))) {
+      if (id.startsWith('red/Ship/')) figures = move(figures, id, Location.scrap())
+    }
+    state = { ...state, figures }
+    for (const card of ['bc20', 'bc08', 'bc13']) expect(forCard(state, card)).toEqual([{ kind: 'discard-card', card }])
+  })
+
+  it('a Union "places" itself rather than discarding, so it offers nothing with no card to take', () => {
+    const state = withCard2(fresh(), 'red', 'bc04')
+    expect(forCard(state, 'bc04')).toEqual([])
+  })
+})

@@ -436,6 +436,21 @@ describe('Prove Yourself to the Overseers', () => {
     expect(r.state.log).toContain('yellow advanced their objective 3 for a Guild card that discarded itself: 15 to go')
   })
 
+  it('so does discarding one for nothing, where what it does is not on offer', () => {
+    // Gatekeepers with no ship in reserve: "you may discard this to place 1 ship in each gate".
+    let state = allowed(giving(set(), 'yellow', 'bc08'))
+    let figures = state.figures
+    for (const id of contentsOf(figures, Location.reserve('yellow'))) {
+      if (id.startsWith('yellow/Ship/')) figures = move(figures, id, Location.scrap())
+    }
+    state = { ...state, figures }
+    const plain = preludeOf(state, 'yellow', 'bc08')
+    expect(plain['ability']).toBe('discard-card')
+    const r = run(state, plain)
+    expect(contentsOf(r.state.courtCards, CourtPile.discard())).toContain('bc08')
+    expect(marker(r)).toBe(15)
+  })
+
   it('so does Lattice Spies\' seize, which discards the card in the Prelude', () => {
     const state = allowed(giving(set(), 'yellow', 'bc16'))
     const r = run(state, { type: 'turn/lattice-seize', faction: 'yellow', pips: 2, suit: 'Administration' })

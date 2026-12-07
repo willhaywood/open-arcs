@@ -113,6 +113,27 @@ export type GuildPrelude =
   | { kind: 'ships'; card: string }
   /** Elder Broker: one Material, one Fuel, one Weapon. */
   | { kind: 'gain-three'; card: string }
+  /** A card from `DISCARD_TO_ACT` discarded for nothing, when what it does is not on offer. */
+  | { kind: 'discard-card'; card: string }
+
+/**
+ * Guild cards whose Prelude reads "You may discard this to …". The official FAQ rules (on Silver
+ * Tongues, Lattice Spies and the Cartels) that "any card that says you can discard it to do
+ * something else can simply be discarded". So each is offered as a plain discard where its own
+ * action is not on offer: Silver Tongues with nothing to steal, an Interest with no open slot, a
+ * Cartel with nobody to take from, a ship placer with no ship to place or nowhere to place it.
+ * Farseers and Elder Broker are always on offer. The Unions "place this card", so they are not
+ * among them, and Relic Fence pays with a resource and is never discarded.
+ */
+const DISCARD_TO_ACT: readonly string[] = [
+  SILVER_TONGUES,
+  MINING_INTEREST,
+  SHIPPING_INTEREST,
+  MATERIAL_CARTEL,
+  FUEL_CARTEL,
+  GATEKEEPERS,
+  ...SHIP_PLACERS,
+]
 
 export type PreludeOffer =
   /**
@@ -356,6 +377,11 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
 
   // Elder Broker — one each of Material, Fuel and Weapon.
   if (cards.includes(ELDER_BROKER)) out.push({ kind: 'gain-three', card: ELDER_BROKER })
+
+  // A card that discards itself to act may be discarded for nothing (`DISCARD_TO_ACT`).
+  for (const card of DISCARD_TO_ACT) {
+    if (cards.includes(card) && !out.some((o) => o.card === card)) out.push({ kind: 'discard-card', card })
+  }
 
   return out
 }

@@ -8,6 +8,7 @@ import {
   CourtPile,
   Location,
   MERCHANT_LEAGUE,
+  ResourceSlot,
   advance,
   contentsOf,
   courtCard,
@@ -15,7 +16,9 @@ import {
   isOutraged,
   outragedResources,
   parseFigureId,
+  slotsOf,
   startGame,
+  supplyOf,
   unhandled,
 } from '../src/index.js'
 import type { Continue, GameState } from '../src/index.js'
@@ -321,6 +324,39 @@ describe('Song of Freedom (bc29) — frees a city, and is buried not discarded',
       registry,
     )
     expect(labels(offered.continue).join()).toMatch(/Seize/)
+  })
+
+  it('the owner, with a slot now covered, discards what they can no longer hold', () => {
+    const base = putCard(fresh(), 'bc29', CourtPile.discard())
+    const { state: ruledState, system, city } = ruled(base)
+    // Every slot red can use holds a Material.
+    let resources = ruledState.resources
+    for (const slot of slotsOf(ruledState, 'red')) {
+      for (const token of contentsOf(resources, slot)) resources = move(resources, token, ResourceSlot.supply('Fuel'))
+      resources = move(resources, supplyOf(resources, 'Material')[0]!, slot)
+    }
+    const state = { ...ruledState, resources }
+    const held = slotsOf(state, 'red').length
+
+    const step = advance(
+      state,
+      { type: 'vox/free-city', faction: 'red', system, city, card: 'bc29', then: STOP },
+      registry,
+    )
+    // The city back in red's reserve covers a slot: red is asked to discard down, and the card is
+    // already buried.
+    expect(slotsOf(step.state, 'red').length).toBeLessThan(held)
+    expect(step.continue.kind === 'ask' && step.continue.faction).toBe('red')
+    expect(step.continue.kind === 'ask' && step.continue.prompt).toMatch(/can no longer hold every resource/)
+    expect(contentsOf(step.state.courtCards, CourtPile.deck())).toContain('bc29')
+
+    // With room to spare, the card goes straight on.
+    const roomy = advance(
+      ruledState,
+      { type: 'vox/free-city', faction: 'red', system, city, card: 'bc29', then: STOP },
+      registry,
+    )
+    expect(labels(roomy.continue)).toEqual(['stop'])
   })
 })
 

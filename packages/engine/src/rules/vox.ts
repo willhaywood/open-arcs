@@ -23,8 +23,8 @@ import { rules } from '../control.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
 import { CourtPile, FARSEERS, SWORN_GUARDIANS, courtCard, hasGuild, isProtected } from '../court.js'
-import { CardLocation, Location, parseFigureId } from '../ids.js'
-import type { FactionId, SystemId } from '../ids.js'
+import { CardLocation, Location, isFaction, parseFigureId } from '../ids.js'
+import type { ColorId, FactionId, SystemId } from '../ids.js'
 import { provokeOutrage } from '../outrage.js'
 import { RESOURCES } from '../resources.js'
 import type { Resource } from '../resources.js'
@@ -54,6 +54,15 @@ const skip = (faction: FactionId, card: string, then: unknown, bury = false): Ac
   faction,
   label: 'Skip',
 })
+
+/**
+ * `then`, after `color` has seen to its resource slots. A city returned to its owner's board
+ * covers a slot, and "you must discard resources you cannot hold". A rules-driven color holds
+ * no resources, so for one this is just `then`.
+ */
+export function settleSlots(color: ColorId, then: unknown): unknown {
+  return isFaction(color) ? { type: 'action/overflow-check', faction: color, then } : then
+}
 
 /** Ships a faction can still place. */
 function shipsInReserve(state: GameState, faction: FactionId): string[] {
@@ -425,6 +434,9 @@ export const VoxModule: RuleModule = {
             `${faction} freed ${owner}'s city in ${action['system'] as string}`,
           ],
         }
+        // The city back on its owner's board covers a resource slot, so once the card is done the
+        // owner discards what they can no longer hold.
+        const after = settleSlots(owner, then)
         // You may seize, but only if nobody has and you are not already leading.
         if (next.seized === undefined && next.initiativeOrder[0] !== faction) {
           return {
@@ -432,14 +444,14 @@ export const VoxModule: RuleModule = {
             continue: C.ask(
               faction,
               [
-                { type: 'vox/free-seize', faction, card, then, label: 'Seize the initiative' },
-                skip(faction, card, then, true),
+                { type: 'vox/free-seize', faction, card, then: after, label: 'Seize the initiative' },
+                skip(faction, card, after, true),
               ],
               'Song of Freedom',
             ),
           }
         }
-        return { state: next, continue: C.then(Done(faction, card, then, true)) }
+        return { state: next, continue: C.then(Done(faction, card, after, true)) }
       }
 
       case 'vox/free-seize':
