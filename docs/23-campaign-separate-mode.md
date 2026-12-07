@@ -227,7 +227,8 @@ The rules here are the game's own law cards, which the repo holds as art
   its own, and so controls those systems, for every base rule that asks who controls a system:
   taxing, building, the catapult and the cards.
 - **Imperial Movement (law 15).** A regent's fleet may bring Imperial ships along, one for each
-  of its own ships that move, asked again at every leg of a catapult run. *Built since (Act I
+  of its own ships that move, asked again at every leg of a catapult run of the ones still with
+  it: a run drops Imperial ships at gates and picks none up (section 41). *Built since (Act I
   readiness):* where some of them are damaged, the regent chooses which go (section 37). A gate
   the Empire controls ends an outlaw's run and not a regent's; a rival regent's gate ends a
   regent's run alone and not a mixed regent and Imperial fleet; an outlaw's gate ends both.
@@ -3104,3 +3105,68 @@ header now says so.
   rival's Relic card to level the Advocate's.
 - Four bugs were planted, one at a time: the box left out; a tie with the box winning; Overseers
   counted; and every Advocate card left out of the count. The tests failed on each.
+
+## 41. A catapult run picks up no Imperial ships
+
+From the review against the reference implementation (section 38). The review left it for the
+project owner to decide, who chose to follow the rulebook's example and the reference
+implementation.
+
+**What it did.** A regent's escort question was asked again at every leg of a catapult run, of
+every Imperial ship in the gate the fleet stood in. So a run could take on Imperial ships waiting
+in a gate, though none had set out with it:
+
+- a regent launching with Loyal ships alone could collect an escort on the way;
+- that escort made the fleet a mixed one, which a rival regent's gate does not stop;
+- an Imperial ship dropped at a gate could be taken on again by coming back past it.
+
+The regent's own ships waiting in a gate could not join the run, by the base rule. Imperial ships
+moved alone by Imperial Officers' holder could not either.
+
+**The sources.**
+
+- **The Movement Law** (p10) counts the Imperial ships moving "along with" Loyal ships at the same
+  time to the same system, and says nothing of a run taking ships on.
+- **The rulebook's example** (p11) only drops ships: 2 Imperial and 3 Loyal set out, then 2 and 2,
+  then 1 and 2.
+- **The reference implementation's** next leg chooses from the ships that just moved, the Imperial
+  ones among them. A run can lose ships and never gains them.
+- **The base game:** the official FAQ does not rule on taking ships on. A community FAQ gives the
+  players' consensus that a run drops ships off and cannot pick them up. The base rules here
+  already carry on with the ships that moved (`offerMoveMore`).
+
+**As built.**
+
+- **Each leg names the Imperial ships still with the run** (`escort` on `action/move-more` and
+  `action/move-more-go`, set by `carrying` in `movement.ts`). The escort question at a gate is
+  asked of those alone, still one for each of the regent's own ships that go on.
+- **The base rules' run is untouched.** The campaign marks the legs the base rules offer:
+  - after a regent's move with no escort question, the run carries none (`performRegentMove`);
+  - after an escort, it carries the Imperial ships that went (`performEscort`);
+  - "where next?" hands the list on to the "how many?" after it, and to the leg the base rules go
+    on to where one ship is left and there is nothing to ask (`performRunOn`).
+- **A leg that names none** reads every Imperial ship where it starts, as before. That is the
+  Seeker's launch, the opening of a run (`caretaker.ts`), and every leg saved before this change,
+  so old saves replay as they were played.
+
+**Checks.**
+
+- `packages/campaign/test/movement.test.ts`, 4 new tests. Each is a run from a red starport through
+  two gates:
+  - Imperial ships waiting in a gate are left there;
+  - with one Imperial ship along and two waiting, the question offers one;
+  - a run of one ship, with no "how many?", picks none up either;
+  - a run that drops its Imperial ship takes on neither a ship waiting in the next gate nor the
+    dropped one when it comes back.
+- The test of a leg asking again now names the Imperial ship with the run. It also checks that a
+  run that has dropped them all is asked nothing, and that a leg naming none is asked of every
+  Imperial ship there.
+- Seven bugs were planted, one at a time, and the tests failed on each:
+  - every Imperial ship at the gate offered;
+  - the list lost after a move with no escort question, at "where next?", after an escort, after
+    an escort of none, or on a forced leg;
+  - a leg naming none offered nothing.
+- **`apps/web/test/court-slot.test.ts`:** the Steward's Bargain sweep asked for more than 5
+  Bargains across its 30 fixed walks. With no escort question mid-run, the walks go elsewhere and
+  reach 3, all drawn as they should be. It now asks for at least one, as the sweeps beside it
+  do. Measured on the same walks, the change does not make them slower.

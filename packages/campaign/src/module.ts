@@ -99,11 +99,12 @@ import {
   takesAwaken,
 } from './caretaker.js'
 import {
-  escortAsk,
   offerImperialCount,
   performEscort,
   performImperialLeg,
   performImperialMove,
+  performRegentMove,
+  performRunOn,
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
@@ -263,9 +264,11 @@ export const CampaignModule: RuleModule = {
         const leg = performImperialLeg(state, action)
         if (leg !== undefined) return leg
         // A regent leaving Imperial ships behind is asked whether they come; else the base moves.
-        const ask = escortAsk(state, action)
-        return ask === undefined ? unhandled(state) : { state, continue: ask }
+        return performRegentMove(state, action) ?? unhandled(state)
       }
+      // A regent's catapult run names the Imperial ships still with it to each leg (`movement.ts`).
+      case 'action/move-more':
+        return performRunOn(state, action) ?? unhandled(state)
       case 'campaign/escort':
         return performEscort(state, action)
       // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`).

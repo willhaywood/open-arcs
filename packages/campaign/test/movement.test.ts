@@ -232,7 +232,7 @@ describe('a regent brings Imperial ships along', () => {
 describe('a catapult run with Imperial ships', () => {
   /*
    * A gate yellow controls with two fresh ships — no Blight and no Imperial ship in it — and
-   * red's fleet one step away, mid-run, beside one Imperial ship.
+   * red's fleet one step away, mid-run, with the one Imperial ship that came along.
    */
   const base = { ...afterSetup(5).state, current: 'red' as FactionId }
   const gate = base.board.systems.find((s) => system(s).isGate)!
@@ -244,19 +244,26 @@ describe('a catapult run with Imperial ships', () => {
     s = place(s, 'empire', prev, 1)
     return { state: s, group: shipsOf(s, 'red', prev) }
   }
-  const leg = (group: string[]): Action => ({
+  const leg = (group: string[], escort?: readonly string[]): Action => ({
     type: 'action/move-more-go',
     faction: 'red',
     to: gate,
     group,
     count: 2,
     then: STOP,
+    ...(escort === undefined ? {} : { escort }),
   })
   const runsOn = (r: RuleResult): boolean =>
     r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type === 'action/move-more')
 
-  it('each leg asks again', () => {
+  it('each leg asks again, of the Imperial ships with the run', () => {
     const { state, group } = scene()
+    const imperial = shipsOf(state, 'empire', prev)
+    expect(escorts(advance(state, leg(group, imperial), registry))).toEqual([1, 0])
+    // A run that has dropped them all is asked nothing, though one stands beside it.
+    expect(escorts(advance(state, leg(group, []), registry))).toEqual([])
+    // A leg that names none — the Seeker's launch, or one saved before runs named them — is
+    // asked of every Imperial ship there.
     expect(escorts(advance(state, leg(group), registry))).toEqual([1, 0])
   })
 
@@ -297,6 +304,95 @@ describe('a catapult run with Imperial ships', () => {
 })
 
 const ESCAPEY = /skip|cancel|pass|turn\/end/
+
+describe('a catapult run carries its Imperial ships on, and picks none up', () => {
+  /*
+   * A planet with a red starport and two red ships, its gate, and the next gate along. Imperial
+   * ships may wait in the first gate, and may start beside red's fleet. A gate the Empire
+   * controls does not end a regent's run.
+   */
+  const base = { ...afterSetup(5).state, current: 'red' as FactionId }
+  const isGate = (s: SystemId): boolean => system(s).isGate
+  const planet = base.board.systems.find((s) => !isGate(s) && connected(base.board, s).some(isGate))!
+  const gate1 = connected(base.board, planet).find(isGate)!
+  const gate2 = connected(base.board, gate1).find(isGate)!
+
+  const start = (beside: number, waiting: number, red = 2): GameState => {
+    let s = clear(clear(clear(base, planet), gate1), gate2)
+    s = place(s, 'red', planet, red)
+    const port = contentsOf(s.figures, Location.reserve('red')).find((id) => parseFigureId(id).piece === 'Starport')!
+    s = { ...s, figures: move(s.figures, port, Location.system(planet)) }
+    if (beside > 0) s = place(s, 'empire', planet, beside)
+    if (waiting > 0) s = place(s, 'empire', gate1, waiting)
+    return s
+  }
+  const launch: Action = { type: 'action/move-ships', faction: 'red', from: planet, to: gate1, count: 2, then: STOP }
+
+  const actions = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' ? r.continue.actions : [])
+  /** The run's "where next?" answered with `to`, and "how many?" with both of red's ships. */
+  const onTo = (r: RuleResult, to: SystemId): RuleResult => {
+    const where = actions(r).find((a) => a.type === 'action/move-more' && a['to'] === to)
+    if (where === undefined) throw new Error(`the run cannot go on to ${to}`)
+    const sized = advance(r.state, where, registry)
+    const both = actions(sized).find((a) => a.type === 'action/move-more-go' && a['count'] === 2)
+    if (both === undefined) throw new Error('not asked how many go on')
+    return advance(sized.state, both, registry)
+  }
+
+  it('leaves the Imperial ships waiting at a gate where they are', () => {
+    const launched = advance(start(0, 2), launch, registry)
+    expect(escorts(launched)).toEqual([])
+    const on = onTo(launched, gate2)
+    expect(escorts(on)).toEqual([])
+    expect(shipsOf(on.state, 'red', gate2)).toHaveLength(2)
+    expect(shipsOf(on.state, 'empire', gate1)).toHaveLength(2)
+    expect(shipsOf(on.state, 'empire', gate2)).toEqual([])
+  })
+
+  it('takes on only the Imperial ships that came along', () => {
+    const state = start(1, 2)
+    const along = shipsOf(state, 'empire', planet)
+    const launched = advance(state, launch, registry)
+    expect(escorts(launched)).toEqual([1, 0])
+    const atGate = advance(launched.state, escort(launched, 1), registry)
+    const leaving = onTo(atGate, gate2)
+    // Two more wait in the gate, but only the one that came along is asked about.
+    expect(escorts(leaving)).toEqual([1, 0])
+    const on = advance(leaving.state, escort(leaving, 1), registry)
+    expect(shipsOf(on.state, 'empire', gate2)).toEqual(along)
+    expect(shipsOf(on.state, 'empire', gate1)).toHaveLength(2)
+  })
+
+  it('a run of one ship, with no "how many?" to ask, picks none up either', () => {
+    const launched = advance(start(0, 2, 1), { ...launch, count: 1 }, registry)
+    const where = actions(launched).find((a) => a.type === 'action/move-more' && a['to'] === gate2)!
+    const on = advance(launched.state, where, registry)
+    expect(escorts(on)).toEqual([])
+    expect(shipsOf(on.state, 'red', gate2)).toHaveLength(1)
+    expect(shipsOf(on.state, 'empire', gate1)).toHaveLength(2)
+  })
+
+  it('having dropped its Imperial ships, takes none on, nor the dropped ones again', () => {
+    // One Imperial ship comes along, and another waits in the second gate.
+    const state = place(start(1, 0), 'empire', gate2, 1)
+    const along = shipsOf(state, 'empire', planet)
+    const waiting = shipsOf(state, 'empire', gate2)
+    const launched = advance(state, launch, registry)
+    const atGate1 = advance(launched.state, escort(launched, 1), registry)
+    // Drop it at the first gate and go on.
+    const leaving = onTo(atGate1, gate2)
+    const atGate2 = advance(leaving.state, escort(leaving, 0), registry)
+    expect(shipsOf(atGate2.state, 'empire', gate1)).toEqual(along)
+    // Leave the second gate, past the ship waiting there, and come back past the dropped one.
+    const back = onTo(atGate2, gate1)
+    expect(escorts(back)).toEqual([])
+    const again = onTo(back, gate2)
+    expect(escorts(again)).toEqual([])
+    expect(shipsOf(again.state, 'red', gate2)).toHaveLength(2)
+    expect(shipsOf(again.state, 'empire', gate1)).toEqual(along)
+    expect(shipsOf(again.state, 'empire', gate2)).toEqual(waiting)
+  })
+})
 
 describe('whole games with Imperial ships on the move', () => {
   it('the fleet is asked in play, no Imperial ship is ever lost, and a save replays', () => {
