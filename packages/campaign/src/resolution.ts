@@ -3,8 +3,7 @@
  *
  * "Each player resolves the Resolution card in their Fate Set for the current Act": one list of
  * steps if they completed their objective, another if they failed it. A player who failed also
- * loses Power equal to the space their objective marker stands on (p8, p28), down to 0: Power
- * does not go below 0.
+ * loses Power equal to the space their objective marker stands on (p8, p28), below 0 if need be.
  *
  * Act I's Resolution card is the first of the two in each Fate Set (`fNN-04` for the Admiral).
  * Its steps change the Court deck, the rules booklet and what the player holds for Act II, which
@@ -15,7 +14,7 @@
  * The steps are this project's words for each card's, and the cards' text stays the rule.
  */
 
-import { CourtPile, contentsOf, courtCard, securedCards } from '@arcs/engine'
+import { CourtPile, GUILD_OVERSEERS, contentsOf, courtCard, securedCards } from '@arcs/engine'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 
 import { faithfulStack } from './believer.js'
@@ -101,9 +100,10 @@ function steps(state: GameState, faction: FactionId, fate: FateId, completed: bo
           'scrap Guild Struggle',
         ]
       }
-      // A suit counts where the Advocate holds more of its Guild cards than each rival does.
+      // A suit counts where the Advocate holds more of its Guild cards than each rival does. Step 1
+      // has already put Guild Overseers back in the Court deck, so it is not counted.
       const count = (f: FactionId, suit: Resource): number =>
-        securedCards(state, f).filter((id) => courtCard(id).suit === suit).length
+        securedCards(state, f).filter((id) => id !== GUILD_OVERSEERS && courtCard(id).suit === suit).length
       const rivals = state.factions.filter((f) => f !== faction)
       const most = RESOURCES.filter((suit) => rivals.every((r) => count(faction, suit) > count(r, suit)))
       const added = most.map((suit) => LIAISONS[suit])

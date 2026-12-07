@@ -26,9 +26,11 @@ import {
   hasGuild,
   hasLore,
   heldTokens,
+  metric,
   move,
   openSlots,
   parseFigureId,
+  phantomHolding,
   rules,
   slotsOf,
   slotTokens,
@@ -265,6 +267,44 @@ describe('Golem Beacon: Awaken', () => {
     expect(contentsOf(r.state.resources, HEARTH)).toEqual([HARVESTER])
     expect(isAwake(r.state, HARVESTER)).toBe(true)
     expect(r.state.log.at(-1)).toBe('yellow awakened Harvester Golem onto the Golem Hearth')
+  })
+
+  it("counts a 2-player game's ambition-box tokens as a rival's", () => {
+    const two = afterSetup(5, 2, { yellow: 'caretaker' }).state
+    const bare = emptied(emptied(two, 'red'), 'yellow')
+    const open = openSlots(bare.resources, slotsOf(bare, 'yellow')).length
+    // The resources that score an ambition, and its box's tokens; Weapons score nothing.
+    const scoring = [
+      ['Material', 'Tycoon'],
+      ['Fuel', 'Tycoon'],
+      ['Relic', 'Keeper'],
+      ['Psionic', 'Empath'],
+    ] as const
+    // One whose box yellow can draw level with, and then pass.
+    const pick = scoring
+      .map(([resource, ambition]) => ({
+        resource,
+        ambition,
+        box: phantomHolding(bare, ambition),
+        base: metric(bare, 'yellow', ambition),
+      }))
+      .find(({ box, base }) => box > 0 && base <= box && box - base + 1 <= open)
+    if (pick === undefined) throw new Error('no ambition box yellow can draw level with')
+    const { resource, ambition, box, base } = pick
+    /** Yellow holding `n` more of the resource, with its ambition declared. */
+    const holdingMore = (n: number): GameState => {
+      let resources = bare.resources
+      for (const slot of openSlots(resources, slotsOf(bare, 'yellow')).slice(0, n)) {
+        resources = move(resources, contentsOf(resources, ResourceSlot.supply(resource)).at(-1)!, slot)
+      }
+      return { ...bare, resources, declared: [{ ambition, marker: { high: 3, low: 2 }, round: 1 }] }
+    }
+    const level = holdingMore(box - base)
+    expect(metric(level, 'yellow', ambition)).toBe(box)
+    // Red is behind yellow, but the box is level: not first alone.
+    expect(metric(level, 'red', ambition)).toBeLessThan(box)
+    expect(winningDeclared(level, 'yellow')).toBe(false)
+    expect(winningDeclared(holdingMore(box - base + 1), 'yellow')).toBe(true)
   })
 })
 

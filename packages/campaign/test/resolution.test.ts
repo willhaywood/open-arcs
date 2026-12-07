@@ -150,19 +150,32 @@ describe('the steps that read the table', () => {
         }),
         s,
       )
+    const liaisons = (s: GameState): string => resolutionOf(endAct(s, { blue: 1 }).state, 'blue')!.steps[1]!
     // Blue: Mining Interest and Construction Union (both Material) and Guild Overseers (Relic).
-    // Red: one Material card, Admin Union. Blue holds more Material than each rival, and Relic.
+    // Red: one Material card, Admin Union. Blue holds more Material than each rival. Overseers is
+    // back in the Court deck by step 1, so it does not make Relic blue's.
     let s = strip(base)
     s = secure(s, 'blue', ['bc02', 'bc05', 'f04-03'])
     s = secure(s, 'red', ['bc04'])
-    const steps = resolutionOf(endAct(s, { blue: 1 }).state, 'blue')!.steps
-    expect(steps[1]).toBe(
+    expect(liaisons(s)).toBe(
+      'add Material Liaisons to the Court deck and scrap Fuel Liaisons, Weapons Liaisons, Relic Liaisons and Psionic Liaisons',
+    )
+    // A Relic Guild card of blue's own does.
+    s = secure(s, 'blue', ['bc22'])
+    expect(liaisons(s)).toBe(
       'add Material Liaisons and Relic Liaisons to the Court deck and scrap Fuel Liaisons, Weapons Liaisons and Psionic Liaisons',
     )
+    // Guild Investigators (Psionic) stays with the Advocate, so it counts.
+    expect(liaisons(secure(s, 'blue', ['f04-02']))).toBe(
+      'add Material Liaisons, Relic Liaisons and Psionic Liaisons to the Court deck and scrap Fuel Liaisons and Weapons Liaisons',
+    )
     // A tie is not more: red's second Material card leaves blue only Relic.
-    const tied = resolutionOf(endAct(secure(s, 'red', ['bc03']), { blue: 1 }).state, 'blue')!.steps
-    expect(tied[1]).toBe(
+    expect(liaisons(secure(s, 'red', ['bc03']))).toBe(
       'add Relic Liaisons to the Court deck and scrap Material Liaisons, Fuel Liaisons, Weapons Liaisons and Psionic Liaisons',
+    )
+    // Red's one Relic card levels blue's, Overseers not counting: blue keeps only Material.
+    expect(liaisons(secure(s, 'red', ['bc21']))).toBe(
+      'add Material Liaisons to the Court deck and scrap Fuel Liaisons, Weapons Liaisons, Relic Liaisons and Psionic Liaisons',
     )
     expect(resolutionOf(endAct(strip(base), { blue: 1 }).state, 'blue')!.steps[1]).toBe(
       'scrap the 5 Liaisons, holding the most Guild cards of no suit',
