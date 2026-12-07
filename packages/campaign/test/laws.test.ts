@@ -9,6 +9,8 @@
  */
 
 import {
+  CourtPile,
+  IMPERIAL_OFFICERS,
   Location,
   advance,
   applyExternal,
@@ -16,6 +18,7 @@ import {
   contentsOf,
   move,
   parseFigureId,
+  place,
   present,
   rules,
   ruleValue,
@@ -30,6 +33,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  commandersOf,
   controls,
   isFirstRegent,
   isRegent,
@@ -209,6 +213,40 @@ describe('Imperial Control & Command', () => {
       const damaged = onTurn({ ...yellowFirst, damaged: [...yellowFirst.damaged, imperialShip] }, 'yellow')
       expect(controls(damaged, 'red', home)).toBe(true)
       expect(controls(damaged, 'yellow', home)).toBe(false)
+    })
+  })
+
+  // For the map's hover: who commands a system's Imperial ships on their own turn.
+  describe('who commands the Imperial ships', () => {
+    it('each regent with a piece there, on anyone\'s turn; not an outlaw', () => {
+      expect(commandersOf(state, home)).toEqual(['red'])
+      expect(commandersOf(onTurn(state, 'yellow'), home)).toEqual(['red'])
+      const outlawed = withCampaignState(state, { regents: campaignState(state).regents.filter((f) => f !== 'red') })
+      expect(commandersOf(outlawed, home)).toEqual([])
+    })
+
+    it('a damaged Imperial ship is commanded too, though the Empire no longer controls', () => {
+      const damaged = { ...state, damaged: [...state.damaged, imperialShip] }
+      expect(rules(onTurn(state, 'yellow'), 'empire', home)).toBe(true)
+      expect(rules(onTurn(damaged, 'yellow'), 'empire', home)).toBe(false)
+      expect(commandersOf(damaged, home)).toEqual(['red'])
+    })
+
+    it('nobody where there is no Imperial ship', () => {
+      // A red ship sent to a system with no Imperial ship.
+      const bare = find(state, (s) => !has(state, s, 'empire') && !present(state, 'red', s))
+      const ship = contentsOf(state.figures, Location.reserve('red')).find((id) => parseFigureId(id).piece === 'Ship')!
+      const sent = { ...state, figures: move(state.figures, ship, Location.system(bare)) }
+      expect(present(sent, 'red', bare)).toBe(true)
+      expect(commandersOf(sent, bare)).toEqual([])
+    })
+
+    it('Imperial Officers\' holder wherever the Imperial ships are', () => {
+      const empty = find(state, (s) => has(state, s, 'empire', 'Ship') && !SEATS.some((f) => present(state, f, s)))
+      expect(commandersOf(state, empty)).toEqual([])
+      const held = { ...state, courtCards: place(state.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured('yellow')) }
+      expect(commandersOf(held, empty)).toEqual(['yellow'])
+      expect(commandersOf(held, home)).toEqual(['red', 'yellow'])
     })
   })
 })

@@ -1,0 +1,184 @@
+/**
+ * The map's hover: who controls the system under the pointer, in icons (`system-control.ts`).
+ *
+ * Nothing is drawn on the map for it, and there are no hit areas: the system under the pointer is
+ * the one with the nearest placement point (board-topology `render.placements`, well-spread points
+ * inside each region), within a reach. So nothing the board offers to click is covered.
+ *
+ * The tip is a fixed-position element portaled to the page, as the ambition chips' tooltips are,
+ * because native `title` bubbles never appear in an embedded or streamed view. It shows after a
+ * short dwell, so sweeping the pointer across the map to click something does not flash a tip at
+ * every system, and a click puts it away until the pointer moves to another system. It listens on
+ * the board's SVG itself, so following the pointer re-renders only the tip and not the board.
+ */
+
+import { system as systemInfo } from '@arcs/engine'
+import type { ColorId, GameState } from '@arcs/engine'
+import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { createPortal } from 'react-dom'
+
+import { systemControl } from '../system-control.js'
+import { colorName, figureArt } from '../theme.js'
+
+/** How long the pointer rests on a system before its tip shows, in milliseconds. */
+const DWELL = 350
+
+/** How far from its nearest placement point a system still counts as under the pointer, in map units. */
+const REACH = 150
+
+/** The in-play system at map point (x, y), if one is within reach. */
+export function systemNear(state: Pick<GameState, 'board'>, x: number, y: number): string | null {
+  let best: string | null = null
+  let nearest = REACH
+  for (const id of state.board.systems) {
+    const { placements, anchor } = systemInfo(id).render
+    for (const [px, py] of placements.length > 0 ? placements : [anchor]) {
+      const d = Math.hypot(px - x, py - y)
+      if (d < nearest) {
+        nearest = d
+        best = id
+      }
+    }
+  }
+  return best
+}
+
+export function SystemTip({
+  state,
+  svgRef,
+}: {
+  state: GameState
+  svgRef: RefObject<SVGSVGElement>
+}): JSX.Element | null {
+  const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (svg === null) return
+    let over: string | null = null
+    let shown = false
+    let timer: number | undefined
+    const hide = (): void => {
+      window.clearTimeout(timer)
+      shown = false
+      setTip(null)
+    }
+    const move = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') return
+      const ctm = svg.getScreenCTM()
+      if (ctm === null) return
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
+      const id = systemNear(stateRef.current, p.x, p.y)
+      const at = { x: e.clientX, y: e.clientY }
+      if (id !== over) {
+        over = id
+        hide()
+        if (id !== null) {
+          timer = window.setTimeout(() => {
+            shown = true
+            setTip({ id, ...at })
+          }, DWELL)
+        }
+        return
+      }
+      if (shown && id !== null) setTip({ id, ...at })
+    }
+    const leave = (): void => {
+      over = null
+      hide()
+    }
+    // Put away by a click, and not shown again until the pointer reaches another system.
+    const down = (): void => hide()
+    svg.addEventListener('pointermove', move)
+    svg.addEventListener('pointerleave', leave)
+    svg.addEventListener('pointerdown', down)
+    return () => {
+      window.clearTimeout(timer)
+      svg.removeEventListener('pointermove', move)
+      svg.removeEventListener('pointerleave', leave)
+      svg.removeEventListener('pointerdown', down)
+    }
+  }, [svgRef])
+
+  if (tip === null) return null
+  const control = systemControl(state, tip.id)
+  // Below and right of the pointer, or left of it or above it near the right or bottom edge.
+  const left = tip.x > window.innerWidth - 220
+  const up = tip.y > window.innerHeight - 120
+  return createPortal(
+    <div
+      className="sys-tip"
+      style={{
+        left: left ? tip.x - 16 : tip.x + 16,
+        top: up ? tip.y - 16 : tip.y + 16,
+        transform: `translate(${left ? '-100%' : '0'}, ${up ? '-100%' : '0'})`,
+      }}
+    >
+      <div className="sys-tip-title">{control.system}</div>
+      <div className="sys-tip-row">
+        <span className="sys-tip-label">Control</span>
+        {control.controller === undefined ? (
+          <span className="sys-tip-none">—</span>
+        ) : control.commanding ? (
+          // Held by commanding the Imperial ships on their own turn: their ship, badged Imperial.
+          <span className="sys-tip-commanding">
+            <Mark color={control.controller} />
+            <Mark color="empire" badge />
+          </span>
+        ) : (
+          <Mark color={control.controller} />
+        )}
+      </div>
+      {control.scoring !== undefined ? (
+        // For ambitions, objectives and events an Imperial system is the First Regent's (law 14).
+        <div className="sys-tip-row">
+          <span className="sys-tip-label stacked">
+            Scoring/
+            <wbr />
+            Ambitions/
+            <wbr />
+            Events
+          </span>
+          {control.scoring === null ? (
+            <span className="sys-tip-none">—</span>
+          ) : (
+            <Mark color={control.scoring} />
+          )}
+        </div>
+      ) : null}
+      {control.fresh.length > 0 ? (
+        <div className="sys-tip-row">
+          <span className="sys-tip-label">Ships</span>
+          {control.fresh.map((f) => (
+            // Beside a fresh Imperial ship the players' ships decide nothing, so they are dimmed.
+            <span key={f.color} className={`sys-tip-count${control.imperial && f.color !== 'empire' ? ' dim' : ''}`}>
+              <Mark color={f.color} />
+              {f.count}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {control.commanders !== undefined ? (
+        <div className="sys-tip-row">
+          <span className="sys-tip-label">Command</span>
+          {control.commanders.length === 0 ? (
+            <span className="sys-tip-none">—</span>
+          ) : (
+            control.commanders.map((f) => <Mark key={f} color={f} />)
+          )}
+        </div>
+      ) : null}
+    </div>,
+    document.body,
+  )
+}
+
+/** A color's ship, as the player boards mark a player: the Empire's is an Imperial ship. */
+function Mark({ color, badge = false }: { color: ColorId; badge?: boolean }): JSX.Element {
+  const art = figureArt(color, 'ship')
+  if (art === null) return <span className="sys-tip-none">{colorName(color)}</span>
+  return <img className={badge ? 'sys-tip-badge' : 'sys-tip-ship'} src={art} alt={colorName(color)} />
+}

@@ -1,0 +1,126 @@
+/**
+ * The map's hover (`system-control.ts`, `components/SystemTip.tsx`): who controls a system, the
+ * fresh ships that decide it, who commands its Imperial ships, and which system is under the
+ * pointer.
+ */
+
+import { campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { Location, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
+import type { FactionId, GameState, SystemId } from '@arcs/engine'
+import { describe, expect, it } from 'vitest'
+
+import { systemNear } from '../src/components/SystemTip.js'
+import { gameRegistry } from '../src/registry.js'
+import { systemControl } from '../src/system-control.js'
+
+const registry = gameRegistry()
+
+const here = (state: GameState, s: SystemId): string[] => contentsOf(state.figures, Location.system(s))
+
+/** `s` emptied, then `n` of each color's ships from its reserve put there. */
+function fleetsIn(state: GameState, s: SystemId, ships: Partial<Record<string, number>>): GameState {
+  let figures = state.figures
+  for (const id of here(state, s)) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+  for (const [color, n] of Object.entries(ships)) {
+    const spare = contentsOf(figures, Location.reserve(color as FactionId)).filter((id) => parseFigureId(id).piece === 'Ship')
+    for (const id of spare.slice(0, n)) figures = move(figures, id, Location.system(s))
+  }
+  return { ...state, figures, damaged: [] }
+}
+
+describe('a base game', () => {
+  const base = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+  const s = base.board.systems.find((x) => !system(x).isGate)!
+
+  it('names who controls it and the fresh ships that decide it, most first', () => {
+    expect(systemControl(fleetsIn(base, s, { yellow: 1, red: 3 }), s)).toEqual({
+      system: s,
+      controller: 'red',
+      commanding: false,
+      fresh: [
+        { color: 'red', count: 3 },
+        { color: 'yellow', count: 1 },
+      ],
+      imperial: false,
+      commanders: undefined,
+      scoring: undefined,
+    })
+  })
+
+  it('nobody on a tie or with no fresh ships; damaged ships are not counted', () => {
+    expect(systemControl(fleetsIn(base, s, { red: 2, yellow: 2 }), s).controller).toBeUndefined()
+    expect(systemControl(fleetsIn(base, s, {}), s)).toMatchObject({ controller: undefined, fresh: [] })
+    const fought = fleetsIn(base, s, { red: 1, yellow: 2 })
+    const damaged = { ...fought, damaged: here(fought, s).filter((id) => id.startsWith('yellow/')) }
+    expect(systemControl(damaged, s)).toMatchObject({ controller: 'red', fresh: [{ color: 'red', count: 1 }] })
+  })
+})
+
+describe('a campaign', () => {
+  // After setup: everyone a regent, red the First.
+  let r = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 5 }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  // A system with Imperial ships, cleared of the players' pieces but one red ship and one blue.
+  const s = r.state.board.systems.find((x) => here(r.state, x).some((id) => parseFigureId(id).color === 'empire'))!
+  const imperial = here(r.state, s).filter((id) => parseFigureId(id).color === 'empire').length
+  const table = fleetsIn(r.state, s, { empire: imperial, red: 1, blue: 1 })
+  const onTurn = (f: FactionId): GameState => ({ ...table, current: f })
+
+  it("on another's turn the Empire controls it, the regents there command its ships, and it scores for the First Regent", () => {
+    const control = systemControl(onTurn('yellow'), s)
+    expect(control).toMatchObject({
+      controller: 'empire',
+      commanding: false,
+      imperial: true,
+      commanders: ['red', 'blue'],
+      scoring: 'red',
+    })
+    expect(control.fresh).toHaveLength(3)
+    expect(control.fresh).toEqual(
+      expect.arrayContaining([{ color: 'empire', count: imperial }, { color: 'red', count: 1 }, { color: 'blue', count: 1 }]),
+    )
+  })
+
+  it("on a regent's own turn the control is theirs, by command; it still scores for the First Regent", () => {
+    expect(systemControl(onTurn('blue'), s)).toMatchObject({ controller: 'blue', commanding: true, scoring: 'red' })
+  })
+
+  it('with no First Regent it scores for nobody', () => {
+    expect(systemControl(withCampaignState(onTurn('yellow'), { firstRegent: undefined }), s).scoring).toBeNull()
+  })
+
+  it('beside only damaged Imperial ships the players\' ships decide, for scoring too', () => {
+    const hurt = { ...onTurn('yellow'), damaged: here(table, s).filter((id) => id.startsWith('empire/')) }
+    expect(systemControl(hurt, s)).toMatchObject({
+      controller: undefined,
+      commanding: false,
+      imperial: false,
+      commanders: ['red', 'blue'],
+      scoring: undefined,
+    })
+  })
+
+  it('an outlaw commands nothing; with no Imperial ship there is no command to show', () => {
+    const outlawed = withCampaignState(onTurn('yellow'), { regents: campaignState(table).regents.filter((f) => f !== 'red') })
+    expect(systemControl(outlawed, s).commanders).toEqual(['blue'])
+    const plain = r.state.board.systems.find((x) => !here(r.state, x).some((id) => parseFigureId(id).color === 'empire'))!
+    expect(systemControl(table, plain)).toMatchObject({ commanders: undefined, imperial: false, scoring: undefined })
+  })
+})
+
+describe('the system under the pointer', () => {
+  const base = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+
+  it('is the one whose placement point is nearest, within reach', () => {
+    for (const id of base.board.systems) {
+      const [x, y] = system(id).render.placements[0] ?? system(id).render.anchor
+      expect(systemNear(base, x, y)).toBe(id)
+    }
+  })
+
+  it('is none far from every system', () => {
+    expect(systemNear(base, -1000, -1000)).toBeNull()
+  })
+})

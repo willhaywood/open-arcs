@@ -27,6 +27,7 @@ import { useEffect, useRef, useState } from 'react'
 import { store, useBotUi } from '../store.js'
 import { stepMarks } from '../event-step.js'
 import { modeOf } from './Hand.js'
+import { SystemTip } from './SystemTip.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
 import { colorOf, figureArt } from '../theme.js'
@@ -949,6 +950,8 @@ export function Board({ state, cont }: Props): JSX.Element {
           })}
         <BotEventLayer state={state} />
       </svg>
+      {/* Who controls the system under the pointer, in icons. */}
+      <SystemTip state={state} svgRef={svgRef} />
       {fleet !== null ? (
         <div className="board-hint">
           {fleet.escort
