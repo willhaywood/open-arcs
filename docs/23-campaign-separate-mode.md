@@ -2979,3 +2979,87 @@ stole from the Trust as an outlaw, and still chose the Crises or the Edicts.
   with an Event, the initiative holder's Summit and the dice come instead.
 - Three bugs were planted, one at a time: the gift back not recorded; the Council resolved though
   flipped back; and its securer kept into the next round. The tests failed on each.
+
+## 39. Song of Freedom's replacement, and Guild cards discarded for nothing
+
+Two more bugs from the review against the reference implementation (section 38). Both reach the
+base game too.
+
+**Song of Freedom's replacement.** The campaign's Song of Freedom (cc14) replaces a city with a
+Free city, as its Crisis and when secured. It had two gaps:
+
+- **The damage was lost.** The Free city always came in fresh. The rulebook (p17) says a piece
+  placed in another's stead comes in damaged if the old one was damaged.
+- **The owner's slots were left as they were.** A city back on its owner's board covers a resource
+  slot. A token in that slot stayed there: it counted for no ambition and was not discarded. The
+  base card (bc29), which sends the city home with no Free city, had the same gap.
+
+As built:
+
+- The Free city is placed damaged when the city it replaces was damaged (`court.ts`,
+  `performFreeCity`).
+- **The owner's slots:** the owner then sees to their resource slots and discards what they can no
+  longer hold (`settleSlots` in `rules/vox.ts`, which asks `action/overflow-check`).
+  - For the Crisis, that comes before the Crises go on.
+  - When the card is secured, it comes after the seize question and after the card is buried.
+  - Both printings work the same way.
+
+**A Guild card discarded for nothing.** The official FAQ rules, on Silver Tongues, Lattice Spies
+and the Cartels, that "any card that says you can discard it to do something else can simply be
+discarded". The Prelude offered each card's action only when it would do something. So a card
+with nothing to do could not be discarded at all. That held up the Advocate, whose objective pays
+3 for each Guild card that discards itself (section 21).
+
+As built:
+
+- **Which cards:** the cards whose Prelude reads "you may discard this to …" (`DISCARD_TO_ACT` in
+  `prelude.ts`):
+  - Silver Tongues;
+  - Mining and Shipping Interest;
+  - Material and Fuel Cartel;
+  - Gatekeepers;
+  - Prison Wardens, Skirmishers, Court Enforcers and Loyal Marines.
+- **When:** each is offered as a plain discard where its own action is not on offer. The offer
+  reads "Mining Interest — discard with no effect". It costs the card and returns to the Prelude.
+- **Not included:**
+  - Farseers and Elder Broker are always on offer.
+  - The Unions "place this card" rather than discard it.
+  - Relic Fence pays with a resource.
+- **Overseers:** where Guild Overseers closes its holder's Guild actions, the plain discard is
+  closed with them.
+
+**Readings.**
+
+- **Only where the action is not on offer.** A card that can act is not also offered for
+  nothing, so an Interest with an open slot fills it.
+- **The Advocate advances 3 for a plain discard.** The card pays for using "the Prelude action of
+  a Guild card that discards itself", and the plain discard is that action. The reference
+  implementation counts it too.
+- **Lattice Spies** discards to seize, at the seize and not in the Prelude. It is still not offered
+  where no seize is: unchanged.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`, 2 new tests:
+  - the Crisis replaces a damaged city damaged and a fresh one fresh, and the owner, with a slot
+    now covered, discards down before the round goes on;
+  - when secured, the owner is asked after the seize question, whether it is taken or skipped.
+- `packages/engine/test/vox.test.ts`: the base card's owner discards down, and with room to spare
+  the card goes straight on.
+- `packages/engine/test/guilds.test.ts`, 4 new tests:
+  - Mining Interest with no open slot is offered as a plain discard, in the Prelude menu, costing
+    only the card;
+  - with its action on offer there is no plain discard;
+  - Silver Tongues with nothing to steal, and Gatekeepers and Skirmishers with no ship in reserve;
+  - a Union offers nothing.
+- `packages/campaign/test/advocate.test.ts`: Gatekeepers discarded for nothing advances the
+  Advocate 3.
+- `apps/web/test/prelude-screen.test.ts`: the Prelude screen draws the plain discard under the
+  card's name, without repeating it.
+- Nine bugs were planted, one at a time, and the tests failed on each:
+  - the Free city always fresh;
+  - the owner not asked after the Crisis, after Skip, after the seize, or after the base card;
+  - no plain discard;
+  - a plain discard beside the real action;
+  - the Unions given one;
+  - the plain discard keeping the card.

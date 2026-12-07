@@ -953,6 +953,8 @@ function guildPreludeLabel(g: GuildPrelude): string {
       return `${name} — 3 ships in a system you control`
     case 'gain-three':
       return `${name} — gain Material, Fuel and Weapon`
+    case 'discard-card':
+      return `${name} — discard with no effect`
   }
 }
 
@@ -1243,6 +1245,10 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
       const brokered = spent(next, 'gained Material, Fuel and Weapon')
       return { state: brokered, continue: overflowThen(brokered, faction, backTo) }
     }
+
+    // "Any card that says you can discard it to do something else can simply be discarded."
+    case 'discard-card':
+      return { state: spent(state, 'with no effect'), continue: back }
 
     default:
       return { state, continue: back }
