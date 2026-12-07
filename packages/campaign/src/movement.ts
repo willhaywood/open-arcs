@@ -5,10 +5,10 @@
  * system." (law 15, `assets/images/empire/aid15`)
  *
  * The base move is not copied. When a regent's ships are about to leave a system that holds
- * Imperial ships, this module asks first how many of those come too, then hands the original move
- * to the base rules untouched and sets the Imperial ships down beside the fleet. The same question
- * is asked again at every leg of a catapult run, since the fleet may pick up or drop Imperial
- * ships at each gate.
+ * Imperial ships, this module asks first how many of those come too, and where some are damaged,
+ * how many of them are damaged ones. Then it hands the original move to the base rules untouched
+ * and sets the Imperial ships down beside the fleet. The same question is asked again at every
+ * leg of a catapult run, since the fleet may pick up or drop Imperial ships at each gate.
  *
  * Imperial Officers' holder ignores the Movement Law (`admiral.ts`): any number of Imperial ships
  * come along, and Imperial ships move with no Loyal ship at all. That second move is this module's
@@ -35,23 +35,42 @@ import { escortsAny } from './admiral.js'
 import { isRegent, withCampaignState } from './state.js'
 
 /**
- * A regent's answer: `imperial` ships go with the move it was about to make.
+ * A regent's answer: `imperial` ships go with the move it was about to make, `damaged` of them
+ * damaged ones.
+ *
+ * Which ships go is the regent's choice, as it is for its own fleet: leaving a fresh Imperial ship
+ * behind keeps the Empire's control where it stands, and taking one carries that control along.
+ * `damaged` is given wherever a damaged Imperial ship stands to choose from. Without it, fresh
+ * ships go first, which is how every move saved before the choice existed replays.
  *
  * The move is carried without its label. The journal drops an action's own label, so a move that
  * comes back from a save has none; carrying the label here made the same question read
  * differently in a loaded game than in the game that was saved.
  */
-export const Escort = (faction: FactionId, to: SystemId, imperial: number, moving: Action): Action => ({
+export const Escort = (
+  faction: FactionId,
+  to: SystemId,
+  imperial: number,
+  moving: Action,
+  damaged?: number,
+): Action => ({
   type: 'campaign/escort',
   faction,
   to,
   imperial,
+  ...(damaged === undefined ? {} : { damaged }),
   move: unlabelled(moving),
-  label:
-    imperial === 0
-      ? 'No Imperial ships'
-      : `Bring ${imperial} Imperial ship${imperial === 1 ? '' : 's'}`,
+  label: imperial === 0 ? 'No Imperial ships' : `Bring ${imperialShips(imperial, damaged)}`,
 })
+
+/** "2 Imperial ships", "2 fresh Imperial ships", "2 Imperial ships (1 fresh, 1 damaged)". */
+function imperialShips(n: number, damaged: number | undefined): string {
+  const ships = `Imperial ship${n === 1 ? '' : 's'}`
+  if (damaged === undefined) return `${n} ${ships}`
+  if (damaged === 0) return `${n} fresh ${ships}`
+  if (damaged === n) return `${n} damaged ${ships}`
+  return `${n} ${ships} (${n - damaged} fresh, ${damaged} damaged)`
+}
 
 function unlabelled(action: Action): Action {
   const { label: _label, ...rest } = action
@@ -97,6 +116,32 @@ function imperialShipsAt(state: GameState, s: SystemId): FigureId[] {
 }
 
 /**
+ * The ways to take `n` of the Imperial ships in `s`, as how many of them are damaged, fewest
+ * first; `undefined` where no damaged Imperial ship stands there, so there is nothing to choose.
+ */
+function damagedChoices(state: GameState, s: SystemId, n: number): number[] | undefined {
+  const ships = imperialShipsAt(state, s)
+  const hurt = ships.filter((id) => state.damaged.includes(id)).length
+  if (hurt === 0) return undefined
+  const fresh = ships.length - hurt
+  const out: number[] = []
+  for (let d = Math.max(0, n - fresh); d <= Math.min(n, hurt); d++) out.push(d)
+  return out
+}
+
+/**
+ * `n` of the Imperial ships in `s`, `damaged` of them damaged ones. Without `damaged`, fresh ones
+ * go first: a move with no damaged ship to choose from, or one saved before there was a choice.
+ */
+function takeImperial(state: GameState, s: SystemId, n: number, damaged: number | undefined): FigureId[] {
+  const ships = imperialShipsAt(state, s)
+  const fresh = ships.filter((id) => !state.damaged.includes(id))
+  const hurt = ships.filter((id) => state.damaged.includes(id))
+  const d = damaged ?? Math.max(0, n - fresh.length)
+  return [...fresh.slice(0, n - d), ...hurt.slice(0, d)]
+}
+
+/**
  * The question to put before a move, or undefined when there is none to ask: the mover is not a
  * regent, the move carries no ship of its own, or no Imperial ship stands where it starts.
  */
@@ -117,7 +162,11 @@ export function escortAsk(state: GameState, moving: Action): Continue | undefine
 
   const to = moving['to'] as SystemId
   const options: Action[] = []
-  for (let n = most; n >= 0; n--) options.push(Escort(faction, to, n, moving))
+  for (let n = most; n >= 0; n--) {
+    const ways = damagedChoices(state, from, n)
+    if (ways === undefined) options.push(Escort(faction, to, n, moving))
+    else for (const d of ways) options.push(Escort(faction, to, n, moving, d))
+  }
   return C.ask(faction, options, any ? `Imperial ships to ${to}` : `Imperial ships to ${to} — one for each of your own`)
 }
 
@@ -135,7 +184,7 @@ export function performEscort(state: GameState, action: Action): RuleResult {
   const to = action['to'] as SystemId
   const from = originOf(state, moving)
   // Chosen before the base move, from the board the question was asked of.
-  const escort = from === undefined ? [] : imperialShipsAt(state, from).slice(0, imperial)
+  const escort = from === undefined ? [] : takeImperial(state, from, imperial, action['damaged'] as number | undefined)
 
   const mixed = escort.length > 0
   const base = StandardActionsModule.perform(
@@ -272,32 +321,36 @@ export function offerImperialCount(state: GameState, action: Action): RuleResult
   const n = imperialShipsAt(state, from).length
   if (n === 0) return { state, continue: C.then(then) }
   const options: Action[] = []
+  // Which go, fresh or damaged, is chosen as an escort's are (`Escort`).
   for (let k = n; k >= 1; k--) {
-    options.push({
-      type: 'campaign/imperial-move',
-      faction,
-      from,
-      to,
-      count: k,
-      then,
-      label: `Move ${k} Imperial ship${k === 1 ? '' : 's'} to ${to}`,
-    })
+    for (const d of damagedChoices(state, from, k) ?? [undefined]) {
+      options.push({
+        type: 'campaign/imperial-move',
+        faction,
+        from,
+        to,
+        count: k,
+        ...(d === undefined ? {} : { damaged: d }),
+        then,
+        label: `Move ${imperialShips(k, d)} to ${to}`,
+      })
+    }
   }
   options.push({ type: 'action/skip', faction, then, label: 'Cancel' })
   return { state, continue: C.ask(faction, options, `Imperial ships to ${to} — how many?`) }
 }
 
 /**
- * The opening leg. Fresh ships go first, as the base rules order a fleet. Whether the run goes on
- * is read from the board before the ships land, as the base rules read it; further legs are the
- * base rules' own (`offerMoveMore`), with the run marked as carrying Imperial ships.
+ * The opening leg, with the fresh and damaged ships chosen. Whether the run goes on is read from
+ * the board before the ships land, as the base rules read it; further legs are the base rules' own
+ * (`offerMoveMore`), with the run marked as carrying Imperial ships.
  */
 export function performImperialMove(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const from = action['from'] as SystemId
   const to = action['to'] as SystemId
   const then = action['then'] as Action
-  const group = imperialShipsAt(state, from).slice(0, action['count'] as number)
+  const group = takeImperial(state, from, action['count'] as number, action['damaged'] as number | undefined)
   if (group.length === 0) return { state, continue: C.then(then) }
 
   const onward = launches(state, faction, from, to)

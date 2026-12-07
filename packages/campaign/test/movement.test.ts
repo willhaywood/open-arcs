@@ -29,6 +29,7 @@ import {
   campaignState,
   withCampaignState,
 } from '../src/index.js'
+import { Escort } from '../src/movement.js'
 import { noSummit } from './no-summit.js'
 import { readOn } from './read-on.js'
 
@@ -140,13 +141,71 @@ describe('a regent brings Imperial ships along', () => {
     expect(campaignState(moved.state).escorting).toBe(false)
   })
 
-  it('fresh Imperial ships go before damaged ones', () => {
-    const s = field(2)
-    const [first, second] = shipsOf(s, 'empire', from) as [string, string]
-    const withDamage: GameState = { ...s, damaged: [...s.damaged, first] }
-    const asked = advance(withDamage, moving(2), registry)
-    const moved = advance(asked.state, escort(asked, 1), registry)
-    expect(shipsOf(moved.state, 'empire', to)).toEqual([second])
+  it('with only fresh Imperial ships there, there is no fresh or damaged to choose', () => {
+    const asked = advance(field(3), moving(2), registry)
+    expect(asked.continue.kind === 'ask' && asked.continue.actions.some((a) => a['damaged'] !== undefined)).toBe(false)
+  })
+
+  describe('beside a damaged Imperial ship', () => {
+    // Two red ships, and three Imperial ships of which one is damaged.
+    const mixed = (): { state: GameState; hurt: string } => {
+      const s = field(3)
+      const hurt = shipsOf(s, 'empire', from)[0]!
+      return { state: { ...s, damaged: [...s.damaged, hurt] }, hurt }
+    }
+    const offers = (r: RuleResult): [number, number | undefined, string][] =>
+      r.continue.kind === 'ask'
+        ? r.continue.actions
+            .filter((a) => a.type === 'campaign/escort')
+            .map((a) => [a['imperial'] as number, a['damaged'] as number | undefined, String(a['label'])])
+        : []
+    const pick = (r: RuleResult, n: number, damaged: number): Action => {
+      if (r.continue.kind !== 'ask') throw new Error('not an ask')
+      const found = r.continue.actions.find(
+        (a) => a.type === 'campaign/escort' && a['imperial'] === n && a['damaged'] === damaged,
+      )
+      if (found === undefined) throw new Error(`no option to bring ${n}, ${damaged} damaged`)
+      return found
+    }
+
+    it('the regent chooses how many of those it brings are damaged, most fresh first', () => {
+      expect(offers(advance(mixed().state, moving(2), registry))).toEqual([
+        [2, 0, 'Bring 2 fresh Imperial ships'],
+        [2, 1, 'Bring 2 Imperial ships (1 fresh, 1 damaged)'],
+        [1, 0, 'Bring 1 fresh Imperial ship'],
+        [1, 1, 'Bring 1 damaged Imperial ship'],
+        [0, 0, 'No Imperial ships'],
+      ])
+    })
+
+    it('the damaged ship chosen goes, and the fresh ones keep the Empire where they stand', () => {
+      const { state, hurt } = mixed()
+      const asked = advance(state, moving(2), registry)
+      const moved = advance(asked.state, pick(asked, 1, 1), registry)
+      expect(shipsOf(moved.state, 'empire', to)).toEqual([hurt])
+      expect(shipsOf(moved.state, 'empire', from)).toHaveLength(2)
+      const yellowsTurn = { ...moved.state, current: 'yellow' as FactionId }
+      expect(rules(yellowsTurn, 'empire', from)).toBe(true)
+      expect(rules(yellowsTurn, 'empire', to)).toBe(false)
+    })
+
+    it('the fresh ships chosen go, and the damaged one stays', () => {
+      const { state, hurt } = mixed()
+      const asked = advance(state, moving(2), registry)
+      const moved = advance(asked.state, pick(asked, 2, 0), registry)
+      expect(shipsOf(moved.state, 'empire', to)).toHaveLength(2)
+      expect(shipsOf(moved.state, 'empire', from)).toEqual([hurt])
+    })
+
+    it('an escort saved before the choice existed brings fresh ships first, as it did', () => {
+      const { state, hurt } = mixed()
+      const asked = advance(state, moving(2), registry)
+      const saved = Escort('red', to, 1, moving(2))
+      expect(saved['damaged']).toBeUndefined()
+      const moved = advance(asked.state, saved, registry)
+      expect(shipsOf(moved.state, 'empire', to)).toHaveLength(1)
+      expect(shipsOf(moved.state, 'empire', to)).not.toContain(hurt)
+    })
   })
 
   it('taking the Imperial ships away takes the Empire\'s control with them', () => {
