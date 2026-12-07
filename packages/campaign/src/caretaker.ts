@@ -62,6 +62,7 @@ import {
   parseFigureId,
   place,
   register,
+  rivalHoldings,
   rules,
   shuffle,
   slotTokens,
@@ -215,11 +216,14 @@ export function takesAwaken(action: Action): boolean {
   return action.type === 'action/guild-alt' && action['alt'] === 'awaken'
 }
 
-/** "Winning a declared ambition": first place in one, alone. */
+/**
+ * "Winning a declared ambition": first place in one, alone. In a 2-player game the ambition box's
+ * tokens from the Imperial clusters count as a rival's (`rivalHoldings`).
+ */
 export function winningDeclared(state: GameState, faction: FactionId): boolean {
   return state.declared.some(({ ambition }) => {
     const mine = metric(state, faction, ambition)
-    return mine > 0 && state.factions.every((r) => r === faction || metric(state, r, ambition) < mine)
+    return mine > 0 && rivalHoldings(state, faction, ambition).every((v) => v < mine)
   })
 }
 

@@ -1803,7 +1803,8 @@ census was not run.
 
 **Readings.**
 
-- **"Winning a declared ambition"** is first place in one, alone.
+- **"Winning a declared ambition"** is first place in one, alone. At two players the ambition
+  box's tokens count as a rival's holding, as they do in scoring (section 40).
 - **"The Golems you have"** are those in your slots and on your Hearth.
 - **The Hearth always has room** (the FAQ), so a rival holding it can always take a released
   Golem, which goes onto the Hearth rather than a slot. The Caretaker's own Golem, with no rival's
@@ -2144,7 +2145,8 @@ as far as the Resolution card goes.
   - **Magnate, completed:** Mining Interest and Shipping Interest come back to the Court deck only
     from the Court discard pile; the step is left out when neither is there.
   - **Advocate, failed:** a Liaison card is added for each suit of which the Advocate holds more
-    Guild cards than each rival, and the rest are scrapped.
+    Guild cards than each rival, and the rest are scrapped. Guild Overseers is not counted: the
+    card's step 1 has already put it in the Court deck (section 40).
   - **Caretaker:** the Golems on the map go onto the Golem Hearth on a success and are scrapped on a
     failure. On a failure, an Unstable card is added for each Golem still in play, off the map,
     and the rest are scrapped. On a success, the lore cards added are counted, 1 per player.
@@ -2202,7 +2204,8 @@ The eighth fate's card, the Believer's, came after, with its first part (section
   showed yellow first with the Magnate's card open; red failed by 9 and lost 9, blue failed by 18
   and lost the 5 they had, and white, on 0, had "no power to lose"; blue's folded card opened to
   the Advocate's steps, the Relic Liaisons among them. (Since Power can go below 0, blue and white
-  both end that act on −13, and the screen says so.)
+  both end that act on −13, and the screen says so. Since section 40, Guild Overseers does not
+  count, so blue holds the most of no suit and scraps all five Liaisons.)
   No console errors.
 - The full suite passes, 1869 tests in 97 files, and the typecheck is clean.
 
@@ -3063,3 +3066,41 @@ As built:
   - a plain discard beside the real action;
   - the Unions given one;
   - the plain discard keeping the card.
+
+## 40. The Caretaker's Awaken at two players, and the Advocate's Liaisons
+
+Two more bugs from the review against the reference implementation (section 38). Both are
+campaign-only.
+
+**Awaken at two players.** Golem Beacon's Awaken flips the Golems Awake if the Caretaker is
+"winning a declared ambition": first place in one, alone (section 23). The check compared the
+Caretaker only with the other player. At two players, the tokens on the ambition boxes count as a
+rival's holding when the ambition scores (`rivalHoldings`). So a Caretaker level with a box, or
+behind it, still woke their Golems.
+
+- **As built:** `winningDeclared` (`caretaker.ts`) compares the Caretaker with `rivalHoldings`,
+  the rivals and the box, as the Admiral's objective already does.
+
+**The Advocate's Liaisons.** The Advocate's failed Resolution (f04-04) adds a Liaison card for
+each Guild card suit the Advocate holds more of than each rival. Its step 1 puts Guild Overseers
+(Relic) back in the Court deck first. The count included Overseers, so a failed Advocate added the
+Relic Liaisons with no other Relic card, and won a tie in Relic.
+
+- **As built:** the count (`resolution.ts`) leaves Guild Overseers out, whoever holds it. Guild
+  Investigators (Psionic) stays with the Advocate, so it counts.
+- **The `act-end.json` save** (section 26) was one of these. Blue, the Advocate, holds only
+  Overseers and Investigators, and red also holds a Psionic card. Blue's card added the Relic
+  Liaisons. It now scraps all five.
+
+The header of `resolution.ts` still said Power stops at 0. It goes below 0 (section 26), and the
+header now says so.
+
+**Checks.**
+
+- `packages/campaign/test/caretaker.test.ts`, 1 new test: at two players, a Caretaker level with
+  an ambition box is not winning it, though ahead of the other player, and one more token wins it.
+- `packages/campaign/test/resolution.test.ts`: the Liaisons test now expects Overseers not to
+  count, a Relic Guild card of the Advocate's own to count, Guild Investigators to count, and a
+  rival's Relic card to level the Advocate's.
+- Four bugs were planted, one at a time: the box left out; a tie with the box winning; Overseers
+  counted; and every Advocate card left out of the count. The tests failed on each.
