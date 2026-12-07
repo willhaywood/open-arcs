@@ -27,7 +27,7 @@ import type { FateId } from './state.js'
 export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
 export { CAMPAIGN_COURT, CAMPAIGN_GUILDS, COUNCIL_SLOT } from './court.js'
 // Control for ambitions, objectives and events (law 14), beside the engine's `rules` for actions.
-export { controls } from './control.js'
+export { commandersOf, controls } from './control.js'
 export { Favors, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
 export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'

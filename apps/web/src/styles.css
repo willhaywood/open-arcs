@@ -3945,6 +3945,94 @@ button {
   pointer-events: none;
 }
 
+/*
+ * The map's hover: who controls the system under the pointer (`SystemTip.tsx`). The chip
+ * tooltip's look, portaled to the page so nothing on the board clips it, and above the hand and
+ * the player boards, which the pointer reaches the map past.
+ */
+.sys-tip {
+  position: fixed;
+  width: max-content;
+  padding: 6px 8px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  background: rgba(8, 10, 16, 0.96);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.sys-tip-title {
+  margin-bottom: 3px;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.sys-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+}
+
+.sys-tip-label {
+  flex: none;
+  width: 66px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* "Scoring/Ambitions/Events", one word a line. */
+.sys-tip-label.stacked {
+  padding: 2px 0;
+  line-height: 1.15;
+}
+
+.sys-tip-ship {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.sys-tip-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-weight: 700;
+}
+
+.sys-tip-none {
+  color: var(--muted);
+}
+
+/* Beside a fresh Imperial ship the players' ships decide nothing. */
+.sys-tip-count.dim {
+  opacity: 0.4;
+}
+
+/* A player holding a system by commanding its Imperial ships: their ship, badged Imperial. */
+.sys-tip-commanding {
+  position: relative;
+  display: inline-flex;
+  padding-right: 8px;
+}
+
+.sys-tip-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
 .amb-phantom {
   position: absolute;
   left: 76%;
