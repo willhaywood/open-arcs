@@ -467,7 +467,7 @@ describe('whole games under the laws', () => {
       for (const line of r.state.log) {
         const left = /^(\w+) became an Outlaw$/.exec(line)
         if (left !== null) outlawed.add(left[1]!)
-        const attack = /^(\w+) attacks empire/.exec(line)
+        const attack = /^(\w+) attacks the Empire/.exec(line)
         if (attack !== null) expect(outlawed, line).toContain(attack[1])
       }
     }

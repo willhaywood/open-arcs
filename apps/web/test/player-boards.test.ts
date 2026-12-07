@@ -230,4 +230,13 @@ describe('the player boards', () => {
     expect(board).toContain('icon/keys-x.webp')
     expect(board).not.toContain('icon/keys-0.webp')
   })
+
+  it('Power below 0 is printed with a minus sign, on the full board and the compact ones', () => {
+    const base = afterSetup(5)
+    const state: GameState = { ...base, power: { ...base.power, red: -13, blue: -2 } }
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
+    expect(boardOf(markup, 'red')).toContain('<b>−13</b> power')
+    expect(boardOf(markup, 'blue')).toContain('<b>−2</b>')
+    expect(markup).not.toMatch(/<b>-\d/)
+  })
 })

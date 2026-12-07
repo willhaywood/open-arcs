@@ -52,7 +52,7 @@ import { fateSheet, stackLine } from '../fates.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
-import { colorOf, figureArt } from '../theme.js'
+import { colorOf, figureArt, numberText } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { EmpireSheet, STANDING_MARK, STANDING_MEANS } from './EmpireSheet.js'
 import { FateReader } from './FateReader.js'
@@ -228,7 +228,7 @@ function FullBoard({
         <Supply board={board} />
         <HandCount board={board} />
         <span className="pb-power">
-          <b>{board.power}</b> power
+          <b>{numberText(board.power)}</b> power
         </span>
       </header>
 
@@ -312,7 +312,7 @@ function MiniBoard({
         <Supply board={board} mini />
         <HandCount board={board} mini />
         <span className="pb-power">
-          <b>{board.power}</b>
+          <b>{numberText(board.power)}</b>
         </span>
       </header>
 

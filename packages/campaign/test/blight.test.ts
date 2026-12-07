@@ -132,7 +132,7 @@ describe('the Blight as defender', () => {
     const after = advance(opened.state, hit(opened, f.damagedBlight), registry)
     expect(contentsOf(after.state.figures, Location.trophies('red'))).toContain(f.damagedBlight)
     expect(after.state.damaged).not.toContain(f.damagedBlight)
-    expect(after.state.log).toContain('red destroyed blights Blight (trophy)')
+    expect(after.state.log).toContain('red destroyed Blight (trophy)')
     // Both hits are spent.
     expect(confirms(after)).toBe(true)
   })
@@ -188,7 +188,7 @@ describe('whole games with the Blight in them', () => {
           pool[(seed * 7 + i * 13) % pool.length]!
         const logged = r.state.log.length
         r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
-        battles += r.state.log.slice(logged).filter((l) => /attacks blights/.test(l)).length
+        battles += r.state.log.slice(logged).filter((l) => /attacks the Blight/.test(l)).length
 
         const { state } = r
         const onMap = state.board.systems.reduce((n, s) => n + piecesAt(state, 'blights', s).length, 0)

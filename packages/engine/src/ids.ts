@@ -52,6 +52,38 @@ export const NPC_PIECES = ['Blight'] as const
 
 export type Piece = (typeof PIECES)[number] | (typeof NPC_PIECES)[number]
 
+/*
+ * How the log names a color. A player is their color, and "red damaged blue Ship" reads. The
+ * campaign's other three are not colors to anyone at the table: "red attacks blights" and "red
+ * damaged empire Ship" print an id where the players expect a name.
+ */
+
+/** A color as a side in a sentence: "blue", "the Empire", "the Blight", "the Free States". */
+export function sideName(color: ColorId): string {
+  if (color === 'empire') return 'the Empire'
+  if (color === 'blights') return 'the Blight'
+  if (color === 'free') return 'the Free States'
+  return color
+}
+
+/** A color as the word before its pieces: "blue", "Imperial", "Free", "Blight". */
+export function colorWord(color: ColorId): string {
+  if (color === 'empire') return 'Imperial'
+  if (color === 'blights') return 'Blight'
+  if (color === 'free') return 'Free'
+  return color
+}
+
+/** A color's piece: "blue Ship", "Imperial Ship", "Free City", and a Blight is just "Blight". */
+export function pieceName(color: ColorId, piece: Piece): string {
+  return color === 'blights' ? piece : `${colorWord(color)} ${piece}`
+}
+
+/** `text` with its article: "a blue Ship", "an Imperial Ship". */
+export function withArticle(text: string): string {
+  return `${/^[aeiou]/i.test(text) ? 'an' : 'a'} ${text}`
+}
+
 /**
  * Figures are value objects, but JS has no structural equality, so every figure is
  * interned to a string and maps are keyed by that. This is also the journal encoding —

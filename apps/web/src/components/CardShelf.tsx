@@ -28,7 +28,7 @@
  */
 
 import { courtCard } from '@arcs/engine'
-import type { Continue, GameState } from '@arcs/engine'
+import type { Action, Continue, GameState } from '@arcs/engine'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -103,6 +103,22 @@ function detail(faction: string, prompt: string | undefined, title: string): str
   return bare === '' || bare.toLowerCase() === title.toLowerCase() ? '' : ` — ${bare}`
 }
 
+/**
+ * Where an Influence is one of the Steward's Bargain (`campaign/bargain-influence`, Dealmakers), how
+ * many are still to place, this one included. Each Influence is asked on its own, so without this the
+ * player cannot tell how many more are coming.
+ */
+export function bargainInfluences(action: Action): number | undefined {
+  const then = action['then'] as Action | undefined
+  return then?.type === 'campaign/bargain-influence' ? (then['left'] as number) + 1 : undefined
+}
+
+/** " — Bargain: 2 Influences to place, then a Secure", for the header. */
+function bargainNote(left: number | undefined): string {
+  if (left === undefined) return ''
+  return ` — Bargain: ${left} Influence${left === 1 ? '' : 's'} to place, then a Secure`
+}
+
 export function CardShelf({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const [reading, setReading] = useState<string | null>(null)
   const drag = useModalDrag()
@@ -128,6 +144,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
           <span className="da-prompt">
             <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span>
             {detail(cont.faction, cont.prompt, copy.title)}
+            {bargainNote(bargainInfluences(items[0]!.action))}
           </span>
         </div>
 

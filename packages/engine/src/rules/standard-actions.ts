@@ -31,8 +31,8 @@ import {
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
 import { provokeOutrage } from '../outrage.js'
-import { Location, parseFigureId } from '../ids.js'
-import type { FactionId, LocationId, Piece, SystemId } from '../ids.js'
+import { Location, colorWord, parseFigureId, pieceName, withArticle } from '../ids.js'
+import type { ColorId, FactionId, LocationId, Piece, SystemId } from '../ids.js'
 import type { Resource } from '../resources.js'
 import {
   CITY_SLOT_COUNT,
@@ -453,7 +453,7 @@ function offerGuideMore(
         color,
         count: n,
         then,
-        label: `Guide ${n} ${color} ship${n === 1 ? '' : 's'} to ${to}`,
+        label: `Guide ${n} ${colorWord(color)} ship${n === 1 ? '' : 's'} to ${to}`,
       })
     }
   }
@@ -492,7 +492,7 @@ function performGuide(
     figures,
     log: [
       ...state.log,
-      `${faction} guided ${group.length} ${color} ship${group.length === 1 ? '' : 's'} ${from} → ${to} (Force Beams)`,
+      `${faction} guided ${group.length} ${colorWord(color as ColorId)} ship${group.length === 1 ? '' : 's'} ${from} → ${to} (Force Beams)`,
     ],
   }
   // No catapult, no Sprint, no toll — but the lane stays open, so the group can be mixed.
@@ -523,7 +523,7 @@ function offerMartyr(state: GameState, faction: FactionId, then: PipReturn): Con
         martyr,
         victim,
         then,
-        label: `Martyr a ship in ${system} to destroy a ${v.color} ship`,
+        label: `Martyr a ship in ${system} to destroy ${withArticle(`${colorWord(v.color)} ship`)}`,
       })
     }
   }
@@ -554,7 +554,7 @@ function performMartyr(
     damaged: state.damaged.filter((id) => id !== martyr && id !== victim),
     log: [
       ...state.log,
-      `${faction} martyred a ship in ${system} to destroy a ${v.color} Ship (trophy)`,
+      `${faction} martyred a ship in ${system} to destroy ${withArticle(pieceName(v.color, 'Ship'))} (trophy)`,
     ],
   }
   return { state: next, continue: C.then(then as Action) }
@@ -1715,7 +1715,7 @@ function offerRuthless(
       {
         ...RuthlessHit(faction, system, building, kind, then, resource),
         faction,
-        label: `Hit the ${p.color} ${p.piece} in ${system} and ${verb}${dies ? ' (destroys it)' : ''}`,
+        label: `Hit the ${pieceName(p.color, p.piece)} in ${system} and ${verb}${dies ? ' (destroys it)' : ''}`,
       },
       { ...skip(faction, then), label: 'Spare the building' },
     ],
@@ -1751,7 +1751,7 @@ function performRuthlessHit(
       figures: move(next.figures, building, Location.reserve(p.color)),
       damaged: next.damaged.filter((id) => id !== building),
       unslotted: next.unslotted.filter((id) => id !== building),
-      log: [...next.log, `${faction} destroyed the ${p.color} ${p.piece} in ${system} (Ruthless)`],
+      log: [...next.log, `${faction} destroyed the ${pieceName(p.color, p.piece)} in ${system} (Ruthless)`],
     }
     // Outrage is provoked by destroying a **city**, either side's; a starport provokes none.
     if (p.piece === 'City') {
@@ -1763,7 +1763,7 @@ function performRuthlessHit(
     next = {
       ...next,
       damaged: [...next.damaged, building],
-      log: [...next.log, `${faction} hit the ${p.color} ${p.piece} in ${system} (Ruthless)`],
+      log: [...next.log, `${faction} hit the ${pieceName(p.color, p.piece)} in ${system} (Ruthless)`],
     }
   }
 

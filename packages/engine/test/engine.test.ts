@@ -14,6 +14,7 @@ import {
   battleFleet,
   boardsFor,
   canBattle,
+  colorWord,
   connected,
   contentsOf,
   createGame,
@@ -31,14 +32,17 @@ import {
   observe,
   parseFigureId,
   phantomHolding,
+  pieceName,
   prependRuleModule,
   rng,
   ruleValue,
   rules,
   shuffle,
+  sideName,
   startGame,
   targetsAt,
   unhandled,
+  withArticle,
 } from '../src/index.js'
 import type { Action, FactionId, GameState, RuleModule } from '../src/index.js'
 
@@ -60,6 +64,18 @@ describe('ids: Color and Faction are distinct', () => {
     const id = figureId('red', 'Ship', 3)
     expect(id).toBe('red/Ship/3')
     expect(parseFigureId(id)).toEqual({ color: 'red', piece: 'Ship', index: 3 })
+  })
+
+  it('the log names a player by color and the rules-driven colors by name', () => {
+    expect(COLOR_IDS.map(sideName)).toEqual(['red', 'yellow', 'blue', 'white', 'the Empire', 'the Blight', 'the Free States'])
+    expect(COLOR_IDS.map(colorWord)).toEqual(['red', 'yellow', 'blue', 'white', 'Imperial', 'Blight', 'Free'])
+    expect(pieceName('blue', 'Ship')).toBe('blue Ship')
+    expect(pieceName('empire', 'Ship')).toBe('Imperial Ship')
+    expect(pieceName('free', 'City')).toBe('Free City')
+    expect(pieceName('blights', 'Blight')).toBe('Blight')
+    expect(withArticle(pieceName('red', 'Ship'))).toBe('a red Ship')
+    expect(withArticle(pieceName('empire', 'Ship'))).toBe('an Imperial Ship')
+    expect(withArticle(pieceName('blights', 'Blight'))).toBe('a Blight')
   })
 })
 

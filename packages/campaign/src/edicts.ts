@@ -34,9 +34,11 @@ import {
   overflowThen,
   parseFigureId,
   parseResourceToken,
+  pieceName,
   register,
   slotsOf,
   supplyOf,
+  withArticle,
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
@@ -251,7 +253,7 @@ function demandOffers(state: GameState, faction: FactionId, payer: FactionId, th
         payer,
         piece,
         then,
-        label: take(`${color} ${kind} ${noun}`),
+        label: take(`${pieceName(color, kind)} ${noun}`),
       })
     }
   }
@@ -356,7 +358,7 @@ export function performCollect(state: GameState, action: Action): RuleResult {
   const { color, piece: kind } = parseFigureId(piece)
   return {
     state: {
-      ...said(state, `${faction} collected a ${color} ${kind} ${trophy ? 'trophy' : 'captive'} from ${payer}`),
+      ...said(state, `${faction} collected ${withArticle(pieceName(color, kind))} ${trophy ? 'trophy' : 'captive'} from ${payer}`),
       figures: move(state.figures, piece, trophy ? Location.trophies(faction) : Location.captives(faction)),
     },
     continue: C.then(then),

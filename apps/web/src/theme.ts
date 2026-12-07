@@ -37,6 +37,14 @@ export function piecesName(color: ColorId | string, kind: 'ships' | 'buildings' 
   return `${color} ${kind}`
 }
 
+/**
+ * A number for the screen, with a true minus sign: "−13", not "-13". Campaign Power can go below
+ * 0, and the losses that take it there are already printed "−13 power".
+ */
+export function numberText(n: number): string {
+  return n < 0 ? `−${-n}` : String(n)
+}
+
 /** Readable text color against a faction swatch. */
 export function textOn(color: ColorId | string): string {
   return color === 'white' ? '#111' : '#fff'

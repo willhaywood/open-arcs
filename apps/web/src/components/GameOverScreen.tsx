@@ -24,7 +24,7 @@ import type { Continue, FactionId, GameState } from '@arcs/engine'
 import { asset } from '../assets.js'
 import { fateSheet } from '../fates.js'
 import { store, useInterlude } from '../store.js'
-import { colorOf, figureArt, textOn } from '../theme.js'
+import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
 import { FactionChip, roman } from './ChapterInterlude.js'
 import type { GameHistory } from '../chapter-report.js'
@@ -81,7 +81,7 @@ export function GameOverScreen({
           <div className="gos-hero-story">
             <FactionChip faction={winner} />
             <span className="gos-final-power">
-              {history.standings[0]!.power} <em>power</em>
+              {numberText(history.standings[0]!.power)} <em>power</em>
             </span>
             {intermission ? <NextAct state={state} faction={winner} /> : null}
             <FateOutcome state={state} faction={winner} open />
@@ -97,7 +97,7 @@ export function GameOverScreen({
                 <span className="gos-rank">{i + 2}</span>
                 <LeaderPortrait state={state} faction={s.faction} />
                 <FactionChip faction={s.faction} />
-                <span className="gos-runner-power">{s.power} power</span>
+                <span className="gos-runner-power">{numberText(s.power)} power</span>
                 {intermission ? <NextAct state={state} faction={s.faction} /> : null}
                 <FateOutcome state={state} faction={s.faction} />
                 <ChapterWins history={history} faction={s.faction} compact />
@@ -162,7 +162,7 @@ function LeaderPortrait({
 function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element {
   return (
     <span className="gos-next-act">
-      Act II from {state.power[faction] ?? 0} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
+      Act II from {numberText(state.power[faction] ?? 0)} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
     </span>
   )
 }
