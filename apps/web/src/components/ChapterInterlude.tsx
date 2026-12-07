@@ -20,7 +20,7 @@ import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 
 import { asset } from '../assets.js'
 import { store, useInterlude } from '../store.js'
-import { colorOf, textOn } from '../theme.js'
+import { colorOf, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
 import type { AmbitionResult, ChapterReport } from '../chapter-report.js'
 
@@ -224,11 +224,11 @@ function PowerStrip({ report, act }: { report: ChapterReport; act: number }): JS
         <span key={p.faction} className="il-power-cell">
           <FactionChip faction={p.faction} />
           <span className="il-power-nums">
-            {p.before}
+            {numberText(p.before)}
             {p.after !== p.before ? (
               <>
                 {' → '}
-                <b className="il-delta">{p.after}</b>
+                <b className="il-delta">{numberText(p.after)}</b>
               </>
             ) : null}
           </span>

@@ -324,11 +324,11 @@ describe('the Imperial Demand', () => {
     expect(asks.state.log.some((l) => /from red$|^red had nothing/.test(l))).toBe(false)
     expect(contentsOf(asks.state.figures, Location.trophies('yellow'))).toHaveLength(2)
     expect(favorsOf(asks.state, 'red').map((id) => parseFigureId(id).color)).toEqual(['blue'])
-    expect(labels(asks)).toEqual(["Take white's free City trophy", "Take white's blights Blight trophy"])
+    expect(labels(asks)).toEqual(["Take white's Free City trophy", "Take white's Blight trophy"])
 
-    const took = choose(asks, "Take white's free City trophy")
+    const took = choose(asks, "Take white's Free City trophy")
     expect([...contentsOf(took.state.figures, Location.trophies('red'))].sort()).toEqual([reds, blight, city].sort())
-    expect(took.state.log).toContain('red collected a free City trophy from white')
+    expect(took.state.log).toContain('red collected a Free City trophy from white')
     // Nothing goes into the Trust, and red is asked for nothing of its own.
     expect(trust(took.state)).toEqual([])
   })

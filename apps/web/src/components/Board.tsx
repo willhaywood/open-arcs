@@ -15,12 +15,14 @@
 import {
   Location,
   MAP_SIZE,
+  colorWord,
   contentsOf,
   freeSlots,
   parseFigureId,
   system as systemInfo,
+  withArticle,
 } from '@arcs/engine'
-import type { Action, Continue, GameState, SystemInfo } from '@arcs/engine'
+import type { Action, ColorId, Continue, GameState, SystemInfo } from '@arcs/engine'
 import { golemGate, golemsInPlay } from '@arcs/campaign'
 import { useEffect, useRef, useState } from 'react'
 
@@ -853,7 +855,11 @@ export function Board({ state, cont }: Props): JSX.Element {
             onClick={() => store.apply(t.action)}
           >
             {/* The Protector can mend anyone's ships, so its targets say whose. */}
-            <title>{protecting ? `Repair a ${t.color} ship in ${t.system}` : `Repair ${t.piece} in ${t.system}`}</title>
+            <title>
+              {protecting
+                ? `Repair ${withArticle(`${colorWord(t.color as ColorId)} ship`)} in ${t.system}`
+                : `Repair ${t.piece} in ${t.system}`}
+            </title>
             <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
             <circle className="sys-target" cx={t.at[0]} cy={t.at[1]} r={110} />
           </g>

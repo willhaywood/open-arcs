@@ -33,7 +33,7 @@ import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
-import { Location, parseFigureId } from '../ids.js'
+import { Location, parseFigureId, pieceName, sideName, withArticle } from '../ids.js'
 import type { ColorId, FactionId, SystemId } from '../ids.js'
 import { weaponReach } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
@@ -528,7 +528,7 @@ function offerGather(
     }
   }
   if (options.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...options, cancel(faction, then)], `Battle ${enemy} in ${system} — choose dice`)
+  return C.ask(faction, [...options, cancel(faction, then)], `Battle ${sideName(enemy)} in ${system} — choose dice`)
 }
 
 // --- roll & assign ---------------------------------------------------------
@@ -903,7 +903,7 @@ function resolveRoll(
     ...paid,
     log: [
       ...paid.log,
-      `${faction} attacks ${enemy} in ${system}: rolled ${pool.skirmish}S/${pool.assault}A/${pool.raid}R → ` +
+      `${faction} attacks ${sideName(enemy)} in ${system}: rolled ${pool.skirmish}S/${pool.assault}A/${pool.raid}R → ` +
         `${tally.hits} hits, ${tally.buildings} bldg, ${self} self, ${intercept > 0 ? 'intercept' : 'no intercept'}, ${tally.keys} keys` +
         (mirrored > 0 ? ' (+1 intercept, Mirror Plating)' : '') +
         (broken > 0 ? ' (-1 intercept, Signal Breaker)' : '') +
@@ -986,7 +986,7 @@ function offerAssign(state: GameState, ctx: Resolve): Continue {
     // A piece that takes more hits than are left cannot be harmed by them, and they are spent.
     const within = targets.filter((t) => t.hits <= ctx.ships).map((t) => t.id)
     if (within.length === 0) return offerAssign(state, { ...ctx, ships: 0 })
-    return hitAsk(state, ctx, 'ships', within, `${ctx.faction} — assign ${ctx.ships} hit(s) to ${ctx.enemy}`)
+    return hitAsk(state, ctx, 'ships', within, `${ctx.faction} — assign ${ctx.ships} hit(s) to ${sideName(ctx.enemy)}`)
   }
 
   // Enemy buildings.
@@ -1029,7 +1029,7 @@ function hitAsk(
     return {
       ...Hit(ctx, phase, id),
       faction: ctx.faction,
-      label: `${dmg ? 'Destroy' : 'Damage'} ${p.color} ${p.piece}`,
+      label: `${dmg ? 'Destroy' : 'Damage'} ${pieceName(p.color, p.piece)}`,
     }
   })
   return C.ask(ctx.faction, options, prompt)
@@ -1076,14 +1076,14 @@ function performHit(
     log.push(
       phase === 'self'
         ? taker === undefined
-          ? `${ctx.faction} lost a ${p.color} ${p.piece}`
-          : `${ctx.faction} lost a ${p.color} ${p.piece} (${taker} trophy)`
-        : `${ctx.faction} destroyed ${p.color} ${p.piece} (trophy)`,
+          ? `${ctx.faction} lost ${withArticle(pieceName(p.color, p.piece))}`
+          : `${ctx.faction} lost ${withArticle(pieceName(p.color, p.piece))} (${taker} trophy)`
+        : `${ctx.faction} destroyed ${pieceName(p.color, p.piece)} (trophy)`,
     )
     if (p.piece === 'City') razed = true
   } else {
     damaged = [...damaged, target]
-    log.push(`${ctx.faction} damaged ${p.color} ${p.piece}`)
+    log.push(`${ctx.faction} damaged ${pieceName(p.color, p.piece)}`)
   }
 
   /*
@@ -1172,7 +1172,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
     return C.ask(
       ctx.faction,
       [...options, { ...settle, faction: ctx.faction, label: `Stop raiding (${ctx.keys} key(s) left)` }],
-      `${ctx.faction} raids ${ctx.enemy} — Sworn Guardians shields everything else`,
+      `${ctx.faction} raids ${sideName(ctx.enemy)} — Sworn Guardians shields everything else`,
     )
   }
 
@@ -1247,7 +1247,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   return C.ask(
     ctx.faction,
     [...options, { ...settle, faction: ctx.faction, label: `Stop raiding (${ctx.keys} key(s) left)` }],
-    `${ctx.faction} raids ${ctx.enemy} — ${ctx.keys} key(s) to spend`,
+    `${ctx.faction} raids ${sideName(ctx.enemy)} — ${ctx.keys} key(s) to spend`,
   )
 }
 
@@ -1558,7 +1558,7 @@ function performRiflesRoll(
     lastRoll: { dice: rolls.map((r) => ({ die: r.die, face: r.face })) },
     log: [
       ...state.log,
-      `${faction} fired rifles from ${from} at ${enemy} in ${at}: ${skirmish} skirmish -> ${tally.hits} hit(s)`,
+      `${faction} fired rifles from ${from} at ${sideName(enemy)} in ${at}: ${skirmish} skirmish -> ${tally.hits} hit(s)`,
     ],
   }
   return { state: next, continue: offerAssign(next, ctx) }

@@ -50,6 +50,7 @@ import {
   RESOURCES,
   ResourceSlot,
   STONE_SPEAKERS,
+  colorWord,
   connectedSystems,
   contentsOf,
   gain,
@@ -67,6 +68,7 @@ import {
   slotsOf,
   supplyOf,
   system,
+  withArticle,
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
@@ -425,7 +427,7 @@ function repairOptions(state: GameState, faction: FactionId, then: Action, start
         faction,
         figure,
         then,
-        label: `Repair a ${color} ship in ${s}`,
+        label: `Repair ${withArticle(`${colorWord(color)} ship`)} in ${s}`,
       })
     }
   }
