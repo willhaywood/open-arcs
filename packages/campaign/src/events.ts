@@ -224,10 +224,23 @@ const ResolveEdicts = (then: Action): Action => ({ type: 'campaign/edicts', then
  * whether initiative changes" (p13), ahead of the next round or the chapter's end.
  */
 export function performRoundEnd(state: GameState, action: Action): RuleResult {
-  const securedBy = campaignState(state).councilSecuredBy
-  if (securedBy === undefined && !state.roundPlays.some((p) => p.kind === 'mirror')) return unhandled(state)
+  const campaign = campaignState(state)
+  /*
+   * Council Intrigue flips a Council secured this round back to In Session, and then the Council
+   * "won't resolve this round" (its FAQ). An Event played this round resolves instead. Until the
+   * round ends, the player who secured it still counts as a rival who secured it, for an Event's
+   * actions (`whyNoActions`). After that, nobody does.
+   */
+  const securedBy = campaign.council === 'decided' ? campaign.councilSecuredBy : undefined
+  const ending =
+    campaign.councilSecuredBy !== undefined && securedBy === undefined
+      ? withCampaignState(state, { councilSecuredBy: undefined })
+      : state
+  if (securedBy === undefined && !state.roundPlays.some((p) => p.kind === 'mirror')) {
+    return ending === state ? unhandled(state) : TurnModule.perform(ending, action)
+  }
 
-  const base = TurnModule.perform(state, action)
+  const base = TurnModule.perform(ending, action)
   if (base.continue.kind !== 'then') {
     throw new Error(`the round's end was expected to step on, not to ${base.continue.kind}`)
   }

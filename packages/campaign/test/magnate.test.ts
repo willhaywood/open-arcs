@@ -492,7 +492,25 @@ describe('Close Deals with Rivals', () => {
     r = floorTo(r, 'red')
     r = deal(r, 'red', 'yellow', 'red gives yellow Relic')
     expect(marker(r)).toBe(10)
-    expect(campaignState(r.state).summit!.given).toEqual([])
+    // Yellow's gift is used up, and red's gift back is kept as one of red's.
+    expect(campaignState(r.state).summit!.given).toEqual(['red>yellow:resource:Relic'])
+  })
+
+  it('a Relic passed to and fro is worth 2 once, whoever gave it first', () => {
+    // Red gives first. Each time yellow hands it back, the Relic red gives next is one yellow
+    // gave them.
+    const state = holding(holding(traded(), 'red', ['Relic']), 'yellow', [])
+    const toAndFro = ['red gives yellow Relic', 'yellow gives red Relic']
+    const r = deal(negotiating(state, 'yellow'), 'yellow', 'red', ...toAndFro, ...toAndFro, ...toAndFro, 'red gives yellow Relic')
+    expect(marker(r)).toBe(8)
+    expect(held(r.state, 'yellow')).toEqual(['Relic'])
+  })
+
+  it('a Favor promised, handed back and promised again is worth 2 once', () => {
+    const toAndFro = ['red promises yellow a Favor', 'yellow returns a Favor to red']
+    const r = deal(negotiating(traded(), 'yellow'), 'yellow', 'red', ...toAndFro, ...toAndFro, 'red promises yellow a Favor')
+    expect(marker(r)).toBe(8)
+    expect(favors(r.state, 'yellow', 'red')).toBe(1)
   })
 
   it('only as many as were given: a second Relic back is a gift of its own', () => {
