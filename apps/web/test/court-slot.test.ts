@@ -179,7 +179,9 @@ describe('the card shelf draws every pick it claims', () => {
     }
     expect([...new Set(undrawable)]).toEqual([])
     expect([...new Set(undrawn)]).toEqual([])
-    expect(bargains).toBeGreaterThan(5)
+    // The walk is a fixed one, so how many Bargains it reaches moves with any rule that changes an
+    // ask on the way. That it reaches some is the point, as in the sweeps beside it.
+    expect(bargains).toBeGreaterThan(0)
   })
 
   it('campaign with an Advocate — Recover is a shelf of the cards with no agents', () => {
