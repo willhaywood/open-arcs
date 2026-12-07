@@ -357,6 +357,45 @@ describe('the Imperial Council', () => {
     expect(labels(out)).toEqual(['Resolve the Crises', 'Resolve the Edicts'])
   })
 
+  it('flipped back by Council Intrigue in the same round, it does not resolve this round', () => {
+    // Blue secured the Council this round. Then yellow secures Council Intrigue.
+    let state = withRow(quiet(), ['cc12', 'bc02', 'bc05', 'bc08'])
+    state = agentsTo(state, 'yellow', 1, 1)
+    const led = advance({ ...state, initiativeOrder: [...SEATS], current: 'red' }, THEN, registry)
+    const lead = advance(led.state, asked(led).find((a) => a.type === 'turn/lead')!, registry)
+    const secured = withCampaignState(lead.state, { council: 'decided', councilSecuredBy: 'blue' })
+    const flipped = choose(secure(secured, 'yellow', 1), 'Move no more').state
+    expect(campaignState(flipped).council).toBe('in session')
+
+    const out = noSummit(advance(flipped, { type: 'round/end' }, registry), registry)
+    expect(out.state.log.some((l) => l.startsWith('The Imperial Council has decided'))).toBe(false)
+    expect(asked(out).some((a) => a.type.startsWith('campaign/council'))).toBe(false)
+    expect(campaignState(out.state).firstRegent).toBe('red')
+    // Nobody holds it secured into the next round.
+    expect(campaignState(out.state).councilSecuredBy).toBeUndefined()
+    expect(campaignState(out.state).council).toBe('in session')
+  })
+
+  it('flipped back by Council Intrigue in a round with an Event, the Event resolves instead', () => {
+    let state = quiet()
+    state = { ...state, cards: move(state.cards, 'Event-1', CardLocation.hand('yellow')) }
+    const led = advance({ ...state, initiativeOrder: [...SEATS], current: 'red' }, THEN, registry)
+    const lead = advance(led.state, asked(led).find((a) => a.type === 'turn/lead')!, registry)
+    const follow = advance(lead.state, { type: 'turn/follow-main', faction: 'yellow' }, registry)
+    const mirrored = advance(follow.state, asked(follow).find((a) => a.type === 'campaign/mirror')!, registry)
+    // Blue secured it, and Council Intrigue flipped it back to In Session.
+    const flipped = withCampaignState(mirrored.state, { council: 'in session', councilSecuredBy: 'blue' })
+
+    // The Summit is the initiative holder's, as in any round with an Event, and then the dice.
+    const offer = advance(flipped, { type: 'round/end' }, registry)
+    expect(askedOf(offer)).toBe(offer.state.initiativeOrder[0])
+    expect(labels(offer)).toEqual(['Call a Summit', 'No Summit'])
+    const out = noSummit(offer, registry)
+    expect(out.state.log.some((l) => l.includes('rolled the event dice'))).toBe(true)
+    expect(out.state.log.some((l) => l.startsWith('The Imperial Council has decided'))).toBe(false)
+    expect(campaignState(out.state).councilSecuredBy).toBeUndefined()
+  })
+
   it('choosing the Crises rolls the cluster and the symbol, and the Crises resolve', () => {
     const out = readOn(choose(decided(quiet(), 'blue'), 'Resolve the Crises'), registry)
     const dice = campaignState(out.state).lastEvent

@@ -354,6 +354,10 @@ const withSummit = (state: GameState, patch: Partial<Summit>): GameState =>
  * earlier gift off, and is worth nothing to the Magnate: "except one that you gave them during
  * this Summit". Only the Negotiations advance the objective. A gift forced out of a player in the
  * Call to Order is still counted, so the Magnate cannot be paid for handing it back.
+ *
+ * A gift handed back is a gift of its own, and is counted like any other. When the Magnate hands a
+ * rival back the Relic they gave, the rival's next Relic is one the Magnate gave them. Otherwise
+ * the two could pass one Relic to and fro, 2 for every pass.
  */
 function noteGift(state: GameState, item: SummitItem): GameState {
   const what = giftOf(item)
@@ -361,7 +365,7 @@ function noteGift(state: GameState, item: SummitItem): GameState {
   const summit = summitOf(state)
   const back = summit.given.indexOf(`${item.to}>${item.from}:${what}`)
   const returned = back >= 0
-  const given = returned ? without(summit.given, back) : [...summit.given, `${item.from}>${item.to}:${what}`]
+  const given = [...(returned ? without(summit.given, back) : summit.given), `${item.from}>${item.to}:${what}`]
   const noted = withSummit(state, { given })
   const by = summit.stage === 'negotiations' ? giftAdvance(state, item, returned) : 0
   return advance(noted, item.to, by, giftWords(item))

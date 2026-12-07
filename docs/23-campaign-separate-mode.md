@@ -2933,3 +2933,49 @@ and leave the fresh ones. Imperial Officers' holder, moving Imperial ships alone
 - In the web app at a test origin, yellow moved two ships out of a system with two fresh Imperial
   ships and one damaged. The picker drew five rows, each with its fresh and damaged ships, and a
   click on "1 damaged" moved the damaged ship and left the fresh ones.
+
+## 38. Two fixes from the review against the reference implementation
+
+A review of Act I against the reference implementation (December 2026) found these two bugs among
+others. The others are not fixed here.
+
+**The Magnate's gifts handed back.** The objective pays 2 for each Favor or resource a rival
+gives the Magnate in the Negotiations, "except one that you gave them during this Summit". When
+the Magnate handed a rival back what that rival had given, the Summit struck the rival's gift off
+but kept no record of the Magnate's. So the rival's next gift of the same kind counted again. One
+deal passing a Relic to and fro could take the marker from 10 to 0, and so could a Favor promised
+and handed back.
+
+- **As built:** a gift handed back strikes the earlier gift off and is kept as a gift of its own
+  (`summit.ts`, `noteGift`). A Relic passed to and fro is worth 2 once, whoever gave it first, and
+  so is a Favor promised, handed back and promised again. Section 19's readings are unchanged:
+  the exception is by kind and per rival, each gift the Magnate makes excuses one gift back, and
+  the Magnate's own Favor handed back advances nothing.
+
+**Council Intrigue in the round the Council was secured.** Council Intrigue flips the Council
+back to In Session. Its FAQ says the Council then "won't resolve this round". Both ways of taking
+the card (a secure and a ransack) flipped the Council but left `councilSecuredBy` set. So the
+round's end still resolved it for whoever had secured it: they still became First Regent, or
+stole from the Trust as an outlaw, and still chose the Crises or the Edicts.
+
+- **As built:** the round's end resolves the Council only if it is still Decided (`events.ts`,
+  `performRoundEnd`). Flipped back, it does not resolve. An Event played that round resolves
+  instead, with the initiative holder's Summit and the dice, as in any round with an Event. Who
+  secured it is cleared as the round ends, so nobody holds it secured into the next round.
+- **Reading:** until the round ends, the player who secured it is still "a Rival [who] secured
+  the Imperial Council earlier this round" (p12). So an Event a rival plays after the flip still
+  gives no actions. The reference implementation gives it full actions. The card's words are
+  about what happened this round, and the flip does not undo the secure.
+- **Secured again** in the same round, after the flip, the Council resolves for whoever secured
+  it last.
+
+**Checks.**
+
+- `packages/campaign/test/magnate.test.ts`, 2 new tests: a Relic passed to and fro three times
+  and given once more is worth 2, and so is a Favor promised, handed back twice and promised
+  again. The test of a Relic handed back now expects the gift back kept as one of the rival's.
+- `packages/campaign/test/court.test.ts`, 2 new tests: a Council flipped back by a real Council
+  Intrigue secure does not resolve, and nobody holds it secured after the round; and in a round
+  with an Event, the initiative holder's Summit and the dice come instead.
+- Three bugs were planted, one at a time: the gift back not recorded; the Council resolved though
+  flipped back; and its securer kept into the next round. The tests failed on each.

@@ -187,7 +187,8 @@ export interface Summit {
   /**
    * The Favors and resources each player has given a rival during this Summit and not had back
    * from them, one entry a gift, as `from>to:what`: a Favor by whose agent it is, a resource by its
-   * type. One that comes back is struck off. The Magnate's objective reads it (`magnate.ts`).
+   * type. One that comes back strikes the earlier gift off and is kept as a gift of its own. The
+   * Magnate's objective reads it (`magnate.ts`).
    */
   readonly given: readonly string[]
 }
