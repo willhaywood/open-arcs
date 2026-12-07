@@ -330,6 +330,26 @@ describe('a Free starport', () => {
   })
 })
 
+describe('the Presence Law: building at Imperial ships', () => {
+  // Red's ship beside a fresh Imperial ship, on red's turn.
+  const beside = put(put(empty, 'red', 'Ship', planet), 'empire', 'Ship', planet)
+  const cityBuilt = (st: GameState): { city: string; damaged: boolean } => {
+    const c = advance(st, { type: 'action/take', faction: 'red', action: 'Build', then: STOP }, registry).continue
+    const pick = c.kind === 'ask' ? c.actions.find((a) => a.type === 'action/build' && a['system'] === planet && a['piece'] === 'City') : undefined
+    const after = advance(st, pick!, registry).state
+    const city = at(after, 'red', planet, 'City')[0]!
+    return { city, damaged: after.damaged.includes(city) }
+  }
+
+  it('a regent builds fresh where the Empire controls and it has a piece', () => {
+    expect(cityBuilt(beside).damaged).toBe(false)
+  })
+
+  it('an outlaw builds there damaged, the Empire controlling it', () => {
+    expect(cityBuilt(outlawed(beside, 'red')).damaged).toBe(true)
+  })
+})
+
 describe('raiding the Free States', () => {
   const field = put(put(empty, 'red', 'Ship', planet, 2), 'free', 'City', planet)
   const type = planetResource(field, planet)!

@@ -129,6 +129,25 @@ function imperialAway(state: GameState): SystemId {
   return s
 }
 
+/** A planet with fresh Imperial ships and nothing else, its building slots open. */
+function imperialPlanet(state: GameState): { state: GameState; s: SystemId } {
+  const s = state.board.systems.find(
+    (x) =>
+      (systemInfo(x).buildingSlots ?? 0) > 0 &&
+      piecesAt(state, x, 'empire', 'Ship').some((id) => !state.damaged.includes(id)),
+  )
+  if (s === undefined) throw new Error('no planet with fresh Imperial ships')
+  let cleared = state
+  for (const color of ['red', 'yellow', 'blue', 'free', 'blights']) cleared = clearing(cleared, s, color)
+  return { state: cleared, s }
+}
+
+/** What `faction` is offered to build in `s`, by piece. */
+function buildsIn(state: GameState, faction: FactionId, s: SystemId): unknown[] {
+  const r = run(state, { type: 'action/take', faction, action: 'Build', then: STOP })
+  return asked(r).filter((a) => a.type === 'action/build' && a['system'] === s).map((a) => a['piece'])
+}
+
 /** `faction` holds `n` Trophies (red's ships), which is their Warlord. */
 function trophies(state: GameState, faction: FactionId, n: number): GameState {
   let figures = state.figures
@@ -202,6 +221,24 @@ describe('Imperial Officers: the Presence Law lifted', () => {
     const damaged = { ...state, damaged: [...state.damaged, ship] }
     expect(damaged.hooks.mayRepair?.(damaged, 'yellow', ship)).toBe(true)
     expect(damaged.hooks.mayRepair?.(damaged, 'blue', ship)).toBe(false)
+  })
+
+  it('on the holder\'s turn, they build at Imperial ships anywhere, and it arrives fresh', () => {
+    const { state, s } = imperialPlanet(set())
+    const built = choose(run(state, { type: 'action/take', faction: 'yellow', action: 'Build', then: STOP }), `Build City in ${s}`)
+    const city = piecesAt(built.state, s, 'yellow', 'City')
+    expect(city).toHaveLength(1)
+    expect(built.state.damaged).not.toContain(city[0])
+    // At a damaged Imperial ship too.
+    const hurt = { ...state, damaged: [...state.damaged, ...piecesAt(state, s, 'empire', 'Ship')] }
+    expect(buildsIn(hurt, 'yellow', s)).toEqual(['City', 'Starport'])
+  })
+
+  it('a regent without the card builds only where they have a piece, and the holder only on their turn', () => {
+    const { state, s } = imperialPlanet(set())
+    expect(buildsIn({ ...state, current: 'blue' }, 'blue', s)).toEqual([])
+    expect(state.hooks.mayBuildIn?.(state, 'yellow', s)).toBe(true)
+    expect(state.hooks.mayBuildIn?.({ ...state, current: 'blue' }, 'yellow', s)).toBeUndefined()
   })
 
   it('a fleet of the holder\'s brings any number of Imperial ships; a regent without it one for each of their own', () => {

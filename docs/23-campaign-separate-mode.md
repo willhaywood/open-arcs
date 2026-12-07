@@ -310,7 +310,13 @@ one are built, and nothing puts one on the map before the events do.
   fighting beside them. No lore reaches a campaign game until the campaign Court is built.
   (That is what the cards say, and it is the right reading: section 12.)
 - **The Presence Law's "build at them"** (p10) is not interpreted. Building still needs a piece
-  of the builder's own in the system, which is the base rule.
+  of the builder's own in the system, which is the base rule. *Built since (2026-12-07, Act I
+  readiness):* a regent with a piece where the Empire controls already built there by the base
+  rule, and what it builds arrives fresh because it controls the system on its turn; that is now
+  tested. What was missing was Imperial Officers' holder, who commands the Imperial ships with no
+  Loyal piece there: on their turn they build a city or starport at any Imperial ship, a damaged
+  one too, as the reference implementation offers it. The engine asks a new hook,
+  `RuleHooks.mayBuildIn`, which a base game leaves unset.
 - **Names on screen.** The battle and raid windows name the Empire, the Blight and the Free
   States; the log and some tooltips still print the color ids ("blights", "free", "empire").
 
@@ -1992,8 +1998,9 @@ Imperial ships moved with no Loyal ship alongside.
     destroyed in that battle count (the FAQ).
 - **Imperial Officers** (Guild, Weapon, key cost X: cannot be raided). Its holder ignores the
   Presence Law. On their turn they control every system the Empire controls, battle with the
-  Imperial ships in any system, and repair a damaged Imperial ship anywhere, with no Loyal piece of
-  theirs there. They also ignore the Movement Law's limit of one Imperial ship for each Loyal ship:
+  Imperial ships in any system, repair a damaged Imperial ship anywhere, and build a city or
+  starport at any Imperial ship (built 2026-12-07, section 8), with no Loyal piece of theirs there.
+  They also ignore the Movement Law's limit of one Imperial ship for each Loyal ship:
   a fleet of theirs may bring every Imperial ship where it starts. And they move Imperial ships
   with no Loyal ship at all, from any system: a catapult run when they launch from a starport they
   may use, as a fleet's is. "Bury this if you are an Outlaw": the card goes to the bottom of the

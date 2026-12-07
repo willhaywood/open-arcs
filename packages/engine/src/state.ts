@@ -84,6 +84,11 @@ export interface RuleHooks {
     system: SystemId,
   ) => boolean | undefined
   /**
+   * Whether `faction` may build in `system` with no piece of its own there, as if it had one.
+   * Base: no; a Build needs a Loyal piece in the system (rulebook 7.2.1).
+   */
+  readonly mayBuildIn?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
+  /**
    * What the two-player game's out-of-play resources hold for an ambition. Base: the planets of
    * the clusters the board leaves out.
    */

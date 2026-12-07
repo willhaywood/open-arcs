@@ -218,6 +218,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     return undefined
   },
 
+  /*
+   * The Presence Law: a regent commanding the Imperial Fleet may "build at them" (p10). Where it
+   * has a Loyal piece that is the base rule's presence, and what it builds arrives fresh because it
+   * controls the system (`ruleValue`, above). Imperial Officers' holder commands the fleet with no
+   * Loyal piece there, so on their turn they build at any Imperial ship, a damaged one too, as the
+   * reference implementation offers it (`admiral.ts`).
+   */
+  mayBuildIn: (state, faction, s) => (commandsAnywhere(state, faction) && present(state, 'empire', s) ? true : undefined),
+
   /* A Free starport builds ships and launches catapults for whoever controls its system (p15). */
   mayUseStarport(state, faction, starport, s) {
     return parseFigureId(starport).color === 'free' ? rules(state, faction, s) : undefined
