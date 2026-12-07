@@ -317,13 +317,15 @@ function fleetChoice(cont: Continue): {
   escort: boolean
   /** The engine's own question, which says whether the Movement Law's limit applies. */
   prompt: string
-  options: { count: number; action: Action }[]
+  /** `damaged` of each row's ships are damaged ones, drawn as such. */
+  options: { count: number; damaged: number; action: Action }[]
 } | null {
   if (cont.kind !== 'ask') return null
   /*
    * The campaign's escort question is the same picture — rows of ships at the destination, pick a
    * row — so it rides the same picker, drawn with the Empire's ships and with a row for none. So
-   * does Imperial Officers' "how many Imperial ships" for Imperial ships moved alone.
+   * does Imperial Officers' "how many Imperial ships" for Imperial ships moved alone. Where damaged
+   * Imperial ships stand, a row for each mix of fresh and damaged, most fresh first.
    */
   const escorts = cont.actions.filter((a) => a.type === 'campaign/escort' || a.type === 'campaign/imperial-move')
   if (escorts.length > 0) {
@@ -333,8 +335,12 @@ function fleetChoice(cont: Continue): {
       escort: true,
       prompt: cont.prompt ?? '',
       options: escorts
-        .map((a) => ({ count: (a['imperial'] ?? a['count']) as number, action: a }))
-        .sort((a, b) => b.count - a.count),
+        .map((a) => ({
+          count: (a['imperial'] ?? a['count']) as number,
+          damaged: (a['damaged'] ?? 0) as number,
+          action: a,
+        }))
+        .sort((a, b) => b.count - a.count || a.damaged - b.damaged),
     }
   }
   const opts = cont.actions.filter(
@@ -349,7 +355,7 @@ function fleetChoice(cont: Continue): {
     escort: false,
     prompt: cont.prompt ?? '',
     options: opts
-      .map((a) => ({ count: a['count'] as number, action: a }))
+      .map((a) => ({ count: a['count'] as number, damaged: 0, action: a }))
       .sort((a, b) => b.count - a.count),
   }
 }
@@ -1219,12 +1225,13 @@ function FleetPicker({
     to: string
     faction: string
     escort: boolean
-    options: { count: number; action: Action }[]
+    options: { count: number; damaged: number; action: Action }[]
   }
   /** Map units per CSS pixel, so this chrome keeps a fixed on-screen size. */
   scale: number
 }): JSX.Element {
   const art = figureArt(choice.faction, 'ship')
+  const hurtArt = figureArt(choice.faction, 'ship', true)
   const target = centreOf(state, choice.to)
 
   // Sizes below are CSS pixels, converted to map units so they do not shrink with the board.
@@ -1244,9 +1251,11 @@ function FleetPicker({
   const boxW = PAD * 2 + widestRow + NUM_GAP + NUM_W
   const boxH = choice.options.length * ROW_H + PAD * 2
 
-  // Prefer above the destination; drop below if that would leave the map.
+  // Prefer above the destination; drop below if that would leave the map. A list too tall for
+  // either (fresh and damaged Imperial ships, mixed every way) is kept on the board.
   let top = target.cy - target.r - boxH - px(12)
   if (top < px(8)) top = target.cy + target.r + px(12)
+  top = Math.max(px(8), Math.min(top, MAP_SIZE.height - boxH - px(8)))
   const left = Math.min(
     Math.max(px(8), target.cx - boxW / 2),
     MAP_SIZE.width - boxW - px(8),
@@ -1268,7 +1277,7 @@ function FleetPicker({
         const rowX = left + PAD
         return (
           <g
-            key={o.count}
+            key={`${o.count}/${o.damaged}`}
             className="fp-row"
             onClick={() => store.apply(o.action)}
           >
@@ -1286,11 +1295,12 @@ function FleetPicker({
               height={ROW_H - px(4)}
               rx={px(6)}
             />
+            {/* The fresh ships, then the damaged ones. */}
             {Array.from({ length: o.count }, (_, k) => (
               <image
                 key={k}
                 className="fp-ship"
-                href={art ?? undefined}
+                href={(k < o.count - o.damaged ? art : hurtArt) ?? undefined}
                 x={rowX + k * (ICON_W + GAP)}
                 y={rowY}
                 width={ICON_W}

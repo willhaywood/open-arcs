@@ -319,18 +319,39 @@ describe('Imperial Officers: Imperial ships moved alone', () => {
     expect(picks(take({ ...state, current: 'blue' }, 'blue'))).toEqual([])
   })
 
-  it('moves the number chosen, fresh ships first, and with no starport the move ends there', () => {
-    let { state, planet, gate } = launchpad(3, false)
-    const damaged = piecesAt(state, planet, 'empire', 'Ship')[0]!
-    state = { ...state, damaged: [...state.damaged, damaged] }
+  it('moves the number chosen, and with no starport the move ends there', () => {
+    const { state, planet, gate } = launchpad(3, false)
     let r = choose(take(state), `Move Imperial ships ${planet} → ${gate} (3 ships)`)
     expect(labels(r)).toEqual(['Move 3 Imperial ships to ' + gate, 'Move 2 Imperial ships to ' + gate, 'Move 1 Imperial ship to ' + gate, 'Cancel'])
     r = choose(r, `Move 2 Imperial ships to ${gate}`)
     expect(stopped(r)).toBe(true)
-    expect(piecesAt(r.state, gate, 'empire', 'Ship')).not.toContain(damaged)
     expect(piecesAt(r.state, gate, 'empire', 'Ship')).toHaveLength(2)
-    expect(piecesAt(r.state, planet, 'empire', 'Ship')).toEqual([damaged])
+    expect(piecesAt(r.state, planet, 'empire', 'Ship')).toHaveLength(1)
     expect(r.state.log).toContain(`yellow moved 2 Imperial ships ${planet} → ${gate}`)
+  })
+
+  it('beside a damaged Imperial ship, the holder chooses which go', () => {
+    let { state, planet, gate } = launchpad(3, false)
+    const damaged = piecesAt(state, planet, 'empire', 'Ship')[0]!
+    state = { ...state, damaged: [...state.damaged, damaged] }
+    const asked = choose(take(state), `Move Imperial ships ${planet} → ${gate} (3 ships)`)
+    expect(labels(asked)).toEqual([
+      `Move 3 Imperial ships (2 fresh, 1 damaged) to ${gate}`,
+      `Move 2 fresh Imperial ships to ${gate}`,
+      `Move 2 Imperial ships (1 fresh, 1 damaged) to ${gate}`,
+      `Move 1 fresh Imperial ship to ${gate}`,
+      `Move 1 damaged Imperial ship to ${gate}`,
+      'Cancel',
+    ])
+
+    const fresh = choose(asked, `Move 2 fresh Imperial ships to ${gate}`)
+    expect(piecesAt(fresh.state, gate, 'empire', 'Ship')).toHaveLength(2)
+    expect(piecesAt(fresh.state, planet, 'empire', 'Ship')).toEqual([damaged])
+
+    const hurt = choose(asked, `Move 1 damaged Imperial ship to ${gate}`)
+    expect(piecesAt(hurt.state, gate, 'empire', 'Ship')).toEqual([damaged])
+    expect(piecesAt(hurt.state, planet, 'empire', 'Ship')).toHaveLength(2)
+    expect(hurt.state.log).toContain(`yellow moved 1 Imperial ship ${planet} → ${gate}`)
   })
 
   it('a Move is open to the holder with Imperial ships and no ship of their own on the map', () => {

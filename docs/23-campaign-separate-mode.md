@@ -227,10 +227,11 @@ The rules here are the game's own law cards, which the repo holds as art
   its own, and so controls those systems, for every base rule that asks who controls a system:
   taxing, building, the catapult and the cards.
 - **Imperial Movement (law 15).** A regent's fleet may bring Imperial ships along, one for each
-  of its own ships that move, asked again at every leg of a catapult run. A gate the Empire
-  controls ends an outlaw's run and not a regent's; a rival regent's gate ends a regent's run
-  alone and not a mixed regent and Imperial fleet; an outlaw's gate ends both. Blight in a gate,
-  fresh or damaged, ends anyone's.
+  of its own ships that move, asked again at every leg of a catapult run. *Built since (Act I
+  readiness):* where some of them are damaged, the regent chooses which go (section 37). A gate
+  the Empire controls ends an outlaw's run and not a regent's; a rival regent's gate ends a
+  regent's run alone and not a mixed regent and Imperial fleet; an outlaw's gate ends both.
+  Blight in a gate, fresh or damaged, ends anyone's.
 - **Imperial Truce (law 16).** A regent cannot battle the Empire, and cannot battle or tax a
   rival regent in a system holding Imperial ships. In a battle, a regent's fleet is its own ships
   and the Imperial ships beside them, attacking or defending: they give it dice, they intercept
@@ -2882,3 +2883,53 @@ the map, the Court or the Policy.
   - named fates not set up.
 
   The tests failed on each.
+
+## 37. Fresh or damaged Imperial ships
+
+The rules let a mover choose which of its ships go. The escort question asked only how many
+Imperial ships came along, and the fresh ones always went first. So a regent could not leave a
+fresh Imperial ship behind to keep the Empire's control of the system, or take a damaged one along
+and leave the fresh ones. Imperial Officers' holder, moving Imperial ships alone, had the same gap.
+
+**As built.**
+
+- **The escort question** offers every mix of fresh and damaged ships for each number, most fresh
+  first, wherever a damaged Imperial ship stands to choose from. For example: "Bring 2 fresh
+  Imperial ships", "Bring 2 Imperial ships (1 fresh, 1 damaged)", "Bring 1 damaged Imperial
+  ship". The answer carries `damaged`, how many of the ships going are damaged ones.
+- **The holder's "how many?"** for Imperial ships moved alone (`campaign/imperial-move`) offers
+  the same mixes.
+- **Where every Imperial ship is fresh,** both questions are as they were.
+- **On the map,** the ship picker draws each row with the ships that would go, the damaged ones in
+  their damaged art. A list too tall to fit above or below the destination is kept on the board.
+
+**Readings.**
+
+- **No `damaged` means fresh first.** That is how a question with nothing to choose is answered,
+  and how every save made before this change replays.
+- **Further legs of a run of Imperial ships moved alone** still take fresh ships first: the count
+  on those legs is the base rules' own question. A regent's escort is asked again at every leg, so
+  a mixed fleet has the choice there.
+- **The base game** moves a player's own ships fresh first, with no choice either
+  (`standard-actions.ts`, `fleetAt`). That gap is outside the campaign and is left as it is.
+
+**Checks.**
+
+- `packages/campaign/test/movement.test.ts`, 5 new tests:
+  - no fresh or damaged to choose where every Imperial ship is fresh;
+  - each mix offered, most fresh first, with its label;
+  - a damaged ship chosen goes, and the fresh ones keep the Empire's control behind;
+  - fresh ships chosen go, and the damaged one stays;
+  - an escort with no `damaged`, as a save from before has, takes fresh ships first.
+- `packages/campaign/test/admiral.test.ts`: the holder's move offers each mix, and the fresh or
+  damaged ships chosen are the ones that go. The old fresh-first test is now a test of the count.
+- Four bugs were planted, one at a time:
+  - the choice ignored when the ships move;
+  - no mix offered;
+  - damaged ships first where no choice was recorded;
+  - the holder's move ignoring the choice.
+
+  The tests failed on each.
+- In the web app at a test origin, yellow moved two ships out of a system with two fresh Imperial
+  ships and one damaged. The picker drew five rows, each with its fresh and damaged ships, and a
+  click on "1 damaged" moved the damaged ship and left the fresh ones.
