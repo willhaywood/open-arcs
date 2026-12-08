@@ -198,13 +198,32 @@ export function fateCrises(state: GameState): { card: string; holder: FactionId 
  */
 export function leagueCrisis(state: GameState, holder: FactionId): { state: GameState; line: string } {
   const tokens = leagueTokens(state)
-  let pile = state.resources
-  for (const id of tokens) pile = move(pile, id, ResourceSlot.supply(parseResourceToken(id).resource))
   const line =
     tokens.length === 0
       ? `Merchant League: a crisis, and ${holder} had no resources on it`
       : `Merchant League: a crisis, and ${holder} discarded ${tokens.map((id) => parseResourceToken(id).resource).join(', ')} from it`
-  return { state: { ...said(state, line), resources: pile }, line }
+  return { state: { ...said(state, line), resources: emptied(state) }, line }
+}
+
+/**
+ * Merchant League lost to its holder's Fuel Outrage, the one way a protected card leaves play
+ * (p27). The resources on it go back to the supply with it: the rulebook does not say where they
+ * go, and the reference implementation returns them (game-common.scala:567-571). Left on the card
+ * they would count for nobody until the Intermission cleared them. Undefined for any other card.
+ */
+export function leagueLost(state: GameState, faction: FactionId, card: string): GameState | undefined {
+  if (card !== MERCHANT_LEAGUE) return undefined
+  const tokens = leagueTokens(state)
+  if (tokens.length === 0) return undefined
+  const names = tokens.map((id) => parseResourceToken(id).resource).join(', ')
+  return { ...said(state, `${faction}'s ${names} on the Merchant League went back to the supply`), resources: emptied(state) }
+}
+
+/** The resource tracker with the Merchant League's resources back in the supply. */
+function emptied(state: GameState): GameState['resources'] {
+  let pile = state.resources
+  for (const id of leagueTokens(state)) pile = move(pile, id, ResourceSlot.supply(parseResourceToken(id).resource))
+  return pile
 }
 
 // --- the objective, in a Summit ----------------------------------------------------------------

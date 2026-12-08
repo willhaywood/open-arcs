@@ -156,6 +156,12 @@ export interface RuleHooks {
    */
   readonly alsoStealable?: (state: GameState, faction: FactionId) => readonly { token: string; from: string }[] | undefined
   /**
+   * A secured card `faction` has just lost to Outrage of its suit (`outrage.ts`). A mode answers
+   * with what goes with it: the campaign's Merchant League takes the resources on it back to the
+   * supply. With no answer, only the card goes.
+   */
+  readonly cardLost?: (state: GameState, faction: FactionId, card: string) => GameState | undefined
+  /**
    * Prelude actions a mode adds to `faction`'s Prelude, beside the base rules' own: the
    * campaign's spending of a Golem. Each comes back to `then`, the Prelude, when it is done.
    */
