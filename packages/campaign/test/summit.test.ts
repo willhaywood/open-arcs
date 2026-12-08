@@ -47,7 +47,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { SummitItem } from '../src/index.js'
-import { applyItem, mayTake } from '../src/summit.js'
+import { holds } from '../src/summit.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -707,13 +707,22 @@ describe('the Negotiation actions', () => {
       expect(supply(done.state, 'yellow', 'Agent')).toBe(supply(state, 'yellow', 'Agent') - 1)
     })
 
-    it('needs an agent in supply, and each one promised is one fewer', () => {
+    it('needs an agent in supply, or one the deal will send home, and each one promised is one fewer', () => {
       let state = table()
       state = take(state, 'yellow', 'Agent', Location.scrap(), supply(state, 'yellow', 'Agent') - 1)
       const one = choose(dealing(state, 'yellow', 'blue'), 'yellow promises blue a Favor')
-      expect(labels(one)).not.toContain('yellow promises blue a Favor')
+      // The last one is promised. A deal may owe one more, and no third.
+      const two = choose(one, 'yellow promises blue a Favor')
+      expect(labels(two)).not.toContain('yellow promises blue a Favor')
+      expect(labels(two)).not.toContain('Offer the deal to blue')
       // Blue's own promise is still there to ask for.
-      expect(labels(one)).toContain('blue promises yellow a Favor')
+      expect(labels(two)).toContain('blue promises yellow a Favor')
+      // Blue handing back the first sends a yellow agent home, which pays what is owed.
+      const paid = choose(two, 'blue returns a Favor to yellow')
+      expect(labels(paid)).toContain('Offer the deal to blue')
+      const done = choose(choose(paid, 'Offer the deal to blue'), 'Accept the deal')
+      expect(favors(done.state, 'blue', 'yellow')).toBe(1)
+      expect(supply(done.state, 'yellow', 'Agent')).toBe(0)
     })
   })
 
@@ -997,17 +1006,98 @@ describe('the Negotiations', () => {
     expect(supply(done.state, 'yellow', 'Agent')).toBe(supply(state, 'yellow', 'Agent') - 1)
   })
 
-  it('what may be added is what could be done once the deal so far has been', () => {
-    // Blue has one ship in supply: it can take one of yellow's places on the map and no more,
-    // until a ship of its own comes home in the same deal.
+  it('what may be added is what could be done once the deal so far has been, a supply one piece short at most', () => {
+    // Blue has one ship in supply: it can take two of yellow's places on the map, the second owed
+    // until a ship of its own comes home in the same deal, and no third.
     let state = table()
     state = take(state, 'blue', 'Ship', Location.scrap(), supply(state, 'blue', 'Ship') - 1)
-    const [ys] = systemsOf(state, 'yellow', 'Ship')
     const [bs] = systemsOf(state, 'blue', 'Ship')
-    const one = choose(dealing(state, 'yellow', 'blue'), `yellow cedes a ship in ${ys} to blue`)
-    expect(labels(one).some((l) => /^yellow cedes a ship/.test(l))).toBe(false)
-    const swapped = choose(one, `blue cedes a ship in ${bs} to yellow`)
+    const one = choose(dealing(state, 'yellow', 'blue'), /^yellow cedes a ship in /)
+    expect(labels(one)).toContain('Offer the deal to blue')
+    const two = choose(one, /^yellow cedes a ship in /)
+    expect(labels(two).some((l) => /^yellow cedes a ship/.test(l))).toBe(false)
+    expect(labels(two)).not.toContain('Offer the deal to blue')
+    expect(prompt(two)).toBe("The Summit: a deal with blue. It can be offered once one of blue's ships is back in supply")
+    const swapped = choose(two, `blue cedes a ship in ${bs} to yellow`)
+    expect(labels(swapped)).toContain('Offer the deal to blue')
+    expect(prompt(swapped)).toBe('The Summit: a deal with blue')
     expect(labels(swapped).some((l) => /^yellow cedes a ship/.test(l))).toBe(true)
+  })
+
+  describe('with a supply short of a piece', () => {
+    /** Every piece of a kind both players have in supply, out of it. */
+    const emptied = (state: GameState, piece: string, ...factions: FactionId[]): GameState =>
+      factions.reduce((s, f) => take(s, f, piece, Location.scrap(), supply(s, f, piece)), state)
+    const row = (state: GameState): number[] =>
+      courtSlots(state.factions.length).filter((n) => contentsOf(state.courtCards, CourtPile.slot(n)).length > 0)
+
+    it('two players with no agents in supply swap places on two cards, at once', () => {
+      const base = table()
+      const [a, b] = row(base)
+      let state = take(take(base, 'yellow', 'Agent', Location.court(a!)), 'blue', 'Agent', Location.court(b!))
+      state = emptied(state, 'Agent', 'yellow', 'blue')
+      const draft = dealing(state, 'yellow', 'blue')
+      const one = choose(draft, /^yellow gives blue its agent's place on /)
+      expect(labels(one)).not.toContain('Offer the deal to blue')
+      expect(prompt(one)).toBe("The Summit: a deal with blue. It can be offered once one of blue's agents is back in supply")
+      const both = choose(one, /^blue gives yellow its agent's place on /)
+      expect(prompt(both)).toBe('The Summit: a deal with blue')
+      const done = choose(choose(both, 'Offer the deal to blue'), 'Accept the deal')
+      expect(agentsOn(done.state, a!, 'yellow')).toBe(0)
+      expect(agentsOn(done.state, a!, 'blue')).toBe(1)
+      expect(agentsOn(done.state, b!, 'blue')).toBe(0)
+      expect(agentsOn(done.state, b!, 'yellow')).toBe(1)
+      expect(supply(done.state, 'yellow', 'Agent')).toBe(0)
+      expect(supply(done.state, 'blue', 'Agent')).toBe(0)
+    })
+
+    it('two players with no ships in supply swap a damaged ship for a fresh one, each placed as it was', () => {
+      let state = emptied(table(), 'Ship', 'yellow', 'blue')
+      const [ys] = systemsOf(state, 'yellow', 'Ship')
+      const [bs] = systemsOf(state, 'blue', 'Ship')
+      const hurt = onMap(state, 'yellow', 'Ship', ys!)[0]!
+      state = { ...state, damaged: [...state.damaged, hurt] }
+      const blueThere = onMap(state, 'blue', 'Ship', ys!).length
+      const yellowThere = onMap(state, 'yellow', 'Ship', bs!).length
+      const draft = dealing(state, 'yellow', 'blue')
+      const both = choose(choose(draft, `yellow cedes a damaged ship in ${ys} to blue`), `blue cedes a ship in ${bs} to yellow`)
+      const done = choose(choose(both, 'Offer the deal to blue'), 'Accept the deal')
+      const arrived = onMap(done.state, 'blue', 'Ship', ys!)
+      expect(arrived).toHaveLength(blueThere + 1)
+      expect(arrived.filter((id) => done.state.damaged.includes(id))).toHaveLength(1)
+      const back = onMap(done.state, 'yellow', 'Ship', bs!)
+      expect(back).toHaveLength(yellowThere + 1)
+      expect(back.filter((id) => done.state.damaged.includes(id))).toHaveLength(0)
+      expect(done.state.damaged).not.toContain(hurt)
+      expect(supply(done.state, 'yellow', 'Ship')).toBe(0)
+      expect(supply(done.state, 'blue', 'Ship')).toBe(0)
+    })
+
+    it('a deal that still owes a piece cannot be offered, and taking back what paid it owes it again', () => {
+      const base = table()
+      const [a, b] = row(base)
+      let state = take(take(base, 'yellow', 'Agent', Location.court(a!)), 'blue', 'Agent', Location.court(b!))
+      state = emptied(state, 'Agent', 'yellow', 'blue')
+      const one = choose(dealing(state, 'yellow', 'blue'), /^yellow gives blue its agent's place on /)
+      expect(() => advance(one.state, { type: 'campaign/summit-propose', faction: 'yellow', then: STOP }, registry)).toThrow(
+        /cannot be carried out as it stands/,
+      )
+      // A second action on the same short supply is not offered.
+      expect(labels(one).some((l) => /^yellow promises blue/.test(l))).toBe(true)
+      expect(labels(one).filter((l) => /^yellow gives blue its agent's place/.test(l))).toEqual([])
+      const both = choose(one, /^blue gives yellow its agent's place on /)
+      const back = choose(both, /^Take back: blue gives yellow/)
+      expect(labels(back)).not.toContain('Offer the deal to blue')
+      expect(summitOf(back)?.deal?.items).toHaveLength(1)
+    })
+
+    it('a forced action is still taken on its own: none needs a piece its supply lacks', () => {
+      const ships = (state: GameState): boolean =>
+        forcedFrom(state, 'red', 'yellow').some((f) => f.item.kind === 'cede' && f.item.piece === 'Ship')
+      const state = owed(table(), 'red', 'yellow', 3)
+      expect(ships(state)).toBe(true)
+      expect(ships(emptied(state, 'Ship', 'red'))).toBe(false)
+    })
   })
 
   it(`holds at most ${DEAL_LIMIT} actions`, () => {
@@ -1151,15 +1241,13 @@ describe('whole games with Summits in them', () => {
             if (campaign.firstRegent !== undefined) expect(campaign.regents).toContain(campaign.firstRegent)
           }
           expect(new Set(campaign.regents).size).toBe(campaign.regents.length)
-          // A deal on the table is one that can be carried out, action by action.
+          // A deal on the table can be drawn up action by action, and one offered owes nothing.
           const deal = campaign.summit?.deal
           if (deal !== undefined) {
             expect(deal.items.length).toBeLessThanOrEqual(DEAL_LIMIT)
-            let reached = r.state
-            for (const item of deal.items) {
-              expect(mayTake(reached, item)).toBe(true)
-              reached = applyItem(reached, item)
-            }
+            const reached = holds(r.state, deal.items)
+            expect(reached).toBeDefined()
+            if (deal.offered) expect(reached!.owed).toEqual([])
           }
         }
 
