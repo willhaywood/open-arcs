@@ -78,10 +78,10 @@ import {
   SKIRMISHERS,
   SWORN_GUARDIANS,
   courtCard,
-  courtSlots,
   GATEKEEPERS,
   hasGuild,
   securedCards,
+  slotsInCourt,
 } from '../court.js'
 import type { Resource } from '../resources.js'
 import type { GameState } from '../state.js'
@@ -1333,7 +1333,8 @@ function performRaidTake(
  *
  * It hangs off razing a city, which is the same event as the outrage above and why it runs after
  * it. Exactly one card is taken, and only cards the defender has an agent on are eligible; a
- * defender with no agents anywhere in court simply gives nothing up.
+ * defender with no agents anywhere in court simply gives nothing up. A ransack is a secure, so it
+ * reads the slots a Secure reads (`slotsInCourt`): a mode's own, such as the campaign's Council.
  *
  * **Beloved (Elder) forbids it**: "Rivals cannot Ransack the Court when they battle you."
  */
@@ -1345,7 +1346,7 @@ function offerRansack(state: GameState, ctx: Resolve, then: Action): Continue {
     return C.log(`${victim} cannot be ransacked (their leader)`, C.then(then))
   }
 
-  const options: Action[] = courtSlots(state.factions.length)
+  const options: Action[] = slotsInCourt(state)
     .filter((n) => contentsOf(state.courtCards, CourtPile.slot(n))[0] !== undefined)
     .filter((n) =>
       contentsOf(state.figures, Location.court(n)).some(

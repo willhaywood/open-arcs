@@ -587,7 +587,7 @@ The Arcs Fates reference (docs/01 section 8) was read for rulings on them.
 
 - `hooks.courtSlots` and `slotsInCourt`: which slots may be influenced and secured. Influence,
   Secure and Court Enforcers read it. A ransack still reads the row, so the Council cannot be
-  ransacked.
+  ransacked. (Changed since: a ransack reads it too, section 49.)
 - A third kind of court card, `council`: a card that stays in the court when it is secured. The
   base rules refuse to take one; securing it is its mode's to resolve.
 - The campaign's five Vox cards and the Council in the engine's card table, so that a card in
@@ -609,7 +609,8 @@ cards, about 0.7 MB. The rest of `empire/` is still removed.
   (Built since: section 12.)
 - **The Summit** the Council's securer may call, and the Petition that flips the Council back
   In Session (slice 4). Until then only Council Intrigue reopens it. (Built since: section 16.)
-- **Attached cards.** Nothing attaches a card to another yet.
+- **Attached cards.** Nothing attaches a card to another yet. (Built since: sections 21 and 27.
+  A Vox card attached to another Vox card: section 49.)
 - **Protected Guild cards.** Diplomatic Fiasco counts them and does not discard them; no card in
   play protects one from a discard, so the count is all of them. (The fates' Guild cards are
   protected, which this missed. Built since: section 33.)
@@ -3244,7 +3245,8 @@ rest vanish.
   ships.
 - **A raid with only Imperial ships left.** The reference implementation lets an attacker raid
   then only if it chose them. Here no raid checks for attacking ships left at all, in the base game
-  or the campaign, so there is nothing for the answer to change.
+  or the campaign, so there is nothing for the answer to change. (The base rulebook's answer:
+  section 49.)
 
 **Checks.**
 
@@ -3553,3 +3555,60 @@ the Council was not stopped by the First Regent's Keeper's Trust (section 12 lis
 - With the Council check removed, the Council test fails; with the thief's `alsoHolds` removed from
   the check, the raid test fails.
 
+
+## 49. The rulings from the Act I review
+
+The Act I readiness review listed six rules the campaign rulebook does not plainly settle. Song of
+Freedom and the truce is section 47. The other five were checked against the campaign rulebook,
+the official FAQ and the reference implementation. The project owner kept four as built, and the
+Council ransack was changed. The base rulebook answered a base-game question from section 42 along
+the way, which is left open.
+
+**Kept as built.**
+
+- **The event die's faces.** The component picture (p3) shows Crises faces, each with one of the
+  three planet symbols, and an Edicts face. That fits six faces: three Crises and three Edicts, one
+  of each symbol. Crises or Edicts is then even, and so is the symbol. `performEventRoll`
+  (`events.ts`) picks each on its own and evenly. The reference implementation does the same.
+- **Commanding Imperial ships when every one is damaged.** The Presence Law (p10) lists repairing
+  Imperial ships among what a regent may do with them where they have Loyal pieces. That reads
+  only if a damaged Imperial ship can be commanded. Controlling a system still takes a fresh
+  ship, which is a rule of its own. The reference implementation moves and repairs damaged
+  Imperial ships the same way.
+- **Whether clusters are numbered clockwise.** Setup places the Empire in the rolled cluster and
+  the next one clockwise. Whichever way the numbers run, that is one of the six pairs of
+  neighboring clusters, each one time in six. `EMPIRE_CLUSTER_PAIRS` (`setup.ts`) picks among the
+  same six evenly, and nothing reads which of the two was rolled.
+- **A Vox card attached to another Vox card.** Nothing in Act I attaches one. Guild Investigators
+  attaches a Guild card (section 21) and the Believer's Teach a Faithful card (section 27). The
+  rulebook's one rule on it, that the attached Vox resolves first (p18), waits for the act that
+  brings such a card.
+
+**Changed: ransacking the Council.** A ransack read only the Court row, so razing a city never
+offered the Council.
+
+- **The sources.** The official FAQ treats a ransack as a secure: its rulings on Mass Uprising
+  and Relic Liaisons speak of the secure a ransack makes. The Council may be secured while it is
+  In Session, and the rulebook bars only burying, scrapping or discarding it (p14). The reference
+  implementation offers the Council to a ransack and resolves it as secured, with the agents on it
+  taken as trophies.
+- **As built.** Both ransack offers, after a battle and after a Ruthless demolition, read the
+  slots a Secure reads (`slotsInCourt`), so the Council is among them while it is In Session and
+  the victim has an agent on it. A base game has no `courtSlots` hook and reads the row as
+  before. The campaign answers a ransack of the Council with `performSecureCouncil` (`court.ts`):
+  it flips to Decided for the ransacker, who resolves it at the round's end, and rival agents on
+  it are trophies, not captives. The log reads "red ransacked the Imperial Council" and "red took
+  2 agent(s) as trophies". The Admiral's objective counts the trophies as it does any ransack's.
+
+**Open: a raid with no attacking ship left.** The base rulebook raids only if any attacking ships
+are left after the hits (p14, the fifth battle step; p16, Raiding). The reference implementation
+skips the raid when the attacker has no ships left, and counts Imperial ships only if they joined
+the attack (section 42). Here no raid checks for ships left, in base games or the campaign. The
+change would reach base games and the bots, so it waits for the project owner.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`, 2 new tests: razing a city offers the Council while it
+  is In Session and not once it is Decided; a ransack of the Council flips it to Decided for the
+  ransacker, sends their own agent home and takes the rivals' as trophies, and leaves the row as
+  it was.
