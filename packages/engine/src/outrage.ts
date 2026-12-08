@@ -120,14 +120,14 @@ export function provokeOutrage(
       const card = courtCard(id)
       if (card.kind !== 'guild' || card.suit !== r || card.loyal === true) continue
       courtCards = move(courtCards, id, CourtPile.discard())
-      lost.push(card.name)
+      lost.push(id)
     }
   }
-  if (lost.length > 0) log.push(`${faction} lost ${lost.join(', ')} to the outrage`)
+  if (lost.length > 0) log.push(`${faction} lost ${lost.map((id) => courtCard(id).name).join(', ')} to the outrage`)
 
   // The slot's agent, once: provoking the same Outrage again covers nothing new.
   const agent = already ? undefined : agentInSupply(state, faction)
-  return {
+  let next: GameState = {
     ...state,
     resources,
     courtCards,
@@ -137,6 +137,9 @@ export function provokeOutrage(
       : { ...state.outraged, [faction]: [...held, r] },
     log,
   }
+  // What a mode keeps on a lost card goes with it: the campaign's Merchant League (`RuleHooks`).
+  for (const id of lost) next = state.hooks.cardLost?.(next, faction, id) ?? next
+  return next
 }
 
 function agentInSupply(state: GameState, faction: FactionId): string | undefined {

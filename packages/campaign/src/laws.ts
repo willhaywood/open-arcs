@@ -33,7 +33,7 @@ import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
-import { leagueHolding, leagueOnDeclare } from './magnate.js'
+import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
@@ -122,6 +122,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const frozen = frozenOf(state, faction)
     return frozen.length === 0 ? undefined : frozen
   },
+
+  // Not a law: Merchant League lost to a Fuel Outrage takes its resources back to the supply
+  // (`magnate.ts`).
+  cardLost: leagueLost,
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions" (`caretaker.ts`).
   preludeExtras: golemPreludes,

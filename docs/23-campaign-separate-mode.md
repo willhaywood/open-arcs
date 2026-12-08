@@ -1513,7 +1513,8 @@ card, so the same-seed census was not run.
   section 34.)
 - **The card discarded by an outrage or Diplomatic Fiasco.** It is Fuel with no protection but
   from a raid. The resources on it are left in the pile with no holder: they count for nobody,
-  and no rule frees them. (It is protected, so since section 33 only a Fuel outrage discards it.)
+  and no rule frees them. (It is protected, so since section 33 only a Fuel outrage discards it.
+  Since section 46 its resources go back to the supply with it.)
 - **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
 
 **Checks.**
@@ -3437,3 +3438,43 @@ the other side's option did not appear until then.
   Offer button; red could promise no Favor and yellow add no second Delegate. Red's Delegate
   cleared the note, the deal was offered and accepted, and the agents on the two cards changed
   hands with both supplies still empty.
+
+## 46. The Merchant League lost to a Fuel Outrage
+
+The last rules item still open from the Act I status list that came after the readiness review.
+
+**What it did.** Merchant League is protected, and a protected card leaves its holder's play area
+only when they provoke Outrage of its suit (p27): for this card, Fuel. The base rules' Outrage
+discarded the card, but the resources on it stayed in the card's pile. With no holder, they
+counted toward nobody's ambitions, could not be stolen or handed on, and stayed out of the supply
+until the Intermission cleared them (section 32).
+
+**The sources.**
+
+- **The campaign rulebook** (p27): frozen resources cannot be discarded, "even from Provoke
+  Outrage", except as the piece freezing them says. So the Outrage's own discard leaves them, and
+  the code already did: it sweeps only the slots. It does not say where resources go when the card
+  holding them is discarded.
+- **The reference implementation** returns the card's resources to the supply when an Outrage
+  discards it (game-common.scala:567-571).
+- The official FAQ data says nothing on it.
+
+**As built.**
+
+- **A hook in the engine,** `RuleHooks.cardLost(state, faction, card)`: called by `provokeOutrage`
+  (`outrage.ts`) for each secured card the Outrage discards, after the card has moved. A mode
+  answers with what goes with the card. Base games set no hook, and nothing changes for them.
+- **The campaign's answer** (`leagueLost`, `magnate.ts`): for the Merchant League with resources
+  on it, they go back to the supply, and the log says "yellow's Fuel, Relic on the Merchant League
+  went back to the supply". With nothing on the card, only the card goes.
+- **What does not change.** The Fuel in the holder's slots is still discarded by the Outrage, and
+  any other Outrage leaves the card and its resources alone. Guild Loyalty and a Loyal card still
+  keep their cards, so nothing is lost and the hook is not called. A save made before this change
+  replays with the resources in the supply rather than on the discarded card.
+
+**Checks.**
+
+- `packages/campaign/test/magnate.test.ts`, 3 new tests: a Fuel Outrage discards the card and
+  sends its Fuel and Relic to the supply, with the slot's Fuel discarded and every token accounted
+  for; a Relic Outrage leaves the card, its frozen Relic still counted for the holder; and with
+  nothing on the card only the card goes. With the hook removed, the first test fails.

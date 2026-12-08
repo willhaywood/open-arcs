@@ -28,6 +28,7 @@ import {
   parseFigureId,
   parseResourceToken,
   place,
+  provokeOutrage,
   replayGame,
   slotsOf,
   startGame,
@@ -452,6 +453,44 @@ describe('the Merchant League\'s Crisis', () => {
 })
 
 // --- the objective, in a Summit ----------------------------------------------------------------
+
+describe('the Merchant League lost to a Fuel Outrage', () => {
+  const discarded = (state: GameState): readonly string[] => contentsOf(state.courtCards, CourtPile.discard())
+
+  it('discards the card, and its resources go back to the supply with it', () => {
+    const state = holding(stocked(traded(), ['Fuel', 'Relic']), 'yellow', ['Fuel', 'Material'])
+    const fuel = supplyOf(state.resources, 'Fuel').length
+    const relic = supplyOf(state.resources, 'Relic').length
+    const next = provokeOutrage(state, 'yellow', 'Fuel')
+    expect(hasGuild(next, 'yellow', MERCHANT_LEAGUE)).toBe(false)
+    expect(discarded(next)).toContain(MERCHANT_LEAGUE)
+    expect(league(next)).toEqual([])
+    // The Fuel in a slot is discarded by the Outrage; the Fuel and Relic on the card leave with it.
+    expect(held(next, 'yellow')).toEqual(['Material'])
+    expect(supplyOf(next.resources, 'Fuel').length).toBe(fuel + 2)
+    expect(supplyOf(next.resources, 'Relic').length).toBe(relic + 1)
+    expect(total(next)).toBe(total(state))
+    expect(next.log.slice(-2)).toEqual([
+      'yellow lost Merchant League to the outrage',
+      "yellow's Fuel, Relic on the Merchant League went back to the supply",
+    ])
+  })
+
+  it('another Outrage leaves the card and its frozen resources alone', () => {
+    const state = holding(stocked(traded(), ['Fuel', 'Relic']), 'yellow', ['Relic'])
+    const next = provokeOutrage(state, 'yellow', 'Relic')
+    expect(hasGuild(next, 'yellow', MERCHANT_LEAGUE)).toBe(true)
+    expect(league(next)).toEqual(['Fuel', 'Relic'])
+    expect(held(next, 'yellow')).toEqual([])
+    expect(CAMPAIGN_HOOKS.alsoHolds!(next, 'yellow', 'Relic')).toBe(1)
+  })
+
+  it('with nothing on the card, only the card goes', () => {
+    const next = provokeOutrage(traded(), 'yellow', 'Fuel')
+    expect(discarded(next)).toContain(MERCHANT_LEAGUE)
+    expect(next.log.at(-1)).toBe('yellow lost Merchant League to the outrage')
+  })
+})
 
 describe('Close Deals with Rivals', () => {
   it('a rival giving the Magnate a resource advances it 2', () => {
