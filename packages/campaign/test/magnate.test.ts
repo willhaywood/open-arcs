@@ -13,6 +13,7 @@ import {
   Continue as C,
   CourtPile,
   KEEPERS_SOLIDARITY,
+  KEEPERS_TRUST,
   Location,
   MERCHANT_LEAGUE,
   ResourceSlot,
@@ -372,6 +373,31 @@ describe('Merchant League', () => {
         .map((a) => String(a['target']))
     expect(raided(stocked(state, ['Relic']))).toContain(GATEKEEPERS)
     expect(raided(stocked(state, ['Fuel']))).not.toContain(GATEKEEPERS)
+  })
+
+  it('its resources are ones its holder has, for a rival\'s Keeper\'s Trust against a raid', () => {
+    // The official FAQ on Keeper's Trust: a player has the resources on cards. Yellow raids red,
+    // who holds Keeper's Trust with Keeper declared, and holds no resource in a slot itself.
+    let state = holding(holding(traded(), 'yellow', []), 'red', ['Relic', 'Fuel'])
+    state = {
+      ...state,
+      lores: { ...state.lores, red: [...(state.lores['red'] ?? []), KEEPERS_TRUST] },
+      declared: [...state.declared, { ambition: 'Keeper', marker: { high: 6, low: 3 }, round: 0 }],
+    }
+    const raided = (s: GameState): string[] =>
+      asked(
+        run(s, {
+          type: 'battle/finish',
+          ctx: { faction: 'yellow', system: '2-Arrow', enemy: 'red', self: 0, intercepted: 0,
+                 ships: 0, buildings: 0, keys: 4, razed: false, then: STOP },
+        }),
+      )
+        .filter((a) => a.type === 'battle/raid-take' && a['kind'] === 'resource')
+        .map((a) => parseResourceToken(String(a['target'])).resource)
+        .sort()
+    expect(raided(stocked(state, []))).toEqual(['Fuel', 'Relic'])
+    expect(raided(stocked(state, ['Relic']))).toEqual(['Fuel'])
+    expect(raided(stocked(state, ['Fuel']))).toEqual(['Relic'])
   })
 })
 

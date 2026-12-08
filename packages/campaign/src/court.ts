@@ -41,6 +41,7 @@ import {
   courtSlots,
   hasGuild,
   isProtected,
+  keepersTrustBars,
   lorePool,
   move,
   moveAll,
@@ -382,7 +383,8 @@ export function performCouncilResolve(state: GameState, action: Action): RuleRes
 /**
  * An outlaw at the Council takes from the Trust, one resource at a time, for as long as it has
  * an empty slot and chooses to. Sworn Guardians guards the First Regent's resources, the Trust
- * among them.
+ * among them. So does the First Regent's Keeper's Trust, for each type the outlaw has already
+ * (`keepersTrustBars`): one taken bars the rest of that type.
  */
 export function performCouncilSteal(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
@@ -395,6 +397,9 @@ export function performCouncilSteal(state: GameState, action: Action): RuleResul
     const token = trustTokens(state).find((id) => parseResourceToken(id).resource === taking)
     const slot = openSlots(state.resources, slotsOf(state, faction))[0]
     if (token === undefined || slot === undefined) throw new Error(`${faction} cannot steal ${taking}`)
+    if (firstRegent !== undefined && keepersTrustBars(state, firstRegent, faction, taking)) {
+      throw new Error(`Keeper's Trust keeps ${faction} from stealing ${taking}`)
+    }
     const lines = [`${faction} stole ${taking} from the Imperial Trust`]
     const power = { ...state.power }
     if (firstRegent !== undefined) {
@@ -407,9 +412,15 @@ export function performCouncilSteal(state: GameState, action: Action): RuleResul
 
   const guarded = firstRegent !== undefined && hasGuild(next, firstRegent, SWORN_GUARDIANS)
   const room = openSlots(next.resources, slotsOf(next, faction)).length
-  const kinds = [...new Set(trustTokens(next).map((id) => parseResourceToken(id).resource))]
+  const present = [...new Set(trustTokens(next).map((id) => parseResourceToken(id).resource))]
+  const kinds = present.filter((r) => firstRegent === undefined || !keepersTrustBars(next, firstRegent, faction, r))
   if (guarded || room === 0 || kinds.length === 0) {
-    const why = guarded && kinds.length > 0 ? [`Sworn Guardians kept ${faction} from the Imperial Trust`] : []
+    const why =
+      guarded && present.length > 0
+        ? [`Sworn Guardians kept ${faction} from the Imperial Trust`]
+        : room > 0 && present.length > 0
+          ? [`Keeper's Trust kept ${faction} from the Imperial Trust's ${present.join(', ')}`]
+          : []
     return { state: said(next, ...why), continue: chooseEvent(faction, then) }
   }
   return {

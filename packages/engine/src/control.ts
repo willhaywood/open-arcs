@@ -14,8 +14,8 @@ import { connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
 import type { ColorId, FactionId, LocationId, Piece, SystemId } from './ids.js'
-import { ANCIENT_HOLDINGS, GATE_STATIONS, hasLore } from './lore.js'
-import { RESOURCES, ResourceSlot, slotCapacity, usableSlots } from './resources.js'
+import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
+import { RESOURCES, ResourceSlot, countResource, slotCapacity, usableSlots } from './resources.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
 import { contentsOf } from './tracker.js'
@@ -176,4 +176,16 @@ export function slotsOf(state: SlotView, faction: FactionId): LocationId[] {
     slots.push(ResourceSlot.cardSlot(faction, ANCIENT_HOLDINGS))
   }
   return slots
+}
+
+/**
+ * Keeper's Trust (lore21), while Keeper is declared: "Rivals cannot steal resources from you that
+ * are the same as resources they have already." True when `victim`'s card keeps `thief` from
+ * stealing `r`: by a raid, or by the campaign's Council steal. What the thief has is everything in
+ * their play area: the official FAQ counts resources on cards as had, so what a mode keeps for them
+ * outside their slots counts too, through the hook the ambitions read (`RuleHooks.alsoHolds`).
+ */
+export function keepersTrustBars(state: GameState, victim: FactionId, thief: FactionId, r: Resource): boolean {
+  if (!loreActive(state, victim, KEEPERS_TRUST)) return false
+  return countResource(state.resources, slotsOf(state, thief), r) + (state.hooks?.alsoHolds?.(state, thief, r) ?? 0) > 0
 }

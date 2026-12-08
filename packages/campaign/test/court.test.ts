@@ -495,6 +495,37 @@ describe('the Imperial Council', () => {
       expect(labels(decided(full, 'yellow'))).toEqual(['Resolve the Crises', 'Resolve the Edicts'])
     })
 
+    /** Red, the First Regent, holding Keeper's Trust, and Keeper declared or not. */
+    const trusting = (state: GameState, declared = true): GameState => ({
+      ...state,
+      lores: { ...state.lores, red: [...(state.lores['red'] ?? []), 'lore21'] },
+      declared: declared ? [...state.declared, { ambition: 'Keeper', marker: { high: 5, low: 3 }, round: 1 }] : state.declared,
+    })
+    /** Yellow holding a `r` in its first slot. */
+    const having = (state: GameState, r: Resource): GameState => ({
+      ...state,
+      resources: move(state.resources, supplyOf(state.resources, r).at(-1)!, slotsOf(state, 'yellow')[0]!),
+    })
+
+    it('is kept by the First Regent\'s Keeper\'s Trust from each type it has already', () => {
+      const asks = decided(having(trusting(outlawed(['Relic', 'Relic', 'Fuel'])), 'Fuel'), 'yellow')
+      expect(labels(asks)).toEqual(['Steal Relic from the Imperial Trust', 'Take no more'])
+      const fuel = asked(asks).find((a) => a.type === 'campaign/council-steal')!
+      expect(() => advance(asks.state, { ...fuel, resource: 'Fuel' }, registry)).toThrow(/Keeper's Trust/)
+
+      // One Relic taken, it has a Relic: the second is barred too, and the Council goes on.
+      const one = choose(asks, 'Steal Relic from the Imperial Trust')
+      expect(one.state.log.at(-1)).toBe("Keeper's Trust kept yellow from the Imperial Trust's Relic, Fuel")
+      expect(trustOf(one.state)).toEqual(['Fuel', 'Relic'])
+      expect(one.state.power['red']).toBe(1)
+      expect(labels(one)).toEqual(['Resolve the Crises', 'Resolve the Edicts'])
+    })
+
+    it('takes as before while Keeper is undeclared', () => {
+      const asks = decided(having(trusting(outlawed(['Relic', 'Fuel']), false), 'Fuel'), 'yellow')
+      expect(labels(asks)).toEqual(['Steal Relic from the Imperial Trust', 'Steal Fuel from the Imperial Trust', 'Take no more'])
+    })
+
     it('is kept out by the First Regent\'s Sworn Guardians', () => {
       const state = holdingGuilds(outlawed(['Relic']), 'red', ['bc22'])
       const out = decided(state, 'yellow')
