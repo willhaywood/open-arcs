@@ -811,15 +811,24 @@ describe('the Vox cards, secured', () => {
     const asks = secure(state, 'yellow', 1)
     expect(campaignState(asks.state).council).toBe('in session')
     expect(askedOf(asks)).toBe('yellow')
-    // Every card in the Court, the Council among them, and a way out.
+    // Every other card in the Court, the Council among them, and a way out. The card the secure
+    // drew into Council Intrigue's own slot is not one of the "other Court cards".
     expect(labels(asks)[0]).toBe('Move an agent to Imperial Council')
-    expect(labels(asks)).toHaveLength(6)
+    expect(labels(asks)).toHaveLength(5)
     expect(labels(asks).at(-1)).toBe('Move no more')
+    expect(contentsOf(asks.state.courtCards, CourtPile.slot(1))).toHaveLength(1)
+    const places = asked(asks).filter((a) => a.type === 'campaign/intrigue-place')
+    expect(places.map((a) => a['slot'])).not.toContain(1)
+    expect(() => advance(asks.state, { ...places[0]!, slot: 1 }, registry)).toThrow(
+      'Council Intrigue moves agents to other Court cards',
+    )
     // The rival's agent was captured as on any secure.
     expect(contentsOf(asks.state.figures, Location.captives('yellow'))).toHaveLength(1)
 
     const one = choose(asks, 'Move an agent to Imperial Council')
     expect(agentsOn(one.state, COUNCIL_SLOT, 'yellow')).toBe(1)
+    // Still not offered for the second move.
+    expect(asked(one).filter((a) => a.type === 'campaign/intrigue-place').map((a) => a['slot'])).not.toContain(1)
     const two = choose(one, /^Move an agent to Mining Interest$/)
     expect(agentsOn(two.state, 2, 'yellow')).toBe(1)
     // Two were on the card, so two may move, and then it is done.

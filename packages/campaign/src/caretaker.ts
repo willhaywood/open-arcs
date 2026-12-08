@@ -36,6 +36,8 @@
  *   - The Warrior's destroyed ships that are not Loyal are the spender's trophies, as in a
  *     battle. A regent cannot use it where the Imperial Truce protects any of those ships.
  *   - The Seeker's move launches from any system the spender has ships in, starport or not.
+ *     Imperial Officers' holder may launch it with Imperial ships alone, from a system with
+ *     Imperial ships and none of their own, as their Officers move them (`movement.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `events.ts` or `module.ts`: they
  * import it.
@@ -71,8 +73,9 @@ import {
   system,
   withArticle,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
+import { escortsAny } from './admiral.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts: the clock on the objective card, the same at any count. */
@@ -462,35 +465,53 @@ export function performRepair(state: GameState, action: Action): RuleResult {
  * then the ships leave by the base rules' catapult leg, `action/move-more`, which asks how many
  * go and carries on along the gates as a catapult does. Launching it is what the Golem gives: no
  * starport is needed.
+ *
+ * Imperial Officers' holder may also launch Imperial ships alone (`imperial`), from a system with
+ * Imperial ships and none of their own. A launch with ships of their own asks, as any regent's
+ * leg does, which Imperial ships come along (`movement.ts`).
  */
 function seekerOptions(state: GameState, faction: FactionId, then: Action): Action[] {
   const options: Action[] = []
+  const officers = escortsAny(state, faction)
   for (const from of state.board.systems) {
-    const mine = shipsIn(state, from).filter((id) => parseFigureId(id).color === faction)
-    if (mine.length === 0) continue
+    const mine = shipsOf(state, faction, from)
+    const imperial = mine.length === 0 && officers ? shipsOf(state, 'empire', from) : []
+    const n = mine.length + imperial.length
+    if (n === 0) continue
+    const ships = `${n}${imperial.length > 0 ? ' Imperial' : ''} ship${n === 1 ? '' : 's'}`
     for (const to of connectedSystems(state.board, from)) {
       options.push({
         type: 'campaign/golem-seek',
         faction,
         from,
         to,
+        ...(imperial.length > 0 ? { imperial: true } : {}),
         then,
-        label: `Catapult from ${from} → ${to} (${mine.length} ship${mine.length === 1 ? '' : 's'})`,
+        label: `Catapult from ${from} → ${to} (${ships})`,
       })
     }
   }
   return options
 }
 
+/** `color`'s ships in `s`, fresh ones first, as the base rules order a fleet. */
+function shipsOf(state: GameState, color: ColorId, s: SystemId): string[] {
+  const ships = shipsIn(state, s).filter((id) => parseFigureId(id).color === color)
+  return [...ships.filter((id) => !state.damaged.includes(id)), ...ships.filter((id) => state.damaged.includes(id))]
+}
+
 export function performSeek(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const from = action['from'] as SystemId
-  const mine = shipsIn(state, from).filter((id) => parseFigureId(id).color === faction)
-  if (mine.length === 0) throw new Error(`${faction} has no ships in ${from}`)
-  // Fresh ships first, as the base rules order a fleet: the first to go are the first counted.
-  const group = [...mine.filter((id) => !state.damaged.includes(id)), ...mine.filter((id) => state.damaged.includes(id))]
+  const imperial = action['imperial'] === true
+  if (imperial && !escortsAny(state, faction)) throw new Error(`${faction} cannot move Imperial ships alone`)
+  if (imperial && shipsOf(state, faction, from).length > 0) throw new Error(`${faction} has ships of its own in ${from}`)
+  // The first to go are the first counted.
+  const group = shipsOf(state, imperial ? 'empire' : faction, from)
+  if (group.length === 0) throw new Error(`${faction} has no ${imperial ? 'Imperial ' : ''}ships in ${from}`)
+  const ships = imperial ? 'Imperial ships' : 'a catapult'
   return {
-    state: said(state, `${faction}'s Seeker Golem launched a catapult from ${from}`),
+    state: said(state, `${faction}'s Seeker Golem launched ${ships} from ${from}`),
     continue: C.then({ type: 'action/move-more', faction, to: action['to'] as SystemId, group, then: action['then'] as Action }),
   }
 }

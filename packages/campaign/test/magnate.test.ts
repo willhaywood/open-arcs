@@ -50,6 +50,7 @@ import {
   campaignRegistry,
   campaignState,
   favorsOf,
+  golemToken,
   itemsFrom,
   leagueTokens,
   objectiveOf,
@@ -577,6 +578,18 @@ describe('Export to the Galactic Core', () => {
   it('is offered at the Magnate\'s floor while three resources are held', () => {
     expect(labels(atFloor(['Relic', 'Fuel', 'Fuel']))).toContain('Export 3 resources to the Galactic Core')
     expect(labels(atFloor(['Relic', 'Fuel']))).not.toContain('Export 3 resources to the Galactic Core')
+  })
+
+  it('a Golem in a slot is not a resource, so two and a Golem are not three', () => {
+    const state = holding(traded(), 'yellow', ['Relic', 'Fuel'])
+    const golem = golemToken('warrior')
+    const slot = ResourceSlot.citySlot('yellow', 2)
+    const resources = state.resources.at.has(golem)
+      ? move(state.resources, golem, slot)
+      : place(state.resources, [golem], slot)
+    const r = negotiating({ ...state, resources }, 'yellow')
+    expect(contentsOf(r.state.resources, slot)).toEqual([golem])
+    expect(labels(r)).not.toContain('Export 3 resources to the Galactic Core')
   })
 
   it('not to a rival, nor once the objective is complete', () => {

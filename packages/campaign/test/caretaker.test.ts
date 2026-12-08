@@ -15,6 +15,7 @@ import {
   CourtPile,
   GOLEM_BEACON,
   GOLEM_HEARTH,
+  IMPERIAL_OFFICERS,
   Location,
   RESOURCES,
   ResourceSlot,
@@ -31,6 +32,7 @@ import {
   openSlots,
   parseFigureId,
   phantomHolding,
+  place,
   rules,
   slotsOf,
   slotTokens,
@@ -55,6 +57,7 @@ import {
   golemToken,
   golemsInPlay,
   isAwake,
+  isRegent,
   objectiveOf,
   withCampaignState,
 } from '../src/index.js'
@@ -459,7 +462,51 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
     expect(shipsOf(r.state, 'red', gate)).toHaveLength(0)
     expect(shipsOf(r.state, 'red', String(leg!['to']))).toHaveLength(1)
   })
+
+  it('Seeker launches Imperial ships alone for Imperial Officers\' holder, from where they have none', () => {
+    let state = filled(holding(set(), 'red', SEEKER), 'blue')
+    const gate = gateOf(state, WARRIOR)
+    state = bring(cleared(state, gate), 'empire', gate, 2, 1)
+    expect(isRegent(state, 'red')).toBe(true)
+    const seekFrom = (s: GameState): Action[] =>
+      asked(run(s, { type: 'campaign/golem-spend', faction: 'red', golem: SEEKER, then: STOP })).filter(
+        (a) => a.type === 'campaign/golem-seek' && a['from'] === gate,
+      )
+    // Without the card, Imperial ships alone are not the Seeker's to move.
+    expect(seekFrom(state)).toEqual([])
+
+    state = withOfficers(state, 'red')
+    const legs = seekFrom(state)
+    expect(legs.length).toBeGreaterThan(0)
+    const leg = legs[0]!
+    const to = String(leg['to'])
+    expect(leg['imperial']).toBe(true)
+    expect(leg['label']).toBe(`Catapult from ${gate} → ${to} (2 Imperial ships)`)
+
+    const there = shipsOf(state, 'empire', to).length
+    let r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: SEEKER, then: STOP })
+    r = advance(r.state, leg, registry)
+    expect(r.state.log).toContain(`red's Seeker Golem launched Imperial ships from ${gate}`)
+    const all = asked(r).find((a) => a.type === 'action/move-more-go' && a['count'] === 2)
+    expect(all).toBeDefined()
+    r = advance(r.state, all!, registry)
+    expect(shipsOf(r.state, 'empire', gate)).toHaveLength(0)
+    expect(shipsOf(r.state, 'empire', to)).toHaveLength(there + 2)
+
+    // With a ship of its own there, the launch is red's fleet, which asks for its escort.
+    const mixed = seekFrom(bring(state, 'red', gate, 1))
+    expect(mixed.every((a) => a['imperial'] === undefined)).toBe(true)
+    expect(() => run(bring(state, 'red', gate, 1), leg)).toThrow(`red has ships of its own in ${gate}`)
+  })
 })
+
+/** `faction` holding Imperial Officers. */
+function withOfficers(state: GameState, faction: FactionId): GameState {
+  const courtCards = state.courtCards.at.has(IMPERIAL_OFFICERS)
+    ? move(state.courtCards, IMPERIAL_OFFICERS, CourtPile.secured(faction))
+    : place(state.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured(faction))
+  return { ...state, courtCards }
+}
 
 // --- discarding a Golem ------------------------------------------------------------------------------
 
