@@ -3478,3 +3478,28 @@ until the Intermission cleared them (section 32).
   sends its Fuel and Relic to the supply, with the slot's Fuel discarded and every token accounted
   for; a Relic Outrage leaves the card, its frozen Relic still counted for the holder; and with
   nothing on the card only the card goes. With the hook removed, the first test fails.
+
+## 47. Song of Freedom and the Imperial Truce
+
+An item from the Act I readiness review's list of rulings: Song of Freedom's When Secured lets a
+regent replace a rival regent's city beside Imperial ships. The project owner chose to keep it.
+
+**The sources.**
+
+- **The campaign rulebook.** The card lets its securer replace "any Loyal or Rival city you
+  control" with a Free city. The Truce Law says regents "cannot harm or tax Rival Regents in
+  systems with Imperial ships", and harm is defined as battling, hitting, damaging or destroying
+  (p11, p27; choosing a defender in battle counts too). Replacing a piece returns it to its
+  owner's supply and puts another in its place (p17). The rulebook does not call that harm.
+- **The reference implementation** offers every city in a system the securer controls, with no
+  truce check (game-fates-common.scala:172-178).
+- **The official FAQ** for the campaign's Song of Freedom says nothing on the truce. It rules that
+  the securer must control the city, that cities on Flagships cannot be freed, and that a tie for
+  the Crisis goes to the player closest in turn order to the initiative. None of those changes
+  what is built: the offer reads control, it reads only cities in systems, and a tie already goes
+  to the earliest in turn order (section 11).
+
+**As built, unchanged.** `songSecured` (`court.ts`) offers every non-Free city in a system the
+securer controls, a rival regent's beside Imperial ships included. This is the same reading as
+Tyrant's Authority (section 12): sending a piece home is not harm.
+
