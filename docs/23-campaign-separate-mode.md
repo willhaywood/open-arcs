@@ -1124,7 +1124,8 @@ needs nothing new.
   most. This is the rulebook's Multipart Negotiation between two players.
 - What may be added to a deal is what either player could do once the actions already in it
   were taken. So a deal that is offered can always be carried out, and a player can agree to
-  hand on something the same deal gives them.
+  hand on something the same deal gives them. (Changed since: a supply may be one piece of a kind
+  short partway through a deal, and the deal is offered once nothing is owed. Section 45.)
 - Any one action can be taken back out of a deal before it is offered, unless a later action
   depends on it: a Favor promised and returned in the same deal keeps the promise until the
   return is out. Taking back never removes more than the one action.
@@ -3372,3 +3373,67 @@ the Officers holder launch from a system with only Imperial ships (fate-caretake
 - Each fix was reverted and its test failed. Two more bugs were planted in the Seeker, one at a
   time: Imperial ships offered beside the holder's own, and the Imperial launch moving the
   holder's ships. The test failed on each.
+
+## 45. Summit deals one piece short
+
+From the review against the reference implementation (section 38). The project owner chose the
+reference implementation's reading.
+
+**What it did.** A deal was checked action by action: each had to be one its player could take
+once the actions before it had been. Cede Control and Delegate Authority need a piece in the
+receiver's supply, and Promise Favor one in the giver's. So two players with no agents in supply
+could not swap places on two cards, in either order, and two with no ships could not swap ships.
+Where only one side had a piece left, the swap worked only if that side's action went in first;
+the other side's option did not appear until then.
+
+**The sources.**
+
+- **The campaign rulebook** (p17, Multipart Negotiations): players may agree to take any number of
+  Negotiation actions "simultaneously", where they "can be resolved immediately". Its example, an
+  agent's place for two ships, takes them "at once", every piece coming from and going back to its
+  supply.
+- **The reference implementation** builds a deal action by action too, but a player's supply may
+  run one piece of each kind short partway through (game-summit.scala:156-220). A deal that ends
+  short cannot be submitted (80-84), and one accepted is carried out with a spare piece of each
+  kind, put back afterwards (900-918).
+- The official FAQ data says nothing on it.
+
+**As built** (`summit.ts`).
+
+- **A supply may owe one piece of each kind.** Inside a deal, an action that needs a piece from a
+  supply with none is still offered, unless that supply already owes one of the kind. The piece is
+  owed (`Owed`), and is placed, damaged if the one it replaces was, as soon as a later action
+  returns one of that kind to that supply: a Cede or Delegate of that player's own, or one of
+  their pieces handed home as a Captive, a Trophy or a Favor.
+- **A deal is offered only when nothing is owed.** Until then there is no Offer button, and the
+  question says what is short: "It can be offered once one of red's agents is back in supply".
+- **Accepted,** the actions are taken in order, each owed piece placed as soon as one is back. A
+  deal accepted from a save made before this change owes nothing at any point, so it moves the
+  same pieces in the same order.
+- **What does not change.** Every other condition is still read in order: the last piece on the
+  map, a building with ships beside it, holding what is handed on. A Negotiation action forced in
+  the Call to Order is taken on its own, so it still needs its piece in supply. Taking an action
+  back out of a deal is allowed whenever the rest could still be added in order; the deal may then
+  owe a piece again.
+- **On screen** nothing is new but the question's words and the Offer button's absence: the
+  options and crosses are the engine's.
+
+**Checks.**
+
+- `packages/campaign/test/summit.test.ts`, 4 new tests and 2 changed: two players with no agents
+  in supply swap places on two cards; two with no ships swap a damaged ship for a fresh one, each
+  replacement placed as the old one was; a deal still owing cannot be offered, a second action on
+  the same short supply is not offered, and taking back what paid the debt owes it again; and a
+  forced action still needs its piece. Promise Favor and the "what may be added" test now expect
+  one piece short and no more. The whole-game test now checks each deal on the table with the
+  same rule, and that an offered one owes nothing.
+- Seven bugs were planted, one at a time: no piece owed at all; any number owed; the Offer button
+  while owing; an owed piece never placed; an owed piece placed fresh; forced actions allowed
+  short; and an offer of a deal still owing let through. The tests failed on each.
+- The campaign saves replay unchanged.
+- In the browser, with real clicks: a save with yellow drawing up a deal with red, both players'
+  agent supplies emptied onto the Court in the page. Delegate Authority offered four cards on each
+  side. Yellow's took red's last place in supply; the question named red's agents and there was no
+  Offer button; red could promise no Favor and yellow add no second Delegate. Red's Delegate
+  cleared the note, the deal was offered and accepted, and the agents on the two cards changed
+  hands with both supplies still empty.

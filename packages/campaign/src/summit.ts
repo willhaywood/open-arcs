@@ -24,7 +24,11 @@
  * rulebook's Multipart Negotiation between two players. A deal among three or more is not built.
  *
  * A deal is checked as it is drawn up: each action must be one its player could take once the
- * actions before it have been, so a deal that is offered can always be carried out.
+ * actions before it have been. The rulebook takes a Multipart Negotiation's actions
+ * "simultaneously", so one exception follows the reference implementation: a supply may be one
+ * piece of each kind short partway through, and that piece is placed once a later action returns
+ * one (`Reached`). A deal is offered only when nothing is owed, so an offered deal can always be
+ * carried out.
  *
  * **The Magnate** (`magnate.ts`) adds three things. Transfer Asset may give a resource off the
  * Merchant League. Each Favor or resource a rival gives the Magnate in the Negotiations advances
@@ -137,18 +141,24 @@ function kindsIn(state: GameState, pile: string): { of: ColorId; piece: string }
  *
  * Transfer Asset is one entry for each kind of thing `from` holds: a resource by its type, a
  * Favor by whose it is, a Captive or a Trophy by whose piece it was and what.
+ *
+ * `owed` is given inside a deal: the pieces it has yet to place. There, an action that needs a
+ * piece from a supply with none is still offered, unless that supply already owes one of the kind.
  */
-export function itemsFrom(state: GameState, from: FactionId, to: FactionId): SummitItem[] {
+export function itemsFrom(state: GameState, from: FactionId, to: FactionId, owed?: readonly Owed[]): SummitItem[] {
   if (from === to) return []
   const items: SummitItem[] = []
   const campaign = campaignState(state)
+  const spare = (faction: FactionId, piece: string): boolean =>
+    inSupply(state, faction, piece).length > 0 ||
+    (owed !== undefined && !owed.some((o) => o.faction === faction && o.piece === piece))
 
   // "Invite to Empire: If you're the First Regent, flip an Outlaw's title card to Regent."
   if (campaign.firstRegent === from && !campaign.regents.includes(to)) items.push({ kind: 'invite', from, to })
 
   // "Cede Control: Replace 1 Loyal piece on the map with 1 Rival piece of that type."
   for (const piece of CEDED) {
-    if (inSupply(state, to, piece).length === 0) continue
+    if (!spare(to, piece)) continue
     const held = state.board.systems.map((s) => ({ s, there: piecesAt(state, from, piece, s) }))
     // "You cannot replace your last city, starport, or ship on the map."
     if (held.reduce((n, h) => n + h.there.length, 0) <= 1) continue
@@ -164,7 +174,7 @@ export function itemsFrom(state: GameState, from: FactionId, to: FactionId): Sum
   }
 
   // "Delegate Authority: Replace 1 Loyal agent on a card in the Court with a Rival's agent."
-  if (inSupply(state, to, 'Agent').length > 0) {
+  if (spare(to, 'Agent')) {
     for (const slot of everyCourtSlot(state)) {
       if (cardIn(state, slot) !== undefined && agentsOn(state, from, slot).length > 0) {
         items.push({ kind: 'delegate', from, to, slot })
@@ -173,7 +183,7 @@ export function itemsFrom(state: GameState, from: FactionId, to: FactionId): Sum
   }
 
   // "Promise Favor: Give 1 Loyal agent from your supply to a Rival, placing it on their Fate card."
-  if (inSupply(state, from, 'Agent').length > 0) items.push({ kind: 'promise', from, to })
+  if (spare(from, 'Agent')) items.push({ kind: 'promise', from, to })
 
   // "Transfer Asset: Give 1 Captive, Trophy, Favor, or resource you have to a Rival."
   for (const { of } of kindsIn(state, Favors(from))) items.push({ kind: 'favor', from, to, of: of as FactionId })
@@ -210,10 +220,16 @@ export function itemKey(item: SummitItem): string {
   }
 }
 
-/** Whether `item` is a Negotiation action its player could take now. */
+/** Whether `item` is a Negotiation action its player could take now, on its own. */
 export function mayTake(state: GameState, item: SummitItem): boolean {
   const key = itemKey(item)
   return itemsFrom(state, item.from, item.to).some((i) => itemKey(i) === key)
+}
+
+/** Whether `item` may go next in a deal that has reached `reached`. */
+export function mayAdd(reached: Reached, item: SummitItem): boolean {
+  const key = itemKey(item)
+  return itemsFrom(reached.state, item.from, item.to, reached.owed).some((i) => itemKey(i) === key)
 }
 
 /** A taken piece handed on: home to its owner's supply if the rival is its owner, else to their pile. */
@@ -223,45 +239,97 @@ function handOver(state: GameState, piece: FigureId, to: FactionId, pile: string
 }
 
 /**
- * Take one Negotiation action. The caller has checked that it may be taken (`mayTake`).
+ * A piece a deal has yet to place, for want of one in `faction`'s supply: one of `piece` goes to
+ * `at`, damaged if `damaged`.
+ */
+export interface Owed {
+  readonly faction: FactionId
+  readonly piece: string
+  readonly at: string
+  readonly damaged: boolean
+}
+
+/**
+ * A deal partway through: the game as its actions so far leave it, and the pieces still owed.
+ *
+ * "You may agree with any players to simultaneously take any number of Negotiation actions"
+ * (p17), so two players with no agents in supply may still swap places on two cards, and the
+ * rulebook's own example takes its actions "at once". The reference implementation lets a supply
+ * run one piece of each kind short partway through a deal, refuses to submit one that ends short,
+ * and carries it out with a spare piece of each kind (game-summit.scala:80-84, 156-220, 900-918).
+ * Here the piece that cannot be placed yet is owed, and placed as soon as an action returns one of
+ * that kind to that supply.
+ */
+export interface Reached {
+  readonly state: GameState
+  readonly owed: readonly Owed[]
+}
+
+/** One of `piece` from `faction`'s supply to `at`, or owed if there is none. */
+function placeOrOwe(reached: Reached, owe: Owed): Reached {
+  const { state } = reached
+  const piece = inSupply(state, owe.faction, owe.piece)[0]
+  if (piece === undefined) return { ...reached, owed: [...reached.owed, owe] }
+  return {
+    ...reached,
+    state: {
+      ...state,
+      figures: move(state.figures, piece, owe.at),
+      damaged: owe.damaged ? [...state.damaged, piece] : state.damaged,
+    },
+  }
+}
+
+/** Every owed piece whose supply now has one, placed. */
+function settleOwed(reached: Reached): Reached {
+  let next: Reached = { ...reached, owed: [] }
+  for (const owe of reached.owed) next = placeOrOwe(next, owe)
+  return next
+}
+
+/**
+ * Take one Negotiation action in a deal, and place what it lets the deal place. The caller has
+ * checked that it may be taken (`mayAdd`).
  *
  * "If you replace a piece, return it and place another piece in its place. If the old piece was
  * damaged, the new piece is placed damaged."
  */
-export function applyItem(state: GameState, item: SummitItem): GameState {
+export function takeItem(reached: Reached, item: SummitItem): Reached {
+  const { state } = reached
   const { from, to } = item
   const missing = (): never => {
     throw new Error(`a Summit cannot ${describe(state, item)}`)
   }
+  const done = (next: GameState): Reached => settleOwed({ ...reached, state: next })
   switch (item.kind) {
     case 'invite':
-      return withCampaignState(state, { regents: [...campaignState(state).regents, to] })
+      return done(withCampaignState(state, { regents: [...campaignState(state).regents, to] }))
     case 'cede': {
       const out = piecesAt(state, from, item.piece, item.system).find(
         (id) => state.damaged.includes(id) === item.damaged,
       )
-      const replacement = inSupply(state, to, item.piece)[0]
-      if (out === undefined || replacement === undefined) return missing()
-      const figures = move(move(state.figures, out, Location.reserve(from)), replacement, Location.system(item.system))
-      const damaged = state.damaged.filter((id) => id !== out)
-      return { ...state, figures, damaged: item.damaged ? [...damaged, replacement] : damaged }
+      if (out === undefined) return missing()
+      const returned: GameState = {
+        ...state,
+        figures: move(state.figures, out, Location.reserve(from)),
+        damaged: state.damaged.filter((id) => id !== out),
+      }
+      const at = Location.system(item.system)
+      return settleOwed(placeOrOwe({ ...reached, state: returned }, { faction: to, piece: item.piece, at, damaged: item.damaged }))
     }
     case 'delegate': {
       const out = agentsOn(state, from, item.slot)[0]
-      const replacement = inSupply(state, to, 'Agent')[0]
-      if (out === undefined || replacement === undefined) return missing()
-      const figures = move(move(state.figures, out, Location.reserve(from)), replacement, Location.court(item.slot))
-      return { ...state, figures }
+      if (out === undefined) return missing()
+      const returned: GameState = { ...state, figures: move(state.figures, out, Location.reserve(from)) }
+      const at = Location.court(item.slot)
+      return settleOwed(placeOrOwe({ ...reached, state: returned }, { faction: to, piece: 'Agent', at, damaged: false }))
     }
-    case 'promise': {
-      const agent = inSupply(state, from, 'Agent')[0]
-      if (agent === undefined) return missing()
-      return { ...state, figures: move(state.figures, agent, Favors(to)) }
-    }
+    case 'promise':
+      return settleOwed(placeOrOwe(reached, { faction: from, piece: 'Agent', at: Favors(to), damaged: false }))
     case 'favor': {
       const favor = favorsOf(state, from).find((id) => parseFigureId(id).color === item.of)
       if (favor === undefined) return missing()
-      return handOver(state, favor, to, Favors(to))
+      return done(handOver(state, favor, to, Favors(to)))
     }
     case 'captive':
     case 'trophy': {
@@ -271,17 +339,24 @@ export function applyItem(state: GameState, item: SummitItem): GameState {
         return f.color === item.of && f.piece === item.piece
       })
       if (piece === undefined) return missing()
-      return handOver(state, piece, to, piles(to))
+      return done(handOver(state, piece, to, piles(to)))
     }
     case 'resource': {
       // Into an open slot if the rival has one. If not it waits, and they make room (`settle`).
       const slot = openSlots(state.resources, slotsOf(state, to))[0] ?? ResourceSlot.overflow(to)
-      if (item.league === true) return giveFromLeague(state, from, item.resource, slot) ?? missing()
+      if (item.league === true) return done(giveFromLeague(state, from, item.resource, slot) ?? missing())
       const held = cheapest(state, from, item.resource)
       if (held === undefined) return missing()
-      return { ...state, resources: move(state.resources, held.token, slot) }
+      return done({ ...state, resources: move(state.resources, held.token, slot) })
     }
   }
+}
+
+/** Take one Negotiation action on its own, as a forced one is. The caller has checked `mayTake`. */
+export function applyItem(state: GameState, item: SummitItem): GameState {
+  const reached = takeItem({ state, owed: [] }, item)
+  if (reached.owed.length > 0) throw new Error(`a Summit cannot ${describe(state, item)}`)
+  return reached.state
 }
 
 /** A Negotiation action in a few words: `blue cedes a ship in 3.2 to red`. */
@@ -311,19 +386,26 @@ export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem)
   }
 }
 
-/** The game as it would stand once `items` were taken in order. */
-export function afterItems(state: GameState, items: readonly SummitItem[]): GameState {
-  return items.reduce(applyItem, state)
+/**
+ * Where `items` would leave a deal, taken in order from here, or undefined if one of them could not
+ * be added after the ones before it. A deal that ends owing a piece holds, and cannot be offered.
+ */
+export function holds(state: GameState, items: readonly SummitItem[]): Reached | undefined {
+  let reached: Reached = { state, owed: [] }
+  for (const item of items) {
+    if (!mayAdd(reached, item)) return undefined
+    reached = takeItem(reached, item)
+  }
+  return reached
 }
 
-/** Whether `items` could be taken in order from here, each as the ones before it leave things. */
-function holds(state: GameState, items: readonly SummitItem[]): boolean {
-  let reached = state
-  for (const item of items) {
-    if (!mayTake(reached, item)) return false
-    reached = applyItem(reached, item)
-  }
-  return true
+const PIECE_WORDS: Readonly<Record<string, string>> = { Ship: 'ships', City: 'cities', Starport: 'starports', Agent: 'agents' }
+
+/** What a deal still owes, in words: "one of blue's ships is", "... and one of red's agents are". */
+function owedWords(owed: readonly Owed[]): string {
+  const each = owed.map((o) => `one of ${o.faction}'s ${PIECE_WORDS[o.piece] ?? o.piece.toLowerCase()}`)
+  const list = each.length <= 1 ? (each[0] ?? '') : `${each.slice(0, -1).join(', ')} and ${each.at(-1)!}`
+  return `${list} ${each.length === 1 ? 'is' : 'are'}`
 }
 
 const without = <T>(list: readonly T[], index: number): T[] => list.filter((_, i) => i !== index)
@@ -713,31 +795,35 @@ export function performDeal(state: GameState, action: Action): RuleResult {
 
 /**
  * The deal as it stands, and what may be added to it: every Negotiation action either of its
- * players could take once the ones already in it have been.
+ * players could take once the ones already in it have been. It may be offered once it owes no
+ * piece; until then the question says which.
  */
 export function performCompose(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
   const deal = dealOf(state, faction, false)
+  const reached = holds(state, deal.items)
+  if (reached === undefined) throw new Error('the deal on the table cannot be carried out')
   const options: Action[] = []
 
   if (deal.items.length < DEAL_LIMIT) {
-    const reached = afterItems(state, deal.items)
-    for (const item of [...itemsFrom(reached, deal.by, deal.with), ...itemsFrom(reached, deal.with, deal.by)]) {
+    const { owed } = reached
+    for (const item of [...itemsFrom(reached.state, deal.by, deal.with, owed), ...itemsFrom(reached.state, deal.with, deal.by, owed)]) {
       options.push({ type: 'campaign/summit-add', faction, item, then, label: describe(state, item) })
     }
   }
   // Any one action may be taken back, unless a later one needs it: a Favor promised and then
   // returned in the same deal cannot lose the promise and keep the return.
   deal.items.forEach((item, index) => {
-    if (!holds(state, without(deal.items, index))) return
+    if (holds(state, without(deal.items, index)) === undefined) return
     options.push({ type: 'campaign/summit-unadd', faction, index, then, label: `Take back: ${describe(state, item)}` })
   })
-  if (deal.items.length > 0) {
+  if (deal.items.length > 0 && reached.owed.length === 0) {
     options.push({ type: 'campaign/summit-propose', faction, then, label: `Offer the deal to ${deal.with}` })
   }
   options.push({ type: 'campaign/summit-drop', faction, then, label: 'Offer nothing' })
-  return { state, continue: C.ask(faction, options, `The Summit: a deal with ${deal.with}`) }
+  const short = reached.owed.length === 0 ? '' : `. It can be offered once ${owedWords(reached.owed)} back in supply`
+  return { state, continue: C.ask(faction, options, `The Summit: a deal with ${deal.with}${short}`) }
 }
 
 export function performAdd(state: GameState, action: Action): RuleResult {
@@ -745,19 +831,20 @@ export function performAdd(state: GameState, action: Action): RuleResult {
   const item = action['item'] as SummitItem
   const deal = dealOf(state, faction, false)
   const between = (item.from === deal.by && item.to === deal.with) || (item.from === deal.with && item.to === deal.by)
-  if (!between || deal.items.length >= DEAL_LIMIT || !mayTake(afterItems(state, deal.items), item)) {
+  const reached = holds(state, deal.items)
+  if (!between || deal.items.length >= DEAL_LIMIT || reached === undefined || !mayAdd(reached, item)) {
     throw new Error(`the deal cannot hold: ${describe(state, item)}`)
   }
   const next = withSummit(state, { deal: { ...deal, items: [...deal.items, item] } })
   return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
 }
 
-/** One action is taken out of the deal. What is left must still be a deal that can be carried out. */
+/** One action is taken out of the deal. What is left must still be a deal its actions can be added to in order. */
 export function performUnadd(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const index = action['index'] as number
   const deal = dealOf(state, faction, false)
-  if (!Number.isInteger(index) || deal.items[index] === undefined || !holds(state, without(deal.items, index))) {
+  if (!Number.isInteger(index) || deal.items[index] === undefined || holds(state, without(deal.items, index)) === undefined) {
     throw new Error(`the deal cannot lose action ${String(index)}`)
   }
   const next = withSummit(state, { deal: { ...deal, items: without(deal.items, index) } })
@@ -777,6 +864,8 @@ export function performPropose(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   const deal = dealOf(state, faction, false)
   if (deal.items.length === 0) throw new Error('the deal is empty')
+  const reached = holds(state, deal.items)
+  if (reached === undefined || reached.owed.length > 0) throw new Error('the deal cannot be carried out as it stands')
   const lines = [`${faction} offered ${deal.with} a deal:`, ...deal.items.map((item) => `  ${describe(state, item)}`)]
   const next = withSummit(said(state, ...lines), { deal: { ...deal, offered: true } })
   return {
@@ -792,17 +881,22 @@ export function performPropose(state: GameState, action: Action): RuleResult {
   }
 }
 
-/** The deal is taken: every action in it, in order, and then both players see to their slots. */
+/**
+ * The deal is taken: every action in it, in order, each owed piece placed as soon as one is back
+ * in supply, and then both players see to their slots.
+ */
 export function performAccept(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
   const deal = dealOf(state, faction, true)
-  let next = said(state, `${faction} accepted ${deal.by}'s deal`)
+  let reached: Reached = { state: said(state, `${faction} accepted ${deal.by}'s deal`), owed: [] }
   for (const item of deal.items) {
-    if (!mayTake(next, item)) throw new Error(`the deal can no longer be carried out: ${describe(next, item)}`)
-    next = noteGift(applyItem(next, item), item)
+    if (!mayAdd(reached, item)) throw new Error(`the deal can no longer be carried out: ${describe(reached.state, item)}`)
+    reached = takeItem(reached, item)
+    reached = { ...reached, state: noteGift(reached.state, item) }
   }
-  next = withSummit(next, { deal: undefined, quiet: 0 })
+  if (reached.owed.length > 0) throw new Error('the deal can no longer be carried out: a piece is still owed')
+  const next = withSummit(reached.state, { deal: undefined, quiet: 0 })
   return { state: next, continue: C.then(Settle([deal.by, deal.with], Floor(nextAfter(next, deal.by), then))) }
 }
 
