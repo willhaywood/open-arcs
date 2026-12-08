@@ -235,10 +235,10 @@ The rules here are the game's own law cards, which the repo holds as art
   Blight in a gate, fresh or damaged, ends anyone's.
 - **Imperial Truce (law 16).** A regent cannot battle the Empire, and cannot battle or tax a
   rival regent in a system holding Imperial ships. In a battle, a regent's fleet is its own ships
-  and the Imperial ships beside them, attacking or defending: they give it dice, they intercept
-  with it, and they take the hits meant for its ships, so its buildings are safe until all of
-  them are gone. An outlaw may battle the Empire itself, and the First Regent takes the
-  outlaw's losses as trophies.
+  and the Imperial ships beside them: always when defending, and when attacking unless it chose to
+  attack alone (section 42). They give it dice, they intercept with it, and they take the hits
+  meant for its ships, so its buildings are safe until all of them are gone. An outlaw may battle
+  the Empire itself, and the First Regent takes the outlaw's losses as trophies.
 - **Repairs.** A regent repairs Imperial ships where it has a piece. Whoever controls a system
   repairs the Free buildings in it.
 - **The Free States.** A Free city is taxed by whoever controls its system, with no captive
@@ -2053,7 +2053,8 @@ saves rebuild byte for byte.
 - **Attacking with Imperial ships** is read as the dice are rolled: the Admiral, a regent, attacks
   with Imperial ships in the fleet. Every Trophy of that battle counts, after a self-hit has
   destroyed those ships too ("the Imperial ship can be destroyed", the card). Galactic Rifles is not
-  a battle and counts nothing.
+  a battle and counts nothing. *Built since (Act I readiness):* a regent that chose to attack
+  alone has no Imperial ship in the fleet, and the battle does not count (section 42).
 - **"On your turn"** bounds Imperial Officers' Presence half, as the Presence Law itself is "during
   their turn". The ship limit is lifted for any move of the holder's, which is always on their
   turn.
@@ -3170,3 +3171,102 @@ moved alone by Imperial Officers' holder could not either.
   Bargains across its 30 fixed walks. With no escort question mid-run, the walks go elsewhere and
   reach 3, all drawn as they should be. It now asks for at least one, as the sweeps beside it
   do. Measured on the same walks, the change does not make them slower.
+
+## 42. A regent chooses whether the Imperial ships join its attack
+
+From the review against the reference implementation (section 38). The project owner chose to
+ask, as the reference implementation does.
+
+**What it did.** A regent's fleet was its own ships and every Imperial ship beside them, attacking
+or defending, wherever it had a piece in the system. A comment said "may" needed no question: the
+attacker already chooses how many dice to roll and where its self-hits land, so the Imperial
+ships only widened both choices.
+
+That held for the dice. It did not hold for hits beyond what the regent's own ships could take.
+Where the regent kept a piece in the system, a building say, those hits had to land on the
+Imperial ships, where attacking alone would have lost them. That can cost the Empire its hold on
+the system. A regent could not keep the Empire's ships out of its fight.
+
+Where its ships were its only piece there, the opposite: once they were destroyed, the Presence
+Law no longer let it command the Imperial ships, so they left its fleet mid-battle, and the hits
+still to place were lost. A regent could put its self-hits on its own ships first and let the
+rest vanish.
+
+**The sources.**
+
+- **The Imperial Truce** (law 16), with "may" and "must" in bold: a regent may add Imperial ships
+  when attacking and must add them when defending.
+- **The rulebook's example** (p11): the regent "may add" the Imperial ship to its two Loyal ships.
+- **The official FAQ,** under Rogue Admirals, a Court card of a later act: a regent attacking
+  another regent can add any number of the Imperial ships, and the rest defend.
+- **The reference implementation** asks at every regent battle, "alone" or "using" the Empire:
+  all of the Imperial ships or none (game-battle.scala:75). It offers "alone" only where the
+  regent has ships of its own. The answer decides:
+  - the dice limit;
+  - which ships the attacker's hits may land on;
+  - the Admiral's objective;
+  - Signal Breaker;
+  - whether the attacker may raid with only Imperial ships left.
+
+**As built.**
+
+- **The question.** A regent with ships of its own in a system holding Imperial ships is asked,
+  of each target, "Attack ... with the Imperial ships" or "Attack ... alone" (`regent-battle.ts`).
+  With the Imperial ships comes first. It is all or none, as the reference implementation has it.
+  Any number would matter only once Rogue Admirals is in the Court.
+- **Who is not asked.**
+  - A regent with no ship of its own there can only attack with the Imperial ships.
+  - An outlaw, or a regent in a system with no Imperial ship, is asked nothing new.
+  - Defending, a regent is never asked: the Imperial ships always fight.
+- **The answer lasts one battle** (`regentAttack` in the campaign's state), and `battleFleet`
+  reads it. So the railgun volley, the dice, the self-hits and the Admiral's objective all see the
+  fleet the regent chose. It is cleared when the battle settles, when it is cancelled, and when a
+  railgun volley leaves the regent no ship to roll for.
+- **Imperial ships brought stay to the end.** With the Imperial ships, they stay in the regent's
+  fleet for the whole battle, with or without a piece of its own left there, as the reference
+  implementation fixes the fleet when the battle is declared. Its ships are the only presence a
+  battle can take from it, and a regent with ships there is always asked, so every battle where
+  presence can be lost keeps an answer.
+- **On screen,** the battle window shows each target with "with the Imperial ships" or "alone"
+  under its name.
+- **Old saves** replay as they were played. A target chosen with no answer is attacked with the
+  Imperial ships while the regent has a piece there, as before. A battle that went straight from
+  the system to the dice still does, as a replay does not check that a step was offered.
+
+**Not built, or open.**
+
+- **Signal Breaker** stays the decided reading of section 12: the card asks about the holder's own
+  ships.
+- **A raid with only Imperial ships left.** The reference implementation lets an attacker raid
+  then only if it chose them. Here no raid checks for attacking ships left at all, in the base game
+  or the campaign, so there is nothing for the answer to change.
+
+**Checks.**
+
+- `packages/campaign/test/empire-and-free.test.ts`, 7 new tests:
+  - the question: each target twice, with the Imperial ships first, and a way out;
+  - no question with no ship of its own there, with no Imperial ship there, or as an outlaw;
+  - alone, the dice are for its own two ships, and with them for all five;
+  - alone, self-hits land only on its own ships and the fifth is lost;
+  - with them, the fifth must land on an Imperial ship once the regent has no piece left there.
+    A target chosen with no answer, as an old save has it, still loses it;
+  - the answer holds only in the battle's system, either answer is kept, and it goes when the
+    battle settles or is cancelled;
+  - a railgun volley lands on the fleet chosen, and the answer goes when the volley leaves no
+    ship to roll for.
+- `packages/campaign/test/admiral.test.ts`: a regent that chose to attack alone does not count
+  as attacking with Imperial ships.
+- `apps/web/test/regent-battle.test.ts`, new: the battle window shows a regent each target with
+  "with the Imperial ships" and "alone", and an outlaw's choice of target as before.
+- Thirteen bugs were planted, one at a time, and the tests failed on each:
+  - never asked, or asked with no ship of its own, with no Imperial ship, or as an outlaw;
+  - the fleet ignoring "alone", "with" still needing presence, or a target with no answer
+    keeping the Imperial ships without it;
+  - either answer never kept, or kept for every system;
+  - the answer kept past the settle, past a cancel, or past a volley that ends the battle.
+- **`packages/campaign/test/lore.test.ts`:** the expansion lore sweep asked for exactly seven
+  cards named in its 48 fixed walks. With the new question the walks go elsewhere, and one now
+  provokes a Psionic outrage and clears it with Empath's Vision's Prelude. Three of the cards
+  have only that Prelude to name them, so the sweep now asks for the seven and allows those
+  three.
+

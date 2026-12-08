@@ -677,9 +677,14 @@ describe('whole games with the expansion lore in play', () => {
       }
     }
 
-    // Seven of the cards have an action of their own, and the games take all seven. The other seven
-    // change a rule without a label to count; they are held throughout, and nothing throws.
-    expect([...used].sort()).toEqual(['annex', 'guide', 'martyr', "tycoon's ambition", "tycoon's charm", "tyrant's ego", "warlord's terror"])
+    // Seven of the cards have an action of their own, and the games take all seven. Three more have
+    // only a Prelude that clears an outrage of their suit, offered once a walk has provoked one, so
+    // the fixed walks may or may not take them. The rest change a rule without a label to count;
+    // they are held throughout, and nothing throws.
+    const seven = ['annex', 'guide', 'martyr', "tycoon's ambition", "tycoon's charm", "tyrant's ego", "warlord's terror"]
+    const clearers = ["empath's vision", "keeper's trust", "warlord's cruelty"]
+    expect([...used]).toEqual(expect.arrayContaining(seven))
+    expect([...used].filter((name) => !seven.includes(name) && !clearers.includes(name))).toEqual([])
     expect(martyrs).toBeGreaterThan(50)
     expect(taxes).toBeGreaterThan(300)
   })

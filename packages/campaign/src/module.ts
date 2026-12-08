@@ -125,6 +125,7 @@ import {
 } from './partisan.js'
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
+import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
 import { CAMPAIGN_MODULE, campaignState } from './state.js'
 import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
@@ -278,10 +279,21 @@ export const CampaignModule: RuleModule = {
         return offerImperialCount(state, action)
       case 'campaign/imperial-move':
         return performImperialMove(state, action)
+      // A regent beside Imperial ships attacks with them or alone, for that battle (`regent-battle.ts`).
+      case 'battle/system': {
+        const ask = aloneAsk(state, action)
+        return ask === undefined ? unhandled(state) : { state, continue: ask }
+      }
+      case 'battle/target':
+        return performTarget(state, action)
+      case 'battle/finish':
+        return afterVolley(state, action)
+      case 'battle/cancel':
+        return endBattle(state, action)
       case 'battle/settle': {
         // Before a battle against the Free States settles, the raider may spend a key.
         const ask = freeRaidAsk(state, action)
-        return ask === undefined ? unhandled(state) : { state, continue: ask }
+        return ask === undefined ? endBattle(state, action) : { state, continue: ask }
       }
       case 'battle/raid-take':
         return isFreeRaid(action) ? performFreeRaid(state, action) : unhandled(state)
