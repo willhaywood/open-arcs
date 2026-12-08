@@ -246,7 +246,8 @@ The rules here are the game's own law cards, which the repo holds as art
   battle against the Free States may raid them: one key buys one resource of the planet's
   type, once a battle. Free buildings take hits as a player's would, a destroyed one is a
   trophy, and destroying a Free city still provokes outrage — all of which the base battle
-  already did.
+  already did. *Built since (Act I readiness):* the outrage resolves before the raid, so the
+  resource raided after razing the Free city is kept (section 43).
 - **The Blight.** It may be chosen as the defender. It is Tough: two hits damage a fresh one,
   two more destroy a damaged one, and a single hit does nothing. Building hits do not land on
   it, it does not intercept, and a destroyed Blight is the attacker's trophy.
@@ -3269,4 +3270,60 @@ rest vanish.
   provokes a Psionic outrage and clears it with Empath's Vision's Prelude. Three of the cards
   have only that Prelude to name them, so the sweep now asks for the seven and allows those
   three.
+
+## 43. The raze Outrage before the raid
+
+From the review against the reference implementation (section 38). The project owner chose to
+follow the official FAQ and the reference implementation, in every battle.
+
+**What it did.** A battle raided first and provoked the raze Outrage as it settled (docs/09 3a
+called this a deliberate call). In a base game that only mattered when the raid stole a resource
+of the razed city's type. In the campaign it mattered every time: the Free raid gives a resource
+of the planet's type, and razing the Free city there outrages that type. A battle that razed the
+Free city and raided gave the resource straight back. Raid dice against a Free city often do both.
+
+For example, red held 1 Weapon, razed the Free city on a Weapon planet and raided it: it took 1
+Weapon, then the Outrage discarded 2. It ended with none.
+
+**The sources.**
+
+- **The campaign rulebook** (p15) gives the raid one resource of the planet's type, and says
+  destroying a Free city still provokes Outrage. It gives no order.
+- **The official FAQ,** for the campaign's three harm rules (Feudal Law, Empathy for All and
+  Member of the Commonwealth): resolve the rule "after dealing hits but before resolving raids".
+- **The official FAQ on Ruthless:** when you destroy a city to tax, "you first provoke outrage,
+  then gain the resource from taxing". The engine already did this for Ruthless.
+- **The reference implementation** queues the Outrage in the hits' own step, ahead of the raid
+  (game-battle.scala:657-670), and the Free raid then takes from the supply (:430).
+
+**As built.**
+
+- **Outrage, then raid, in every battle.** `battle/finish`, which confirms the hits, provokes the
+  Outrage for a razed city (`razeOutrage` in the engine's `battle.ts`) and then opens the raid. The
+  settle no longer provokes it.
+- **What changes.** The Outrage discards what the raider held of that type, and a resource the
+  raid then takes is kept, outraged or not: the Outrage blocks spending it in a Prelude, not
+  holding it. The Free raid, offered as the battle settles, always comes after the Outrage.
+- **What does not.** The Ransack of the Court still follows the Outrage. A Galactic Rifles volley
+  that razes a city still provokes it. The railgun volley provokes none.
+- **Saves** replay with the Outrage at the confirm. They differ from how they were played only
+  where one battle razed a city and raided a resource of its type.
+
+**Checks.**
+
+- `packages/engine/test/battle.test.ts`: in a base game, a raid after a razed Fuel city's outrage
+  takes Fuel and keeps it, and the log has the outrage before the raid.
+- `packages/campaign/test/empire-and-free.test.ts`: razing a damaged Free city with one key, the
+  outrage takes red's own resources of the planet's type before the raid is offered, and the one
+  raided is kept.
+- The tests that confirm hits and read the outrage after, and the Gate Stations test of a razed
+  gate city, pass unchanged; the latter's comment now says when the outrage lands.
+- The old order and three bugs were planted, one at a time, and the tests failed on each: no
+  outrage at all, the outrage provoked again at the settle, and a razed gate city outraging
+  nothing.
+- The bots' games move with the order. `baseline.test.ts` was re-recorded under its rules-fix
+  exception (only seed 2 changed; `weightsMatchBaseline` still passes). Two of the pins in
+  `prelude-loops.test.ts` were moved to where their loops now turn up: the Build loop to
+  Board3MixUp seed 44 and the Tycoon's Charm loop to Board3CoreConflict seed 226. The Tycoon's
+  Ambition pin moved one decision earlier in its own game.
 

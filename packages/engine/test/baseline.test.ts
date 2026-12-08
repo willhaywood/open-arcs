@@ -145,8 +145,15 @@ describe('the frozen baseline', () => {
  * baseline bot raided a resource with its own row full. Values before: [35,16,18], [41,9,23],
  * [21,18,37].
  */
+/*
+ * Re-recorded for the raze Outrage moving before the raid (docs/09 3a), the usual rules-fix
+ * exception; `weightsMatchBaseline` still passes. The official FAQ resolves a battle's outrage
+ * "after dealing hits but before resolving raids", so a resource raided after razing a city of
+ * its type is now kept rather than discarded. Only seed 2 moved. Values before: [35,16,18],
+ * [47,13,19], [21,18,37].
+ */
 const GOLDEN = [
   [35, 16, 18],
-  [47, 13, 19],
+  [30, 9, 16],
   [21, 18, 37],
 ]

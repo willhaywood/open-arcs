@@ -1055,8 +1055,8 @@ describe('Gate Stations (lore11) — a gate city takes its cluster’s types', (
           skirmish: 0, assault: 0, raid: 6, then: STOP },
         registry,
       )
-      // Assign the hits, finish, then decline the raid — the outrage lands when the battle
-      // settles, which is now after the raiding.
+      // Assign the hits, finish, then decline the raid. The outrage lands as the hits are
+      // confirmed, before the raid.
       for (let i = 0; i < 40; i++) {
         const c = step.continue
         if (c.kind !== 'ask') break

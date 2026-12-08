@@ -560,7 +560,7 @@ interface Resolve {
    * Absent on a context built by a test or by a volley that did not roll.
    */
   dice?: readonly DieRoll[]
-  /** A City has been razed, so the attacker will be outraged when the battle finishes. */
+  /** A City has been razed, so the attacker is outraged once the hits are dealt, before the raid. */
   razed: boolean
   /** The attacker destroyed something of the enemy's, which is what Beloved keys off. */
   tookTrophies?: boolean
@@ -1108,7 +1108,7 @@ function performHit(
   return { state: state2, continue: offerAssign(state2, next) }
 }
 
-/** After every hit is assigned: raid, then outrage, then hand back the turn. */
+/** After every hit is assigned: outrage, then raid, then hand back the turn. */
 function performFinish(state: GameState, ctx: Resolve): RuleResult {
   // The pre-battle volley is not a battle: no raid, no outrage, no post-battle repair. It has
   // done its one hit, and what follows is the battle it preceded.
@@ -1118,10 +1118,33 @@ function performFinish(state: GameState, ctx: Resolve): RuleResult {
       continue: offerGather(state, ctx.faction, ctx.system, ctx.enemy, ctx.then),
     }
   }
-  // Raiding is a spending decision, so it happens before anything is settled — and it is the
-  // raider's decision, one purchase at a time.
-  const cleared: GameState = { ...state, lastRoll: undefined }
+  // Outrage first, once the hits are dealt, then the raid: a spending decision, and the raider's,
+  // one purchase at a time.
+  const cleared: GameState = razeOutrage({ ...state, lastRoll: undefined }, ctx)
   return { state: cleared, continue: offerRaid(cleared, ctx) }
+}
+
+/**
+ * Outrage: razing a City turns that world's guilds against the *attacker* (docs/09 3a).
+ *
+ * It lands once the hits are dealt and before the raid, which the official FAQ rules for every
+ * outrage a battle provokes ("after dealing hits but before resolving raids", on the campaign's
+ * Feudal Law and its kin) and for Ruthless ("you first provoke outrage, then gain the resource").
+ * HRF does the same (game-battle.scala:657). So a resource the raid then takes is kept, even one
+ * of the type just outraged.
+ */
+function razeOutrage(state: GameState, ctx: Resolve): GameState {
+  if (!ctx.razed) return state
+  let next = state
+  const r = planetResource(next, ctx.system)
+  if (r !== undefined) next = provokeOutrage(next, ctx.faction, r)
+  // A razed *gate* city has no printed resource of its own. Under Gate Stations it counted as
+  // every city type in its cluster, and the card says destroying it provokes outrage of all of
+  // them — so razing one can turn several guilds against the attacker at once.
+  for (const t of gateCityTypes(next, ctx.system)) {
+    next = provokeOutrage(next, ctx.faction, t)
+  }
+  return next
 }
 
 /**
@@ -1363,24 +1386,10 @@ function belovedThen(state: GameState, ctx: Resolve): Action {
   return { type: 'leaders/beloved', faction: defender, then: ctx.then }
 }
 
-/** Everything a battle does once the raiding is over. */
+/** Everything a battle does once the raiding is over. The outrage came before it (`razeOutrage`). */
 function performSettle(state: GameState, ctx: Resolve): RuleResult {
-  // Outrage: razing a City turns that world's guilds against the *attacker*. Run after the raid so
-  // the discard takes what the attacker actually holds once the battle is over (docs/09 3a).
-  let next = state
-  if (ctx.razed) {
-    const r = planetResource(next, ctx.system)
-    if (r !== undefined) next = provokeOutrage(next, ctx.faction, r)
-    // A razed *gate* city has no printed resource of its own. Under Gate Stations it counted as
-    // every city type in its cluster, and the card says destroying it provokes outrage of all of
-    // them — so razing one can turn several guilds against the attacker at once.
-    for (const t of gateCityTypes(next, ctx.system)) {
-      next = provokeOutrage(next, ctx.faction, t)
-    }
-  }
-
   // Galactic Rifles is not a battle, so nothing that triggers "after you battle" may run off it.
-  let settled = next
+  let settled = state
   if (ctx.rifles !== true) {
     settled = repairDrones(settled, ctx)
     // "After **any** battle with you" — both sides, so it is offered to attacker and defender.

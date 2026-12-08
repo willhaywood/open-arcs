@@ -118,10 +118,17 @@ with no agent in supply is outraged all the same and the slot stays empty, which
 reading where the reference counts a shortfall instead (`pooled(Agent) - outraged.num`). The
 Mystic's Cryptic and the Quartermaster's Greedy place theirs at setup, as their cards print.
 
-**Ordering:** outrage resolves *after* the raid, so the discard takes what the attacker holds
-once the battle is over. It only differs when one battle both raids a resource and razes a
-city producing it, in which case the loot goes straight back to the supply. HRF builds its
-continuation chain in the opposite order; this is a deliberate call, not a transcription.
+**Ordering:** outrage resolves once the hits are dealt and *before* the raid (`razeOutrage`, run
+as `battle/finish` confirms the hits). So a resource the raid then takes is kept, even one of the
+type just outraged. *Changed (Act I readiness):* it used to resolve after the raid, so loot of the
+razed city's type went straight back to the supply, which docs/23 section 43 found to cost every
+campaign raid on a razed Free city. The sources:
+
+- the official FAQ rules every outrage a battle provokes "after dealing hits but before resolving
+  raids" (Feudal Law, Empathy for All and Member of the Commonwealth, the campaign's harm rules);
+- the official FAQ on Ruthless: when you destroy a city to tax, "you first provoke outrage, then
+  gain the resource from taxing";
+- HRF queues the outrage in the hits' own step, ahead of the raid (`game-battle.scala:657-670`).
 
 **Damage model.** A fresh piece takes one hit to damage and a second to destroy; a damaged
 piece is destroyed by one hit. Damage is a set of figure ids in state (`damaged`). This is
@@ -172,9 +179,9 @@ Stated plainly. Each is a rule visible in HRF that is deliberately deferred, not
   choice in place it was both unreachable and wrong, since a guild card is usually worth more than
   the cheap slot a sweep would have taken first. **Sworn Guardians** still stops all of it.
 
-  A battle now settles in two steps: `battle/finish` opens the raid, and `battle/settle` runs
-  everything after it — outrage, ransack, Repair Drones and the defender's Beloved step — so the
-  ordering the earlier notes describe is unchanged.
+  A battle now settles in two steps: `battle/finish` provokes any outrage and opens the raid, and
+  `battle/settle` runs everything after it — ransack, Repair Drones and the defender's Beloved
+  step. (Outrage moved from the second step to the first in Act I readiness; section 3a.)
 - ~~**No agent capture from taxing.**~~ **Implemented** — taxing a Rival's city captures one of
   their agents (docs/07). Capture from battle results is still deferred.
 
