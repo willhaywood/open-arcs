@@ -543,6 +543,9 @@ describe('Demonstrate the Navy\'s Might', () => {
     const roll = (f: FactionId): Action => ({ type: 'battle/roll', faction: f, system: s, enemy: 'free' })
     expect(campaignState(noteImperialAttack(state, roll('yellow'))).imperialAttack).toBe(true)
     expect(campaignState(noteImperialAttack(outlaw(state, 'yellow'), roll('yellow'))).imperialAttack).toBe(false)
+    // A regent that chose to attack alone has no Imperial ship in the fleet.
+    const alone = withCampaignState(state, { regentAttack: { faction: 'yellow', system: s, alone: true } })
+    expect(campaignState(noteImperialAttack(alone, roll('yellow'))).imperialAttack).toBe(false)
     const elsewhere = state.board.systems.find((x) => piecesAt(state, x, 'empire', 'Ship').length === 0)!
     const away = { ...roll('yellow'), system: elsewhere }
     expect(campaignState(noteImperialAttack(adding(state, elsewhere, 'yellow', 'Ship'), away)).imperialAttack).toBe(false)

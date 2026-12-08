@@ -10,7 +10,8 @@
  * keeps the same frame and the same fleet layout throughout; only the panel under them changes:
  *
  *   - `battle/target` on offer  — pick which enemy colour to attack (only when a system holds
- *     more than one, so the fleets are not shown yet: there is no single opponent to lay out);
+ *     more than one, so the fleets are not shown yet: there is no single opponent to lay out),
+ *     or, for a campaign regent beside Imperial ships, whether to attack with them or alone;
  *   - `battle/roll` on offer    — gather the dice pool;
  *   - `battle/reroll` on offer  — Skirmishers, Seeker Torpedoes, Tricky and Empath's Vision:
  *     pick which of the dice just rolled go back in the cup;
@@ -409,13 +410,24 @@ function DiceGather({
 
 // --- target chooser --------------------------------------------------------
 
+/*
+ * A campaign regent with ships of its own beside Imperial ships is offered each target twice:
+ * `alone: false` with the Imperial ships, `alone: true` without them. Any other battle offers each
+ * target once, with no `alone`.
+ */
+const ALONE_NOTE: Record<string, string> = { false: 'with the Imperial ships', true: 'alone' }
+
 function TargetChooser({ targets, cancel }: { targets: readonly Action[]; cancel: Action | undefined }): JSX.Element {
+  const regent = targets.some((a) => typeof a['alone'] === 'boolean')
   return (
     <>
-      <div className="da-prompt">More than one enemy is here — choose who to attack</div>
+      <div className="da-prompt">
+        {regent ? 'Attack with the Imperial ships beside you, or alone?' : 'More than one enemy is here — choose who to attack'}
+      </div>
       <div className="dg-targets">
         {targets.map((a, i) => {
           const enemy = String(a['enemy'])
+          const note = typeof a['alone'] === 'boolean' ? ALONE_NOTE[String(a['alone'])] : undefined
           return (
             <button
               key={`${enemy}-${i}`}
@@ -424,6 +436,7 @@ function TargetChooser({ targets, cancel }: { targets: readonly Action[]; cancel
               onClick={() => store.apply(a)}
             >
               {colorName(enemy)}
+              {note === undefined ? null : <span className="dg-target-note">{note}</span>}
             </button>
           )
         })}

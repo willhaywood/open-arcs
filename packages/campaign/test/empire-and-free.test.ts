@@ -163,6 +163,131 @@ describe('a regent fights with the Imperial ships beside it', () => {
   })
 })
 
+describe('a regent may attack alone, without the Imperial ships beside it', () => {
+  // Two red ships, three Imperial ships and a Free city to attack, as above.
+  const field = put(put(put(empty, 'red', 'Ship', planet, 2), 'empire', 'Ship', planet, 3), 'free', 'City', planet)
+  const declare: Action = { type: 'battle/system', faction: 'red', system: planet, then: STOP }
+  const asked = (r: RuleResult): Action[] => (r.continue.kind === 'ask' ? [...r.continue.actions] : [])
+  const targets = (r: RuleResult): Action[] => asked(r).filter((a) => a.type === 'battle/target')
+  const choose = (st: GameState, alone: boolean, enemy = 'free'): RuleResult => {
+    const opened = advance(st, declare, registry)
+    return advance(opened.state, targets(opened).find((a) => a['enemy'] === enemy && a['alone'] === alone)!, registry)
+  }
+  const most = (r: RuleResult): number =>
+    Math.max(
+      0,
+      ...asked(r)
+        .filter((a) => a.type === 'battle/roll')
+        .map((a) => (a['skirmish'] as number) + (a['assault'] as number) + (a['raid'] as number)),
+    )
+  const pick = (r: RuleResult, id: string): Action => asked(r).find((a) => a['target'] === id)!
+
+  it('is asked, of each target, whether to attack with the Imperial ships or alone', () => {
+    const r = advance(field, declare, registry)
+    expect(targets(r).map((a) => [a['enemy'], a['alone'], a['label']])).toEqual([
+      ['free', false, 'Attack the Free States with the Imperial ships'],
+      ['free', true, 'Attack the Free States alone'],
+    ])
+    expect(asked(r).some((a) => a.type === 'battle/cancel')).toBe(true)
+  })
+
+  it('is not asked with no ship of its own there, with no Imperial ship there, or as an outlaw', () => {
+    const cityOnly = put(put(put(empty, 'red', 'City', planet), 'empire', 'Ship', planet, 2), 'free', 'City', planet)
+    const noEmpire = put(put(empty, 'red', 'Ship', planet, 2), 'free', 'City', planet)
+    for (const st of [cityOnly, noEmpire]) {
+      // One target, so the base rules go straight to the dice.
+      expect(most(advance(st, declare, registry))).toBeGreaterThan(0)
+    }
+    // An outlaw may attack the Empire or the Free States, and is asked only which.
+    const outlaw = targets(advance(outlawed(field, 'red'), declare, registry))
+    expect(outlaw.map((a) => a['enemy']).sort()).toEqual(['empire', 'free'])
+    expect(outlaw.every((a) => a['alone'] === undefined)).toBe(true)
+  })
+
+  it('alone, it rolls for its own two ships; with them, for all five', () => {
+    expect(most(choose(field, true))).toBe(2)
+    expect(most(choose(field, false))).toBe(5)
+  })
+
+  it('alone, its self-hits land on its own ships only, and those beyond them are lost', () => {
+    const mine = at(field, 'red', planet, 'Ship') as [string, string]
+    const imperial = at(field, 'empire', planet)
+    // Five self-hits: four bring both red ships down, and the fifth is what the choice decides.
+    const fourHits = (st: GameState): RuleResult => {
+      let r = advance(st, { type: 'battle/hit', ctx: ctxFor('free', { self: 5 }), phase: 'self', target: mine[0] }, registry)
+      for (const id of [mine[0], mine[1], mine[1]]) r = advance(r.state, pick(r, id), registry)
+      expect(at(r.state, 'red', planet, 'Ship')).toEqual([])
+      return r
+    }
+    const opened = advance(choose(field, true).state, { type: 'battle/hit', ctx: ctxFor('free', { self: 5 }), phase: 'self', target: mine[0] }, registry)
+    expect(hitsOn(opened).sort()).toEqual([...mine].sort())
+
+    const alone = fourHits(choose(field, true).state)
+    expect(hitsOn(alone)).toEqual([])
+    expect(asked(alone).map((a) => a.type)).toEqual(['battle/finish'])
+    expect(alone.state.damaged.filter((id) => imperial.includes(id))).toEqual([])
+  })
+
+  it('with them, the Imperial ships stay in its fleet once it has no piece left there', () => {
+    const mine = at(field, 'red', planet, 'Ship') as [string, string]
+    const imperial = at(field, 'empire', planet)
+    const fourHits = (st: GameState): RuleResult => {
+      let r = advance(st, { type: 'battle/hit', ctx: ctxFor('free', { self: 5 }), phase: 'self', target: mine[0] }, registry)
+      for (const id of [mine[0], mine[1], mine[1]]) r = advance(r.state, pick(r, id), registry)
+      expect(contentsOf(r.state.figures, Location.system(planet)).some((id) => parseFigureId(id).color === 'red')).toBe(false)
+      return r
+    }
+    // Red's ships were its only piece there, and the fifth hit still must fall on an Imperial ship.
+    expect(hitsOn(fourHits(choose(field, false).state)).sort()).toEqual([...imperial].sort())
+    // A target chosen with no answer, as a save from before the question has it, reads red's
+    // presence as it always did: with no piece left, the fifth is lost.
+    const unanswered = advance(field, { type: 'battle/target', faction: 'red', system: planet, enemy: 'free', then: STOP }, registry)
+    expect(hitsOn(fourHits(unanswered.state))).toEqual([])
+  })
+
+  it('the answer lasts the one battle: it goes when the battle settles or is cancelled', () => {
+    const chosen = choose(field, true)
+    expect(campaignState(chosen.state).regentAttack).toEqual({ faction: 'red', system: planet, alone: true })
+    expect(battleFleet(chosen.state, planet, 'red')).toHaveLength(2)
+    // Only in the battle's system: elsewhere red's fleet still has the Imperial ships beside it.
+    const other = chosen.state.board.systems.find((s) => s !== planet)!
+    const elsewhere = put(put(clear(chosen.state, other), 'red', 'Ship', other), 'empire', 'Ship', other)
+    expect(battleFleet(elsewhere, other, 'red')).toHaveLength(2)
+
+    const settled = advance(chosen.state, { type: 'battle/settle', ctx: ctxFor('free', {}) }, registry)
+    expect(campaignState(settled.state).regentAttack).toBeUndefined()
+    expect(battleFleet(settled.state, planet, 'red')).toHaveLength(5)
+
+    const cancel = asked(chosen).find((a) => a.type === 'battle/cancel')!
+    expect(campaignState(advance(chosen.state, cancel, registry).state).regentAttack).toBeUndefined()
+
+    // An answer of "with" is kept the same way, and goes the same way.
+    const together = choose(field, false)
+    expect(campaignState(together.state).regentAttack).toEqual({ faction: 'red', system: planet, alone: false })
+    const after = advance(together.state, { type: 'battle/settle', ctx: ctxFor('free', {}) }, registry)
+    expect(campaignState(after.state).regentAttack).toBeUndefined()
+  })
+
+  it('and when a railgun volley leaves it no ship to roll for', () => {
+    // Yellow, an outlaw holding Railgun Arrays, with a fresh ship. Red's one ship is damaged.
+    const placed = outlawed(put(put(put(empty, 'red', 'Ship', planet), 'empire', 'Ship', planet, 2), 'yellow', 'Ship', planet), 'yellow')
+    const mine = at(placed, 'red', planet, 'Ship')[0]!
+    const armed: GameState = {
+      ...placed,
+      damaged: [...placed.damaged, mine],
+      lores: { ...placed.lores, yellow: [...(placed.lores['yellow'] ?? []), 'lore12'] },
+    }
+    const volley = choose(armed, true, 'yellow')
+    // The volley lands on the fleet red chose: its own ship, not the Imperial ones.
+    expect(hitsOn(volley)).toEqual([mine])
+    const hit = advance(volley.state, pick(volley, mine), registry)
+    const after = advance(hit.state, asked(hit).find((a) => a.type === 'battle/finish')!, registry)
+    expect(at(after.state, 'red', planet, 'Ship')).toEqual([])
+    expect(asked(after).some((a) => a.type === 'battle/roll')).toBe(false)
+    expect(campaignState(after.state).regentAttack).toBeUndefined()
+  })
+})
+
 describe('a regent defends with the Imperial ships beside it', () => {
   // Red, now an outlaw, attacks yellow: one yellow ship, two Imperial ships and a yellow city.
   const field = outlawed(

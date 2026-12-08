@@ -281,6 +281,14 @@ export interface CampaignState {
    */
   readonly imperialAttack: boolean
   /**
+   * A regent's answer, in the battle it is attacking in, to whether the Imperial ships beside it
+   * join the attack, and where (`regent-battle.ts`). Kept for the length of that one battle;
+   * undefined at every other time, and in a battle where it was not asked.
+   */
+  readonly regentAttack:
+    | { readonly faction: FactionId; readonly system: SystemId; readonly alone: boolean }
+    | undefined
+  /**
    * Each fate player's Resolution card, resolved when the act ends (`resolution.ts`). Empty until
    * then.
    */
@@ -325,6 +333,7 @@ const NOT_STARTED: CampaignState = {
   awakeGolems: [],
   golemResume: undefined,
   imperialAttack: false,
+  regentAttack: undefined,
   resolutions: {},
   actPower: {},
 }

@@ -35,6 +35,7 @@ import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueOnDeclare } from './magnate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
+import { regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
@@ -178,17 +179,22 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * when defending." And the Presence Law: a regent battles with the Imperial ships in systems
    * where it has pieces of its own.
    *
-   * So a regent's fleet in such a system is its own ships and the Empire's, attacking or
-   * defending. "May" needs no question of its own: the attacker already chooses how many dice to
-   * roll and which ships take its self-hits, and adding the Imperial ships only widens both
-   * choices. Those self-hits are the one harm a regent may do an Imperial ship.
+   * So a regent's fleet in such a system is its own ships and the Empire's, defending always and
+   * attacking unless it chose to attack alone (`regent-battle.ts`). The choice is a real one: hits
+   * beyond what its own ships can take must land on the Imperial ships it brings, and are lost
+   * when it brings none. Those self-hits are the one harm a regent may do an Imperial ship.
+   *
+   * Imperial ships a regent chose to attack with stay in its fleet until the battle ends, with or
+   * without a piece of its own left there.
    *
    * Imperial Officers' holder, on their turn, battles with the Imperial ships anywhere, with or
    * without ships of their own there (`admiral.ts`).
    */
   battleFleet(state, color, s) {
     if (!isFaction(color) || !isRegent(state, color)) return undefined
-    if (!present(state, color, s) && !commandsAnywhere(state, color)) return undefined
+    const answer = regentAttack(state, color, s)
+    if (answer === 'alone') return undefined
+    if (answer === undefined && !present(state, color, s) && !commandsAnywhere(state, color)) return undefined
     const imperial = shipsOf(state, 'empire', s)
     return imperial.length === 0 ? undefined : [...shipsOf(state, color, s), ...imperial]
   },
