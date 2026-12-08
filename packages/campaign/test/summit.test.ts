@@ -760,10 +760,10 @@ describe('the Negotiation actions', () => {
       state = take(state, 'blights', 'Blight', Location.trophies('yellow'), 1)
       const draft = dealing(state, 'yellow', 'blue')
       for (const label of [
-        'yellow returns a agent captive to blue',
+        'yellow returns an agent captive to blue',
         'yellow gives blue a white agent captive',
         'yellow returns a ship trophy to blue',
-        'yellow gives blue a empire ship trophy',
+        'yellow gives blue an empire ship trophy',
         'yellow gives blue a blights blight trophy',
       ]) {
         expect(labels(draft)).toContain(label)
@@ -771,10 +771,10 @@ describe('the Negotiation actions', () => {
 
       let r = draft
       for (const label of [
-        'yellow returns a agent captive to blue',
+        'yellow returns an agent captive to blue',
         'yellow gives blue a white agent captive',
         'yellow returns a ship trophy to blue',
-        'yellow gives blue a empire ship trophy',
+        'yellow gives blue an empire ship trophy',
       ]) {
         r = choose(r, label)
       }

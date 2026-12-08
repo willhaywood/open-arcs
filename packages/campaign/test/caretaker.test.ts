@@ -451,6 +451,15 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
     expect(shipsOf(r.state, 'blue', gate).filter((id) => r.state.damaged.includes(id))).toHaveLength(0)
   })
 
+  it('Protector names an Imperial ship with its article, in the label and the log', () => {
+    let state = filled(holding(set(), 'red', PROTECTOR), 'blue')
+    const gate = gateOf(state, SEEKER)
+    state = bring(bring(cleared(state, gate), 'red', gate, 1), 'empire', gate, 1, 1)
+    let r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: PROTECTOR, then: STOP })
+    r = choose(r, `Repair an Imperial ship in ${gate}`)
+    expect(r.state.log).toContain(`red's Protector Golem repaired an Imperial ship in ${gate}`)
+  })
+
   it('Seeker catapults from a system without a starport', () => {
     let state = filled(holding(set(), 'red', SEEKER), 'blue')
     const gate = gateOf(state, WARRIOR)

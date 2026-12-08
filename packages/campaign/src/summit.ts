@@ -57,6 +57,7 @@ import {
   parseResourceToken,
   slotKeys,
   slotsOf,
+  withArticle,
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
@@ -379,7 +380,9 @@ export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem)
     case 'captive':
     case 'trophy': {
       const what = `${item.piece.toLowerCase()} ${item.kind}`
-      return item.of === to ? `${from} returns a ${what} to ${to}` : `${from} gives ${to} a ${item.of} ${what}`
+      return item.of === to
+        ? `${from} returns ${withArticle(what)} to ${to}`
+        : `${from} gives ${to} ${withArticle(`${item.of} ${what}`)}`
     }
     case 'resource':
       return `${from} gives ${to} ${item.resource}${item.league === true ? ' from the Merchant League' : ''}`

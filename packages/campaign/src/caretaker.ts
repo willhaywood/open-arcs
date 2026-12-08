@@ -451,7 +451,7 @@ export function performRepair(state: GameState, action: Action): RuleResult {
   const color = parseFigureId(ship).color
   const next = said(
     { ...state, damaged: state.damaged.filter((id) => id !== ship) },
-    `${faction}'s Protector Golem repaired a ${color} ship in ${s}`,
+    `${faction}'s Protector Golem repaired ${withArticle(`${colorWord(color)} ship`)} in ${s}`,
   )
   const more = repairOptions(next, faction, then, true)
   return {
