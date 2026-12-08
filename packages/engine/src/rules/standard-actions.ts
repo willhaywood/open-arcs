@@ -52,7 +52,7 @@ import {
 } from '../resources.js'
 import type { GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
-import { CourtPile, attachedTo, courtCard, courtSlots, drawCourtCard, hasGuild, slotsInCourt } from '../court.js'
+import { CourtPile, attachedTo, courtCard, drawCourtCard, hasGuild, slotsInCourt } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
@@ -1796,9 +1796,10 @@ function performRuthlessAgain(
 
 /**
  * The Ransack the parenthesis calls for, on the same terms as a battle's: one card, only from
- * slots the victim has an agent on. **Beloved does not shield it** (docs/21 B7): the Elder's card
- * reads "Rivals cannot Ransack the Court when they **battle** you", and a Ruthless demolition is
- * not a battle — the battle-path shield in battle.ts is where that clause lives.
+ * slots the victim has an agent on, among the slots a Secure reads (`slotsInCourt`). **Beloved
+ * does not shield it** (docs/21 B7): the Elder's card reads "Rivals cannot Ransack the Court when
+ * they **battle** you", and a Ruthless demolition is not a battle — the battle-path shield in
+ * battle.ts is where that clause lives.
  */
 function offerRuthlessRansack(
   state: GameState,
@@ -1806,7 +1807,7 @@ function offerRuthlessRansack(
   victim: FactionId,
   then: Action,
 ): Continue {
-  const options: Action[] = courtSlots(state.factions.length)
+  const options: Action[] = slotsInCourt(state)
     .filter((n) => cardInSlot(state, n) !== undefined)
     .filter((n) =>
       contentsOf(state.figures, Location.court(n)).some(

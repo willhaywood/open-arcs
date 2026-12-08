@@ -373,8 +373,12 @@ export const CampaignModule: RuleModule = {
         if (takesLore(state, action)) return performTakeLore(state, action)
         return unhandled(state)
       case 'action/ransack': {
-        // A lore card may be ransacked out of the Court like any other, and is lore all the same.
-        // The agents ransacked are Trophies, which the Admiral's objective may count (`admiral.ts`).
+        // The Council may be ransacked while In Session, as a secure, and a lore card out of the
+        // Court like any other, and is lore all the same. The agents ransacked are Trophies, which
+        // the Admiral's objective may count (`admiral.ts`).
+        if (securesCouncil(action)) {
+          return afterTrophies(state, action, performSecureCouncil(state, action), advance)
+        }
         const lore = takesLore(state, action)
         if (!lore && admiral(state) === undefined) return unhandled(state)
         const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)

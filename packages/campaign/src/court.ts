@@ -303,21 +303,29 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
  * "When you secure the Council, flip it to Decided and tuck it under your played card as a
  * reminder to resolve it later" (p14). The agents on it go as on any secured card: the securer's
  * home, the rivals' into captivity.
+ *
+ * A ransack after razing a city is a secure too (the official FAQ's rulings on Mass Uprising and
+ * Relic Liaisons speak of the secure a ransack makes), so it may take the Council while it is In
+ * Session, and the Council is then resolved for the ransacker. As with any ransack, the rivals'
+ * agents on it are taken as Trophies.
  */
 export function performSecureCouncil(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
+  const ransacked = action.type === 'action/ransack'
   let figures = state.figures
-  let captured = 0
+  let taken = 0
   for (const id of agentsOn(state, COUNCIL_SLOT)) {
     if (parseFigureId(id).color === faction) {
       figures = move(figures, id, Location.reserve(faction))
     } else {
-      figures = move(figures, id, Location.captives(faction))
-      captured += 1
+      figures = move(figures, id, ransacked ? Location.trophies(faction) : Location.captives(faction))
+      taken += 1
     }
   }
-  const lines = [`${faction} secured the Imperial Council`]
-  if (captured > 0) lines.push(`${faction} captured ${captured} agent(s)`)
+  const lines = [`${faction} ${ransacked ? 'ransacked' : 'secured'} the Imperial Council`]
+  if (taken > 0) {
+    lines.push(ransacked ? `${faction} took ${taken} agent(s) as trophies` : `${faction} captured ${taken} agent(s)`)
+  }
   // The Council stays in its slot, and the card attached to it is secured (p14 and p27).
   const taking = takeAttached(state, COUNCIL_SLOT, faction)
   const next = withCampaignState(

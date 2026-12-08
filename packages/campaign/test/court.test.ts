@@ -557,6 +557,61 @@ describe('the Imperial Council', () => {
     const own = advance(secured, { type: 'turn/follow-main', faction: 'blue' }, registry)
     expect(asked(own).find((a) => a.type === 'campaign/mirror')!['pips']).toBe(secured.lead!.pips)
   })
+
+  describe('ransacked', () => {
+    /** Red's ships at one of yellow's cities, damaged so one building hit razes it, and yellow on the Council. */
+    function siege(): { state: GameState; at: SystemId; city: string } {
+      let state = agentsTo(quiet(), 'yellow', COUNCIL_SLOT, 1)
+      const [at, city] = cityOf(state, 'yellow')[0]!
+      let figures = state.figures
+      const ships = contentsOf(figures, Location.reserve('red')).filter((id) => parseFigureId(id).piece === 'Ship')
+      for (const id of ships.slice(0, 3)) figures = move(figures, id, Location.system(at))
+      state = { ...state, figures, damaged: [...state.damaged, city] }
+      return { state, at, city }
+    }
+
+    /** Raze yellow's city with a building hit, and confirm the hits. */
+    function raze(state: GameState, at: SystemId, city: string): RuleResult {
+      const ctx = {
+        faction: 'red', system: at, enemy: 'yellow',
+        self: 0, intercepted: 0, ships: 0, buildings: 1, keys: 0, razed: false,
+        then: THEN,
+      }
+      const hit = advance(state, { type: 'battle/hit', ctx, phase: 'buildings', target: city }, registry)
+      return advance(hit.state, asked(hit).find((a) => a.type === 'battle/finish')!, registry)
+    }
+
+    it('razing a city offers the Council while it is In Session, and not once it is Decided', () => {
+      const { state, at, city } = siege()
+      const out = raze(state, at, city)
+      expect(asked(out).some((a) => a.type === 'action/ransack' && a['slot'] === COUNCIL_SLOT)).toBe(true)
+      expect(labels(out)).toContain('Ransack Imperial Council')
+
+      const decided = raze(withCampaignState(state, { council: 'decided' }), at, city)
+      expect(asked(decided).some((a) => a.type === 'action/ransack')).toBe(false)
+    })
+
+    it('is a secure: it flips to Decided for the ransacker, and the agents on it are trophies', () => {
+      let state = agentsTo(quiet(), 'yellow', COUNCIL_SLOT, 2)
+      state = agentsTo(state, 'red', COUNCIL_SLOT, 1)
+      const row = rowOf(state)
+
+      const out = advance(state, { type: 'action/ransack', faction: 'red', slot: COUNCIL_SLOT, then: THEN }, registry)
+      expect(campaignState(out.state).council).toBe('decided')
+      expect(campaignState(out.state).councilSecuredBy).toBe('red')
+      expect(contentsOf(out.state.courtCards, CourtPile.slot(COUNCIL_SLOT))).toEqual([COUNCIL])
+      expect(rowOf(out.state)).toEqual(row)
+      expect(agentsOn(out.state, COUNCIL_SLOT)).toBe(0)
+      expect(agentsLeft(out.state, 'red')).toBe(agentsLeft(state, 'red') + 1)
+      expect(contentsOf(out.state.figures, Location.trophies('red')).map((id) => parseFigureId(id).color)).toEqual([
+        'yellow',
+        'yellow',
+      ])
+      expect(contentsOf(out.state.figures, Location.captives('red'))).toEqual([])
+      expect(out.state.log).toContain('red ransacked the Imperial Council')
+      expect(out.state.log).toContain('red took 2 agent(s) as trophies')
+    })
+  })
 })
 
 describe('Court Crises', () => {
