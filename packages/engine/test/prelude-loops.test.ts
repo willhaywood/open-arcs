@@ -97,13 +97,14 @@ function weighed(step: BotStep): string[] {
 describe('a turn that has come full circle does not go round again', () => {
   it('a Material spent on a Build that could only gain it back — easy, one pip', () => {
     /*
-     * Board3MixUp seed 257, base game, red following with one pip. Red spends a Material on Build,
-     * and the Build offers only Manufacture, which gains one back: the Prelude again, token for
-     * token. Easy used to go round 200 times and counting, at Board3MixUp seed 25. Since the
-     * Prelude opens for a card ability with nothing in the slots, the games easy plays no longer
-     * reach that turn, and none of 763 base games on all twelve boards went round twice. Here easy
-     * goes round once and then begins, so the seat is played on by a bot that takes the way round
-     * whenever it is offered: the gate holds whatever the bot wants.
+     * Board3MixUp seed 44, base game, blue with one pip. Blue spends a Material on Build, and the
+     * Build gains one back by Manufacture: the Prelude again, token for token. Easy used to go
+     * round 200 times and counting, at Board3MixUp seed 25. Since the Prelude opens for a card
+     * ability with nothing in the slots, the games easy plays no longer reach that turn, and none
+     * of 763 base games on all twelve boards went round twice. Here easy goes round once and then
+     * begins, so the seat is played on by a bot that takes the way round whenever it is offered:
+     * the gate holds whatever the bot wants. (Seed 257 was the pin until the raze outrage moved
+     * before the raid, which changed the game.)
      */
     const spend = 'Material: Build'
     const manufacture = 'Manufacture — gain 1 Material'
@@ -120,14 +121,14 @@ describe('a turn that has come full circle does not go round again', () => {
     }
     const { chose, before, step, drive } = decisionAt(
       'easy',
-      { board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 257 },
-      654,
-      { at: 652, bot: roundAgain },
+      { board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 44 },
+      437,
+      { at: 435, bot: roundAgain },
     )
     // Round once by easy's choice to arrive back, and once more to be seen arriving back.
-    expect(chose.slice(650, 654)).toEqual([spend, manufacture, spend, manufacture])
+    expect(chose.slice(433, 437)).toEqual([spend, manufacture, spend, manufacture])
     const { prompt, labels } = menu(before)
-    expect(prompt).toBe('red — Prelude')
+    expect(prompt).toBe('blue — Prelude')
     expect(labels).toContain(spend)
 
     // The third time the spend is on the engine's menu and not on the bot's.
@@ -145,19 +146,21 @@ describe('a turn that has come full circle does not go round again', () => {
 
   it("Tycoon's Charm trading Material for Material — easy, one pip", () => {
     /*
-     * Board3CoreConflict seed 87, yellow following with one pip. More ways round than one: a trade
-     * of Material for Fuel is a new position with trades of its own, so nine are taken before
-     * every way back has been used. It ends, which is the claim; it does not end well.
+     * Board3CoreConflict seed 226, red following with one pip. More ways round than one: a trade
+     * of Material for Fuel is a new position with trades of its own, so four are taken before
+     * every way back has been used. It ends, which is the claim; it does not end well. (Seed 87,
+     * yellow, was the pin until the raze Outrage moved ahead of the raid and the games moved.)
      */
     const { chose, before, step } = decisionAt(
       'easy',
-      { board: 'Board3CoreConflict', factions: ['red', 'yellow', 'blue'], seed: 87, ...LORE },
-      873,
+      { board: 'Board3CoreConflict', factions: ['red', 'yellow', 'blue'], seed: 226, ...LORE },
+      829,
     )
-    const trades = chose.slice(864, 873)
+    const trades = chose.slice(825, 829)
     expect(trades.every((label) => label.startsWith("Tycoon's Charm — trade "))).toBe(true)
+    expect(trades).toContain("Tycoon's Charm — trade Material for Material")
     const { prompt, labels } = menu(before)
-    expect(prompt).toBe('yellow — Prelude')
+    expect(prompt).toBe('red — Prelude')
     const offered = labels.filter((label) => label.startsWith("Tycoon's Charm — trade "))
     expect(offered.length).toBeGreaterThan(0)
 
@@ -198,9 +201,9 @@ describe('a turn that has come full circle does not go round again', () => {
     const { chose, before, step } = decisionAt(
       'normal',
       { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 175, ...LORE },
-      301,
+      300,
     )
-    expect(chose.slice(289, 301).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
+    expect(chose.slice(288, 300).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
       declare('Tyrant'),
       declare('Tyrant'),
       declare('Warlord'),

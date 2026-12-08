@@ -6,6 +6,9 @@ import {
   Location,
   advance,
   contentsOf,
+  countResource,
+  outragedResources,
+  planetResource,
   slotKeys,
   slotsOf,
   gain,
@@ -753,6 +756,33 @@ describe('the raid spends keys on a choice', () => {
     // one key still buys the 1-key slot, and nothing dearer is on offer
     expect(labels.some((l) => l.startsWith('Take Fuel'))).toBe(true)
     expect(labels.some((l) => l.includes('Mining Interest'))).toBe(false)
+  })
+
+  /*
+   * The official FAQ puts every outrage a battle provokes "after dealing hits but before resolving
+   * raids", and Ruthless's "first provoke outrage, then gain the resource". So the outrage of a
+   * razed city discards what the raider held, and a resource of that type the raid then takes is
+   * kept.
+   */
+  it('comes after the outrage of a razed city, so a resource of that type it takes is kept', () => {
+    const { state, ctx } = loot(1)
+    const fuelWorld = state.board.systems.find((x) => planetResource(state, x) === 'Fuel')!
+    const held = (s: GameState): number => countResource(s.resources, slotsOf(s, 'red'), 'Fuel')
+    const holding: GameState = { ...state, resources: gain(state.resources, slotsOf(state, 'red'), 'Fuel').tracker }
+    expect(held(holding)).toBeGreaterThan(0)
+
+    const first = advance(holding, { type: 'battle/finish', ctx: { ...ctx, system: fuelWorld, razed: true } }, reg3)
+    // The outrage is in, and has taken red's Fuel, before the raid asks anything.
+    expect(outragedResources(first.state, 'red')).toContain('Fuel')
+    expect(held(first.state)).toBe(0)
+    if (first.continue.kind !== 'ask') throw new Error('expected a raid ask')
+    const take = first.continue.actions.find((a) => String(a['label']).startsWith('Take Fuel'))!
+    const after = advance(first.state, take, reg3)
+    expect(held(after.state)).toBe(1)
+    const log = after.state.log
+    expect(log.findIndex((l) => l.startsWith('red provoked Fuel outrage'))).toBeLessThan(
+      log.findIndex((l) => l.startsWith('red raided Fuel')),
+    )
   })
 
   it('withholds a resource sitting in a slot the keys cannot afford', () => {

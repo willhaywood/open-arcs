@@ -16,6 +16,7 @@ import {
   connected,
   contentsOf,
   countResource,
+  gain,
   interceptionRisk,
   move,
   parseFigureId,
@@ -509,6 +510,25 @@ describe('raiding the Free States', () => {
     const after = advance(asked.state, decline!, registry)
     expect(held(after.state)).toBe(held(field))
     expect(takes(after)).toEqual([])
+  })
+
+  it('after razing the Free city, the outrage takes what red held, and the raid\'s resource is kept', () => {
+    // The city already damaged, so one building hit razes it; one key rolled.
+    const city = at(field, 'free', planet)[0]!
+    const holding: GameState = {
+      ...field,
+      damaged: [...field.damaged, city],
+      resources: gain(field.resources, slotsOf(field, 'red'), type).tracker,
+    }
+    expect(held(holding)).toBeGreaterThan(0)
+    const hit = advance(holding, { type: 'battle/hit', ctx: ctxFor('free', { buildings: 1, keys: 1 }), phase: 'buildings', target: city }, registry)
+    const confirm = hit.continue.kind === 'ask' ? hit.continue.actions.find((a) => a.type === 'battle/finish') : undefined
+    const asked = advance(hit.state, confirm!, registry)
+    // The planet's type is outraged and red's own are gone before the raid is offered.
+    expect(asked.state.outraged['red']).toContain(type)
+    expect(held(asked.state)).toBe(0)
+    const after = advance(asked.state, takes(asked)[0]!, registry)
+    expect(held(after.state)).toBe(1)
   })
 
   it('needs a key, a planet type, and the Free States as the defender', () => {
