@@ -41,7 +41,6 @@ import {
   EMPATHS_VISION,
   HIDDEN_HARBORS,
   KEEPERS_SOLIDARITY,
-  KEEPERS_TRUST,
   MIRROR_PLATING,
   PREDICTIVE_SENSORS,
   RAIDER_EXOSUITS,
@@ -69,6 +68,7 @@ import {
   citiesInReserve,
   connectedSystems,
   gateCityTypes,
+  keepersTrustBars,
   planetResource,
   rules,
   slotsOf,
@@ -1204,7 +1204,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
    *
    *   **Keeper's Trust** (lore21) — "Rivals cannot steal resources from you that are the same as
    *   resources they have already." Read off the *raider's* holdings: a raider with a Fuel cannot
-   *   take your Fuel, so hoarding one of each is what makes it bite.
+   *   take your Fuel, so hoarding one of each is what makes it bite (`keepersTrustBars`).
    *
    *   **Keeper's Solidarity** (lore22) — "Rivals cannot steal Guild cards from you while you have
    *   any resources of the same type", where the type is the card's own suit. The card's own
@@ -1213,10 +1213,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
    *   on cards, even if frozen" (the official FAQ), so what a mode keeps for the victim outside
    *   their slots counts too, through the hook the ambitions read (`RuleHooks.alsoHolds`).
    */
-  const trust = loreActive(state, victim, KEEPERS_TRUST)
   const solidarity = loreActive(state, victim, KEEPERS_SOLIDARITY)
-  const raiderHolds = (r: Resource): boolean =>
-    countResource(state.resources, slotsOf(state, ctx.faction), r) > 0
   const victimHolds = (r: Resource): boolean =>
     countResource(state.resources, slotsOf(state, victim), r) + (state.hooks?.alsoHolds?.(state, victim, r) ?? 0) > 0
 
@@ -1224,7 +1221,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   for (const slot of slotsOf(state, victim)) {
     const token = contentsOf(state.resources, slot)[0]
     if (token === undefined) continue
-    if (trust && raiderHolds(parseResourceToken(token).resource)) continue
+    if (keepersTrustBars(state, victim, ctx.faction, parseResourceToken(token).resource)) continue
     const cost = slotKeys(slot)
     if (cost > ctx.keys) continue
     options.push({

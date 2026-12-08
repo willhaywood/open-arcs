@@ -739,7 +739,7 @@ save round-trip test had only passed because its game never stopped on that ques
 - **Empath's Vision and the campaign's own dice.** The event roll and a Crisis roll are not
   battle rolls and are not offered for a reroll.
 - **Keeper's Trust and the Imperial Trust.** An outlaw stealing from the Trust at the Council is
-  not stopped by the First Regent's Keeper's Trust.
+  not stopped by the First Regent's Keeper's Trust. (Stopped since section 48.)
 - **Lore and flagships** (p25) is an Act II rule.
 
 **Checks.**
@@ -1561,7 +1561,7 @@ included, frozen or not.
   The same-seed census was not run.
 - **Keeper's Trust is left as it was.** It reads the raider's resources, and the FAQ ruling is on
   Solidarity's own wording. Whether a raider's frozen resources stop them taking that type is
-  open.
+  open. (Settled by the card's own FAQ in section 48: they do.)
 
 **Checks.**
 
@@ -2761,7 +2761,7 @@ Relic on the League out of the Demand's reach, and Silver-Tongues could not touc
   lets rivals take frozen resources, and the First Regent cannot give their own. They add only
   from their slots, as before.
 - **Keeper's Trust** is still read only in a raid, as section 20 left it. Whether it stops a
-  Silver-Tongues steal is open.
+  Silver-Tongues steal is open. (Section 48 adds the Council steal; Silver-Tongues is still open.)
 
 **Not built, or open.**
 
@@ -3502,4 +3502,54 @@ regent replace a rival regent's city beside Imperial ships. The project owner ch
 **As built, unchanged.** `songSecured` (`court.ts`) offers every non-Free city in a system the
 securer controls, a rival regent's beside Imperial ships included. This is the same reading as
 Tyrant's Authority (section 12): sending a piece home is not harm.
+
+## 48. Keeper's Trust at the Council
+
+The last minor rules item from the Act I status list: an outlaw stealing from the Imperial Trust at
+the Council was not stopped by the First Regent's Keeper's Trust (section 12 listed it as open).
+
+**The sources.**
+
+- **Keeper's Trust** (lore21), while Keeper is declared: rivals cannot steal resources from you of a
+  type they have already.
+- **The campaign rulebook** (p14): an outlaw who secured the Council steals from the Imperial Trust,
+  and the First Regent loses a Power for each. The Trust is on the First Regent's tile, and what is
+  on a tile counts as theirs (p27).
+- **The official FAQ** on Keeper's Trust: a player has the resources on Cartel cards, so the card
+  applies to them. Resources on cards are had. Keeper's Solidarity's FAQ says the same of frozen
+  ones (section 20).
+- **The reference implementation** checks Keeper's Trust on the Council steal, on a raid and on a
+  steal by a card, each against everything the thief can count (game-blight.scala:1284-1293,
+  game-battle.scala:412, game-guilds.scala:89).
+
+**As built.**
+
+- **One check in the engine,** `keepersTrustBars(state, victim, thief, r)` (`control.ts`): true while
+  the victim's card is active and the thief has `r` in a slot or through `RuleHooks.alsoHolds`.
+  The raid now calls it, so a raider's frozen resources count too, which settles section 20's open
+  question. A base game has no hooks, so its raids read the slots as before.
+- **The Council steal** (`performCouncilSteal`, `court.ts`) offers only the Trust's types the
+  outlaw does not have, and refuses a steal of one it has. Each steal is checked afresh, so one
+  Relic taken bars the rest of the Relics. When the card leaves nothing to take, the log says so:
+  "Keeper's Trust kept yellow from the Imperial Trust's Relic, Fuel". Sworn Guardians is checked
+  first and keeps its own line.
+
+**Not built, or open.**
+
+- **Silver-Tongues and the Cartels** steal without checking Keeper's Trust, in base games as in the
+  campaign. They are base-engine card steals, left for a change of their own.
+- **A Cartel's supply** is not counted as what its holder has. The FAQ says it is, and a Cartel
+  holder raiding a Keeper's Trust holder could still take that Cartel's resource. Base engine, with
+  the item above.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`, 2 new tests: with Keeper declared, the First Regent's
+  Keeper's Trust keeps an outlaw holding a Fuel from the Trust's Fuel, refuses that steal, and once
+  a Relic is taken bars the other Relic and moves the Council on; with Keeper undeclared every type
+  is offered.
+- `packages/campaign/test/magnate.test.ts`, 1 new test: the Magnate raiding a Keeper's Trust holder
+  cannot take the type that is on the Merchant League, and can take the others.
+- With the Council check removed, the Council test fails; with the thief's `alsoHolds` removed from
+  the check, the raid test fails.
 
