@@ -569,7 +569,8 @@ The Arcs Fates reference (docs/01 section 8) was read for rulings on them.
 - **The Vox cards, secured.**
   - Populist Demands: any ambition may be declared, and the card is buried.
   - Council Intrigue: the Council is back In Session, and the securer may put back out as many
-    agents as it had on the card, onto any Court card, the Council among them.
+    agents as it had on the card, onto any other Court card, the Council among them. The card
+    drawn into Intrigue's own slot is not one of them (section 44).
   - Diplomatic Fiasco: the rivals resolve its Crisis.
   - Song of Freedom: a city the securer controls, its own or a rival's, becomes a Free city, and
     the securer may then seize the initiative. The card is shuffled into the deck.
@@ -1815,7 +1816,8 @@ census was not run.
 - **The Warrior's destroyed ships** that are not Loyal are the spender's trophies, as in a
   battle. A regent cannot strike a system where the Imperial Truce protects any of them.
 - **The Seeker's move launches from any system** the spender has ships in, starport or not.
-  Launching is what the Golem gives.
+  Launching is what the Golem gives. Imperial Officers' holder may also launch Imperial ships
+  alone, from a system with Imperial ships and none of their own (section 44).
 - **The Protector repairs one ship at a time,** back to the list each time, so "any ships of your
   choice" is as many as the player picks.
 - **Awaken takes every Golem** the Caretaker controls, not a choice of them.
@@ -3327,3 +3329,46 @@ Weapon, then the Outrage discarded 2. It ended with none.
   Board3MixUp seed 44 and the Tycoon's Charm loop to Board3CoreConflict seed 226. The Tycoon's
   Ambition pin moved one decision earlier in its own game.
 
+## 44. Three small fixes from the review
+
+The last three minor bugs from the review against the reference implementation (section 38). All
+are campaign-only, and none changes a save that did not reach them.
+
+**Council Intrigue's agents.** Secured, Council Intrigue lets the securer move its agents from the
+card "to other Court cards (even the Council)". The base secure refills the slot before the agents
+move, so the card drawn into Intrigue's own slot was offered too. The rules refill a slot after
+the secure resolves, and the reference implementation moves the agents first and leaves that slot
+out (game-blight.scala:1210-1216).
+
+- **As built:** `performSecureIntrigue` (`court.ts`) records the slot as `from`, and each move
+  leaves it out. A move onto it is refused. A save from before has no `from` and replays as it
+  was played.
+
+**The Magnate's Export.** Export to the Galactic Core is offered while the Magnate holds three
+resources. The count read every token in their slots, Golems too, though the official FAQ says a
+Golem is not a resource. Two resources and a Golem offered an Export that ended with only Back.
+
+- **As built:** the count (`heldByType`, `summit.ts`) skips Golems, as `heldTokens` does.
+
+**The Seeker and Imperial Officers.** Imperial Officers lets its holder take actions with any
+Imperial ships, with no Loyal piece beside them, and the Seeker Golem gives "a Catapult move from
+one system". The Seeker launched only the spender's own ships. The reference implementation lets
+the Officers holder launch from a system with only Imperial ships (fate-caretaker.scala:290-296).
+
+- **As built:** `seekerOptions` (`caretaker.ts`) also offers, to the Officers holder, each system
+  with Imperial ships and none of their own, marked `imperial`. The ships leave by the base rules'
+  catapult leg, and the Imperial run's own legs carry them on (section 41). A launch with ships of
+  their own is unchanged: it asks which Imperial ships come along, as any regent's leg does.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`: the secured Council Intrigue test now expects the
+  refilled slot left out of the first move and the second, and a move onto it refused.
+- `packages/campaign/test/magnate.test.ts`, 1 new test: two resources and a Golem do not offer
+  the Export.
+- `packages/campaign/test/caretaker.test.ts`, 1 new test: without Officers the Seeker offers no
+  launch of Imperial ships alone; with it, it does, and both ships arrive. With a ship of the
+  holder's own there, the launch is theirs, and an Imperial-only launch from it is refused.
+- Each fix was reverted and its test failed. Two more bugs were planted in the Seeker, one at a
+  time: Imperial ships offered beside the holder's own, and the Imperial launch moving the
+  holder's ships. The test failed on each.

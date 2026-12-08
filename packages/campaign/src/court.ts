@@ -935,34 +935,42 @@ export function securesIntrigue(state: GameState, action: Action): boolean {
  * agents from here to other Court cards (even the Council). Bury this card."
  *
  * The base rules send the securer's agents home as they take the card, so they are counted
- * first, and that many may be put back out.
+ * first, and that many may be put back out. The base secure has refilled the slot by then; the
+ * card drawn there is not one of the "other Court cards", so it is left out (`from`).
  */
 export function performSecureIntrigue(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const mine = agentsOn(state, action['slot'] as number).filter((id) => parseFigureId(id).color === faction).length
+  const from = action['slot'] as number
+  const mine = agentsOn(state, from).filter((id) => parseFigureId(id).color === faction).length
   const secured = StandardActionsModule.perform(state, action)
   const next = withCampaignState(said(secured.state, 'Council Intrigue: the Imperial Council is in session'), {
     council: 'in session',
   })
   return {
     state: next,
-    continue: C.then({ type: 'campaign/intrigue', faction, agents: mine, then: action['then'] }),
+    continue: C.then({ type: 'campaign/intrigue', faction, agents: mine, from, then: action['then'] }),
   }
 }
 
+/**
+ * Up to `agents` moves, one at a time, to any card in the Court but the one in `from`, the slot
+ * Council Intrigue was secured from. A save from before `from` was recorded has none.
+ */
 export function performIntrigue(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const agents = action['agents'] as number
+  const from = action['from'] as number | undefined
   const then = action['then']
   const finish = done(faction, COUNCIL_INTRIGUE, then, 'Move no more')
   if (agents <= 0 || agentInReserve(state, faction) === undefined) return { state, continue: C.then(finish) }
   const options: Action[] = slotsInCourt(state)
-    .filter((slot) => cardIn(state, slot) !== undefined)
+    .filter((slot) => slot !== from && cardIn(state, slot) !== undefined)
     .map((slot) => ({
       type: 'campaign/intrigue-place',
       faction,
       slot,
       agents,
+      ...(from === undefined ? {} : { from }),
       then,
       label: `Move an agent to ${courtCard(cardIn(state, slot)!).name}`,
     }))
@@ -975,6 +983,8 @@ export function performIntrigue(state: GameState, action: Action): RuleResult {
 export function performIntriguePlace(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const slot = action['slot'] as number
+  const from = action['from'] as number | undefined
+  if (slot === from) throw new Error('Council Intrigue moves agents to other Court cards')
   const agent = agentInReserve(state, faction)
   if (agent === undefined) throw new Error(`${faction} has no agent to move`)
   const card = cardIn(state, slot)
@@ -987,6 +997,7 @@ export function performIntriguePlace(state: GameState, action: Action): RuleResu
       type: 'campaign/intrigue',
       faction,
       agents: (action['agents'] as number) - 1,
+      ...(from === undefined ? {} : { from }),
       then: action['then'],
     }),
   }

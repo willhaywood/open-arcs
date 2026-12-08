@@ -45,6 +45,7 @@ import {
   contentsOf,
   courtCard,
   courtSlots,
+  isResourceToken,
   move,
   openSlots,
   overflowThen,
@@ -615,11 +616,14 @@ export function performFloor(state: GameState, action: Action): RuleResult {
   }
 }
 
-/** The resources `faction` holds in its slots, by type. Frozen ones are not in a slot. */
+/**
+ * The resources `faction` holds in its slots, by type. Frozen ones are not in a slot, and a Golem
+ * in one is not a resource (the official FAQ).
+ */
 function heldByType(state: GameState, faction: FactionId): Map<Resource, number> {
   const held = new Map<Resource, number>()
   for (const slot of slotsOf(state, faction)) {
-    for (const token of contentsOf(state.resources, slot)) {
+    for (const token of contentsOf(state.resources, slot).filter(isResourceToken)) {
       const r = parseResourceToken(token).resource
       held.set(r, (held.get(r) ?? 0) + 1)
     }
