@@ -80,7 +80,8 @@ Tally the pool, then in order:
    defender that is not a seated player has no Trophies box, and only then do the pieces go to
    reserve.
 5. **Raid.** `keys` steal resources from the enemy, cheapest slot first, paying each slot's
-   key cost (`CITY_SLOT_KEYS`), following HRF's raidable-cost model.
+   key cost (`CITY_SLOT_KEYS`), following HRF's raidable-cost model. Only with an attacking ship
+   left after the hits (rulebook p14 and p16): with none, the keys buy nothing (docs/23 section 50).
 
 ## 3a. Outrage — razing a city
 

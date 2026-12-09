@@ -152,8 +152,14 @@ describe('the frozen baseline', () => {
  * its type is now kept rather than discarded. Only seed 2 moved. Values before: [35,16,18],
  * [47,13,19], [21,18,37].
  */
+/*
+ * Re-recorded for raiding only with an attacking ship left (rulebook p14, the battle's fifth step,
+ * and p16), the usual rules-fix exception; `weightsMatchBaseline` still passes. Keys rolled by a
+ * fleet the hits wiped out used to buy resources and cards all the same. Only seed 2 moved. Values
+ * before: [35,16,18], [30,9,16], [21,18,37].
+ */
 const GOLDEN = [
   [35, 16, 18],
-  [30, 9, 16],
+  [33, 13, 19],
   [21, 18, 37],
 ]

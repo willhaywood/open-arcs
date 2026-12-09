@@ -216,7 +216,8 @@ describe('the Keeper\'s pair — what a raider may take', () => {
     cards?: string[]
     yellowElsewhere?: Partial<Record<string, number>>
   }) {
-    let s = fresh()
+    // A red ship in the system, since a raid needs an attacking ship left (p14).
+    let s = place(fresh(), 'red', '2-Arrow', 'Ship', 1)
     const elsewhere = opts.yellowElsewhere
     if (elsewhere !== undefined) {
       s = { ...s, hooks: { ...s.hooks, alsoHolds: (_, f, r) => (f === 'yellow' ? elsewhere[r] : undefined) } }
@@ -265,7 +266,7 @@ describe('the Keeper\'s pair — what a raider may take', () => {
   })
 
   it('Trust: does nothing while Keeper is undeclared', () => {
-    let s = give(give(fresh(), 'yellow', 'Fuel', 2), 'red', 'Fuel', 1)
+    let s = give(give(place(fresh(), 'red', '2-Arrow', 'Ship', 1), 'yellow', 'Fuel', 2), 'red', 'Fuel', 1)
     s = withLore(s, 'yellow', 'lore21') // held, NOT declared
     const c = advance(s, {
       type: 'battle/finish',

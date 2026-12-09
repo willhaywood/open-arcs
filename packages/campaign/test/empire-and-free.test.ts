@@ -539,6 +539,41 @@ describe('raiding the Free States', () => {
   })
 })
 
+describe('a raid needs an attacking ship left (base rulebook p14 and p16)', () => {
+  // Red's own ships are gone from the battle, and two Imperial ships are still there.
+  const imperialOnly = put(empty, 'empire', 'Ship', planet, 2)
+  const attack = (st: GameState, alone: boolean): GameState =>
+    withCampaignState(st, { regentAttack: { faction: 'red', system: planet, alone } })
+  const takes = (r: RuleResult): Action[] =>
+    r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'battle/raid-take') : []
+  const NONE = 'red has no attacking ships left to raid with'
+
+  it('against a player, the Imperial ships count only if they joined the attack', () => {
+    let field = outlawed(put(imperialOnly, 'yellow', 'City', planet), 'yellow')
+    field = { ...field, resources: gain(field.resources, slotsOf(field, 'yellow'), 'Fuel').tracker }
+    const finish = (alone: boolean): RuleResult =>
+      advance(attack(field, alone), { type: 'battle/finish', ctx: ctxFor('yellow', { keys: 4 }) }, registry)
+
+    expect(takes(finish(false)).length).toBeGreaterThan(0)
+    const alone = finish(true)
+    expect(takes(alone)).toEqual([])
+    expect(alone.state.log).toContain(NONE)
+  })
+
+  it('against the Free States, the same', () => {
+    const field = put(imperialOnly, 'free', 'City', planet)
+    const settle = (alone: boolean): RuleResult =>
+      advance(attack(field, alone), { type: 'battle/settle', ctx: ctxFor('free', { keys: 2 }) }, registry)
+
+    expect(takes(settle(false))).toHaveLength(1)
+    const alone = settle(true)
+    expect(takes(alone)).toEqual([])
+    expect(alone.state.log).toContain(NONE)
+    // The battle still settles, and the answer goes with it.
+    expect(campaignState(alone.state).regentAttack).toBeUndefined()
+  })
+})
+
 describe('two players: the tokens on the ambition boxes', () => {
   it('are the six planets of the Empire\'s clusters, by type', () => {
     for (let seed = 1; seed <= 8; seed++) {

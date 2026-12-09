@@ -36,7 +36,7 @@ import {
   supplyOf,
   unhandled,
 } from '@arcs/engine'
-import type { Action, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
+import type { Action, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -92,6 +92,12 @@ function afterSetup(seed: number, players = 3, fates: Partial<Record<FactionId, 
 const traded = (seed = 5): GameState => afterSetup(seed, 3, { yellow: 'magnate' }).state
 
 const run = (state: GameState, action: Action): RuleResult => advance(stoppable(state), action, registry)
+
+/** One of `faction`'s ships moved into `s`, since a raid needs an attacking ship left (base rulebook p14). */
+function raider(state: GameState, faction: FactionId, s: SystemId): GameState {
+  const ship = contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Ship')!
+  return { ...state, figures: move(state.figures, ship, Location.system(s)) }
+}
 const asked = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' ? r.continue.actions : [])
 const askedOf = (r: RuleResult): FactionId | undefined => (r.continue.kind === 'ask' ? r.continue.faction : undefined)
 const labels = (r: RuleResult): string[] => asked(r).map((a) => String(a['label']))
@@ -363,7 +369,7 @@ describe('Merchant League', () => {
     }
     const raided = (s: GameState): string[] =>
       asked(
-        run(s, {
+        run(raider(s, 'red', '2-Arrow'), {
           type: 'battle/finish',
           ctx: { faction: 'red', system: '2-Arrow', enemy: 'yellow', self: 0, intercepted: 0,
                  ships: 0, buildings: 0, keys: 4, razed: false, then: STOP },
@@ -386,7 +392,7 @@ describe('Merchant League', () => {
     }
     const raided = (s: GameState): string[] =>
       asked(
-        run(s, {
+        run(raider(s, 'yellow', '2-Arrow'), {
           type: 'battle/finish',
           ctx: { faction: 'yellow', system: '2-Arrow', enemy: 'red', self: 0, intercepted: 0,
                  ships: 0, buildings: 0, keys: 4, razed: false, then: STOP },

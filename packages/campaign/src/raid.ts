@@ -14,6 +14,7 @@
 import {
   Continue as C,
   ResourceSlot,
+  battleFleet,
   gain,
   overflowThen,
   planetResource,
@@ -41,6 +42,9 @@ interface RaidContext {
  * The raid to offer before this battle settles, or undefined when there is none: the defender is
  * not the Free States, no key was rolled, the question was already put, the system is a gate with
  * no planet type, or the supply has none of that resource left.
+ *
+ * As in any raid, the raider needs an attacking ship left after the hits (base rulebook p14 and
+ * p16). Without one, the battle settles with a line in the log saying why.
  */
 export function freeRaidAsk(state: GameState, settle: Action): Continue | undefined {
   const ctx = settle['ctx'] as RaidContext
@@ -48,6 +52,10 @@ export function freeRaidAsk(state: GameState, settle: Action): Continue | undefi
   if (ctx.keys < KEYS_PER_RESOURCE) return undefined
   const resource = planetResource(state, ctx.system)
   if (resource === undefined || supplyOf(state.resources, resource).length === 0) return undefined
+  if (battleFleet(state, ctx.system, ctx.faction).length === 0) {
+    const settled: Action = { ...settle, ctx: { ...ctx, freeRaid: true } }
+    return C.log(`${ctx.faction} has no attacking ships left to raid with`, C.then(settled))
+  }
 
   const supply = supplyOf(state.resources, resource)
   const asked = { ...ctx, freeRaid: true }

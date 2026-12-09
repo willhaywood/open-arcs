@@ -3245,8 +3245,8 @@ rest vanish.
   ships.
 - **A raid with only Imperial ships left.** The reference implementation lets an attacker raid
   then only if it chose them. Here no raid checks for attacking ships left at all, in the base game
-  or the campaign, so there is nothing for the answer to change. (The base rulebook's answer:
-  section 49.)
+  or the campaign, so there is nothing for the answer to change. (Built since: section 50. The
+  raid now needs an attacking ship left, and the Imperial ships count only if they joined.)
 
 **Checks.**
 
@@ -3604,7 +3604,8 @@ offered the Council.
 are left after the hits (p14, the fifth battle step; p16, Raiding). The reference implementation
 skips the raid when the attacker has no ships left, and counts Imperial ships only if they joined
 the attack (section 42). Here no raid checks for ships left, in base games or the campaign. The
-change would reach base games and the bots, so it waits for the project owner.
+change would reach base games and the bots, so it waits for the project owner. (Built since:
+section 50.)
 
 **Checks.**
 
@@ -3612,3 +3613,44 @@ change would reach base games and the bots, so it waits for the project owner.
   is In Session and not once it is Decided; a ransack of the Council flips it to Decided for the
   ransacker, sends their own agent home and takes the rivals' as trophies, and leaves the row as
   it was.
+
+## 50. A raid needs an attacking ship left
+
+The project owner asked for the base rulebook's answer from section 49 to be built. A raid used to
+spend its keys even when the hits had destroyed every attacking ship.
+
+**The sources.**
+
+- **The base rulebook** raids only while at least one attacking ship survives the hits: the fifth
+  step of a battle (p14) and Raiding (p16).
+- **The reference implementation** skips the raid when the attacker has no ships left. It counts
+  the Imperial ships only when the regent chose to attack with them (game-battle.scala:393).
+
+**As built.**
+
+- **The base raid** (`offerRaid`, `battle.ts`) settles the battle without an offer when the
+  attacker's fleet in the system is empty, and logs "red has no attacking ships left to raid with".
+  A damaged ship is still a ship left.
+- **The fleet is `battleFleet`'s**, so the campaign's Imperial ships count when the regent attacked
+  with them, and not when it attacked alone (section 42). The regent's answer lasts until the battle
+  settles, so the raid reads it.
+- **The Free States raid** (`freeRaidAsk`, `raid.ts`) is its own path at the battle's settle, and
+  checks the same fleet in the same way.
+
+**Re-pinned.** The rule changes bot games:
+
+- The frozen baseline's golden games moved on seed 2 only. `weightsMatchBaseline` still passes, so
+  this is the rules-fix exception the test describes.
+- Tycoon's Ambition's Prelude loop is still in Board2MixUp1 seed 175, one decision later.
+- Tycoon's Charm's Material-for-Material loop is no longer in Board3CoreConflict seed 226. A scan
+  of seeds 1 to 400 found it once, at seed 372, which is the new pin (`prelude-loops.test.ts`).
+
+**Checks.**
+
+- `packages/engine/test/battle.test.ts`, 2 new tests: with no attacking ship left the keys buy
+  nothing and the log says why; a damaged ship still raids.
+- `packages/campaign/test/empire-and-free.test.ts`, 2 new tests: against an outlaw and against the
+  Free States, with only Imperial ships left, the regent raids if it attacked with them and not if
+  it attacked alone.
+- Raid fixtures in five test files now put a raider ship in the battle's system.
+- With either check removed, its new tests fail.

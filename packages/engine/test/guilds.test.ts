@@ -690,6 +690,9 @@ describe('Sworn Guardians (bc22) — nothing of yours is stealable', () => {
     let state = withCard2(fresh(), 'yellow', 'bc22')
     state = withCard2(state, 'yellow', 'bc02')
     state = { ...state, resources: gain(state.resources, slotsOf(state, 'yellow'), 'Fuel').tracker }
+    // A red ship in the system, since a raid needs an attacking ship left (p14).
+    const ship = contentsOf(state.figures, Location.reserve('red')).find((id) => id.startsWith('red/Ship/'))!
+    state = { ...state, figures: move(state.figures, ship, Location.system(state.board.systems[0]!)) }
     const ctx = {
       faction: 'red',
       system: state.board.systems[0],
