@@ -198,7 +198,8 @@ without measuring it, and it was wrong.
 - Each starting building may be either a City or a Starport.
 - The two-player mulligan applies in a campaign.
 - The piece counts did not agree, and are corrected: the box holds 24 Blight, 28 Free cities
-  and 14 Free starports. The reference registers twice each.
+  and 14 Free starports. The reference registers twice each. (Since section 55 the game has 60
+  Free cities, so that the supply never runs out.)
 
 **Setup steps the rulebook has and the game does not yet:**
 
@@ -3819,3 +3820,36 @@ one were re-found; the three- and four-player games and the frozen baseline did 
 - `search-rounds.test.ts`: re-derived by the protocol its docstring records (12-salt screen of
   games 36-47, then 48 salts). The pin is game 45 step 290. At the old position and at the other
   best candidate the cross-round bot chose a middling lead; the docstring records both.
+
+## 55. The Free supply never runs out
+
+An item from the Act I readiness review's smaller rules gaps (item 11). "In the rare event that
+you must place a Free building but the supply is empty, use a proxy piece" (campaign rulebook p15).
+The table plays on with a stand-in; on a screen there is no box to run out of, so the rule comes to
+this: the Free supply never runs out.
+
+**What was wrong.** Song of Freedom, with no Free city left in the supply, sent the player's city
+home and placed nothing: "was removed (no Free city is left)". Setup would have thrown.
+
+**As built.** The game has 60 Free cities, not the box's 28 (`FREE_CITIES`, `setup.ts`), a number
+no game can reach in practice:
+
+- The board has 26 building slots, so at most 26 Free cities are on it at once.
+- A Free city destroyed stays a trophy until the Intermission, and only Song of Freedom places one
+  after setup. To empty the supply, an act would need over 30 Song of Freedom cities on top of a
+  board full of Free cities.
+- Setup places 4 to 9 (2-4 players, 30 seeds each).
+
+Song of Freedom's fallback is gone: if the supply were ever empty, it fails loudly, as setup does.
+The project owner chose a bigger supply over making new pieces when it runs out. That would be a
+guarantee rather than a margin, but it needs a second way to make a Free piece, for a case no game
+reaches. Free starports stay at the box's 14, since nothing places one after setup.
+
+A larger reserve costs a little: each figure move copies the tracker's map, which in a four-player
+campaign grows from 221 entries to 253. Saves replay as before, since setup takes the same pieces
+in the same order.
+
+**Checks.**
+
+- `packages/campaign/test/blight.test.ts`: the piece-count test pins 60 Free cities, and the Free
+  reserve after setup.

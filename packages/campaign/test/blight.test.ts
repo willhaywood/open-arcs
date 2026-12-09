@@ -105,15 +105,15 @@ const confirms = (r: RuleResult): boolean =>
   r.continue.kind === 'ask' && r.continue.actions.every((a) => a.type === 'battle/finish')
 
 describe('the rulebook\'s pieces', () => {
-  it('24 Blight, 28 Free cities and 14 Free starports', () => {
-    expect([BLIGHT_PIECES, FREE_CITIES, FREE_STARPORTS]).toEqual([24, 28, 14])
+  it('24 Blight, 14 Free starports, and more Free cities than the box (p15)', () => {
+    expect([BLIGHT_PIECES, FREE_CITIES, FREE_STARPORTS]).toEqual([24, 60, 14])
     const { state } = afterSetup(5)
     const onMap = (color: string): number =>
       state.board.systems.reduce((n, s) => n + piecesAt(state, color, s).length, 0)
     // Sixteen systems outside the Empire's clusters each took one.
     expect(onMap('blights')).toBe(16)
     expect(contentsOf(state.figures, Location.reserve('blights'))).toHaveLength(24 - 16)
-    expect(contentsOf(state.figures, Location.reserve('free'))).toHaveLength(28 + 14 - onMap('free'))
+    expect(contentsOf(state.figures, Location.reserve('free'))).toHaveLength(60 + 14 - onMap('free'))
   })
 })
 
