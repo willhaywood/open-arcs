@@ -25,6 +25,7 @@ import {
   place,
   register,
   replayGame,
+  slotKeys,
   slotsOf,
   startGame,
   supplyOf,
@@ -234,6 +235,61 @@ describe('the Imperial Demand', () => {
     const took = choose(asks, "Take yellow's Psionic")
     expect(trust(took.state)).toEqual(['Psionic'])
     expect(held(took.state, 'yellow')).toEqual(['Relic'])
+  })
+
+  describe('two of a kind', () => {
+    /** Yellow holding a Relic in each of `slots`, and nothing else. */
+    function relicsIn(slots: readonly string[]): GameState {
+      let state = under('peace')
+      let tracker = state.resources
+      for (const slot of slots) tracker = move(tracker, supplyOf(tracker, 'Relic').at(-1)!, slot)
+      state = { ...state, resources: tracker }
+      return state
+    }
+    const slotOf = (keys: number, skip = 0): string =>
+      slotsOf(under('peace'), 'yellow').filter((slot) => slotKeys(slot) === keys)[skip]!
+
+    it('in slots of different raid costs, the First Regent chooses which slot to empty', () => {
+      const [dear, cheap] = [slotOf(3), slotOf(1)]
+      const asks = enforce(relicsIn([dear, cheap]))
+      expect(askedOf(asks)).toBe('red')
+      expect(labels(asks)).toEqual(["Take yellow's Relic from a 1-key slot", "Take yellow's Relic from a 3-key slot"])
+
+      const fromDear = choose(asks, "Take yellow's Relic from a 3-key slot")
+      expect(contentsOf(fromDear.state.resources, dear)).toEqual([])
+      expect(contentsOf(fromDear.state.resources, cheap)).toHaveLength(1)
+      expect(trust(fromDear.state)).toEqual(['Relic'])
+
+      const fromCheap = choose(asks, "Take yellow's Relic from a 1-key slot")
+      expect(contentsOf(fromCheap.state.resources, cheap)).toEqual([])
+      expect(contentsOf(fromCheap.state.resources, dear)).toHaveLength(1)
+    })
+
+    it('in slots of the same raid cost, there is nothing to choose', () => {
+      const out = finish(enforce(relicsIn([slotOf(1), slotOf(1, 1)])))
+      expect(trust(out.state)).toEqual(['Relic'])
+      expect(held(out.state, 'yellow')).toEqual(['Relic'])
+      expect(out.state.log).toContain('red collected Relic from yellow for the Imperial Trust')
+    })
+
+    it('a collect from a save made before names no slot, and takes from the last one, as it did', () => {
+      const [dear, cheap] = [slotOf(3), slotOf(1)]
+      const state = relicsIn([dear, cheap])
+      const last = slotsOf(state, 'yellow').filter((slot) => slot === dear || slot === cheap).at(-1)!
+      const out = advance(
+        state,
+        { type: 'campaign/collect', faction: 'red', payer: 'yellow', resource: 'Relic', then: THEN },
+        registry,
+      )
+      expect(contentsOf(out.state.resources, last)).toEqual([])
+      expect(trust(out.state)).toEqual(['Relic'])
+    })
+
+    it('a slot that is not the payer\'s is refused', () => {
+      const state = relicsIn([slotOf(3), slotOf(1)])
+      const collect = { type: 'campaign/collect', faction: 'red', payer: 'yellow', resource: 'Relic', slot: slotsOf(state, 'blue')[0], then: THEN }
+      expect(() => advance(state, collect, registry)).toThrow(/not one of yellow's slots/)
+    })
   })
 
   it('Escalation takes Material, Fuel or a Weapon', () => {

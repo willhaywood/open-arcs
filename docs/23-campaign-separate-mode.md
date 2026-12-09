@@ -500,6 +500,7 @@ base rule that reads it.
   (Built since: section 16.)
 - **Which token is taken** when a regent holds two of the kind demanded: the one in its
   highest slot. The rulebook leaves it to the First Regent; the slots differ only in raid cost.
+  (Built since: section 51.)
 - **The Policy is not drawn on the board.** It is in the First Regent's tooltip, the Govern
   dialog and the log. (The Govern dialog draws the three cards since section 11, which keeps
   their art in the deploy.)
@@ -3654,3 +3655,37 @@ spend its keys even when the hits had destroyed every attacking ship.
   it attacked alone.
 - Raid fixtures in five test files now put a raider ship in the battle's system.
 - With either check removed, its new tests fail.
+
+## 51. The First Regent chooses which slot the Demand empties
+
+An item from the Act I readiness review's smaller rules gaps (item 13). The Imperial Demand took
+a regent's token from the last slot holding the demanded kind. The First Regent takes the piece
+(p20), so which of two is theirs to choose.
+
+**Why the slot matters.** A player rearranges their slots only when they gain a resource or a
+city covers a slot (base rulebook p17). Slots differ only in raid cost, so the slot the Demand
+empties decides how cheaply the regent's other tokens can be raided until then.
+
+**The reference implementation** offers each token of the demanded kinds in its own slot
+(game-blight.scala:1736-1745).
+
+**As built.**
+
+- **The offers** (`demandOffers`, `edicts.ts`): where a kind sits in slots of more than one raid
+  cost, one option for each cost, naming the slot: "Take yellow's Relic from a 3-key slot". Where
+  every token of the kind sits at one cost, the kind is one option, labeled as before. Two slots at
+  the same cost are not told apart, since no rule does.
+- **The collect** (`performCollect`) takes from the slot named, and refuses a slot that is not the
+  payer's. A collect with no slot, as a save from before has, takes from the last slot holding the
+  kind, so old saves replay as they were played.
+- The same holds for the First Regent's own gift, and the frozen resources are offered as before
+  (section 34).
+
+**Not built.** The reference implementation also lets the First Regent take the regents in any
+order. Here they go in seating order. Nothing a regent gives changes what another can give.
+
+**Checks.**
+
+- `packages/campaign/test/edicts.test.ts`, 4 new tests: two Relics in a 3-key and a 1-key slot
+  are two choices, each emptying its own slot; two at the same cost are one; a collect naming no
+  slot takes from the last; a slot of another player's is refused.

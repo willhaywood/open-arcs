@@ -36,6 +36,7 @@ import {
   parseResourceToken,
   pieceName,
   register,
+  slotKeys,
   slotsOf,
   supplyOf,
   withArticle,
@@ -193,6 +194,12 @@ function isImperialOrRegent(state: GameState, piece: FigureId): boolean {
  * What the First Regent may take from `payer` under the Policy, one option for each kind: a
  * resource by its type, a trophy or captive by whose piece it was and what.
  *
+ * The First Regent takes one piece from each regent (p20), so which of two tokens of a kind
+ * is theirs to choose. Slots differ only in their raid cost, and a player rearranges their row
+ * only on a gain or when a city covers a slot (base rulebook p17), so the choice is the raid cost
+ * of the slot it leaves empty. Where a kind sits in slots of more than one cost, there is one
+ * option for each cost, naming the slot. Otherwise the kind is one option, as it always was.
+ *
  * A rival's frozen resources may be taken as well (p27), one option for each type in each place,
  * named by a token. The First Regent's own frozen resources cannot be given, so they add only
  * from their slots.
@@ -204,17 +211,28 @@ function demandOffers(state: GameState, faction: FactionId, payer: FactionId, th
     payer === faction ? `Add your ${what}` : `Take ${payer}'s ${what}`
 
   if (policy !== 'war') {
-    const held = heldTokens(state.resources, slotsOf(state, payer)).map((id) => parseResourceToken(id).resource)
-    const fromSlots: Action[] = DEMANDED[policy]
-      .filter((r) => held.includes(r))
-      .map((resource) => ({
-        type: 'campaign/collect',
-        faction,
-        payer,
-        resource,
-        then,
-        label: take(resource),
-      }))
+    const fromSlots: Action[] = []
+    for (const resource of DEMANDED[policy]) {
+      const slots = slotsOf(state, payer).filter((slot) =>
+        contentsOf(state.resources, slot).some((id) => parseResourceToken(id).resource === resource),
+      )
+      const costs = [...new Set(slots.map(slotKeys))].sort((a, b) => a - b)
+      if (costs.length === 1) {
+        fromSlots.push({ type: 'campaign/collect', faction, payer, resource, then, label: take(resource) })
+        continue
+      }
+      for (const keys of costs) {
+        fromSlots.push({
+          type: 'campaign/collect',
+          faction,
+          payer,
+          resource,
+          slot: slots.filter((slot) => slotKeys(slot) === keys).at(-1)!,
+          then,
+          label: take(`${resource} from a ${keys}-key slot`),
+        })
+      }
+    }
     const frozen: Action[] = []
     const seen = new Set<string>()
     for (const { token, from } of payer === faction ? [] : frozenOf(state, payer)) {
@@ -331,9 +349,15 @@ export function performCollect(state: GameState, action: Action): RuleResult {
     if (named !== undefined && (frozen === undefined || parseResourceToken(named).resource !== resource)) {
       throw new Error(`${payer} holds no frozen ${resource} to collect: ${named}`)
     }
+    // A slot named where the kind sits in slots of different raid costs. A collect from before
+    // names none, and takes from the last slot holding the kind, as it always did.
+    const slot = action['slot'] as string | undefined
+    if (slot !== undefined && !slotsOf(state, payer).includes(slot)) {
+      throw new Error(`${slot} is not one of ${payer}'s slots`)
+    }
     const token =
       frozen?.token ??
-      heldTokens(state.resources, slotsOf(state, payer))
+      heldTokens(state.resources, slot === undefined ? slotsOf(state, payer) : [slot])
         .filter((id) => parseResourceToken(id).resource === resource)
         .at(-1)
     if (token === undefined) throw new Error(`${payer} holds no ${resource} to collect`)
