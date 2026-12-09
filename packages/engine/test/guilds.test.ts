@@ -1112,6 +1112,38 @@ describe('Prelude discard abilities', () => {
     expect(step.state.log.at(-1)).toMatch(/stealing/)
   })
 
+  it("…but not from a rival whose Keeper's Trust bars it", () => {
+    // The supply is dry, red already has a Material, and blue holds the only other one.
+    let state = withCard2(fresh(), 'red', 'bc02')
+    for (const f of THREE) state = stripSlots(state, f)
+    const contents = new Map(state.resources.contents)
+    const at = new Map(state.resources.at)
+    const [mine, theirs, ...rest] = contents.get('supply:Material') ?? []
+    contents.set('supply:Material', [])
+    contents.set('scrap', rest)
+    contents.set('cityslot:red:0', [mine!])
+    contents.set('cityslot:blue:0', [theirs!])
+    for (const t of rest) at.set(t, 'scrap')
+    at.set(mine!, 'cityslot:red:0')
+    at.set(theirs!, 'cityslot:blue:0')
+    state = { ...state, resources: { ...state.resources, contents, at } }
+    const trusted: GameState = {
+      ...state,
+      lores: { ...state.lores, blue: ['lore21'] },
+      declared: [...state.declared, { ambition: 'Keeper', marker: { high: 6, low: 3 }, round: 0 }],
+    }
+
+    const fill = { ability: 'fill-slots', card: 'bc02', resource: 'Material' }
+    const kept = preludeGuild(trusted, fill)
+    expect(countResource(kept.state.resources, slotsOf(kept.state, 'blue'), 'Material')).toBe(1)
+    expect(countResource(kept.state.resources, slotsOf(kept.state, 'red'), 'Material')).toBe(1)
+    expect(kept.state.log.at(-1)).not.toMatch(/stealing/)
+
+    const taken = preludeGuild(state, fill)
+    expect(countResource(taken.state.resources, slotsOf(taken.state, 'blue'), 'Material')).toBe(0)
+    expect(taken.state.log.at(-1)).toMatch(/stealing 1/)
+  })
+
   it('a Cartel takes its one resource off a rival', () => {
     let state = withCard2(fresh(), 'red', 'bc03')
     state = stripSlots(state, 'red')

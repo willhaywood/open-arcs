@@ -3544,10 +3544,10 @@ the Council was not stopped by the First Regent's Keeper's Trust (section 12 lis
 **Not built, or open.**
 
 - **Silver-Tongues and the Cartels** steal without checking Keeper's Trust, in base games as in the
-  campaign. They are base-engine card steals, left for a change of their own.
+  campaign. They are base-engine card steals, left for a change of their own. (Built in section 56.)
 - **A Cartel's supply** is not counted as what its holder has. The FAQ says it is, and a Cartel
   holder raiding a Keeper's Trust holder could still take that Cartel's resource. Base engine, with
-  the item above.
+  the item above. (Built in section 56.)
 
 **Checks.**
 
@@ -3853,3 +3853,77 @@ in the same order.
 
 - `packages/campaign/test/blight.test.ts`: the piece-count test pins 60 Free cities, and the Free
   reserve after setup.
+
+## 56. Keeper's cards against the card steals
+
+The base-engine follow-up section 48 left open. It is a base-game change: it applies wherever
+Keeper's Trust or Keeper's Solidarity is in play, in the campaign as in a base game with the
+Leaders & Lore cards.
+
+**The sources.**
+
+- **Keeper's Trust** (lore21), while Keeper is declared: rivals cannot steal resources from you of a
+  type they have already.
+- **Keeper's Solidarity** (lore22), while Keeper is declared: rivals cannot steal Guild cards from
+  you while you have a resource of the card's suit.
+- **The official FAQ** on Keeper's Trust: a player has the resources on Cartel cards, so the card
+  applies to them. On the Cartels: the supply on the card counts for the ambitions and for Keeper's
+  Solidarity, and cannot be stolen.
+- **The reference implementation** checks both cards on every steal: the raid, Silver-Tongues, the
+  Cartels, and an Interest that runs out of supply (game-battle.scala:412-419,
+  game-guilds.scala:77-101). What a player has includes the supply on a Cartel they hold
+  (game.scala:1129, `hasCountableResource`).
+
+**What was wrong.** Only the raid and the campaign's Council steal checked Keeper's Trust, and only
+the raid checked Keeper's Solidarity.
+
+- Silver-Tongues offered every resource and every unprotected Guild card.
+- A Cartel took its resource from anyone without Sworn Guardians.
+- Mining and Shipping Interest, with the supply empty, took the rest from the first rival holding
+  some.
+- A Cartel's supply never counted as resources its holder had, for either card.
+
+**As built.** Three helpers in `control.ts`, which every steal now reads:
+
+- `cartelSupply(state, faction, r)`: the supply a held Cartel keeps for its holder. Tycoon's count
+  (`metric`) reads it too, in place of its own copy.
+- `hasResource(state, faction, r)`: the faction's slots, what a mode keeps for them outside the
+  slots (`RuleHooks.alsoHolds`), and their Cartel supply.
+- `keepersTrustBars` (now reading `hasResource`) and a new `keepersSolidarityBars(state, victim,
+  card)`. The raid uses both.
+
+The card steals apply them:
+
+- **Silver-Tongues** offers no resource of a type the thief has, from the slots or from what a mode
+  keeps outside them, and no Guild card of a suit the victim has. That includes Sworn Guardians,
+  the card's own example: with a Relic held, neither the resources nor the card can be stolen.
+- **A Cartel** offers no steal from a Keeper's Trust holder while its holder has that resource.
+  The holder has the Cartel's supply, so in practice the Cartel cannot steal from a Keeper's Trust
+  holder until that supply is empty and the holder has none in their slots.
+- **Mining and Shipping Interest** skip a rival whose Keeper's Trust bars the steal, checked afresh
+  for each token, since the thief's own slots fill as it goes.
+
+With no steal left, a Cartel or Silver-Tongues is still offered as a plain discard (the FAQ ruling
+in section 39).
+
+**Not built, or open.**
+
+- **An Interest picks its victim.** With the supply empty, the steal still goes to the first rival
+  in seating order with that resource. The reference asks the player which rival. Unchanged here.
+- **An Interest or a Cartel reaching frozen resources.** Both steal only from a rival's slots, while
+  rivals can steal frozen resources (p27) and Silver-Tongues reaches them (section 34). Unchanged
+  here.
+
+**Checks.**
+
+- `packages/engine/test/lore-ambition.test.ts`, 5 new tests:
+  - Silver-Tongues cannot take a resource of a type the thief has, under Keeper's Trust.
+  - A Cartel holder has the Cartel's supply: Silver-Tongues and the Cartel cannot take Material from
+    a Keeper's Trust holder, until the Material supply is empty.
+  - Silver-Tongues cannot take a Guild card of a suit its owner has, under Keeper's Solidarity, and
+    cannot take Sworn Guardians from a Relic holder.
+  - A raid cannot take the Fuel Cartel from a Keeper's Solidarity holder with no Fuel in their
+    slots, since they have the Fuel supply on it.
+- `packages/engine/test/guilds.test.ts`, 1 new test: Mining Interest, with the supply empty and a
+  Material already held, does not steal from a Keeper's Trust holder, and does without the card.
+- All six fail against the engine before this change. No bot game moved.

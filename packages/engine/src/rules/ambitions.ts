@@ -17,7 +17,7 @@ import type { Action } from '../action.js'
 import type { Suit } from '../cards.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
-import { citiesInReserve, slotsOf } from '../control.js'
+import { cartelSupply, citiesInReserve, slotsOf } from '../control.js'
 import type { Resource } from '../resources.js'
 import type { SlotView } from '../control.js'
 import { CourtPile, FARSEERS, FUEL_CARTEL, MATERIAL_CARTEL, SECRET_ORDER, courtCard, hasGuild, securedCards } from '../court.js'
@@ -35,7 +35,6 @@ import {
   parseResourceToken,
   slotCapacity,
   spendToken,
-  supplyOf,
 } from '../resources.js'
 import { AMBITIONS } from '../state.js'
 import type { Ambition, AmbitionMarker, AmbitionWin, GameState } from '../state.js'
@@ -124,17 +123,15 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
    * This was missing for a long time. The comment in guild-actions.ts read HRF's supply-folding
    * (`countableResources`) as campaign-only because HRF names the Weapon Cartel there — but the
    * base Material and Fuel Cartels carry the same mechanic in print, and the printed card is the
-   * authority (the docs/09 p14 trophy fix, again).
+   * authority (the docs/09 p14 trophy fix, again). `cartelSupply` reads it, for Keeper's cards too.
    */
-  const cartel = (card: string, r: Resource): number =>
-    securedCards(state, faction).includes(card) ? supplyOf(state.resources, r).length : 0
   switch (ambition) {
     case 'Tycoon':
       return (
         held('Material') +
         held('Fuel') +
-        cartel(MATERIAL_CARTEL, 'Material') +
-        cartel(FUEL_CARTEL, 'Fuel')
+        cartelSupply(state, faction, 'Material') +
+        cartelSupply(state, faction, 'Fuel')
       )
     case 'Keeper':
       return held('Relic')

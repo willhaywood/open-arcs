@@ -40,7 +40,6 @@ import { hasTrait } from '../leaders.js'
 import {
   EMPATHS_VISION,
   HIDDEN_HARBORS,
-  KEEPERS_SOLIDARITY,
   MIRROR_PLATING,
   PREDICTIVE_SENSORS,
   RAIDER_EXOSUITS,
@@ -68,6 +67,7 @@ import {
   citiesInReserve,
   connectedSystems,
   gateCityTypes,
+  keepersSolidarityBars,
   keepersTrustBars,
   planetResource,
   rules,
@@ -83,7 +83,6 @@ import {
   securedCards,
   slotsInCourt,
 } from '../court.js'
-import type { Resource } from '../resources.js'
 import type { GameState } from '../state.js'
 import type { PipReturn } from './standard-actions.js'
 // Value import back into standard-actions is a cycle, but both sides only touch the other's
@@ -1218,13 +1217,11 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
    *   **Keeper's Solidarity** (lore22) — "Rivals cannot steal Guild cards from you while you have
    *   any resources of the same type", where the type is the card's own suit. The card's own
    *   example — Relics plus Sworn Guardians and neither can be stolen — is the two working
-   *   together. The resources you have are "everything in your play area, including resources
-   *   on cards, even if frozen" (the official FAQ), so what a mode keeps for the victim outside
-   *   their slots counts too, through the hook the ambitions read (`RuleHooks.alsoHolds`).
+   *   together (`keepersSolidarityBars`).
+   *
+   * What a player has is "everything in your play area, including resources on cards, even if
+   * frozen" (the official FAQ), and the supply on a Cartel they hold (`hasResource`).
    */
-  const solidarity = loreActive(state, victim, KEEPERS_SOLIDARITY)
-  const victimHolds = (r: Resource): boolean =>
-    countResource(state.resources, slotsOf(state, victim), r) + (state.hooks?.alsoHolds?.(state, victim, r) ?? 0) > 0
 
   // Resources, one option per occupied slot the keys can afford.
   for (const slot of slotsOf(state, victim)) {
@@ -1261,7 +1258,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
     const card = courtCard(id)
     const cost = card.keys ?? 0
     if (cost === 0 || cost > ctx.keys) continue
-    if (solidarity && card.suit !== undefined && victimHolds(card.suit)) continue
+    if (keepersSolidarityBars(state, victim, id)) continue
     options.push({
       type: 'battle/raid-take',
       ctx,
