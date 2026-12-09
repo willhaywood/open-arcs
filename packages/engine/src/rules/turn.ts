@@ -30,7 +30,7 @@ import {
 } from '../cards.js'
 import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
-import { citiesInReserve, rules, slotsOf } from '../control.js'
+import { citiesInReserve, keepersTrustBars, rules, slotsOf } from '../control.js'
 import { system as systemInfo } from '../board.js'
 import {
   CourtPile,
@@ -1130,11 +1130,13 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
           gained++
           continue
         }
-        // Supply dry — take one off a rival instead, if any is reachable.
+        // Supply dry — take one off a rival instead, if any is reachable. Keeper's Trust keeps it
+        // from a rival once the thief has one (`game-guilds.scala:77`, `hasStealable`).
         const victim = next.factions.find(
           (e) =>
             e !== faction &&
             !securedCards(next, e).includes(SWORN_GUARDIANS) &&
+            !keepersTrustBars(next, e, faction, r) &&
             tokenOf(next, e, r) !== undefined,
         )
         if (victim === undefined) break

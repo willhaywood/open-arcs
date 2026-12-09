@@ -13,14 +13,17 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CourtPile,
   Location,
   advance,
   connectedSystems,
   contentsOf,
   countResource,
   defaultRegistry,
+  guildPreludes,
   isOutraged,
   loreActive,
+  move,
   slotsOf,
   startGame,
   system as systemInfo,
@@ -296,6 +299,87 @@ describe('the Keeper\'s pair — what a raider may take', () => {
     const open = raid({ cards: ['bc23'], yellowHas: 'Fuel', yellowLore: ['lore22'], yellowElsewhere: { Relic: 0 } })
     expect(takes(shut, 'card')).toBe(0)
     expect(takes(open, 'card')).toBeGreaterThan(0)
+  })
+
+  it('Solidarity: the supply on a Cartel counts as resources its holder has', () => {
+    // The official FAQ: a player has the resources on Cartel cards. The Fuel Cartel is Fuel-suited,
+    // and yellow, with no Fuel in their slots, has the Fuel supply on it.
+    const shut = raid({ cards: ['bc06'], yellowHas: 'Relic', yellowLore: ['lore22'] })
+    const open = raid({ cards: ['bc06'], yellowHas: 'Relic' })
+    expect(takes(shut, 'card')).toBe(0)
+    expect(takes(open, 'card')).toBeGreaterThan(0)
+  })
+})
+
+describe("the Keeper's pair — what a Guild card may steal", () => {
+  /**
+   * Red holds `redCards` and `redHas`; yellow holds `yellowHas` and `yellowCards`, and `yellowLore`
+   * with Keeper declared. Blue is left as dealt.
+   */
+  function table(opts: {
+    redCards: string[]
+    redHas?: Record<string, number>
+    yellowHas: Record<string, number>
+    yellowCards?: string[]
+    yellowLore?: string[]
+  }): GameState {
+    let s = fresh()
+    let courtCards = s.courtCards
+    for (const id of opts.redCards) courtCards = move(courtCards, id, CourtPile.secured('red'))
+    for (const id of opts.yellowCards ?? []) courtCards = move(courtCards, id, CourtPile.secured('yellow'))
+    s = giveMix(giveMix({ ...s, courtCards }, 'red', opts.redHas ?? {}), 'yellow', opts.yellowHas)
+    if (opts.yellowLore !== undefined) s = declared(withLore(s, 'yellow', ...opts.yellowLore), 'Keeper')
+    return s
+  }
+  /** Empty the supply of `r`, its tokens set aside where nothing reads them. */
+  function drain(s: GameState, r: string): GameState {
+    const contents = new Map(s.resources.contents)
+    const at = new Map(s.resources.at)
+    const gone = contents.get(`supply:${r}`) ?? []
+    contents.set(`supply:${r}`, [])
+    contents.set('scrap', [...(contents.get('scrap') ?? []), ...gone])
+    for (const t of gone) at.set(t, 'scrap')
+    return { ...s, resources: { ...s.resources, contents, at } }
+  }
+  const fromYellow = (s: GameState, kind: string): string[] =>
+    guildPreludes(s, 'red')
+      .filter((o) => o.kind === kind && 'rival' in o && o.rival === 'yellow')
+      .map((o) => String('resource' in o ? o.resource : 'stolen' in o ? o.stolen : o.kind))
+      .sort()
+
+  it('Trust: Silver-Tongues cannot take a resource of a type the thief has', () => {
+    const shut = table({ redCards: ['bc20'], redHas: { Fuel: 1 }, yellowHas: { Fuel: 1, Relic: 1 }, yellowLore: ['lore21'] })
+    expect(fromYellow(shut, 'silver-tongues-resource')).toEqual(['Relic'])
+    const open = table({ redCards: ['bc20'], redHas: { Fuel: 1 }, yellowHas: { Fuel: 1, Relic: 1 } })
+    expect(fromYellow(open, 'silver-tongues-resource')).toEqual(['Fuel', 'Relic'])
+  })
+
+  it("Trust: a Cartel's holder has the supply on it, so the Cartel steals from a Trust only once that supply is gone", () => {
+    // Red's slots are empty: the Material red has is the supply on the Material Cartel.
+    const s = table({ redCards: ['bc03', 'bc20'], yellowHas: { Material: 1, Relic: 1 }, yellowLore: ['lore21'] })
+    expect(fromYellow(s, 'silver-tongues-resource')).toEqual(['Relic'])
+    expect(fromYellow(s, 'cartel')).toEqual([])
+    const dry = drain(s, 'Material')
+    expect(fromYellow(dry, 'silver-tongues-resource')).toEqual(['Material', 'Relic'])
+    expect(fromYellow(dry, 'cartel')).toEqual(['Material'])
+    // Keeper undeclared, the Cartel steals as before.
+    const open = table({ redCards: ['bc03'], yellowHas: { Material: 1 } })
+    expect(fromYellow(open, 'cartel')).toEqual(['Material'])
+  })
+
+  it('Solidarity: Silver-Tongues cannot take a Guild card of a suit its owner has', () => {
+    // Elder Broker is Relic-suited.
+    const shut = table({ redCards: ['bc20'], yellowHas: { Relic: 1 }, yellowCards: ['bc23'], yellowLore: ['lore22'] })
+    expect(fromYellow(shut, 'silver-tongues-card')).toEqual([])
+    const open = table({ redCards: ['bc20'], yellowHas: { Fuel: 1 }, yellowCards: ['bc23'], yellowLore: ['lore22'] })
+    expect(fromYellow(open, 'silver-tongues-card')).toEqual(['bc23'])
+  })
+
+  it("Solidarity: Sworn Guardians' own case, a Relic held keeps both the resources and the card", () => {
+    const shut = table({ redCards: ['bc20'], yellowHas: { Relic: 1 }, yellowCards: ['bc22'], yellowLore: ['lore22'] })
+    expect(guildPreludes(shut, 'red').filter((o) => 'rival' in o && o.rival === 'yellow')).toEqual([])
+    const open = table({ redCards: ['bc20'], yellowHas: { Fuel: 1 }, yellowCards: ['bc22'], yellowLore: ['lore22'] })
+    expect(fromYellow(open, 'silver-tongues-card')).toEqual(['bc22'])
   })
 })
 

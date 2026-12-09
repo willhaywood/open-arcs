@@ -198,10 +198,12 @@ Material):
 
 Three clauses, implemented in two places:
 
-- **The supply claim** (`metric`, rules/ambitions.ts): while secured, the holder counts the entire
-  token supply of that resource toward Tycoon, on top of the card's ordinary suit icon. "Can't
-  spend it" needs no code — spending draws from a faction's slots, and supply tokens are not in
-  them.
+- **The supply claim** (`cartelSupply`, control.ts, read by `metric`): while secured, the holder
+  counts the entire token supply of that resource toward Tycoon, on top of the card's ordinary
+  suit icon. "Can't spend it" needs no code — spending draws from a faction's slots, and supply
+  tokens are not in them. The official FAQ adds that a player has the resources on a Cartel, so
+  they count for Keeper's Trust and Keeper's Solidarity too (`hasResource`; docs/23 section 56),
+  and cannot be stolen.
 - **The scoring discard** (`applyCartels`, rules/ambitions.ts): after every chapter scoring while
   the card is held, each rival discards all their tokens of that resource to the supply — which
   the holder then counts, so a held Cartel snowballs. **Timing decision, recorded:** the card says

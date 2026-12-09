@@ -47,7 +47,7 @@ import {
 } from './court.js'
 import { LORE_CLEARS_OUTRAGE, hasLore, loreCard } from './lore.js'
 import { canSpendForPrelude, isOutraged } from './outrage.js'
-import { citiesInReserve, rules, slotsOf } from './control.js'
+import { citiesInReserve, keepersSolidarityBars, keepersTrustBars, rules, slotsOf } from './control.js'
 import { heldTokens, openSlots, parseResourceToken, slotCapacity, supplyOf } from './resources.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
@@ -286,28 +286,33 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * resources and every OTHER guild card, but Sworn Guardians itself is stealable — "Rivals
    * cannot steal your resources and other Guild cards. If this card is stolen, bury it." — and
    * the thief gets a buried card, not a kept one (docs/20 B2). A protected card is never offered
-   * (`isProtected`).
+   * (`isProtected`). The rival's Keeper's Trust keeps back the resources of a type the thief has,
+   * and their Keeper's Solidarity the cards of a suit they have, as on a raid
+   * (`game-guilds.scala:89,101`).
    */
   if (cards.includes(SILVER_TONGUES)) {
     for (const rival of state.factions) {
       if (rival === faction) continue
       if (securedCards(state, rival).includes(SWORN_GUARDIANS)) {
-        out.push({ kind: 'silver-tongues-card', card: SILVER_TONGUES, rival, stolen: SWORN_GUARDIANS })
+        if (!keepersSolidarityBars(state, rival, SWORN_GUARDIANS)) {
+          out.push({ kind: 'silver-tongues-card', card: SILVER_TONGUES, rival, stolen: SWORN_GUARDIANS })
+        }
         continue
       }
       for (const resource of spendable(state, rival)) {
+        if (keepersTrustBars(state, rival, faction, resource)) continue
         out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource })
       }
       // One offer per type in each place a mode keeps resources outside the slots.
       const seen = new Set<string>()
       for (const { token, from } of state.hooks.alsoStealable?.(state, rival) ?? []) {
         const resource = parseResourceToken(token).resource
-        if (seen.has(`${from}|${resource}`)) continue
+        if (seen.has(`${from}|${resource}`) || keepersTrustBars(state, rival, faction, resource)) continue
         seen.add(`${from}|${resource}`)
         out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource, token, from })
       }
       for (const stolen of securedCards(state, rival)) {
-        if (isProtected(stolen)) continue
+        if (isProtected(stolen) || keepersSolidarityBars(state, rival, stolen)) continue
         out.push({ kind: 'silver-tongues-card', card: SILVER_TONGUES, rival, stolen })
       }
     }
@@ -326,7 +331,12 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
     }
   }
 
-  // Material / Fuel Cartel — take that resource off a rival. Sworn Guardians blocks it.
+  /*
+   * Material / Fuel Cartel — take that resource off a rival. Sworn Guardians blocks it, and so
+   * does the rival's Keeper's Trust whenever the thief has that resource. The holder has the
+   * supply on the Cartel (the official FAQ, `hasResource`), so Keeper's Trust bars a Cartel's steal
+   * until that supply is empty and the holder has none of it in their slots.
+   */
   for (const [card, resource] of [
     [MATERIAL_CARTEL, 'Material'],
     [FUEL_CARTEL, 'Fuel'],
@@ -335,6 +345,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
     for (const rival of state.factions) {
       if (rival === faction) continue
       if (securedCards(state, rival).includes(SWORN_GUARDIANS)) continue
+      if (keepersTrustBars(state, rival, faction, resource)) continue
       if (spendable(state, rival).includes(resource)) {
         out.push({ kind: 'cartel', card, rival, resource })
       }

@@ -14,8 +14,9 @@ import { connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
 import type { ColorId, FactionId, LocationId, Piece, SystemId } from './ids.js'
-import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
-import { RESOURCES, ResourceSlot, countResource, slotCapacity, usableSlots } from './resources.js'
+import { FUEL_CARTEL, MATERIAL_CARTEL, courtCard, securedCards } from './court.js'
+import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_SOLIDARITY, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
+import { RESOURCES, ResourceSlot, countResource, slotCapacity, supplyOf, usableSlots } from './resources.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
 import { contentsOf } from './tracker.js'
@@ -179,13 +180,52 @@ export function slotsOf(state: SlotView, faction: FactionId): LocationId[] {
 }
 
 /**
+ * The supply a Cartel keeps for its holder: "You keep the <resource> supply on here. (You add it
+ * to Tycoon but can't spend it.)" The whole supply of that kind, while `faction` holds its Cartel.
+ * The official FAQ: a player has the resources on Cartel cards. They count for the ambitions and
+ * for Keeper's cards, and cannot be spent or stolen.
+ */
+export function cartelSupply(
+  state: Pick<GameState, 'resources' | 'courtCards'>,
+  faction: FactionId,
+  r: Resource,
+): number {
+  const cartel = r === 'Material' ? MATERIAL_CARTEL : r === 'Fuel' ? FUEL_CARTEL : undefined
+  return cartel !== undefined && securedCards(state, faction).includes(cartel) ? supplyOf(state.resources, r).length : 0
+}
+
+/**
+ * Whether `faction` has a resource of kind `r`, as Keeper's cards read it: anywhere in their play
+ * area. That is their slots, what a mode keeps for them outside the slots (`RuleHooks.alsoHolds`,
+ * the hook the ambitions read; the official FAQ counts frozen resources as had), and the supply on
+ * a Cartel they hold (`cartelSupply`).
+ */
+export function hasResource(state: GameState, faction: FactionId, r: Resource): boolean {
+  return (
+    countResource(state.resources, slotsOf(state, faction), r) +
+      (state.hooks?.alsoHolds?.(state, faction, r) ?? 0) +
+      cartelSupply(state, faction, r) >
+    0
+  )
+}
+
+/**
  * Keeper's Trust (lore21), while Keeper is declared: "Rivals cannot steal resources from you that
  * are the same as resources they have already." True when `victim`'s card keeps `thief` from
- * stealing `r`: by a raid, or by the campaign's Council steal. What the thief has is everything in
- * their play area: the official FAQ counts resources on cards as had, so what a mode keeps for them
- * outside their slots counts too, through the hook the ambitions read (`RuleHooks.alsoHolds`).
+ * stealing `r`: by a raid, by Silver-Tongues, a Cartel or an Interest, or by the campaign's Council
+ * steal.
  */
 export function keepersTrustBars(state: GameState, victim: FactionId, thief: FactionId, r: Resource): boolean {
-  if (!loreActive(state, victim, KEEPERS_TRUST)) return false
-  return countResource(state.resources, slotsOf(state, thief), r) + (state.hooks?.alsoHolds?.(state, thief, r) ?? 0) > 0
+  return loreActive(state, victim, KEEPERS_TRUST) && hasResource(state, thief, r)
+}
+
+/**
+ * Keeper's Solidarity (lore22), while Keeper is declared: "Rivals cannot steal Guild cards from you
+ * while you have any resources of the same type", the type being the card's suit. True when
+ * `victim`'s card keeps Guild card `card` from being stolen: by a raid or by Silver-Tongues.
+ */
+export function keepersSolidarityBars(state: GameState, victim: FactionId, card: string): boolean {
+  if (!loreActive(state, victim, KEEPERS_SOLIDARITY)) return false
+  const suit = courtCard(card).suit
+  return suit !== undefined && hasResource(state, victim, suit)
 }
