@@ -65,6 +65,12 @@ export const ResourceSlot = {
    * hook); nothing in the base game is ever released.
    */
   released: (f: FactionId): LocationId => `released:${f}`,
+  /**
+   * The two-player game's ambition boxes: the resources set out on them at setup, out of play and
+   * counted at scoring as a third player's (rulebook Setup K, p19). One pile for the four boxes:
+   * which box a token is on follows from its kind (`PHANTOM_AMBITION`). Empty above two players.
+   */
+  ambitionBoxes: (): LocationId => 'ambition-boxes',
 } as const
 
 /** The faction whose slot, card slot, overflow or released pile `location` is. */
@@ -119,6 +125,20 @@ export function registerResources(tracker: Tracker, factions: readonly FactionId
     t = register(t, ResourceSlot.cardSlot(f, 'lore13'))
     t = register(t, ResourceSlot.overflow(f))
     t = register(t, ResourceSlot.released(f))
+  }
+  return register(t, ResourceSlot.ambitionBoxes())
+}
+
+/**
+ * Set out a token of each of `kinds` on the two-player ambition boxes, from the supply. Where the
+ * supply has run out of a kind, as many as it has: "If the resource supply empties, just place as
+ * much as you can" (campaign rulebook, Act II setup E).
+ */
+export function setOutOnAmbitionBoxes(tracker: Tracker, kinds: readonly Resource[]): Tracker {
+  let t = tracker
+  for (const r of kinds) {
+    const token = supplyOf(t, r).at(-1)
+    if (token !== undefined) t = move(t, token, ResourceSlot.ambitionBoxes())
   }
   return t
 }

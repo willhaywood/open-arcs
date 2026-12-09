@@ -11,7 +11,7 @@ import type { Action } from '../action.js'
 import { Continue as C } from '../continue.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
-import { system as systemInfo } from '../board.js'
+import { allSystems, system as systemInfo } from '../board.js'
 import { AGENTS_PER_FACTION, BASE_COURT, CourtPile, courtSlots } from '../court.js'
 import { CardLocation, Location, figureId } from '../ids.js'
 import type { ColorId, Piece } from '../ids.js'
@@ -19,7 +19,15 @@ import { ANCIENT_HOLDINGS, hasLore } from '../lore.js'
 import { shuffle } from '../rng.js'
 import type { GameState } from '../state.js'
 import type { Resource } from '../resources.js'
-import { RESOURCES, ResourceSlot, gain, registerResources, slotCapacity, usableSlots } from '../resources.js'
+import {
+  RESOURCES,
+  ResourceSlot,
+  gain,
+  registerResources,
+  setOutOnAmbitionBoxes,
+  slotCapacity,
+  usableSlots,
+} from '../resources.js'
 import { contentsOf, move, place, register } from '../tracker.js'
 import { StartChapter } from './turn.js'
 
@@ -63,7 +71,11 @@ function performStartSetup(state: GameState): RuleResult {
   }
 
   // Resource supply and per-faction slots.
-  const resources = registerResources(state.resources, state.factions)
+  let resources = registerResources(state.resources, state.factions)
+  // Setup K, two players only: the resources of the six planets under the out-of-play markers go
+  // on the ambition boxes, and are out of the supply for the game.
+  const boxed = state.factions.length === 2 ? outOfPlayResources(state) : []
+  resources = setOutOnAmbitionBoxes(resources, boxed)
 
   // The court: a shuffled deck, four display slots, a secured pile per faction, a discard.
   let courtCards = register(state.courtCards, CourtPile.deck())
@@ -81,10 +93,19 @@ function performStartSetup(state: GameState): RuleResult {
     courtCards = move(courtCards, top, CourtPile.slot(n))
   }
 
+  const log = boxed.length === 0 ? state.log : [...state.log, `On the ambition boxes, out of play: ${boxed.join(', ')}`]
   return {
-    state: { ...state, figures, cards, resources, courtCards, rng },
+    state: { ...state, figures, cards, resources, courtCards, rng, log },
     continue: C.then(SeatSetup(0)),
   }
+}
+
+/** The resources of the planets in the clusters the board leaves out of play. */
+function outOfPlayResources(state: GameState): Resource[] {
+  const inPlay = new Set(state.board.clusters)
+  return allSystems()
+    .filter((s) => !s.isGate && !s.fateOnly && !inPlay.has(s.cluster) && s.resource !== null)
+    .map((s) => s.resource as Resource)
 }
 
 function startingPieces(color: ColorId): string[] {

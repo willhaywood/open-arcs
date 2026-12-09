@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  AMBITIONS,
   COLOR_IDS,
   Continue,
   FACTION_IDS,
   Location,
+  RESOURCES,
+  ResourceSlot,
   RuleRegistry,
   advance,
   allSystems,
@@ -24,6 +27,7 @@ import {
   encodeAction,
   figureId,
   freeSlots,
+  heldTokens,
   isFaction,
   move,
   martyrPairs,
@@ -31,6 +35,7 @@ import {
   nextInt,
   observe,
   parseFigureId,
+  parseResourceToken,
   phantomHolding,
   pieceName,
   prependRuleModule,
@@ -39,7 +44,9 @@ import {
   rules,
   shuffle,
   sideName,
+  slotsOf,
   startGame,
+  supplyOf,
   targetsAt,
   unhandled,
   withArticle,
@@ -682,17 +689,29 @@ describe('rule hooks: where a mode changes a base rule', () => {
       expect(buildsAt({ ...state, hooks: { mayBuildIn: () => undefined } })).toEqual([])
     })
 
-    it('phantomHolding: a mode may lay out the two-player tokens itself', () => {
+    it('two players: setup sets out the out-of-play planets\' resources on the ambition boxes (Setup K)', () => {
       const two = startGame({ board: 'Board2Frontiers', factions: ['red', 'yellow'], seed: 1 }).state
-      const base = phantomHolding(two, 'Tycoon')
-      const laidOut: GameState = {
-        ...two,
-        hooks: { phantomHolding: (_st, a) => (a === 'Tycoon' ? 5 : undefined) },
+      const boxed = contentsOf(two.resources, ResourceSlot.ambitionBoxes())
+      const inPlay = new Set(two.board.clusters)
+      const covered = allSystems()
+        .filter((s) => !s.isGate && !s.fateOnly && !inPlay.has(s.cluster) && s.resource !== null)
+        .map((s) => String(s.resource))
+      expect(covered).toHaveLength(6)
+      expect(boxed.map((id) => parseResourceToken(id).resource).sort()).toEqual([...covered].sort())
+      expect(two.log).toContain(`On the ambition boxes, out of play: ${covered.join(', ')}`)
+      // Out of the supply: each kind's five tokens are on the boxes, in a player's slots, or there.
+      for (const r of RESOURCES) {
+        const of = (ids: readonly string[]) => ids.filter((id) => parseResourceToken(id).resource === r).length
+        const held = two.factions.reduce((n, f) => n + of(heldTokens(two.resources, slotsOf(two, f))), 0)
+        expect(supplyOf(two.resources, r).length).toBe(5 - of(boxed) - held)
       }
-      expect(phantomHolding(laidOut, 'Tycoon')).toBe(5)
-      // `undefined` is the base rule, for the ambitions the mode says nothing about.
-      const silent: GameState = { ...two, hooks: { phantomHolding: () => undefined } }
-      expect(phantomHolding(silent, 'Tycoon')).toBe(base)
+      // They count as the third player's, each for the ambition of its kind.
+      expect(AMBITIONS.reduce((n, a) => n + phantomHolding(two, a), 0)).toBe(6)
+      expect(phantomHolding(two, 'Tyrant')).toBe(0)
+      // Above two players nothing is set out.
+      const three = startGame({ board: 'Board3Frontiers', factions: ['red', 'yellow', 'blue'], seed: 1 }).state
+      expect(contentsOf(three.resources, ResourceSlot.ambitionBoxes())).toEqual([])
+      expect(AMBITIONS.reduce((n, a) => n + phantomHolding(three, a), 0)).toBe(0)
     })
 
     it('alsoHolds: a mode may have a faction hold resources outside its slots', () => {

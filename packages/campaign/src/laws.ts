@@ -13,8 +13,6 @@
 import {
   EMPATHS_BOND,
   Location,
-  PHANTOM_AMBITION,
-  allSystems,
   contentsOf,
   isFaction,
   loreActive,
@@ -22,7 +20,7 @@ import {
   present,
   rules,
 } from '@arcs/engine'
-import type { ColorId, FactionId, FigureId, GameState, Resource, RuleHooks, SystemId } from '@arcs/engine'
+import type { ColorId, FactionId, FigureId, GameState, RuleHooks, SystemId } from '@arcs/engine'
 
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { overseersAllow } from './advocate.js'
@@ -240,24 +238,6 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   /* A Free starport builds ships and launches catapults for whoever controls its system (p15). */
   mayUseStarport(state, faction, starport, s) {
     return parseFigureId(starport).color === 'free' ? rules(state, faction, s) : undefined
-  },
-
-  /*
-   * Two players only (campaign rulebook p5, step Q): the six resource tokens matching the planets
-   * of the Empire's two clusters go on the ambition boxes. The base two-player rule reads the
-   * clusters a board leaves out, and the campaign leaves none out.
-   */
-  phantomHolding(state, ambition) {
-    if (state.factions.length !== 2) return undefined
-    const clusters = campaignState(state).imperialClusters
-    return allSystems().filter(
-      (s) =>
-        !s.isGate &&
-        !s.fateOnly &&
-        clusters.includes(s.cluster) &&
-        s.resource !== null &&
-        PHANTOM_AMBITION[s.resource as Resource] === ambition,
-    ).length
   },
 
   /*

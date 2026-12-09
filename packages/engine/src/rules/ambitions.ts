@@ -14,8 +14,6 @@
  */
 
 import type { Action } from '../action.js'
-import { allSystems } from '../board.js'
-import type { BoardVariant } from '../board.js'
 import type { Suit } from '../cards.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
@@ -30,8 +28,10 @@ import { CardLocation, Location, parseFigureId } from '../ids.js'
 import type { FactionId, LocationId } from '../ids.js'
 import { hasTrait } from '../leaders.js'
 import {
+  ResourceSlot,
   countResource,
   heldTokens,
+  isResourceToken,
   parseResourceToken,
   slotCapacity,
   spendToken,
@@ -162,10 +162,9 @@ export const PHANTOM_AMBITION: Readonly<Partial<Record<Resource, Ambition>>> = {
   Psionic: 'Empath',
 }
 
-/** Enough of a game to work out the out-of-play resources: `GameState` and `ObservedState` both fit. */
+/** Enough of a game to read the ambition boxes: `GameState` and `ObservedState` both fit. */
 export interface PhantomView {
-  readonly board: BoardVariant
-  readonly factions: readonly FactionId[]
+  readonly resources: GameState['resources']
 }
 
 /**
@@ -177,29 +176,17 @@ export interface PhantomView {
  * the power, but they never gain any. Weapons on Warlord count as Trophies, which falls out of the
  * table above rather than needing a case.
  *
- * Derived rather than stored: the out-of-play clusters are the ones missing from `board.clusters`,
- * every planet's resource is already in the topology, and none of it changes during a game. That
- * keeps rule 1 of docs/17 intact — nothing new is persisted, and replay reproduces it for free.
+ * The tokens are on the boxes, out of the supply ("Otherwise, these resources are out of play"):
+ * the base setup sets them out (`rules/setup.ts`), and a mode with a setup of its own sets out its
+ * own. This reads the pile. A save replays its setup, so the pile comes back with it.
  *
- * **Zero above two players**, which is what keeps the 3-4 player game and its bot baseline
- * untouched. Three players also cover two clusters, so the count would otherwise be non-zero there
- * and quietly change every ambition in the game.
+ * **Zero above two players**: nothing is set out there, which keeps the 3-4 player game and its bot
+ * baseline untouched.
  */
 export function phantomHolding(state: PhantomView, ambition: Ambition): number {
-  // A mode may lay the tokens out by its own setup (`RuleHooks.phantomHolding`). Only a full game
-  // state carries hooks; an observed one has none and takes the base rule.
-  const hooked = (state as Partial<GameState>).hooks?.phantomHolding?.(state as GameState, ambition)
-  if (hooked !== undefined) return hooked
-  if (state.factions.length !== 2) return 0
-  const inPlay = new Set(state.board.clusters)
-  return allSystems().filter(
-    (s) =>
-      !s.isGate &&
-      !s.fateOnly &&
-      !inPlay.has(s.cluster) &&
-      s.resource !== null &&
-      PHANTOM_AMBITION[s.resource as Resource] === ambition,
-  ).length
+  const boxes = state.resources.contents.get(ResourceSlot.ambitionBoxes()) ?? []
+  return boxes.filter((id) => isResourceToken(id) && PHANTOM_AMBITION[parseResourceToken(id).resource] === ambition)
+    .length
 }
 
 /**
@@ -209,7 +196,7 @@ export function phantomHolding(state: PhantomView, ambition: Ambition): number {
  * different bug: scoring would misplace, and a bot would misjudge what it is up against.
  */
 export function rivalHoldings(
-  state: MetricView & PhantomView,
+  state: MetricView & PhantomView & { readonly factions: readonly FactionId[] },
   self: FactionId,
   ambition: Ambition,
 ): readonly number[] {

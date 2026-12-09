@@ -255,7 +255,8 @@ The rules here are the game's own law cards, which the repo holds as art
   damaged. The base rule read rival players only; rulebook 7.2.2 says "anyone other than you",
   and in a base game the two are the same set.
 - **Two players.** The six resource tokens matching the planets of the Empire's two clusters
-  sit on the ambition boxes and score as the base game's two-player tokens do.
+  sit on the ambition boxes and score as the base game's two-player tokens do. (Since section 54
+  they are tokens taken out of the supply, as the base game's now are.)
 
 **"May add" has no question of its own.** The card says a regent *may* add Imperial ships to
 its attack. The attacker already chooses how many dice to roll and which ships take its
@@ -280,7 +281,7 @@ the fleet.
 | `takesLosses` | When the defender is not a player, the attacker's losses go home |
 | `mayRepair` | A faction repairs its own pieces |
 | `mayUseStarport` | A faction builds at, and catapults from, its own starports |
-| `phantomHolding` | The two-player tokens are the planets of the clusters left out |
+| `phantomHolding` | The two-player tokens are the planets of the clusters left out (removed in section 54: both setups now set the tokens out themselves) |
 
 Two base rules were widened rather than hooked, and are the same in a base game: a build is
 damaged under *any* color's control, and a destroyed piece with no one to take it as a trophy
@@ -2618,7 +2619,8 @@ fates for Act II, Acts II and III, and bots.
   deck (p7). It also flips the Council to In Session, so the Intermission leaves its face alone.
 - **The two-player ambition boxes** are not tokens here. The two-player setup counts the planets of
   the Empire's two clusters (section 8), so emptying the boxes empties that list of clusters. Act
-  II's setup rolls two new clusters for them (p7).
+  II's setup rolls two new clusters for them (p7). (Since section 54 they are tokens, and the
+  Intermission returns them to the supply. The Empire's clusters are no longer emptied.)
 - **Arranging comes after Repair & Destroy,** the last step that can send a city back. The rulebook
   does not place it; the base rules make a player discard a resource they cannot hold.
 - **The leader** is named by the act's result, earliest in seating order if level, as before.
@@ -3748,3 +3750,72 @@ be spent.
 - `packages/campaign/test/edicts.test.ts`, 2 new tests: a Weapon on the Imperial Trust counts for
   the First Regent, and two on the Merchant League for its holder, added to those in their slots;
   Imperial Officers counts 1. With the change removed, both fail.
+
+## 54. The two-player ambition boxes take their tokens out of the supply
+
+An item from the Act I readiness review's smaller rules gaps (item 15). The base game and the
+campaign both had it, and both are fixed here.
+
+**The rule.** At two players, setup places six resource tokens on the ambition boxes: in the base
+game those of the planets under the out-of-play markers (base rulebook Setup K), in the campaign
+those of the planets in the Empire's two clusters (campaign rulebook p5, step Q). Scoring counts
+them as a third player's, and "otherwise, these resources are out of play" (base rulebook p19). At
+the Intermission they go back to the supply (p28). Physically, they are six of the 25 tokens.
+
+**What was wrong.** The tokens on the boxes were worked out from the board whenever they were
+counted, and never taken out of the supply. A two-player game had 25 tokens to go round rather than
+19: more to gain, a larger supply for the Cartels' Tycoon claim, and, in the campaign, more for the
+Imperial Trust and the Demand to draw on. docs/08 recorded the derived count as a deliberate choice
+("derived, never stored"); the project owner chose to fix it in both modes.
+
+**As built.**
+
+- **One pile for the four boxes** (`ResourceSlot.ambitionBoxes()`, engine `resources.ts`),
+  registered with the supply. Which box a token is on follows from its kind (`PHANTOM_AMBITION`).
+  `setOutOnAmbitionBoxes` moves a token of each kind asked for out of the supply, as many as the
+  supply has ("If the resource supply empties, just place as much as you can", Act II setup E).
+- **The base setup** (`performStartSetup`) sets out the out-of-play planets' six at two players,
+  and logs them: "On the ambition boxes, out of play: Weapon, Fuel, ...". The campaign's board
+  leaves no cluster out, so in a campaign it sets out nothing.
+- **The campaign's Empire step** (`performEmpire`, `setup.ts`) sets out the six of the Empire's
+  clusters at two players, with the same line. With the table set first this comes before the
+  players take their starting resources, as in the rulebook; otherwise after.
+- **`phantomHolding`** reads the pile. It no longer reads the board or the player count, and the
+  `phantomHolding` hook the campaign answered is removed (section 8's table).
+- **The Intermission** (`clearPieces`) returns the pile to the supply: "Intermission: the ambition
+  boxes are emptied, 6 resources back to the supply". It no longer empties the Empire's clusters
+  in the campaign state, which it did only so that the derived count read nothing.
+- A save replays its setup, so the pile comes back with it: the journal is still the only thing
+  saved (docs/17). A two-player save from before this change replays with a smaller supply, and
+  may diverge where it gained a token the supply no longer has.
+
+**Not built.** Act II's setup rolls two clusters for the boxes (p7, step E). Act II is not built.
+
+**Checks.**
+
+- `packages/engine/test/engine.test.ts`: the base two-player setup sets out the six covered
+  planets' tokens, each kind's five are on the boxes, in a player's slots or in the supply, and
+  three players set out none. It replaces the test of the removed hook.
+- `packages/engine/test/two-player.test.ts`: the four tests of the boxes read a game just set up
+  instead of a bare board.
+- `packages/engine/test/ambitions.test.ts`: the test where the boxes take first now puts three
+  Psionics on them rather than setting the hook.
+- `packages/campaign/test/empire-and-free.test.ts`, 1 new test and 1 widened: the campaign's six
+  are out of the supply, for eight seeds; none at three or four players.
+- `packages/campaign/test/intermission.test.ts`: the Intermission puts each token back in its
+  supply.
+- `packages/campaign/test/caretaker.test.ts`: the Golem Beacon test picks an ambition whose box
+  yellow can pass from what the supply has left, since the box's own tokens are out of it.
+
+**Bot pins moved.** A smaller supply re-deals every two-player bot game. The three pins that drive
+one were re-found; the three- and four-player games and the frozen baseline did not move.
+
+- `prelude-loops.test.ts`, Tycoon's Ambition: the same seed (175), now decision 447, a later turn
+  of the same kind.
+- `prelude-loops.test.ts`, Tycoon's Charm: seed 5030 no longer goes round, and none of seeds
+  5000-5199 does at hard. From a real position of that game (decision 305, yellow's Prelude) the
+  seat is played by a bot that always takes the trade, as the Build loop's test already does. The
+  gate takes the trade off the bot's menu at decision 313.
+- `search-rounds.test.ts`: re-derived by the protocol its docstring records (12-salt screen of
+  games 36-47, then 48 salts). The pin is game 45 step 290. At the old position and at the other
+  best candidate the cross-round bot chose a middling lead; the docstring records both.
