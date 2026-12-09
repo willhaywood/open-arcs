@@ -750,20 +750,16 @@ export function performFreeCity(state: GameState, action: Action): RuleResult {
   const then = action['then']
   const owner = parseFigureId(city).color
 
-  let figures = move(state.figures, city, Location.reserve(owner))
-  const free = contentsOf(figures, Location.reserve('free')).find((id) => parseFigureId(id).piece === 'City')
-  if (free !== undefined) figures = move(figures, free, Location.system(s))
+  // The Free supply is sized never to run out (`FREE_CITIES`).
+  const free = contentsOf(state.figures, Location.reserve('free')).find((id) => parseFigureId(id).piece === 'City')
+  if (free === undefined) throw new Error('the Free supply has no city left')
+  const figures = move(move(state.figures, city, Location.reserve(owner)), free, Location.system(s))
   // "If the old piece was damaged, the new piece is placed damaged" (p17).
   const damaged = state.damaged.filter((id) => id !== city)
   const next: GameState = {
-    ...said(
-      state,
-      free !== undefined
-        ? `Song of Freedom: ${owner}'s city in ${s} became a Free city`
-        : `Song of Freedom: ${owner}'s city in ${s} was removed (no Free city is left)`,
-    ),
+    ...said(state, `Song of Freedom: ${owner}'s city in ${s} became a Free city`),
     figures,
-    damaged: free !== undefined && state.damaged.includes(city) ? [...damaged, free] : damaged,
+    damaged: state.damaged.includes(city) ? [...damaged, free] : damaged,
   }
   // The city back on its owner's board covers a resource slot, so the owner then discards what
   // they can no longer hold.

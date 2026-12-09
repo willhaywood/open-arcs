@@ -75,10 +75,17 @@ export const CAMPAIGN_BOARD = 'BoardFull'
  * The non-player reserves, from the campaign rulebook's table setup (p4): 24 Blight tokens,
  * 28 Free cities and 14 Free starports. The fifteen Imperial ships are the reference's count
  * (game.scala:799); setup places eight.
+ *
+ * Free cities are the exception: 60, not the box's 28. "In the rare event that you must place a
+ * Free building but the supply is empty, use a proxy piece" (p15), so the Free supply is never
+ * meant to run out. The board has 26 building slots, and a Free city destroyed stays a trophy
+ * until the Intermission, so an act would need over 30 Song of Freedom cities on top of a board
+ * full of Free cities to empty it. Setup places 4 to 9. Nothing places a Free starport after
+ * setup, so those stay at the box's count.
  */
 export const IMPERIAL_SHIPS = 15
 export const BLIGHT_PIECES = 24
-export const FREE_CITIES = 28
+export const FREE_CITIES = 60
 export const FREE_STARPORTS = 14
 
 /** The pairs of clusters the Empire can start in: any two that are neighbors around the map. */
