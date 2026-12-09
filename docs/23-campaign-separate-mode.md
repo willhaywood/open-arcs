@@ -2708,7 +2708,7 @@ Merchant League.
 **Not built, or open.**
 
 - **Agents back before the count.** A Fiasco FAQ ruling returns agents before counting. The count
-  still runs first. It is a separate item on the Act I readiness list.
+  still runs first. It is a separate item on the Act I readiness list. (Built since: section 52.)
 
 **Checks.**
 
@@ -3689,3 +3689,30 @@ order. Here they go in seating order. Nothing a regent gives changes what anothe
 - `packages/campaign/test/edicts.test.ts`, 4 new tests: two Relics in a 3-key and a 1-key slot
   are two choices, each emptying its own slot; two at the same cost are one; a collect naming no
   slot takes from the last; a slot of another player's is refused.
+
+## 52. Diplomatic Fiasco sends its agents home before the count
+
+An item from the Act I readiness review's smaller rules gaps (item 7, open in section 33). The
+Fiasco's Crisis counted each player's agents in supply, and only then buried the card and sent the
+agents on it home.
+
+**The source.** The official FAQ for Diplomatic Fiasco rules that the agents on the card are
+returned first and the supply counted after. The reference implementation counts first, as this
+did (game-fates-common.scala:225-246). The FAQ is the authority.
+
+**As built.**
+
+- **The Crisis** (`performCourtCrises`, `court.ts`) sends the agents on the card home before the
+  count, and says so: "Diplomatic Fiasco: 2 agents on it went back to their supplies before the
+  count". The card is buried after the discards, as before.
+- **With a card attached** to the Fiasco, its agents stay for that card (p27), so they go to
+  nobody's supply and are not counted. The step that sends a buried card's agents home
+  (`agentsHome`) is now shared by every Crisis, and holds that rule in one place.
+- **Secured,** the card has no agents left on it when the rivals count: the securer's went home and
+  the rivals' were captured by the secure itself.
+
+**Checks.**
+
+- `packages/campaign/test/court.test.ts`, 2 new tests: a player whose only agents are on the card
+  counts them and discards nothing; with a card attached, the agents stay on the slot for it and
+  the player discards. With the change removed, the first fails.

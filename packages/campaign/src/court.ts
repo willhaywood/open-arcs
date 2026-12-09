@@ -232,18 +232,25 @@ function bury(state: GameState, card: string): GameState {
 }
 
 /**
+ * The agents on a card leaving the row go back to their owners' supplies. With a card attached,
+ * they stay for it: "Place all agents from the removed card onto the previously attached card"
+ * (p27). Agents stand on the slot, so they need not move.
+ */
+function agentsHome(state: GameState, slot: number): GameState {
+  if (attachedTo(state, slot) !== undefined) return state
+  let figures = state.figures
+  for (const id of agentsOn(state, slot)) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+  return { ...state, figures }
+}
+
+/**
  * A Crisis takes a card out of the row: "return all agents on it and draw a card from the Court
  * deck to refill the Court" (p18).
  */
 function buryFromRow(state: GameState, slot: number): GameState {
   const card = cardIn(state, slot)
   if (card === undefined) return state
-  let figures = state.figures
-  // With a card attached, the agents stay for it: "Place all agents from the removed card onto
-  // the previously attached card" (p27). Agents stand on the slot, so they need not move.
-  const kept = attachedTo(state, slot) === undefined ? agentsOn(state, slot) : []
-  for (const id of kept) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
-  const refilled = refill(bury({ ...state, figures }, card), slot)
+  const refilled = refill(bury(agentsHome(state, slot), card), slot)
   const drawn = cardIn(refilled, slot)
   return drawn === undefined ? refilled : said(refilled, `${courtCard(drawn).name} was drawn into the Court in its place`)
 }
@@ -515,7 +522,7 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return { state: intrigueCrisis(opened, slot), continue: C.then(report) }
     case DIPLOMATIC_FIASCO:
       return {
-        state: said(opened, 'Diplomatic Fiasco: a crisis'),
+        state: fiascoAgentsHome(said(opened, 'Diplomatic Fiasco: a crisis'), slot),
         continue: C.then(Fiasco(state.initiativeOrder, { type: 'campaign/bury-slot', slot, then: report })),
       }
     case SONG_OF_FREEDOM:
@@ -585,6 +592,18 @@ const guildsOf = (state: GameState, faction: FactionId): string[] =>
   securedCards(state, faction).filter((id) => courtCard(id).kind === 'guild')
 
 const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
+
+/**
+ * The agents on Diplomatic Fiasco go home before its Crisis counts anyone's supply: the official
+ * FAQ for the card rules that they are returned first. With a card attached they stay for it, and
+ * are in nobody's supply. Taken by a secure, the card has no agents left on it by then.
+ */
+function fiascoAgentsHome(state: GameState, slot: number): GameState {
+  const home = agentsHome(state, slot)
+  const sent = agentsOn(state, slot).length - agentsOn(home, slot).length
+  if (sent === 0) return home
+  return said(home, `Diplomatic Fiasco: ${count(sent, 'agent')} on it went back to their supplies before the count`)
+}
 
 /**
  * Diplomatic Fiasco: "each player with more Guild cards than agents in their supply must discard
