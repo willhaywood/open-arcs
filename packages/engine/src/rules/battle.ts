@@ -1163,11 +1163,20 @@ function razeOutrage(state: GameState, ctx: Resolve): GameState {
  * expansion's Vow of Fairness, which is why the earlier note lumping them in was wrong.
  *
  * **Sworn Guardians** stops all of it — nothing of that faction's is stealable.
+ *
+ * **Only with an attacking ship left.** The base rulebook raids only while at least one attacking
+ * ship survives the hits (p14, the battle's fifth step; p16, Raiding), so keys rolled by a fleet
+ * the hits wiped out buy nothing. The fleet is `battleFleet`'s, so a mode's ships that joined the
+ * attack count, as HRF counts the Imperial ships a regent chose to attack with
+ * (game-battle.scala:393).
  */
 function offerRaid(state: GameState, ctx: Resolve): Continue {
   const settle = { type: 'battle/settle', ctx } as Action
   const victim = defendingFaction(state, ctx.enemy)
   if (ctx.keys <= 0 || victim === undefined) return C.then(settle)
+  if (battleFleet(state, ctx.system, ctx.faction).length === 0) {
+    return C.log(`${ctx.faction} has no attacking ships left to raid with`, C.then(settle))
+  }
 
   const options: Action[] = []
 

@@ -445,7 +445,10 @@ describe('Dealmakers cannot be raided away', () => {
       razed: false,
       then: STOP,
     }
-    const stoppable: GameState = { ...state, ruleChain: [...state.ruleChain, 'test-terminal'] }
+    // A red ship in the system, since a raid needs an attacking ship left (p14).
+    const ship = contentsOf(state.figures, Location.reserve('red')).find((id) => parseFigureId(id).piece === 'Ship')!
+    const figures = move(state.figures, ship, Location.system(state.board.systems[0]!))
+    const stoppable: GameState = { ...state, figures, ruleChain: [...state.ruleChain, 'test-terminal'] }
     const out = advance(stoppable, { type: 'battle/finish', ctx } as never, terminal)
     return out.continue.kind === 'ask' ? out.continue.actions.filter((a) => a.type === 'battle/raid-take') : []
   }

@@ -700,6 +700,9 @@ describe('the raid spends keys on a choice', () => {
       ca.set(id, CourtPile.secured('yellow'))
     }
     s = { ...s, courtCards: { ...s.courtCards, contents: cc, at: ca } }
+    // A red ship in the system, since a raid needs an attacking ship left (p14).
+    const ship = contentsOf(s.figures, Location.reserve('red')).find((id) => parseFigureId(id).piece === 'Ship')!
+    s = { ...s, figures: move(s.figures, ship, Location.system(system)) }
 
     const ctx = {
       faction: 'red', system, enemy: 'yellow',
@@ -724,6 +727,26 @@ describe('the raid spends keys on a choice', () => {
     expect(menu.some((l) => l.startsWith('Take Fuel'))).toBe(true)
     expect(menu.some((l) => l.includes('Mining Interest'))).toBe(true)
     expect(menu.some((l) => l.startsWith('Stop raiding'))).toBe(true)
+  })
+
+  it('needs an attacking ship left: with none, the keys buy nothing (p14, p16)', () => {
+    const { state, ctx } = loot(3)
+    const ships = contentsOf(state.figures, Location.system(ctx.system)).filter((id) => id.startsWith('red/Ship/'))
+    let figures = state.figures
+    for (const id of ships) figures = move(figures, id, Location.reserve('red'))
+    const out = advance({ ...state, figures }, { type: 'battle/finish', ctx }, reg3)
+    const offered = out.continue.kind === 'ask' ? out.continue.actions : []
+    expect(offered.some((a) => a.type === 'battle/raid-take')).toBe(false)
+    expect(out.state.log).toContain('red has no attacking ships left to raid with')
+  })
+
+  it('a damaged ship is a ship left, and raids', () => {
+    const { state, ctx } = loot(3)
+    const ships = contentsOf(state.figures, Location.system(ctx.system)).filter((id) => id.startsWith('red/Ship/'))
+    const damaged: GameState = { ...state, damaged: [...state.damaged, ...ships] }
+    const out = advance(damaged, { type: 'battle/finish', ctx }, reg3)
+    const offered = out.continue.kind === 'ask' ? out.continue.actions : []
+    expect(offered.some((a) => a.type === 'battle/raid-take')).toBe(true)
   })
 
   it('withholds what the keys cannot afford', () => {
@@ -768,7 +791,13 @@ describe('the raid spends keys on a choice', () => {
     const { state, ctx } = loot(1)
     const fuelWorld = state.board.systems.find((x) => planetResource(state, x) === 'Fuel')!
     const held = (s: GameState): number => countResource(s.resources, slotsOf(s, 'red'), 'Fuel')
-    const holding: GameState = { ...state, resources: gain(state.resources, slotsOf(state, 'red'), 'Fuel').tracker }
+    // The battle is on the Fuel world, so the raider's ship goes there.
+    const ship = contentsOf(state.figures, Location.system(ctx.system)).find((id) => id.startsWith('red/Ship/'))!
+    const holding: GameState = {
+      ...state,
+      figures: move(state.figures, ship, Location.system(fuelWorld)),
+      resources: gain(state.resources, slotsOf(state, 'red'), 'Fuel').tracker,
+    }
     expect(held(holding)).toBeGreaterThan(0)
 
     const first = advance(holding, { type: 'battle/finish', ctx: { ...ctx, system: fuelWorld, razed: true } }, reg3)

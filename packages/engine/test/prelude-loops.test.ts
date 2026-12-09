@@ -146,21 +146,22 @@ describe('a turn that has come full circle does not go round again', () => {
 
   it("Tycoon's Charm trading Material for Material — easy, one pip", () => {
     /*
-     * Board3CoreConflict seed 226, red following with one pip. More ways round than one: a trade
-     * of Material for Fuel is a new position with trades of its own, so four are taken before
-     * every way back has been used. It ends, which is the claim; it does not end well. (Seed 87,
-     * yellow, was the pin until the raze Outrage moved ahead of the raid and the games moved.)
+     * Board3CoreConflict seed 372, yellow following with one pip. More ways round than one: a
+     * trade of Material for Fuel is a new position with trades of its own, so four are taken
+     * before every way back has been used. It ends, which is the claim; it does not end well.
+     * (Seed 87, yellow, was the pin until the raze Outrage moved ahead of the raid, and seed 226,
+     * red, until a raid needed an attacking ship left. Each moved the games.)
      */
     const { chose, before, step } = decisionAt(
       'easy',
-      { board: 'Board3CoreConflict', factions: ['red', 'yellow', 'blue'], seed: 226, ...LORE },
-      829,
+      { board: 'Board3CoreConflict', factions: ['red', 'yellow', 'blue'], seed: 372, ...LORE },
+      401,
     )
-    const trades = chose.slice(825, 829)
+    const trades = chose.slice(397, 401)
     expect(trades.every((label) => label.startsWith("Tycoon's Charm — trade "))).toBe(true)
     expect(trades).toContain("Tycoon's Charm — trade Material for Material")
     const { prompt, labels } = menu(before)
-    expect(prompt).toBe('red — Prelude')
+    expect(prompt).toBe('yellow — Prelude')
     const offered = labels.filter((label) => label.startsWith("Tycoon's Charm — trade "))
     expect(offered.length).toBeGreaterThan(0)
 
@@ -194,16 +195,17 @@ describe('a turn that has come full circle does not go round again', () => {
     /*
      * Board2MixUp1 seed 175, red leading. Red's leader must give a Guild card to declare and has
      * none, so the lead's own declaration is forfeit — and Tycoon's Ambition, from the Prelude,
-     * declares into the same forfeit, for each of the four ambitions in turn.
+     * declares into the same forfeit, for each of the four ambitions in turn. (Decision 300 was the
+     * pin until a raid needed an attacking ship left, which moved the game by one.)
      */
     const declare = (ambition: string): string =>
       `Tycoon's Ambition — discard all Material and Fuel to declare ${ambition}`
     const { chose, before, step } = decisionAt(
       'normal',
       { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 175, ...LORE },
-      300,
+      301,
     )
-    expect(chose.slice(288, 300).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
+    expect(chose.slice(289, 301).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
       declare('Tyrant'),
       declare('Tyrant'),
       declare('Warlord'),
