@@ -2770,6 +2770,7 @@ Relic on the League out of the Demand's reach, and Silver-Tongues could not touc
 - **Material and Fuel Cartels** take a resource from a rival too. They are in no Act I Court, and
   the Magnate's Act II Resolution brings them, so they still read the slots only.
 - **Skirmishers' count** of a player's Weapons misses frozen ones (the readiness list's item 9).
+  (Built since: section 53.)
 - **A player with no resources had no Prelude,** so they could not use a Guild or lore card's
   Prelude ability. This was the base engine's, and is fixed separately (docs/06 section 4).
 
@@ -3716,3 +3717,34 @@ did (game-fates-common.scala:225-246). The FAQ is the authority.
 - `packages/campaign/test/court.test.ts`, 2 new tests: a player whose only agents are on the card
   counts them and discards nothing; with a card attached, the agents stay on the slot for it and
   the player discards. With the change removed, the first fails.
+
+## 53. Frozen Weapons and Imperial Officers count as Weapons a player has
+
+An item from the Act I readiness review's smaller rules gaps (item 9, open in section 34). Three
+base cards read how many Weapons a player has: Court Enforcers' reach, Skirmishers' rerolls, and
+Irregular's hits. The shared count (`weaponReach`, engine `guild-actions.ts`) read the player's
+slots and their secured base Court cards only. It missed:
+
+- **Frozen Weapons,** on the Imperial Trust and the Merchant League. "Frozen resources still add
+  to your ambitions" (p27), and the ambitions already counted them, through the campaign's
+  `alsoHolds` hook. The Weapon count did not.
+- **Imperial Officers,** the Admiral's Guild card, which is Weapon-suited. The count looked cards
+  up in the base Court list only, so a campaign Fate's Guild card was worth nothing.
+
+**The reference implementation** counts both: its countable resources take in the Imperial Trust
+and the Merchant League, and its Guild icons count every secured Guild card of the suit
+(game.scala:998-1020, 1142-1150; game-battle.scala:256, 345).
+
+**As built.** `weaponReach` reads the cards as the ambitions do (`courtCard(id).suit`), and adds
+what the `alsoHolds` hook says the player holds outside their slots. A base game has no hook and
+no Fate cards, so it counts as before.
+
+**Not built.** HRF also counts a Weapon Cartel's supply. No Weapon Cartel is in this game yet.
+Irregular's discard of a Weapon still takes only from the player's slots; a frozen Weapon cannot
+be spent.
+
+**Checks.**
+
+- `packages/campaign/test/edicts.test.ts`, 2 new tests: a Weapon on the Imperial Trust counts for
+  the First Regent, and two on the Merchant League for its holder, added to those in their slots;
+  Imperial Officers counts 1. With the change removed, both fail.

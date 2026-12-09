@@ -25,7 +25,6 @@ import {
   slotsOf,
 } from './control.js'
 import {
-  BASE_COURT,
   CourtPile,
   DEALMAKERS,
   GUILD_INVESTIGATORS,
@@ -58,20 +57,26 @@ const held = (state: GameState, faction: FactionId, r: Resource): number =>
   countResource(state.resources, slotsOf(state, faction), r)
 
 /**
- * Court Enforcers' reach: your Weapon tokens **plus** your secured Weapon-suit guild cards
- * (`game.scala:1684`). Court Enforcers is itself Weapon-suited, so holding it is always worth
- * at least 1 — which is what makes the card self-starting.
+ * The Weapons a player has from cards and resources: their Weapon tokens, **plus** their secured
+ * Weapon-suit Guild cards (`game.scala:1684`), **plus** the Weapons a mode has them hold outside
+ * their slots. Court Enforcers' reach, Skirmishers' rerolls and Irregular's hits all read it.
+ * Court Enforcers is itself Weapon-suited, so holding it is always worth at least 1, which is
+ * what makes the card self-starting.
  *
- * HRF's `countableResources` also folds in the Weapon Cartel's supply — campaign-only, not in
- * the base 25. Note the base Material/Fuel Cartels print the same supply-claim mechanic for
- * Tycoon, implemented in `metric` (rules/ambitions.ts); for a long time this comment was read as
- * evidence the mechanic was campaign-only, and it is not.
+ * The cards are read as the ambitions read them (`metric`), so a campaign Fate's Guild card
+ * counts: Imperial Officers is Weapon-suited. So do the campaign's frozen Weapons, on the Imperial
+ * Trust and the Merchant League, through the hook the ambitions read (`RuleHooks.alsoHolds`): HRF
+ * counts both in its `countableResources` and `countableResourceIcons` (`game.scala:998-1020`,
+ * 1142-1150).
+ *
+ * HRF's `countableResources` also folds in the Weapon Cartel's supply. No Weapon Cartel is in
+ * this game yet. The base Material/Fuel Cartels print the same supply-claim mechanic for Tycoon,
+ * implemented in `metric` (rules/ambitions.ts).
  */
 export function weaponReach(state: GameState, faction: FactionId): number {
-  const cards = securedCards(state, faction).filter(
-    (id) => BASE_COURT.find((c) => c.id === id)?.suit === 'Weapon',
-  ).length
-  return held(state, faction, 'Weapon') + cards
+  const cards = securedCards(state, faction).filter((id) => courtCard(id).suit === 'Weapon').length
+  const elsewhere = state.hooks?.alsoHolds?.(state, faction, 'Weapon') ?? 0
+  return held(state, faction, 'Weapon') + cards + elsewhere
 }
 
 /** Rival agents standing on court slot `n`. */

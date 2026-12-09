@@ -8,6 +8,7 @@
 
 import {
   CourtPile,
+  IMPERIAL_OFFICERS,
   Location,
   MERCHANT_LEAGUE,
   RESOURCES,
@@ -29,6 +30,7 @@ import {
   slotsOf,
   startGame,
   supplyOf,
+  weaponReach,
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
@@ -613,6 +615,15 @@ describe('the Imperial Trust', () => {
   })
 })
 
+describe('Imperial Officers', () => {
+  it('is a Weapon-suit Guild card, so it counts as a Weapon its holder has', () => {
+    const state = under('peace')
+    expect(weaponReach(state, 'blue')).toBe(0)
+    const officers = { ...state, courtCards: place(state.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured('blue')) }
+    expect(weaponReach(officers, 'blue')).toBe(1)
+  })
+})
+
 describe('frozen resources: rivals steal and take them (p21, p27)', () => {
   /** `faction` holding the Merchant League, with these resources frozen on it. */
   function withLeague(state: GameState, faction: FactionId, resources: readonly Resource[]): GameState {
@@ -668,6 +679,16 @@ describe('frozen resources: rivals steal and take them (p21, p27)', () => {
     expect(trust(stole.state)).toEqual([])
     expect(held(stole.state, 'blue')).toEqual(['Relic'])
     expect(league(stole.state)).toEqual(['Fuel'])
+  })
+
+  it('a frozen Weapon is a Weapon its holder has, for Skirmishers, Court Enforcers and Irregular', () => {
+    // Red, the First Regent, has a Weapon on the Imperial Trust; yellow has two on the League.
+    const state = withLeague(withTrust(under('peace'), ['Weapon']), 'yellow', ['Weapon', 'Weapon'])
+    expect(weaponReach(state, 'red')).toBe(1)
+    expect(weaponReach(state, 'yellow')).toBe(2)
+    expect(weaponReach(state, 'blue')).toBe(0)
+    // Added to the Weapons in their slots.
+    expect(weaponReach(holding(state, 'yellow', ['Weapon']), 'yellow')).toBe(3)
   })
 
   it('a raid takes none of them: they have no raid cost', () => {
