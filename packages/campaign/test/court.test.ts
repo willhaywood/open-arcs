@@ -29,6 +29,7 @@ import {
   parseFigureId,
   parseResourceToken,
   place,
+  register,
   replayGame,
   rules,
   securedCards,
@@ -925,6 +926,37 @@ describe('the Vox cards, secured', () => {
     const none = finish(choose(asks, 'Move no more')).state
     expect(agentsLeft(none, 'yellow')).toBe(supply + 2)
     expect(deckOf(none).at(-1)).toBe('cc12')
+  })
+
+  it('Diplomatic Fiasco: the agents on it go home before the supply is counted (FAQ)', () => {
+    // Yellow: two Guild cards, its only two agents on the Fiasco card itself.
+    let state = withRow(quiet(), ['cc13', 'bc02', 'bc05', 'bc08'])
+    state = agentSupply(agentsTo(holdingGuilds(state, 'yellow', ['bc09', 'bc13']), 'yellow', 1, 2), 'yellow', 0)
+    expect(agentsLeft(state, 'yellow')).toBe(0)
+
+    const out = finish(courtCrises(state)).state
+    expect(securedCards(out, 'yellow')).toEqual(['bc09', 'bc13'])
+    expect(agentsLeft(out, 'yellow')).toBe(2)
+    expect(out.log).toContain('Diplomatic Fiasco: 2 agents on it went back to their supplies before the count')
+    expect(out.log).toContain('Diplomatic Fiasco: yellow has 2 Guild cards to 2 agents in supply, so none must go')
+    expect(deckOf(out).at(-1)).toBe('cc13')
+  })
+
+  it('Diplomatic Fiasco: with a card attached, the agents stay for that card and are not counted', () => {
+    let state = withRow(quiet(), ['cc13', 'bc02', 'bc05', 'bc08'])
+    state = agentSupply(agentsTo(holdingGuilds(state, 'yellow', ['bc09', 'bc13']), 'yellow', 1, 2), 'yellow', 0)
+    // A Guild card attached to the Fiasco, as Guild Investigators attaches one.
+    const deck = deckOf(state)
+    const guild = deck.find((id) => courtCard(id).kind === 'guild')!
+    state = { ...state, courtCards: move(register(state.courtCards, CourtPile.attached(1)), guild, CourtPile.attached(1)) }
+
+    const out = finish(courtCrises(state)).state
+    expect(securedCards(out, 'yellow')).toEqual([])
+    expect(out.log).toContain('Diplomatic Fiasco: yellow has 2 Guild cards to 0 agents in supply, so 2 must go')
+    expect(out.log.some((l) => l.includes('went back to their supplies before the count'))).toBe(false)
+    // The attached card slid down, and the agents are on it.
+    expect(rowOf(out)[0]).toBe(guild)
+    expect(agentsOn(out, 1, 'yellow')).toBe(2)
   })
 
   it('Diplomatic Fiasco: the rivals resolve its Crisis, and the securer does not', () => {
