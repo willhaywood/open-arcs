@@ -173,22 +173,41 @@ describe('a turn that has come full circle does not go round again', () => {
 
   it("Tycoon's Charm trading Fuel for Material and back — hard", () => {
     /*
-     * Board2MixUp1 seed 5030, yellow leading with four pips. The trade through the supply returns
-     * the token it sent, so one round trip is the position again.
+     * Board2MixUp1 seed 5030, yellow leading with four pips. A trade through the supply can return
+     * the token it sent, so a round trip can be the position again. Hard went round by its own
+     * choice here, the two prices 7e-15 apart, until the two-player ambition boxes took their
+     * tokens out of the supply; that moved the game, and none of seeds 5000-5199 goes round now. So
+     * from the same kind of turn, a real position, the seat is played on by a bot that takes the
+     * trade either way whenever it is offered, as the Build loop's is: the gate holds whatever the
+     * bot wants. Yellow holds more than one Fuel, so there is more than one way round, and the
+     * trades run through all of them before the last way back is gone.
      */
     const there = "Tycoon's Charm — trade Fuel for Material"
+    const back = "Tycoon's Charm — trade Material for Fuel"
+    const hard = botForLevel('hard')
+    const roundAgain: Bot = {
+      ...hard,
+      id: 'round-again',
+      decide(observed, actions, ...rest) {
+        const round = actions.find((a) => a['label'] === there || a['label'] === back)
+        return round === undefined ? hard.decide(observed, actions, ...rest) : { action: round, because: 'round again' }
+      },
+    }
     const { chose, before, step } = decisionAt(
       'hard',
       { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 5030, ...LORE },
-      311,
+      313,
+      { at: 305, bot: roundAgain },
     )
-    expect(chose.slice(309, 311)).toEqual([there, "Tycoon's Charm — trade Material for Fuel"])
+    expect(chose.slice(305, 313).every((label) => label === there || label === back)).toBe(true)
+    expect(chose.slice(311, 313)).toEqual([there, back])
     const { prompt, labels } = menu(before)
     expect(prompt).toBe('yellow — Prelude')
     expect(labels).toContain(there)
 
+    // The trade is still on the engine's menu, and not on the bot's: it does something else.
     expect(weighed(step)).not.toContain(there)
-    expect(step.decision.action.type).toBe('turn/prelude-done')
+    expect([there, back]).not.toContain(String(step.decision.action['label']))
   })
 
   it("Tycoon's Ambition declared with no Guild card to give — normal", () => {
@@ -196,17 +215,19 @@ describe('a turn that has come full circle does not go round again', () => {
      * Board2MixUp1 seed 175, red leading. Red's leader must give a Guild card to declare and has
      * none, so the lead's own declaration is forfeit — and Tycoon's Ambition, from the Prelude,
      * declares into the same forfeit, for each of the four ambitions in turn. (Decision 300 was the
-     * pin until a raid needed an attacking ship left, which moved the game by one.)
+     * pin until a raid needed an attacking ship left, which moved the game by one; 301 until the
+     * two-player ambition boxes took their tokens out of the supply, which moved it to a later
+     * turn of the same kind, led with a Tyrant declaration.)
      */
     const declare = (ambition: string): string =>
       `Tycoon's Ambition — discard all Material and Fuel to declare ${ambition}`
     const { chose, before, step } = decisionAt(
       'normal',
       { board: 'Board2MixUp1', factions: ['red', 'yellow'], seed: 175, ...LORE },
-      301,
+      447,
     )
-    expect(chose.slice(289, 301).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
-      declare('Tyrant'),
+    expect(chose.slice(435, 438)).toEqual(['Declare Tyrant', 'Forfeit declaring Tyrant', 'Material: Build'])
+    expect(chose.slice(435, 447).filter((label) => label.startsWith("Tycoon's Ambition"))).toEqual([
       declare('Tyrant'),
       declare('Warlord'),
       declare('Keeper'),

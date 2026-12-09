@@ -39,8 +39,9 @@ const BOARDS_2P = ['Board2Frontiers', 'Board2Homelands', 'Board2MixUp1', 'Board2
 const opts = (name: string, seed = 9) =>
   ({ board: name, factions: [...TWO], seed }) as Parameters<typeof startGame>[0]
 
-const phantomView = (name: string, factions: readonly string[]) =>
-  ({ board: board(name), factions }) as never
+/** A game just set up on `name`: setup is what sets the out-of-play tokens out. */
+const phantomView = (name: string, factions: readonly string[]): GameState =>
+  startGame({ board: name, factions: [...factions], seed: 9 } as Parameters<typeof startGame>[0], registry).state
 
 describe('the out-of-play resources, as a third player', () => {
   /*

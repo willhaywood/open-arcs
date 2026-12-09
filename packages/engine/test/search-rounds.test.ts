@@ -38,6 +38,18 @@
  * Construction-5 5/16, Pass 3/16, Aggression-6 2/16 — no longer decided. So this is a regression
  * floor for the search code — the shipped cross-round bot keeps choosing what it chose — and not
  * evidence that the choice is right.
+ *
+ * **Re-derived a fourth time** when the two-player ambition boxes took their six tokens out of the
+ * supply, which re-dealt every two-player game. Game 41 now ends in chapter 2, and its one clear
+ * menu (step 117) is not a clean split at 48 salts: Administration-4 and -3 37/48, Pass 33/48,
+ * Construction-2 23/48, Aggression-5 18/48, Aggression-3 2/48, with the cross-round bot choosing
+ * Aggression-5. The same 12-salt screen over games 36-47 (chapter 2 on) found no split as clean as
+ * the last pin's. Of its two best, game 42 step 345 (chapter 4, red) went Administration-3 and -2
+ * 38/48, Aggression-6 23/48, Aggression-3 12/48, Pass 2/48, with the bot choosing Aggression-6;
+ * and **game 45 step 290** (chapter 3, the hard seat yellow) went Mobilization-6 and -5 41/48
+ * against Pass 28/48, with the bot choosing Mobilization-6. The pin is game 45. That the bot chose
+ * a middling lead at the other two is recorded here, not tested: with the oracle as it is, it is
+ * not evidence either way.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -58,14 +70,14 @@ import type { FactionId, RuleResult } from '../src/index.js'
 const registry = defaultRegistry()
 const TWO: readonly FactionId[] = ['red', 'yellow']
 
-/** The re-derived oracle position: arena game 41, step 283, yellow (hard) to lead in chapter 3. */
+/** The re-derived oracle position: arena game 45, step 290, yellow (hard) to lead in chapter 3. */
 function gamePosition(): { cur: RuleResult; asked: AskedThisTurn; f: FactionId } {
   const hard = searchBot({ width: 3, depth: 14, replies: { roots: 1, deals: 1 } })
-  const seats = seatsForGame([hard, standardBot], TWO, 41)
-  const seed = seedForGame(1, 41, TWO.length)
+  const seats = seatsForGame([hard, standardBot], TWO, 45)
+  const seed = seedForGame(1, 45, TWO.length)
   let cur: RuleResult = startGame({ board: 'Board2Frontiers', factions: [...TWO], seed }, registry)
   let asked: AskedThisTurn = NO_ASKS
-  for (let step = 0; step < 283; step++) {
+  for (let step = 0; step < 290; step++) {
     const f = botToAct(cur, TWO)
     expect(f, `the drive reached step ${step} with a bot to act`).toBeDefined()
     const s = stepBot(cur, (seats as never as Record<FactionId, typeof hard>)[f!], f!, registry, asked)
@@ -95,17 +107,17 @@ describe('rounds defaults to the reply horizon', () => {
 })
 
 describe('the cross-round horizon', () => {
-  it('chooses the oracle-winning lead at the re-derived game-41 position', () => {
+  it('chooses the oracle-winning lead at the re-derived game-45 position', () => {
     /*
-     * Adjudicated by rollout, not by taste: from this position `Lead Construction-5` and `Pass`
-     * each won 40 of 48 salted standard-bot continuations while both Aggression leads won 3 of
-     * 48 (re-run for the raid-overflow fix — see the file docstring). The shipped cross-round
-     * bot must keep picking one of the oracle-winning moves.
+     * Adjudicated by rollout, not by taste: from this position `Lead Mobilization-6` and
+     * `Lead Mobilization-5` each won 41 of 48 salted standard-bot continuations and `Pass` 28 of
+     * 48 (re-run for the two-player ambition boxes — see the file docstring). The shipped
+     * cross-round bot must keep picking one of the oracle-winning moves.
      */
     const { cur, asked, f } = gamePosition()
     const v5 = searchBot({ width: 3, depth: 14, replies: { roots: 3, deals: 2, rounds: 2 } })
     const decision = stepBot(cur, v5, f, registry, asked).decision
-    expect(['Lead Construction-5', 'Pass']).toContain(String(decision.action['label']))
+    expect(['Lead Mobilization-6', 'Lead Mobilization-5']).toContain(String(decision.action['label']))
   })
 
   it('is deterministic: the same position decides the same way twice', () => {

@@ -7,12 +7,14 @@ import {
   CourtPile,
   Location,
   RESOURCES,
+  ResourceSlot,
   advance,
   applyExternal,
   contentsOf,
   courtSlots,
   move,
   parseFigureId,
+  parseResourceToken,
   phantomHolding,
   register,
   slotsOf,
@@ -152,13 +154,17 @@ describe('Clear Pieces', () => {
     expect(campaignState(after).imperialClusters).toEqual(campaignState(state).imperialClusters)
   })
 
-  it('at two players, empties the ambition boxes', () => {
+  it('at two players, empties the ambition boxes back into the supply', () => {
     const state = afterSetup(2)
     const boxed = (s: GameState) => (['Tycoon', 'Tyrant', 'Warlord', 'Keeper', 'Empath'] as const).map((a) => phantomHolding(s, a))
     expect(boxed(state).reduce((a, b) => a + b)).toBe(6)
+    const tokens = contentsOf(state.resources, ResourceSlot.ambitionBoxes())
     const after = endAct(state).state
     expect(boxed(after)).toEqual([0, 0, 0, 0, 0])
-    expect(after.log).toContain('Intermission: the ambition boxes are emptied')
+    for (const token of tokens) {
+      expect(contentsOf(after.resources, ResourceSlot.supply(parseResourceToken(token).resource))).toContain(token)
+    }
+    expect(after.log).toContain('Intermission: the ambition boxes are emptied, 6 resources back to the supply')
   })
 })
 

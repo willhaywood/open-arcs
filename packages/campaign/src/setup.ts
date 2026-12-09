@@ -32,6 +32,7 @@ import {
   Location,
   SetupModule,
   StartChapter,
+  allSystems,
   contentsOf,
   figureId,
   freeSlots,
@@ -43,6 +44,7 @@ import {
   planetResource,
   present,
   register,
+  setOutOnAmbitionBoxes,
   slotsOf,
   system,
 } from '@arcs/engine'
@@ -53,6 +55,7 @@ import type {
   FigureId,
   GameState,
   Piece,
+  Resource,
   RuleResult,
   SystemId,
   Tracker,
@@ -228,15 +231,26 @@ export function performEmpire(state: GameState): RuleResult {
     }
   }
 
+  // Step Q, two players only: the six resource tokens matching the planets in the Empire's clusters
+  // go on the ambition boxes, out of the supply. The base setup's rule reads the clusters a board
+  // leaves out, and the campaign leaves none out, so it set out nothing.
+  const boxed =
+    state.factions.length === 2
+      ? allSystems()
+          .filter((s) => !s.isGate && !s.fateOnly && clusters.includes(s.cluster) && s.resource !== null)
+          .map((s) => s.resource as Resource)
+      : []
   const next: GameState = {
     ...state,
     figures,
     damaged,
     rng,
+    resources: setOutOnAmbitionBoxes(state.resources, boxed),
     log: [
       ...state.log,
       `The Empire controls clusters ${clusters[0]} and ${clusters[1]}`,
       'Blight spreads through the rest of the map',
+      ...(boxed.length === 0 ? [] : [`On the ambition boxes, out of play: ${boxed.join(', ')}`]),
     ],
   }
   const ruled = withCampaignState(next, { imperialClusters: [...clusters] })

@@ -6,6 +6,7 @@ import {
   AMBITIONS,
   Location,
   MARKERS,
+  ResourceSlot,
   ScoreAmbitions,
   ambitionsForStrength,
   advance,
@@ -679,9 +680,14 @@ describe('scoring ambitions', () => {
     })
 
     it('records nothing when the out-of-play resources take first', () => {
-      // The two-player phantom, set ahead of everyone by the hook a mode lays it out with.
-      const s = position([{ high: 6, low: 3 }], 1)
-      const out = advance({ ...s, hooks: { ...s.hooks, phantomHolding: () => 9 } }, ScoreAmbitions(), registry)
+      // The two-player tokens, set ahead of everyone: blue gives up its Psionic, and the three left
+      // in the supply go on the ambition boxes, one more than yellow's two.
+      let s = psionic(position([{ high: 6, low: 3 }], 1), 'blue', 0)
+      let tracker = s.resources
+      for (const token of contentsOf(tracker, 'supply:Psionic')) tracker = move(tracker, token, ResourceSlot.ambitionBoxes())
+      s = { ...s, resources: tracker }
+      expect(contentsOf(s.resources, ResourceSlot.ambitionBoxes())).toHaveLength(3)
+      const out = advance(s, ScoreAmbitions(), registry)
 
       expect(out.state.log.join(' ')).toContain('no one takes first')
       // Yellow is second to it and is paid for that, which is not a win either.

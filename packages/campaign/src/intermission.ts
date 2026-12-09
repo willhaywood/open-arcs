@@ -167,9 +167,16 @@ function clearPieces(state: GameState): GameState {
   }
   next = said({ ...next, resources }, `Intermission: ${count(frozen, 'frozen resource')} back to the supply`)
 
-  // The two-player ambition boxes hold the resources of the Empire's two clusters (`laws.ts`).
+  // The two-player ambition boxes hold the resources of the Empire's two clusters (`setup.ts`).
+  const boxes = ResourceSlot.ambitionBoxes()
+  const boxed = next.resources.contents.has(boxes) ? contentsOf(next.resources, boxes) : []
   if (state.factions.length === 2) {
-    next = said(withCampaignState(next, { imperialClusters: [] }), 'Intermission: the ambition boxes are emptied')
+    let emptied = next.resources
+    for (const token of boxed) emptied = move(emptied, token, ResourceSlot.supply(parseResourceToken(token).resource))
+    next = said(
+      { ...next, resources: emptied },
+      `Intermission: the ambition boxes are emptied, ${count(boxed.length, 'resource')} back to the supply`,
+    )
   }
   return next
 }

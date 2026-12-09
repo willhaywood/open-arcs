@@ -88,11 +88,6 @@ export interface RuleHooks {
    * Base: no; a Build needs a Loyal piece in the system (rulebook 7.2.1).
    */
   readonly mayBuildIn?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
-  /**
-   * What the two-player game's out-of-play resources hold for an ambition. Base: the planets of
-   * the clusters the board leaves out.
-   */
-  readonly phantomHolding?: (state: GameState, ambition: Ambition) => number | undefined
   /** Whether `faction` may tax a city it does not own. Base: a rival's, in a system it rules. */
   readonly mayTax?: (
     state: GameState,

@@ -9,6 +9,8 @@
 
 import {
   Location,
+  RESOURCES,
+  ResourceSlot,
   advance,
   applyExternal,
   battleFleet,
@@ -17,15 +19,18 @@ import {
   contentsOf,
   countResource,
   gain,
+  heldTokens,
   interceptionRisk,
   move,
   parseFigureId,
+  parseResourceToken,
   phantomHolding,
   planetResource,
   rng,
   rules,
   slotsOf,
   startGame,
+  supplyOf,
   system,
   AMBITIONS,
 } from '@arcs/engine'
@@ -595,10 +600,25 @@ describe('two players: the tokens on the ambition boxes', () => {
     }
   })
 
+  it('are out of the supply: each kind\'s five are on the boxes, in a player\'s slots, or there', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const { state } = afterSetup(seed, 2)
+      const boxed = contentsOf(state.resources, ResourceSlot.ambitionBoxes())
+      expect(boxed).toHaveLength(6)
+      expect(state.log.some((line) => line.startsWith('On the ambition boxes, out of play: '))).toBe(true)
+      for (const r of RESOURCES) {
+        const of = (ids: readonly string[]) => ids.filter((id) => parseResourceToken(id).resource === r).length
+        const held = state.factions.reduce((n, f) => n + of(heldTokens(state.resources, slotsOf(state, f))), 0)
+        expect(supplyOf(state.resources, r).length, `seed ${seed} ${r}`).toBe(5 - of(boxed) - held)
+      }
+    }
+  })
+
   it('there are none at three or four players', () => {
     for (const players of [3, 4]) {
       const { state } = afterSetup(3, players)
       expect(AMBITIONS.reduce((n, a) => n + phantomHolding(state, a), 0)).toBe(0)
+      expect(contentsOf(state.resources, ResourceSlot.ambitionBoxes())).toEqual([])
     }
   })
 

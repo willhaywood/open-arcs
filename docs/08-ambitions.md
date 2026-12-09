@@ -124,10 +124,17 @@ award is guarded on the seat existing. A single Weapon on Frontiers is enough to
 from a 4-power win into a 2-power tie, which is the whole design: it is a benchmark you have to
 clear rather than an opponent who acts.
 
-**Derived, never stored.** The out-of-play clusters are the ones missing from `board.clusters` and
-every planet's resource is already in the topology, so `phantomHolding` recomputes it and nothing
-new is persisted. It returns 0 above two players — deliberately keyed on the player count and not
-on the board, since three players also cover two clusters and would otherwise inherit a phantom.
+**Tokens on the boxes, out of the supply.** Setup moves the six tokens from the supply into a pile
+of their own (`ResourceSlot.ambitionBoxes()`), and `phantomHolding` reads that pile. They are "out
+of play" (p19), so nothing gains, spends, raids or steals them, and the supply holds 19 tokens
+rather than 25. Setup fills the pile only at two players — keyed on the player count and not on the
+board, since three players also cover two clusters — so it is empty, and counts 0, above two.
+
+This was once derived from the board and never stored, which left the six tokens in the supply for
+the game: more to gain, and a larger supply for the Cartels' Tycoon claim. The journal is still the
+only thing saved: a save replays its setup, so the pile comes back with it. The campaign sets out
+its own six, from the Empire's clusters, and returns them at the Intermission (docs/23 section
+54).
 
 The bots see it too: `rivalHoldings` is what `value.ts` and `intent.ts` compare against, so a bot
 weighs the phantom exactly as it weighs a human holding the same pile.

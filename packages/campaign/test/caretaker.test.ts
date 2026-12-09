@@ -38,6 +38,7 @@ import {
   slotTokens,
   spendToken,
   startGame,
+  supplyOf,
   system,
   unhandled,
 } from '@arcs/engine'
@@ -283,15 +284,17 @@ describe('Golem Beacon: Awaken', () => {
       ['Relic', 'Keeper'],
       ['Psionic', 'Empath'],
     ] as const
-    // One whose box yellow can draw level with, and then pass.
+    // One whose box yellow can draw level with, and then pass, from what the supply has left: the
+    // box's own tokens are out of it.
     const pick = scoring
       .map(([resource, ambition]) => ({
         resource,
         ambition,
         box: phantomHolding(bare, ambition),
         base: metric(bare, 'yellow', ambition),
+        left: supplyOf(bare.resources, resource).length,
       }))
-      .find(({ box, base }) => box > 0 && base <= box && box - base + 1 <= open)
+      .find(({ box, base, left }) => box > 0 && base <= box && box - base + 1 <= Math.min(open, left))
     if (pick === undefined) throw new Error('no ambition box yellow can draw level with')
     const { resource, ambition, box, base } = pick
     /** Yellow holding `n` more of the resource, with its ambition declared. */
