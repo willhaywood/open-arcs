@@ -388,15 +388,12 @@ button {
  * a battle could become a dead end with no way back. The app's own chrome stays reachable.
  */
 /*
- * Whose turn it is, dead centre of the topbar. It lived as a grey chip floating over the map's
- * corner; the header is where the game's chrome says things, and the centre is the one slot
- * nothing else occupies. Absolutely centred so the flex items either side cannot nudge it.
+ * Whose turn it is, in the center of the topbar. It lived as a grey chip floating over the map's
+ * corner; the header is where the game's chrome says things. It sits between the two halves of
+ * the bar, which share the width equally, so it is dead center whenever both fit. It used to be
+ * absolutely centered, and below about 1200px it lay over the round and the Undo button.
  */
 .turn-badge {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
@@ -415,19 +412,28 @@ button {
   font-weight: 800;
   letter-spacing: 0.14em;
 }
-/* The centre slot vanishes before it can collide with the left cluster. */
+/* Narrow screens give up the center slot rather than a third row of header. */
 @media (max-width: 900px) {
   .turn-badge {
     display: none;
   }
 }
 
+/*
+ * Three parts: the captions, the turn badge and the toolbar. The captions and the toolbar grow
+ * from nothing at the same rate, so they split the width evenly and the badge lands in the
+ * middle. Neither shrinks below its content (their text does not wrap), so a side too wide for
+ * half pushes the badge over rather than under it. When the row still cannot hold all three
+ * (a joined game's seat badge on a small screen), the toolbar wraps onto a second line,
+ * right-aligned, instead of running off the edge.
+ */
 .topbar {
   position: relative;
   z-index: 400;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 16px;
+  gap: 8px 16px;
   padding: 9px 16px 8px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0)),
@@ -435,6 +441,13 @@ button {
   /* A single gold hairline. The double rule is the panels' device for *enclosing* something;
      run flat across the top of the app it just read as the same trick used twice. */
   border-bottom: 1px solid var(--gold-dim);
+}
+.topbar-left {
+  flex: 1 1 0;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  white-space: nowrap;
 }
 .brand {
   font-family: var(--font-display);
@@ -499,12 +512,14 @@ button {
 }
 
 .toolbar {
-  margin-left: auto;
+  flex: 1 1 0;
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
 }
 .topbar .ghost {
+  white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 11px;
@@ -525,6 +540,48 @@ button {
   opacity: 0.35;
   border-color: var(--line);
   cursor: default;
+}
+/*
+ * The toolbar's menu. Wide screens show its buttons in the row: the wrapper is `display:
+ * contents`, so they are toolbar items like Undo. At 1150px and below (the small-laptop
+ * breakpoint, docs/10 section 2ca) they fold behind a menu button beside Undo, which keeps the
+ * header to one row: the toolbar is otherwise the widest part of it.
+ */
+.menu-toggle {
+  display: none;
+}
+.menu-toggle svg {
+  display: block;
+}
+.toolbar-menu {
+  display: contents;
+}
+@media (max-width: 1150px) {
+  .toolbar {
+    position: relative;
+  }
+  .topbar .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding-block: 7px;
+  }
+  .toolbar-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 9px);
+    right: 0;
+    min-width: 150px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: #0b0d13;
+    border: 1px solid var(--gold-dim);
+    border-radius: 6px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  .toolbar-menu.open {
+    display: flex;
+  }
 }
 .newgame-wrap {
   display: flex;
@@ -1302,6 +1359,30 @@ button {
 .chapter-strip {
   width: 100%;
   flex: 0 0 auto;
+}
+/*
+ * Campaign: the Empire sheet's door, at the foot of the ambition column. Imperial purple, as on
+ * the First Regent's standing tag and the sheet's own edge; the hover goes gold like the tag's.
+ */
+.empire-panel {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 7px 4px 6px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #c9b8f5;
+  background: linear-gradient(180deg, rgba(138, 107, 214, 0.24), rgba(138, 107, 214, 0.07));
+  border: 1px solid #8a6bd6;
+  border-radius: 7px 3px 6px 2px / 3px 6px 2px 7px;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.empire-panel:hover {
+  color: var(--gold);
+  border-color: var(--gold);
 }
 .chapter-strip img {
   width: 100%;
