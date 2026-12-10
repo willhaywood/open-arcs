@@ -840,7 +840,8 @@ what a player could see of it. What was missing and is now drawn:
   with the marker and, in a game, where each card is now (held, in the Court, buried, discarded).
 - **Standing on every board.** First Regent, Regent or Outlaw. A plain regent's board said
   nothing before.
-- **The Empire sheet,** from a button in the top bar or any standing mark: every player's
+- **The Empire sheet,** from a button in the top bar (later a panel under the ambition track,
+  docs/10 section 2ca) or any standing mark: every player's
   standing, fate and favors; the three Policy cards with the one in force marked, and Guild
   Envoys Depart at two players; the Imperial Trust; the three law cards and both sides of the
   title card; the Council's two faces with the one showing marked; and the last event roll.

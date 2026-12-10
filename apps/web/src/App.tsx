@@ -44,11 +44,36 @@ export function App(): JSX.Element {
   const [logOpen, setLogOpen] = useState(false)
   /** Campaign: the Empire sheet. A reference, so local state like the log and open to every seat. */
   const [empireOpen, setEmpireOpen] = useState(false)
-  // Leaving a game closes it, so the next game does not open with the last one's sheet up.
+  /**
+   * The toolbar's menu, on small screens: Save, Log, Load and New game fold behind one button
+   * beside Undo. Wide screens show them in the row, and this has no effect there.
+   */
+  const [menuOpen, setMenuOpen] = useState(false)
+  const toolbar = useRef<HTMLDivElement>(null)
+  // Leaving a game closes them, so the next game does not open with the last one's sheet up.
   const inGame = result !== null
   useEffect(() => {
-    if (!inGame) setEmpireOpen(false)
+    if (!inGame) {
+      setEmpireOpen(false)
+      setMenuOpen(false)
+    }
   }, [inGame])
+  // An open menu closes on a click anywhere else, or on Escape.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: PointerEvent): void => {
+      if (!(e.target instanceof Node) || !toolbar.current?.contains(e.target)) setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
   useEffect(() => {
     if (!logOpen) return
     const onKey = (e: KeyboardEvent): void => {
@@ -129,13 +154,16 @@ export function App(): JSX.Element {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">Arcs</span>
-        <span className="board-name">{setupLabel(state.board.name)}</span>
-        {/* Was the status panel's heading; the panel itself is gone, the player boards
-            along the bottom carry everything else it showed. */}
-        <span className="turn-meta">
-          Act {state.act} · Chapter {state.chapter} · Round {state.round}
-        </span>
+        <div className="topbar-left">
+          <span className="brand">Arcs</span>
+          <span className="board-name">{setupLabel(state.board.name)}</span>
+          {/* Was the status panel's heading; the panel itself is gone, the player boards
+              along the bottom carry everything else it showed. */}
+          <span className="turn-meta">
+            Act {state.act} · Chapter {state.chapter} · Round {state.round}
+          </span>
+          <SeatBadge view={seatView} current={current} />
+        </div>
         {current !== undefined ? (
           <span className="turn-badge">
             <span className="turn-badge-label">Turn</span>
@@ -144,8 +172,7 @@ export function App(): JSX.Element {
             </span>
           </span>
         ) : null}
-        <SeatBadge view={seatView} current={current} />
-        <div className="toolbar">
+        <div className="toolbar" ref={toolbar}>
           <button
             className="ghost"
             onClick={() => store.undo()}
@@ -154,22 +181,30 @@ export function App(): JSX.Element {
           >
             Undo
           </button>
-          <button className="ghost" onClick={saveGame}>
-            Save
+          <button
+            className="ghost menu-toggle"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            aria-controls="game-menu"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">
+              <path d="M0 1h14M0 6h14M0 11h14" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
           </button>
-          <button className="ghost" onClick={() => setLogOpen((v) => !v)}>
-            Log
-          </button>
-          {/* Campaign only: standings, the Policy, the Trust and the laws. */}
-          {hasEmpire(state) ? (
-            <button className="ghost" onClick={() => setEmpireOpen(true)}>
-              Empire
+          {/* Any choice in it closes the menu; the Empire sheet opens from the ambition column. */}
+          <div id="game-menu" className={`toolbar-menu${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(false)}>
+            <button className="ghost" onClick={saveGame}>
+              Save
             </button>
-          ) : null}
-          {loadControl}
-          <button className="ghost" onClick={() => store.reset()}>
-            New game
-          </button>
+            <button className="ghost" onClick={() => setLogOpen((v) => !v)}>
+              Log
+            </button>
+            {loadControl}
+            <button className="ghost" onClick={() => store.reset()}>
+              New game
+            </button>
+          </div>
         </div>
       </header>
 
@@ -189,7 +224,11 @@ export function App(): JSX.Element {
             {/* Campaign: a banner over the map as an objective marker moves. Every seat sees it. */}
             <FateCallout state={state} />
           </div>
-          <AmbitionTrack state={state} cont={cont} />
+          <AmbitionTrack
+            state={state}
+            cont={cont}
+            onEmpire={hasEmpire(state) ? () => setEmpireOpen(true) : undefined}
+          />
           {/*
             * The decision surfaces. Wrapped so a watcher sees them and cannot touch them —
             * `Watching` is `display: contents`, so `.hand-row` and its siblings stay grid items of

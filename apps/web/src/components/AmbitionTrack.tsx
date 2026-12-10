@@ -52,9 +52,12 @@ function markerSrc(m: AmbitionMarker): string {
 export function AmbitionTrack({
   state,
   cont,
+  onEmpire,
 }: {
   state: GameState
   cont?: Continue
+  /** Campaign: opens the Empire sheet from a panel at the foot of the column. */
+  onEmpire?: (() => void) | undefined
 }): JSX.Element {
   const [artBroken, setArtBroken] = useState(false)
   /*
@@ -173,11 +176,23 @@ export function AmbitionTrack({
           document.body,
         )
 
+  /*
+   * The Empire sheet's door, in Imperial purple as on the First Regent's standing tag. It was a
+   * toolbar button; down here it costs the header nothing (docs/10 section 2ca).
+   */
+  const empire =
+    onEmpire === undefined ? null : (
+      <button type="button" className="empire-panel" onClick={onEmpire}>
+        Empire
+      </button>
+    )
+
   if (artBroken) {
     return (
       <div className="amb-wrap" ref={panelRef}>
         <AmbitionFallback state={state} threshold={threshold} />
         {claims}
+        {empire}
       </div>
     )
   }
@@ -312,6 +327,7 @@ export function AmbitionTrack({
       )}
 
       <Supply state={state} />
+      {empire}
     </div>
   )
 }
