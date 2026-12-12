@@ -1336,7 +1336,8 @@ Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step 
 - **The map's marks** are drawn by the board and were checked in the browser. What picks the
   systems and the kind of mark is tested.
 - **The panel covers some of the board** at any width tried: about a quarter of the map on the
-  right at 1440 pixels, a ninth on the left. A Vox card that marks systems at both edges
+  right at 1440 pixels, a ninth on the left. (Section 57 docks the panel under the map; the side,
+  the dragging and this cover are gone.) A Vox card that marks systems at both edges
   (Blight Looms, with a planet of the rolled symbol in the far west) has one under the panel
   until it is dragged. The panel names every marked system.
 - **Saves from before this change** replay only as far as their first roll of the event dice.
@@ -3928,3 +3929,60 @@ in section 39).
 - `packages/engine/test/guilds.test.ts`, 1 new test: Mining Interest, with the supply empty and a
   Material already held, does not steal from a Keeper's Trust holder, and does without the card.
 - All six fail against the engine before this change. No bot game moved.
+
+## 57. The event panel moves under the map
+
+The Act I readiness review listed "the event panel covers the map" as friction. Section 17 had
+already recorded it: the panel floated at the top of one side of the screen, 440 pixels wide and
+draggable, and changed sides to keep clear of the system a step was about. It still covered the
+rest of the map. Measured against the drawn map with the 440x513 panel of a Blight Crisis:
+
+| Window | Panel on the left | Panel on the right |
+| --- | --- | --- |
+| 1920x1080 | 0% | 7% |
+| 1440x900 | 10% | 24% |
+| 1280x800 | 16% | 32% |
+| 1100x700 | 34% | 32% |
+| 1024x768 | 42% | 41% |
+
+Three ways out were put to the project owner on 2026-12-12: a band under the map, the floating
+panel made collapsible, or the panel over the court and played-cards rails with a fallback below
+1280 pixels. The band was chosen.
+
+**As built.**
+
+- **Where.** A grid item of the board column across the hand row and the player boards row,
+  placed by their area names (`hand-start / boards-end`), so it lands under the map at every
+  breakpoint in docs/10 section 2ca. It sits over the hand and the player boards while a stop is
+  up. The log drawer still opens over it.
+- **The map never moves.** The console inside the band is absolutely placed, so whatever a stop
+  says, it cannot grow the rows and shrink the map. A column that cannot hold its text scrolls.
+- **Three columns:** what the step is (the title and count, who sends the game on, the dice);
+  what happened (the step's body); and the way on (Continue all and Continue, stacked). The dice
+  step puts why they were rolled beside what follows, and a Blight Crisis puts the sum and the
+  rows beside the rules that ordered them. A Court or Fate Crisis shows the card as a thumbnail
+  with its Crisis and what it did beside it.
+- **Small laptops (1150 pixels and below):** the way on goes under the dice, so what happened gets
+  the width of the button column. At 700 pixels and below the step's two halves stack.
+- **Gone:** the side the panel was given (`stepSide`) and its dragging. Nothing under the map
+  needs to be kept clear of.
+- **Continue all** wears the toolbar's button style. It was an unstyled browser button.
+
+**The cost.** The player boards and the hand are hidden while an event is stepped through. Nothing
+on them can be played at a stop, and what a step does to a player's ships is written in the
+band. A question an event asks along the way, such as the city Song of Freedom frees, is asked on
+the map and the band gives way to it.
+
+**Checks.**
+
+- `apps/web/test/event-stop.test.ts`: a new test renders the band itself, which as a portal had no
+  test (section 17): its place, its title and who sends the game on, its three columns, and no
+  band for any other question. The side test went with `stepSide`.
+- In the browser, a four-player campaign at 1920, 1440, 1280, 1160, 1100, 1024, 900 and 640
+  pixels, on the dice, Blight and Court saves of section 17. The band covers none of the map at
+  any of them, and the map is the size it is with no stop up. From 1024 pixels up every column
+  holds its text without scrolling. At 900 pixels the Court Crisis scrolls 20 pixels, and at 640
+  pixels what happened scrolls.
+- The heavy save was stepped through with real clicks: the dice, five Blight Crises with each
+  system marked, Song of Freedom's city asked on the map with the band gone, its Court Crisis,
+  then Continue all to the next turn. No console errors.

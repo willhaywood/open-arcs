@@ -9,17 +9,18 @@
  * happened and by which rule: what the Blight dealt as the sum it is, who took the hits and in
  * what order, what a Vox card's Crisis says and what it did.
  *
- * It sits to one side with no dim and can be dragged, because the board is half of what it shows:
- * the side away from the system the step is about, until it is dragged, and then where it was put.
- * Every seat sees it, and the player who rolled the dice sends the game on.
+ * It is docked in the band under the map, over the hand and the player boards, because the board
+ * is half of what it shows: no part of the map is under it at any width. It floated at one side
+ * until docs/23 section 57, and covered up to two fifths of the map. Laid out wide, in three
+ * columns: what the step is, what happened, and the way on. Every seat sees it, and the player
+ * who rolled the dice sends the game on.
  */
 
 import { POLICY_NAME, campaignState } from '@arcs/campaign'
 import type { BlightStrike, EventRoll, EventStep } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
-import { Fragment, useRef } from 'react'
-import { createPortal } from 'react-dom'
+import { Fragment } from 'react'
 
 import { courtArt } from '../court-slot.js'
 import {
@@ -27,13 +28,11 @@ import {
   blightSum,
   leftWords,
   stepShown,
-  stepSide,
   stoodWords,
   stopFollows,
   struckWords,
   withoutName,
 } from '../event-step.js'
-import { useModalDrag } from '../modal-drag.js'
 import { gameRegistry } from '../registry.js'
 import { store } from '../store.js'
 import { owns } from '../surfaces.js'
@@ -97,68 +96,74 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
 
   if (roll.outcome === 'edicts' && step.from === 'stone-speakers') {
     return (
-      <>
+      <div className="es-roll">
         <p className="es-why">{why}</p>
-        <h3 className="es-h">What follows</h3>
-        <p className="es-next">The Edicts, which Stone-Speakers does not resolve. Nothing happens, and the turn ends.</p>
-      </>
+        <div>
+          <h3 className="es-h">What follows</h3>
+          <p className="es-next">The Edicts, which Stone-Speakers does not resolve. Nothing happens, and the turn ends.</p>
+        </div>
+      </div>
     )
   }
 
   if (roll.outcome === 'edicts') {
     return (
-      <>
+      <div className="es-roll">
         <p className="es-why">{why}</p>
-        <h3 className="es-h">What follows</h3>
-        <p className="es-next">
-          {firstRegent === undefined ? (
-            'The Edicts. The Empire has no First Regent to govern it, so they do nothing.'
-          ) : (
-            <>
-              The Edicts. <Who faction={firstRegent} />, the First Regent, enforces {POLICY_NAME[policy]} or changes
-              the Policy.
-            </>
-          )}
-        </p>
-      </>
+        <div>
+          <h3 className="es-h">What follows</h3>
+          <p className="es-next">
+            {firstRegent === undefined ? (
+              'The Edicts. The Empire has no First Regent to govern it, so they do nothing.'
+            ) : (
+              <>
+                The Edicts. <Who faction={firstRegent} />, the First Regent, enforces {POLICY_NAME[policy]} or changes
+                the Policy.
+              </>
+            )}
+          </p>
+        </div>
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="es-roll">
       <p className="es-why">{why}</p>
-      <h3 className="es-h">What follows</h3>
-      <ol className="es-ahead">
-        <li>
-          <strong>The Blight Crises.</strong>{' '}
-          {step.struck.length === 0
-            ? 'No ship stands with any Blight, so nothing is hit.'
-            : `Ships stand with Blight in ${step.struck.join(', ')}, marked on the map. Each is resolved in turn.`}
-          {step.quiet.length > 0 ? (
-            <span className="es-quiet"> The Blight in {step.quiet.join(', ')} has no ship beside it.</span>
-          ) : null}
-        </li>
-        {step.fate.length > 0 ? (
+      <div>
+        <h3 className="es-h">What follows</h3>
+        <ol className="es-ahead">
           <li>
-            <strong>The Fate Crises.</strong>{' '}
-            {step.fate.map(({ card, holder }, i) => (
-              <Fragment key={card}>
-                {i > 0 ? '; then ' : null}
-                {`${courtCard(card).name}, held by `}
-                <Who faction={holder} />
-              </Fragment>
-            ))}
-            .
+            <strong>The Blight Crises.</strong>{' '}
+            {step.struck.length === 0
+              ? 'No ship stands with any Blight, so nothing is hit.'
+              : `Ships stand with Blight in ${step.struck.join(', ')}, marked on the map. Each is resolved in turn.`}
+            {step.quiet.length > 0 ? (
+              <span className="es-quiet"> The Blight in {step.quiet.join(', ')} has no ship beside it.</span>
+            ) : null}
           </li>
-        ) : null}
-        <li>
-          <strong>The Court Crises.</strong>{' '}
-          {step.vox.length === 0
-            ? 'No Vox card is in the Court, so there are none.'
-            : `${step.vox.map((id) => courtCard(id).name).join(', then ')}.`}
-        </li>
-      </ol>
-    </>
+          {step.fate.length > 0 ? (
+            <li>
+              <strong>The Fate Crises.</strong>{' '}
+              {step.fate.map(({ card, holder }, i) => (
+                <Fragment key={card}>
+                  {i > 0 ? '; then ' : null}
+                  {`${courtCard(card).name}, held by `}
+                  <Who faction={holder} />
+                </Fragment>
+              ))}
+              .
+            </li>
+          ) : null}
+          <li>
+            <strong>The Court Crises.</strong>{' '}
+            {step.vox.length === 0
+              ? 'No Vox card is in the Court, so there are none.'
+              : `${step.vox.map((id) => courtCard(id).name).join(', then ')}.`}
+          </li>
+        </ol>
+      </div>
+    </div>
   )
 }
 
@@ -179,23 +184,25 @@ function BlightStep({ step }: { step: Extract<EventStep, { kind: 'blight' }> }):
   const imperial = step.strikes.some((s) => s.whose === 'empire')
   const players = step.strikes.filter((s) => s.whose !== 'empire')
   return (
-    <>
-      <p className="es-sum">{blightSum(step)}</p>
-      <table className="es-strikes">
-        <thead>
-          <tr>
-            <th scope="col">Ships</th>
-            <th scope="col">Stood</th>
-            <th scope="col">Took</th>
-            <th scope="col">Left</th>
-          </tr>
-        </thead>
-        <tbody>
-          {step.strikes.map((strike) => (
-            <Strike key={strike.whose} strike={strike} />
-          ))}
-        </tbody>
-      </table>
+    <div className="es-blight">
+      <div>
+        <p className="es-sum">{blightSum(step)}</p>
+        <table className="es-strikes">
+          <thead>
+            <tr>
+              <th scope="col">Ships</th>
+              <th scope="col">Stood</th>
+              <th scope="col">Took</th>
+              <th scope="col">Left</th>
+            </tr>
+          </thead>
+          <tbody>
+            {step.strikes.map((strike) => (
+              <Strike key={strike.whose} strike={strike} />
+            ))}
+          </tbody>
+        </table>
+      </div>
       <ul className="es-rules">
         {imperial ? (
           <li>
@@ -228,7 +235,7 @@ function BlightStep({ step }: { step: Extract<EventStep, { kind: 'blight' }> }):
           </li>
         ) : null}
       </ul>
-    </>
+    </div>
   )
 }
 
@@ -293,24 +300,39 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
   }
 }
 
-/** Everything under the panel's frame. Exported so a test can render it without the portal. */
+/**
+ * The panel's three columns: what the step is, with the dice; what happened; and the way on.
+ * Exported so a test can render a stop without the frame.
+ */
 export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }): JSX.Element {
   const step = stepShown(state, cont)
   const roll = campaignState(state).lastEvent
+  const head = step === undefined ? { title: 'The event', sub: undefined } : headOf(step)
   const go = cont.actions.filter((a): a is Action => a.type === 'campaign/event-continue')
   const others = cont.actions.filter((a) => a.type !== 'campaign/event-continue')
 
   return (
     <>
-      {/* The engine never stops without a step and a roll. If it did, the way on is still drawn. */}
-      {step !== undefined && roll !== undefined ? (
-        <>
-          <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} />
-          {step.kind === 'roll' ? <RollStep state={state} step={step} roll={roll} /> : null}
-          {step.kind === 'blight' ? <BlightStep step={step} /> : null}
-          {step.kind === 'court' || step.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
-        </>
-      ) : null}
+      <div className="es-lead">
+        <div className="es-title">
+          <span className="da-title">{head.title}</span>
+          {head.sub !== undefined ? <span className="es-count">{head.sub}</span> : null}
+        </div>
+        <div className="da-prompt">
+          <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span> sends the game on
+        </div>
+        {/* The engine never stops without a step and a roll. If it did, the way on is still drawn. */}
+        {step !== undefined && roll !== undefined ? <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} /> : null}
+      </div>
+      <div className="es-detail">
+        {step !== undefined && roll !== undefined ? (
+          <>
+            {step.kind === 'roll' ? <RollStep state={state} step={step} roll={roll} /> : null}
+            {step.kind === 'blight' ? <BlightStep step={step} /> : null}
+            {step.kind === 'court' || step.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
+          </>
+        ) : null}
+      </div>
       <div className="es-foot">
         {/* Never offered beside going on. Drawn all the same: an option with no control is a stuck game. */}
         {others.map((a, i) => (
@@ -337,28 +359,14 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
   )
 }
 
+/** The band under the map that holds a stop. A grid item of the board column, like the trays. */
 export function EventStop({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
-  const drag = useModalDrag()
-  const step = stepShown(state, cont)
-  // Once dragged it stays on the side it was dragged from, so the next step does not throw it across.
-  const side = useRef(stepSide(step))
-  if (!drag.dragged) side.current = stepSide(step)
   if (cont.kind !== 'ask' || !owns('event', cont)) return null
-  const head = step === undefined ? { title: 'The event', sub: undefined } : headOf(step)
-
-  return createPortal(
-    <div className={`da-backdrop es-backdrop ${side.current}`}>
-      <div ref={drag.ref} className="da-modal event-stop" style={drag.style}>
-        <div className="da-head" {...drag.handle}>
-          <span className="da-title">{head.title}</span>
-          {head.sub !== undefined ? <span className="es-count">{head.sub}</span> : null}
-        </div>
-        <div className="da-prompt">
-          <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span> sends the game on
-        </div>
+  return (
+    <section className="event-band" aria-label="The event">
+      <div className="da-modal event-stop">
         <EventStopBody state={state} cont={cont} />
       </div>
-    </div>,
-    document.body,
+    </section>
   )
 }

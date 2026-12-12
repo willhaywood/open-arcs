@@ -9,7 +9,7 @@
 
 import { EVENT_CONTINUE, campaignState } from '@arcs/campaign'
 import type { BlightStrike, EventStep } from '@arcs/campaign'
-import { MAP_SIZE, applyExternal, system } from '@arcs/engine'
+import { applyExternal } from '@arcs/engine'
 import type { Continue, GameState, RuleRegistry } from '@arcs/engine'
 
 /** The step on show: the one held, when what is asked is to go on from it. */
@@ -54,20 +54,6 @@ export function stepMarks(state: GameState, cont: Continue): { systems: readonly
     case 'roll':
       return { systems: step.struck, mark: 'ahead' }
   }
-}
-
-/** How far east a system is before the panel, which starts on the right, would sit over it. */
-const EAST = 0.6
-
-/**
- * The side of the screen the panel sits on. It starts on the right and stays there, so the way
- * on is in one place from step to step, unless the step is about a system in the east of the
- * map: then it sits on the left, and the system is not under the words that describe it. The
- * dice mark systems all over the map, and leave the panel where it starts.
- */
-export function stepSide(step: EventStep | undefined): 'left' | 'right' {
-  const about = step?.kind === 'blight' ? [step.system] : step?.kind === 'court' ? step.systems : []
-  return about.some((id) => system(id).render.anchor[0] > MAP_SIZE.width * EAST) ? 'left' : 'right'
 }
 
 const n = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
