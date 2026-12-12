@@ -252,6 +252,8 @@ export function App(): JSX.Element {
               <ActionTray state={state} cont={cont} />
               {/* Every decision without a bespoke surface, in the same band — see AskStrip. */}
               <AskStrip cont={cont} onNewGame={() => store.reset()} />
+              {/* Campaign: an event's stops. Under the map, over the hand and the player boards. */}
+              <EventStop state={state} cont={cont} />
             </Watching>
           )}
           <PlayerBoards state={state} current={current} />
@@ -308,9 +310,6 @@ export function App(): JSX.Element {
 
         {/* Campaign: the Summit, from the call through the deals to the last pass. */}
         <SummitModal state={state} cont={cont} />
-
-        {/* Campaign: an event's stops. What the dice, the Blight and each Vox card just did. */}
-        <EventStop state={state} cont={cont} />
       </Watching>
     </div>
   )

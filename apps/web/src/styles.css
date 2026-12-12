@@ -518,7 +518,9 @@ button {
   align-items: center;
   gap: 8px;
 }
-.topbar .ghost {
+/* The event band's Continue all wears it too: it was a bare browser button there. */
+.topbar .ghost,
+.es-foot .ghost {
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
@@ -532,7 +534,8 @@ button {
   border-radius: 7px 3px 6px 2px / 3px 6px 2px 7px;
   transition: color 0.12s ease, border-color 0.12s ease;
 }
-.topbar .ghost:hover:not(:disabled) {
+.topbar .ghost:hover:not(:disabled),
+.es-foot .ghost:hover:not(:disabled) {
   color: var(--gold);
   border-color: var(--gold);
 }
@@ -6311,25 +6314,120 @@ button {
   color: var(--muted);
 }
 /*
- * Campaign: an event's stop (`EventStop`). The board is half of what it shows, so the panel
- * sits to one side with no dim, and the map under the rest of the screen still answers the
- * pointer. It is the battle console's shell, narrower.
+ * Campaign: an event's stop (`EventStop`). The board is half of what it shows, so the panel is
+ * docked in the band under the map, over the hand and the player boards, and no part of the
+ * map is under it at any width (docs/23 section 57). It floated at one side before, and covered
+ * a third of the map at 1280px.
+ *
+ * The band is a grid item across the hand and boards rows, named by their areas so it lands
+ * right at every breakpoint. The console inside is absolutely placed, so however much a stop
+ * says, it never grows the rows and moves the map: each column scrolls instead.
  */
-.da-backdrop.es-backdrop {
-  background: none;
-  backdrop-filter: none;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 72px 20px 20px;
-  pointer-events: none;
-}
-.da-backdrop.es-backdrop.left {
-  justify-content: flex-start;
+.event-band {
+  grid-column: 1 / -1;
+  grid-row: hand-start / boards-end;
+  position: relative;
+  /* Over the hand (40), the trays (45) and the player boards (50). */
+  z-index: 60;
+  min-height: 0;
 }
 .da-modal.event-stop {
-  width: min(440px, 100%);
-  max-height: calc(100vh - 110px);
-  pointer-events: auto;
+  position: absolute;
+  /* The full width of the board column: anything narrower lets the player boards show past its ends. */
+  inset: 0;
+  width: auto;
+  max-height: none;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "lead detail foot";
+  gap: 20px;
+  padding: 14px 18px;
+}
+.es-lead {
+  grid-area: lead;
+}
+.es-detail {
+  grid-area: detail;
+}
+.es-foot {
+  grid-area: foot;
+}
+.es-lead,
+.es-detail {
+  min-height: 0;
+  overflow-y: auto;
+}
+.es-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+/* A notch under a modal's title: the band is a strip of the table, not a window over it. */
+.es-title .da-title {
+  font-size: 15px;
+}
+.es-lead .da-prompt {
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+}
+.es-lead .es-dice {
+  gap: 6px;
+  margin-bottom: 0;
+}
+.es-lead .es-die {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+/* The step's two halves side by side: the dice's reason beside what follows, the hits beside the rules. */
+.es-roll,
+.es-blight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 20px;
+  align-items: start;
+}
+.es-roll .es-h {
+  margin-top: 0;
+}
+.es-blight .es-strikes {
+  margin-bottom: 0;
+}
+.es-detail .es-why {
+  margin-bottom: 6px;
+}
+.es-detail .es-court-body .es-h {
+  margin-top: 8px;
+}
+/* A thumbnail is enough: the card's Crisis and what it did are written beside it. */
+.es-detail .es-card {
+  width: 96px;
+}
+/* Small laptops: the way on goes under the dice, and what happened gets the button column's width. */
+@media (max-width: 1150px) {
+  .da-modal.event-stop {
+    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead detail"
+      "foot detail";
+    gap: 10px 18px;
+  }
+}
+@media (max-width: 920px) {
+  .da-modal.event-stop {
+    padding: 12px 14px;
+  }
+}
+/* Too narrow for the step's halves side by side: they stack, and the column scrolls. */
+@media (max-width: 700px) {
+  .es-roll,
+  .es-blight {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
 }
 .es-count {
   font-size: 12px;
@@ -6450,11 +6548,13 @@ button {
 .es-court-body .es-quiet {
   margin: 8px 0 0;
 }
+/* The way on, stacked down the band's right edge with Continue last, nearest the hand. */
 .es-foot {
   display: flex;
+  flex-direction: column;
   justify-content: flex-end;
+  align-items: stretch;
   gap: 8px;
-  margin-top: 14px;
 }
 /*
  * The step's marks on the map are statements, not options, so they are drawn at the weight an

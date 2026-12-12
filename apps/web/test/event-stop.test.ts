@@ -15,14 +15,13 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { EventStopBody, headOf } from '../src/components/EventStop.js'
+import { EventStop, EventStopBody, headOf } from '../src/components/EventStop.js'
 import {
   CRISIS_RULE,
   blightSum,
   leftWords,
   stepMarks,
   stepShown,
-  stepSide,
   stoodWords,
   struckWords,
   withoutName,
@@ -129,21 +128,6 @@ describe('reading a step', () => {
     ).toEqual({ systems: ['3-Crescent'], mark: 'ahead' })
   })
 
-  it('keeps the panel on the right, and moves it left only off a system in the east of the map', () => {
-    // 4-Hex is in the west of the map and 2-Hex in the east.
-    expect(stepSide(BLIGHT)).toBe('right')
-    expect(stepSide({ ...BLIGHT, system: '2-Hex' })).toBe('left')
-    // 1-Gate is just east of the middle, clear of where the panel sits: nothing to move for.
-    expect(stepSide({ ...BLIGHT, system: '1-Gate' })).toBe('right')
-    const court = (systems: string[]): EventStep => ({ kind: 'court', card: 'cc15', slot: 2, lines: [], systems })
-    expect(stepSide(court([]))).toBe('right')
-    expect(stepSide(court(['5-Arrow', '6-Hex']))).toBe('right')
-    expect(stepSide(court(['1-Arrow', '1-Hex']))).toBe('left')
-    // The dice mark systems on both sides, and the panel stays where it starts.
-    expect(stepSide({ kind: 'roll', from: 'event', struck: ['2-Hex', '3-Hex'], quiet: [], fate: [], vox: [] })).toBe('right')
-    expect(stepSide(undefined)).toBe('right')
-  })
-
   it('writes the Blight\'s hits as the sum they are, leaving out a term of none', () => {
     expect(blightSum(BLIGHT)).toBe('2 fresh Blight × 3 + 1 damaged Blight × 1 = 7 hits')
     expect(blightSum({ ...BLIGHT, fresh: 1, damaged: 0, hits: 3 })).toBe('1 fresh Blight × 3 = 3 hits')
@@ -209,6 +193,19 @@ describe('the panel', () => {
   it('a stop with no step held still has its way on', () => {
     const html = drawn(withCampaignState(table(), { lastEvent: ROLL, step: undefined }))
     expect(buttons(html)).toBe(1)
+  })
+
+  it('sits in the band under the map, headed by the step and who sends it on, and only at a stop', () => {
+    const html = renderToStaticMarkup(createElement(EventStop, { state: at(BLIGHT), cont: stop('yellow') }))
+    // A grid item of the board column, not a window opened over the page.
+    expect(html.startsWith('<section class="event-band"')).toBe(true)
+    expect(text(html)).toContain('Blight Crisis in 4-Hex 2 of 3 yellow sends the game on')
+    expect(html).toContain('>Continue</button>')
+    // Three columns: what the step is, what happened, and the way on.
+    expect(html.match(/class="es-(lead|detail|foot)"/g)).toEqual(['class="es-lead"', 'class="es-detail"', 'class="es-foot"'])
+
+    const fiasco: Ask = { kind: 'ask', faction: 'blue', actions: [{ type: 'campaign/fiasco-discard', faction: 'blue' }] }
+    expect(renderToStaticMarkup(createElement(EventStop, { state: at(BLIGHT), cont: fiasco }))).toBe('')
   })
 
   it('the dice: an Event\'s roll shows all three, and says why they were rolled and what follows', () => {
