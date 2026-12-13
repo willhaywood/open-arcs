@@ -46,6 +46,7 @@ import {
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { noteImperialAttack, winningAmbition } from '../src/admiral.js'
+import { readOn } from './read-on.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -485,7 +486,8 @@ describe('Use Imperial Foundries', () => {
     let r = run(state, { type: 'campaign/edicts', then: STOP })
     expect(asked(r)[0]?.type).toBe('campaign/policy-enforce')
     const change = asked(r).find((a) => a.type === 'campaign/policy-switch')!
-    r = advance(r.state, change, registry)
+    // The changed Policy is a stop of its own, and the Foundries follow it.
+    r = readOn(advance(r.state, change, registry), registry)
     expect(labels(r)).toContain(`Keep your ships in ${s}`)
   })
 
@@ -493,7 +495,7 @@ describe('Use Imperial Foundries', () => {
     const state = afterSetup(5, 3, { yellow: 'partisan' }).state
     const r = run(state, { type: 'campaign/edicts', then: STOP })
     const change = asked(r).find((a) => a.type === 'campaign/policy-switch')!
-    expect(stopped(advance(r.state, change, registry))).toBe(true)
+    expect(stopped(readOn(advance(r.state, change, registry), registry))).toBe(true)
   })
 })
 

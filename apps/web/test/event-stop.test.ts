@@ -73,6 +73,18 @@ const FATE_STEP: Extract<EventStep, { kind: 'fate' }> = {
   lines: ['Merchant League: a crisis, and blue discarded Fuel, Relic from it'],
 }
 
+const EDICT: Extract<EventStep, { kind: 'edict' }> = {
+  kind: 'edict',
+  part: 'demand',
+  firstRegent: 'red',
+  policy: 'peace',
+  lines: ['red added Psionic to the Imperial Trust', 'red collected Relic from yellow for the Imperial Trust'],
+  systems: [],
+}
+
+/** A table stopped on a part of the Edicts, with no dice rolled: as at the Council. */
+const atEdict = (step: Extract<EventStep, { kind: 'edict' }>): GameState => withCampaignState(table(), { step })
+
 const BLIGHT: Extract<EventStep, { kind: 'blight' }> = {
   kind: 'blight',
   system: '4-Hex',
@@ -126,6 +138,10 @@ describe('reading a step', () => {
     expect(
       stepMarks(at({ kind: 'roll', from: 'event', struck: ['3-Crescent'], quiet: ['5-Hex'], fate: [], vox: [] }), stop()),
     ).toEqual({ systems: ['3-Crescent'], mark: 'ahead' })
+    expect(stepMarks(at({ ...EDICT, part: 'action', policy: 'escalation', systems: ['6-Arrow'] }), stop('red'))).toEqual({
+      systems: ['6-Arrow'],
+      mark: 'changed',
+    })
   })
 
   it('writes the Blight\'s hits as the sum they are, leaving out a term of none', () => {
@@ -176,6 +192,13 @@ describe('the panel', () => {
     // A Fate Crisis, with its place in the count only when there is more than one.
     expect(headOf({ ...FATE_STEP, at: 1, of: 1 })).toEqual({ title: 'Fate Crisis: Merchant League', sub: undefined })
     expect(headOf({ ...FATE_STEP, at: 1, of: 2 })).toEqual({ title: 'Fate Crisis: Merchant League', sub: '1 of 2' })
+    // The Edicts: the Demand and the Action count off their two parts; a change is the one stop.
+    expect(headOf(EDICT)).toEqual({ title: 'The Imperial Demand', sub: '1 of 2' })
+    expect(headOf({ ...EDICT, part: 'action', policy: 'war' })).toEqual({
+      title: 'The Imperial Action: Distribute Arms',
+      sub: '2 of 2',
+    })
+    expect(headOf({ ...EDICT, part: 'change', policy: 'war' })).toEqual({ title: 'The Imperial Policy changed', sub: undefined })
   })
 
   it('draws one control for the one option, and one for anything else it is ever given', () => {
@@ -399,6 +422,58 @@ describe('the panel', () => {
   })
 })
 
+describe('the Edicts on the panel', () => {
+  it('the Demand: the Policy card, what the Demand takes, and what it took, with no dice even when none were rolled', () => {
+    const state = atEdict(EDICT)
+    expect(campaignState(state).lastEvent).toBeUndefined()
+    const html = drawn(state, stop('red'))
+    const said = text(html)
+    expect(html).toContain(`alt="${POLICY_NAME.peace}"`)
+    expect(html).toContain('aid04.webp')
+    expect(said).toContain('The Imperial Demand 1 of 2')
+    expect(said).toContain('red sends the game on')
+    expect(said).toContain('The Imperial Demand. A Relic or a Psionic from each regent')
+    expect(said).toContain('What happened red added Psionic to the Imperial Trust')
+    expect(said).toContain('red collected Relic from yellow for the Imperial Trust')
+    // Each name in a line is a chip, and no die is drawn.
+    expect(html.split('class="am-who"').length - 1).toBe(3)
+    expect(html).not.toContain('es-die')
+    expect(said).not.toContain('Marked on the map')
+    expect(buttons(html)).toBe(1)
+  })
+
+  it('the Action: its name in the head, what it does, and the systems it put ships in, marked', () => {
+    const step: EventStep = {
+      ...EDICT,
+      part: 'action',
+      policy: 'escalation',
+      lines: ['red placed 2 Imperial ships in 6-Arrow'],
+      systems: ['6-Arrow'],
+    }
+    const said = text(drawn(atEdict(step), stop('red')))
+    expect(said).toContain('The Imperial Action: Requisition Ships 2 of 2')
+    expect(said).toContain('The Imperial Action. Requisition Ships: two Imperial ships in a system the Empire controls')
+    expect(said).toContain('red placed 2 Imperial ships in 6-Arrow')
+    expect(said).toContain('Marked on the map: 6-Arrow.')
+  })
+
+  it('a changed Policy: the new card, and that nothing more happens', () => {
+    const step: EventStep = {
+      ...EDICT,
+      part: 'change',
+      policy: 'war',
+      lines: ['red changed the Imperial Policy to A Policy of War'],
+    }
+    const html = drawn(atEdict(step), stop('red'))
+    const said = text(html)
+    expect(html).toContain('aid03.webp')
+    expect(said).toContain('The Imperial Policy changed')
+    expect(said).toContain('red , the First Regent, changed the Imperial Policy rather than enforce it.')
+    expect(said).toContain('A Policy of War is on top now, and nothing more happens until the Edicts next resolve.')
+    expect(said).not.toContain('What happened')
+  })
+})
+
 // --- through the store ---------------------------------------------------------------------------
 
 describe('a game through the store', () => {
@@ -448,7 +523,7 @@ describe('a game through the store', () => {
       expect(log.filter((l) => l.includes('rolled the event dice')).length).toBeGreaterThan(0)
     }
     expect(stops).toBeGreaterThan(8)
-    expect([...kinds].sort()).toEqual(['blight', 'court', 'roll'])
+    expect([...kinds].sort()).toEqual(['blight', 'court', 'edict', 'roll'])
   })
 
   it('an undo from a stop takes the step back with it', () => {

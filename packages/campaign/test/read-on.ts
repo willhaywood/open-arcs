@@ -2,7 +2,7 @@
  * For the tests that are not about an event's stops.
  *
  * The dice, each Blight Crisis and each Court Crisis stop the game until the player who rolled
- * presses on (`src/steps.ts`). A test of what a Crisis does wants the state after it, and a
+ * presses on (`src/steps.ts`), and the Edicts' parts until the First Regent does. A test of what a Crisis does wants the state after it, and a
  * whole game walked by a seeded player wants to play the game it played before the stops were
  * built, so both press on here. `steps.test.ts` is the test of the stops themselves.
  */

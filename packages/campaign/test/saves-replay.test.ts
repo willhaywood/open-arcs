@@ -48,7 +48,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|act)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -69,6 +69,16 @@ describe('checked-in campaign saves', () => {
       'crises-dice.json',
       'crises-heavy-fates.json',
     ])
+  })
+
+  it('the Edicts\' one is stopped on the Imperial Demand, for the First Regent to send on', () => {
+    expect(files.filter((f) => f.startsWith('edicts-'))).toEqual(['edicts-demand.json'])
+    const { result } = loadGame(readFileSync(join(DIR, 'edicts-demand.json'), 'utf8'), registry)
+    const { step, firstRegent } = campaignState(result.state)
+    expect(result.continue.kind === 'ask' && result.continue.actions.map((a) => a.type)).toEqual([EVENT_CONTINUE])
+    expect(result.continue.kind === 'ask' && result.continue.faction).toBe(firstRegent)
+    expect(step).toMatchObject({ kind: 'edict', part: 'demand' })
+    expect(step?.kind === 'edict' && step.lines.length).toBeGreaterThan(2)
   })
 
   it('the heavy one is the dice of a whole Crisis: ships beside Blight in several systems, and two Vox cards', () => {
@@ -194,8 +204,11 @@ describe('the Magnate\'s saves', () => {
     const disciples = load('believer-disciples.json').result
     const declares = disciples.continue.kind === 'ask' ? disciples.continue.actions.filter((a) => a.type === 'ambition/declare') : []
     expect(disciples.continue.kind === 'ask' && disciples.continue.faction).toBe('blue')
-    const keeper = declares.find((a) => a['ambition'] === 'Keeper')!
-    expect(applyExternal(disciples, keeper, registry).state.log).toContain('blue gained one more action pip with Faithful Disciples')
+    // Which ambition it is depends on where the walk parked: the builder keeps any that gains the pip.
+    const blessed = declares.filter((a) =>
+      applyExternal(disciples, a, registry).state.log.includes('blue gained one more action pip with Faithful Disciples'),
+    )
+    expect(blessed.length).toBeGreaterThan(0)
   })
 
   it('the Awaken, a spend and a pass-on: each parked on its ask', () => {

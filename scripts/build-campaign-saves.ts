@@ -8,7 +8,7 @@
  * Favors round the table, a Decided Council to petition, Captives, Trophies and an Outlaw.
  * Of the stops an event makes, the one of each kind with the most to read is kept: the dice
  * with the most ahead of them, the Blight Crisis that hit the most, the Court Crisis that did
- * the most. One more is the dice of the heaviest event found, played ahead to see what it holds:
+ * the most, and the Edicts' Imperial Demand that took the most. One more is the dice of the heaviest event found, played ahead to see what it holds:
  * the most ships hit and destroyed, a fresh Blight, and two Vox cards or more in the Court.
  * Four are the Magnate's: the Merchant League's gain on a declaration, the Magnate's floor in a
  * Summit with an export on offer, and with resources on the card to trade, and the dice before a
@@ -37,6 +37,7 @@ import {
   campaignRegistry,
   campaignState,
   favorsOf,
+  POLICY_NAME,
   golemGate,
   golemsInPlay,
   leagueTokens,
@@ -180,6 +181,9 @@ function toRead(step: EventStep, crises: boolean): number {
     // Only the Magnate's games have one, and `magnate` keeps its own.
     case 'fate':
       return 0
+    // `edicts` keeps its own.
+    case 'edict':
+      return 0
   }
 }
 
@@ -222,6 +226,37 @@ function stops(): Parked[] {
     if (found === undefined) throw new Error(`no game stopped on a ${kind} step`)
     return found
   })
+}
+
+/**
+ * The Edicts stopped on the Imperial Demand that took the most, over the seeds walked: press
+ * Continue for the Imperial Action.
+ */
+function edicts(): Parked {
+  let best: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const step = campaignState(r.state).step
+      if (step?.kind === 'edict' && step.part === 'demand' && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
+        if (best === undefined || step.lines.length > best.score) {
+          best = {
+            file: 'edicts-demand.json',
+            what: `stopped on the Imperial Demand of ${POLICY_NAME[step.policy]}, after ${step.lines.length} lines of it, for ${ask.faction} to send on`,
+            seed,
+            options,
+            result: r,
+            score: step.lines.length,
+          }
+        }
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  if (best === undefined) throw new Error('no game stopped on the Imperial Demand')
+  return best
 }
 
 /** What an event holds, found by playing it on from its dice with the first answer to any question. */
@@ -772,7 +807,7 @@ const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'fou
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), actEnd()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), actEnd()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -794,6 +829,9 @@ const readme = [
   'on a step of the Crises: press Continue to see the next one. `crises-heavy-fates` is the one',
   'to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial',
   'ships shield, and two Vox cards in the Court.',
+  '',
+  '`edicts-demand.json` is stopped on the Edicts\' Imperial Demand: press Continue for the',
+  'Imperial Action, and any question it asks first.',
   '',
   'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
   'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
