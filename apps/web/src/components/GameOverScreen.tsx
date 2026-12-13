@@ -15,17 +15,20 @@
  * reopenable from the side panel's "View summary".
  */
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { actPowerOf, fateNameAndSet, nextFateOf, resolutionOf } from '@arcs/campaign'
+import type { NextFateId } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from '../assets.js'
+import { actTwoArt } from '../campaign-art.js'
 import { fateSheet } from '../fates.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
+import { FateReader } from './FateReader.js'
 import { FactionChip, roman } from './ChapterInterlude.js'
 import type { GameHistory } from '../chapter-report.js'
 
@@ -165,10 +168,47 @@ function LeaderPortrait({
 function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element {
   const fate = nextFateOf(state, faction)
   return (
-    <span className="gos-next-act">
-      Act II{fate === undefined ? '' : ` as the ${fateNameAndSet(fate).name},`} from{' '}
-      {numberText(state.power[faction] ?? 0)} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
-    </span>
+    <>
+      <span className="gos-next-act">
+        Act II{fate === undefined ? '' : ` as the ${fateNameAndSet(fate).name},`} from{' '}
+        {numberText(state.power[faction] ?? 0)} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
+      </span>
+      {fate === undefined ? null : <ActTwoCards fate={fate} />}
+    </>
+  )
+}
+
+const ACT_TWO_FACES = [
+  { key: 'fate', label: 'Fate card' },
+  { key: 'setup', label: 'Act II setup' },
+  { key: 'objective', label: 'Act II objective' },
+] as const
+
+/**
+ * Campaign: the cards a player sets up and plays Act II with, the Fate card and both sides of its
+ * Act II objective card, each opening the fate's reader on that face. A kept Act I fate shows its
+ * own Act II card. Act II is not built, so the cards are there to be read.
+ */
+export function ActTwoCards({ fate }: { fate: NextFateId }): JSX.Element {
+  const [reading, setReading] = useState<(typeof ACT_TWO_FACES)[number]['key'] | null>(null)
+  const art = actTwoArt(fate)
+  const name = fateNameAndSet(fate).name
+  return (
+    <div className="gos-act-two">
+      {ACT_TWO_FACES.map((face) => (
+        <button
+          key={face.key}
+          type="button"
+          className="gos-act-two-card"
+          title={`The ${name}: ${face.label}. Click to read.`}
+          onClick={() => setReading(face.key)}
+        >
+          <img src={art[face.key === 'fate' ? 'card' : face.key]} alt={`The ${name}: ${face.label}`} />
+          <span>{face.label}</span>
+        </button>
+      ))}
+      {reading === null ? null : <FateReader fate={fate} act={2} first={reading} onClose={() => setReading(null)} />}
+    </div>
   )
 }
 

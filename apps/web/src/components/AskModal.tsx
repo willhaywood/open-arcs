@@ -303,7 +303,14 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           ))}
         </div>
       </div>
-      {reading !== null ? <FateReader fate={reading} onClose={() => setReading(null)} /> : null}
+      {reading !== null ? (
+        // The choice of a fate for Act II reads each card's Act II objective, the one it would play.
+        <FateReader
+          fate={reading}
+          act={fates.some((a) => a.type === 'campaign/choose-fate') ? 2 : 1}
+          onClose={() => setReading(null)}
+        />
+      ) : null}
     </div>,
     document.body,
   )

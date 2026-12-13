@@ -8,8 +8,9 @@
  *
  * Opened from a player's board, from the Empire sheet and from the start screen. On the start
  * screen there is no game yet, so there is no `sheet`: the reader shows the cards and no progress.
- * Also opened from the choice of a fate for Act II, where an Act II fate is read by its Fate card
- * and its objective card alone: its rules are not built.
+ * Also opened for Act II, from the choice of a fate for it and from the end of Act I. There a fate
+ * is read by its Fate card and its Act II objective card alone: an Act I fate kept turns to its
+ * Act II card, and nothing of Act II is built.
  */
 
 import { FATE, fateNameAndSet, isActOneFate } from '@arcs/campaign'
@@ -19,7 +20,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
+import { actTwoArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
 import { objectiveProgress, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { colorOf } from '../theme.js'
@@ -32,16 +33,20 @@ interface Face {
   readonly note: string | undefined
 }
 
-/** Everything of a fate there is to read, the objective first: it is what a player comes back to. */
-export function fateFaces(fate: NextFateId, sheet?: FateSheet | undefined): Face[] {
-  const art = fateArt(fate)
-  if (!isActOneFate(fate)) {
+/**
+ * Everything of a fate there is to read, the objective first: it is what a player comes back to.
+ * For Act II, the three faces of its Act II objective card and its Fate card.
+ */
+export function fateFaces(fate: NextFateId, sheet?: FateSheet | undefined, act: 1 | 2 = 1): Face[] {
+  if (act === 2 || !isActOneFate(fate)) {
+    const art = actTwoArt(fate)
     return [
       { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
       { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
       { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
     ]
   }
+  const art = fateArt(fate)
   const cards =
     sheet?.cards.map((c) => ({ id: c.id, name: c.name, where: c.where as string | undefined })) ??
     FATE[fate].cards.map((id) => ({ id, name: courtCard(id).name, where: undefined }))
@@ -93,19 +98,22 @@ export function fateFaces(fate: NextFateId, sheet?: FateSheet | undefined): Face
 export function FateReaderBody({
   fate,
   sheet,
+  act = 1,
   face,
   onFace,
   onClose,
 }: {
   fate: NextFateId
   sheet?: FateSheet | undefined
+  /** The act it is read for: 2 shows the fate's Act II cards. */
+  act?: 1 | 2
   face: string
   onFace: (key: string) => void
   onClose: () => void
 }): JSX.Element {
   const info = fateNameAndSet(fate)
-  const actOne = isActOneFate(fate)
-  const faces = fateFaces(fate, sheet)
+  const actOne = act === 1 && isActOneFate(fate)
+  const faces = fateFaces(fate, sheet, act)
   const shown = faces.find((f) => f.key === face) ?? faces[0]!
   return (
     <div className="court-modal-inner fate-reader" onClick={(e) => e.stopPropagation()}>
@@ -123,7 +131,7 @@ export function FateReaderBody({
 
         <div className="fate-objective">
           <span className="fate-objective-name">
-            {actOne ? FATE[fate].objective : 'Act II is not built yet: its rules are on the cards'}
+            {actOne && isActOneFate(fate) ? FATE[fate].objective : 'Act II is not built yet: its rules are on the cards'}
           </span>
           {sheet === undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
@@ -168,11 +176,14 @@ export function FateReaderBody({
 export function FateReader({
   fate,
   sheet,
+  act = 1,
   first = 'objective',
   onClose,
 }: {
   fate: NextFateId
   sheet?: FateSheet | undefined
+  /** The act it is read for: 2 shows the fate's Act II cards. */
+  act?: 1 | 2
   /** The face it opens on. A board's portrait is cropped from the Fate card and opens on that. */
   first?: 'objective' | 'fate' | 'setup'
   onClose: () => void
@@ -189,7 +200,7 @@ export function FateReader({
 
   return createPortal(
     <div className="court-modal" onClick={onClose} role="presentation">
-      <FateReaderBody fate={fate} sheet={sheet} face={face} onFace={setFace} onClose={onClose} />
+      <FateReaderBody fate={fate} sheet={sheet} act={act} face={face} onFace={setFace} onClose={onClose} />
     </div>,
     document.body,
   )

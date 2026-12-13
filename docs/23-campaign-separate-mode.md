@@ -4098,6 +4098,17 @@ to their rivals and takes the new Fate Set.
 - **On screen.** The fate dialog draws both kinds of card. The fate reader opens an Act II fate on
   its objective card, with its Fate card and setup side, and says Act II is not built. The start
   screen's note says the game stops once each player has chosen a fate for Act II.
+- **The Act II cards** (added at the project owner's request, the same day). Each Act I fate's Fate
+  Set holds its own Act II objective card, setup on one side and objective on the other, as `fNN-01`
+  is for Act I. It is card 12 for the Steward, Founder, Magnate, Advocate, Caretaker and Admiral,
+  15 for the Partisan and 20 for the Believer, read off the cards (`FateInfo.actTwo`). An Act II
+  fate's is its first card. `actTwoCard` gives either.
+  - Game Over shows, under each player's "Act II as the …" line, their Fate card and both sides of
+    that card, each opening the fate's reader on that face.
+  - The reader, opened for Act II (`act={2}`), shows those three faces. So a kept Act I fate reads
+    as its Act II card, not the Act I objective.
+  - In the choice of a fate for Act II, the reader opens each card on its Act II objective, since
+    that is what the player would play.
 
 **Readings.**
 
@@ -4131,7 +4142,11 @@ to their rivals and takes the new Fate Set.
   through the choice (`chooseOn` in `test/read-on.ts`).
 - `apps/web/test`: the choice is drawn by the dialog (`surfaces.test.ts`) and withheld from other
   seats and spectators (`seat-enforcement.test.ts`); the reader's faces for the Pirate and its
-  markup for the Planet Breaker (`fates.test.ts`).
+  markup for the Planet Breaker, the Act II faces of the Steward, Partisan and Believer and the
+  Magnate's markup for Act II, and the Game Over row of Act II cards for a kept Magnate and a new
+  Warden (`fates.test.ts`).
+- `choose-fate.test.ts` also checks each Act I fate's Act II card number, and card 1 for each Act
+  II fate. Every one of those 16 cards' two sides is in `assets/images`.
 - **Saves:** a new save, `act-choose-fate.json`, is the `act-end.json` game on the first choice:
   yellow, between keeping the Magnate and taking the Pacifist. No other save changed.
 - Six bugs were planted, and the tests failed on each:
@@ -4146,6 +4161,8 @@ to their rivals and takes the new Fate Set.
   - blue, white and red each took one of two new fates;
   - the log named nobody's fate until red chose, then each fate, and the Favors going back;
   - Game Over showed each player's Act II fate;
+  - Game Over's Act II cards: all twelve loaded; the Hegemon's objective opened its reader on the
+    objective, and the kept Magnate's setup opened on its Act II card, `f03-12a`;
   - Undo went back to red's choice;
   - no console errors.
-- The full suite passes, 2100 tests in 110 files, and the typecheck is clean.
+- The full suite passes, 2103 tests in 110 files, and the typecheck is clean.

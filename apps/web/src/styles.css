@@ -6870,6 +6870,44 @@ button {
 .gos-runner .gos-next-act {
   text-align: center;
 }
+/* Campaign: the Fate card and the Act II objective card's two sides each player goes on with.
+   The Fate card is the taller, so the cards stand on one line and their names sit level. */
+.gos-act-two {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.gos-act-two-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 72px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.gos-act-two-card img {
+  width: 100%;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.12s ease;
+}
+.gos-act-two-card:hover img,
+.gos-act-two-card:focus-visible img {
+  transform: translateY(-2px);
+  outline: 1px solid var(--gold);
+}
+.gos-act-two-card span {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+  text-align: center;
+}
+.gos-runner .gos-act-two-card {
+  width: 54px;
+}
 
 /* --- campaign: fates ------------------------------------------------------
    The fate on a player board: named like every other card there, pale where a leader is gold,

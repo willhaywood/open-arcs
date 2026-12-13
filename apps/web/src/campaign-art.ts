@@ -11,7 +11,7 @@
  * is a broken image nobody sees locally.
  */
 
-import { FATE, FATES, fateNameAndSet } from '@arcs/campaign'
+import { FATE, FATES, actTwoCard, fateNameAndSet } from '@arcs/campaign'
 import type { NextFateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
 
@@ -37,11 +37,24 @@ const two = (n: number): string => String(n).padStart(2, '0')
  * are laid out as Act I's, their objective card first in the set.
  */
 export function fateArt(fate: NextFateId): { card: string; setup: string; objective: string } {
+  return facesOf(fate, 1)
+}
+
+/**
+ * The same three faces for the fate a player plays Act II with: an Act I fate kept turns to its
+ * Act II objective card, further on in its set.
+ */
+export function actTwoArt(fate: NextFateId): { card: string; setup: string; objective: string } {
+  return facesOf(fate, actTwoCard(fate))
+}
+
+function facesOf(fate: NextFateId, objective: number): { card: string; setup: string; objective: string } {
   const set = two(fateNameAndSet(fate).set)
+  const card = `f${set}/f${set}-${two(objective)}`
   return {
     card: asset(`game-assets/fate/fate${set}.webp`),
-    setup: asset(`game-assets/f${set}/f${set}-01a.webp`),
-    objective: asset(`game-assets/f${set}/f${set}-01b.webp`),
+    setup: asset(`game-assets/${card}a.webp`),
+    objective: asset(`game-assets/${card}b.webp`),
   }
 }
 

@@ -11,7 +11,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ACT_TWO_FATES,
+  FATE,
+  FATES,
   Favors,
+  actTwoCard,
   campaignOptions,
   campaignRegistry,
   campaignState,
@@ -193,6 +196,23 @@ describe('the choice', () => {
     expect(() =>
       applyExternal(r, { type: 'campaign/choose-fate', faction: 'red', fate: other, then: { type: 'campaign/act-over' } }, registry),
     ).toThrow(/no choice of the fate/)
+  })
+})
+
+describe('the Act II objective card', () => {
+  it("is further on in an Act I fate's set, and the first card of an Act II fate's", () => {
+    expect(Object.fromEntries(FATES.map((f) => [f, actTwoCard(f)]))).toEqual({
+      steward: 12,
+      founder: 12,
+      magnate: 12,
+      advocate: 12,
+      caretaker: 12,
+      partisan: 15,
+      admiral: 12,
+      believer: 20,
+    })
+    for (const fate of FATES) expect(FATE[fate].actTwo).toBeGreaterThan(1)
+    for (const fate of ACT_TWO_FATES) expect(actTwoCard(fate)).toBe(1)
   })
 })
 
