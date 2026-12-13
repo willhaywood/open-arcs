@@ -50,7 +50,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
-import { readOn } from './read-on.js'
+import { chooseOn, readOn } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -247,7 +247,8 @@ function scoreTycoon(state: GameState, holdings: Partial<Record<FactionId, numbe
   // Everyone's slots emptied first, so the supply has the Material to hand out.
   for (const f of state.factions) next = holding(next, f, [])
   for (const f of state.factions) next = holding(next, f, Array<Resource>(holdings[f] ?? 0).fill('Material'))
-  return advance(next, { type: 'ambition/score' }, registry).state
+  // At the act's end, through the choice of fate for Act II.
+  return chooseOn(advance(next, { type: 'ambition/score' }, registry), registry).state
 }
 
 describe('the Steward\'s objective: Consolidate Your Imperial Power', () => {

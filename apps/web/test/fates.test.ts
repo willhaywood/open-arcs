@@ -282,6 +282,21 @@ describe('the fate reader', () => {
     expect(html).not.toContain('from 14')
   })
 
+  it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
+    expect(fateFaces('pirate').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f12/f12-01b.webp'],
+      ['Fate card', 'fate/fate12.webp'],
+      ['Setup', 'f12/f12-01a.webp'],
+    ])
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'planet-breaker', face: 'fate', onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('fate/fate11.webp')
+    expect(html).toContain('Planet Breaker')
+    expect(html).toContain('Fate for Act II')
+    expect(html).toContain('Act II is not built yet')
+  })
+
   it('before any game, shows the cards and no marker', () => {
     const html = renderToStaticMarkup(
       createElement(FateReaderBody, { fate: 'steward', face: 'fate', onFace: noop, onClose: noop }),

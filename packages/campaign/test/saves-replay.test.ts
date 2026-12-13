@@ -22,6 +22,8 @@ import { describe, expect, it } from 'vitest'
 
 import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens } from '../src/index.js'
 
+import { chooseOn } from './read-on.js'
+
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../saves/campaigns')
 const registry = campaignRegistry()
 
@@ -232,9 +234,17 @@ describe('the Magnate\'s saves', () => {
     const offered = result.continue.kind === 'ask' ? result.continue.actions : []
     expect(offered.length).toBeGreaterThan(0)
     for (const action of offered) {
-      const next = applyExternal(result, action, registry)
+      const next = chooseOn(applyExternal(result, action, registry), registry)
       expect(next.continue.kind).toBe('gameOver')
       expect(Object.keys(campaignState(next.state).resolutions).sort()).toEqual(['blue', 'red', 'white', 'yellow'])
+      expect(Object.keys(campaignState(next.state).nextFates).sort()).toEqual(['blue', 'red', 'white', 'yellow'])
     }
+  })
+
+  it('the same game on the first choice of a fate for Act II, between two cards', () => {
+    const { result } = load('act-choose-fate.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.actions.map((a) => a.type)).toEqual(['campaign/choose-fate', 'campaign/choose-fate'])
+    expect(result.continue.faction).toBe(result.state.initiativeOrder[0])
   })
 })

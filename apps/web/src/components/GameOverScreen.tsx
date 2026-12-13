@@ -17,7 +17,7 @@
 
 import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { actPowerOf, resolutionOf } from '@arcs/campaign'
+import { actPowerOf, fateNameAndSet, nextFateOf, resolutionOf } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
@@ -158,11 +158,16 @@ function LeaderPortrait({
   )
 }
 
-/** Campaign: the Power a player starts the next act with, once the Intermission has halved it. */
+/**
+ * Campaign: the fate a player chose for the next act at the Intermission, if they have one, and the
+ * Power they start it with once the Intermission has halved it.
+ */
 function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element {
+  const fate = nextFateOf(state, faction)
   return (
     <span className="gos-next-act">
-      Act II from {numberText(state.power[faction] ?? 0)} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
+      Act II{fate === undefined ? '' : ` as the ${fateNameAndSet(fate).name},`} from{' '}
+      {numberText(state.power[faction] ?? 0)} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
     </span>
   )
 }

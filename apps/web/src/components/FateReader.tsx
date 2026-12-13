@@ -8,10 +8,12 @@
  *
  * Opened from a player's board, from the Empire sheet and from the start screen. On the start
  * screen there is no game yet, so there is no `sheet`: the reader shows the cards and no progress.
+ * Also opened from the choice of a fate for Act II, where an Act II fate is read by its Fate card
+ * and its objective card alone: its rules are not built.
  */
 
-import { FATE } from '@arcs/campaign'
-import type { FateId } from '@arcs/campaign'
+import { FATE, fateNameAndSet, isActOneFate } from '@arcs/campaign'
+import type { NextFateId } from '@arcs/campaign'
 import { courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -31,8 +33,15 @@ interface Face {
 }
 
 /** Everything of a fate there is to read, the objective first: it is what a player comes back to. */
-export function fateFaces(fate: FateId, sheet?: FateSheet | undefined): Face[] {
+export function fateFaces(fate: NextFateId, sheet?: FateSheet | undefined): Face[] {
   const art = fateArt(fate)
+  if (!isActOneFate(fate)) {
+    return [
+      { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
+      { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
+      { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
+    ]
+  }
   const cards =
     sheet?.cards.map((c) => ({ id: c.id, name: c.name, where: c.where as string | undefined })) ??
     FATE[fate].cards.map((id) => ({ id, name: courtCard(id).name, where: undefined }))
@@ -88,13 +97,14 @@ export function FateReaderBody({
   onFace,
   onClose,
 }: {
-  fate: FateId
+  fate: NextFateId
   sheet?: FateSheet | undefined
   face: string
   onFace: (key: string) => void
   onClose: () => void
 }): JSX.Element {
-  const info = FATE[fate]
+  const info = fateNameAndSet(fate)
+  const actOne = isActOneFate(fate)
   const faces = fateFaces(fate, sheet)
   const shown = faces.find((f) => f.key === face) ?? faces[0]!
   return (
@@ -105,14 +115,16 @@ export function FateReaderBody({
         <div className="cm-name">{info.name}</div>
         <div className="cm-kind">
           {sheet === undefined ? (
-            'Fate'
+            actOne ? 'Fate' : 'Fate for Act II'
           ) : (
             <span style={{ color: colorOf(sheet.faction) }}>{sheet.faction}&rsquo;s fate</span>
           )}
         </div>
 
         <div className="fate-objective">
-          <span className="fate-objective-name">{info.objective}</span>
+          <span className="fate-objective-name">
+            {actOne ? FATE[fate].objective : 'Act II is not built yet: its rules are on the cards'}
+          </span>
           {sheet === undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
               <img src={asset('game-assets/icon/objective.webp')} alt="Objective marker" />
@@ -159,7 +171,7 @@ export function FateReader({
   first = 'objective',
   onClose,
 }: {
-  fate: FateId
+  fate: NextFateId
   sheet?: FateSheet | undefined
   /** The face it opens on. A board's portrait is cropped from the Fate card and opens on that. */
   first?: 'objective' | 'fate' | 'setup'

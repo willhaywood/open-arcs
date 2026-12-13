@@ -18,8 +18,8 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE } from '@arcs/campaign'
-import type { FateId } from '@arcs/campaign'
+import { FATE, fateNameAndSet, isActOneFate } from '@arcs/campaign'
+import type { NextFateId } from '@arcs/campaign'
 import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment, useState } from 'react'
@@ -77,7 +77,7 @@ function tileResource(a: Action): string {
 export function AskModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
   /** A drawn fate being read in full before it is kept. */
-  const [reading, setReading] = useState<FateId | null>(null)
+  const [reading, setReading] = useState<NextFateId | null>(null)
   if (cont.kind !== 'ask' || !owns('modal', cont)) return null
 
   /*
@@ -99,7 +99,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
-  const fates = cont.actions.filter((a) => a.type === 'campaign/keep-fate')
+  // The fate kept at setup, and the fate for Act II chosen at the Intermission: both drawn as the cards.
+  const fates = cont.actions.filter((a) => a.type === 'campaign/keep-fate' || a.type === 'campaign/choose-fate')
   // The total partition's remainder: whatever else the engine offered, drawn rather than lost.
   const others = cont.actions.filter(
     (a) =>
@@ -180,7 +181,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {fates.length > 0 ? (
           <div className="am-fates">
             {fates.map((a, i) => {
-              const fate = a['fate'] as FateId
+              const fate = a['fate'] as NextFateId
+              const name = fateNameAndSet(fate).name
               return (
                 <Fragment key={i}>
                   {i > 0 ? <span className="am-or">or</span> : null}
@@ -188,13 +190,16 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     <button
                       type="button"
                       className="am-fate-card"
-                      title={`Read the ${FATE[fate].name}`}
+                      title={`Read the ${name}`}
                       onClick={() => setReading(fate)}
                     >
-                      <img src={fateArt(fate).card} alt={`The ${FATE[fate].name}: ${FATE[fate].objective}`} />
+                      <img
+                        src={fateArt(fate).card}
+                        alt={isActOneFate(fate) ? `The ${name}: ${FATE[fate].objective}` : `The ${name}`}
+                      />
                     </button>
                     <button type="button" className="am-act" onClick={() => store.apply(a)}>
-                      {String(a['label'] ?? `Choose the ${FATE[fate].name}`)}
+                      {String(a['label'] ?? `Choose the ${name}`)}
                     </button>
                   </div>
                 </Fragment>

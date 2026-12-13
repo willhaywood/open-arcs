@@ -39,7 +39,7 @@ import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
 import { PARTISAN_SEIZING, partisanAdvance, setUpPartisan } from './partisan.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
-import type { FateId } from './state.js'
+import type { ActTwoFateId, FateId, NextFateId } from './state.js'
 import { setUpSteward, stewardAdvance } from './steward.js'
 
 export interface FateInfo {
@@ -151,6 +151,28 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ["the action pips on the top Faithful card of the stack, for each ambition won (10 once it is empty)"],
     when: 'at any time',
   },
+}
+
+/** The "B" fates, Act II's (p29): a name and a Fate Set to read, and no rules yet. */
+export const ACT_TWO_FATE: Readonly<Record<ActTwoFateId, { readonly name: string; readonly set: number }>> = {
+  pathfinder: { name: 'Pathfinder', set: 9 },
+  hegemon: { name: 'Hegemon', set: 10 },
+  'planet-breaker': { name: 'Planet Breaker', set: 11 },
+  pirate: { name: 'Pirate', set: 12 },
+  'blight-speaker': { name: 'Blight Speaker', set: 13 },
+  pacifist: { name: 'Pacifist', set: 14 },
+  peacekeeper: { name: 'Peacekeeper', set: 15 },
+  warden: { name: 'Warden', set: 16 },
+}
+
+/** Whether a Fate card is one of Act I's, which are built. */
+export function isActOneFate(fate: NextFateId): fate is FateId {
+  return (FATES as readonly string[]).includes(fate)
+}
+
+/** Any Fate card's name and its Fate Set's number. */
+export function fateNameAndSet(fate: NextFateId): { readonly name: string; readonly set: number } {
+  return isActOneFate(fate) ? FATE[fate] : ACT_TWO_FATE[fate]
 }
 
 export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {

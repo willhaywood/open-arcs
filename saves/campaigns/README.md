@@ -22,7 +22,9 @@ the Partisan. The `admiral-` games have red as the Partisan and blue as the Admi
 `believer-` games have red as the Steward and blue as the Believer.
 
 `act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white
-as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resolution card.
+as the Admiral. Any choice ends Act I. Each player then chooses a fate for Act II, and the
+Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is
+the same game on the first of those choices.
 
 | Save | Parked on | Seed | Actions in |
 | --- | --- | ---: | ---: |
@@ -57,6 +59,7 @@ as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resol
 | `believer-lead.json` | blue may lead a Faithful card on its Zeal or its Wisdom side | 3 | 110 |
 | `believer-disciples.json` | blue, the Believer, has led a Faithful card and declaring Tyrant gains one more action pip with Faithful Disciples | 3 | 111 |
 | `act-end.json` | the last choice of Act I: any choice resolves the fates | 9 | 544 |
+| `act-choose-fate.json` | the choice of fate for Act II, yellow's first | 9 | 545 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

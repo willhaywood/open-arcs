@@ -281,15 +281,17 @@ describe('acting and watching are different questions', () => {
     expect(viewFor(askOf('blue', 'campaign/golem-place'), SEAT)).toEqual(askOf('blue', 'campaign/golem-place'))
   })
 
-  it('withholds the two Fate cards a player chooses between at setup, which are chosen in secret', () => {
-    const theirs = askOf('blue', 'campaign/keep-fate', 'campaign/keep-fate')
-    expect(surfaceFor(theirs)).toBe('modal')
-    expect((viewFor(theirs, SEAT) as Ask).actions).toEqual([])
-    expect((viewFor(theirs, WATCHING) as Ask).actions).toEqual([])
-    const mine = askOf('red', 'campaign/keep-fate', 'campaign/keep-fate')
-    expect(viewFor(mine, SEAT)).toBe(mine)
-    // On one screen the player being asked is the one at it, as with a hand.
-    expect(viewFor(theirs, HOTSEAT)).toBe(theirs)
+  it('withholds the two Fate cards a player chooses between, at setup and for Act II, which are chosen in secret', () => {
+    for (const type of ['campaign/keep-fate', 'campaign/choose-fate']) {
+      const theirs = askOf('blue', type, type)
+      expect(surfaceFor(theirs), type).toBe('modal')
+      expect((viewFor(theirs, SEAT) as Ask).actions, type).toEqual([])
+      expect((viewFor(theirs, WATCHING) as Ask).actions, type).toEqual([])
+      const mine = askOf('red', type, type)
+      expect(viewFor(mine, SEAT), type).toBe(mine)
+      // On one screen the player being asked is the one at it, as with a hand.
+      expect(viewFor(theirs, HOTSEAT), type).toBe(theirs)
+    }
   })
 
   it('keeps the faction on a withheld ask, because the board still names whose turn it is', () => {
