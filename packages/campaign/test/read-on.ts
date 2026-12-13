@@ -35,3 +35,16 @@ export function rolled(state: GameState, roller: FactionId = state.initiativeOrd
     lastEvent: { chapter: state.chapter, round: state.round, roller, outcome: 'crises', cluster: 1, symbol: 'Arrow' },
   })
 }
+
+/**
+ * Choose a fate for Act II for as long as that is what is asked (`src/choose-fate.ts`), taking
+ * the first card each time: the fate held, for a player who completed their objective. For the
+ * tests of what comes before it; `choose-fate.test.ts` is the test of the choice.
+ */
+export function chooseOn(result: RuleResult, registry: RuleRegistry): RuleResult {
+  let next = result
+  while (next.continue.kind === 'ask' && next.continue.actions[0]?.type === 'campaign/choose-fate') {
+    next = applyExternal(next, next.continue.actions[0], registry)
+  }
+  return next
+}

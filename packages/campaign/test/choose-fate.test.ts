@@ -1,0 +1,232 @@
+/**
+ * Choose Fate, the Intermission's last step (campaign rulebook p29, step F): "Each player who
+ * completed their objective draws 1 Fate card. Each player who failed it returns their Fate card
+ * to the box and draws 2 Fate cards", from the "B" fates after Act I; each chooses one in secret,
+ * all are revealed at once, and a player who takes a new fate returns their Favors.
+ */
+
+import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame } from '@arcs/engine'
+import type { Action, FactionId, FigureId, GameState, RuleResult } from '@arcs/engine'
+import { describe, expect, it } from 'vitest'
+
+import {
+  ACT_TWO_FATES,
+  FATE,
+  FATES,
+  Favors,
+  actTwoCard,
+  campaignOptions,
+  campaignRegistry,
+  campaignState,
+  favorsOf,
+  nextFateOf,
+  withCampaignState,
+} from '../src/index.js'
+import type { FateId, NextFateId } from '../src/index.js'
+import { ACT_ONE_CHAPTERS } from '../src/module.js'
+
+const registry = campaignRegistry()
+const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
+const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
+
+function afterSetup(fates: Partial<Record<FactionId, FateId>> = FOUR, seed = 5): GameState {
+  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed, fates }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r.state
+}
+
+/**
+ * The last chapter's win check with each fate player's objective marker on the space given: 0 is
+ * completed. `leader` takes the initiative at the Intermission, with the most Power.
+ */
+function endAct(
+  state: GameState,
+  objectives: Partial<Record<FactionId, number>>,
+  leader: FactionId = 'red',
+): RuleResult {
+  const power = { red: 0, yellow: 0, blue: 0, white: 0, [leader]: 20 }
+  const last = withCampaignState({ ...state, chapter: ACT_ONE_CHAPTERS, ambitionWins: [], power }, { objectives })
+  return advance(last, { type: 'ambition/check-win' }, registry)
+}
+
+/** Red and blue complete their objectives; yellow and white fail theirs. */
+const MIXED = { red: 0, yellow: 3, blue: 0, white: 5 }
+
+const asked = (r: RuleResult): { faction: FactionId; fates: NextFateId[]; labels: string[] } => {
+  if (r.continue.kind !== 'ask') throw new Error(`nothing asked: ${r.continue.kind}`)
+  return {
+    faction: r.continue.faction,
+    fates: r.continue.actions.map((a) => a['fate'] as NextFateId),
+    labels: r.continue.actions.map((a) => String(a['label'])),
+  }
+}
+
+/** Every choice answered with the option `choose` picks. */
+function chooseAll(r: RuleResult, choose: (options: readonly Action[]) => Action = (o) => o[0]!): RuleResult {
+  let next = r
+  while (next.continue.kind === 'ask' && next.continue.actions[0]!.type === 'campaign/choose-fate') {
+    next = applyExternal(next, choose(next.continue.actions), registry)
+  }
+  return next
+}
+
+/** An agent of `owner`'s, from their supply, held as a Favor by `holder`. */
+function favor(state: GameState, owner: FactionId, holder: FactionId): GameState {
+  const agent = contentsOf(state.figures, Location.reserve(owner)).find(
+    (id) => parseFigureId(id).piece === 'Agent',
+  ) as FigureId
+  return { ...state, figures: move(state.figures, agent, Favors(holder)) }
+}
+
+describe('the draw', () => {
+  it('deals a "B" fate to each player who completed, beside their own, and two to each who failed', () => {
+    const r = endAct(afterSetup(), MIXED)
+    const { nextFateDraw } = campaignState(r.state)
+    expect(nextFateDraw['red']![0]).toBe('steward')
+    expect(nextFateDraw['blue']![0]).toBe('advocate')
+    const dealt = [nextFateDraw['red']![1]!, nextFateDraw['blue']![1]!, ...nextFateDraw['yellow']!, ...nextFateDraw['white']!]
+    expect(dealt).toHaveLength(6)
+    expect(new Set(dealt).size).toBe(6)
+    for (const fate of dealt) expect(ACT_TWO_FATES).toContain(fate)
+    expect(r.state.log).toContain('Intermission: red completed their objective and draws a Fate card')
+    expect(r.state.log).toContain(
+      'Intermission: yellow failed their objective, returns the Magnate to the box and draws two Fate cards',
+    )
+  })
+
+  it('has enough "B" fates for four players who all failed', () => {
+    const r = endAct(afterSetup(), { red: 1, yellow: 1, blue: 1, white: 1 })
+    const dealt = Object.values(campaignState(r.state).nextFateDraw).flat()
+    expect([...dealt].sort()).toEqual([...ACT_TWO_FATES].sort())
+  })
+
+  it('deals the same cards from the same seed, and different ones from different seeds', () => {
+    const deal = (seed: number) => JSON.stringify(campaignState(endAct(afterSetup(FOUR, seed), MIXED).state).nextFateDraw)
+    expect(deal(7)).toBe(deal(7))
+    expect(new Set([1, 2, 3, 4, 5].map(deal)).size).toBeGreaterThan(1)
+  })
+
+  it('is only for fate players, and a game with none ends at once', () => {
+    const two = endAct(afterSetup({ red: 'steward', blue: 'advocate' }), { red: 0, blue: 2 })
+    expect(Object.keys(campaignState(two.state).nextFateDraw).sort()).toEqual(['blue', 'red'])
+    expect(Object.keys(campaignState(chooseAll(two).state).nextFates).sort()).toEqual(['blue', 'red'])
+
+    const none = endAct(afterSetup({}), {})
+    expect(none.continue.kind).toBe('gameOver')
+    expect(campaignState(none.state).nextFates).toEqual({})
+  })
+})
+
+describe('the choice', () => {
+  it('asks each fate player in turn order, from the initiative, with their own two cards', () => {
+    // Blue takes the initiative, so turn order is not seating order.
+    let r = endAct(afterSetup(), MIXED, 'blue')
+    const order: FactionId[] = []
+    while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/choose-fate') {
+      const ask = asked(r)
+      order.push(ask.faction)
+      expect(ask.fates).toEqual(campaignState(r.state).nextFateDraw[ask.faction])
+      r = applyExternal(r, r.continue.actions[0]!, registry)
+    }
+    expect(order).toEqual(['blue', 'white', 'red', 'yellow'])
+  })
+
+  it("offers a player who completed their own fate to keep, and one who failed two to take", () => {
+    const r = endAct(afterSetup(), MIXED)
+    const red = asked(r)
+    expect(red.labels[0]).toBe('Keep the Steward')
+    expect(red.labels[1]).toMatch(/^Take the /)
+    let next = applyExternal(r, (r.continue as { actions: readonly Action[] }).actions[0]!, registry)
+    expect(asked(next).faction).toBe('yellow')
+    expect(asked(next).labels.every((l) => l.startsWith('Take the '))).toBe(true)
+    next = applyExternal(next, (next.continue as { actions: readonly Action[] }).actions[0]!, registry)
+    expect(asked(next).faction).toBe('blue')
+  })
+
+  it('names no fate until the last has chosen, then reveals each and ends the act', () => {
+    let r = endAct(afterSetup(), MIXED)
+    const drawn = campaignState(r.state).nextFateDraw
+    const from = r.state.log.length
+    // Red and blue take the new card; yellow and white the first of their two.
+    const pick = (o: readonly Action[]): Action => (String(o[0]!['label']).startsWith('Keep') ? o[1]! : o[0]!)
+    for (let i = 0; i < 3; i++) {
+      r = applyExternal(r, pick((r.continue as { actions: readonly Action[] }).actions), registry)
+      expect(r.state.isOver).toBe(false)
+    }
+    const hidden = r.state.log.slice(from)
+    expect(hidden).toEqual([
+      'Intermission: red chose a Fate card',
+      'Intermission: yellow chose a Fate card',
+      'Intermission: blue chose a Fate card',
+    ])
+    expect(nextFateOf(r.state, 'red')).toBeUndefined()
+
+    r = applyExternal(r, pick((r.continue as { actions: readonly Action[] }).actions), registry)
+    expect(r.continue.kind).toBe('gameOver')
+    expect(r.state.isOver).toBe(true)
+    expect(campaignState(r.state).nextFateDraw).toEqual({})
+    expect(campaignState(r.state).nextFates).toEqual({
+      red: drawn['red']![1],
+      yellow: drawn['yellow']![0],
+      blue: drawn['blue']![1],
+      white: drawn['white']![0],
+    })
+    const revealed = r.state.log.slice(from + 4)
+    expect(revealed[0]).toBe('Intermission: everyone has chosen, and the Fate cards are revealed')
+    expect(revealed).toContainEqual(expect.stringMatching(/^Intermission: red takes the .+ for Act II and returns the Steward to the box$/))
+    expect(revealed).toContainEqual(expect.stringMatching(/^Intermission: yellow takes the .+ for Act II$/))
+    expect(revealed).toContainEqual(
+      expect.stringMatching(/^Intermission: red scraps the rest of the Steward's Fate Set not in play, and takes the .+'s$/),
+    )
+    // The Act I fates are kept as they were: the act's result reads them.
+    expect(campaignState(r.state).fates).toEqual(FOUR)
+  })
+
+  it('lets a player who completed keep their fate', () => {
+    const r = chooseAll(endAct(afterSetup(), MIXED))
+    expect(nextFateOf(r.state, 'red')).toBe('steward')
+    expect(r.state.log).toContain('Intermission: red keeps the Steward for Act II')
+  })
+
+  it('refuses a card the player was not dealt', () => {
+    const r = endAct(afterSetup(), MIXED)
+    const other = ACT_TWO_FATES.find((f) => !campaignState(r.state).nextFateDraw['red']!.includes(f))!
+    expect(() =>
+      applyExternal(r, { type: 'campaign/choose-fate', faction: 'red', fate: other, then: { type: 'campaign/act-over' } }, registry),
+    ).toThrow(/no choice of the fate/)
+  })
+})
+
+describe('the Act II objective card', () => {
+  it("is further on in an Act I fate's set, and the first card of an Act II fate's", () => {
+    expect(Object.fromEntries(FATES.map((f) => [f, actTwoCard(f)]))).toEqual({
+      steward: 12,
+      founder: 12,
+      magnate: 12,
+      advocate: 12,
+      caretaker: 12,
+      partisan: 15,
+      admiral: 12,
+      believer: 20,
+    })
+    for (const fate of FATES) expect(FATE[fate].actTwo).toBeGreaterThan(1)
+    for (const fate of ACT_TWO_FATES) expect(actTwoCard(fate)).toBe(1)
+  })
+})
+
+describe('Favors', () => {
+  it('go back to their players from one who takes a new fate, and stay with one who keeps theirs', () => {
+    const state = favor(favor(favor(afterSetup(), 'blue', 'red'), 'blue', 'yellow'), 'white', 'yellow')
+    const given = favorsOf(state, 'yellow')
+    const r = chooseAll(endAct(state, MIXED))
+    // Red completed and kept the Steward; yellow failed, so took a new fate.
+    expect(favorsOf(r.state, 'red').map((id) => parseFigureId(id).color)).toEqual(['blue'])
+    expect(favorsOf(r.state, 'yellow')).toEqual([])
+    for (const id of given) {
+      expect(contentsOf(r.state.figures, Location.reserve(parseFigureId(id).color))).toContain(id)
+    }
+    expect(r.state.log).toContain('Intermission: yellow returns their Favors, 1 to blue and 1 to white')
+  })
+})

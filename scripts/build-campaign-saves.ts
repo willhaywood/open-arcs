@@ -18,7 +18,8 @@
  * a spent Golem waiting for its player to choose the rival it goes to, and rivals' Golems to take
  * with Stone-Speakers. Three are the Partisan's: Informants' Spy on offer, a rival choosing which of
  * tied cards to give back, and a seize by Provoking Outrage on offer. Two are the Believer's:
- * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand.
+ * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. The last two are
+ * Act I's end: its last question, and the first choice of a fate for Act II after it.
  *
  *   npm run saves:campaign
  *
@@ -772,42 +773,66 @@ function believer(): Parked[] {
   })
 }
 
+/** Whether Act I has ended: the fates are resolved when it does. */
+const actEnded = (r: RuleResult): boolean => Object.keys(campaignState(r.state).resolutions).length > 0
+
 /**
  * The end of Act I: a four-fate game on its last question, where every choice ends the act and
  * each fate's Resolution card resolves. Preferred: one where a failed objective's Power changes
- * who leads, then one where an objective was completed.
+ * who leads, then one where objectives were both completed and failed, then completed. The same
+ * game, played on to the choice of fate for Act II, is the second save.
  */
-function actEnd(): Parked {
+function actEnd(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
-  let best: (Parked & { score: number }) | undefined
+  let best: (Parked & { score: number; ended: RuleResult }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
       const next = applyExternal(r, summiteer(ask, seed, i), registry)
-      if (next.continue.kind === 'gameOver') {
-        const ends = ask.actions.every((a) => applyExternal(r, a, registry).continue.kind === 'gameOver')
-        const before = r.state.factions.reduce((a, b) => ((r.state.power[b] ?? 0) > (r.state.power[a] ?? 0) ? b : a))
-        const after = next.continue.winners[0]
-        const done = Object.values(campaignState(next.state).resolutions).filter((x) => x?.completed === true).length
-        const score = (after !== before ? 100 : 0) + done * 10
+      if (!actEnded(r) && actEnded(next)) {
+        const ends = ask.actions.every((a) => actEnded(applyExternal(r, a, registry)))
+        const leader = (power: Partial<Record<FactionId, number>>): FactionId =>
+          r.state.factions.reduce((a, b) => ((power[b] ?? 0) > (power[a] ?? 0) ? b : a))
+        const before = leader(r.state.power)
+        const after = leader(campaignState(next.state).actPower)
+        const resolved = Object.values(campaignState(next.state).resolutions)
+        const done = resolved.filter((x) => x?.completed === true).length
+        const both = done > 0 && done < resolved.length
+        const score = (after !== before ? 100 : 0) + (both ? 50 : 0) + done * 10
         if (ends && (best === undefined || score > best.score)) {
-          best = { file: 'act-end.json', what: 'the last choice of Act I: any choice resolves the fates', seed, options, result: r, score }
+          best = { file: 'act-end.json', what: 'the last choice of Act I: any choice resolves the fates', seed, options, result: r, score, ended: next }
         }
       }
       r = next
     }
   }
   if (best === undefined) throw new Error('no four-fate game reached a last question where every choice ends Act I')
-  return best
+
+  // On from the act's end to the first choice of fate, answering anything before it.
+  let choosing = best.ended
+  while (choosing.continue.kind === 'ask' && choosing.continue.actions[0]!.type !== 'campaign/choose-fate') {
+    choosing = applyExternal(choosing, choosing.continue.actions[0]!, registry)
+  }
+  if (choosing.continue.kind !== 'ask') throw new Error('the act ended without a choice of fate')
+  return [
+    best,
+    {
+      file: 'act-choose-fate.json',
+      what: `the choice of fate for Act II, ${choosing.continue.faction}'s first`,
+      seed: best.seed,
+      options: best.options,
+      result: choosing,
+    },
+  ]
 }
 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), actEnd()]
+const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd()]
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -840,7 +865,9 @@ const readme = [
   '`believer-` games have red as the Steward and blue as the Believer.',
   '',
   '`act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white',
-  'as the Admiral. Any choice ends Act I, and the Game Over screen shows each Resolution card.',
+  'as the Admiral. Any choice ends Act I. Each player then chooses a fate for Act II, and the',
+  'Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is',
+  'the same game on the first of those choices.',
   '',
   '| Save | Parked on | Seed | Actions in |',
   '| --- | --- | ---: | ---: |',

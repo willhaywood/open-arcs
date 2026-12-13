@@ -109,6 +109,7 @@ import {
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
+import { dealNextFates, performChooseFate } from './choose-fate.js'
 import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import { clearForNextAct, shiftInitiativeAndPower, unsettled } from './intermission.js'
 import { resolveFates } from './resolution.js'
@@ -191,15 +192,20 @@ function performCheckAct(scored: GameState): RuleResult {
 
 /**
  * The rest of the Intermission once the table is cleared: any player whose slots a returned city
- * covered arranges them, then the initiative and the Power shift. Choose Fate and Act II are not
- * built, so the game stops there and names the act's leader, the way the base game's last chapter
- * does. The act's result is the Power before it was halved.
+ * covered arranges them, then the initiative and the Power shift, then each fate player chooses a
+ * fate for Act II (`choose-fate.ts`).
  */
 function endAct(cleared: GameState): RuleResult {
   const arrange = unsettled(cleared)
   if (arrange !== undefined) return { state: cleared, continue: arrange }
+  return dealNextFates(shiftInitiativeAndPower(cleared), { type: 'campaign/act-over' })
+}
 
-  const state = shiftInitiativeAndPower(cleared)
+/**
+ * After the Intermission. Act II is not built, so the game stops here and names the act's leader,
+ * the way the base game's last chapter does. The act's result is the Power before it was halved.
+ */
+function actOver(state: GameState): RuleResult {
   const { actPower } = campaignState(state)
   const leader = state.factions.reduce((a, b) => ((actPower[b] ?? 0) > (actPower[a] ?? 0) ? b : a))
   const power = actPower[leader] ?? 0
@@ -260,6 +266,10 @@ export const CampaignModule: RuleModule = {
         return performCheckAct(state)
       case 'campaign/intermission-settle':
         return endAct(state)
+      case 'campaign/choose-fate':
+        return performChooseFate(state, action)
+      case 'campaign/act-over':
+        return actOver(state)
       case 'action/move-ships':
       case 'action/move-more-go': {
         // Imperial ships moved alone by Imperial Officers' holder go on by a leg of their own.

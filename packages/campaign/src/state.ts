@@ -20,6 +20,25 @@ export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
 export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan', 'admiral', 'believer'] as const
 export type FateId = (typeof FATES)[number]
 
+/**
+ * The "B" fates, Act II's, drawn at the Intermission after Act I (p29, step F). None is built: a
+ * player can choose one, and it is named for the next act, which is not built either.
+ */
+export const ACT_TWO_FATES = [
+  'pathfinder',
+  'hegemon',
+  'planet-breaker',
+  'pirate',
+  'blight-speaker',
+  'pacifist',
+  'peacekeeper',
+  'warden',
+] as const
+export type ActTwoFateId = (typeof ACT_TWO_FATES)[number]
+
+/** A Fate card a player can take into the next act: the one they hold, or one drawn for it. */
+export type NextFateId = FateId | ActTwoFateId
+
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
 export const POLICIES = ['peace', 'escalation', 'war'] as const
 export type Policy = (typeof POLICIES)[number]
@@ -314,6 +333,14 @@ export interface CampaignState {
    * it: the act's result (`intermission.ts`). Empty until the act ends.
    */
   readonly actPower: Readonly<Partial<Record<FactionId, number>>>
+  /**
+   * The Fate cards each fate player holds while choosing a fate for the next act (`choose-fate.ts`):
+   * the two drawn, or the one held and the one drawn, then the one chosen. Empty before the draw
+   * and once the choices are revealed.
+   */
+  readonly nextFateDraw: Readonly<Partial<Record<FactionId, readonly NextFateId[]>>>
+  /** The fate each fate player chose for the next act, once the choices are revealed. */
+  readonly nextFates: Readonly<Partial<Record<FactionId, NextFateId>>>
 }
 
 /** A fate player's Act I Resolution card, as the act left it (`resolution.ts`). */
@@ -352,6 +379,8 @@ const NOT_STARTED: CampaignState = {
   regentAttack: undefined,
   resolutions: {},
   actPower: {},
+  nextFateDraw: {},
+  nextFates: {},
 }
 
 /**

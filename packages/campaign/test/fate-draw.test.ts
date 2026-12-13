@@ -163,6 +163,8 @@ describe('whole games with drawn fates', () => {
         const at = `${players}p seed ${seed}`
         expect(r.continue.kind, at).toBe('gameOver')
         expect(Object.keys(campaignState(r.state).fates).sort(), at).toEqual(SEATS.slice(0, players).sort())
+        // Each chose a fate for Act II at the Intermission (`choose-fate.test.ts`).
+        expect(Object.keys(campaignState(r.state).nextFates).sort(), at).toEqual(SEATS.slice(0, players).sort())
         const again = replayGame(options, r.state.journal, registry)
         expect(again.state.log, at).toEqual(r.state.log)
         expect(campaignState(again.state), at).toEqual(campaignState(r.state))

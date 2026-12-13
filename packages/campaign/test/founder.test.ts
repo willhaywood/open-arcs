@@ -55,7 +55,7 @@ import {
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { noSummit } from './no-summit.js'
-import { readOn } from './read-on.js'
+import { chooseOn, readOn } from './read-on.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -251,7 +251,8 @@ describe('the Founder\'s setup', () => {
 function scored(state: GameState, ambitions: readonly ('Tycoon' | 'Keeper')[] = []): GameState {
   const marker = state.ambitionable[0]!
   const declared = ambitions.map((ambition) => ({ ambition, marker, round: 1 }))
-  return advance({ ...state, declared }, { type: 'ambition/score' }, registry).state
+  // At the act's end, through the choice of fate for Act II.
+  return chooseOn(advance({ ...state, declared }, { type: 'ambition/score' }, registry), registry).state
 }
 
 /** Yellow an Outlaw with nothing on the map, so that what it controls is what a test gives it. */

@@ -38,6 +38,8 @@ import {
 import type { FateId } from '../src/index.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
+import { chooseOn } from './read-on.js'
+
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
@@ -51,12 +53,15 @@ function afterSetup(players = 4, seed = 5): GameState {
   return r.state
 }
 
-/** The last chapter's win check, with every objective complete so no Power is lost to it. */
+/**
+ * The last chapter's win check, with every objective complete so no Power is lost to it, and each
+ * fate player keeping their fate for Act II.
+ */
 function endAct(state: GameState): RuleResult {
   const done: Partial<Record<FactionId, number>> = {}
   for (const f of Object.keys(campaignState(state).objectives) as FactionId[]) done[f] = 0
   const last = withCampaignState({ ...state, chapter: ACT_ONE_CHAPTERS, ambitionWins: [] }, { objectives: done })
-  return advance(last, { type: 'ambition/check-win' }, registry)
+  return chooseOn(advance(last, { type: 'ambition/check-win' }, registry), registry)
 }
 
 /** The first piece of a kind in a color's supply. */
@@ -255,6 +260,7 @@ describe('Repair & Destroy Pieces', () => {
 
     r = applyExternal(r, r.continue.actions.find((a) => a.type === 'resources/arrange-discard')!, registry)
     if (r.continue.kind === 'ask') r = applyExternal(r, r.continue.actions.find((a) => a.type === 'resources/arrange-done')!, registry)
+    r = chooseOn(r, registry)
     expect(r.continue.kind).toBe('gameOver')
     expect(slotsOf(r.state, 'red').length).toBeLessThan(full)
     expect(r.state.power['red']).toBe(4)

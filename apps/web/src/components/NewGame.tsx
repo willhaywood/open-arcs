@@ -302,7 +302,8 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              Not in this preview yet: choosing the fates for Act II, Acts II and III, and bots.
+              Not in this preview yet: Acts II and III, and bots. Each player chooses a fate for Act
+              II at the end of Act I, and the game stops there.
             </em>
           ) : null}
           {campaign ? (

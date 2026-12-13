@@ -19,6 +19,8 @@ import type { FateId } from '../src/index.js'
 import { HEARTH, golemToken } from '../src/caretaker.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
+import { chooseOn } from './read-on.js'
+
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -36,7 +38,7 @@ function endAct(state: GameState, objectives: Partial<Record<FactionId, number>>
     { ...state, chapter: ACT_ONE_CHAPTERS, ambitionWins: [] },
     { objectives: { ...campaignState(state).objectives, ...objectives } },
   )
-  return advance(last, { type: 'ambition/check-win' }, registry)
+  return chooseOn(advance(last, { type: 'ambition/check-win' }, registry), registry)
 }
 
 const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }

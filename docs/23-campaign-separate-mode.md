@@ -2551,7 +2551,7 @@ III, and bots.
 **Not built, or open.**
 
 - **The Intermission's draw** for Act II (a completed objective draws one, a failed one two, from
-  the "B" Fates) is Act II's.
+  the "B" Fates) is Act II's. (Built since: section 59.)
 - **No checked-in save** is parked on the choice; a new campaign reaches it at once.
 
 **Checks.**
@@ -2579,7 +2579,7 @@ III, and bots.
 
 The rules are the campaign rulebook's Intermission (p28-29), steps B to E, after Resolve Fate
 (section 26). Step F, Choose Fate, draws from the "B" fates, which are Act II's, and stays unbuilt
-with Act II.
+with Act II. (Built since: section 59.)
 
 **As built** (`packages/campaign/src/intermission.ts`), in order, once each fate is resolved:
 
@@ -2611,7 +2611,8 @@ Intermission and names who took the initiative. The board shows the table as the
 it, so its Power is the halved Power.
 
 **Also changed.** The start screen's note on what the preview leaves out now names choosing the
-fates for Act II, Acts II and III, and bots.
+fates for Act II, Acts II and III, and bots. (Since section 59 it names Acts II and III and bots,
+and says the game stops once each player has chosen a fate for Act II.)
 
 **Readings.**
 
@@ -2632,7 +2633,7 @@ fates for Act II, Acts II and III, and bots.
 
 **Not built, or open.**
 
-- **Choose Fate** (step F) and **Act II**.
+- **Choose Fate** (step F) and **Act II**. (Choose Fate is built since section 59.)
 - **A player with no ship or starport left** after the Intermission places 3 fresh ships in a gate,
   by the base game's elimination rule (p28's note). The base rule does that at the end of the
   player's turn, so it is Act II's first turn that will.
@@ -4058,3 +4059,110 @@ The first of each was chosen.
   stop; Undo back to the Policy question and a change to Escalation, which stopped on the
   Escalation card; and a game stopped on Requisition Ships with its system marked on the map and
   the band gone while the First Regent chose where.
+
+## 59. Choose Fate
+
+The Act I readiness review named Choose Fate, the Intermission's step F (p29), as the last piece
+before Act II can start. Section 32 built steps B to E and stopped the game once the Power was
+halved. The project owner chose on 2026-12-13 to build it next, ahead of tests for the screens
+checked only by hand.
+
+The rule: each player who completed their objective draws 1 Fate card, and each who failed returns
+their Fate card to the box and draws 2, from the "B" fates after Act I. Each chooses one of their
+two in secret, and all are revealed at once. A player who chooses a new fate returns the old card to
+the box, scraps the rest of its Fate Set not in play (anything in play stays), returns their Favors
+to their rivals and takes the new Fate Set.
+
+**As built** (`packages/campaign/src/choose-fate.ts`), after Shift Initiative & Power:
+
+- **The "B" fates** are named in `ACT_TWO_FATES` and `ACT_TWO_FATE` (`state.ts`, `fates.ts`):
+  9 Pathfinder, 10 Hegemon, 11 Planet Breaker, 12 Pirate, 13 Blight Speaker, 14 Pacifist,
+  15 Peacekeeper and 16 Warden, read off the Fate cards in `assets/images/fate`. A name and a set
+  number each, and no rules: they are Act II's. `FateId` stays the eight built fates;
+  `NextFateId` is either kind.
+- **The draw.** The eight are shuffled and dealt in turn order, from the player who has just taken
+  the initiative: one to a player who completed, who chooses between it and their own fate, and two
+  to a player who failed. Eight is enough for four players who all failed. The log says who drew
+  how many, and that a failed player's card went back to the box.
+- **The choice** is asked of each player in turn order, with the two cards as the setup's fate
+  draw shows them (section 31): "Keep the Steward" or "Take the Pirate". The log says only "chose
+  a Fate card" until the last player has chosen. The ask is private (`PRIVATE_ASKS`), as at setup.
+- **The reveal** names each player's fate for Act II, in `CampaignState.nextFates`. For a player who
+  took a new fate it also:
+  - returns their old card to the box, if they completed (a failed player's went at the draw);
+  - names in the log the scrapping of the old set and the taking of the new one;
+  - returns their Favors, each agent to its own player's supply.
+  `fates` keeps the Act I fates: the act's result and its Resolution cards read them.
+- **Then the game ends**, as before, on a new `campaign/act-over` action. The Game Over screen's
+  line under each player now reads "Act II as the Pacifist, from 2 power, with the initiative".
+- **On screen.** The fate dialog draws both kinds of card. The fate reader opens an Act II fate on
+  its objective card, with its Fate card and setup side, and says Act II is not built. The start
+  screen's note says the game stops once each player has chosen a fate for Act II.
+- **The Act II cards** (added at the project owner's request, the same day). Each Act I fate's Fate
+  Set holds its own Act II objective card, setup on one side and objective on the other, as `fNN-01`
+  is for Act I. It is card 12 for the Steward, Founder, Magnate, Advocate, Caretaker and Admiral,
+  15 for the Partisan and 20 for the Believer, read off the cards (`FateInfo.actTwo`). An Act II
+  fate's is its first card. `actTwoCard` gives either.
+  - Game Over shows, under each player's "Act II as the …" line, their Fate card and both sides of
+    that card, each opening the fate's reader on that face.
+  - The reader, opened for Act II (`act={2}`), shows those three faces. So a kept Act I fate reads
+    as its Act II card, not the Act I objective.
+  - In the choice of a fate for Act II, the reader opens each card on its Act II objective, since
+    that is what the player would play.
+
+**Readings.**
+
+- **Turn order** for the draw and the choice. The rulebook has everyone choose secretly and reveal
+  at once, so the order changes nothing a player can see. The initiative has already moved (step E).
+- **What a Fate Set holds** beyond the cards Act I uses (its Act II objective, Resolution and
+  ability cards) is Act II's, so "scrap the rest" and "take the new set" change nothing here.
+  Section 26 handles Resolution cards the same way.
+- **A player with no fate**, which the options allow, has no Fate card to keep or return and draws
+  nothing. A game with no fate players skips the step.
+
+**Not built, or open.**
+
+- **Act II.** What a kept Act I fate or a new "B" fate does in Act II is not read.
+- **The card backs.** The rulebook has a player choosing between their current fate and a new one
+  hide the back of the card they choose. On screen nothing shows a card back.
+
+**Checks.**
+
+- `packages/campaign/test/choose-fate.test.ts`, 10 tests:
+  - the draw: one card beside the player's own for a completed objective, two for a failed one;
+    enough for four failures; the same seed dealing the same cards; only fate players, and none at
+    all ending the game at once;
+  - the choice: turn order from the initiative, with blue holding it so seating order differs;
+    "Keep" for the fate held and "Take" for the others; no fate named until the last choice, then
+    the reveal and the game's end, with the Act I fates unchanged; a completed player keeping their
+    fate; a card not dealt refused;
+  - Favors back to their players from one who took a new fate, and kept by one who kept theirs.
+- `fate-draw.test.ts`'s whole games at two to four players now check every player chose a fate for
+  Act II, and still replay identically. The tests that ended the act and expected Game Over go
+  through the choice (`chooseOn` in `test/read-on.ts`).
+- `apps/web/test`: the choice is drawn by the dialog (`surfaces.test.ts`) and withheld from other
+  seats and spectators (`seat-enforcement.test.ts`); the reader's faces for the Pirate and its
+  markup for the Planet Breaker, the Act II faces of the Steward, Partisan and Believer and the
+  Magnate's markup for Act II, and the Game Over row of Act II cards for a kept Magnate and a new
+  Warden (`fates.test.ts`).
+- `choose-fate.test.ts` also checks each Act I fate's Act II card number, and card 1 for each Act
+  II fate. Every one of those 16 cards' two sides is in `assets/images`.
+- **Saves:** a new save, `act-choose-fate.json`, is the `act-end.json` game on the first choice:
+  yellow, between keeping the Magnate and taking the Pacifist. No other save changed.
+- Six bugs were planted, and the tests failed on each:
+  - a completed player drawing two;
+  - a choice naming its fate;
+  - Favors kept;
+  - the choice asked in seating order (caught once the test gave blue the initiative);
+  - a failed player offered their own fate;
+  - the choice not private.
+- In the browser, with real clicks, on `act-choose-fate.json`:
+  - yellow opened the Pacifist's reader on its Act II objective, closed it and took the Pacifist;
+  - blue, white and red each took one of two new fates;
+  - the log named nobody's fate until red chose, then each fate, and the Favors going back;
+  - Game Over showed each player's Act II fate;
+  - Game Over's Act II cards: all twelve loaded; the Hegemon's objective opened its reader on the
+    objective, and the kept Magnate's setup opened on its Act II card, `f03-12a`;
+  - Undo went back to red's choice;
+  - no console errors.
+- The full suite passes, 2103 tests in 110 files, and the typecheck is clean.

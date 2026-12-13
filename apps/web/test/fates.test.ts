@@ -35,10 +35,11 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { fateArt } from '../src/campaign-art.js'
+import { actTwoArt, fateArt } from '../src/campaign-art.js'
 import { buildChapterReport } from '../src/chapter-report.js'
 import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
 import { FateReaderBody, fateFaces } from '../src/components/FateReader.js'
+import { ActTwoCards } from '../src/components/GameOverScreen.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
 import { PlayerBoards } from '../src/components/PlayerBoards.js'
 import { fateSheet, fateSheets, giveFate, objectiveMoves, objectiveProgress, seatedFates } from '../src/fates.js'
@@ -280,6 +281,47 @@ describe('the fate reader', () => {
     expect(html).toContain('<b>complete</b>')
     expect(html).toContain('fate-progress done')
     expect(html).not.toContain('from 14')
+  })
+
+  it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
+    expect(fateFaces('pirate').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f12/f12-01b.webp'],
+      ['Fate card', 'fate/fate12.webp'],
+      ['Setup', 'f12/f12-01a.webp'],
+    ])
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'planet-breaker', face: 'fate', onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('fate/fate11.webp')
+    expect(html).toContain('Planet Breaker')
+    expect(html).toContain('Fate for Act II')
+    expect(html).toContain('Act II is not built yet')
+  })
+
+  it('for Act II, turns an Act I fate to its own Act II objective card', () => {
+    const faces = (fate: 'steward' | 'partisan' | 'believer') =>
+      fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
+    expect(faces('steward')).toEqual(['f01/f01-12b.webp', 'fate/fate01.webp', 'f01/f01-12a.webp'])
+    expect(faces('partisan')).toEqual(['f06/f06-15b.webp', 'fate/fate06.webp', 'f06/f06-15a.webp'])
+    expect(faces('believer')).toEqual(['f08/f08-20b.webp', 'fate/fate08.webp', 'f08/f08-20a.webp'])
+    // An Act II fate reads the same for either act: its first card is its Act II card.
+    expect(actTwoArt('pirate')).toEqual(fateArt('pirate'))
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'magnate', act: 2, face: 'setup', onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('f03/f03-12a.webp')
+    expect(html).toContain('Fate for Act II')
+    expect(html).not.toContain('Close Deals with Rivals')
+  })
+
+  it("draws a player's Fate card and Act II objective card at the act's end", () => {
+    const art = (fate: 'magnate' | 'warden') =>
+      [...renderToStaticMarkup(createElement(ActTwoCards, { fate })).matchAll(/src="[^"]*game-assets\/([^"]+)"/g)].map((m) => m[1])
+    expect(art('magnate')).toEqual(['fate/fate03.webp', 'f03/f03-12a.webp', 'f03/f03-12b.webp'])
+    expect(art('warden')).toEqual(['fate/fate16.webp', 'f16/f16-01a.webp', 'f16/f16-01b.webp'])
+    const html = renderToStaticMarkup(createElement(ActTwoCards, { fate: 'magnate' }))
+    expect(html).toContain('Act II setup')
+    expect(html).toContain('Act II objective')
   })
 
   it('before any game, shows the cards and no marker', () => {

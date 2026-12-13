@@ -39,7 +39,7 @@ import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
 import { setUpMagnate } from './magnate.js'
 import { PARTISAN_SEIZING, partisanAdvance, setUpPartisan } from './partisan.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
-import type { FateId } from './state.js'
+import type { ActTwoFateId, FateId, NextFateId } from './state.js'
 import { setUpSteward, stewardAdvance } from './steward.js'
 
 export interface FateInfo {
@@ -47,6 +47,11 @@ export interface FateInfo {
   readonly objective: string
   /** The Fate Set's number. Its cards are `fNN-xx`, the objective card `fNN-01`. */
   readonly set: number
+  /**
+   * The number in its set of its Act II objective card, `fNN-xx`: the setup for Act II on one side
+   * and the objective on the other, as `fNN-01` is for Act I. Read off the cards.
+   */
+  readonly actTwo: number
   /** The cards the fate's setup gives its player, for a table that wants to read them. */
   readonly cards: readonly string[]
   /**
@@ -77,6 +82,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Steward',
     objective: 'Consolidate Your Imperial Power',
     set: 1,
+    actTwo: 12,
     cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
     advances: ['the Power of each ambition won'],
     when: 'while First Regent',
@@ -85,6 +91,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Founder',
     objective: 'Inspire Confidence in the Cause',
     set: 2,
+    actTwo: 12,
     cards: [PARADE_FLEETS],
     advances: ['3 for each ambition won', '1 for each system controlled at a chapter\'s end'],
     when: 'while an Outlaw',
@@ -93,6 +100,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Magnate',
     objective: 'Close Deals with Rivals',
     set: 3,
+    actTwo: 12,
     cards: [MERCHANT_LEAGUE],
     advances: ['2 for each Favor or resource a rival gives', '2 for each export of 3 resources'],
     when: 'in a Summit\'s Negotiations',
@@ -101,6 +109,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Advocate',
     objective: 'Prove Yourself to the Overseers',
     set: 4,
+    actTwo: 12,
     cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
     advances: ['3 for each Guild card Prelude that discards the card', '2 for each Recover'],
     when: 'while holding Guild Overseers',
@@ -109,6 +118,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Caretaker',
     objective: 'Find the Golems',
     set: 5,
+    actTwo: 12,
     cards: [GOLEM_BEACON, GOLEM_HEARTH, STONE_SPEAKERS],
     laws: [
       { id: 'f05-05', name: 'Golems' },
@@ -121,6 +131,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Partisan',
     objective: 'Sow Division in the Reach',
     set: 6,
+    actTwo: 15,
     cards: [INFORMANTS],
     abilities: [{ id: PARTISAN_SEIZING, name: 'Partisan Seizing' }],
     advances: ['1 each time they get the initiative', '2 for each ambition won without its Outrage'],
@@ -130,6 +141,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Admiral',
     objective: 'Prove Yourself as a New Admiral',
     set: 7,
+    actTwo: 12,
     cards: [IMPERIAL_OFFICERS],
     edicts: [{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries' }],
     advances: [
@@ -142,6 +154,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     name: 'Believer',
     objective: 'Spread the Good Word',
     set: 8,
+    actTwo: 20,
     cards: [FAITHFUL_DISCIPLES],
     abilities: [{ id: SPREADING_THE_FAITH, name: 'Spreading the Faith' }],
     laws: [
@@ -151,6 +164,36 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ["the action pips on the top Faithful card of the stack, for each ambition won (10 once it is empty)"],
     when: 'at any time',
   },
+}
+
+/** The "B" fates, Act II's (p29): a name and a Fate Set to read, and no rules yet. */
+export const ACT_TWO_FATE: Readonly<Record<ActTwoFateId, { readonly name: string; readonly set: number }>> = {
+  pathfinder: { name: 'Pathfinder', set: 9 },
+  hegemon: { name: 'Hegemon', set: 10 },
+  'planet-breaker': { name: 'Planet Breaker', set: 11 },
+  pirate: { name: 'Pirate', set: 12 },
+  'blight-speaker': { name: 'Blight Speaker', set: 13 },
+  pacifist: { name: 'Pacifist', set: 14 },
+  peacekeeper: { name: 'Peacekeeper', set: 15 },
+  warden: { name: 'Warden', set: 16 },
+}
+
+/** Whether a Fate card is one of Act I's, which are built. */
+export function isActOneFate(fate: NextFateId): fate is FateId {
+  return (FATES as readonly string[]).includes(fate)
+}
+
+/**
+ * The number in its set of the objective card a fate plays Act II with: its own Act II card for an
+ * Act I fate kept, and the first card of the set for an Act II fate.
+ */
+export function actTwoCard(fate: NextFateId): number {
+  return isActOneFate(fate) ? FATE[fate].actTwo : 1
+}
+
+/** Any Fate card's name and its Fate Set's number. */
+export function fateNameAndSet(fate: NextFateId): { readonly name: string; readonly set: number } {
+  return isActOneFate(fate) ? FATE[fate] : ACT_TWO_FATE[fate]
 }
 
 export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {

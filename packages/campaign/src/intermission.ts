@@ -3,8 +3,8 @@
  * Repair & Destroy Pieces, and Shift Initiative & Power.
  *
  * They run once Act I's last chapter is scored and each fate is resolved (`resolution.ts`). The
- * last step, Choose Fate, draws from the "B" fates, which are Act II's, as Act II itself is. Neither
- * is built, so the game stops when the Power has been halved.
+ * last step, Choose Fate, follows them (`choose-fate.ts`), and the game stops after it: Act II is
+ * not built.
  *
  * The act's result is the Power Resolve Fate leaves. It is kept (`CampaignState.actPower`) before
  * the Power is halved, so the game's end names the act's leader and can show the Power each player
