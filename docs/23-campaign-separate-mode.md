@@ -1261,6 +1261,7 @@ later one's, and every seat in a joined game is at the same step.
   the securer at the Council. They are asked one thing, Continue, and the answer is in the
   journal like any other.
 - **The Edicts are not stepped.** After the stop on the dice they ask what they always asked.
+  (Section 58 stops them after the Imperial Demand and the Imperial Action, for the First Regent.)
 
 **What a stop holds.** `CampaignState.step`, which is undefined outside an event:
 
@@ -1317,6 +1318,7 @@ Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step 
 - **Fate Crises**, which would resolve between the Blight's and the Court's. No fate built so
   far has one. (Built since: section 19.)
 - **The Edicts' steps.** What the Policy does, the Demand, the Imperial action: none is a stop.
+  (Built since: section 58.)
 - **No way to send the rest on at once.** A table with ships beside Blight in six systems
   presses Continue six times. Nothing was asked for here, and it is the first thing to hear
   about from play. *Built since (Act I readiness, item 12 of its list):* **Continue all**
@@ -3986,3 +3988,73 @@ the map and the band gives way to it.
 - The heavy save was stepped through with real clicks: the dice, five Blight Crises with each
   system marked, Song of Freedom's city asked on the map with the band gone, its Court Crisis,
   then Continue all to the next turn. No console errors.
+
+## 58. The Edicts, a part at a time
+
+The Act I readiness review listed "Edicts resolve in one go, with no step-by-step view" as
+friction. Section 17 stepped the Crises and left the Edicts out: after the stop on the dice the
+First Regent was asked to enforce or change the Policy, and from there everything the rules
+decide happened between two questions. Who gave what to the Imperial Trust, who gave an agent as a
+Favor, the Power Celebrate Regency handed out and the Weapons Distribute Arms gave were in the
+log only. The questions along the way (which kind the Demand takes, whether to make a regent an
+outlaw, where Requisition Ships places, who gets the Weapons when there are too few) were asked as
+before.
+
+Two choices were put to the project owner on 2026-12-12. Where to stop: after the whole Imperial
+Demand and after the Imperial Action; once, when the Edicts end; or after each regent's part of
+the Demand as well. And who sends the game on: the First Regent, or whoever started the Edicts.
+The first of each was chosen.
+
+**As built.**
+
+- **The stops.** Enforcing the Policy stops twice: once the Imperial Demand has been collected
+  from every regent, and once the Imperial Action is done. Changing the Policy stops once, on the
+  new card, since nothing more happens. With no First Regent the Edicts still do nothing and do
+  not stop.
+- **The First Regent sends the game on**, not the player who rolled. The Council's securer
+  chooses the Edicts with no roll, so there is no roller to ask, and the First Regent is the one
+  answering the Edicts' questions anyway. `pause` (`steps.ts`) takes who is asked.
+- **The step** is a new kind, `edict` (`state.ts`): which part, the First Regent, the Policy in
+  force, the lines the log gained in that part, and the systems it placed Imperial ships in. Like
+  a Court Crisis it is opened when its part begins, so Requisition Ships can mark its system
+  (`markStep`), and is filled and shown by `campaign/edict-report` when the part is done. A
+  question asked inside the part sees the step open with no lines, and the band does not show it.
+- **War with no rival regent** demands from nobody. The Demand's stop says so in a line of its
+  own rather than stopping on nothing.
+- **On screen.** The band of section 57 shows the Policy card, what the part does under that
+  Policy in a sentence, and what happened in the log's words with each player's name as their
+  chip. The Demand is headed "1 of 2" and the Action "2 of 2", with its name: Celebrate Regency,
+  Requisition Ships or Distribute Arms. No dice are drawn: at the Council the roll held is an
+  earlier event's. The map marks the system Requisition Ships placed in.
+- **Continue all** goes on from the Demand through the Action, as it goes through the Crises.
+
+**What it costs.**
+
+- Every journal with an enforced or changed Policy in it gains one or two answers, so a game
+  saved before this change stops replaying at its first Edicts. Every checked-in save was rebuilt
+  (`npm run saves:campaign`). This is the readiness review's next item, old saves with no
+  migration, made one step wider.
+- One or two more clicks per Edicts, for the First Regent.
+
+**Checks.**
+
+- `packages/campaign/test/edicts.test.ts`, 5 new tests: an enforced Policy stops after the Demand
+  and after the Action, each for the First Regent, with no dice rolled, the step holding each
+  part's lines, and the round going on after; a question in the Demand asked with its part open
+  and nothing to show; the system Requisition Ships placed in marked on the Action's step; War
+  with no rival regent; and a report with nothing open refused. The test of a change now stops on
+  the new card before the round goes on, and the Imperial Action tests go on past the Demand's
+  stop.
+- `packages/campaign/test/steps.test.ts`: whole games now see all three kinds of Edicts stop, each
+  the First Regent's, each holding the log's last lines and the Policy in force, and replaying
+  from the journal. A mark is made on an open part of the Edicts as on a Court Crisis.
+- `apps/web/test/event-stop.test.ts`, 3 new tests and three extended: the Demand, the Action and a
+  change on the panel, with no die drawn when none was rolled; their headings; the map's mark;
+  and a game through the store sees an `edict` stop.
+- `packages/campaign/test/saves-replay.test.ts`: a new save, `edicts-demand.json`, stopped on the
+  Demand that took the most. The Believer's Faithful Disciples check now accepts any ambition
+  that gains the pip, as the builder does, since the rebuilt save parks on Tyrant, not Keeper.
+- In the browser, with real clicks: the new save's Demand, then Continue to Celebrate Regency's
+  stop; Undo back to the Policy question and a change to Escalation, which stopped on the
+  Escalation card; and a game stopped on Requisition Ships with its system marked on the map and
+  the band gone while the First Regent chose where.

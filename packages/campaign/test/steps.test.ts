@@ -511,7 +511,7 @@ describe('the stop after each Court Crisis', () => {
     for (const s of clear) expect(step.systems).not.toContain(s)
   })
 
-  it('a mark is only ever made on a Court Crisis that is open', () => {
+  it('a mark is only ever made on a Court Crisis or a part of the Edicts that is open', () => {
     const state = quiet()
     // No step: nothing to mark, and none is made.
     expect(markStep(state, ['1-Arrow'])).toBe(state)
@@ -521,6 +521,11 @@ describe('the stop after each Court Crisis', () => {
     // An open Court Crisis takes each system once, in the order they came.
     const open = withCampaignState(state, { step: { kind: 'court', card: 'cc15', slot: 1, lines: [], systems: ['2-Hex'] } })
     expect(campaignState(markStep(open, ['1-Arrow', '2-Hex'])).step).toMatchObject({ systems: ['2-Hex', '1-Arrow'] })
+    // So does an open part of the Edicts: the Imperial Action's ships.
+    const edict = withCampaignState(state, {
+      step: { kind: 'edict', part: 'action', firstRegent: 'red', policy: 'escalation', lines: [], systems: [] },
+    })
+    expect(campaignState(markStep(edict, ['1-Arrow'])).step).toMatchObject({ systems: ['1-Arrow'] })
   })
 
   it('a report with no Crisis open is refused', () => {
@@ -535,7 +540,7 @@ describe('the stop after each Court Crisis', () => {
 const ESCAPEY = /skip|cancel|pass|turn\/end/
 
 describe('whole games, stopped at every step', () => {
-  it('each stop is the roller\'s alone, what a Blight stop says is what the board lost, and every save replays', () => {
+  it('each stop is the roller\'s alone, or the First Regent\'s, what a Blight stop says is what the board lost, and every save replays', () => {
     const seen = new Set<string>()
     let stops = 0
     let pressed = 0
@@ -552,10 +557,27 @@ describe('whole games, stopped at every step', () => {
           if (ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
             stops += 1
             expect(ask.actions).toHaveLength(1)
-            expect(ask.faction).toBe(campaignState(r.state).lastEvent?.roller)
             if (step === undefined) throw new Error('a stop with no step to show')
-            const dice = campaignState(r.state).lastEvent!
-            seen.add(step.kind === 'roll' ? `roll ${step.from} ${dice.outcome}` : step.kind === 'court' ? step.card : step.kind)
+            // The Edicts' stops are the First Regent's: the Council's Edicts are chosen, with no roll.
+            expect(ask.faction).toBe(
+              step.kind === 'edict' ? campaignState(r.state).firstRegent : campaignState(r.state).lastEvent?.roller,
+            )
+            seen.add(
+              step.kind === 'roll'
+                ? `roll ${step.from} ${campaignState(r.state).lastEvent!.outcome}`
+                : step.kind === 'court'
+                  ? step.card
+                  : step.kind === 'edict'
+                    ? `edict ${step.part}`
+                    : step.kind,
+            )
+
+            if (step.kind === 'edict') {
+              expect(step.firstRegent).toBe(ask.faction)
+              expect(step.policy).toBe(campaignState(r.state).policy)
+              expect(step.lines.length).toBeGreaterThan(0)
+              expect(r.state.log.slice(-step.lines.length)).toEqual(step.lines)
+            }
 
             if (step.kind === 'court') {
               expect(step.lines.length).toBeGreaterThan(0)
@@ -581,10 +603,11 @@ describe('whole games, stopped at every step', () => {
               }
             }
           } else if (step !== undefined) {
-            // The only step open at a question that is not a stop is a Court card's own: the
-            // Guild card Diplomatic Fiasco costs, or the city Song of Freedom frees.
-            expect(step.kind).toBe('court')
-            expect(step.kind === 'court' && step.lines).toEqual([])
+            // The only steps open at a question that is not a stop are a Court card's own (the
+            // Guild card Diplomatic Fiasco costs, or the city Song of Freedom frees) and a part of
+            // the Edicts' (which kind the Demand takes, an expulsion, where ships go, who is armed).
+            expect(['court', 'edict']).toContain(step.kind)
+            expect((step.kind === 'court' || step.kind === 'edict') && step.lines).toEqual([])
           }
 
           const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
@@ -607,7 +630,20 @@ describe('whole games, stopped at every step', () => {
     }
     expect(stops).toBeGreaterThan(100)
     expect([...seen].sort()).toEqual(
-      ['blight', 'cc11', 'cc12', 'cc13', 'cc14', 'cc15', 'roll council crises', 'roll event crises', 'roll event edicts'].sort(),
+      [
+        'blight',
+        'cc11',
+        'cc12',
+        'cc13',
+        'cc14',
+        'cc15',
+        'edict action',
+        'edict change',
+        'edict demand',
+        'roll council crises',
+        'roll event crises',
+        'roll event edicts',
+      ].sort(),
     )
   })
 })

@@ -36,6 +36,7 @@ import type { Action, FactionId, GameState, Resource, RuleResult, SystemId } fro
 import { describe, expect, it } from 'vitest'
 
 import {
+  EVENT_CONTINUE,
   LEAGUE,
   POLICIES,
   POLICY_NAME,
@@ -187,8 +188,9 @@ describe('Govern the Imperial Reach', () => {
     expect(trust(changed.state)).toEqual([])
     expect(changed.state.power).toEqual(state.power)
     for (const f of SEATS) expect(held(changed.state, f)).toEqual(['Relic'])
-    // And the round goes on.
-    expect(asked(changed).some((a) => a.type === 'turn/lead')).toBe(true)
+    // The table stops on the new card, and the round goes on from there.
+    expect(asked(changed).map((a) => a.type)).toEqual([EVENT_CONTINUE])
+    expect(asked(readOn(changed, registry)).some((a) => a.type === 'turn/lead')).toBe(true)
   })
 
   it('an Empire with no First Regent resolves nothing', () => {
@@ -457,11 +459,11 @@ describe('the Imperial Action', () => {
     expect(contentsOf(placed.state.figures, Location.reserve('empire'))).toHaveLength(5)
   })
 
-  /** Answer the Demand's questions, stopping at the Imperial Action's own. */
+  /** Answer the Demand's questions and go on from its stop, stopping at the Imperial Action's own. */
   function finishDemand(r: RuleResult): RuleResult {
     for (let i = 0; i < 20; i++) {
       const options = asked(r)
-      const demand = options.find((a) => ['campaign/collect', 'campaign/forgive'].includes(a.type))
+      const demand = options.find((a) => ['campaign/collect', 'campaign/forgive', EVENT_CONTINUE].includes(a.type))
       if (demand === undefined) return r
       r = advance(r.state, demand, registry)
     }
@@ -579,6 +581,101 @@ describe('the Imperial Action', () => {
     expect(held(out.state, 'yellow')).toEqual(full)
     expect(weapons(out.state, 'blue')).toBe(1)
     expect(weapons(out.state, 'white')).toBe(1)
+  })
+})
+
+describe('the Edicts, a part at a time', () => {
+  const stepOf = (r: RuleResult) => campaignState(r.state).step
+  /** Answer what the Demand or the Action asks, up to the next stop. */
+  function toStop(r: RuleResult): RuleResult {
+    for (let i = 0; i < 20; i++) {
+      if (asked(r).some((a) => a.type === EVENT_CONTINUE)) return r
+      r = advance(r.state, asked(r)[0]!, registry)
+    }
+    throw new Error('no stop came')
+  }
+
+  it('an enforced Policy stops after the Demand and after the Action, each for the First Regent to send on', () => {
+    let state = under('peace')
+    state = holding(state, 'red', ['Psionic'])
+    state = holding(state, 'yellow', ['Relic'])
+    state = withoutAgents(state, 'white')
+    // No dice were rolled: the stops are the First Regent's, as at the Council.
+    expect(campaignState(state).lastEvent).toBeUndefined()
+
+    const demand = toStop(enforce(state))
+    expect(askedOf(demand)).toBe('red')
+    expect(asked(demand)).toHaveLength(1)
+    expect(demand.continue.kind === 'ask' && demand.continue.prompt).toBe('The Edicts: the Imperial Demand')
+    expect(stepOf(demand)).toEqual({
+      kind: 'edict',
+      part: 'demand',
+      firstRegent: 'red',
+      policy: 'peace',
+      lines: [
+        'red added Psionic to the Imperial Trust',
+        'red collected Relic from yellow for the Imperial Trust',
+        'blue had nothing the Demand asks for: red took an agent as a Favor',
+        // White had no agents either, and the first answer is to make it an outlaw.
+        'red expelled white from the Empire',
+        'white became an Outlaw',
+      ],
+      systems: [],
+    })
+    // Nothing of the Action has happened yet.
+    expect(demand.state.power).toEqual(state.power)
+
+    // Peace's Action asks nothing, so one Continue lands on its stop.
+    const action = advance(demand.state, asked(demand)[0]!, registry)
+    expect(askedOf(action)).toBe('red')
+    expect(action.continue.kind === 'ask' && action.continue.prompt).toBe('The Edicts: the Imperial Action')
+    expect(stepOf(action)).toMatchObject({ kind: 'edict', part: 'action', firstRegent: 'red', policy: 'peace' })
+    const lines = (stepOf(action) as { lines: readonly string[] }).lines
+    expect(lines).toEqual(action.state.log.slice(demand.state.log.length))
+    expect(lines.length).toBeGreaterThan(0)
+
+    // And then the round goes on, with the step put away.
+    const after = readOn(action, registry)
+    expect(asked(after).some((a) => a.type === 'turn/lead')).toBe(true)
+    expect(stepOf(after)).toBeUndefined()
+  })
+
+  it('a question in the Demand is asked with its part open and nothing to show yet', () => {
+    const state = holding(under('peace'), 'yellow', ['Relic', 'Psionic'])
+    const asks = enforce(state)
+    expect(labels(asks)).toEqual(["Take yellow's Relic", "Take yellow's Psionic"])
+    expect(stepOf(asks)).toMatchObject({ kind: 'edict', part: 'demand', lines: [] })
+  })
+
+  it('the ships the Action places are marked on its step', () => {
+    const state = under('escalation')
+    let r = toStop(enforce(state))
+    expect(stepOf(r)).toMatchObject({ part: 'demand' })
+    r = advance(r.state, asked(r)[0]!, registry)
+    const where = asked(r).find((a) => a.type === 'campaign/requisition')!
+    const stop = advance(r.state, where, registry)
+    expect(stepOf(stop)).toMatchObject({
+      kind: 'edict',
+      part: 'action',
+      policy: 'escalation',
+      systems: [where['system']],
+      lines: [`red placed 2 Imperial ships in ${String(where['system'])}`],
+    })
+  })
+
+  it('War with no rival regent: the Demand stops to say there is nobody to demand from', () => {
+    const state = withCampaignState(under('war'), { regents: ['red'] })
+    const demand = toStop(enforce(state))
+    expect(stepOf(demand)).toMatchObject({
+      part: 'demand',
+      lines: ['The Imperial Demand: there is no rival regent to demand from'],
+    })
+  })
+
+  it('a report with no part of the Edicts open is refused', () => {
+    expect(() => advance(under('peace'), { type: 'campaign/edict-report', from: 0, then: THEN }, registry)).toThrow(
+      /none open/,
+    )
   })
 })
 

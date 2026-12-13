@@ -6,12 +6,16 @@
  * numbers, and the player who rolled the dice is asked one thing: to go on. So the table sees
  * each step on the board before the next one changes it, and every step is in the journal.
  *
- * This module is the stop itself and the dice's. The Blight and Fate Crises are `events.ts`, and
- * the Court's are `court.ts`.
+ * The Edicts stop the same way, after the Imperial Demand and after the Imperial Action, or once
+ * on a changed Policy, and the First Regent sends them on: the Council's Edicts are chosen, not
+ * rolled for, so there is no roller to ask.
+ *
+ * This module is the stop itself and the dice's. The Blight and Fate Crises are `events.ts`, the
+ * Court's are `court.ts`, and the Edicts' are `edicts.ts`.
  */
 
 import { CAMPAIGN_VOX, Continue as C, CourtPile, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
-import type { Action, GameState, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { fateCrises } from './magnate.js'
 import { campaignState, withCampaignState } from './state.js'
@@ -22,14 +26,14 @@ export const EVENT_CONTINUE = 'campaign/event-continue'
 
 /**
  * Stop on a step that has been resolved: hold it for the table, and ask the player who rolled
- * the dice to go on to `then`.
+ * the dice, or `by` where someone else runs the step, to go on to `then`.
  */
-export function pause(state: GameState, step: EventStep, then: Action, prompt: string): RuleResult {
-  const roller = campaignState(state).lastEvent?.roller
-  if (roller === undefined) throw new Error('an event step with no roll of the dice before it')
+export function pause(state: GameState, step: EventStep, then: Action, prompt: string, by?: FactionId): RuleResult {
+  const asked = by ?? campaignState(state).lastEvent?.roller
+  if (asked === undefined) throw new Error('an event step with no roll of the dice before it')
   return {
     state: withCampaignState(state, { step }),
-    continue: C.ask(roller, [{ type: EVENT_CONTINUE, faction: roller, then, label: 'Continue' }], prompt),
+    continue: C.ask(asked, [{ type: EVENT_CONTINUE, faction: asked, then, label: 'Continue' }], prompt),
   }
 }
 
@@ -94,9 +98,9 @@ export function openCourtStep(state: GameState, card: string, slot: number): Gam
   return withCampaignState(state, { step: { kind: 'court', card, slot, lines: [], systems: [] } })
 }
 
-/** Mark systems on the Court Crisis being resolved. Nothing, outside one. */
+/** Mark systems on the Court Crisis or the part of the Edicts being resolved. Nothing, outside one. */
 export function markStep(state: GameState, systems: readonly SystemId[]): GameState {
   const step = campaignState(state).step
-  if (step?.kind !== 'court') return state
+  if (step?.kind !== 'court' && step?.kind !== 'edict') return state
   return withCampaignState(state, { step: { ...step, systems: [...new Set([...step.systems, ...systems])] } })
 }

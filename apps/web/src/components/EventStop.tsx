@@ -1,6 +1,6 @@
 /**
  * The campaign's event, a step at a time: the dice, each Blight Crisis, each Fate Crisis, each
- * Court Crisis.
+ * Court Crisis, and the Edicts' Imperial Demand and Imperial Action.
  *
  * An event used to resolve between two questions and be announced afterwards on one screen that
  * covered the board: ships were gone and a list said so. Now the engine stops after every step
@@ -13,15 +13,17 @@
  * is half of what it shows: no part of the map is under it at any width. It floated at one side
  * until docs/23 section 57, and covered up to two fifths of the map. Laid out wide, in three
  * columns: what the step is, what happened, and the way on. Every seat sees it, and the player
- * who rolled the dice sends the game on.
+ * who rolled the dice sends the game on; at the Edicts' stops, the First Regent (docs/23
+ * section 58).
  */
 
 import { POLICY_NAME, campaignState } from '@arcs/campaign'
-import type { BlightStrike, EventRoll, EventStep } from '@arcs/campaign'
+import type { BlightStrike, EventRoll, EventStep, Policy } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment } from 'react'
 
+import { POLICY_ART, empireArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import {
   CRISIS_RULE,
@@ -286,6 +288,72 @@ function CourtStep({
   )
 }
 
+/** What each part of an enforced Policy does, in short. */
+const EDICT_RULE: Readonly<Record<'demand' | 'action', Readonly<Record<Policy, string>>>> = {
+  demand: {
+    peace:
+      'A Relic or a Psionic from each regent, the First Regent too, into the Imperial Trust. A rival regent with neither gives an agent as a Favor; one with no agents either may be made an outlaw.',
+    escalation:
+      'A Material, a Fuel or a Weapon from each regent, the First Regent too, into the Imperial Trust. A rival regent with none gives an agent as a Favor; one with no agents either may be made an outlaw.',
+    war: "A trophy or a captive from each rival regent, to the First Regent: never a regent's piece or an Imperial one. A rival regent with none gives an agent as a Favor; one with no agents either may be made an outlaw.",
+  },
+  action: {
+    peace: 'Celebrate Regency: each regent gains the city Power its player board shows, 2 with one city left to build and 5 with none.',
+    escalation:
+      "Requisition Ships: two Imperial ships in a system the Empire controls, or at one of the First Regent's starports if it controls none.",
+    war: 'Distribute Arms: a Weapon to each regent, from the supply, then from the Imperial Trust.',
+  },
+}
+
+/** The Imperial Action of each Policy, by name. */
+const ACTION_NAME: Readonly<Record<Policy, string>> = {
+  peace: 'Celebrate Regency',
+  escalation: 'Requisition Ships',
+  war: 'Distribute Arms',
+}
+
+function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'edict' }> }): JSX.Element {
+  const name = POLICY_NAME[step.policy]
+  return (
+    <div className="es-court">
+      <img
+        className="es-card"
+        src={empireArt(POLICY_ART[step.policy])}
+        alt={name}
+        onError={(e) => {
+          ;(e.target as HTMLImageElement).style.display = 'none'
+        }}
+      />
+      <div className="es-court-body">
+        {step.part === 'change' ? (
+          <p className="es-why">
+            <Who faction={step.firstRegent} />, the First Regent, changed the Imperial Policy rather than enforce it.{' '}
+            {name} is on top now, and nothing more happens until the Edicts next resolve.
+          </p>
+        ) : (
+          <p className="es-why">
+            <strong>{step.part === 'demand' ? 'The Imperial Demand.' : 'The Imperial Action.'}</strong>{' '}
+            {EDICT_RULE[step.part][step.policy]}
+          </p>
+        )}
+        {step.part === 'change' ? null : (
+          <>
+            <h3 className="es-h">What happened</h3>
+            <ul className="es-lines">
+              {step.lines.map((line, i) => (
+                <li key={i}>
+                  <Line text={line} factions={state.factions} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p> : null}
+      </div>
+    </div>
+  )
+}
+
 /** The panel's title and the line under it, by the step. Exported for the test of the same. */
 export function headOf(step: EventStep): { title: string; sub: string | undefined } {
   switch (step.kind) {
@@ -297,6 +365,12 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
       return { title: `Fate Crisis: ${courtCard(step.card).name}`, sub: step.of > 1 ? `${step.at} of ${step.of}` : undefined }
     case 'court':
       return { title: `Court Crisis: ${courtCard(step.card).name}`, sub: undefined }
+    case 'edict':
+      return step.part === 'change'
+        ? { title: 'The Imperial Policy changed', sub: undefined }
+        : step.part === 'demand'
+          ? { title: 'The Imperial Demand', sub: '1 of 2' }
+          : { title: `The Imperial Action: ${ACTION_NAME[step.policy]}`, sub: '2 of 2' }
   }
 }
 
@@ -321,17 +395,20 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         <div className="da-prompt">
           <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span> sends the game on
         </div>
-        {/* The engine never stops without a step and a roll. If it did, the way on is still drawn. */}
-        {step !== undefined && roll !== undefined ? <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} /> : null}
+        {/*
+         * The engine never stops on the Crises without a roll. If it did, the way on is still drawn.
+         * The Edicts' stops have no dice: the Council's Edicts are chosen, and the roll held then
+         * is an earlier event's.
+         */}
+        {step !== undefined && step.kind !== 'edict' && roll !== undefined ? (
+          <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} />
+        ) : null}
       </div>
       <div className="es-detail">
-        {step !== undefined && roll !== undefined ? (
-          <>
-            {step.kind === 'roll' ? <RollStep state={state} step={step} roll={roll} /> : null}
-            {step.kind === 'blight' ? <BlightStep step={step} /> : null}
-            {step.kind === 'court' || step.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
-          </>
-        ) : null}
+        {step?.kind === 'roll' && roll !== undefined ? <RollStep state={state} step={step} roll={roll} /> : null}
+        {step?.kind === 'blight' ? <BlightStep step={step} /> : null}
+        {step?.kind === 'court' || step?.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
+        {step?.kind === 'edict' ? <EdictStep state={state} step={step} /> : null}
       </div>
       <div className="es-foot">
         {/* Never offered beside going on. Drawn all the same: an option with no control is a stuck game. */}

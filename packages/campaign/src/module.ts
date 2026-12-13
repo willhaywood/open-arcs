@@ -68,6 +68,7 @@ import {
   performArm,
   performCollect,
   performDemand,
+  performEdictReport,
   performEdicts,
   performEnforce,
   performExpel,
@@ -362,6 +363,8 @@ export const CampaignModule: RuleModule = {
         return performFirstRegent(state, action)
       case 'campaign/imperial-action':
         return performImperialAction(state, action)
+      case 'campaign/edict-report':
+        return performEdictReport(state, action)
       case 'campaign/requisition':
         return afterPlacing(state, performRequisition(state, action), advance)
       case 'campaign/arm':

@@ -66,11 +66,9 @@
     "action/move-pick(faction=\"blue\",from=\"5-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"5-Gate\")",
     "action/move-ships(count=1,faction=\"blue\",from=\"5-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"5-Gate\")",
     "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-ships\",\"faction\":\"blue\",\"from\":\"5-Crescent\",\"to\":\"5-Gate\",\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2}},to=\"5-Gate\")",
-    "action/move-more(faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"6-Gate\")",
-    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-more-go\",\"faction\":\"blue\",\"to\":\"6-Gate\",\"group\":[\"blue/Ship/1\"],\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2}},to=\"6-Gate\")",
-    "action/move-more(faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"1-Gate\")",
-    "campaign/escort(faction=\"blue\",imperial=0,move={\"type\":\"action/move-more-go\",\"faction\":\"blue\",\"to\":\"1-Gate\",\"group\":[\"blue/Ship/1\"],\"count\":1,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2}},to=\"1-Gate\")",
-    "turn/prelude-done(faction=\"blue\",pips=2,suit=\"Mobilization\")",
+    "action/move-more(escort=[],faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"6-Gate\")",
+    "action/move-more(escort=[],faction=\"blue\",group=[\"blue/Ship/1\"],then={\"type\":\"turn/prelude\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"pips\":2},to=\"6-Arrow\")",
+    "turn/prelude-discard(faction=\"blue\",pips=2,resource=\"Relic\",suit=\"Mobilization\")",
     "action/take(action=\"Influence\",faction=\"blue\",then={\"type\":\"turn/pips\",\"faction\":\"blue\",\"suit\":\"Mobilization\",\"done\":1,\"total\":2})"
   ]
 }

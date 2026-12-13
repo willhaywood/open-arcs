@@ -120,6 +120,22 @@ export type EventStep =
       /** The systems it changed, for the map to mark. */
       readonly systems: readonly SystemId[]
     }
+  /**
+   * A part of the Edicts (`edicts.ts`): the Imperial Policy changed, the Imperial Demand
+   * collected, or the Imperial Action taken. Opened when the part begins, so that ships it places
+   * can mark it, and filled and shown when it is done. The First Regent sends the game on.
+   */
+  | {
+      readonly kind: 'edict'
+      readonly part: 'change' | 'demand' | 'action'
+      readonly firstRegent: FactionId
+      /** The Policy in force: after a change, the new one. */
+      readonly policy: Policy
+      /** What the part did, in the log's words. Empty until it is done. */
+      readonly lines: readonly string[]
+      /** Where it placed Imperial ships, for the map to mark. */
+      readonly systems: readonly SystemId[]
+    }
 
 /**
  * One Negotiation action in a Summit (`summit.ts`): what `from` does, and the rival, `to`, it

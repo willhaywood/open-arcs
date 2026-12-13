@@ -19,6 +19,11 @@
  * `alsoStealable` hook (`frozenOf`), and the Demand takes a rival's frozen resources too.
  *
  * What a Favor buys is a Summit's to say (`summit.ts`).
+ *
+ * The table sees each part before the next one changes the board: a changed Policy, the Demand
+ * once every regent has paid, and the Imperial Action are each an event's stop (`steps.ts`),
+ * holding what the log gained in that part, and the First Regent sends the game on. The
+ * questions asked along the way are asked as they always were.
  */
 
 import {
@@ -46,6 +51,7 @@ import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, Syst
 import { leagueHolder, leagueTokens } from './magnate.js'
 import { POLICIES, campaignState, isRegent, withCampaignState } from './state.js'
 import type { Policy } from './state.js'
+import { markStep, pause } from './steps.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 
 export const POLICY_NAME: Readonly<Record<Policy, string>> = {
@@ -146,14 +152,43 @@ export function performEdicts(state: GameState, action: Action): RuleResult {
   }
 }
 
-/** "If they change it, they choose a new Govern the Imperial Reach edict card to place on top." */
+/**
+ * "If they change it, they choose a new Govern the Imperial Reach edict card to place on top."
+ * Nothing more happens, and the table stops on the new card.
+ */
 export function performSwitch(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const to = action['to'] as Policy
-  const next = withCampaignState(said(state, `${faction} changed the Imperial Policy to ${POLICY_NAME[to]}`), {
-    policy: to,
-  })
-  return { state: next, continue: C.then(action['then'] as Action) }
+  const line = `${faction} changed the Imperial Policy to ${POLICY_NAME[to]}`
+  const next = withCampaignState(said(state, line), { policy: to })
+  return pause(
+    next,
+    { kind: 'edict', part: 'change', firstRegent: faction, policy: to, lines: [line], systems: [] },
+    action['then'] as Action,
+    'The Edicts: the Imperial Policy changed',
+    faction,
+  )
+}
+
+/** Open a part of the Edicts as the step, so that ships it places can mark it. */
+function openEdictStep(state: GameState, part: 'demand' | 'action', firstRegent: FactionId): GameState {
+  const { policy } = campaignState(state)
+  return withCampaignState(state, { step: { kind: 'edict', part, firstRegent, policy, lines: [], systems: [] } })
+}
+
+/** Close the open part of the Edicts with what the log gained since `from`, and stop on it. */
+const EdictReport = (from: number, then: Action): Action => ({ type: 'campaign/edict-report', from, then })
+
+export function performEdictReport(state: GameState, action: Action): RuleResult {
+  const step = campaignState(state).step
+  if (step?.kind !== 'edict') throw new Error('a part of the Edicts is reported with none open')
+  return pause(
+    state,
+    { ...step, lines: state.log.slice(action['from'] as number) },
+    action['then'] as Action,
+    step.part === 'demand' ? 'The Edicts: the Imperial Demand' : 'The Edicts: the Imperial Action',
+    step.firstRegent,
+  )
 }
 
 const Demand = (faction: FactionId, from: readonly FactionId[], then: Action): Action => ({
@@ -176,10 +211,15 @@ export function performEnforce(state: GameState, action: Action): RuleResult {
   const regents = state.factions.filter((f) => isRegent(state, f))
   // Peace and Escalation take "from each Regent, even you"; War takes "from each Rival Regent".
   const from = policy === 'war' ? regents.filter((f) => f !== faction) : regents
-  return {
-    state: said(state, `${faction} enforced ${POLICY_NAME[policy]}`),
-    continue: C.then(Demand(faction, from, ImperialAction(faction, action['then'] as Action))),
-  }
+  const enforced = said(state, `${faction} enforced ${POLICY_NAME[policy]}`)
+  // The Demand's stop says what it collected, and says so when there was nobody to ask.
+  const opened = openEdictStep(
+    from.length === 0 ? said(enforced, 'The Imperial Demand: there is no rival regent to demand from') : enforced,
+    'demand',
+    faction,
+  )
+  const report = EdictReport(enforced.log.length, ImperialAction(faction, action['then'] as Action))
+  return { state: opened, continue: C.then(Demand(faction, from, report)) }
 }
 
 // --- the Imperial Demand -------------------------------------------------------------------
@@ -558,13 +598,11 @@ export function performRequisition(state: GameState, action: Action): RuleResult
   const ships = imperialReserve(state).slice(0, SHIPS_REQUISITIONED)
   let figures = state.figures
   for (const id of ships) figures = move(figures, id, Location.system(system))
-  return {
-    state: {
-      ...said(state, `${faction} placed ${ships.length} Imperial ship${ships.length === 1 ? '' : 's'} in ${system}`),
-      figures,
-    },
-    continue: C.then(action['then'] as Action),
+  const placed: GameState = {
+    ...said(state, `${faction} placed ${ships.length} Imperial ship${ships.length === 1 ? '' : 's'} in ${system}`),
+    figures,
   }
+  return { state: markStep(placed, [system]), continue: C.then(action['then'] as Action) }
 }
 
 const Arm = (faction: FactionId, to: readonly FactionId[], then: Action): Action => ({
@@ -630,13 +668,14 @@ export function performArm(state: GameState, action: Action): RuleResult {
 
 export function performImperialAction(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const then = action['then'] as Action
+  const opened = openEdictStep(state, 'action', faction)
+  const report = EdictReport(state.log.length, action['then'] as Action)
   switch (campaignState(state).policy) {
     case 'peace':
-      return { state: celebrateRegency(state), continue: C.then(then) }
+      return { state: celebrateRegency(opened), continue: C.then(report) }
     case 'escalation':
-      return requisitionShips(state, faction, then)
+      return requisitionShips(opened, faction, report)
     case 'war':
-      return distributeArms(state, faction, then)
+      return distributeArms(opened, faction, report)
   }
 }
