@@ -1,0 +1,316 @@
+# 24. The act frame and the fates of Act II
+
+Status: **proposed 2026-12-14.** A design for the implementation sessions. No code is written.
+It follows the Act II scope review and [23](23-campaign-separate-mode.md), whose decisions stand.
+The Flagship design is [25](25-flagships.md).
+
+How to read it: **Verified** means read in the source at main `e41eaa0` on 2026-12-14.
+**Inference** means my conclusion, to be confirmed by the session that builds it. Rules are
+paraphrased from the campaign rulebook (p7, p28-29) and checked against the reference
+implementation's source, which has Acts II and III behind a development switch.
+
+## 1. Decisions
+
+Taken by the project owner.
+
+| # | Decision | Date |
+| --- | --- | --- |
+| 1 | Flagships are built early, before the four fates that use them. | 2026-12-13 |
+| 2 | Playing without a fate goes away. | 2026-12-13 |
+| 3 | Act II stops after its Intermission on an "Act II complete" screen. The "C" fates are chosen there by name only. | 2026-12-14 |
+| 4 | The fate draw deals only fates whose Act II is built, and a player may keep a fate only if its Act II is built. All of it stays behind the preview label. | 2026-12-14 |
+| 5 | The Pathfinder's rival picks the hidden planet in a private ask, and the game answers each search itself. | 2026-12-14 |
+| 6 | Where the repo's card image is the older printing, the publisher's errata is the rule. | 2026-12-14 |
+| 7 | A development-only option deals unbuilt fates, which are inert, so Act II can be seen before enough fates are built. The preview that players see deals built fates only (section 7.1). | 2026-12-14 |
+
+Section 7.2 raises one point these decisions leave open. It has a default so work is not held.
+
+## 2. What exists
+
+All verified.
+
+- **The act is in the engine's state.** `GameState.act` is 0 in a base game and set to 1 by the
+  campaign's setup (`setup.ts`, `performStart`). No rule reads it.
+- **The end of a chapter is the campaign's.** `module.ts` answers `ambition/check-win` with
+  `performCheckAct`: the objectives move (`advanceForWins`, `advanceForChapterEnd`), and after
+  `ACT_ONE_CHAPTERS` the Intermission runs.
+- **The Intermission is built to its last step.** `resolveFates` (`resolution.ts`), then
+  `clearForNextAct` (Clear Court, Clear Pieces, Repair & Destroy), `unsettled` (players arrange
+  slots), `shiftInitiativeAndPower`, `dealNextFates` (`choose-fate.ts`), and then `actOver` ends
+  the game.
+- **Resolve Fate changes Power only.** `steps()` in `resolution.ts` returns what each Resolution
+  card says as log lines. No card, law or edict moves.
+- **Fates are data in four switches.** `setUpFates`, `advanceForWins`, `advanceForChapterEnd`
+  (`fates.ts`) and `steps` (`resolution.ts`) each switch over the eight Act I fates. The fate's
+  cards act through functions that `laws.ts` composes into the one `CAMPAIGN_HOOKS` object and
+  that `module.ts` calls from its one `switch` on the action type.
+- **Two fate id types.** `FateId` is the eight "A" fates. `NextFateId` adds the eight "B" fates,
+  which have a name and a set number and nothing else (`ACT_TWO_FATE`).
+- **A game may start with players who have no fate.** `CampaignSetup.fates` is a partial record,
+  the new-game screen offers "No fate" per seat, and 13 of the 26 campaign test files start that
+  way.
+
+## 3. The shape
+
+Three changes carry the whole design.
+
+1. **One fate id and one record per fate and act.** Whether a fate's act is built becomes data.
+   The draw's gate (decision 4) reads that data, and the four switches go away.
+2. **The Intermission and the next act's setup become a chain of steps**, each its own action, so
+   a step may stop to ask and the table can follow what happens.
+3. **A Resolution card becomes a list of effects** that are applied and logged from one place.
+
+Nothing here needs a new engine hook. The campaign already sits ahead of the base rules in the
+chain and wraps their results (`orBase`, `withImperialOnly`); the one base value that differs by
+act, the ambition markers, is set the same way (section 5, step A).
+
+### 3.1 Fate ids
+
+```ts
+export const FATE_SETS = { A: [...8 ids], B: [...8 ids], C: [...8 ids] } as const
+export type FateId = (typeof FATE_SETS)['A' | 'B' | 'C'][number]   // 24 ids
+export const SET_OF_ACT = { 1: 'A', 2: 'B', 3: 'C' } as const
+```
+
+`NextFateId`, `ActTwoFateId`, `isActOneFate` and `ACT_TWO_FATE` go. `FATE` (the display record:
+name, set number, objective card per act, the cards a table may read) covers all 24. The "C" names
+and set numbers are read off the cards in `assets/images/f17` to `f24`; decision 3 needs nothing
+more of them.
+
+### 3.2 The record per fate and act
+
+```ts
+/** One fate in one act: its objective card's two sides, and its Resolution card. */
+export interface FateAct {
+  /**
+   * The Setup side of the objective card, the objective marker's start included. It may stop to
+   * ask, and goes on to `then`.
+   */
+  readonly setUp: (state: GameState, faction: FactionId, then: Action) => RuleResult
+  /** What a first place is worth to the objective, or undefined for nothing. */
+  readonly onWin?: (state: GameState, faction: FactionId, win: AmbitionWin) => Advance | undefined
+  /** What the map as it stands is worth at the end of a chapter. */
+  readonly onChapterEnd?: (state: GameState, faction: FactionId) => Advance | undefined
+  /** The Resolution card: what it does, for `applyEffects` (section 6). */
+  readonly resolve: (state: GameState, faction: FactionId, completed: boolean) => readonly Effect[]
+}
+type Advance = { readonly by: number; readonly why: string }
+// AmbitionWin: an entry of `GameState.ambitionWins`.
+
+export const FATE_ACTS: Readonly<Record<FateId, Partial<Record<1 | 2 | 3, FateAct>>>>
+export const isBuilt = (fate: FateId, act: number): boolean => FATE_ACTS[fate][act] !== undefined
+```
+
+- Each fate's file exports its `FateAct` values. `FATE_ACTS` lists them in one file. A fate
+  enters the draw by gaining an entry, and by nothing else.
+- The eight Act I entries wrap what exists: `setUpSteward` and its seven siblings return a state
+  today, so each wraps as `(state, f, then) => ({ state: setUpSteward(state, f), continue:
+  C.then(then) })`. Act II setups need the ask: a Flagship is placed in a system the player
+  picks, and the Hegemon scraps four ships of their choice.
+- An objective that moves during play (the Magnate's in a Summit, the Advocate's as Guild cards
+  are used, the Admiral's as ships are placed) keeps calling `advance` from where it does.
+- **Behavior belongs to cards, not to fate ids.** A fate's cards act through `laws.ts` and
+  `module.ts` wherever the card is, which is what lets a Resolution card put them in the Court
+  for anyone to secure. Only setup, the objective and the Resolution read the fate id, and those
+  are what `FateAct` holds.
+
+### 3.3 Routing a fate's own actions and hooks
+
+`module.ts` is 550 lines with about 120 cases, and 16 more fates would double it. Two rules keep
+it and `laws.ts` readable without a new mechanism:
+
+- **Each new fate file exports `perform(state, action): RuleResult | undefined`** for its own
+  `campaign/<fate>-...` actions. `module.ts` asks them in a fixed list from its `default` branch.
+  A fate that must wrap a base action (the Peacekeeper's oath on a declare, the Pirate's Hoard on
+  a steal) still gets a case in `module.ts`, as the Act I fates do, because the order of wrappers
+  on one base action is a rule and should be visible in one place.
+- **`CAMPAIGN_HOOKS` stays one hand-composed object**, one line per contributor. Order matters in
+  some hooks (`afterDeclare` nests three cards on purpose), so it is not generated.
+
+Considered and not taken: a rule module per fate, prepended to the chain when the fate enters
+play (`prependRuleModule` exists and nothing uses it). It gives each fate a `perform` and a slot
+in `state.ext`, which the list above also gives. It would also add a second place where the order
+of interception is decided. The hooks would remain one object either way.
+
+### 3.4 State
+
+Changes to `CampaignState` (`state.ts`):
+
+| Field | Today | Becomes |
+| --- | --- | --- |
+| `fates` | `Partial<Record<FactionId, FateId>>`, "A" fates | Same field, any of the 24. Set from `nextFates` when the act turns over. |
+| `nextFates`, `nextFateDraw` | Chosen and dealt cards for the next act | Unchanged, cleared when the act turns over. |
+| `resolutions` | One `Resolution` per player, the last act's | A list per player, one per act resolved, each with its `act`. `resolutionOf` returns the latest. Act III's tie-break and the end screens read the list. |
+| `objectives` | Marker per player, counting down to 0 | Unchanged. A fate with no objective marker neither completes nor fails (section 7.1). |
+| per-fate state | Flat fields (`awakeGolems`, `golemResume`) | One optional field per new fate, typed in the fate's file (`pathfinder?: PathfinderState`). Flat fields of the Act I fates stay. |
+| `actPower` | Power before the halving | Unchanged, the latest act's. |
+
+`GameState.act` goes to 2, and `GameState.chapter` back to 0, in the act setup (section 5).
+
+**Not known: hidden state.** `observe.ts` does not mention `state.ext`, so I found nothing that
+hides campaign state from a seat. Decision 5 needs the Pathfinder's planet hidden from the
+Pathfinder. How the server sends state to each seat was not read. That is a task for the
+Pathfinder's session, not for the frame, and it is named here so it is not found late.
+
+## 4. Playing without a fate goes away
+
+- `campaignOptions` (`index.ts`) accepts `drawFates: true` or a `fates` record that names every
+  seat, and throws otherwise. `checkFates` gains the "every seat" test.
+- `NewGame.tsx` loses the "No fate" option. In Choose mode each seat starts on a different fate.
+- The branches for a player with no fate go from `resolution.ts`, `choose-fate.ts`, `fates.ts`,
+  `EmpireSheet`, `SummitModal` and `GameOverScreen`. `fateOf` still returns `undefined` during
+  setup, before the fates are kept.
+- The 13 test files that start without fates take a shared helper that names a fate per seat.
+  Expect their fixed expectations to move, since each fate's setup adds cards and log lines. This
+  PR is mostly that work.
+- The checked-in campaign saves are rebuilt (`npm run saves:campaign`). Old saves are not
+  migrated.
+
+## 5. The step sequence
+
+Rulebook order: Intermission steps A to F (p28-29), then Act II & III Setup steps A to H (p7).
+Each row is one action type unless it says otherwise. "Exists" names today's function.
+
+| # | Action | What it does | State |
+| --- | --- | --- | --- |
+| 1 | `ambition/check-win` (wrapped) | Objectives move. Before the act's last chapter: `chapter/start`. After it: step 2. Chapters per act: 3, 3, 4. | Exists; the chapter count becomes a table. |
+| 2 | `campaign/resolve-fate` | One player at a time, in turn order: failed players lose the Power their marker stands on, then the Resolution card's effects are applied (section 6). | New chain; the Power rule exists in `resolveFates`. |
+| 3 | `campaign/intermission-clear` | Clear Court, Clear Pieces, Repair & Destroy. | Exists as `clearForNextAct`. |
+| 4 | `campaign/intermission-fleet` | A player with no ships and no starports on the map places 3 fresh ships in a gate of their choice (p28). In turn order. A Flagship counts as a ship. | New. The base rule at the end of a turn (`turn.ts`, `Reinforce`) is the model. |
+| 5 | `campaign/intermission-settle` | Players whose slots a returned city covered arrange them. | Exists. |
+| 6 | (within 5) | Shift Initiative & Power. | Exists as `shiftInitiativeAndPower`. |
+| 7 | `campaign/choose-fate` | The draw and the choice (section 7), then favors go back from players who changed fate. | Exists; the deal changes. |
+| 8 | `campaign/act-over` | The stop between acts. If the next act cannot be played, the game ends here as it does today. Otherwise the screen offers "Begin Act II". | Exists as the game's end. |
+| 9 | `campaign/act-setup` | `act` + 1, `chapter` 0, `fates` from `nextFates`. **B.** Shuffle the Court deck, deal 4 cards (3 at two players), the Council to In Session. | New. The Act I deal and the Council flip are reused. |
+| 10 | `campaign/act-blight` | **C.** One damaged Blight on each gate with no Blight and no ships (a Flagship is a ship). **D.** Roll the event die: in each cluster, one damaged Blight on the planet of that symbol, or if it has Blight already, one on each other planet of the cluster without Blight. | New. Shown a part at a time with `pause` (`steps.ts`), as the Crises are. |
+| 11 | `campaign/act-ambitions` | **E.** Two players only: roll the number die twice and fill the ambition boxes from those two clusters, as Act I's table setup does. | New; reuses the Act I step. |
+| 12 | `campaign/fate-setup` | **F, G.** One player at a time, in turn order: `FATE_ACTS[fate][act].setUp`. | New chain. |
+| 13 | `campaign/act-arrange` | **F.** Each player may rearrange their resources. | New; the engine's `arrangeThen` is the ask. |
+| 14 | `chapter/start` (wrapped) | **H.** Deal six. **A.** The chapter's ambition markers by act. | Base, wrapped. |
+
+Notes on the steps:
+
+- **Step A, the markers.** `chapterAmbitionable(chapter)` takes three markers from `MARKERS`
+  starting at `chapter - 1` (verified, `ambitions.ts`). An act starts one flip further on for each
+  act played, so the start is `chapter + act - 2`. The list has eight entries, and the highest
+  start the campaign reaches is 5 (Act III, chapter 4), which is the last window of three it
+  holds. Starts 3, 4 and 5 are the same three markers, all on their higher sides. The reference
+  uses the same offset. The campaign wraps `chapter/start`: the base rules deal, and the campaign
+  replaces `ambitionable` in the result. Act I's value is the base value, so nothing changes
+  there.
+- **Step 2 runs before step 3 on purpose.** The Magnate's card takes named cards back from the
+  Court discard, which Clear Court then scraps.
+- **Step 4 comes after Repair & Destroy**, which is what can leave a player with nothing.
+- **Step 8 is a stop the table must see.** The act's result, each Resolution's effects, the
+  halved Power, the new fates. Today's "Act I complete" screen shows these and is reused as the
+  screen between acts. *Inference:* `C.milestone('act end', ...)` is the continuation, as a
+  chapter's end is; how the web pauses on a milestone was not read.
+- **Act II's end** (decision 3) is the same chain with `act` 2. Step 7 deals "C" names and step 8
+  ends the game on "Act II complete".
+- **Act III** fits the chain: four chapters, the two lowest markers flipped (the same formula),
+  and only "C" fate players set an objective marker. Its end of game, grand ambitions and
+  Resettle are not designed here.
+
+## 6. Resolution cards as effects
+
+A Resolution card is a short list of moves. `resolve` returns them as data, and one function
+applies and logs them.
+
+```ts
+type Effect =
+  | { readonly kind: 'to-court-deck'; readonly cards: readonly string[] }
+  | { readonly kind: 'scrap'; readonly cards: readonly string[] }
+  | { readonly kind: 'gain'; readonly card: string }
+  | { readonly kind: 'set-aside'; readonly cards: readonly string[] }   // for the fate's next Resolution card
+  | { readonly kind: 'law' | 'edict'; readonly id: string; readonly on: boolean }
+  | { readonly kind: 'custom'; readonly text: string; readonly apply: (state: GameState) => GameState }
+
+export function applyEffects(state: GameState, faction: FactionId, effects: readonly Effect[]): GameState
+```
+
+- **The eight fates fit.** Checked against `steps()` in `resolution.ts`, which matches the cards:
+  every line is a move to the Court deck, a scrap, a gain, a set-aside, a law or an edict, except
+  five that read the table: the Magnate's return from the Court discard, the Advocate's Liaisons
+  by suit, the Caretaker's Golems and lore cards, the Partisan's Outrage, and the Believer's
+  Faithful stack. Those are `custom`, with the branch logic `steps()` already has.
+- **`Resolution.steps` stays**, filled from the effects' own descriptions, so the screen between
+  acts keeps working and now reports what was done.
+- **A card side is applied whole or not at all.** The 17 carried card designs are built after
+  the Flagship fates. Until every card that one side of a Resolution card names has rules, that
+  side is logged as "not applied yet" and moves nothing, as today. Applying part of a side would
+  leave a table the rules never produce (the Caretaker's Golems on the map with neither Beacon nor
+  Hearth), and the Court would offer cards that do nothing. Each fate's carried cards and the two
+  sides of its Resolution card then land together, with no change to the frame. Readiness is
+  data: every card id an effect names is in the campaign's card table, and a `custom` effect
+  names the cards it needs. *Inference:* how fate cards are registered was not read for this
+  design.
+- **A Resolution that asks** (none of the eight does) takes a `custom` effect that returns a
+  state today. If an Act II card needs a choice, `resolve` grows a `then` as `setUp` has. Not
+  built until a card needs it.
+
+## 7. The draw
+
+The rule (p29, and the same in the reference): a player who completed their objective draws 1
+card of the next set and may keep their fate instead; a player who failed returns their fate and
+draws 2. All choose in secret and reveal together. Built today in `choose-fate.ts`.
+
+With decision 4:
+
+1. The pool is the next act's set, less the fates whose act is not built (`isBuilt`), shuffled.
+2. One card to each player in turn order. Then a second to each player who failed, in turn order,
+   while cards remain.
+3. A player who completed may keep only if `isBuilt(theirFate, nextAct)`. Otherwise they take
+   their card.
+4. **If the pool has fewer cards than players, the next act cannot be played.** The deal is then
+   today's, from the whole set whatever is built, and the game ends at step 8 with the choices
+   shown by name. This is also decision 3's rule for the "C" fates, with nothing special in the
+   code.
+
+With all eight "B" fates built the pool always covers the table, and steps 1 to 3 are the printed
+rule. Until then a failed player may have one card and no choice.
+
+### 7.1 Seeing Act II before enough fates are built
+
+Rule 4 means a three-player game cannot enter Act II until three fates are built, and the first
+fate's PR could not be looked at in the browser. Tests do not need this; they set the state.
+
+**Decision 7:** a development option, `CampaignSetup.dev.dealUnbuiltFates`. With it the pool
+is the whole set. A fate whose act is not built is **inert**: no setup, no objective marker, no
+Resolution, and its callout says "not built yet". The inert case costs almost nothing, because
+`resolveFates` already skips a player with no objective marker and step 12 skips a fate with no
+entry. The new-game screen shows the option in development builds only, and the save script may
+set it. At the next draw an inert fate counts as failed, with no Power lost. It is the
+reference's own arrangement: there, a fate with no handler for the act is held and does nothing.
+
+Decision 4 stands for players: the preview deals built fates only. The option is for development
+builds and the save script.
+
+### 7.2 Open: a player who may not keep
+
+Under rule 3 a player who completed an unbuilt fate has one card and no choice, where the printed
+rule gives them a choice. Dealing them a second card would restore a choice by inventing a rule.
+**Default taken:** one card. It lasts only until the kept fates are built.
+
+## 8. The PRs
+
+Serial, each on updated main. Checks are in addition to the full test run and the typecheck.
+
+| # | PR | Checks |
+| --- | --- | --- |
+| F1 | **No game without fates** (section 4). | `campaignOptions` throws on an unnamed seat. The new-game screen cannot start one (real clicks). The 13 converted test files pass. Saves rebuilt. |
+| F2 | **Fate ids and the record per act.** Sections 3.1 and 3.2, with the eight Act I entries wrapping today's functions. `resolve` returns each card's effects and `Resolution.steps` is filled from them; none is applied yet. No behavior changes. | `npm run saves:campaign` leaves `saves/campaigns` byte for byte the same. The effects of each fate and outcome match its Resolution card, one test each. The campaign tests pass unedited. `npm run same-seed` is unchanged (no engine file is touched, so this is a guard, not a proof). |
+| F3 | **The Intermission as steps.** Steps 2 to 6 as a chain, with the new fleet check at step 4. The game still ends at step 8. | A test per step order. A player swept off the map places 3 ships at a gate of their choice; a player with a starport does not. Act I's end screens unchanged (real clicks on a rebuilt save). |
+| F4 | **The act turns over.** Steps 7 to 14, the gated draw, the development option, chapters and markers by act, "Act II complete". `applyEffects` is called, and applies no side until its cards are built (section 6). | One seeded engine test plays through Act II's end with inert fates and asserts: markers 3/2, 5/3, 4/2 then 5/3, 4/2, 6/3 then 4/2, 6/3, 9/4; 4 Court cards (3 at two players) and the Council In Session; the Blight of steps C and D on a fixed roll, both branches of D; Power carried and halved; the initiative; `act` 2 and chapters 1 to 3; the game over after chapter 3 with "C" names recorded. A marker test for Act III's four chapters: three markers in each, the last three the same set. Without the option, a game still ends after Act I. In the browser, with the option: Begin Act II, a chapter played, real clicks. A save at Act II chapter 1 added to the save script. |
+| F5 | **The first Act II fate, the Blight Speaker**, end to end: its `FateAct`, its cards, its screens. | Its own design. It is the proof that sections 3.2 and 3.3 hold for a fate that was not there at Act I. |
+
+After F5: the Flagships ([25](25-flagships.md)), then the four Flagship fates, then the carried
+cards with section 6's effects turned on card by card, then the other new fates and the kept
+fates' Act II entries, as the scope review orders them.
+
+## 9. Not covered
+
+- Each fate's own rules. The card notes are in `docs/act2-digests/`, which stays out of commits.
+- The 17 carried cards' rules.
+- Act III beyond what section 5 says the chain allows.
+- Campaign bots (docs/23 decision 4).
+- Hiding one seat's state from another (section 3.4).
