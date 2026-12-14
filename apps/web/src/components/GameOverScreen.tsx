@@ -17,8 +17,8 @@
 
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { actPowerOf, fateNameAndSet, nextFateOf, resolutionOf } from '@arcs/campaign'
-import type { NextFateId } from '@arcs/campaign'
+import { FATE, actPowerOf, nextFateOf, resolutionOf } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
@@ -172,7 +172,7 @@ function NextAct({ state, faction }: { state: GameState; faction: FactionId }): 
   return (
     <>
       <span className="gos-next-act">
-        Act II as the {fateNameAndSet(fate).name}, from {numberText(state.power[faction] ?? 0)} power
+        Act II as the {FATE[fate].name}, from {numberText(state.power[faction] ?? 0)} power
         {state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
       </span>
       <ActTwoCards fate={fate} />
@@ -191,10 +191,10 @@ const ACT_TWO_FACES = [
  * Act II objective card, each opening the fate's reader on that face. A kept Act I fate shows its
  * own Act II card. Act II is not built, so the cards are there to be read.
  */
-export function ActTwoCards({ fate }: { fate: NextFateId }): JSX.Element {
+export function ActTwoCards({ fate }: { fate: FateId }): JSX.Element {
   const [reading, setReading] = useState<(typeof ACT_TWO_FACES)[number]['key'] | null>(null)
   const art = actTwoArt(fate)
-  const name = fateNameAndSet(fate).name
+  const name = FATE[fate].name
   return (
     <div className="gos-act-two">
       {ACT_TWO_FACES.map((face) => (

@@ -16,8 +16,8 @@
  * token outside a faction's slots, and counted toward their holder's ambitions through the
  * `alsoHolds` hook (`laws.ts`). "Frozen resources still add to your ambitions!" (p27).
  *
- * The objective's Resolution card, and the Power a failure costs, are resolved when the act
- * ends (`resolution.ts`).
+ * The Resolution card is `MAGNATE_ACT_ONE.resolve`. It, and the Power a failure costs, are
+ * resolved when the act ends (`resolution.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `events.ts`, `steps.ts` or `summit.ts`:
  * they import it.
@@ -31,6 +31,7 @@ import {
   RESOURCES,
   ResourceSlot,
   contentsOf,
+  courtCard,
   hasGuild,
   hasLore,
   move,
@@ -41,6 +42,8 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
 
+import { list } from './effects.js'
+import type { FateAct } from './fate-acts.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { SummitItem } from './state.js'
 
@@ -81,6 +84,36 @@ export function setUpMagnate(state: GameState, faction: FactionId): GameState {
     resources: state.resources.contents.has(LEAGUE) ? state.resources : register(state.resources, LEAGUE),
   }
   return withCampaignState(next, { objectives: { ...campaignState(next).objectives, [faction]: start } })
+}
+
+/** The Magnate in Act I: its setup and its Resolution card (`f03-03`). Its objective moves in a Summit. */
+export const MAGNATE_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpMagnate(state, faction), continue: C.then(then) }),
+  resolve: (state, _faction, completed) => {
+    if (!completed) {
+      return [
+        { kind: 'scrap', cards: ['f03-04', 'f03-05', 'f03-06'], named: 'Elder Broker, Relic Fence and Prison Wardens' },
+        { kind: 'to-court-deck', cards: ['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'], named: 'the 5 Cartels' },
+      ]
+    }
+    // Mining Interest and Shipping Interest come back only from the discard pile; a step with
+    // nothing to move is left out.
+    const discard = contentsOf(state.courtCards, CourtPile.discard())
+    const back = ['bc02', 'bc09'].filter((id) => discard.includes(id))
+    return [
+      { kind: 'to-court-deck', cards: ['f03-04', 'f03-05', 'f03-06'], named: 'Elder Broker, Relic Fence and Prison Wardens' },
+      { kind: 'set-aside', cards: ['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'], named: 'the 5 Cartels', forAct: 2 },
+      ...(back.length === 0
+        ? []
+        : [
+            {
+              kind: 'custom' as const,
+              text: `return ${list(back.map((id) => courtCard(id).name))} from the Court discard pile to the Court deck`,
+              cards: back,
+            },
+          ]),
+    ]
+  },
 }
 
 /** Whether `faction` plays the Magnate. */

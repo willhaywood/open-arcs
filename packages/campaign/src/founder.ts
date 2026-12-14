@@ -14,8 +14,9 @@
  * ambition, using your Parade Fleets card"). The reference offers the second only after ships
  * are placed (docs/23).
  *
- * The other way out the objective names is calling a Summit (`summit.ts`). The objective's
- * Resolution card, and the Power a failure costs, are resolved when the act ends (`resolution.ts`).
+ * The other way out the objective names is calling a Summit (`summit.ts`). The Resolution card is
+ * `FOUNDER_ACT_ONE.resolve`. It, and the Power a failure costs, are resolved when the act ends
+ * (`resolution.ts`).
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */
@@ -35,6 +36,7 @@ import type { Action, FactionId, FigureId, GameState, RuleResult, SystemId } fro
 
 import { controls } from './control.js'
 import { leavingMeans } from './edicts.js'
+import type { FateAct } from './fate-acts.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by player count (the clock on the objective card). */
@@ -79,6 +81,33 @@ export function founderAdvance(state: GameState, faction: FactionId): number {
 export function founderHolds(state: GameState, faction: FactionId): number {
   if (isRegent(state, faction)) return 0
   return state.board.systems.filter((s) => controls(state, faction, s)).length
+}
+
+/** The Founder in Act I: its setup, its objective, and its Resolution card (`f02-03`). */
+export const FOUNDER_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpFounder(state, faction), continue: C.then(then) }),
+  onWin: (state, faction, win) => ({ by: founderAdvance(state, faction), why: `winning ${win.ambition}` }),
+  onChapterEnd: (state, faction) => ({ by: founderHolds(state, faction), why: 'the systems they control as an Outlaw' }),
+  resolve: (_state, _faction, completed) =>
+    completed
+      ? [
+          { kind: 'gain', card: 'f02-04', named: 'Book of Liberation' },
+          { kind: 'to-court-deck', cards: ['f02-05', 'f02-06', 'f02-07'], named: 'the 3 Political Intrigues' },
+          {
+            kind: 'set-aside',
+            cards: ['f02-08', 'f02-09', 'f02-10', 'f02-11'],
+            named: 'the 2 Construction Unions and 2 Admin Unions',
+            forAct: 2,
+          },
+        ]
+      : [
+          { kind: 'scrap', cards: ['f02-04', 'f02-05', 'f02-06', 'f02-07'], named: 'Book of Liberation and the 3 Political Intrigues' },
+          {
+            kind: 'to-court-deck',
+            cards: ['f02-08', 'f02-09', 'f02-10', 'f02-11'],
+            named: 'the 2 Construction Unions and 2 Admin Unions',
+          },
+        ],
 }
 
 // --- Parade Fleets -----------------------------------------------------------------------------

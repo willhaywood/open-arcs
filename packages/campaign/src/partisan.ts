@@ -47,6 +47,8 @@ import {
 } from '@arcs/engine'
 import type { Action, Ambition, FactionId, GameState, Resource, RuleResult, Suit } from '@arcs/engine'
 
+import { list } from './effects.js'
+import type { FateAct } from './fate-acts.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by the number of players. */
@@ -104,6 +106,44 @@ export const BLOCKED_BY: Readonly<Record<Ambition, readonly Resource[]>> = {
 /** "Appeal to Your Supporters": 2 for a win where no Outrage blocks it, else nothing. */
 export function partisanAdvance(state: GameState, faction: FactionId, ambition: Ambition): number {
   return BLOCKED_BY[ambition].some((r) => isOutraged(state, faction, r)) ? 0 : FOR_A_CLEAN_WIN
+}
+
+const LOYAL_CARDS = ['f06-05', 'f06-06', 'f06-07', 'f06-08', 'f06-09']
+const LOYAL_NAMED = 'the 5 Loyal cards (Engineers, Pilots, Marines, Empaths and Keepers)'
+
+/**
+ * The Partisan in Act I: its setup, the half of its objective a win moves, and its Resolution card
+ * (`f06-04`). The initiative's half moves where the initiative does (below).
+ */
+export const PARTISAN_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpPartisan(state, faction), continue: C.then(then) }),
+  onWin: (state, faction, win) => ({
+    by: partisanAdvance(state, faction, win.ambition),
+    why: `winning ${win.ambition} without its Outrage`,
+  }),
+  resolve: (state, faction, completed) => {
+    if (completed) {
+      return [
+        { kind: 'to-court-deck', cards: LOYAL_CARDS, named: LOYAL_NAMED },
+        { kind: 'gain', card: 'f06-10', named: 'Galactic Bards' },
+        { kind: 'scrap', cards: ['f06-11', 'f06-12', 'f06-13', 'f06-14'], named: 'Spacing Union, Arms Union and the 2 Outrage Spreads' },
+      ]
+    }
+    const outrage = state.outraged[faction] ?? []
+    return [
+      { kind: 'scrap', cards: LOYAL_CARDS, named: LOYAL_NAMED },
+      {
+        kind: 'to-court-deck',
+        cards: ['f06-10', 'f06-11', 'f06-12', 'f06-13', 'f06-14'],
+        named: 'Galactic Bards, Spacing Union, Arms Union and the 2 Outrage Spreads',
+      },
+      {
+        kind: 'custom',
+        text: `scrap Partisan Seizing and clear their Outrage${outrage.length === 0 ? ', of which they had none' : ` (${list(outrage)})`}`,
+        cards: [PARTISAN_SEIZING],
+      },
+    ]
+  },
 }
 
 /**

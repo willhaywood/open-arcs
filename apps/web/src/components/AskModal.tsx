@@ -18,8 +18,8 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, fateNameAndSet, isActOneFate } from '@arcs/campaign'
-import type { NextFateId } from '@arcs/campaign'
+import { FATE } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
 import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment, useState } from 'react'
@@ -77,7 +77,7 @@ function tileResource(a: Action): string {
 export function AskModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
   /** A drawn fate being read in full before it is kept. */
-  const [reading, setReading] = useState<NextFateId | null>(null)
+  const [reading, setReading] = useState<FateId | null>(null)
   if (cont.kind !== 'ask' || !owns('modal', cont)) return null
 
   /*
@@ -181,8 +181,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {fates.length > 0 ? (
           <div className="am-fates">
             {fates.map((a, i) => {
-              const fate = a['fate'] as NextFateId
-              const name = fateNameAndSet(fate).name
+              const fate = a['fate'] as FateId
+              const { name, objective } = FATE[fate]
               return (
                 <Fragment key={i}>
                   {i > 0 ? <span className="am-or">or</span> : null}
@@ -195,7 +195,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     >
                       <img
                         src={fateArt(fate).card}
-                        alt={isActOneFate(fate) ? `The ${name}: ${FATE[fate].objective}` : `The ${name}`}
+                        alt={objective === undefined ? `The ${name}` : `The ${name}: ${objective}`}
                       />
                     </button>
                     <button type="button" className="am-act" onClick={() => store.apply(a)}>

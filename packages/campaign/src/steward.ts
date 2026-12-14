@@ -14,8 +14,8 @@
  *     captured. The holder then influences once for each agent the rival had on the card, and
  *     secures once.
  *
- * The objective's Resolution card, and the Power a failure costs, are resolved when the act
- * ends (`resolution.ts`).
+ * Its Resolution card is `STEWARD_ACT_ONE.resolve`. It, and the Power a failure costs, are
+ * resolved when the act ends (`resolution.ts`).
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */
@@ -37,6 +37,7 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import type { FateAct } from './fate-acts.js'
 import { campaignState, isFirstRegent, isRegent, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by player count (the clock on the objective card). */
@@ -68,6 +69,28 @@ export function setUpSteward(state: GameState, faction: FactionId): GameState {
 /** What a win is worth to the Steward's objective: its Power, while the Steward is First Regent. */
 export function stewardAdvance(state: GameState, faction: FactionId, power: number): number {
   return isFirstRegent(state, faction) ? power : 0
+}
+
+/** The Steward in Act I: its setup, its objective, and its Resolution card (`f01-04`). */
+export const STEWARD_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpSteward(state, faction), continue: C.then(then) }),
+  onWin: (state, faction, win) => ({ by: stewardAdvance(state, faction, win.power), why: `winning ${win.ambition}` }),
+  resolve: (_state, _faction, completed) =>
+    completed
+      ? [
+          { kind: 'to-court-deck', cards: ['f01-05', 'f01-06', 'f01-07'], named: 'Council Intrigue, Tax Collectors and Hunter Squads' },
+          { kind: 'law', id: 'f01-08', on: true, named: 'Imperial Protectors' },
+          { kind: 'scrap', cards: ['f01-09', 'f01-10', 'f01-11'], named: 'Empire Falls and the 2 Lesser Regents' },
+        ]
+      : [
+          {
+            kind: 'scrap',
+            cards: ['f01-05', 'f01-06', 'f01-07', 'f01-08'],
+            named: 'Council Intrigue, Tax Collectors, Hunter Squads and Imperial Protectors',
+          },
+          { kind: 'to-court-deck', cards: ['f01-09', 'f01-10', 'f01-11'], named: 'Empire Falls and the 2 Lesser Regents' },
+          { kind: 'to-court-deck', cards: [DEALMAKERS], named: 'Dealmakers' },
+        ],
 }
 
 // --- Imperial Authority ------------------------------------------------------------------------

@@ -23,7 +23,7 @@ import {
   nextFateOf,
   withCampaignState,
 } from '../src/index.js'
-import type { FateId, NextFateId } from '../src/index.js'
+import type { FateId } from '../src/index.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
 const registry = campaignRegistry()
@@ -55,11 +55,11 @@ function endAct(
 /** Red and blue complete their objectives; yellow and white fail theirs. */
 const MIXED = { red: 0, yellow: 3, blue: 0, white: 5 }
 
-const asked = (r: RuleResult): { faction: FactionId; fates: NextFateId[]; labels: string[] } => {
+const asked = (r: RuleResult): { faction: FactionId; fates: FateId[]; labels: string[] } => {
   if (r.continue.kind !== 'ask') throw new Error(`nothing asked: ${r.continue.kind}`)
   return {
     faction: r.continue.faction,
-    fates: r.continue.actions.map((a) => a['fate'] as NextFateId),
+    fates: r.continue.actions.map((a) => a['fate'] as FateId),
     labels: r.continue.actions.map((a) => String(a['label'])),
   }
 }

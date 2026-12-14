@@ -1,0 +1,91 @@
+/**
+ * Each fate in each act it is built for (docs/24 section 3.2).
+ *
+ * A fate reads its own id in three places only: its setup, what moves its objective marker, and
+ * its Resolution card. Those are what a `FateAct` holds. Everything else a fate does, it does
+ * through its cards, which act through `laws.ts` and `module.ts` wherever the card is.
+ *
+ * Whether a fate is built for an act is whether it has an entry here. Each fate's file exports its
+ * entries, and this file lists them. The eight "A" fates are built for Act I. No fate is built for
+ * Act II or Act III yet.
+ */
+
+import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
+
+import { ADMIRAL_ACT_ONE } from './admiral.js'
+import { ADVOCATE_ACT_ONE } from './advocate.js'
+import { BELIEVER_ACT_ONE } from './believer.js'
+import { CARETAKER_ACT_ONE } from './caretaker.js'
+import type { Effect } from './effects.js'
+import { FOUNDER_ACT_ONE } from './founder.js'
+import { MAGNATE_ACT_ONE } from './magnate.js'
+import { PARTISAN_ACT_ONE } from './partisan.js'
+import type { Act, FateId } from './state.js'
+import { STEWARD_ACT_ONE } from './steward.js'
+
+/** A move of the objective marker: by how many spaces, and what for, as the log says it. */
+export interface Advance {
+  readonly by: number
+  readonly why: string
+}
+
+/** One fate in one act: its objective card's two sides, and its Resolution card. */
+export interface FateAct {
+  /**
+   * The setup side of the objective card, the objective marker's start included. It may stop to
+   * ask, and goes on to `then`.
+   */
+  readonly setUp: (state: GameState, faction: FactionId, then: Action) => RuleResult
+  /** What a first place is worth to the objective, or undefined for nothing. */
+  readonly onWin?: (state: GameState, faction: FactionId, win: AmbitionWin) => Advance | undefined
+  /** What the map as it stands is worth to the objective at the end of a chapter. */
+  readonly onChapterEnd?: (state: GameState, faction: FactionId) => Advance | undefined
+  /** The Resolution card for a completed or a failed objective, as the table stands when the act ends. */
+  readonly resolve: (state: GameState, faction: FactionId, completed: boolean) => readonly Effect[]
+}
+
+export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
+  steward: { 1: STEWARD_ACT_ONE },
+  founder: { 1: FOUNDER_ACT_ONE },
+  magnate: { 1: MAGNATE_ACT_ONE },
+  advocate: { 1: ADVOCATE_ACT_ONE },
+  caretaker: { 1: CARETAKER_ACT_ONE },
+  partisan: { 1: PARTISAN_ACT_ONE },
+  admiral: { 1: ADMIRAL_ACT_ONE },
+  believer: { 1: BELIEVER_ACT_ONE },
+  pathfinder: {},
+  hegemon: {},
+  'planet-breaker': {},
+  pirate: {},
+  'blight-speaker': {},
+  pacifist: {},
+  peacekeeper: {},
+  warden: {},
+  overlord: {},
+  survivalist: {},
+  redeemer: {},
+  guardian: {},
+  naturalist: {},
+  'gate-wraith': {},
+  conspirator: {},
+  judge: {},
+}
+
+/** Whether a fate can be played in an act. A name that is no fate is built for nothing. */
+export function isBuilt(fate: FateId, act: Act): boolean {
+  return FATE_ACTS[fate]?.[act] !== undefined
+}
+
+/** A fate's record for an act it is built for. */
+export function fateAct(fate: FateId, act: Act): FateAct {
+  const entry = FATE_ACTS[fate]?.[act]
+  if (entry === undefined) throw new Error(`the fate ${fate} is not built for Act ${act}`)
+  return entry
+}
+
+/** The act a campaign game is in. */
+export function actOf(state: Pick<GameState, 'act'>): Act {
+  const { act } = state
+  if (act !== 1 && act !== 2 && act !== 3) throw new Error(`a campaign has no act ${act}`)
+  return act
+}

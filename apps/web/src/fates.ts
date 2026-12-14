@@ -51,8 +51,11 @@ export interface FateSheet {
   readonly stack?: readonly string[]
 }
 
-/** Where the objective marker starts. Each fate's objective card prints its own three spaces. */
-const START: Readonly<Record<FateId, Readonly<Record<number, number>>>> = {
+/**
+ * Where the objective marker starts. Each fate's objective card prints its own three spaces. Only
+ * the fates built for Act I have one.
+ */
+const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>> = {
   steward: STEWARD_OBJECTIVE,
   founder: FOUNDER_OBJECTIVE,
   magnate: MAGNATE_OBJECTIVE,
@@ -84,12 +87,12 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
   const fate = fateOf(state, faction)
   if (fate === undefined) return undefined
   const info = FATE[fate]
-  const start = START[fate][state.factions.length] ?? 0
+  const start = START[fate]?.[state.factions.length] ?? 0
   return {
     faction,
     fate,
     name: info.name,
-    objective: info.objective,
+    objective: info.objective ?? 'not built yet',
     // Before setup has placed the marker it stands where it will start.
     left: objectiveOf(state, faction) ?? start,
     start,
