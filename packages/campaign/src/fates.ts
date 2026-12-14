@@ -34,7 +34,7 @@ import {
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
-import { actOf, fateAct, isBuilt } from './fate-acts.js'
+import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { PARTISAN_SEIZING } from './partisan.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
 import type { FateId } from './state.js'
@@ -366,7 +366,7 @@ export function advance(state: GameState, faction: FactionId, by: number, why: s
 export function advanceForWins(state: GameState): GameState {
   let next = state
   for (const win of state.ambitionWins) {
-    const by = fateAct(fateHeld(next, win.faction), actOf(next)).onWin?.(next, win.faction, win)
+    const by = fateActOf(next, win.faction)?.onWin?.(next, win.faction, win)
     if (by !== undefined) next = advance(next, win.faction, by.by, by.why)
   }
   return next
@@ -376,7 +376,7 @@ export function advanceForWins(state: GameState): GameState {
 export function advanceForChapterEnd(state: GameState): GameState {
   let next = state
   for (const faction of state.factions) {
-    const by = fateAct(fateHeld(next, faction), actOf(next)).onChapterEnd?.(next, faction)
+    const by = fateActOf(next, faction)?.onChapterEnd?.(next, faction)
     if (by !== undefined) next = advance(next, faction, by.by, by.why)
   }
   return next

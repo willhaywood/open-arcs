@@ -61,6 +61,8 @@ export interface AmbitionResult {
 export interface ChapterReport {
   /** The chapter that just ended. */
   readonly chapter: number
+  /** The act it ended in: a campaign counts its chapters from 1 in each act. 0 in a base game. */
+  readonly act: number
   /** Declared ambitions only, in the engine's fixed order. */
   readonly results: readonly AmbitionResult[]
   readonly cleanup: { readonly trophies: boolean; readonly captives: boolean }
@@ -171,6 +173,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
 
   return {
     chapter: prev.chapter,
+    act: prev.act,
     results,
     cleanup,
     power: prev.factions.map((faction) => ({
@@ -178,22 +181,24 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
       before: prev.power[faction] ?? 0,
       after: next.power[faction] ?? 0,
     })),
-    objectives: fateSheets(next).map((sheet) => ({
-      faction: sheet.faction,
-      fate: sheet.name,
-      before: fateSheet(prev, sheet.faction)?.left ?? sheet.left,
-      after: sheet.left,
-    })),
+    // A fate played inert has no objective marker to report.
+    objectives: fateSheets(next).flatMap((sheet) =>
+      sheet.left === undefined
+        ? []
+        : [{ faction: sheet.faction, fate: sheet.name, before: fateSheet(prev, sheet.faction)?.left ?? sheet.left, after: sheet.left }],
+    ),
     factions: prev.factions,
   }
 }
 
 /**
- * The last chapter's scoring, which never bumps the chapter counter — the game ends instead.
- * `null` when the boundary between the snapshots is not the game's end.
+ * The last chapter's scoring, which never bumps the chapter counter: the game ends instead, or in
+ * a campaign the act's Intermission begins, and the questions it asks can come before the end.
+ * So the boundary is the scoring itself, told by `ambitionWins`, which every scoring writes anew
+ * and nothing else replaces. `null` when nothing was scored between the snapshots.
  */
 export function finalChapterReport(prev: GameState, next: GameState): ChapterReport | null {
-  if (!next.isOver || prev.isOver) return null
+  if (next.ambitionWins === prev.ambitionWins) return null
   return buildChapterReport(prev, next)
 }
 

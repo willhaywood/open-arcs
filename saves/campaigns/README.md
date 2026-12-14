@@ -22,6 +22,11 @@ In `act-end.json` any choice ends Act I. Each player then chooses a fate for Act
 Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is
 the same game on the first of those choices.
 
+The `act-two-` games are set up with the development option that deals fates not built for
+Act II, which are played inert: no setup and no objective. `act-two-begin.json` is stopped
+between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II's first
+chapter.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 12 | 229 |
@@ -54,6 +59,8 @@ the same game on the first of those choices.
 | `believer-disciples.json` | red Steward, yellow Founder, blue Believer, white Magnate | blue, the Believer, has led a Faithful card and declaring Tyrant gains one more action pip with Faithful Disciples | 3 | 111 |
 | `act-end.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the last choice of Act I: any choice resolves the fates | 9 | 544 |
 | `act-choose-fate.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the choice of fate for Act II, yellow's first | 9 | 545 |
+| `act-two-begin.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the stop between Acts I and II, with every fate dealt for Act II inert | 1 | 684 |
+| `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, every fate inert | 1 | 687 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

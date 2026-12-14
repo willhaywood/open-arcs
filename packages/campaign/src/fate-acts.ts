@@ -7,7 +7,7 @@
  *
  * Whether a fate is built for an act is whether it has an entry here. Each fate's file exports its
  * entries, and this file lists them. The eight "A" fates are built for Act I. No fate is built for
- * Act II or Act III yet.
+ * Act II or Act III yet: one dealt for them is inert (`fateActOf`).
  */
 
 import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
@@ -20,6 +20,7 @@ import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
+import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { STEWARD_ACT_ONE } from './steward.js'
 
@@ -81,6 +82,17 @@ export function fateAct(fate: FateId, act: Act): FateAct {
   const entry = FATE_ACTS[fate]?.[act]
   if (entry === undefined) throw new Error(`the fate ${fate} is not built for Act ${act}`)
   return entry
+}
+
+/**
+ * A player's fate's record for the act being played, or undefined if their fate is not built for
+ * it. That fate is inert: no setup, no objective marker and no Resolution (docs/24 section 7.1).
+ * Only the development option deals one (`CampaignState.dealUnbuiltFates`).
+ */
+export function fateActOf(state: GameState, faction: FactionId): FateAct | undefined {
+  const fate = campaignState(state).fates[faction]
+  if (fate === undefined) throw new Error(`${faction} has no fate`)
+  return FATE_ACTS[fate]?.[actOf(state)]
 }
 
 /** The act a campaign game is in. */

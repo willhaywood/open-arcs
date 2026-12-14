@@ -137,7 +137,7 @@ export function FateReaderBody({
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
               <img src={asset('game-assets/icon/objective.webp')} alt="Objective marker" />
               <b>{objectiveProgress(sheet.left)}</b>
-              {sheet.left === 0 ? null : <em>from {sheet.start}</em>}
+              {sheet.left === 0 || sheet.start === undefined ? null : <em>from {sheet.start}</em>}
             </span>
           )}
           {sheet?.standing === undefined ? null : (

@@ -247,4 +247,18 @@ describe('the Magnate\'s saves', () => {
     expect(result.continue.actions.map((a) => a.type)).toEqual(['campaign/choose-fate', 'campaign/choose-fate'])
     expect(result.continue.faction).toBe(result.state.initiativeOrder[0])
   })
+
+  it('Act II under the development option: the stop between the acts, and the same game in its first chapter', () => {
+    const begin = load('act-two-begin.json').result
+    if (begin.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(campaignState(begin.state).dealUnbuiltFates).toBe(true)
+    expect(begin.continue.actions.map((a) => a['label'])).toEqual(['Begin Act II'])
+    expect(begin.continue.faction).toBe(begin.state.initiativeOrder[0])
+
+    const chapter = load('act-two-chapter-one.json').result
+    expect(chapter.state.act).toBe(2)
+    expect(chapter.state.chapter).toBe(1)
+    expect(chapter.state.ambitionable.map((m) => `${m.high}/${m.low}`)).toEqual(['3/2', '5/3', '4/2'])
+    expect(chapter.state.journal.slice(0, begin.state.journal.length)).toEqual(begin.state.journal)
+  })
 })

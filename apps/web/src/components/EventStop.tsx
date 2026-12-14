@@ -17,7 +17,7 @@
  * section 58).
  */
 
-import { POLICY_NAME, campaignState } from '@arcs/campaign'
+import { ACT_NAME, POLICY_NAME, campaignState } from '@arcs/campaign'
 import type { BlightStrike, EventRoll, EventStep, Policy } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
@@ -354,6 +354,33 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
   )
 }
 
+/** What each part of a new act's Blight does, in short (campaign rulebook p7, setup C and D). */
+const ACT_BLIGHT_RULE: Readonly<Record<'gates' | 'planets', string>> = {
+  gates: 'One damaged Blight at each gate with no Blight and no ships.',
+  planets:
+    'The event die is rolled. In each cluster, one damaged Blight at the planet of the symbol rolled, or, where that planet has Blight, one at each other planet of the cluster without it.',
+}
+
+function ActBlightStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'act-blight' }> }): JSX.Element {
+  return (
+    <div className="es-court-body">
+      <p className="es-why">
+        <strong>{step.part === 'gates' ? 'Setup C.' : 'Setup D.'}</strong> {ACT_BLIGHT_RULE[step.part]} Blight
+        is placed while the supply has it.
+      </p>
+      <h3 className="es-h">What happened</h3>
+      <ul className="es-lines">
+        {step.lines.map((line, i) => (
+          <li key={i}>
+            <Line text={line} factions={state.factions} />
+          </li>
+        ))}
+      </ul>
+      {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p> : null}
+    </div>
+  )
+}
+
 /** The panel's title and the line under it, by the step. Exported for the test of the same. */
 export function headOf(step: EventStep): { title: string; sub: string | undefined } {
   switch (step.kind) {
@@ -371,6 +398,10 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
         : step.part === 'demand'
           ? { title: 'The Imperial Demand', sub: '1 of 2' }
           : { title: `The Imperial Action: ${ACTION_NAME[step.policy]}`, sub: '2 of 2' }
+    case 'act-blight':
+      return step.part === 'gates'
+        ? { title: `Act ${ACT_NAME[step.act]} setup: Blight at the gates`, sub: '1 of 2' }
+        : { title: `Act ${ACT_NAME[step.act]} setup: Blight at the planets`, sub: '2 of 2' }
   }
 }
 
@@ -400,8 +431,14 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
          * The Edicts' stops have no dice: the Council's Edicts are chosen, and the roll held then
          * is an earlier event's.
          */}
-        {step !== undefined && step.kind !== 'edict' && roll !== undefined ? (
+        {step !== undefined && step.kind !== 'edict' && step.kind !== 'act-blight' && roll !== undefined ? (
           <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} />
+        ) : null}
+        {/* A new act's setup rolls the event die for its symbol alone. */}
+        {step?.kind === 'act-blight' && step.symbol !== undefined ? (
+          <p className="es-dice">
+            <span className="es-die">{step.symbol}</span>
+          </p>
         ) : null}
       </div>
       <div className="es-detail">
@@ -409,6 +446,7 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         {step?.kind === 'blight' ? <BlightStep step={step} /> : null}
         {step?.kind === 'court' || step?.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
         {step?.kind === 'edict' ? <EdictStep state={state} step={step} /> : null}
+        {step?.kind === 'act-blight' ? <ActBlightStep state={state} step={step} /> : null}
       </div>
       <div className="es-foot">
         {/* Never offered beside going on. Drawn all the same: an option with no control is a stuck game. */}

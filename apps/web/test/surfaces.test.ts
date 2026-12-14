@@ -171,6 +171,8 @@ describe('the campaign\'s own asks', () => {
     // Intermission's fate for Act II, chosen the same way.
     expect(lone('campaign/keep-fate')).toBe('modal')
     expect(lone('campaign/choose-fate')).toBe('modal')
+    // The stop between two acts: drawn on the act's screen, and on the strip once that is closed.
+    expect(lone('campaign/act-setup')).toBe('strip')
     // And Imperial Officers' Imperial ships moved alone: chosen from and to, then how many, as a move is.
     for (const type of ['campaign/imperial-pick', 'campaign/imperial-move']) {
       expect(lone(type), type).toBe('map')

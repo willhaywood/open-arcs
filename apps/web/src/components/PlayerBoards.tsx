@@ -672,7 +672,9 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
   const [open, setOpen] = useState(false)
   const info = FATE[sheet.fate]
   const done = sheet.left === 0
-  const gone = sheet.start <= 0 ? 1 : (sheet.start - sheet.left) / sheet.start
+  // A fate played inert has no marker: the band names it and its bar stays empty.
+  const gone =
+    sheet.left === undefined || sheet.start === undefined ? 0 : sheet.start <= 0 ? 1 : (sheet.start - sheet.left) / sheet.start
   return (
     <>
       <button
@@ -691,7 +693,9 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           <span className="pb-fband-name">{sheet.name}</span>
           <span className="pb-fband-obj">{sheet.objective}</span>
           {/* Progress made, as the bar fills: 0/18 at the start, 18/18 complete. */}
-          <span className="pb-fband-left">{`${sheet.start - sheet.left}/${sheet.start}`}</span>
+          <span className="pb-fband-left">
+            {sheet.left === undefined || sheet.start === undefined ? '' : `${sheet.start - sheet.left}/${sheet.start}`}
+          </span>
         </span>
         <span className="pb-fband-bar" aria-hidden="true">
           <i style={{ width: `${Math.round(gone * 100)}%` }} />

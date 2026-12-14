@@ -62,12 +62,17 @@ describe('chapter boundaries', () => {
     expect(chapterEnded(prev, prev)).toBe(false)
   })
 
-  it('the final chapter never bumps — the isOver edge is its boundary', () => {
+  it('the final chapter never bumps — the scoring itself is its boundary', () => {
     const s = base()
     const prev = { ...s, chapter: 5 }
-    const next = { ...s, chapter: 5, isOver: true }
+    const next = { ...s, chapter: 5, isOver: true, ambitionWins: [] }
     expect(finalChapterReport(prev, next)).not.toBeNull()
     expect(finalChapterReport(prev, prev)).toBeNull()
+    // A campaign act's last chapter: scored, and the game goes on into the Intermission.
+    const intermission = { ...s, chapter: 3, ambitionWins: [] }
+    expect(finalChapterReport({ ...s, chapter: 3 }, intermission)?.chapter).toBe(3)
+    // The answer that ends the game after the Intermission's questions scores nothing.
+    expect(finalChapterReport(intermission, { ...intermission, isOver: true })).toBeNull()
   })
 })
 

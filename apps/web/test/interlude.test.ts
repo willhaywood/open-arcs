@@ -5,6 +5,8 @@
  * real timer does.
  */
 
+import { readFileSync } from 'node:fs'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { store } from '../src/store.js'
@@ -140,5 +142,34 @@ describe('the game-over screen', () => {
     expect(store.interlude).toBeNull()
     store.reopenGameOver()
     expect(store.interlude?.kind).toBe('gameOver')
+  })
+})
+
+describe('the screen between two acts', () => {
+  const save = (name: string): string =>
+    readFileSync(new URL(`../../../saves/campaigns/${name}`, import.meta.url), 'utf8')
+
+  it('opens on a save stopped between the acts, and closes once the next act is begun', () => {
+    store.load(save('act-two-begin.json'))
+    expect(store.interlude?.kind).toBe('actOver')
+    expect(store.history()).not.toBeNull()
+    const cont = store.getSnapshot()?.continue
+    if (cont?.kind !== 'ask') throw new Error('not stopped between the acts')
+    void store.apply(cont.actions[0]!)
+    expect(store.getSnapshot()?.state.act).toBe(2)
+    // Begun, the screen is gone, so an Undo back to the stop does not find it already open.
+    expect(store.interlude).toBeNull()
+    expect(store.history()).toBeNull()
+  })
+})
+
+describe("a campaign's history", () => {
+  it("has each act's chapters, the last chapter of an act included", () => {
+    store.load(readFileSync(new URL('../../../saves/campaigns/act-two-begin.json', import.meta.url), 'utf8'))
+    const history = store.history()!
+    expect(history.chapters.map((c) => `${c.act}.${c.chapter}`)).toEqual(['1.1', '1.2', '1.3'])
+    // Act I's last chapter is the scoring the Intermission follows, not an empty report.
+    const last = history.chapters.at(-1)!
+    expect(last.results.length + last.power.filter((p) => p.after !== p.before).length).toBeGreaterThan(0)
   })
 })

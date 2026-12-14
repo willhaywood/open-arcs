@@ -23,6 +23,7 @@ import {
 import type {
   Action,
   AskedThisTurn,
+  Continue,
   FactionId,
   GameState,
   NewGameOptions,
@@ -55,6 +56,16 @@ type Listener = () => void
 export type Interlude =
   | { kind: 'chapter'; report: ChapterReport; prevState: GameState }
   | { kind: 'gameOver' }
+  /** Campaign: the stop between two acts, where the next act is begun (`GameOverScreen`). */
+  | { kind: 'actOver' }
+
+/**
+ * Campaign: whether the game is stopped between two acts, asked to begin the next. The act's
+ * result is read there on the screen the game's end uses.
+ */
+export function betweenActs(cont: Continue): boolean {
+  return cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/act-setup')
+}
 
 /** Milliseconds between bot actions — slow enough that each on-board event reads. */
 const BOT_PACE = 1500
@@ -244,6 +255,7 @@ class GameStore {
   /** The "View summary" path: a finished game's screen can always be brought back. */
   reopenGameOver(): void {
     if (this.result?.state.isOver === true) this.openInterlude({ kind: 'gameOver' })
+    else if (this.result !== null && betweenActs(this.result.continue)) this.openInterlude({ kind: 'actOver' })
   }
 
   /** Whether every seat is a bot — the interlude auto-dismisses then, so the show keeps rolling. */
@@ -252,9 +264,13 @@ class GameStore {
     return this.result !== null && this.result.state.factions.every((f) => bots.includes(f))
   }
 
-  /** Every chapter's scoring, rebuilt from the journal. Only meaningful once the game is over. */
+  /**
+   * Every chapter's scoring, rebuilt from the journal. Only meaningful once the game is over, or
+   * in a campaign between two acts.
+   */
   history(): GameHistory | null {
-    if (this.result === null || this.options === null || !this.result.state.isOver) return null
+    if (this.result === null || this.options === null) return null
+    if (!this.result.state.isOver && !betweenActs(this.result.continue)) return null
     return buildGameHistory(this.options, this.result.state.journal, this.registry)
   }
 
@@ -270,6 +286,11 @@ class GameStore {
   private detectInterlude(prev: RuleResult): boolean {
     const next = this.result
     if (next === null) return false
+    // The screen between two acts is left behind once the next act is begun, here or by another client.
+    if (this.interlude?.kind === 'actOver' && !betweenActs(next.continue)) {
+      this.clearInterlude()
+      this.emit()
+    }
     const behind = this.boundaryCrossed(prev, next)
     if (behind === null) return false
     if (behind.kind === 'chapter') this.cancelBotStep()
@@ -280,6 +301,7 @@ class GameStore {
   /** The chapter's or the game's end between two positions, as the screen it calls for. */
   private boundaryCrossed(prev: RuleResult, next: RuleResult): Interlude | null {
     if (next.state.isOver && !prev.state.isOver) return { kind: 'gameOver' }
+    if (betweenActs(next.continue) && !betweenActs(prev.continue)) return { kind: 'actOver' }
     /*
      * `prev.chapter >= 1` guards the draft: a Leaders & Lore game sits at chapter 0 until the
      * last pick, so the 0 -> 1 bump is the game *starting*, not a chapter ending.
@@ -498,6 +520,7 @@ class GameStore {
         this.emit()
         // Adopting a finished game shows its summary, same as loading one.
         if (result.state.isOver) this.openInterlude({ kind: 'gameOver' })
+        else if (betweenActs(result.continue)) this.openInterlude({ kind: 'actOver' })
       },
       applyRemote: (action) => {
         if (this.result === null) return
@@ -733,8 +756,9 @@ class GameStore {
      */
     this.emit()
     this.persist()
-    // A finished save opens on its summary.
+    // A finished save opens on its summary, and one stopped between acts on the act's.
     if (result.state.isOver) this.openInterlude({ kind: 'gameOver' })
+    else if (betweenActs(result.continue)) this.openInterlude({ kind: 'actOver' })
     this.scheduleBot(BOT_PACE * 2)
   }
 

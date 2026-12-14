@@ -1,0 +1,411 @@
+/**
+ * The act turns over (docs/24 section 5, steps 7 to 14, PR F4): the gated draw, the stop between
+ * acts, the next act's setup, the chapter's ambition markers by act, and Act II's end.
+ *
+ * No fate is built for Act II, so a game reaches it only under the development option, which plays
+ * every fate inert (section 7.1). Without it a game ends after Act I, as it always has.
+ */
+
+import {
+  CourtPile,
+  Location,
+  ResourceSlot,
+  advance,
+  applyExternal,
+  contentsOf,
+  courtSlots,
+  metric,
+  move,
+  parseFigureId,
+  pick,
+  rivalHoldings,
+  rng,
+  startGame,
+  system,
+} from '@arcs/engine'
+import type { Action, Ambition, AmbitionMarker, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import {
+  COUNCIL_SLOT,
+  EVENT_CONTINUE,
+  FATE_ACTS,
+  FATE_SETS,
+  campaignOptions,
+  campaignRegistry,
+  campaignState,
+  chapterMarkers,
+  fatesForSeats,
+  resolutionOf,
+  withCampaignState,
+} from '../src/index.js'
+import type { FateAct, FateId } from '../src/index.js'
+import { ACT_ONE_CHAPTERS } from '../src/module.js'
+import { PLANET_SYMBOLS } from '../src/state.js'
+
+const registry = campaignRegistry()
+const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
+const DEV = { dealUnbuiltFates: true } as const
+
+const marks = (markers: readonly AmbitionMarker[]): string[] => markers.map((m) => `${m.high}/${m.low}`)
+
+/** A game set up, under the development option unless `dev` is false. */
+function afterSetup(players = 4, seed = 5, dev = true): RuleResult {
+  const seats = SEATS.slice(0, players)
+  let r: RuleResult = startGame(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats), ...(dev ? { dev: DEV } : {}) }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r
+}
+
+/**
+ * Act I's last chapter scored, with the objectives given, and then every question up to the stop
+ * between acts answered with its first option: the fleet, the slots, and each fate chosen.
+ */
+function endActOne(state: GameState, objectives: Partial<Record<FactionId, number>> = {}): RuleResult {
+  const left: Partial<Record<FactionId, number>> = {}
+  for (const f of state.factions) left[f] = objectives[f] ?? 0
+  const last = withCampaignState({ ...state, chapter: ACT_ONE_CHAPTERS, ambitionWins: [] }, { objectives: left })
+  let r = advance(last, { type: 'ambition/check-win' }, registry)
+  while (r.continue.kind === 'ask' && !r.continue.actions.some((a) => a.type === 'campaign/act-setup')) {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r
+}
+
+/** The answer to the stop between acts. */
+function begin(r: RuleResult): RuleResult {
+  if (r.continue.kind !== 'ask') throw new Error('the game is not stopped between acts')
+  const go = r.continue.actions.find((a) => a.type === 'campaign/act-setup')
+  if (go === undefined) throw new Error('the game is not stopped between acts')
+  return applyExternal(r, go, registry)
+}
+
+/** Press on through the setup's stops and the arrangements, to the first question of the act's first chapter. */
+function toChapter(r: RuleResult): RuleResult {
+  let next = r
+  while (next.continue.kind === 'ask' && next.state.chapter === 0) {
+    const ask = next.continue
+    const on = ask.actions.find((a) => a.type === EVENT_CONTINUE || a.type === 'resources/arrange-done')
+    next = applyExternal(next, on ?? ask.actions[0]!, registry)
+  }
+  return next
+}
+
+const blightIn = (state: GameState, s: SystemId): FigureId[] =>
+  contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).piece === 'Blight')
+
+/** A system emptied, its pieces back to their supplies and fresh. */
+function emptied(state: GameState, s: SystemId): GameState {
+  const here = contentsOf(state.figures, Location.system(s))
+  let figures = state.figures
+  for (const id of here) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+  return { ...state, figures, damaged: state.damaged.filter((id) => !here.includes(id)) }
+}
+
+/** One fresh piece of a color put in a system. */
+function put(state: GameState, s: SystemId, color: ColorId, piece: string): GameState {
+  const id = contentsOf(state.figures, Location.reserve(color)).find((f) => parseFigureId(f).piece === piece)
+  if (id === undefined) throw new Error(`no ${color} ${piece} in the supply`)
+  return { ...state, figures: move(state.figures, id, Location.system(s)) }
+}
+
+/** A state whose next pick of the event die shows `symbol`. */
+function rolling(state: GameState, symbol: (typeof PLANET_SYMBOLS)[number]): GameState {
+  for (let seed = 1; ; seed++) {
+    const next = rng(seed)
+    if (pick(next, PLANET_SYMBOLS)[0] === symbol) return { ...state, rng: next }
+  }
+}
+
+const planetsOf = (state: GameState, cluster: number): SystemId[] =>
+  state.board.systems.filter((s) => !system(s).isGate && system(s).cluster === cluster)
+
+/**
+ * The seeded player of `fates-together.test.ts`, cut down: it answers at random, declares what it
+ * is ahead in, calls no Summit, and ends any it is asked into.
+ */
+function player(state: GameState, ask: { faction: FactionId; actions: readonly Action[] }, seed: number, i: number): Action {
+  const roll = (n: number, salt: number): number => {
+    let x = (Math.imul(seed, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0
+    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d)
+    x = Math.imul(x ^ (x >>> 12), 0x297a2d39)
+    return ((x ^ (x >>> 15)) >>> 0) % n
+  }
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const any = (list: readonly Action[], salt: number): Action => list[roll(list.length, salt)]!
+  const call = of('campaign/summit-call')[0]
+  if (call !== undefined) return of('action/skip')[0] ?? call
+  const leave = of('campaign/summit-negotiate')[0] ?? of('campaign/summit-pass')[0] ?? of('campaign/summit-drop')[0]
+  if (leave !== undefined) return leave
+  const declares = of('ambition/declare')
+  const ahead = (a: Action): boolean => {
+    const ambition = a['ambition'] as Ambition
+    const mine = metric(state, ask.faction, ambition)
+    return mine > 0 && rivalHoldings(state, ask.faction, ambition).every((v) => v < mine)
+  }
+  if (declares.length > 0 && roll(3, 15) !== 0) return declares.find(ahead) ?? any(declares, 16)
+  const real = ask.actions.filter((a) => !/skip|cancel|pass|turn\/end/.test(a.type))
+  return any(roll(5, 17) !== 0 && real.length > 0 ? real : ask.actions, 18)
+}
+
+describe('the ambition markers by act', () => {
+  it("are the base game's in Act I, and start a marker further along for each act played", () => {
+    expect([1, 2, 3].map((c) => marks(chapterMarkers(c, 1)))).toEqual([
+      ['2/0', '3/2', '5/3'],
+      ['3/2', '5/3', '4/2'],
+      ['5/3', '4/2', '6/3'],
+    ])
+    expect([1, 2, 3].map((c) => marks(chapterMarkers(c, 2)))).toEqual([
+      ['3/2', '5/3', '4/2'],
+      ['5/3', '4/2', '6/3'],
+      ['4/2', '6/3', '9/4'],
+    ])
+  })
+
+  it("give Act III's four chapters three markers each, the last three the same set", () => {
+    const act3 = [1, 2, 3, 4].map((c) => marks(chapterMarkers(c, 3)))
+    for (const markers of act3) expect(markers).toHaveLength(3)
+    const set = (m: readonly string[]): string[] => [...m].sort()
+    expect(set(act3[2]!)).toEqual(set(act3[1]!))
+    expect(set(act3[3]!)).toEqual(set(act3[1]!))
+    expect(set(act3[1]!)).toEqual(['4/2', '6/3', '9/4'])
+  })
+})
+
+describe('the end of Act I', () => {
+  it('ends the game, without the development option, as it always has', () => {
+    const r = endActOne(afterSetup(4, 5, false).state)
+    expect(r.continue.kind).toBe('gameOver')
+    if (r.continue.kind !== 'gameOver') return
+    expect(r.continue.reason).toMatch(/^Act I ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
+    // The "B" fates were dealt from the whole set, as before, and each player completed and kept their own.
+    const { fates, nextFates } = campaignState(r.state)
+    for (const f of SEATS) expect(nextFates[f]).toBe(fates[f])
+    expect(r.state.log.filter((l) => l.endsWith('completed their objective and draws a Fate card'))).toHaveLength(4)
+  })
+
+  it('stops between acts under the option, and the player with the initiative begins Act II', () => {
+    const r = endActOne(afterSetup().state)
+    expect(r.continue.kind).toBe('ask')
+    if (r.continue.kind !== 'ask') return
+    const holder = r.state.initiativeOrder[0]!
+    expect(r.continue.faction).toBe(holder)
+    expect(r.continue.actions).toEqual([{ type: 'campaign/act-setup', faction: holder, label: 'Begin Act II' }])
+    expect(r.state.isOver).toBe(false)
+    expect(r.state.act).toBe(1)
+  })
+
+  it('applies no side of a Resolution card, as each names a card not yet built', () => {
+    const r = endActOne(afterSetup().state, { red: 3 })
+    for (const f of SEATS) expect(resolutionOf(r.state, f, 1)).toMatchObject({ act: 1, applied: false })
+    expect(r.state.log.filter((l) => l.endsWith("Resolution: not applied yet, as its cards are not built"))).toHaveLength(4)
+  })
+})
+
+describe("Act II's setup", () => {
+  it('turns the act over: the fates chosen, the objectives off, the Court dealt and the Council In Session', () => {
+    const ended = endActOne(afterSetup().state)
+    const chosen = campaignState(ended.state).nextFates
+    const r = begin(ended)
+    const now = campaignState(r.state)
+    expect(r.state.act).toBe(2)
+    expect(r.state.chapter).toBe(0)
+    expect(now.fates).toEqual(chosen)
+    expect(now.objectives).toEqual({})
+    expect(now.nextFates).toEqual({})
+    expect(now.nextFateDraw).toEqual({})
+    expect(now.council).toBe('in session')
+    expect(contentsOf(r.state.courtCards, CourtPile.slot(COUNCIL_SLOT))).toHaveLength(1)
+    for (const n of courtSlots(4)) expect(contentsOf(r.state.courtCards, CourtPile.slot(n))).toHaveLength(1)
+    expect(courtSlots(4)).toHaveLength(4)
+  })
+
+  it('deals 3 Court cards at two players, and fills the ambition boxes from two rolled clusters', () => {
+    const r = toChapter(begin(endActOne(afterSetup(2, 7).state)))
+    expect(courtSlots(2)).toHaveLength(3)
+    for (const n of courtSlots(2)) expect(contentsOf(r.state.courtCards, CourtPile.slot(n))).toHaveLength(1)
+    const line = r.state.log.find((l) => l.startsWith('Act II setup: the number die picks clusters'))!
+    const [a, b] = line.match(/clusters (\d) and (\d)/)!.slice(1).map(Number) as [number, number]
+    expect(a).not.toBe(b)
+    // The planets of two clusters: six resources, all on the boxes.
+    expect(contentsOf(r.state.resources, ResourceSlot.ambitionBoxes())).toHaveLength(6)
+  })
+
+  it('C: places a damaged Blight at each gate with no Blight and no ships, and none at the others', () => {
+    let state = begin(endActOne(afterSetup().state)).state
+    const gates = state.board.systems.filter((s) => system(s).isGate)
+    const [bare, shipped, blighted] = gates as [SystemId, SystemId, SystemId]
+    state = emptied(emptied(emptied(state, bare), shipped), blighted)
+    state = put(state, shipped, 'red', 'Ship')
+    state = put(state, blighted, 'blights', 'Blight')
+    const before = state
+    const r = advance(state, { type: 'campaign/act-blight', part: 'gates' }, registry)
+
+    for (const g of gates) {
+      const added = blightIn(r.state, g).filter((id) => !blightIn(before, g).includes(id))
+      const empty = blightIn(before, g).length === 0 && !contentsOf(before.figures, Location.system(g)).some((id) => parseFigureId(id).piece === 'Ship')
+      expect(added, g).toHaveLength(empty ? 1 : 0)
+      for (const id of added) expect(r.state.damaged).toContain(id)
+    }
+    expect(blightIn(r.state, bare)).toHaveLength(1)
+    expect(blightIn(r.state, shipped)).toHaveLength(0)
+    // A stop, sent on by the player with the initiative, and marked on the map.
+    expect(r.continue.kind === 'ask' && r.continue.faction).toBe(state.initiativeOrder[0])
+    expect(campaignState(r.state).step).toMatchObject({ kind: 'act-blight', part: 'gates', act: 2, systems: expect.arrayContaining([bare]) })
+  })
+
+  it("D: on a fixed roll, the symbol's planet takes a Blight, or if it has one the cluster's other planets without one do", () => {
+    let state = begin(endActOne(afterSetup().state)).state
+    state = rolling(state, 'Arrow')
+    const arrow = (cluster: number): SystemId => planetsOf(state, cluster).find((s) => system(s).symbol === 'Arrow')!
+    // Cluster 1: the Arrow planet is clear. Cluster 2: it has Blight, and so does one other planet.
+    for (const s of planetsOf(state, 1)) state = emptied(state, s)
+    for (const s of planetsOf(state, 2)) state = emptied(state, s)
+    state = put(state, arrow(2), 'blights', 'Blight')
+    const [other, blightedToo] = planetsOf(state, 2).filter((s) => s !== arrow(2)) as [SystemId, SystemId]
+    state = put(state, blightedToo, 'blights', 'Blight')
+    const before = state
+    const r = advance(state, { type: 'campaign/act-blight', part: 'planets' }, registry)
+
+    const gained = (s: SystemId): number => blightIn(r.state, s).length - blightIn(before, s).length
+    expect(gained(arrow(1))).toBe(1)
+    for (const s of planetsOf(state, 1).filter((s) => s !== arrow(1))) expect(gained(s), s).toBe(0)
+    expect(gained(arrow(2))).toBe(0)
+    expect(gained(other)).toBe(1)
+    expect(gained(blightedToo)).toBe(0)
+    // Every cluster follows the same rule.
+    for (const cluster of state.board.clusters) {
+      const planets = planetsOf(state, cluster)
+      const rolled = arrow(cluster)
+      const expected = (s: SystemId): number =>
+        blightIn(before, rolled).length === 0 ? (s === rolled ? 1 : 0) : s !== rolled && blightIn(before, s).length === 0 ? 1 : 0
+      for (const s of planets) expect(gained(s), `${s} in cluster ${cluster}`).toBe(expected(s))
+    }
+    expect(r.state.log).toContain('Act II setup: the event die shows Arrow')
+    expect(campaignState(r.state).step).toMatchObject({ kind: 'act-blight', part: 'planets', symbol: 'Arrow' })
+  })
+
+  it('places Blight only while the supply has it', () => {
+    let state = begin(endActOne(afterSetup().state)).state
+    const gates = state.board.systems.filter((s) => system(s).isGate)
+    for (const g of gates) state = emptied(state, g)
+    // One Blight left in the supply.
+    const supply = contentsOf(state.figures, Location.reserve('blights')).filter((id) => parseFigureId(id).piece === 'Blight')
+    let figures = state.figures
+    for (const id of supply.slice(1)) figures = move(figures, id, Location.system(state.board.systems.find((s) => !system(s).isGate)!))
+    state = { ...state, figures }
+    const r = advance(state, { type: 'campaign/act-blight', part: 'gates' }, registry)
+    expect(gates.filter((g) => blightIn(r.state, g).length > 0)).toHaveLength(1)
+    expect(r.state.log.some((l) => l.startsWith('Act II setup: no Blight was left in the supply to place in'))).toBe(true)
+  })
+
+  it('sets up no inert fate, and asks a player with resources whether to rearrange them', () => {
+    const r = begin(endActOne(afterSetup().state))
+    const inert = r.state.log.filter((l) => l.includes('is not built for Act II, so') && l.endsWith('plays it inert: no setup and no objective'))
+    let next = r
+    while (next.continue.kind === 'ask' && next.continue.actions.every((a) => a.type === EVENT_CONTINUE)) {
+      next = applyExternal(next, next.continue.actions[0]!, registry)
+    }
+    expect(inert).toHaveLength(0)
+    expect(next.state.log.filter((l) => l.endsWith('plays it inert: no setup and no objective'))).toHaveLength(4)
+    expect(campaignState(next.state).objectives).toEqual({})
+    // The first arrangement, if anyone holds a resource, is optional: Done is offered at once.
+    if (next.state.chapter === 0) {
+      expect(next.continue.kind === 'ask' && next.continue.actions.some((a) => a.type === 'resources/arrange-done')).toBe(true)
+    }
+  })
+})
+
+describe('the gated draw', () => {
+  /** Four "B" fates built for Act II, for the length of a test. Nothing in them is played. */
+  const STUB: FateAct = { setUp: (state, _f, then) => ({ state, continue: { kind: 'then', action: then } }), resolve: () => [] }
+  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'pirate', 'warden']
+  const acts = FATE_ACTS as Record<FateId, Partial<Record<number, FateAct>>>
+  afterEach(() => {
+    for (const fate of BUILT) delete acts[fate][2]
+  })
+
+  it('deals only built fates once there are enough for the table, and a player may keep only a built fate', () => {
+    for (const fate of BUILT) acts[fate][2] = STUB
+    // Red completed; the others failed. Four built fates for four players: one card each, no second.
+    const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2, blue: 3, white: 1 })
+    const chosen = SEATS.map((f) => campaignState(r.state).nextFates[f]!)
+    expect([...chosen].sort()).toEqual([...BUILT].sort())
+    // Red's Steward is not built for Act II, so red takes the card drawn and is not asked.
+    expect(r.state.log).toContain(`Intermission: red completed their objective and draws a Fate card, and takes it: the Steward is not built for Act II`)
+    expect(r.state.log.filter((l) => / failed their objective, returns the \w+ to the box and draws a Fate card$/.test(l))).toHaveLength(3)
+    expect(r.state.log.some((l) => l.endsWith('chose a Fate card'))).toBe(false)
+    // Every fate chosen is built, so Act II can be played without the option.
+    expect(r.continue.kind === 'ask' && r.continue.actions[0]!.type).toBe('campaign/act-setup')
+  })
+
+  it('deals the whole set when too few are built, and the game ends after Act I', () => {
+    for (const fate of BUILT.slice(0, 3)) acts[fate][2] = STUB
+    const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2 })
+    expect(r.continue.kind).toBe('gameOver')
+  })
+})
+
+describe('a game played through Act II with inert fates', () => {
+  it('plays three chapters of each act, turns over between them, and ends on Act II with the "C" fates chosen by name', () => {
+    const options = campaignOptions({ factions: SEATS, seed: 11, fates: fatesForSeats(SEATS), dev: DEV })
+    let r = startGame(options, registry)
+    const chapters: { act: number; chapter: number; markers: string[] }[] = []
+    let between: GameState | undefined
+    let begun: GameState | undefined
+    let begunAt = 0
+
+    for (let i = 0; i < 30000 && r.continue.kind === 'ask'; i++) {
+      const before = r
+      const ask = r.continue
+      r = applyExternal(r, player(r.state, ask, 11, i), registry)
+      if (r.state.chapter !== before.state.chapter && r.state.chapter > 0) {
+        chapters.push({ act: r.state.act, chapter: r.state.chapter, markers: marks(r.state.ambitionable) })
+      }
+      if (r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type === 'campaign/act-setup')) between = r.state
+      if (before.state.act === 1 && r.state.act === 2) {
+        begun = r.state
+        begunAt = r.state.log.length
+      }
+    }
+
+    expect(r.continue.kind).toBe('gameOver')
+    expect(chapters).toEqual([
+      { act: 1, chapter: 1, markers: ['2/0', '3/2', '5/3'] },
+      { act: 1, chapter: 2, markers: ['3/2', '5/3', '4/2'] },
+      { act: 1, chapter: 3, markers: ['5/3', '4/2', '6/3'] },
+      { act: 2, chapter: 1, markers: ['3/2', '5/3', '4/2'] },
+      { act: 2, chapter: 2, markers: ['5/3', '4/2', '6/3'] },
+      { act: 2, chapter: 3, markers: ['4/2', '6/3', '9/4'] },
+    ])
+
+    // Between the acts: the Power halved, the initiative to the act's leader, and the Power carried.
+    expect(between).toBeDefined()
+    const actPower = campaignState(between!).actPower
+    for (const f of SEATS) {
+      const was = actPower[f] ?? 0
+      expect(between!.power[f], f).toBe(was > 1 ? was - Math.floor(was / 2) : was)
+    }
+    const most = Math.max(...SEATS.map((f) => actPower[f] ?? 0))
+    const leader = between!.initiativeOrder.find((f) => (actPower[f] ?? 0) === most)
+    expect(between!.initiativeOrder[0]).toBe(leader)
+    expect(begun!.power).toEqual(between!.power)
+
+    // Act II's end: every fate inert, so nobody resolved a card, nobody lost Power, and all drew two.
+    if (r.continue.kind !== 'gameOver') return
+    expect(r.state.act).toBe(2)
+    expect(r.continue.reason).toMatch(/^Act II ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
+    for (const f of SEATS) {
+      expect(resolutionOf(r.state, f, 2), f).toBeUndefined()
+      expect(FATE_SETS.C).toContain(campaignState(r.state).nextFates[f])
+    }
+    expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(4)
+    expect(r.state.log.slice(begunAt).some((l) => / and lost -?\d+ Power$/.test(l))).toBe(false)
+    for (const f of SEATS) {
+      const was = campaignState(r.state).actPower[f] ?? 0
+      expect(r.state.power[f], f).toBe(was > 1 ? was - Math.floor(was / 2) : was)
+    }
+  })
+})

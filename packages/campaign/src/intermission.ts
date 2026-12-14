@@ -1,7 +1,7 @@
 /**
  * The Intermission (campaign rulebook p28-29), from Resolve Fate to Choose Fate, a step at a time.
  *
- * Act I's last chapter is scored, and then each step is its own action, so a step may stop to ask
+ * An act's last chapter is scored, and then each step is its own action, so a step may stop to ask
  * and the next goes on from what it left. In order (docs/24 section 5, steps 2 to 7):
  *
  *   - **Resolve Fate**, one player at a time in turn order (`resolution.ts`).
@@ -12,15 +12,16 @@
  *     leave a player with nothing.
  *   - **Settle.** A player whose slots a returned city covered arranges them, in turn order.
  *   - **Shift Initiative & Power**, once every player's slots are settled.
- *   - **Choose Fate** (`choose-fate.ts`). The game stops after it: Act II is not built.
+ *   - **Choose Fate** (`choose-fate.ts`), and then the act is over: the next one is set up, or
+ *     the game ends there (`next-act.ts`).
  *
  * The act's result is the Power Resolve Fate leaves. It is kept (`CampaignState.actPower`) before
- * the Power is halved, so the game's end names the act's leader and can show the Power each player
- * starts Act II with beside it.
+ * the Power is halved, so the screen between acts names the act's leader and can show the Power
+ * each player starts the next act with beside it.
  *
  *   - **Clear Court.** Every card in the Court but the Imperial Council goes back to the Court deck,
  *     with the cards attached to them, the agents in the Court go back to their players, and the
- *     Court discard pile is scrapped. Act II's setup shuffles the deck and flips the Council.
+ *     Court discard pile is scrapped. The next act's setup shuffles the deck and flips the Council.
  *   - **Clear Pieces.** Trophies and captives go back to their players, and frozen resources, those
  *     in the Imperial Trust (`edicts.ts`) and on the Merchant League (`magnate.ts`), to the supply.
  *     At two players the ambition boxes are emptied.
@@ -57,11 +58,9 @@ import { dealNextFates } from './choose-fate.js'
 import { COUNCIL_SLOT } from './court.js'
 import { TRUST } from './edicts.js'
 import { LEAGUE } from './magnate.js'
+import { COURT_SCRAP } from './effects.js'
 import { resolveFate } from './resolution.js'
 import { campaignState, withCampaignState } from './state.js'
-
-/** The Court cards scrapped from the game, in the Court cards' tracker. */
-export const COURT_SCRAP = 'campaign:court-scrap'
 
 /** One player's Resolve Fate. */
 const ResolveFate = (faction: FactionId): Action => ({ type: 'campaign/resolve-fate', faction })
@@ -82,9 +81,6 @@ const PlaceFleet = (faction: FactionId, system: SystemId): Action => ({
 
 /** Sent back to once a player has arranged their slots, to look for the next who must. */
 export const Settle = (): Action => ({ type: 'campaign/intermission-settle' })
-
-/** After Choose Fate: the game's end, while Act II is not built (`module.ts`). */
-const ActOver = (): Action => ({ type: 'campaign/act-over' })
 
 /** How many fresh ships a player with nothing on the map places. */
 const FLEET = 3
@@ -370,12 +366,12 @@ export function performFleetPlace(state: GameState, action: Action): RuleResult 
 /**
  * The first player in turn order whose slots need arranging is asked to, and sent back here. Once
  * every player's are settled, the initiative and the Power shift and each player chooses a fate
- * for Act II (`choose-fate.ts`).
+ * for the next act (`choose-fate.ts`).
  */
 export function performSettleSlots(state: GameState): RuleResult {
   const arrange = unsettled(state)
   if (arrange !== undefined) return { state, continue: arrange }
-  return dealNextFates(shiftInitiativeAndPower(state), ActOver())
+  return dealNextFates(shiftInitiativeAndPower(state))
 }
 
 /** Each player's Power as the act ended, before the Intermission halved it, once it has. */
