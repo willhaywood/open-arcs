@@ -15,9 +15,11 @@ import type { Action, Ambition, FactionId, GameState } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import { FATES, campaignOptions, campaignRegistry, campaignState, isFirstRegent, isRegent, objectiveOf, resolutionOf } from '../src/index.js'
-import type { FateId } from '../src/index.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
+
+/** The fates Act I is played with. */
+type FateId = (typeof FATES)[number]
 const registry = campaignRegistry()
 
 /** What each fate's objective may advance for, as its log line names it. */

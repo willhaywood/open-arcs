@@ -23,24 +23,24 @@ import { Continue as C, Location, contentsOf, move, parseFigureId, shuffle } fro
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { Favors } from './edicts.js'
-import { fateNameAndSet } from './fates.js'
+import { FATE } from './fates.js'
 import { ACT_TWO_FATES, campaignState, withCampaignState } from './state.js'
-import type { NextFateId } from './state.js'
+import type { FateId } from './state.js'
 
 /** How many Fate cards a player chooses between: the two drawn, or the one held and the one drawn. */
 const CHOICE = 2
 
 /** A player's choice of the fate to play in the next act. `then` is what follows the reveal. */
-export const ChooseFate = (faction: FactionId, fate: NextFateId, held: boolean, then: Action): Action => ({
+export const ChooseFate = (faction: FactionId, fate: FateId, held: boolean, then: Action): Action => ({
   type: 'campaign/choose-fate',
   faction,
   fate,
   then,
-  label: `${held ? 'Keep' : 'Take'} the ${fateNameAndSet(fate).name}`,
+  label: `${held ? 'Keep' : 'Take'} the ${FATE[fate].name}`,
 })
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
-const nameOf = (fate: NextFateId): string => fateNameAndSet(fate).name
+const nameOf = (fate: FateId): string => FATE[fate].name
 
 /** "a, b and c". */
 function list(items: readonly string[]): string {
@@ -49,7 +49,7 @@ function list(items: readonly string[]): string {
 }
 
 /** The fate a player chose for the next act, once the choices are revealed. */
-export function nextFateOf(state: Pick<GameState, 'ext'>, faction: FactionId): NextFateId | undefined {
+export function nextFateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {
   return campaignState(state).nextFates[faction]
 }
 
@@ -57,7 +57,7 @@ export function nextFateOf(state: Pick<GameState, 'ext'>, faction: FactionId): N
 export function dealNextFates(state: GameState, then: Action): RuleResult {
   const { resolutions } = campaignState(state)
   const [deck, rng] = shuffle(state.rng, ACT_TWO_FATES)
-  const nextFateDraw: Partial<Record<FactionId, readonly NextFateId[]>> = {}
+  const nextFateDraw: Partial<Record<FactionId, readonly FateId[]>> = {}
   const lines: string[] = []
   let at = 0
   for (const faction of state.initiativeOrder) {
@@ -79,7 +79,7 @@ export function dealNextFates(state: GameState, then: Action): RuleResult {
 
 export function performChooseFate(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const fate = action['fate'] as NextFateId
+  const fate = action['fate'] as FateId
   const { nextFateDraw } = campaignState(state)
   const held = nextFateDraw[faction] ?? []
   if (held.length !== CHOICE || !held.includes(fate)) {
@@ -109,7 +109,7 @@ function chooseNext(state: GameState, then: Action): RuleResult {
 /** Everyone's choice, revealed at once, and what a new fate costs the player who took it. */
 function reveal(state: GameState): GameState {
   const { nextFateDraw, fates, resolutions } = campaignState(state)
-  const nextFates: Partial<Record<FactionId, NextFateId>> = {}
+  const nextFates: Partial<Record<FactionId, FateId>> = {}
   let next = said(state, 'Intermission: everyone has chosen, and the Fate cards are revealed')
   for (const faction of state.initiativeOrder) {
     const fate = nextFateDraw[faction]![0]!

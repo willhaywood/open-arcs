@@ -13,8 +13,8 @@
  * Act II card, and nothing of Act II is built.
  */
 
-import { FATE, fateNameAndSet, isActOneFate } from '@arcs/campaign'
-import type { NextFateId } from '@arcs/campaign'
+import { FATE, isBuilt } from '@arcs/campaign'
+import type { FateId } from '@arcs/campaign'
 import { courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -37,8 +37,8 @@ interface Face {
  * Everything of a fate there is to read, the objective first: it is what a player comes back to.
  * For Act II, the three faces of its Act II objective card and its Fate card.
  */
-export function fateFaces(fate: NextFateId, sheet?: FateSheet | undefined, act: 1 | 2 = 1): Face[] {
-  if (act === 2 || !isActOneFate(fate)) {
+export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 2 = 1): Face[] {
+  if (act === 2 || !isBuilt(fate, 1)) {
     const art = actTwoArt(fate)
     return [
       { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
@@ -103,7 +103,7 @@ export function FateReaderBody({
   onFace,
   onClose,
 }: {
-  fate: NextFateId
+  fate: FateId
   sheet?: FateSheet | undefined
   /** The act it is read for: 2 shows the fate's Act II cards. */
   act?: 1 | 2
@@ -111,8 +111,8 @@ export function FateReaderBody({
   onFace: (key: string) => void
   onClose: () => void
 }): JSX.Element {
-  const info = fateNameAndSet(fate)
-  const actOne = act === 1 && isActOneFate(fate)
+  const info = FATE[fate]
+  const actOne = act === 1 && isBuilt(fate, 1)
   const faces = fateFaces(fate, sheet, act)
   const shown = faces.find((f) => f.key === face) ?? faces[0]!
   return (
@@ -131,7 +131,7 @@ export function FateReaderBody({
 
         <div className="fate-objective">
           <span className="fate-objective-name">
-            {actOne && isActOneFate(fate) ? FATE[fate].objective : 'Act II is not built yet: its rules are on the cards'}
+            {actOne ? info.objective : 'Act II is not built yet: its rules are on the cards'}
           </span>
           {sheet === undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
@@ -180,7 +180,7 @@ export function FateReader({
   first = 'objective',
   onClose,
 }: {
-  fate: NextFateId
+  fate: FateId
   sheet?: FateSheet | undefined
   /** The act it is read for: 2 shows the fate's Act II cards. */
   act?: 1 | 2

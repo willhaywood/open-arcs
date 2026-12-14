@@ -8,8 +8,10 @@
  * The fates are drawn when the game's options ask for it (`drawFates`, below). Otherwise the
  * options name a fate for every player: no one plays without one (docs/24 decision 2).
  *
- * What a completed or a failed objective does when the act ends is each fate's Resolution card,
- * resolved by `resolution.ts`.
+ * What each fate does in each act it is built for is its `FateAct` (`fate-acts.ts`): its setup,
+ * what moves its objective marker, and its Resolution card, which `resolution.ts` resolves when
+ * the act ends. This file is what the table reads of every fate, and the setup and the objective
+ * markers of the fates in play.
  */
 
 import {
@@ -31,28 +33,33 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
-import { IMPERIAL_FOUNDRIES, setUpAdmiral } from './admiral.js'
-import { setUpAdvocate } from './advocate.js'
-import { believerAdvance, setUpBeliever } from './believer.js'
-import { caretakerAdvance, setUpCaretaker } from './caretaker.js'
-import { founderAdvance, founderHolds, setUpFounder } from './founder.js'
-import { setUpMagnate } from './magnate.js'
-import { PARTISAN_SEIZING, partisanAdvance, setUpPartisan } from './partisan.js'
+import { IMPERIAL_FOUNDRIES } from './admiral.js'
+import { actOf, fateAct, isBuilt } from './fate-acts.js'
+import { PARTISAN_SEIZING } from './partisan.js'
 import { FATES, campaignState, withCampaignState } from './state.js'
-import type { ActTwoFateId, FateId, NextFateId } from './state.js'
-import { setUpSteward, stewardAdvance } from './steward.js'
+import type { FateId } from './state.js'
 
+/**
+ * What the table reads of a fate. Every fate has a name and a set. The rest is read off the cards
+ * of an act the fate is built for, and is absent until it is: for now, Act I's, of the "A" fates.
+ */
 export interface FateInfo {
   readonly name: string
-  readonly objective: string
-  /** The Fate Set's number. Its cards are `fNN-xx`, the objective card `fNN-01`. */
+  /**
+   * The objective on the objective card of the act the fate is drawn for. Absent for a fate not
+   * built for that act.
+   */
+  readonly objective?: string
+  /** The Fate Set's number. Its cards are `fNN-xx`. */
   readonly set: number
   /**
-   * The number in its set of its Act II objective card, `fNN-xx`: the setup for Act II on one side
-   * and the objective on the other, as `fNN-01` is for Act I. Read off the cards.
+   * The number in its set of the objective card it plays Act II with, `fNN-xx`: the setup for Act
+   * II on one side and the objective on the other. An "A" fate kept turns to a card further on in
+   * its set, and a "B" fate plays the first, as every fate does in the act it is drawn for. Absent
+   * for a "C" fate, which is drawn after Act II. Read off the cards.
    */
-  readonly actTwo: number
-  /** The cards the fate's setup gives its player, for a table that wants to read them. */
+  readonly actTwo?: number
+  /** The cards the fate's setup gives its player, for a table that wants to read them. None for a fate not built. */
   readonly cards: readonly string[]
   /**
    * The laws the fate's setup brings into force, printed as cards of its set: `fNN-xx` and the
@@ -72,9 +79,10 @@ export interface FateInfo {
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
+   * Absent with `objective`.
    */
-  readonly advances: readonly string[]
-  readonly when: string
+  readonly advances?: readonly string[]
+  readonly when?: string
 }
 
 export const FATE: Readonly<Record<FateId, FateInfo>> = {
@@ -164,36 +172,36 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ["the action pips on the top Faithful card of the stack, for each ambition won (10 once it is empty)"],
     when: 'at any time',
   },
-}
 
-/** The "B" fates, Act II's (p29): a name and a Fate Set to read, and no rules yet. */
-export const ACT_TWO_FATE: Readonly<Record<ActTwoFateId, { readonly name: string; readonly set: number }>> = {
-  pathfinder: { name: 'Pathfinder', set: 9 },
-  hegemon: { name: 'Hegemon', set: 10 },
-  'planet-breaker': { name: 'Planet Breaker', set: 11 },
-  pirate: { name: 'Pirate', set: 12 },
-  'blight-speaker': { name: 'Blight Speaker', set: 13 },
-  pacifist: { name: 'Pacifist', set: 14 },
-  peacekeeper: { name: 'Peacekeeper', set: 15 },
-  warden: { name: 'Warden', set: 16 },
-}
+  // The "B" fates, drawn for Act II (p29). None is built: a name and a set to read.
+  pathfinder: { name: 'Pathfinder', set: 9, actTwo: 1, cards: [] },
+  hegemon: { name: 'Hegemon', set: 10, actTwo: 1, cards: [] },
+  'planet-breaker': { name: 'Planet Breaker', set: 11, actTwo: 1, cards: [] },
+  pirate: { name: 'Pirate', set: 12, actTwo: 1, cards: [] },
+  'blight-speaker': { name: 'Blight Speaker', set: 13, actTwo: 1, cards: [] },
+  pacifist: { name: 'Pacifist', set: 14, actTwo: 1, cards: [] },
+  peacekeeper: { name: 'Peacekeeper', set: 15, actTwo: 1, cards: [] },
+  warden: { name: 'Warden', set: 16, actTwo: 1, cards: [] },
 
-/** Whether a Fate card is one of Act I's, which are built. */
-export function isActOneFate(fate: NextFateId): fate is FateId {
-  return (FATES as readonly string[]).includes(fate)
+  // The "C" fates, drawn for Act III. None is built: a name and a set, read off the Fate cards.
+  overlord: { name: 'Overlord', set: 17, cards: [] },
+  survivalist: { name: 'Survivalist', set: 18, cards: [] },
+  redeemer: { name: 'Redeemer', set: 19, cards: [] },
+  guardian: { name: 'Guardian', set: 20, cards: [] },
+  naturalist: { name: 'Naturalist', set: 21, cards: [] },
+  'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
+  conspirator: { name: 'Conspirator', set: 23, cards: [] },
+  judge: { name: 'Judge', set: 24, cards: [] },
 }
 
 /**
  * The number in its set of the objective card a fate plays Act II with: its own Act II card for an
- * Act I fate kept, and the first card of the set for an Act II fate.
+ * "A" fate kept, and the first card of the set for a "B" fate.
  */
-export function actTwoCard(fate: NextFateId): number {
-  return isActOneFate(fate) ? FATE[fate].actTwo : 1
-}
-
-/** Any Fate card's name and its Fate Set's number. */
-export function fateNameAndSet(fate: NextFateId): { readonly name: string; readonly set: number } {
-  return isActOneFate(fate) ? FATE[fate] : ACT_TWO_FATE[fate]
+export function actTwoCard(fate: FateId): number {
+  const card = FATE[fate].actTwo
+  if (card === undefined) throw new Error(`the ${FATE[fate].name} does not play Act II`)
+  return card
 }
 
 /** The fate a player plays, or undefined before setup has given them one (or in a base game). */
@@ -221,7 +229,7 @@ export function checkFates(
   const seen = new Set<FateId>()
   for (const [faction, fate] of Object.entries(fates) as [FactionId, FateId][]) {
     if (!factions.includes(faction)) throw new Error(`${faction} has a fate and no seat`)
-    if (!FATES.includes(fate)) throw new Error(`the fate ${String(fate)} is not built`)
+    if (!isBuilt(fate, 1)) throw new Error(`the fate ${String(fate)} is not built`)
     if (seen.has(fate)) throw new Error(`the ${FATE[fate].name} is given to two players`)
     seen.add(fate)
   }
@@ -244,38 +252,20 @@ export function fatesForSeats(
   return Object.fromEntries(seats.map((f) => [f, named[f] ?? free.shift()!]))
 }
 
+/** Where an Act I setup goes on to: it asks nothing, so it goes straight on, to this. */
+const SET_UP: Action = { type: 'campaign/fate-set-up' }
+
 /** Setup steps 2C and 2D: each player sets up from their fate's objective card, in turn order. */
 export function setUpFates(state: GameState): GameState {
   const { fates } = campaignState(state)
   checkFates(state.factions, fates)
   let next = state
   for (const faction of state.factions) {
-    switch (fates[faction]!) {
-      case 'steward':
-        next = setUpSteward(next, faction)
-        break
-      case 'founder':
-        next = setUpFounder(next, faction)
-        break
-      case 'magnate':
-        next = setUpMagnate(next, faction)
-        break
-      case 'advocate':
-        next = setUpAdvocate(next, faction)
-        break
-      case 'caretaker':
-        next = setUpCaretaker(next, faction)
-        break
-      case 'partisan':
-        next = setUpPartisan(next, faction)
-        break
-      case 'admiral':
-        next = setUpAdmiral(next, faction)
-        break
-      case 'believer':
-        next = setUpBeliever(next, faction)
-        break
+    const result = fateAct(fates[faction]!, 1).setUp(next, faction, SET_UP)
+    if (result.continue.kind !== 'then' || result.continue.action !== SET_UP) {
+      throw new Error(`the ${FATE[fates[faction]!].name}'s Act I setup asks, and Act I's setup cannot`)
     }
+    next = result.state
   }
   return next
 }
@@ -368,37 +358,16 @@ export function advance(state: GameState, faction: FactionId, by: number, why: s
 
 /**
  * After a chapter is scored: what each first place is worth to its winner's objective.
- * "Winning an ambition means you get first place, so you're not tied" (p8).
+ * "Winning an ambition means you get first place, so you're not tied" (p8). A fate with no `onWin`
+ * moves in play instead: the Magnate's in a Summit (`summit.ts`), the Advocate's as they use their
+ * Guild cards (`advocate.ts`), and the Admiral's as Imperial ships are placed and Trophies taken
+ * (`admiral.ts`).
  */
 export function advanceForWins(state: GameState): GameState {
   let next = state
   for (const win of state.ambitionWins) {
-    switch (fateHeld(next, win.faction)) {
-      case 'steward':
-        next = advance(next, win.faction, stewardAdvance(next, win.faction, win.power), `winning ${win.ambition}`)
-        break
-      case 'founder':
-        next = advance(next, win.faction, founderAdvance(next, win.faction), `winning ${win.ambition}`)
-        break
-      case 'caretaker':
-        next = advance(next, win.faction, caretakerAdvance(next, win.faction), `winning ${win.ambition} with their Golems`)
-        break
-      case 'partisan':
-        next = advance(next, win.faction, partisanAdvance(next, win.faction, win.ambition), `winning ${win.ambition} without its Outrage`)
-        break
-      case 'believer': {
-        const { by, why } = believerAdvance(next)
-        next = advance(next, win.faction, by, `winning ${win.ambition} ${why}`)
-        break
-      }
-      // The Magnate's objective moves only in a Summit (`summit.ts`), the Advocate's only as they
-      // use their Guild cards (`advocate.ts`), and the Admiral's as Imperial ships are placed and
-      // Trophies taken (`admiral.ts`).
-      case 'magnate':
-      case 'advocate':
-      case 'admiral':
-        break
-    }
+    const by = fateAct(fateHeld(next, win.faction), actOf(next)).onWin?.(next, win.faction, win)
+    if (by !== undefined) next = advance(next, win.faction, by.by, by.why)
   }
   return next
 }
@@ -407,19 +376,8 @@ export function advanceForWins(state: GameState): GameState {
 export function advanceForChapterEnd(state: GameState): GameState {
   let next = state
   for (const faction of state.factions) {
-    switch (fateHeld(next, faction)) {
-      case 'founder':
-        next = advance(next, faction, founderHolds(next, faction), 'the systems they control as an Outlaw')
-        break
-      case 'steward':
-      case 'magnate':
-      case 'advocate':
-      case 'caretaker':
-      case 'partisan':
-      case 'admiral':
-      case 'believer':
-        break
-    }
+    const by = fateAct(fateHeld(next, faction), actOf(next)).onChapterEnd?.(next, faction)
+    if (by !== undefined) next = advance(next, faction, by.by, by.why)
   }
   return next
 }

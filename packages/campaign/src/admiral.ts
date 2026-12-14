@@ -31,8 +31,8 @@
  *     ships. The Imperial ship that replaces one takes its place as it stood, fresh or damaged, as
  *     the reference implementation has it.
  *
- * The objective's Resolution card, and the Power a failure costs, are resolved when the act
- * ends (`resolution.ts`).
+ * The Resolution card is `ADMIRAL_ACT_ONE.resolve`. It, and the Power a failure costs, are
+ * resolved when the act ends (`resolution.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `movement.ts` or `module.ts`: they
  * import it. The objective's `advance` is passed in.
@@ -54,6 +54,7 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import type { FateAct } from './fate-acts.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 
 /** Where the objective marker starts: the clock on the objective card, the same at any count. */
@@ -106,6 +107,26 @@ export function setUpAdmiral(state: GameState, faction: FactionId): GameState {
     ...(governs ? { firstRegent: faction } : {}),
     objectives: { ...campaignState(next).objectives, [faction]: start },
   })
+}
+
+/**
+ * The Admiral in Act I: its setup and its Resolution card (`f07-04`). Its objective moves as
+ * Imperial ships are placed and Trophies taken (below).
+ */
+export const ADMIRAL_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpAdmiral(state, faction), continue: C.then(then) }),
+  resolve: (_state, _faction, completed) =>
+    completed
+      ? [
+          { kind: 'gain', card: 'f07-05', named: 'Honor Guard' },
+          { kind: 'to-court-deck', cards: ['f07-06', 'f07-07', 'f07-08', 'f07-09'], named: 'the 2 Rogue Admirals and 2 Court Enforcers' },
+          { kind: 'scrap', cards: ['f07-10', 'f07-11'], named: 'the 2 Imperial Defectors' },
+        ]
+      : [
+          { kind: 'edict', id: IMPERIAL_FOUNDRIES, on: false, named: 'Use Imperial Foundries' },
+          { kind: 'scrap', cards: ['f07-05', 'f07-06', 'f07-07'], named: 'Honor Guard and the 2 Rogue Admirals' },
+          { kind: 'to-court-deck', cards: ['f07-08', 'f07-09', 'f07-10', 'f07-11'], named: 'the 2 Court Enforcers and 2 Imperial Defectors' },
+        ],
 }
 
 // --- Imperial Officers -------------------------------------------------------------------------

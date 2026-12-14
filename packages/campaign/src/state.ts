@@ -14,30 +14,27 @@ export const PLANET_SYMBOLS = ['Arrow', 'Crescent', 'Hex'] as const
 export type PlanetSymbol = (typeof PLANET_SYMBOLS)[number]
 
 /**
- * The fates that are built (`fates.ts`). A fate is the role a player takes for an act: a setup
- * of its own, cards of its own and an objective.
+ * The Fate cards, by the act whose draw deals them: the "A" fates at setup (p6), the "B" fates at
+ * the Intermission after Act I and the "C" fates after Act II (p29, step F). A fate is the role a
+ * player takes for an act: a setup of its own, cards of its own and an objective. A fate kept from
+ * one act to the next plays on. Which acts a fate is built for is `FATE_ACTS` (`fate-acts.ts`).
  */
-export const FATES = ['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan', 'admiral', 'believer'] as const
-export type FateId = (typeof FATES)[number]
+export const FATE_SETS = {
+  A: ['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan', 'admiral', 'believer'],
+  B: ['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker', 'pacifist', 'peacekeeper', 'warden'],
+  C: ['overlord', 'survivalist', 'redeemer', 'guardian', 'naturalist', 'gate-wraith', 'conspirator', 'judge'],
+} as const
+export type FateId = (typeof FATE_SETS)['A' | 'B' | 'C'][number]
 
-/**
- * The "B" fates, Act II's, drawn at the Intermission after Act I (p29, step F). None is built: a
- * player can choose one, and it is named for the next act, which is not built either.
- */
-export const ACT_TWO_FATES = [
-  'pathfinder',
-  'hegemon',
-  'planet-breaker',
-  'pirate',
-  'blight-speaker',
-  'pacifist',
-  'peacekeeper',
-  'warden',
-] as const
-export type ActTwoFateId = (typeof ACT_TWO_FATES)[number]
+/** Each act's set of Fate cards. */
+export const SET_OF_ACT = { 1: 'A', 2: 'B', 3: 'C' } as const
+export type Act = keyof typeof SET_OF_ACT
 
-/** A Fate card a player can take into the next act: the one they hold, or one drawn for it. */
-export type NextFateId = FateId | ActTwoFateId
+/** The "A" fates, which Act I is played with, all of them built. */
+export const FATES = FATE_SETS.A
+
+/** The "B" fates, drawn for Act II. None is built. */
+export const ACT_TWO_FATES = FATE_SETS.B
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
 export const POLICIES = ['peace', 'escalation', 'war'] as const
@@ -338,9 +335,9 @@ export interface CampaignState {
    * the two drawn, or the one held and the one drawn, then the one chosen. Empty before the draw
    * and once the choices are revealed.
    */
-  readonly nextFateDraw: Readonly<Partial<Record<FactionId, readonly NextFateId[]>>>
+  readonly nextFateDraw: Readonly<Partial<Record<FactionId, readonly FateId[]>>>
   /** The fate each fate player chose for the next act, once the choices are revealed. */
-  readonly nextFates: Readonly<Partial<Record<FactionId, NextFateId>>>
+  readonly nextFates: Readonly<Partial<Record<FactionId, FateId>>>
 }
 
 /** A fate player's Act I Resolution card, as the act left it (`resolution.ts`). */
@@ -351,7 +348,10 @@ export interface Resolution {
   readonly short: number
   /** The Power the failure cost, which is `short` and can take the player below 0. 0 if completed. */
   readonly powerLost: number
-  /** The card's steps for the outcome, worked out from the table, in this project's words. */
+  /**
+   * The card's steps for the outcome, worked out from the table, in this project's words: what
+   * each of its effects says (`describeEffect`).
+   */
   readonly steps: readonly string[]
 }
 

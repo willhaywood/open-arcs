@@ -76,6 +76,8 @@ import {
 import type { Action, ColorId, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { escortsAny } from './admiral.js'
+import { list } from './effects.js'
+import type { FateAct } from './fate-acts.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts: the clock on the objective card, the same at any count. */
@@ -296,6 +298,63 @@ export function golemsHeld(state: GameState, faction: FactionId): readonly strin
 /** What the Caretaker's ambition win is worth: 2 for each Golem they have. */
 export function caretakerAdvance(state: GameState, faction: FactionId): number {
   return FOR_A_GOLEM_HELD * golemsHeld(state, faction).length
+}
+
+/** The Unstable cards, by the Golem each matches. */
+const UNSTABLE: Readonly<Record<GolemKind, { readonly id: string; readonly name: string }>> = {
+  warrior: { id: 'f05-11', name: 'Unstable Warrior' },
+  protector: { id: 'f05-10', name: 'Unstable Protector' },
+  seeker: { id: 'f05-09', name: 'Unstable Seeker' },
+  harvester: { id: 'f05-08', name: 'Unstable Harvester' },
+}
+
+/** The four Unstable cards, as they are numbered. */
+const UNSTABLE_CARDS = ['f05-08', 'f05-09', 'f05-10', 'f05-11']
+
+/** The Caretaker in Act I: its setup, its objective, and its Resolution card (`f05-07`). */
+export const CARETAKER_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpCaretaker(state, faction), continue: C.then(then) }),
+  onWin: (state, faction, win) => ({
+    by: caretakerAdvance(state, faction),
+    why: `winning ${win.ambition} with their Golems`,
+  }),
+  resolve: (state, _faction, completed) => {
+    const onMap = golemsInPlay(state).filter((g) => golemGate(state, g) !== undefined)
+    const named = onMap.length === 0 ? undefined : list(onMap.map(golemName))
+    if (completed) {
+      return [
+        { kind: 'scrap', cards: [GOLEM_BEACON], named: 'Golem Beacon' },
+        {
+          kind: 'custom',
+          text:
+            named === undefined ? 'no Golem was on the map for the Golem Hearth' : `place ${named} from the map onto the Golem Hearth`,
+          cards: [GOLEM_HEARTH],
+        },
+        {
+          kind: 'custom',
+          text: `add ${state.factions.length} lore cards, 1 per player, at random from the lore deck to the Court deck`,
+          cards: [],
+        },
+        { kind: 'to-court-deck', cards: UNSTABLE_CARDS, named: 'the 4 Unstable cards' },
+      ]
+    }
+    // The Golems on the map are scrapped first; the ones left are those still in play.
+    const kept = golemsInPlay(state).filter((g) => golemGate(state, g) === undefined)
+    const added = kept.map((g) => UNSTABLE[golemKind(g)].name)
+    return [
+      { kind: 'scrap', cards: [GOLEM_BEACON], named: 'Golem Beacon' },
+      { kind: 'to-court-deck', cards: [STONE_SPEAKERS], named: 'Stone-Speakers' },
+      { kind: 'custom', text: named === undefined ? 'no Golem was on the map to scrap' : `scrap ${named} from the map`, cards: [] },
+      {
+        kind: 'custom',
+        text:
+          added.length === 0
+            ? 'scrap the 4 Unstable cards, with no Golem still in play'
+            : `add ${list(added)} to the Court deck${added.length === 4 ? '' : ' and scrap the other Unstable cards'}`,
+        cards: UNSTABLE_CARDS,
+      },
+    ]
+  },
 }
 
 // --- Golem Actions: the Prelude ------------------------------------------------------------------

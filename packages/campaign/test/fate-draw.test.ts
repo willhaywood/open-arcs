@@ -67,7 +67,7 @@ describe('drawing the fates', () => {
         const dealt = SEATS.slice(0, players).flatMap((f) => fateDraw[f] ?? [])
         for (const f of SEATS.slice(0, players)) expect(fateDraw[f], `${players}p seed ${seed}: ${f}`).toHaveLength(2)
         expect(new Set(dealt).size).toBe(dealt.length)
-        expect(dealt.every((fate) => FATES.includes(fate))).toBe(true)
+        expect(dealt.every((fate) => (FATES as readonly string[]).includes(fate))).toBe(true)
         // At four players all eight are dealt.
         if (players === 4) expect(new Set(dealt)).toEqual(new Set(FATES))
       }

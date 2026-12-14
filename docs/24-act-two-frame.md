@@ -114,6 +114,35 @@ export const isBuilt = (fate: FateId, act: number): boolean => FATE_ACTS[fate][a
   for anyone to secure. Only setup, the objective and the Resolution read the fate id, and those
   are what `FateAct` holds.
 
+As built (PR F2):
+
+- `FATE_SETS`, `FateId` (24 ids), `SET_OF_ACT` and `Act` are in `state.ts`. `FATES` and
+  `ACT_TWO_FATES` stay, as `FATE_SETS.A` and `FATE_SETS.B`, since the draws, the tests and the web
+  app read them. `fateNameAndSet` went with the four names above; the web app reads `FATE[fate]`
+  and `isBuilt(fate, 1)`.
+- `FATE` has all 24. Each entry has a name, a set and `cards`, empty for a fate not built.
+  `objective`, `advances`, `when` and `actTwo` are optional: only a built fate has an objective to
+  show, and a "C" fate plays no Act II card. The "C" fates, read off their Fate cards: Overlord 17,
+  Survivalist 18, Redeemer 19, Guardian 20, Naturalist 21, Gate Wraith 22, Conspirator 23, Judge 24.
+- `fate-acts.ts` holds `FateAct`, `Advance`, `FATE_ACTS` and `isBuilt`, with `fateAct(fate, act)`,
+  which throws for a fate not built for the act, and `actOf(state)`. The fate files import
+  `FateAct` as a type only, so `FATE_ACTS` reading them makes no import cycle.
+- `setUpFates` stays a plain function until step 12 (F4): it calls each Act I `setUp` with a
+  `then` of its own, and throws if one does not go straight on to it. `advanceForWins` and
+  `advanceForChapterEnd` call `onWin` and `onChapterEnd` for the act the game is in, passing the
+  state as each advance leaves it, as before. `resolveFates` fills `Resolution.steps` from the
+  effects and keeps no effect in the state.
+- The effects differ from section 6 in three ways. Each one but `custom` carries `named`, how the
+  card names what it moves ("the 2 Lesser Regents"), so the log reads word for word as it did.
+  `set-aside` carries `forAct`, the act whose Resolution card takes the cards. `custom` carries
+  its text, worked out from the table, and the card ids it needs, and no `apply`: nothing is
+  applied yet, and `applyEffects` is F4's. `describeEffect` (`effects.ts`) is the line each
+  effect logs.
+- `fate-acts.test.ts` has one test per fate and outcome, on the card ids each effect moves. Three
+  campaign tests took a type-only edit, as `FateId` widened: `choose-fate` (`NextFateId`),
+  `fate-draw` (`FATES.includes` on a wider id) and `fates-together` (its table of eight fates now
+  names its own type). None changed what it runs.
+
 ### 3.3 Routing a fate's own actions and hooks
 
 `module.ts` is 550 lines with about 120 cases, and 16 more fates would double it. Two rules keep

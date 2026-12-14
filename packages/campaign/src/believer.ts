@@ -41,6 +41,7 @@ import {
   CourtPile,
   FAITHFUL_CARDS,
   FAITHFUL_DISCIPLES,
+  SPREADING_THE_FAITH,
   hasGuild,
   metric,
   rivalHoldings,
@@ -60,6 +61,9 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
 
+import { list } from './effects.js'
+import type { Effect } from './effects.js'
+import type { FateAct } from './fate-acts.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by the number of players. */
@@ -152,6 +156,39 @@ export function believerAdvance(state: GameState): { by: number; why: string } {
   const top = faithfulStack(state)[0]
   if (top === undefined) return { by: FOR_AN_EMPTY_STACK, why: 'with the Faithful stack empty' }
   return { by: parseCardId(top).pips, why: `with ${courtCard(top).name} on top of the Faithful stack` }
+}
+
+/** The Believer in Act I: its setup, its objective, and its Resolution card (`f08-15`). */
+export const BELIEVER_ACT_ONE: FateAct = {
+  setUp: (state, faction, then) => ({ state: setUpBeliever(state, faction), continue: C.then(then) }),
+  onWin: (state, _faction, win) => {
+    const { by, why } = believerAdvance(state)
+    return { by, why: `winning ${win.ambition} ${why}` }
+  },
+  resolve: (state, _faction, completed) => {
+    // The Faithful cards still in the stack go to the Court deck, whichever the outcome.
+    const left = faithfulStack(state)
+    const stack: Effect = {
+      kind: 'custom',
+      text:
+        left.length === 0
+          ? 'no Faithful card was left in the stack to add to the Court deck'
+          : `add the Faithful card${left.length === 1 ? '' : 's'} left in the stack (${list(left.map((id) => courtCard(id).name))}) to the Court deck`,
+      cards: left,
+    }
+    return completed
+      ? [
+          { kind: 'gain', card: 'f08-16', named: 'The Young Light' },
+          { kind: 'to-court-deck', cards: ['f08-17'], named: 'Plot to Kidnap' },
+          { kind: 'scrap', cards: [SPREADING_THE_FAITH, 'f08-18', 'f08-19'], named: 'Spreading the Faith, The Prodigal One and Secret Order' },
+          stack,
+        ]
+      : [
+          { kind: 'scrap', cards: [SPREADING_THE_FAITH, 'f08-16', 'f08-17'], named: 'Spreading the Faith, The Young Light and Plot to Kidnap' },
+          { kind: 'to-court-deck', cards: ['f08-18', 'f08-19'], named: 'The Prodigal One and Secret Order' },
+          stack,
+        ]
+  },
 }
 
 // --- Faithful Disciples --------------------------------------------------------------------------

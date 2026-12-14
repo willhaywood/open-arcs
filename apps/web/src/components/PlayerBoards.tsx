@@ -680,8 +680,8 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
         className={`pb-fband${done ? ' done' : ''}${mini ? ' mini' : ''}`}
         title={[
           `${sheet.name} — ${sheet.faction}'s fate: ${sheet.objective}`,
-          ...info.advances.map((a) => `• ${a}`),
-          info.when,
+          ...(info.advances ?? []).map((a) => `• ${a}`),
+          ...(info.when === undefined ? [] : [info.when]),
           ...(sheet.stack === undefined ? [] : [stackLine(sheet.stack)]),
           'Click to read its cards.',
         ].join('\n')}
