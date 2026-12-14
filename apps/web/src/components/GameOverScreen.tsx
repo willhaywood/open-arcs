@@ -4,8 +4,8 @@
  *
  * The winner's face is their **leader card** — the game's own portrait of who they were — with
  * the runners-up in the same dress at smaller size. In a campaign the face is the **Fate card**.
- * A base game has no leaders, so those tables get a plaque instead, as does a campaign player
- * with no fate: the faction's flagship on its own colour. "What they won" is real data,
+ * A base game without leaders gets a plaque instead: the faction's flagship on its own color.
+ * "What they won" is real data,
  * not ceremony: the per-chapter ambition awards come from replaying the journal
  * (`buildGameHistory`), so a game loaded from a file five minutes ago still tells its whole
  * story.
@@ -162,18 +162,20 @@ function LeaderPortrait({
 }
 
 /**
- * Campaign: the fate a player chose for the next act at the Intermission, if they have one, and the
- * Power they start it with once the Intermission has halved it.
+ * Campaign: the fate a player chose for the next act at the Intermission, and the Power they start
+ * it with once the Intermission has halved it. Every player chooses one, so a player without one
+ * has not reached the choice yet and shows nothing.
  */
-function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element {
+function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element | null {
   const fate = nextFateOf(state, faction)
+  if (fate === undefined) return null
   return (
     <>
       <span className="gos-next-act">
-        Act II{fate === undefined ? '' : ` as the ${fateNameAndSet(fate).name},`} from{' '}
-        {numberText(state.power[faction] ?? 0)} power{state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
+        Act II as the {fateNameAndSet(fate).name}, from {numberText(state.power[faction] ?? 0)} power
+        {state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
       </span>
-      {fate === undefined ? null : <ActTwoCards fate={fate} />}
+      <ActTwoCards fate={fate} />
     </>
   )
 }

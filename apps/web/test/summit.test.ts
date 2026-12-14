@@ -6,7 +6,7 @@
  * deal sheet says what is in the deal, and that everyone at the table may watch.
  */
 
-import { COUNCIL_SLOT, Favors, campaignOptions, withCampaignState } from '@arcs/campaign'
+import { COUNCIL_SLOT, Favors, campaignOptions, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import type { FateId, SummitItem } from '@arcs/campaign'
 import {
   CourtPile,
@@ -43,7 +43,7 @@ type Ask = Extract<Continue, { kind: 'ask' }>
 
 /** A campaign after setup: everyone a regent, red the First, ships and cities on the map. */
 function table(fates: Partial<Record<FactionId, FateId>> = {}): GameState {
-  let r = startGame(campaignOptions({ factions: SEATS, seed: 5, fates }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS, seed: 5, fates: fatesForSeats(SEATS, fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -122,30 +122,29 @@ describe('the Summit dialog', () => {
     const { call, order } = views()
     for (const r of [call, order]) {
       const said = text(drawn(r))
-      expect(said).toContain('red First Regent')
-      expect(said).toContain('yellow Regent Favors held: 2 × blue')
-      expect(said).toContain('white Regent No Favors held')
+      // Each row is the seat, its fate, and its standing.
+      expect(said).toContain('red Steward First Regent')
+      expect(said).toContain('yellow Founder Regent Favors held: 2 × blue')
+      expect(said).toContain('white Advocate Regent No Favors held')
     }
     // An outlaw is named as one.
     const outlaw = withCampaignState(table(), { regents: ['red', 'blue', 'white'] })
-    expect(text(drawn(offered(outlaw)))).toContain('yellow Outlaw')
+    expect(text(drawn(offered(outlaw)))).toContain('yellow Founder Outlaw')
   })
 
   it('gives each player a row, with the face of the fate they play', () => {
-    const html = drawn(offered(table({ red: 'steward', yellow: 'founder' })))
+    const fates = { red: 'steward', yellow: 'founder', blue: 'partisan', white: 'caretaker' } as const
+    const html = drawn(offered(table(fates)))
     const said = text(html)
     expect(said).toContain('red Steward First Regent')
     expect(said).toContain('yellow Founder Regent')
-    expect(said).toContain('blue Regent')
-    expect(html).toContain(fateArt('steward').card)
-    expect(html).toContain(fateArt('founder').card)
-    // Two faces, and the two players with no fate keep the column so the rows line up.
+    expect(said).toContain('blue Partisan Regent')
+    expect(said).toContain('white Caretaker Regent')
+    // A face a row, each the fate's own.
     const count = (part: string): number => html.split(part).length - 1
     expect(count('class="sm-seat"')).toBe(SEATS.length)
-    expect(count('<img src="' + fateArt('steward').card)).toBe(1)
-    expect(count('class="sm-face"')).toBe(2)
-    // With no fates in the game there is no column to keep.
-    expect(drawn(offered(table()))).not.toContain('sm-face')
+    expect(count('sm-face')).toBe(SEATS.length)
+    for (const fate of Object.values(fates)) expect(count('<img src="' + fateArt(fate).card), fate).toBe(1)
   })
 
   it('prices what Favors would force, and words the Call to Order as the engine does', () => {

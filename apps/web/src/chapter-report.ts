@@ -66,8 +66,8 @@ export interface ChapterReport {
   readonly cleanup: { readonly trophies: boolean; readonly captives: boolean }
   readonly power: readonly { faction: FactionId; before: number; after: number }[]
   /**
-   * Campaign: each fate player's objective marker across the scoring, which is when a fate that
-   * advances on ambitions moves. Empty in a base game and for a table playing without fates.
+   * Campaign: each player's objective marker across the scoring, which is when a fate that
+   * advances on ambitions moves. Empty in a base game.
    */
   readonly objectives: readonly { faction: FactionId; fate: string; before: number; after: number }[]
   readonly factions: readonly FactionId[]

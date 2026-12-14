@@ -37,6 +37,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   objectiveOf,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
@@ -55,7 +56,7 @@ const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...s
 const STOP: Action = { type: 'test/stop' }
 
 const options = (players: number, seed: number, fates: Partial<Record<FactionId, FateId>> = {}) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, fates })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) })
 
 function afterSetup(seed: number, players = 3, fates: Partial<Record<FactionId, FateId>> = {}): RuleResult {
   let r = startGame(options(players, seed, fates), registry)
@@ -310,7 +311,8 @@ describe('whole games with a Partisan', () => {
           }
           r = applyExternal(r, player(ask, seed, i), registry)
           const at = objectiveOf(r.state, holder)!
-          expect(Object.keys(campaignState(r.state).objectives)).toEqual([holder])
+          // Every player has a marker.
+          expect(Object.keys(campaignState(r.state).objectives).sort()).toEqual([...r.state.factions].sort())
           expect(at).toBeGreaterThanOrEqual(0)
           expect(at).toBeLessThanOrEqual(now)
           now = at

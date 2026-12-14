@@ -33,6 +33,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   withCampaignState,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
@@ -46,7 +47,7 @@ const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magn
 
 function afterSetup(players = 4, seed = 5): GameState {
   const fates = players === 4 ? FOUR : {}
-  let r: RuleResult = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates }), registry)
+  let r: RuleResult = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

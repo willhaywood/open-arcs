@@ -269,7 +269,7 @@ export interface CampaignState {
    */
   readonly expansionLore: boolean
   /**
-   * The fate each player plays. A player with none plays without an objective. It arrives in the
+   * The fate each player plays, every player once setup has given them one. It arrives in the
    * game's options, or is set when the drawn fates are revealed, and is never changed after.
    */
   readonly fates: Readonly<Partial<Record<FactionId, FateId>>>
@@ -295,7 +295,7 @@ export interface CampaignState {
    */
   readonly fateDraw: Readonly<Partial<Record<FactionId, readonly FateId[]>>>
   /**
-   * Each fate player's objective marker: the space of the Power track it stands on. It starts
+   * Each player's objective marker: the space of the Power track it stands on. It starts
    * where the objective card says and moves down; at 0 the objective is complete (p8).
    */
   readonly objectives: Readonly<Partial<Record<FactionId, number>>>
@@ -324,7 +324,7 @@ export interface CampaignState {
     | { readonly faction: FactionId; readonly system: SystemId; readonly alone: boolean }
     | undefined
   /**
-   * Each fate player's Resolution card, resolved when the act ends (`resolution.ts`). Empty until
+   * Each player's Resolution card, resolved when the act ends (`resolution.ts`). Empty until
    * then.
    */
   readonly resolutions: Readonly<Partial<Record<FactionId, Resolution>>>

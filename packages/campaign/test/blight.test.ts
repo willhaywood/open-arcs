@@ -29,6 +29,7 @@ import {
   FREE_STARPORTS,
   campaignOptions,
   campaignRegistry,
+  fatesForSeats,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
 import { readOn } from './read-on.js'
@@ -37,7 +38,7 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
 function afterSetup(seed: number): RuleResult {
-  let r = startGame(campaignOptions({ factions: [...SEATS], seed }), registry)
+  let r = startGame(campaignOptions({ factions: [...SEATS], seed, fates: fatesForSeats([...SEATS]) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

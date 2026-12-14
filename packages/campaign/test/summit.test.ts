@@ -39,6 +39,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   favorsOf,
   forcedFrom,
   isRegent,
@@ -63,7 +64,11 @@ const registry = campaignRegistry().register({
 const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...state.ruleChain, 'test-terminal'] })
 const stopped = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'test/stop'
 
-const options = (players: number, seed: number) => campaignOptions({ factions: SEATS.slice(0, players), seed })
+/** The fates at these tables: no Magnate, whose marker a deal would move. */
+const TABLE = { red: 'steward', yellow: 'founder', blue: 'advocate', white: 'partisan' } as const
+
+const options = (players: number, seed: number) =>
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
 
 function afterSetup(seed: number, players = 4): RuleResult {
   let r = startGame(options(players, seed), registry)

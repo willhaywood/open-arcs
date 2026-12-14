@@ -11,10 +11,12 @@ import {
   FATE,
   FATES,
   FOUNDER_OBJECTIVE,
+  MAGNATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
   advance,
   campaignOptions,
   campaignState,
+  fatesForSeats,
   withCampaignState,
 } from '@arcs/campaign'
 import {
@@ -48,16 +50,16 @@ import { gameRegistry } from '../src/registry.js'
 const registry = gameRegistry()
 const FOUR: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
-/** A campaign past its placement step, with `steward` the Steward and `founder` the Founder, if anyone is. */
+/**
+ * A campaign past its placement step, with `steward` the Steward and `founder` the Founder if
+ * named, and every other seat the first fate nobody holds (`fatesForSeats`).
+ */
 function campaign(factions: FactionId[], steward?: FactionId, seed = 5, founder?: FactionId): GameState {
   const fates = {
     ...(steward === undefined ? {} : { [steward]: 'steward' as const }),
     ...(founder === undefined ? {} : { [founder]: 'founder' as const }),
   }
-  let r = startGame(
-    campaignOptions({ factions, seed, ...(Object.keys(fates).length === 0 ? {} : { fates }) }),
-    registry,
-  )
+  let r = startGame(campaignOptions({ factions, seed, fates: fatesForSeats(factions, fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -66,7 +68,7 @@ function campaign(factions: FactionId[], steward?: FactionId, seed = 5, founder?
 
 /** A campaign past its placement step, with the fates given. */
 function startedWith(factions: FactionId[], fates: Record<string, 'steward' | 'founder' | 'magnate' | 'advocate'>): GameState {
-  let r = startGame(campaignOptions({ factions, seed: 5, fates }), registry)
+  let r = startGame(campaignOptions({ factions, seed: 5, fates: fatesForSeats(factions, fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -76,31 +78,28 @@ function startedWith(factions: FactionId[], fates: Record<string, 'steward' | 'f
 const noop = (): void => {}
 
 describe('handing out fates on the start screen', () => {
-  it('a fate goes to one seat: giving it to another takes it from the first', () => {
-    const one = giveFate({}, 'red', 'steward')
-    expect(one).toEqual({ red: 'steward' })
-    expect(giveFate(one, 'blue', 'steward')).toEqual({ blue: 'steward' })
+  const four = { red: 'steward', yellow: 'founder', blue: 'magnate', white: 'advocate' } as const
+
+  it('every seat starts with a fate of its own, the first fates in order', () => {
+    expect(seatedFates({}, FOUR)).toEqual(four)
+    expect(seatedFates({}, FOUR.slice(0, 2))).toEqual({ red: 'steward', yellow: 'founder' })
+    expect(() => campaignOptions({ factions: FOUR, seed: 1, fates: seatedFates({}, FOUR) })).not.toThrow()
+  })
+
+  it('taking a fate another seat has swaps the two', () => {
+    const swapped = giveFate(four, 'blue', 'steward')
+    expect(swapped).toEqual({ red: 'magnate', yellow: 'founder', blue: 'steward', white: 'advocate' })
     // Whatever is clicked, the picks are ones the game accepts.
-    expect(() => campaignOptions({ factions: FOUR, seed: 1, fates: giveFate(one, 'blue', 'steward') })).not.toThrow()
+    expect(() => campaignOptions({ factions: FOUR, seed: 1, fates: swapped })).not.toThrow()
   })
 
-  it('a seat can be given none again', () => {
-    expect(giveFate({ red: 'steward' }, 'red', undefined)).toEqual({})
-    expect(giveFate({ red: 'steward' }, 'blue', undefined)).toEqual({ red: 'steward' })
+  it('taking a fate nobody has leaves the seat\'s old one free, and touches no other seat', () => {
+    expect(giveFate(four, 'red', 'believer')).toEqual({ ...four, red: 'believer' })
   })
 
-  it('two fates at one table stay two: a seat changes fate without touching the other\'s', () => {
-    const both = giveFate(giveFate({}, 'red', 'steward'), 'blue', 'founder')
-    expect(both).toEqual({ red: 'steward', blue: 'founder' })
-    // Red takes the Founder: blue loses it, and red no longer has the Steward.
-    expect(giveFate(both, 'red', 'founder')).toEqual({ red: 'founder' })
-    expect(giveFate(both, 'white', 'steward')).toEqual({ blue: 'founder', white: 'steward' })
-    expect(() => campaignOptions({ factions: FOUR, seed: 1, fates: both })).not.toThrow()
-  })
-
-  it('a seat nobody plays keeps no fate', () => {
-    expect(seatedFates({ white: 'steward' }, ['red', 'yellow'])).toEqual({})
-    expect(seatedFates({ yellow: 'steward' }, ['red', 'yellow'])).toEqual({ yellow: 'steward' })
+  it('a seat nobody plays keeps no fate, and every seat played has one', () => {
+    expect(seatedFates({ white: 'believer' }, ['red', 'yellow'])).toEqual({ red: 'steward', yellow: 'founder' })
+    expect(seatedFates({ yellow: 'steward' }, ['red', 'yellow'])).toEqual({ red: 'founder', yellow: 'steward' })
   })
 })
 
@@ -175,7 +174,9 @@ describe('a fate, read off the game', () => {
   it('lists every fate at the table, in seating order', () => {
     const state = campaign(FOUR, 'white', 5, 'yellow')
     expect(fateSheets(state).map((s) => [s.faction, s.name])).toEqual([
+      ['red', 'Magnate'],
       ['yellow', 'Founder'],
+      ['blue', 'Advocate'],
       ['white', 'Steward'],
     ])
   })
@@ -220,11 +221,13 @@ describe('a fate, read off the game', () => {
     expect(fateSheet(unplaced, 'blue')!.left).toBe(STEWARD_OBJECTIVE[4])
   })
 
-  it('a player without a fate has no sheet, and a base game has none at all', () => {
+  it('a player has no sheet until setup gives them a fate, and a base game has none at all', () => {
     const state = campaign(FOUR, 'blue')
-    expect(fateSheet(state, 'red')).toBeUndefined()
-    expect(fateSheets(state).map((s) => s.faction)).toEqual(['blue'])
-    expect(fateSheets(campaign(FOUR))).toEqual([])
+    // Drawn fates are kept in the game: until then nobody has one.
+    const drawing = startGame(campaignOptions({ factions: FOUR, seed: 5, drawFates: true }), registry)
+    expect(drawing.continue.kind === 'ask' && drawing.continue.actions[0]!.type).toBe('campaign/keep-fate')
+    expect(fateSheet(drawing.state, 'red')).toBeUndefined()
+    expect(fateSheets(drawing.state)).toEqual([])
     const baseGame = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
     expect(fateSheets(baseGame)).toEqual([])
     expect(hasEmpire(baseGame)).toBe(false)
@@ -361,7 +364,8 @@ describe('the Empire sheet', () => {
     // The fate rides the row of whoever plays it, and nobody else's.
     expect(rowOf(html, 'blue')).toContain('Steward')
     expect(rowOf(html, 'blue')).toContain('14 to go')
-    expect(rowOf(html, 'red')).toContain('no fate')
+    expect(rowOf(html, 'red')).toContain('Founder')
+    expect(rowOf(html, 'red')).not.toContain('Steward')
   })
 
   it('shows the Policy in force among the three, and the Trust', () => {
@@ -415,30 +419,33 @@ describe('the Empire sheet', () => {
 })
 
 describe('objectives in the chapter report', () => {
-  it('carry each fate player\'s marker across the scoring', () => {
+  it('carry each player\'s marker across the scoring', () => {
     const started = campaign(FOUR, 'blue')
     const prev: GameState = { ...started, chapter: 1 }
-    const next: GameState = { ...withCampaignState(started, { objectives: { blue: 5 } }), chapter: 2 }
+    const objectives = { ...campaignState(started).objectives, blue: 5 }
+    const next: GameState = { ...withCampaignState(started, { objectives }), chapter: 2 }
     expect(buildChapterReport(prev, next).objectives).toEqual([
+      { faction: 'red', fate: 'Founder', before: FOUNDER_OBJECTIVE[4], after: FOUNDER_OBJECTIVE[4] },
+      { faction: 'yellow', fate: 'Magnate', before: 10, after: 10 },
       { faction: 'blue', fate: 'Steward', before: 14, after: 5 },
+      { faction: 'white', fate: 'Advocate', before: 18, after: 18 },
     ])
   })
 
-  it('are empty for a table with no fates, and in a base game', () => {
-    const started = campaign(FOUR)
-    expect(buildChapterReport({ ...started, chapter: 1 }, { ...started, chapter: 2 }).objectives).toEqual([])
+  it('are empty in a base game', () => {
     const baseGame = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
     expect(buildChapterReport({ ...baseGame, chapter: 1 }, { ...baseGame, chapter: 2 }).objectives).toEqual([])
   })
 })
 
 describe('a player\'s face on the chapter screen and at the act\'s end', () => {
-  it('is the Fate card for a fate player, and nothing for a campaign player without a fate', () => {
+  it('is the Fate card in a campaign, and nothing before setup gives a player one', () => {
     const state = campaign(FOUR, 'red', 5, 'blue')
     expect(faceOf(state, 'red')).toEqual({ art: fateArt('steward').card, name: 'Steward' })
     expect(faceOf(state, 'blue')).toEqual({ art: fateArt('founder').card, name: 'Founder' })
     expect(fateArt('steward').card).not.toBe(fateArt('founder').card)
-    expect(faceOf(state, 'yellow')).toBeUndefined()
+    const drawing = startGame(campaignOptions({ factions: FOUR, seed: 5, drawFates: true }), registry).state
+    expect(faceOf(drawing, 'yellow')).toBeUndefined()
   })
 
   it('is the drafted leader where there is one, and nothing in a base game', () => {
@@ -467,16 +474,18 @@ describe('the fate band on a player board', () => {
     }
   })
 
-  it('draws each fate player\'s fate, objective and marker, with what moves it on hover, on full and compact boards', () => {
+  it('draws each player\'s fate, objective and marker, with what moves it on hover, on full and compact boards', () => {
     const state = startedWith(FOUR, { red: 'steward', blue: 'advocate' })
-    // Red acts, so red's board is the full one and blue's a compact one.
+    // Red acts, so red's board is the full one and the others compact ones.
     const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
     const bands = html.match(/class="pb-fband[ "]/g) ?? []
-    expect(bands.length).toBe(2)
+    expect(bands.length).toBe(4)
     expect(html).toContain('class="pb-fband mini"')
     for (const [fate, start] of [
       ['steward', STEWARD_OBJECTIVE[4]!],
+      ['founder', FOUNDER_OBJECTIVE[4]!],
       ['advocate', ADVOCATE_OBJECTIVE[4]!],
+      ['magnate', MAGNATE_OBJECTIVE[4]!],
     ] as const) {
       const info = FATE[fate]
       expect(html).toContain(`>${info.name}<`)

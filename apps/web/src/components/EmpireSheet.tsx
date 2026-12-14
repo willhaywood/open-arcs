@@ -125,9 +125,8 @@ export function EmpireSheetBody({
                   <i aria-hidden="true">{STANDING_MARK[s]}</i>
                   {s}
                 </button>
-                {sheet === undefined ? (
-                  <span className="es-none">no fate</span>
-                ) : (
+                {/* No fate until setup has given every player one. */}
+                {sheet === undefined ? null : (
                   <button
                     type="button"
                     className={`pb-guild pb-fate${sheet.left === 0 ? ' done' : ''}`}

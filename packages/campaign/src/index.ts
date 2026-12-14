@@ -33,7 +33,17 @@ export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
 // `advance` writes the log line the web app's objective callout reads (`objectiveMoves`).
-export { ACT_TWO_FATE, FATE, actTwoCard, advance, fateNameAndSet, fateOf, isActOneFate, objectiveOf } from './fates.js'
+export {
+  ACT_TWO_FATE,
+  FATE,
+  actTwoCard,
+  advance,
+  fateNameAndSet,
+  fateOf,
+  fatesForSeats,
+  isActOneFate,
+  objectiveOf,
+} from './fates.js'
 export { nextFateOf } from './choose-fate.js'
 export type { FateInfo } from './fates.js'
 export { campaignState, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
@@ -110,13 +120,13 @@ export interface CampaignSetup {
    */
   readonly expansionLore?: boolean
   /**
-   * The fate each player plays, for those who play one: each fate to one player at most. A
-   * player left out plays without a fate or an objective.
+   * The fate each player plays: one for every player, each fate to one player at most. Either
+   * this or `drawFates`; a game without fates is not played (docs/24 decision 2).
    */
   readonly fates?: Readonly<Partial<Record<FactionId, FateId>>>
   /**
    * Each player draws two Fate cards and keeps one, as the rulebook has it (p6, 2B), instead of
-   * `fates` naming them. Off unless asked for, and not with `fates`.
+   * `fates` naming them. Not with `fates`.
    */
   readonly drawFates?: boolean
   /**
@@ -141,10 +151,10 @@ export interface CampaignSetup {
  */
 export function campaignOptions(setup: CampaignSetup): NewGameOptions {
   const fates = setup.fates ?? {}
-  checkFates(setup.factions, fates)
   if (setup.drawFates === true && Object.keys(fates).length > 0) {
     throw new Error('the fates are either drawn or named, not both')
   }
+  if (setup.drawFates !== true) checkFates(setup.factions, fates)
   const asked = {
     ...(setup.expansionLore === true ? { expansionLore: true } : {}),
     ...(Object.keys(fates).length > 0 ? { fates: { ...fates } } : {}),

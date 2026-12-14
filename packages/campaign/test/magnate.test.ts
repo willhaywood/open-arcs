@@ -51,6 +51,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   favorsOf,
   golemToken,
   itemsFrom,
@@ -77,8 +78,11 @@ const registry = campaignRegistry().register({
 const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...state.ruleChain, 'test-terminal'] })
 const stopped = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'test/stop'
 
+/** A three-player table without the Magnate. */
+const NO_MAGNATE = { red: 'steward', yellow: 'founder', blue: 'advocate' } as const
+
 const options = (players: number, seed: number, fates: Partial<Record<FactionId, FateId>> = {}) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, fates })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) })
 
 function afterSetup(seed: number, players = 3, fates: Partial<Record<FactionId, FateId>> = {}): RuleResult {
   let r = startGame(options(players, seed, fates), registry)
@@ -238,7 +242,7 @@ describe('the Magnate\'s setup', () => {
   })
 
   it('a game without the Magnate has no Merchant League and nothing on it', () => {
-    const state = afterSetup(5, 3).state
+    const state = afterSetup(5, 3, NO_MAGNATE).state
     expect(leagueTokens(state)).toEqual([])
     expect(locationOf(state.courtCards, MERCHANT_LEAGUE)).toBeUndefined()
   })
@@ -467,7 +471,7 @@ describe('the Merchant League\'s Crisis', () => {
     const dice = pauseOnRoll(rolled(traded()), 'event', STOP)
     expect(campaignState(dice.state).step).toMatchObject({ kind: 'roll', fate: [{ card: MERCHANT_LEAGUE, holder: 'yellow' }] })
     // Without the Magnate there is no Fate Crisis.
-    const plain = afterSetup(5, 3).state
+    const plain = afterSetup(5, 3, NO_MAGNATE).state
     expect(campaignState(pauseOnRoll(rolled(plain), 'event', STOP).state).step).toMatchObject({ kind: 'roll', fate: [] })
     expect(crisesFrom(plain).steps.some((s) => s.kind === 'fate')).toBe(false)
   })
@@ -630,7 +634,7 @@ describe('Close Deals with Rivals', () => {
   it('a gift to a player who is not the Magnate moves no marker', () => {
     const state = holding(holding(traded(), 'yellow', ['Relic']), 'red', [])
     const r = deal(negotiating(state, 'yellow'), 'yellow', 'red', 'yellow gives red Relic')
-    expect(campaignState(r.state).objectives).toEqual({ yellow: 10 })
+    expect(campaignState(r.state).objectives).toEqual(campaignState(state).objectives)
   })
 
   it('stops at 0, where the objective is complete', () => {
@@ -831,8 +835,8 @@ describe('whole games with a Magnate', () => {
           const campaign = campaignState(state)
           // Every token is somewhere, once: the card's pile is one of the places.
           expect(census(state)).toBe(all)
-          // The marker is the Magnate's alone. It never climbs, and moves only in a Summit.
-          expect(Object.keys(campaign.objectives)).toEqual([magnate])
+          // Every player has a marker. The Magnate's never climbs, and moves only in a Summit.
+          expect(Object.keys(campaign.objectives).sort()).toEqual([...state.factions].sort())
           const at = objectiveOf(state, magnate)!
           expect(at).toBeLessThanOrEqual(now)
           expect(at).toBeGreaterThanOrEqual(0)

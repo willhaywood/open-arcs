@@ -17,8 +17,6 @@
  *     their Favors, each agent to its own player's supply. Scrapping the rest of the old set and
  *     taking the new one are named in the log only: what a Fate Set holds beyond the cards Act I
  *     uses is Act II's, and Act II is not built. So are the "B" fates themselves.
- *   - **Who draws.** Only a player with a fate: one who played Act I without a fate has no Fate
- *     card to keep or return. A game with no fate players skips the step.
  */
 
 import { Continue as C, Location, contentsOf, move, parseFigureId, shuffle } from '@arcs/engine'
@@ -58,15 +56,14 @@ export function nextFateOf(state: Pick<GameState, 'ext'>, faction: FactionId): N
 /** Step F's draw, after the Power is halved. `then` is what follows once every choice is revealed. */
 export function dealNextFates(state: GameState, then: Action): RuleResult {
   const { resolutions } = campaignState(state)
-  const drawing = state.initiativeOrder.filter((f) => resolutions[f] !== undefined)
-  if (drawing.length === 0) return { state, continue: C.then(then) }
-
   const [deck, rng] = shuffle(state.rng, ACT_TWO_FATES)
   const nextFateDraw: Partial<Record<FactionId, readonly NextFateId[]>> = {}
   const lines: string[] = []
   let at = 0
-  for (const faction of drawing) {
-    const { fate, completed } = resolutions[faction]!
+  for (const faction of state.initiativeOrder) {
+    const resolution = resolutions[faction]
+    if (resolution === undefined) throw new Error(`${faction} has no Resolution to draw by`)
+    const { fate, completed } = resolution
     if (completed) {
       nextFateDraw[faction] = [fate, deck[at]!]
       at += 1
@@ -115,9 +112,8 @@ function reveal(state: GameState): GameState {
   const nextFates: Partial<Record<FactionId, NextFateId>> = {}
   let next = said(state, 'Intermission: everyone has chosen, and the Fate cards are revealed')
   for (const faction of state.initiativeOrder) {
-    const fate = nextFateDraw[faction]?.[0]
-    const held = fates[faction]
-    if (fate === undefined || held === undefined) continue
+    const fate = nextFateDraw[faction]![0]!
+    const held = fates[faction]!
     nextFates[faction] = fate
     if (fate === held) {
       next = said(next, `Intermission: ${faction} keeps the ${nameOf(fate)} for Act II`)

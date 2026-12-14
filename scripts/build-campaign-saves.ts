@@ -34,9 +34,11 @@ import { join } from 'node:path'
 
 import {
   EVENT_CONTINUE,
+  FATE,
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   favorsOf,
   POLICY_NAME,
   golemGate,
@@ -138,7 +140,7 @@ function worth(result: RuleResult, ask: Ask): number {
 function offers(fates: Partial<Record<FactionId, FateId>>, suffix: string): Parked[] {
   const best: Partial<Record<'council' | 'event', Parked & { score: number }>> = {}
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -194,7 +196,7 @@ const STOP_NAME = { roll: 'dice', blight: 'blight', court: 'court' } as const
 function stops(): Parked[] {
   const best: Partial<Record<EventStep['kind'], Parked & { score: number }>> = {}
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -236,7 +238,7 @@ function stops(): Parked[] {
 function edicts(): Parked {
   let best: (Parked & { score: number }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -293,7 +295,7 @@ function ahead(from: RuleResult): { systems: number; hit: number; destroyed: num
 function heaviest(fates: Partial<Record<FactionId, FateId>>, suffix: string): Parked {
   let best: (Parked & { score: number }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -373,7 +375,7 @@ function magnate(): Parked[] {
     if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
   }
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -445,7 +447,7 @@ function advocate(): Parked[] {
   const attachedSlots = (r: RuleResult): number[] =>
     [0, 1, 2, 3, 4].filter((n) => attachedTo(r.state, n) !== undefined)
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -515,7 +517,7 @@ function caretaker(): Parked[] {
     if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
   }
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -591,7 +593,7 @@ function partisan(): Parked[] {
     if (score > 0 && (held === undefined || score > held.score)) best[key] = { ...found, score }
   }
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -642,12 +644,13 @@ function partisan(): Parked[] {
  * The player takes a starport at setup and otherwise plays as the Summit player does.
  */
 function admiral(): Parked[] {
-  const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', blue: 'admiral' }
+  // No Steward, so the Admiral is the First Regent: the seats left take the next fates in order.
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', yellow: 'founder', blue: 'admiral', white: 'magnate' }
   let best: (Parked & { score: number }) | undefined
   // And a Move with Imperial ships to move alone, preferring one that runs on along the gates.
   let alone: (Parked & { score: number }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -707,7 +710,7 @@ function believer(): Parked[] {
   }
   const faithful = (a: Action): boolean => String(a['card']).startsWith('Faithful-')
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -786,7 +789,7 @@ function actEnd(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
   let best: (Parked & { score: number; ended: RuleResult }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
     for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
@@ -830,9 +833,14 @@ function actEnd(): Parked[] {
 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
-const plain = offers({}, '')
 const fated = offers(FATED, '-fates')
-const all = [...plain, ...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd()]
+
+/** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
+function fatesOf(options: NewGameOptions): string {
+  const named = (options.ext?.['campaign'] as { fates?: Partial<Record<FactionId, FateId>> } | undefined)?.fates ?? {}
+  return options.factions.map((f) => `${f} ${FATE[named[f]!].name}`).join(', ')
+}
 
 mkdirSync(OUT, { recursive: true })
 for (const p of all) {
@@ -849,29 +857,25 @@ const readme = [
   'every position here is one the rules can reach. Load one with **Load** on the start screen or',
   'in the top bar. The four seats are one browser, as the campaign has no bots.',
   '',
-  'The `-fates` games have red as the Steward and yellow as the Founder. The others have no',
-  'fates, and more Favors, Captives and Trophies at the table. The `crises-` games are stopped',
-  'on a step of the Crises: press Continue to see the next one. `crises-heavy-fates` is the one',
-  'to step through a whole event with: Blight Crises that damage and destroy, ships the Imperial',
-  'ships shield, and two Vox cards in the Court.',
+  'Every seat has a fate, as in every game (docs/24 decision 2); the table lists them. A game',
+  'that names fates for some seats gives the rest the first fates nobody holds. The `crises-`',
+  'games are stopped on a step of the Crises: press Continue to see the next one.',
+  '`crises-heavy-fates` is the one to step through a whole event with: Blight Crises that damage',
+  'and destroy, ships the Imperial ships shield, and two Vox cards in the Court.',
   '',
   '`edicts-demand.json` is stopped on the Edicts\' Imperial Demand: press Continue for the',
   'Imperial Action, and any question it asks first.',
   '',
-  'The `magnate-` games have red as the Steward and blue as the Magnate. The `advocate-` games',
-  'have red as the Steward and blue as the Advocate. The `caretaker-` games have red as the',
-  'Steward and blue as the Caretaker. The `partisan-` games have red as the Steward and blue as',
-  'the Partisan. The `admiral-` games have red as the Partisan and blue as the Admiral. The',
-  '`believer-` games have red as the Steward and blue as the Believer.',
+  'The `magnate-`, `advocate-`, `caretaker-`, `partisan-`, `admiral-` and `believer-` games have',
+  'blue as that fate. The `admiral-` games have no Steward, so the Admiral is the First Regent.',
   '',
-  '`act-end.json` has red as the Steward, yellow as the Magnate, blue as the Advocate and white',
-  'as the Admiral. Any choice ends Act I. Each player then chooses a fate for Act II, and the',
+  'In `act-end.json` any choice ends Act I. Each player then chooses a fate for Act II, and the',
   'Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is',
   'the same game on the first of those choices.',
   '',
-  '| Save | Parked on | Seed | Actions in |',
-  '| --- | --- | ---: | ---: |',
-  ...all.map((p) => `| \`${p.file}\` | ${p.what} | ${p.seed} | ${p.result.state.journal.length} |`),
+  '| Save | Fates | Parked on | Seed | Actions in |',
+  '| --- | --- | --- | ---: | ---: |',
+  ...all.map((p) => `| \`${p.file}\` | ${fatesOf(p.options)} | ${p.what} | ${p.seed} | ${p.result.state.journal.length} |`),
   '',
   'The engine cannot load these, as it does not know the campaign, so its own replay test',
   'passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.',

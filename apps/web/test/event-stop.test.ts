@@ -7,7 +7,7 @@
  * whole game stops at every step with no screen opening over the board.
  */
 
-import { EVENT_CONTINUE, POLICY_NAME, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { EVENT_CONTINUE, POLICY_NAME, campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import type { EventRoll, EventStep } from '@arcs/campaign'
 import { applyExternal, startGame } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
@@ -37,7 +37,7 @@ type Ask = Extract<Continue, { kind: 'ask' }>
 
 /** A campaign after setup: everyone a regent, red the First. */
 function table(): GameState {
-  let r = startGame(campaignOptions({ factions: SEATS, seed: 5 }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS, seed: 5, fates: fatesForSeats(SEATS) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -489,7 +489,7 @@ describe('a game through the store', () => {
     const kinds = new Set<string>()
     let stops = 0
     for (const seed of [1, 2, 3, 4]) {
-      store.start(campaignOptions({ factions: SEATS, seed }))
+      store.start(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
       for (let i = 0; i < 6000; i++) {
         if (store.interlude !== null) {
           // The chapter's scoring and the game's end are the only screens left.
@@ -523,11 +523,12 @@ describe('a game through the store', () => {
       expect(log.filter((l) => l.includes('rolled the event dice')).length).toBeGreaterThan(0)
     }
     expect(stops).toBeGreaterThan(8)
-    expect([...kinds].sort()).toEqual(['blight', 'court', 'edict', 'roll'])
+    // The Fate Crisis is the Magnate's, who is at every one of these tables.
+    expect([...kinds].sort()).toEqual(['blight', 'court', 'edict', 'fate', 'roll'])
   })
 
   it('an undo from a stop takes the step back with it', () => {
-    store.start(campaignOptions({ factions: SEATS, seed: 2 }))
+    store.start(campaignOptions({ factions: SEATS, seed: 2, fates: fatesForSeats(SEATS) }))
     for (let i = 0; i < 6000; i++) {
       if (store.interlude !== null) {
         store.dismissInterlude()

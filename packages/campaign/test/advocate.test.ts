@@ -46,6 +46,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   objectiveOf,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
@@ -64,7 +65,7 @@ const registry = campaignRegistry().register({
 const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...state.ruleChain, 'test-terminal'] })
 
 const options = (players: number, seed: number, fates: Partial<Record<FactionId, FateId>> = {}) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, fates })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) })
 
 function afterSetup(seed: number, players = 3, fates: Partial<Record<FactionId, FateId>> = {}): RuleResult {
   let r = startGame(options(players, seed, fates), registry)
@@ -567,8 +568,8 @@ describe('whole games with an Advocate', () => {
 
           // Every card is somewhere, once: an attached card is in a pile of its own.
           expect(state.courtCards.at.size).toBe(cards)
-          // The marker is the Advocate's alone, never climbs, and moves by what the card says.
-          expect(Object.keys(campaignState(state).objectives)).toEqual([holder])
+          // Every player has a marker. The Advocate's never climbs, and moves by what the card says.
+          expect(Object.keys(campaignState(state).objectives).sort()).toEqual([...state.factions].sort())
           const at = objectiveOf(state, holder)!
           expect(at).toBeGreaterThanOrEqual(0)
           expect(at).toBeLessThanOrEqual(now)

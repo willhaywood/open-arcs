@@ -21,7 +21,9 @@
       "campaign": {
         "fates": {
           "red": "steward",
-          "blue": "caretaker"
+          "yellow": "founder",
+          "blue": "caretaker",
+          "white": "magnate"
         }
       }
     }
@@ -73,7 +75,7 @@
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/edicts\",\"then\":{\"type\":\"round/start\"}})",
     "campaign/policy-enforce(faction=\"red\",policy=\"escalation\",then={\"type\":\"round/start\"})",
     "campaign/event-continue(faction=\"red\",then={\"type\":\"campaign/imperial-action\",\"faction\":\"red\",\"then\":{\"type\":\"round/start\"}})",
-    "campaign/requisition(faction=\"red\",system=\"3-Gate\",then={\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}})",
+    "campaign/requisition(faction=\"red\",system=\"3-Gate\",then={\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}})",
     "campaign/event-continue(faction=\"red\",then={\"type\":\"round/start\"})",
     "turn/lead(card=\"Mobilization-7\",faction=\"yellow\",suit=\"Mobilization\")",
     "ambition/skip-declare(faction=\"yellow\",pips=1,suit=\"Mobilization\")",

@@ -45,6 +45,7 @@ import {
   campaignRegistry,
   campaignState,
   fateOf,
+  fatesForSeats,
   isRegent,
   objectiveOf,
   withCampaignState,
@@ -56,12 +57,25 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const THEN: Action = { type: 'turn/lead-main', faction: 'yellow' }
 
-const options = (players: number, seed: number, steward?: FactionId) =>
-  campaignOptions({
-    factions: SEATS.slice(0, players),
-    seed,
-    ...(steward === undefined ? {} : { fates: { [steward]: 'steward' as const } }),
-  })
+/** A fate for every seat and no Steward or Admiral among them, so the first player takes the tile. */
+const NO_STEWARD = { red: 'founder', yellow: 'magnate', blue: 'advocate', white: 'partisan' } as const
+
+/**
+ * The fates beside a Steward, in seating order. None is a Material or Fuel card, so Tycoon goes to
+ * whoever a test gives the most Material, and none is the Magnate, whose Merchant League would sit
+ * among the cards a test counts.
+ */
+const RIVALS = ['partisan', 'advocate', 'admiral'] as const
+
+const options = (players: number, seed: number, steward?: FactionId) => {
+  const seats = SEATS.slice(0, players)
+  const rivals = seats.filter((f) => f !== steward)
+  const fates =
+    steward === undefined
+      ? NO_STEWARD
+      : { [steward]: 'steward' as const, ...Object.fromEntries(rivals.map((f, i) => [f, RIVALS[i]!])) }
+  return campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats, fates) })
+}
 
 function afterSetup(seed: number, players = 4, steward?: FactionId): RuleResult {
   let r = startGame(options(players, seed, steward), registry)
@@ -141,25 +155,35 @@ function holding(state: GameState, faction: FactionId, resources: readonly Resou
 // --- the setup option --------------------------------------------------------------------------
 
 describe('the setup option: a fate for a seat', () => {
-  it('is carried in the game\'s options, and a game with no fates has no trace of them', () => {
-    expect(options(4, 7, 'yellow').ext).toEqual({ campaign: { fates: { yellow: 'steward' } } })
-    expect('ext' in options(4, 7)).toBe(false)
-    expect(campaignOptions({ factions: [...SEATS], seed: 7, fates: {} })).toEqual(options(4, 7))
+  it('is carried in the game\'s options, a fate for every seat', () => {
+    expect(options(4, 7, 'yellow').ext).toEqual({
+      campaign: { fates: { yellow: 'steward', red: 'partisan', blue: 'advocate', white: 'admiral' } },
+    })
     // The two setup options travel together.
     expect(
-      campaignOptions({ factions: [...SEATS], seed: 7, expansionLore: true, fates: { blue: 'steward' } }).ext,
-    ).toEqual({ campaign: { expansionLore: true, fates: { blue: 'steward' } } })
+      campaignOptions({ factions: [...SEATS], seed: 7, expansionLore: true, fates: fatesForSeats([...SEATS], { blue: 'steward' }) }).ext,
+    ).toEqual({
+      campaign: { expansionLore: true, fates: { red: 'founder', yellow: 'magnate', blue: 'steward', white: 'advocate' } },
+    })
   })
 
-  it('refuses a fate for an empty seat, a fate that is not built, and one fate for two players', () => {
+  it('refuses a seat without a fate, a fate for an empty seat, a fate that is not built, and one fate for two players', () => {
     const setup = (fates: Record<string, string>) => () =>
       campaignOptions({ factions: ['red', 'yellow'], seed: 1, fates: fates as Record<FactionId, 'steward'> })
-    expect(setup({ blue: 'steward' })).toThrow('blue has a fate and no seat')
-    expect(setup({ red: 'judge' })).toThrow('the fate judge is not built')
+    // No game is played without a fate (docs/24 decision 2): name one for every seat, or draw them.
+    expect(setup({})).toThrow('red has no fate: name one for every player, or draw them')
+    expect(setup({ red: 'steward' })).toThrow('yellow has no fate: name one for every player, or draw them')
+    expect(() => campaignOptions({ factions: ['red', 'yellow'], seed: 1 })).toThrow('red has no fate')
+    expect(setup({ red: 'steward', yellow: 'founder', blue: 'magnate' })).toThrow('blue has a fate and no seat')
+    expect(setup({ red: 'judge', yellow: 'founder' })).toThrow('the fate judge is not built')
     expect(setup({ red: 'steward', yellow: 'steward' })).toThrow('the Steward is given to two players')
     // The same holds for options that did not come through `campaignOptions`.
     const smuggled = { ...options(2, 1), ext: { campaign: { fates: { red: 'steward', yellow: 'steward' } } } }
     expect(() => startGame(smuggled, registry)).toThrow('the Steward is given to two players')
+    const unnamed = { ...options(2, 1), ext: { campaign: { fates: { red: 'steward' } } } }
+    expect(() => startGame(unnamed, registry)).toThrow('yellow has no fate')
+    const { ext: _, ...bare } = options(2, 1)
+    expect(() => startGame(bare, registry)).toThrow('red has no fate')
   })
 
   it('the Steward is the first fate built, and it is Fate Set 1', () => {
@@ -190,12 +214,11 @@ describe('the Steward\'s setup', () => {
     expect(campaignState(state).firstRegent).toBe('yellow')
     expect(state.log.filter((l) => l.endsWith('became the First Regent'))).toEqual(['yellow became the First Regent'])
     expect(state.log).toContain('yellow is the Steward: Consolidate Your Imperial Power')
-    // Nobody else has a fate, a fate's card or an objective.
+    // The others play their own fates, and none of them has a Steward's card.
+    expect(campaignState(state).fates).toEqual({ red: 'partisan', yellow: 'steward', blue: 'advocate', white: 'admiral' })
     for (const f of ['red', 'blue', 'white'] as const) {
-      expect(fateOf(state, f)).toBeUndefined()
-      expect(objectiveOf(state, f)).toBeUndefined()
       expect(state.lores[f] ?? []).toEqual([])
-      expect(securedBy(state, f)).toEqual([])
+      expect(securedBy(state, f)).not.toContain(DEALMAKERS)
     }
   })
 
@@ -206,11 +229,10 @@ describe('the Steward\'s setup', () => {
     expect(objectiveOf(afterSetup(3, 4, 'white').state, 'white')).toBe(14)
   })
 
-  it('with no fate at the table the first player takes the tile, as before', () => {
+  it('with no Steward or Admiral at the table the first player takes the tile, as before', () => {
     const state = afterSetup(5).state
     expect(campaignState(state).firstRegent).toBe('red')
-    expect(campaignState(state).fates).toEqual({})
-    expect(campaignState(state).objectives).toEqual({})
+    expect(campaignState(state).fates).toEqual(NO_STEWARD)
     expect(state.log).toContain('red became the First Regent')
   })
 
@@ -307,10 +329,10 @@ describe('the Steward\'s objective: Consolidate Your Imperial Power', () => {
     expect(again.log.filter((l) => l === 'yellow completed their objective')).toHaveLength(1)
   })
 
-  it('a player with no fate has no marker to move', () => {
+  it('a rival\'s win does not move the Steward\'s marker', () => {
     const after = scoreTycoon(stewarded(), { red: 2 })
     expect(after.ambitionWins.map((w) => w.faction)).toEqual(['red'])
-    expect(campaignState(after).objectives).toEqual({ yellow: 14 })
+    expect(objectiveOf(after, 'yellow')).toBe(14)
   })
 
   it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, below 0 if need be', () => {
@@ -320,7 +342,7 @@ describe('the Steward\'s objective: Consolidate Your Imperial Power', () => {
     // The whole of the marker's space, whatever yellow had: Power can go below 0 (rulebook p28).
     expect(short.log).toContain('yellow, the Steward, failed their objective by 14 and lost 14 Power')
     expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - 14)
-    const done = scoreTycoon(withCampaignState(last, { objectives: { yellow: 1 } }), { yellow: 2 })
+    const done = scoreTycoon(withCampaignState(last, { objectives: { ...campaignState(last).objectives, yellow: 1 } }), { yellow: 2 })
     expect(done.log).toContain('yellow, the Steward, completed their objective')
   })
 })
@@ -520,7 +542,8 @@ describe('Dealmakers', () => {
     const state = court({ blue: 2, red: 1, yellow: 1 })
     const [red, yellow, blue] = [agentsLeft(state, 'red'), agentsLeft(state, 'yellow'), agentsLeft(state, 'blue')]
     const after = bargained(state)
-    expect(securedBy(after.state, 'blue')).toEqual(['bc02'])
+    // Beside the cards blue's own fate gave it.
+    expect(securedBy(after.state, 'blue')).toEqual([...securedBy(state, 'blue'), 'bc02'])
     expect(captivesOf(after.state, 'blue')).toEqual([])
     expect(agentsLeft(after.state, 'red')).toBe(red + 1)
     expect(agentsLeft(after.state, 'blue')).toBe(blue + 2)
@@ -574,7 +597,7 @@ describe('Dealmakers', () => {
     expect(agentsLeft(state, 'yellow')).toBe(0)
 
     const r = bargained(state)
-    expect(securedBy(r.state, 'blue')).toEqual(['bc02'])
+    expect(securedBy(r.state, 'blue')).toEqual([...securedBy(state, 'blue'), 'bc02'])
     expect(r.continue.kind === 'ask' && r.continue.faction).toBe('yellow')
     expect(asked(r).some((a) => a.type === 'action/influence')).toBe(false)
     expect(asked(r).find((a) => a.type === 'action/secure' && a['slot'] === 2)).toBeDefined()
@@ -593,9 +616,10 @@ describe('Dealmakers', () => {
 
   it('a Vox card resolves for the rival who secures it, and the Council is theirs', () => {
     // Song of Freedom is secured by blue and resolved: it is shuffled back into the Court deck.
-    const vox = bargained(court({ blue: 1 }, ['cc14', 'bc05', 'bc08', 'bc09']))
+    const before = court({ blue: 1 }, ['cc14', 'bc05', 'bc08', 'bc09'])
+    const vox = bargained(before)
     expect(vox.state.log).toContain('blue secured Song of Freedom')
-    expect(securedBy(vox.state, 'blue')).toEqual([])
+    expect(securedBy(vox.state, 'blue')).toEqual(securedBy(before, 'blue'))
     expect(deckOf(vox.state)).toContain('cc14')
 
     let state: GameState = { ...stewarded(), current: 'yellow' }
@@ -656,8 +680,8 @@ describe('whole games with a Steward', () => {
           r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
 
           const { state } = r
-          // The objective marker is the Steward's alone, and it never climbs.
-          expect(Object.keys(campaignState(state).objectives)).toEqual([steward])
+          // Every player has a marker, and the Steward's never climbs.
+          expect(Object.keys(campaignState(state).objectives).sort()).toEqual([...state.factions].sort())
           const now = objectiveOf(state, steward)!
           expect(now).toBeLessThanOrEqual(marker)
           expect(now).toBeGreaterThanOrEqual(0)

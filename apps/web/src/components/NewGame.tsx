@@ -104,11 +104,14 @@ export function NewGame(): JSX.Element {
   const [campaignLore, setCampaignLore] = useState(false)
   /**
    * Campaign only: how the seats get their fates. As the rulebook has it, each player draws two
-   * Fate cards and keeps one, in the game (p6). Or the table hands them out here: each fate to one
-   * seat at most, and a seat without one plays with no objective (docs/23 section 13).
+   * Fate cards and keeps one, in the game (p6). Or the table hands them out here: a fate for every
+   * seat, each fate to one seat (docs/24 decision 2).
    */
   const [drawFates, setDrawFates] = useState(true)
-  /** Campaign only, when the fates are handed out: the fate each seat plays. */
+  /**
+   * Campaign only, when the fates are handed out: the fates the table picked. A seat it has not
+   * picked for plays the first fate nobody holds (`seatedFates`), so every seat always has one.
+   */
   const [fates, setFates] = useState<FatePicks>({})
   /** The fate being read from this screen, before any game exists. */
   const [readingFate, setReadingFate] = useState<FateId | null>(null)
@@ -122,6 +125,9 @@ export function NewGame(): JSX.Element {
   const [botLevel, setBotLevel] = useState<BotLevel>('normal')
 
   const byName = new Map(boardsFor(players).map((b) => [b.name, b]))
+  /** Campaign, fates handed out: the seats playing and the fate each plays. */
+  const fateSeats = ALL_FACTIONS.slice(0, players)
+  const seated = seatedFates(fates, fateSeats)
 
   /*
    * A base-only deck holds 14 lore, which cannot cover every setting — 3 players at x5 needs 16,
@@ -378,8 +384,8 @@ export function NewGame(): JSX.Element {
         {campaign && !drawFates ? (
           <div className="ng-field">
             <div className="ng-fates">
-              {ALL_FACTIONS.slice(0, players).map((f) => {
-                const mine = fates[f]
+              {fateSeats.map((f) => {
+                const mine = seated[f]!
                 return (
                   <label key={f} className="ng-fate-row">
                     <span className="ng-fate-seat" style={{ color: colorOf(f) }}>
@@ -387,18 +393,15 @@ export function NewGame(): JSX.Element {
                     </span>
                     <select
                       className="ng-fate-select"
-                      value={mine ?? ''}
+                      value={mine}
                       disabled={revealed}
-                      style={mine !== undefined ? { borderColor: colorOf(f) } : undefined}
-                      title={mine !== undefined ? `${f} plays the ${FATE[mine].name}: ${FATE[mine].objective}` : undefined}
-                      onChange={(e) =>
-                        setFates((cur) => giveFate(cur, f, e.target.value === '' ? undefined : (e.target.value as FateId)))
-                      }
+                      style={{ borderColor: colorOf(f) }}
+                      title={`${f} plays the ${FATE[mine].name}: ${FATE[mine].objective}`}
+                      onChange={(e) => setFates((cur) => giveFate(seatedFates(cur, fateSeats), f, e.target.value as FateId))}
                     >
-                      <option value="">No fate</option>
                       {FATES.map((id) => {
-                        // A fate another seat holds is still offered: taking it here takes it from them.
-                        const holder = ALL_FACTIONS.slice(0, players).find((s) => s !== f && fates[s] === id)
+                        // A fate another seat holds is still offered: taking it here swaps the two.
+                        const holder = fateSeats.find((s) => s !== f && seated[s] === id)
                         return (
                           <option key={id} value={id}>
                             {FATE[id].name}
@@ -412,7 +415,7 @@ export function NewGame(): JSX.Element {
               })}
             </div>
             <em className="ng-bot-note">
-              Each fate goes to one player. A player with no fate plays without an objective.{' '}
+              Each fate goes to one player. Taking one another player has gives them yours.{' '}
               {FATES.map((id) => (
                 <button key={id} type="button" className="ng-fate-read" onClick={() => setReadingFate(id)}>
                   Read the {FATE[id].name}

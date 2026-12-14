@@ -19,7 +19,7 @@
  * should draw it — and then actually make that surface draw it.
  */
 
-import { campaignOptions } from '@arcs/campaign'
+import { campaignOptions, fatesForSeats } from '@arcs/campaign'
 import { applyExternal, loadGame, startGame } from '@arcs/engine'
 import type { Action, Continue, NewGameOptions, RuleResult } from '@arcs/engine'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -235,16 +235,16 @@ describe('every Ask has a surface that draws it', () => {
      */
     {
       name: 'campaign, 4 players',
-      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed }),
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed, fates: fatesForSeats(['red', 'yellow', 'blue', 'white']) }),
     },
     {
       name: 'campaign, 2 players',
-      options: (seed) => campaignOptions({ factions: ['red', 'yellow'], seed }),
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow'], seed, fates: fatesForSeats(['red', 'yellow']) }),
     },
     {
       // The Court deck's lore drawn from all 28 cards: the expansion lore's asks need surfaces too.
       name: 'campaign with expansion lore, 3 players',
-      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue'], seed, expansionLore: true }),
+      options: (seed) => campaignOptions({ factions: ['red', 'yellow', 'blue'], seed, expansionLore: true, fates: fatesForSeats(['red', 'yellow', 'blue']) }),
     },
     {
       // A fate brings cards and asks of its own: the Steward's Bargain, and taxes under its Authority.
@@ -253,7 +253,7 @@ describe('every Ask has a surface that draws it', () => {
         campaignOptions({
           factions: ['red', 'yellow', 'blue'],
           seed,
-          fates: { [(['red', 'yellow', 'blue'] as const)[seed % 3]!]: 'steward' },
+          fates: fatesForSeats(['red', 'yellow', 'blue'], { [(['red', 'yellow', 'blue'] as const)[seed % 3]!]: 'steward' }),
         }),
     },
     {
@@ -264,7 +264,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 4]!]: 'founder', [seats[(seed + 1) % 4]!]: 'steward' },
+          fates: fatesForSeats([...seats], { [seats[seed % 4]!]: 'founder', [seats[(seed + 1) % 4]!]: 'steward' }),
         })
       },
     },
@@ -277,7 +277,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 3]!]: 'magnate', [seats[(seed + 1) % 3]!]: 'steward' },
+          fates: fatesForSeats([...seats], { [seats[seed % 3]!]: 'magnate', [seats[(seed + 1) % 3]!]: 'steward' }),
         })
       },
     },
@@ -290,7 +290,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 4]!]: 'advocate', [seats[(seed + 1) % 4]!]: 'founder' },
+          fates: fatesForSeats([...seats], { [seats[seed % 4]!]: 'advocate', [seats[(seed + 1) % 4]!]: 'founder' }),
         })
       },
     },
@@ -303,7 +303,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 3]!]: 'caretaker', [seats[(seed + 1) % 3]!]: 'magnate' },
+          fates: fatesForSeats([...seats], { [seats[seed % 3]!]: 'caretaker', [seats[(seed + 1) % 3]!]: 'magnate' }),
         })
       },
     },
@@ -315,7 +315,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 4]!]: 'partisan', [seats[(seed + 1) % 4]!]: 'steward' },
+          fates: fatesForSeats([...seats], { [seats[seed % 4]!]: 'partisan', [seats[(seed + 1) % 4]!]: 'steward' }),
         })
       },
     },
@@ -327,7 +327,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 3]!]: 'admiral', [seats[(seed + 1) % 3]!]: 'partisan' },
+          fates: fatesForSeats([...seats], { [seats[seed % 3]!]: 'admiral', [seats[(seed + 1) % 3]!]: 'partisan' }),
         })
       },
     },
@@ -340,7 +340,7 @@ describe('every Ask has a surface that draws it', () => {
         return campaignOptions({
           factions: [...seats],
           seed,
-          fates: { [seats[seed % 4]!]: 'believer', [seats[(seed + 1) % 4]!]: 'advocate' },
+          fates: fatesForSeats([...seats], { [seats[seed % 4]!]: 'believer', [seats[(seed + 1) % 4]!]: 'advocate' }),
         })
       },
     },

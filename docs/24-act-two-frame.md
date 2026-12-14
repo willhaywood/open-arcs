@@ -160,11 +160,26 @@ Pathfinder's session, not for the frame, and it is named here so it is not found
 - The branches for a player with no fate go from `resolution.ts`, `choose-fate.ts`, `fates.ts`,
   `EmpireSheet`, `SummitModal` and `GameOverScreen`. `fateOf` still returns `undefined` during
   setup, before the fates are kept.
-- The 13 test files that start without fates take a shared helper that names a fate per seat.
+- The test files that start without fates take a shared helper that names a fate per seat.
   Expect their fixed expectations to move, since each fate's setup adds cards and log lines. This
   PR is mostly that work.
 - The checked-in campaign saves are rebuilt (`npm run saves:campaign`). Old saves are not
   migrated.
+
+As built (PR F1):
+
+- The helper is `fatesForSeats(seats, named)` in the campaign package. It keeps the fates named
+  and gives every other seat the first free fate in `FATES` order, so a table that names none is
+  Steward, Founder, Magnate, Advocate. The new-game screen uses the same rule for its starting
+  picks, and taking a fate another seat holds swaps the two.
+- It was 35 test files, not 13: a file that names some seats fails too, as the filled seats bring
+  their own cards, markers, First Regent and Fate Crises. Where a fill got in the way, a test
+  names its table, for example one with no Magnate or no Steward.
+- `fateHeld` reads a player's fate and throws if there is none; the step switches use it in place
+  of a `case undefined`. `resolveFates` still skips a fate with no objective marker, as section
+  7.1 needs. The Act I draw (`dealNextFates`) throws for a player with no Resolution.
+- Two saves went, `summit-offer-council` and `summit-offer-event`: they were the no-fate copies of
+  the two `-fates` saves. The saves README lists each save's fates.
 
 ## 5. The step sequence
 
@@ -297,7 +312,7 @@ Serial, each on updated main. Checks are in addition to the full test run and th
 
 | # | PR | Checks |
 | --- | --- | --- |
-| F1 | **No game without fates** (section 4). | `campaignOptions` throws on an unnamed seat. The new-game screen cannot start one (real clicks). The 13 converted test files pass. Saves rebuilt. |
+| F1 | **No game without fates** (section 4). | `campaignOptions` throws on an unnamed seat. The new-game screen cannot start one (real clicks). The converted test files pass. Saves rebuilt. |
 | F2 | **Fate ids and the record per act.** Sections 3.1 and 3.2, with the eight Act I entries wrapping today's functions. `resolve` returns each card's effects and `Resolution.steps` is filled from them; none is applied yet. No behavior changes. | `npm run saves:campaign` leaves `saves/campaigns` byte for byte the same. The effects of each fate and outcome match its Resolution card, one test each. The campaign tests pass unedited. `npm run same-seed` is unchanged (no engine file is touched, so this is a guard, not a proof). |
 | F3 | **The Intermission as steps.** Steps 2 to 6 as a chain, with the new fleet check at step 4. The game still ends at step 8. | A test per step order. A player swept off the map places 3 ships at a gate of their choice; a player with a starport does not. Act I's end screens unchanged (real clicks on a rebuilt save). |
 | F4 | **The act turns over.** Steps 7 to 14, the gated draw, the development option, chapters and markers by act, "Act II complete". `applyEffects` is called, and applies no side until its cards are built (section 6). | One seeded engine test plays through Act II's end with inert fates and asserts: markers 3/2, 5/3, 4/2 then 5/3, 4/2, 6/3 then 4/2, 6/3, 9/4; 4 Court cards (3 at two players) and the Council In Session; the Blight of steps C and D on a fixed roll, both branches of D; Power carried and halved; the initiative; `act` 2 and chapters 1 to 3; the game over after chapter 3 with "C" names recorded. A marker test for Act III's four chapters: three markers in each, the last three the same set. Without the option, a game still ends after Act I. In the browser, with the option: Begin Act II, a chapter played, real clicks. A save at Act II chapter 1 added to the save script. |

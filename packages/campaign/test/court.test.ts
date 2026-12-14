@@ -28,7 +28,6 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
-  place,
   register,
   replayGame,
   rules,
@@ -47,9 +46,12 @@ import {
   CAMPAIGN_GUILDS,
   COUNCIL_SLOT,
   COURT_SCRAP,
+  FATE,
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fateOf,
+  fatesForSeats,
   favorsOf,
   trustTokens,
   withCampaignState,
@@ -62,8 +64,15 @@ const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const THEN: Action = { type: 'turn/lead-main', faction: 'red' }
 const COUNCIL = IMPERIAL_COUNCIL.id
 
+/**
+ * The fates at these tables. Red is the Steward and First Regent, and each of the others holds
+ * one protected Guild card of its fate's: yellow Parade Fleets, blue Merchant League and white
+ * Imperial Officers, which Diplomatic Fiasco counts.
+ */
+const TABLE = { red: 'steward', yellow: 'founder', blue: 'magnate', white: 'admiral' } as const
+
 const options = (players: number, seed: number) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
 
 function afterSetup(seed: number, players = 4): RuleResult {
   let r = startGame(options(players, seed), registry)
@@ -301,7 +310,7 @@ describe('the Imperial Council', () => {
     // The card stays where it is, and so does the row.
     expect(contentsOf(out.state.courtCards, CourtPile.slot(COUNCIL_SLOT))).toEqual([COUNCIL])
     expect(rowOf(out.state)).toEqual(row)
-    expect(securedCards(out.state, 'yellow')).toEqual([])
+    expect(securedCards(out.state, 'yellow')).toEqual(securedCards(state, 'yellow'))
     // The agents go as on any secured card.
     expect(agentsOn(out.state, COUNCIL_SLOT)).toBe(0)
     expect(agentsLeft(out.state, 'yellow')).toBe(agentsLeft(state, 'yellow') + 2)
@@ -667,9 +676,10 @@ describe('Court Crises', () => {
 
   it('Diplomatic Fiasco: a player with more Guild cards than agents in supply discards down to them', () => {
     let state = withRow(quiet(), ['bc02', 'bc05', 'cc13', 'bc08'])
-    // Yellow: three Guild cards and one agent, so two must go, and it chooses. Blue: two cards and
-    // no agents, so both go without a question. White: two cards and plenty of agents.
-    state = agentSupply(holdingGuilds(state, 'yellow', ['bc09', 'bc13', 'bc11']), 'yellow', 1)
+    // Each holds its fate's protected Guild card besides these. Yellow: three more and two agents,
+    // so two must go, and it chooses. Blue: two more and no agents, so both go without a question.
+    // White: two more and plenty of agents.
+    state = agentSupply(holdingGuilds(state, 'yellow', ['bc09', 'bc13', 'bc11']), 'yellow', 2)
     state = agentSupply(holdingGuilds(state, 'blue', ['bc16', 'bc20']), 'blue', 0)
     state = holdingGuilds(state, 'white', ['bc22', 'bc23'])
 
@@ -681,9 +691,9 @@ describe('Court Crises', () => {
     expect(labels(again)).toEqual(['Discard Shipping Interest', 'Discard Arms Union'])
 
     const out = choose(again, 'Discard Arms Union').state
-    expect(securedCards(out, 'yellow')).toEqual(['bc09'])
-    expect(securedCards(out, 'blue')).toEqual([])
-    expect(securedCards(out, 'white')).toEqual(['bc22', 'bc23'])
+    expect(securedCards(out, 'yellow')).toEqual([PARADE_FLEETS, 'bc09'])
+    expect(securedCards(out, 'blue')).toEqual([MERCHANT_LEAGUE])
+    expect(securedCards(out, 'white')).toEqual([IMPERIAL_OFFICERS, 'bc22', 'bc23'])
     for (const id of ['bc13', 'bc11', 'bc16', 'bc20']) expect(pileOf(out, id)).toBe(CourtPile.discard())
     expect(out.log).toContain('blue discarded Lattice Spies (Diplomatic Fiasco)')
     // And the card is buried.
@@ -693,16 +703,16 @@ describe('Court Crises', () => {
 
   it('Diplomatic Fiasco: a protected Guild card counts, and is never discarded', () => {
     let state = withRow(quiet(), ['bc02', 'bc05', 'cc13', 'bc08'])
-    const fate = (s: GameState, f: FactionId, card: string): GameState => ({
-      ...s,
-      courtCards: place(s.courtCards, [card], CourtPile.secured(f)),
-    })
-    // Yellow: Parade Fleets and two others to one agent. All three count, so two must go, and the
-    // two others go without a question. Blue: Merchant League and three others to two agents, so
-    // two of the three others go, and blue chooses. White: Imperial Officers alone, no agents.
-    state = agentSupply(holdingGuilds(fate(state, 'yellow', PARADE_FLEETS), 'yellow', ['bc09', 'bc13']), 'yellow', 1)
-    state = agentSupply(holdingGuilds(fate(state, 'blue', MERCHANT_LEAGUE), 'blue', ['bc11', 'bc16', 'bc20']), 'blue', 2)
-    state = agentSupply(fate(state, 'white', IMPERIAL_OFFICERS), 'white', 0)
+    // Each holds its fate's card. Yellow: Parade Fleets and two others to one agent. All three
+    // count, so two must go, and the two others go without a question. Blue: Merchant League and
+    // three others to two agents, so two of the three others go, and blue chooses. White: Imperial
+    // Officers alone, no agents.
+    expect([PARADE_FLEETS, MERCHANT_LEAGUE, IMPERIAL_OFFICERS]).toEqual(
+      (['yellow', 'blue', 'white'] as const).flatMap((f) => securedCards(state, f)),
+    )
+    state = agentSupply(holdingGuilds(state, 'yellow', ['bc09', 'bc13']), 'yellow', 1)
+    state = agentSupply(holdingGuilds(state, 'blue', ['bc11', 'bc16', 'bc20']), 'blue', 2)
+    state = agentSupply(state, 'white', 0)
 
     const asks = courtCrises(state)
     expect(askedOf(asks)).toBe('blue')
@@ -929,16 +939,16 @@ describe('the Vox cards, secured', () => {
   })
 
   it('Diplomatic Fiasco: the agents on it go home before the supply is counted (FAQ)', () => {
-    // Yellow: two Guild cards, its only two agents on the Fiasco card itself.
+    // Yellow: two Guild cards, Parade Fleets and one more, its only two agents on the Fiasco card itself.
     let state = withRow(quiet(), ['cc13', 'bc02', 'bc05', 'bc08'])
-    state = agentSupply(agentsTo(holdingGuilds(state, 'yellow', ['bc09', 'bc13']), 'yellow', 1, 2), 'yellow', 0)
+    state = agentSupply(agentsTo(holdingGuilds(state, 'yellow', ['bc09']), 'yellow', 1, 2), 'yellow', 0)
     expect(agentsLeft(state, 'yellow')).toBe(0)
 
     const out = finish(courtCrises(state)).state
-    expect(securedCards(out, 'yellow')).toEqual(['bc09', 'bc13'])
+    expect(securedCards(out, 'yellow')).toEqual([PARADE_FLEETS, 'bc09'])
     expect(agentsLeft(out, 'yellow')).toBe(2)
     expect(out.log).toContain('Diplomatic Fiasco: 2 agents on it went back to their supplies before the count')
-    expect(out.log).toContain('Diplomatic Fiasco: yellow has 2 Guild cards to 2 agents in supply, so none must go')
+    expect(out.log).toContain('Diplomatic Fiasco: yellow has 2 Guild cards (1 protected) to 2 agents in supply, so none must go')
     expect(deckOf(out).at(-1)).toBe('cc13')
   })
 
@@ -951,8 +961,8 @@ describe('the Vox cards, secured', () => {
     state = { ...state, courtCards: move(register(state.courtCards, CourtPile.attached(1)), guild, CourtPile.attached(1)) }
 
     const out = finish(courtCrises(state)).state
-    expect(securedCards(out, 'yellow')).toEqual([])
-    expect(out.log).toContain('Diplomatic Fiasco: yellow has 2 Guild cards to 0 agents in supply, so 2 must go')
+    expect(securedCards(out, 'yellow')).toEqual([PARADE_FLEETS])
+    expect(out.log).toContain('Diplomatic Fiasco: yellow has 3 Guild cards (1 protected) to 0 agents in supply, so 2 must go')
     expect(out.log.some((l) => l.includes('went back to their supplies before the count'))).toBe(false)
     // The attached card slid down, and the agents are on it.
     expect(rowOf(out)[0]).toBe(guild)
@@ -969,9 +979,10 @@ describe('the Vox cards, secured', () => {
     state = { ...state, figures: move(state.figures, captive, Location.court(1)) }
 
     const out = finish(secure(state, 'yellow', 1)).state
-    // Blue had more cards than agents and discards. Yellow, who secured it, keeps both of its own.
-    expect(securedCards(out, 'blue')).toEqual([])
-    expect(securedCards(out, 'yellow')).toEqual(['bc09', 'bc13'])
+    // Blue had more cards than agents and discards, all but its protected one. Yellow, who
+    // secured it, keeps both of its own beside Parade Fleets.
+    expect(securedCards(out, 'blue')).toEqual([MERCHANT_LEAGUE])
+    expect(securedCards(out, 'yellow')).toEqual([PARADE_FLEETS, 'bc09', 'bc13'])
     expect(deckOf(out).at(-1)).toBe('cc13')
   })
 
@@ -1154,10 +1165,16 @@ describe('whole games with the campaign Court', () => {
             ...(state.courtCards.contents.has(COURT_SCRAP) ? [COURT_SCRAP] : []),
           ]
           const inPlay = piles.flatMap((p) => [...contentsOf(state.courtCards, p)])
-          expect(inPlay.filter((id) => courtCard(id).kind !== 'lore').sort()).toEqual([...CAMPAIGN_COURT].sort())
+          // Each player's fate brings cards of its own: its Guild cards are among the Court's piles
+          // with the Court's, and its lore is apart from the Court's lore.
+          const fateCards = factions.flatMap((f) => FATE[fateOf(state, f)!].cards)
+          const fateLore = fateCards.filter((id) => courtCard(id).kind === 'lore')
+          expect(inPlay.filter((id) => courtCard(id).kind !== 'lore').sort()).toEqual(
+            [...CAMPAIGN_COURT, ...fateCards.filter((id) => !fateLore.includes(id))].sort(),
+          )
           // The lore: one a player, each either still in the Court or held by exactly one player.
-          const loreInCourt = inPlay.filter((id) => courtCard(id).kind === 'lore')
-          const loreHeld = factions.flatMap((f) => [...(state.lores[f] ?? [])])
+          const loreInCourt = inPlay.filter((id) => courtCard(id).kind === 'lore' && !fateLore.includes(id))
+          const loreHeld = factions.flatMap((f) => [...(state.lores[f] ?? [])]).filter((id) => !fateLore.includes(id))
           expect(new Set([...loreInCourt, ...loreHeld]).size).toBe(players)
           expect(loreInCourt.length + loreHeld.length).toBe(players)
           expect([...contentsOf(state.courtCards, 'court:lore')].sort()).toEqual([...loreHeld].sort())

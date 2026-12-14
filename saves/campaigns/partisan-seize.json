@@ -21,7 +21,9 @@
       "campaign": {
         "fates": {
           "red": "steward",
-          "blue": "partisan"
+          "yellow": "founder",
+          "blue": "partisan",
+          "white": "magnate"
         }
       }
     }
@@ -105,12 +107,15 @@
     "campaign/summit-pass(faction=\"yellow\",then={\"type\":\"campaign/event-roll\",\"faction\":\"yellow\",\"then\":{\"type\":\"round/start\"}})",
     "campaign/summit-pass(faction=\"blue\",then={\"type\":\"campaign/event-roll\",\"faction\":\"yellow\",\"then\":{\"type\":\"round/start\"}})",
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/crises\",\"then\":{\"type\":\"round/start\"}})",
+    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/fate-crises\",\"at\":2,\"of\":1,\"then\":{\"type\":\"campaign/court-crises\",\"slots\":[1,2,3,4],\"then\":{\"type\":\"round/start\"}}})",
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/court-crises\",\"slots\":[2,3,4],\"then\":{\"type\":\"round/start\"}})",
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/court-crises\",\"slots\":[],\"then\":{\"type\":\"round/start\"}})",
-    "turn/lead(card=\"Administration-7\",faction=\"yellow\",suit=\"Administration\")",
-    "ambition/declare(ambition=\"Tycoon\",faction=\"yellow\",pips=1,suit=\"Administration\")",
-    "action/take(action=\"Influence\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":1,\"total\":1})",
-    "action/influence(faction=\"yellow\",slot=0,then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Administration\",\"done\":1,\"total\":1})",
-    "turn/copy(card=\"Mobilization-5\",faction=\"blue\")"
+    "turn/lead(card=\"Aggression-7\",faction=\"yellow\",suit=\"Aggression\")",
+    "ambition/declare(ambition=\"Keeper\",faction=\"yellow\",pips=1,suit=\"Aggression\")",
+    "campaign/parade-place(faction=\"yellow\",system=\"1-Arrow\",then={\"type\":\"turn/prelude\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"pips\":1})",
+    "action/take(action=\"Move\",faction=\"yellow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1})",
+    "action/move-pick(faction=\"yellow\",from=\"5-Arrow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1},to=\"5-Crescent\")",
+    "action/move-ships(count=2,faction=\"yellow\",from=\"5-Arrow\",then={\"type\":\"turn/pips\",\"faction\":\"yellow\",\"suit\":\"Aggression\",\"done\":1,\"total\":1},to=\"5-Crescent\")",
+    "turn/pivot(card=\"Construction-7\",faction=\"blue\",suit=\"Construction\")"
   ]
 }

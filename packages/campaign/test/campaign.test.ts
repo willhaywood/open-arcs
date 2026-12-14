@@ -30,6 +30,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   golemGate,
   golemsInPlay,
   isCampaign,
@@ -41,8 +42,11 @@ import { readOn } from './read-on.js'
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
-const options = (players: number, seed: number, extra: Partial<CampaignSetup> = {}): NewGameOptions =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, ...extra })
+const options = (players: number, seed: number, extra: Partial<CampaignSetup> = {}): NewGameOptions => {
+  const factions = SEATS.slice(0, players)
+  const fates = extra.drawFates === true ? {} : { fates: fatesForSeats(factions, extra.fates) }
+  return campaignOptions({ factions, seed, ...extra, ...fates })
+}
 
 type Ask = Extract<RuleResult['continue'], { kind: 'ask' }>
 
@@ -103,6 +107,7 @@ describe('the boundary', () => {
       seed: 1,
       npcColors: ['empire', 'blights', 'free'],
       modules: ['campaign'],
+      ext: { campaign: { fates: { red: 'steward', yellow: 'founder', blue: 'magnate' } } },
     })
     expect(isCampaign(o)).toBe(true)
 
@@ -398,8 +403,8 @@ describe('the initiative at setup (p4, 1B)', () => {
     const { result } = setUp(4, 5)
     expect(result.state.initiativeOrder).toEqual(SEATS)
     expect(result.state.log.some((l) => l.endsWith('takes the initiative'))).toBe(false)
-    expect(options(4, 5).ext).toBeUndefined()
-    expect(options(4, 5, RANDOM).ext).toEqual({ campaign: { randomInitiative: true } })
+    expect(options(4, 5).ext).toEqual({ campaign: { fates: fatesForSeats(SEATS) } })
+    expect(options(4, 5, RANDOM).ext).toEqual({ campaign: { randomInitiative: true, fates: fatesForSeats(SEATS) } })
   })
 
   it('goes to a random player, each seat in some game, and turn order goes on clockwise from them', () => {
@@ -416,9 +421,11 @@ describe('the initiative at setup (p4, 1B)', () => {
   })
 
   it('the holder is First Regent, places first, and the rest place in turn order and then in reverse', () => {
+    // With no Steward or Admiral at the table, which would take the tile themselves.
+    const fates = { red: 'founder', yellow: 'magnate', blue: 'advocate', white: 'partisan' } as const
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 6; seed++) {
-        const { result, placers } = setUp(players, seed, undefined, RANDOM)
+        const { result, placers } = setUp(players, seed, undefined, { ...RANDOM, fates })
         const order = result.state.initiativeOrder
         expect(placers).toEqual([...order, ...[...order].reverse()])
         expect(campaignState(result.state).firstRegent).toBe(order[0])

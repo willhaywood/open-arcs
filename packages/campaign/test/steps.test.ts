@@ -24,7 +24,7 @@ import {
 import type { Action, ColorId, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { CAMPAIGN_GUILDS, EVENT_CONTINUE, campaignOptions, campaignRegistry, campaignState, withCampaignState } from '../src/index.js'
+import { CAMPAIGN_GUILDS, EVENT_CONTINUE, campaignOptions, campaignRegistry, campaignState, fatesForSeats, withCampaignState } from '../src/index.js'
 import type { EventStep } from '../src/index.js'
 import { markStep } from '../src/steps.js'
 import { noSummit } from './no-summit.js'
@@ -34,8 +34,14 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const THEN: Action = { type: 'turn/lead-main', faction: 'red' }
 
+/**
+ * The fates at these tables: none with a Fate Crisis of its own (the Magnate's, the Caretaker's),
+ * so the event's steps are the Blight's, the Court's and the dice's alone.
+ */
+const TABLE = { red: 'steward', yellow: 'founder', blue: 'partisan', white: 'advocate' } as const
+
 function afterSetup(seed: number, players = 4): RuleResult {
-  let r = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -374,12 +380,13 @@ describe('the stop after each Court Crisis', () => {
 
   it('Diplomatic Fiasco: the stop comes after the discards, and says how every player stood, once', () => {
     let state = withRow(quiet(), ['cc13', 'bc02', 'bc05', 'bc08'])
-    // Blue holds three Guild cards with one agent in supply: two must go, and blue chooses.
+    // Blue holds three Guild cards beside its fate's Informants, with two agents in supply: two
+    // must go, and blue chooses.
     let courtCards = state.courtCards
     for (const id of ['bc09', 'bc13', 'bc11']) courtCards = move(courtCards, id, CourtPile.secured('blue'))
     let figures = state.figures
     const agents = contentsOf(figures, Location.reserve('blue')).filter((id) => parseFigureId(id).piece === 'Agent')
-    for (const id of agents.slice(1)) figures = move(figures, id, Location.captives('red'))
+    for (const id of agents.slice(2)) figures = move(figures, id, Location.captives('red'))
     state = { ...state, courtCards, figures }
 
     const first = courtCrises(state)
@@ -396,11 +403,12 @@ describe('the stop after each Court Crisis', () => {
     expect(askedOf(stop)).toBe('red')
     const step = stepOf(stop)
     const lines = step?.kind === 'court' ? step.lines : []
-    expect(lines.filter((l) => / has \d+ Guild cards? to \d+ agents? in supply/.test(l))).toEqual([
-      'Diplomatic Fiasco: red has 0 Guild cards to 10 agents in supply, so none must go',
-      'Diplomatic Fiasco: yellow has 0 Guild cards to 10 agents in supply, so none must go',
-      'Diplomatic Fiasco: blue has 3 Guild cards to 1 agent in supply, so 2 must go',
-      'Diplomatic Fiasco: white has 0 Guild cards to 10 agents in supply, so none must go',
+    // Each player's fate gave them protected Guild cards, which count.
+    expect(lines.filter((l) => / has \d+ Guild cards? (\(\d+ protected\) )?to \d+ agents? in supply/.test(l))).toEqual([
+      'Diplomatic Fiasco: red has 1 Guild card (1 protected) to 10 agents in supply, so none must go',
+      'Diplomatic Fiasco: yellow has 1 Guild card (1 protected) to 10 agents in supply, so none must go',
+      'Diplomatic Fiasco: blue has 4 Guild cards (1 protected) to 2 agents in supply, so 2 must go',
+      'Diplomatic Fiasco: white has 2 Guild cards (2 protected) to 10 agents in supply, so none must go',
     ])
     expect(lines.filter((l) => l.startsWith('blue discarded'))).toHaveLength(2)
     expect(lines).toContain('Diplomatic Fiasco was buried in the Court deck')
@@ -546,7 +554,7 @@ describe('whole games, stopped at every step', () => {
     let pressed = 0
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 8; seed++) {
-        const o = campaignOptions({ factions: SEATS.slice(0, players), seed })
+        const o = campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
         let r = startGame(o, registry)
         let before = r.state
         for (let i = 0; i < 6000 && r.continue.kind === 'ask'; i++) {
