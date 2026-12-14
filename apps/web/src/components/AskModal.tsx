@@ -99,8 +99,13 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
-  // The fate kept at setup, and the fate for Act II chosen at the Intermission: both drawn as the cards.
+  // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
   const fates = cont.actions.filter((a) => a.type === 'campaign/keep-fate' || a.type === 'campaign/choose-fate')
+  /*
+   * The act a fate shown here is read for: the next act's at an Intermission. Act II's fates are
+   * read by their cards; Act III's are chosen by name only (docs/24 decision 3), with no reader.
+   */
+  const readFor = fates.some((a) => a.type === 'campaign/choose-fate') ? state.act + 1 : 1
   // The total partition's remainder: whatever else the engine offered, drawn rather than lost.
   const others = cont.actions.filter(
     (a) =>
@@ -190,7 +195,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     <button
                       type="button"
                       className="am-fate-card"
-                      title={`Read the ${name}`}
+                      title={readFor <= 2 ? `Read the ${name}` : `The ${name}`}
+                      disabled={readFor > 2}
                       onClick={() => setReading(fate)}
                     >
                       <img
@@ -305,11 +311,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       </div>
       {reading !== null ? (
         // The choice of a fate for Act II reads each card's Act II objective, the one it would play.
-        <FateReader
-          fate={reading}
-          act={fates.some((a) => a.type === 'campaign/choose-fate') ? 2 : 1}
-          onClose={() => setReading(null)}
-        />
+        <FateReader fate={reading} act={readFor === 2 ? 2 : 1} onClose={() => setReading(null)} />
       ) : null}
     </div>,
     document.body,

@@ -103,6 +103,12 @@ export function NewGame(): JSX.Element {
    */
   const [campaignLore, setCampaignLore] = useState(false)
   /**
+   * Campaign, development builds only: the draw at an Intermission deals fates not built for the
+   * next act, which are played inert, so Act II can be played before its fates are built (docs/24
+   * decision 7). Players never see it.
+   */
+  const [dealUnbuilt, setDealUnbuilt] = useState(false)
+  /**
    * Campaign only: how the seats get their fates. As the rulebook has it, each player draws two
    * Fate cards and keeps one, in the game (p6). Or the table hands them out here: a fate for every
    * seat, each fate to one seat (docs/24 decision 2).
@@ -158,6 +164,7 @@ export function NewGame(): JSX.Element {
       randomInitiative: true,
       tableFirst: true,
       ...(drawFates ? { drawFates: true } : { fates: seatedFates(fates, seats) }),
+      ...(import.meta.env.DEV && dealUnbuilt ? { dev: { dealUnbuiltFates: true } } : {}),
     })
   }
 
@@ -327,6 +334,21 @@ export function NewGame(): JSX.Element {
                 <span className="ng-plaque-text">Expansion lore in the Court</span>
                 <em className="ng-plaque-sub">lore 15-28 as well as 1-14</em>
               </label>
+              {import.meta.env.DEV ? (
+                <label
+                  className={`ng-plaque${dealUnbuilt ? ' on' : ''}`}
+                  title="Development builds only. The draw at the end of Act I deals fates whose Act II is not built. They are played inert, with no setup and no objective, so Act II can be played."
+                >
+                  <input
+                    type="checkbox"
+                    checked={dealUnbuilt}
+                    disabled={revealed}
+                    onChange={(e) => setDealUnbuilt(e.target.checked)}
+                  />
+                  <span className="ng-plaque-text">Deal unbuilt fates</span>
+                  <em className="ng-plaque-sub">development only: plays Act II inert</em>
+                </label>
+              ) : null}
             </div>
           ) : null}
         </div>

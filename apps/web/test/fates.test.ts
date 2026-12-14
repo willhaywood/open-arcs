@@ -237,6 +237,21 @@ describe('a fate, read off the game', () => {
   it('the marker in words', () => {
     expect(objectiveProgress(14)).toBe('14 to go')
     expect(objectiveProgress(0)).toBe('complete')
+    expect(objectiveProgress(undefined)).toBe('not built yet')
+  })
+
+  it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
+    // Act II, as the development option deals it: the Pathfinder and a kept Steward, neither built for it.
+    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'pathfinder' }, objectives: {} })
+    for (const f of ['red', 'blue'] as const) {
+      const sheet = fateSheet(state, f)!
+      expect(sheet.left, f).toBeUndefined()
+      expect(sheet.start, f).toBeUndefined()
+      expect(sheet.objective, f).toBe('not built yet')
+      expect(objectiveProgress(sheet.left)).toBe('not built yet')
+    }
+    // The chapter's report leaves out what has no marker.
+    expect(buildChapterReport(state, state).objectives).toEqual([])
   })
 })
 

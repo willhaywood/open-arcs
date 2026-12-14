@@ -82,7 +82,7 @@ export function FateCallout({ state }: { state: GameState }): JSX.Element | null
             <span className="fate-callout-why">{s.why}</span>
             {/* Progress made, as the board's band counts it. */}
             <span className="fate-callout-left">
-              {sheet !== undefined ? `${sheet.start - s.left}/${sheet.start}` : objectiveProgress(s.left)}
+              {sheet?.start !== undefined ? `${sheet.start - s.left}/${sheet.start}` : objectiveProgress(s.left)}
             </span>
           </div>
         )

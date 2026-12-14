@@ -276,6 +276,60 @@ As built (PR F3):
   a starport is not asked; two players asked in turn order; a player whose last ships Repair &
   Destroy takes; and the fleet asked before the slots are settled.
 
+As built (PR F4):
+
+- **Steps 7 to 14** are in `choose-fate.ts` (the draw) and `next-act.ts` (the rest), routed by
+  `module.ts`. The chapters per act are `CHAPTERS_IN_ACT`, and `LAST_ACT_PLAYED` is 2: Act III's
+  four chapters have their markers (`chapterMarkers`), but no game enters Act III yet.
+- **Step 8 is an ask, not a milestone.** `campaign/act-over` asks the player with the initiative
+  for `campaign/act-setup`, labeled "Begin Act II". The web opens the act's screen on it, with
+  that button in place of New game. Closed, the screen leaves the button on the strip.
+- **Whether the next act is played is decided at step 8**, from the fates chosen
+  (`nextActPlayable`): the act is at most `LAST_ACT_PLAYED`, and the option is on or every fate
+  chosen is built for it. This differs from rule 4 of section 7 in one case: when too few fates
+  are built and the whole set is dealt, but every fate chosen happens to be built, the game goes
+  on. Nothing in the rule needs the game to stop then.
+- **Step 12 is named `campaign/act-fate-setup`**, to read as one of the act's setup steps beside
+  `campaign/act-setup`, `campaign/act-blight`, `campaign/act-ambitions` and
+  `campaign/act-arrange`.
+- **The stops at steps C and D** are sent on by the player with the initiative. The rulebook does
+  not say who. A new `EventStep` kind, `act-blight`, shows each on the event panel ("Act II
+  setup: Blight at the gates", 1 of 2, then "at the planets", 2 of 2), with the systems marked
+  on the map and the symbol rolled in place of the last event's dice. Blight is placed while the
+  supply has it, and the log says so when it runs out.
+- **Step E**: a second roll of the number die that repeats the first is rolled again, so the
+  boxes hold two clusters' resources. The rulebook does not cover a repeat.
+- **Step 13** uses the engine's `arrangeThen`, now exported from the engine's index. That is
+  the only engine change. A player whose slots hold no resource is not asked. In the saves and
+  the browser game nobody held one after the Intermission, so the ask itself was not seen in the
+  browser.
+- **An inert fate** (section 7.1): `fateActOf` is undefined for a fate not built for the current
+  act, so it has no setup, no objective marker, no chapter-end or win hooks and no Resolution
+  record. The web reads its objective as "not built yet", and the chapter report leaves it out.
+- **The draw** deals in two passes always: one card to each player, then a second to each failed
+  player while cards remain. With the option the pool is the whole set and a player who
+  completed may keep their fate, built or not. Under the gate they may keep it only if it is
+  built (rule 3). An inert fate counts as failed, with no Power lost, and the log says why.
+- **Resolution cards** (section 6): `applyEffects` returns the state and whether the side was
+  applied. A side is ready when every effect is a move to the Court deck, a scrap or a gain, and
+  every card it names has rules (`courtCard`). Law, edict, set-aside and custom effects are not
+  ready yet. No Act I side is ready, so each Resolution logs "not applied yet" and moves nothing.
+  A player's Resolutions are now a list, one per act, each with its act and whether it applied.
+- **History by act.** A chapter report carries its act, and the act's screen lists only that
+  act's chapter wins. An act's last chapter is scored in the step that starts the Intermission,
+  and the chapter counter never moves, so `finalChapterReport` now keys on the scoring itself
+  (`ambitionWins` is replaced by every scoring and nothing else) instead of the game's end. Act
+  I's last chapter had been missing from the screen since the fate choice came after the scoring.
+- **The act's screen** is closed by Begin, here or on another client: the store clears it in
+  `detectInterlude` once the game is no longer between acts. Before that fix an Undo back to the
+  stop found it still open.
+- **The fate reader in the choice of fate** offers Act II's cards. At the end of Act II the "C"
+  fates are shown by name with their reader off, as the reader has no Act III cards. A fate
+  kept into Act II under the option still shows its Act I cards in the reader.
+- **Saves.** `act-two-begin.json` stops between the acts and `act-two-chapter-one.json` is the
+  same game at Act II's first question, both under the option. The rebuild left the other saves
+  byte for byte the same.
+
 ## 6. Resolution cards as effects
 
 A Resolution card is a short list of moves. `resolve` returns them as data, and one function

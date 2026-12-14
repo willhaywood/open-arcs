@@ -199,6 +199,29 @@ describe('the panel', () => {
       sub: '2 of 2',
     })
     expect(headOf({ ...EDICT, part: 'change', policy: 'war' })).toEqual({ title: 'The Imperial Policy changed', sub: undefined })
+    // A new act's setup: the Blight at the gates, then at the planets.
+    const gates: EventStep = { kind: 'act-blight', part: 'gates', act: 2, symbol: undefined, lines: [], systems: ['1-Gate'] }
+    expect(headOf(gates)).toEqual({ title: 'Act II setup: Blight at the gates', sub: '1 of 2' })
+    expect(headOf({ ...gates, part: 'planets', symbol: 'Hex' })).toEqual({ title: 'Act II setup: Blight at the planets', sub: '2 of 2' })
+  })
+
+  it("draws a new act's Blight with what it did and the symbol rolled, and not the last event's dice", () => {
+    const step: EventStep = {
+      kind: 'act-blight',
+      part: 'planets',
+      act: 2,
+      symbol: 'Crescent',
+      lines: ['Act II setup: the event die shows Crescent', 'Act II setup: damaged Blight placed at 3-Crescent'],
+      systems: ['3-Crescent'],
+    }
+    const state = at(step)
+    const html = drawn(state, stop('red'))
+    expect(html).toContain('Setup D.')
+    expect(html).toContain('damaged Blight placed at 3-Crescent')
+    expect(html).toContain('<span class="es-die">Crescent</span>')
+    // The roll held is an earlier event's: its cluster is not this step's.
+    expect(html).not.toContain('Cluster 4')
+    expect(stepMarks(state, stop('red'))).toEqual({ systems: ['3-Crescent'], mark: 'changed' })
   })
 
   it('draws one control for the one option, and one for anything else it is ever given', () => {

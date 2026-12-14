@@ -30,10 +30,22 @@ export type FateId = (typeof FATE_SETS)['A' | 'B' | 'C'][number]
 export const SET_OF_ACT = { 1: 'A', 2: 'B', 3: 'C' } as const
 export type Act = keyof typeof SET_OF_ACT
 
+/** How many chapters each act is: three, three and four (p7). */
+export const CHAPTERS_IN_ACT: Readonly<Record<Act, number>> = { 1: 3, 2: 3, 3: 4 }
+
+/**
+ * The last act this preview plays. Act II ends on its Intermission, and the "C" fates are chosen
+ * there by name only (docs/24 decision 3): Act III's chapters and its end are not built.
+ */
+export const LAST_ACT_PLAYED: Act = 2
+
+/** "I", "II", "III": an act as the cards and the rulebook number it. */
+export const ACT_NAME: Readonly<Record<Act, string>> = { 1: 'I', 2: 'II', 3: 'III' }
+
 /** The "A" fates, which Act I is played with, all of them built. */
 export const FATES = FATE_SETS.A
 
-/** The "B" fates, drawn for Act II. None is built. */
+/** The "B" fates, drawn for Act II. None is built yet. */
 export const ACT_TWO_FATES = FATE_SETS.B
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */
@@ -134,6 +146,24 @@ export type EventStep =
       /** What the Crisis did, in the log's words. Empty until it is done. */
       readonly lines: readonly string[]
       /** The systems it changed, for the map to mark. */
+      readonly systems: readonly SystemId[]
+    }
+  /**
+   * The Blight a new act's setup spreads (`next-act.ts`), shown a part at a time: one damaged
+   * Blight at each gate with no Blight and no ships (step C), then one at the rolled symbol's
+   * planet in each cluster, or at the cluster's other planets where that one has Blight (step D).
+   * The player with the initiative sends the game on.
+   */
+  | {
+      readonly kind: 'act-blight'
+      readonly part: 'gates' | 'planets'
+      /** The act being set up. */
+      readonly act: Act
+      /** For the planets: the symbol the event die showed. */
+      readonly symbol: PlanetSymbol | undefined
+      /** What the part did, in the log's words. */
+      readonly lines: readonly string[]
+      /** Where it placed Blight, for the map to mark. */
       readonly systems: readonly SystemId[]
     }
   /**
@@ -287,6 +317,13 @@ export interface CampaignState {
    */
   readonly tableFirst: boolean
   /**
+   * A development option: the draw at an Intermission deals the next act's whole set, fates not
+   * built for it included, so the next act can be played before enough fates are built (docs/24
+   * section 7.1). A fate not built for the act it is played in is inert: no setup, no objective
+   * marker and no Resolution. It arrives in the game's options and is never changed.
+   */
+  readonly dealUnbuiltFates: boolean
+  /**
    * The Fate cards each player holds while the fates are drawn (`fates.ts`): the two dealt, then
    * the one kept. Empty before the deal and once the fates are revealed.
    */
@@ -321,10 +358,10 @@ export interface CampaignState {
     | { readonly faction: FactionId; readonly system: SystemId; readonly alone: boolean }
     | undefined
   /**
-   * Each player's Resolution card, resolved when the act ends (`resolution.ts`). Empty until
-   * then.
+   * Each player's Resolution cards, one for each act they resolved one in, in act order
+   * (`resolution.ts`). A fate with no objective marker resolves none. Empty until Act I ends.
    */
-  readonly resolutions: Readonly<Partial<Record<FactionId, Resolution>>>
+  readonly resolutions: Readonly<Partial<Record<FactionId, readonly Resolution[]>>>
   /**
    * Each player's Power as the act ended, after Resolve Fate and before the Intermission halves
    * it: the act's result (`intermission.ts`). Empty until the act ends.
@@ -340,8 +377,10 @@ export interface CampaignState {
   readonly nextFates: Readonly<Partial<Record<FactionId, FateId>>>
 }
 
-/** A fate player's Act I Resolution card, as the act left it (`resolution.ts`). */
+/** A player's Resolution card for one act, as the act left it (`resolution.ts`). */
 export interface Resolution {
+  /** The act it ended. */
+  readonly act: Act
   readonly fate: FateId
   readonly completed: boolean
   /** The space the objective marker stood on: how far short a failed objective fell. */
@@ -353,6 +392,11 @@ export interface Resolution {
    * each of its effects says (`describeEffect`).
    */
   readonly steps: readonly string[]
+  /**
+   * Whether the card's side was applied: only once every card it names has rules, and not before
+   * (`applyEffects`). Until then the steps are listed and change nothing.
+   */
+  readonly applied: boolean
 }
 
 const NOT_STARTED: CampaignState = {
@@ -369,6 +413,7 @@ const NOT_STARTED: CampaignState = {
   drawFates: false,
   randomInitiative: false,
   tableFirst: false,
+  dealUnbuiltFates: false,
   fateDraw: {},
   objectives: {},
   summit: undefined,

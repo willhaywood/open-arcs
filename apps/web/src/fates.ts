@@ -18,6 +18,7 @@ import {
   STEWARD_OBJECTIVE,
   fateOf,
   fatesForSeats,
+  isBuilt,
   objectiveOf,
   standing,
 } from '@arcs/campaign'
@@ -41,10 +42,13 @@ export interface FateSheet {
   readonly fate: FateId
   readonly name: string
   readonly objective: string
-  /** The space the objective marker stands on. 0 is complete. */
-  readonly left: number
-  /** The space it started on, by player count. */
-  readonly start: number
+  /**
+   * The space the objective marker stands on. 0 is complete. Undefined for a fate not built for
+   * the act being played, which is played inert and has no objective marker (docs/24 section 7.1).
+   */
+  readonly left: number | undefined
+  /** The space it started on, by player count. Undefined for a fate played inert. */
+  readonly start: number | undefined
   readonly standing: Standing | undefined
   readonly cards: readonly FateCard[]
   /** The Believer's Faithful stack, top first: the cards Teach has still to attach. Absent for any other fate. */
@@ -87,14 +91,16 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
   const fate = fateOf(state, faction)
   if (fate === undefined) return undefined
   const info = FATE[fate]
-  const start = START[fate]?.[state.factions.length] ?? 0
+  // A fate is played inert in an act it is not built for, which only a development game deals.
+  const built = isBuilt(fate, state.act === 2 || state.act === 3 ? state.act : 1)
+  const start = built ? (START[fate]?.[state.factions.length] ?? 0) : undefined
   return {
     faction,
     fate,
     name: info.name,
-    objective: info.objective ?? 'not built yet',
+    objective: built ? (info.objective ?? 'not built yet') : 'not built yet',
     // Before setup has placed the marker it stands where it will start.
-    left: objectiveOf(state, faction) ?? start,
+    left: built ? (objectiveOf(state, faction) ?? start) : undefined,
     start,
     standing: standing(state, faction),
     cards: info.cards.map((id) => {
@@ -135,8 +141,12 @@ export function stackLine(stack: readonly string[]): string {
   return `${stack.length} Faithful card${stack.length === 1 ? '' : 's'} in the stack, ${courtCard(stack[0]!).name} on top`
 }
 
-/** "14 to go", or "complete": the objective marker in the words every surface uses. */
-export function objectiveProgress(left: number): string {
+/**
+ * "14 to go", or "complete": the objective marker in the words every surface uses. "not built
+ * yet" for a fate played inert, which has no marker.
+ */
+export function objectiveProgress(left: number | undefined): string {
+  if (left === undefined) return 'not built yet'
   return left === 0 ? 'complete' : `${left} to go`
 }
 

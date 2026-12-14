@@ -178,6 +178,31 @@ export function dealCampaignCourt(state: GameState): GameState {
   )
 }
 
+/**
+ * Act II and III setup B: "Shuffle the Court deck", deal the row again, 3 cards at two players and
+ * 4 at three or four, and the Imperial Council goes back In Session. Clear Court has already
+ * returned the row, the cards attached to it and the Council's agents (`intermission.ts`). Who
+ * holds the First Regent's title does not change.
+ */
+export function dealActCourt(state: GameState): GameState {
+  const row = courtSlots(state.factions.length)
+  const [order, rng] = shuffle(state.rng, contentsOf(state.courtCards, CourtPile.deck()))
+  // A pile keeps the order cards arrive in, so the deck is lifted out and put back shuffled.
+  let courtCards = moveAll(moveAll(state.courtCards, order, BOX), order, CourtPile.deck())
+  for (const n of row) {
+    const top = contentsOf(courtCards, CourtPile.deck())[0]
+    if (top !== undefined && cardIn({ ...state, courtCards }, n) === undefined) courtCards = move(courtCards, top, CourtPile.slot(n))
+  }
+  const dealt = row.flatMap((n) => {
+    const card = cardIn({ ...state, courtCards }, n)
+    return card === undefined ? [] : [courtCard(card).name]
+  })
+  return withCampaignState(
+    said({ ...state, courtCards, rng }, `The Court deck is shuffled. The Court: the Imperial Council in session, then ${dealt.join(', ')}`),
+    { council: 'in session' },
+  )
+}
+
 /** The `courtSlots` hook: the Council's slot is open while it is In Session, and closed Decided. */
 export function campaignCourtSlots(state: GameState): readonly number[] | undefined {
   if (campaignState(state).council !== 'in session') return undefined

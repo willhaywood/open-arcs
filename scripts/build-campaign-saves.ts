@@ -18,8 +18,10 @@
  * a spent Golem waiting for its player to choose the rival it goes to, and rivals' Golems to take
  * with Stone-Speakers. Three are the Partisan's: Informants' Spy on offer, a rival choosing which of
  * tied cards to give back, and a seize by Provoking Outrage on offer. Two are the Believer's:
- * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. The last two are
- * Act I's end: its last question, and the first choice of a fate for Act II after it.
+ * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. Two are Act I's
+ * end: its last question, and the first choice of a fate for Act II after it. The last two are
+ * Act II under the development option that plays its fates inert: the stop between the acts, and
+ * Act II's first chapter.
  *
  *   npm run saves:campaign
  *
@@ -800,7 +802,7 @@ function actEnd(): Parked[] {
           r.state.factions.reduce((a, b) => ((power[b] ?? 0) > (power[a] ?? 0) ? b : a))
         const before = leader(r.state.power)
         const after = leader(campaignState(next.state).actPower)
-        const resolved = Object.values(campaignState(next.state).resolutions)
+        const resolved = Object.values(campaignState(next.state).resolutions).map((cards) => cards?.at(-1))
         const done = resolved.filter((x) => x?.completed === true).length
         const both = done > 0 && done < resolved.length
         const score = (after !== before ? 100 : 0) + (both ? 50 : 0) + done * 10
@@ -831,10 +833,36 @@ function actEnd(): Parked[] {
   ]
 }
 
+/**
+ * Act II, under the development option that deals fates not built for it, which are played inert
+ * (docs/24 decision 7): a four-fate game walked through Act I to the stop between the acts, and
+ * the same game on to the first question of Act II's first chapter.
+ */
+function actTwo(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates), dev: { dealUnbuiltFates: true } })
+    let r = startGame(options, registry)
+    let between: RuleResult | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (between === undefined && ask.actions.some((a) => a.type === 'campaign/act-setup')) between = r
+      if (r.state.act === 2 && r.state.chapter === 1) {
+        return [
+          { file: 'act-two-begin.json', what: 'the stop between Acts I and II, with every fate dealt for Act II inert', seed, options, result: between! },
+          { file: 'act-two-chapter-one.json', what: `Act II's first chapter, ${ask.faction}'s first question, every fate inert`, seed, options, result: r },
+        ]
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  throw new Error('no game reached Act II under the development option')
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -872,6 +900,11 @@ const readme = [
   'In `act-end.json` any choice ends Act I. Each player then chooses a fate for Act II, and the',
   'Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is',
   'the same game on the first of those choices.',
+  '',
+  'The `act-two-` games are set up with the development option that deals fates not built for',
+  'Act II, which are played inert: no setup and no objective. `act-two-begin.json` is stopped',
+  'between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II\'s first',
+  'chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

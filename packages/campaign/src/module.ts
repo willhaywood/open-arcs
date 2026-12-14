@@ -110,6 +110,7 @@ import {
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { performChooseFate } from './choose-fate.js'
+import { actOf } from './fate-acts.js'
 import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import {
   beginIntermission,
@@ -120,6 +121,15 @@ import {
   performSettleSlots,
 } from './intermission.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
+import {
+  chapterMarkers,
+  performActAmbitions,
+  performActArrange,
+  performActBlight,
+  performActOver,
+  performActSetup,
+  performFateSetUp,
+} from './next-act.js'
 import { performLeague, performLeagueGain } from './magnate.js'
 import {
   afterInitiative,
@@ -134,7 +144,7 @@ import {
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
-import { CAMPAIGN_MODULE, campaignState } from './state.js'
+import { CAMPAIGN_MODULE, CHAPTERS_IN_ACT } from './state.js'
 import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
 import {
@@ -175,42 +185,35 @@ import {
 
 export { CAMPAIGN_MODULE } from './state.js'
 
-/** Act I is three chapters. Acts II and III are not built (docs/23 decision 3). */
-export const ACT_ONE_CHAPTERS = 3
+/** Act I is three chapters (`CHAPTERS_IN_ACT`). */
+export const ACT_ONE_CHAPTERS = CHAPTERS_IN_ACT[1]
 
 /**
  * The end of a chapter, in place of the base game's win check.
  *
  * The base check ends the game at a power threshold or after chapter five. An act has no power
- * threshold and Act I has three chapters, so both halves differ. After the third comes the
- * Intermission, a step at a time (`intermission.ts`).
+ * threshold, and is three chapters, three or four by act, so both halves differ. After the act's
+ * last comes the Intermission, a step at a time (`intermission.ts`), and then the next act's setup
+ * or the game's end (`next-act.ts`).
  */
 function performCheckAct(scored: GameState): RuleResult {
   // The chapter has just been scored: each first place moves its winner's objective marker, and
   // then the objectives that read the map at the end of a chapter read it.
   const state = advanceForChapterEnd(advanceForWins(scored))
-  if (state.chapter < ACT_ONE_CHAPTERS) {
+  if (state.chapter < CHAPTERS_IN_ACT[actOf(state)]) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
   return beginIntermission(state)
 }
 
 /**
- * After the Intermission. Act II is not built, so the game stops here and names the act's leader,
- * the way the base game's last chapter does. The act's result is the Power before it was halved.
+ * A chapter starts as the base game's do, with the chapter's ambition markers set by the act
+ * (setup A, p7): the base rules know only Act I's.
  */
-function actOver(state: GameState): RuleResult {
-  const { actPower } = campaignState(state)
-  const leader = state.factions.reduce((a, b) => ((actPower[b] ?? 0) > (actPower[a] ?? 0) ? b : a))
-  const power = actPower[leader] ?? 0
-  return {
-    state: { ...state, isOver: true, winners: [leader] },
-    continue: C.gameOver(
-      [leader],
-      `Act I ended after ${ACT_ONE_CHAPTERS} chapters; ${leader} leads with ${power} power. ` +
-        'The campaign preview stops here',
-    ),
-  }
+function performStartChapter(state: GameState, action: Action): RuleResult {
+  const started = TurnModule.perform(state, action)
+  const next = started.state
+  return { ...started, state: { ...next, ambitionable: chapterMarkers(next.chapter, actOf(next)) } }
 }
 
 /** A campaign rule's result, or the base rules' when the campaign has nothing to add. */
@@ -271,8 +274,21 @@ export const CampaignModule: RuleModule = {
         return performSettleSlots(state)
       case 'campaign/choose-fate':
         return performChooseFate(state, action)
+      // The act's end and the next act's setup, in the order they run (`next-act.ts`).
       case 'campaign/act-over':
-        return actOver(state)
+        return performActOver(state)
+      case 'campaign/act-setup':
+        return performActSetup(state)
+      case 'campaign/act-blight':
+        return performActBlight(state, action)
+      case 'campaign/act-ambitions':
+        return performActAmbitions(state)
+      case 'campaign/act-fate-setup':
+        return performFateSetUp(state, action)
+      case 'campaign/act-arrange':
+        return performActArrange(state, action)
+      case 'chapter/start':
+        return performStartChapter(state, action)
       case 'action/move-ships':
       case 'action/move-more-go': {
         // Imperial ships moved alone by Imperial Officers' holder go on by a leg of their own.

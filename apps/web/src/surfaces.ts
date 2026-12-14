@@ -430,6 +430,11 @@ const STRIP = [
    */
   'vox/done',
   'vox/free-seize',
+  /*
+   * Campaign: the stop between two acts. The act's screen draws it as its footer's button
+   * (`GameOverScreen`); once that screen is closed, the strip still begins the next act.
+   */
+  'campaign/act-setup',
 ]
 
 const TABLE: readonly (readonly [Surface, readonly string[]])[] = [

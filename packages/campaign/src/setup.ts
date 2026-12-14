@@ -222,6 +222,17 @@ export function performStart(state: GameState, action: Action): RuleResult {
   return { state: setUpFates(started), continue: C.then(RollEmpire()) }
 }
 
+/**
+ * The resources of the planets in two clusters, which a two-player game sets out on the ambition
+ * boxes: the Empire's clusters at setup (step Q), and two rolled clusters at the start of Acts II
+ * and III (setup E, `next-act.ts`).
+ */
+export function clusterResources(clusters: readonly number[]): Resource[] {
+  return allSystems()
+    .filter((s) => !s.isGate && !s.fateOnly && clusters.includes(s.cluster) && s.resource !== null)
+    .map((s) => s.resource as Resource)
+}
+
 /** Step 3. */
 export function performEmpire(state: GameState): RuleResult {
   const [clusters, rng] = pick(state.rng, EMPIRE_CLUSTER_PAIRS)
@@ -241,12 +252,7 @@ export function performEmpire(state: GameState): RuleResult {
   // Step Q, two players only: the six resource tokens matching the planets in the Empire's clusters
   // go on the ambition boxes, out of the supply. The base setup's rule reads the clusters a board
   // leaves out, and the campaign leaves none out, so it set out nothing.
-  const boxed =
-    state.factions.length === 2
-      ? allSystems()
-          .filter((s) => !s.isGate && !s.fateOnly && clusters.includes(s.cluster) && s.resource !== null)
-          .map((s) => s.resource as Resource)
-      : []
+  const boxed = state.factions.length === 2 ? clusterResources(clusters) : []
   const next: GameState = {
     ...state,
     figures,

@@ -13,11 +13,15 @@
  * Same shell and reasoning as the chapter interlude: portalled, outside `Watching` (a finished
  * game has nothing left to guard — every seat and spectator gets the screen), dismissable, and
  * reopenable from the side panel's "View summary".
+ *
+ * A campaign uses it between two acts as well: the act's result is the same screen, and its
+ * footer begins the next act in place of a new game. Dismissed, the next act is begun from the
+ * strip (`surfaces.ts`).
  */
 
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FATE, actPowerOf, nextFateOf, resolutionOf } from '@arcs/campaign'
+import { CHAPTERS_IN_ACT, FATE, actPowerOf, nextFateOf, resolutionOf } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
@@ -25,7 +29,7 @@ import type { Continue, FactionId, GameState } from '@arcs/engine'
 import { asset } from '../assets.js'
 import { actTwoArt } from '../campaign-art.js'
 import { fateSheet } from '../fates.js'
-import { store, useInterlude } from '../store.js'
+import { betweenActs, store, useInterlude } from '../store.js'
 import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
 import { FateReader } from './FateReader.js'
@@ -42,7 +46,8 @@ export function GameOverScreen({
   cont: Continue
 }): JSX.Element | null {
   useInterlude()
-  const open = store.interlude?.kind === 'gameOver'
+  // Campaign: the screen between two acts is this one, with the next act begun from it.
+  const open = store.interlude?.kind === 'gameOver' || store.interlude?.kind === 'actOver'
 
   /*
    * The history is a full journal replay — cheap enough to do once, not per render. Keyed on the
@@ -56,12 +61,20 @@ export function GameOverScreen({
   if (!open || history === null) return null
 
   const winner = history.winner
-  const reason = cont.kind === 'gameOver' ? cont.reason : history.reason
+  // Campaign, between acts: the game goes on, and the act's leader is named as its end would.
+  const begin = betweenActs(cont) && cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/act-setup') : []
+  const act = state.act === 1 || state.act === 2 || state.act === 3 ? state.act : undefined
+  const reason =
+    cont.kind === 'gameOver'
+      ? cont.reason
+      : begin.length > 0 && act !== undefined
+        ? `Act ${roman(act)} ended after ${CHAPTERS_IN_ACT[act]} chapters; ${winner} leads with ${history.standings[0]!.power} power`
+        : history.reason
   // Campaign: the act's result is ranked; the Intermission then halved the Power for the next act.
   const intermission = actPowerOf(state) !== undefined
 
   return createPortal(
-    <div className="draft interlude gos" role="dialog" aria-label="Game over">
+    <div className="draft interlude gos" role="dialog" aria-label={begin.length > 0 ? 'Act over' : 'Game over'}>
       <div className="il-col">
         {/* No borrowed art here — the grand-ambitions strips are score charts, not banners. */}
         <header className="gos-banner">
@@ -74,7 +87,7 @@ export function GameOverScreen({
             <span className="il-sub">
               The Intermission cleared the Court, destroyed the damaged pieces and halved the Power, and{' '}
               <span style={{ color: colorOf(state.initiativeOrder[0]!) }}>{state.initiativeOrder[0]}</span> took
-              the initiative for Act II.
+              the initiative for Act {roman(state.act + 1)}.
             </span>
           ) : null}
         </header>
@@ -88,7 +101,7 @@ export function GameOverScreen({
             </span>
             {intermission ? <NextAct state={state} faction={winner} /> : null}
             <FateOutcome state={state} faction={winner} open />
-            <ChapterWins history={history} faction={winner} />
+            <ChapterWins history={history} faction={winner} act={state.act} />
             <FinalHoldings state={state} faction={winner} />
           </div>
         </div>
@@ -103,16 +116,24 @@ export function GameOverScreen({
                 <span className="gos-runner-power">{numberText(s.power)} power</span>
                 {intermission ? <NextAct state={state} faction={s.faction} /> : null}
                 <FateOutcome state={state} faction={s.faction} />
-                <ChapterWins history={history} faction={s.faction} compact />
+                <ChapterWins history={history} faction={s.faction} act={state.act} compact />
               </div>
             ))}
           </div>
         ) : null}
 
         <footer className="il-foot">
-          <button className="il-continue" onClick={() => store.reset()}>
-            New game
-          </button>
+          {begin.length > 0 ? (
+            begin.map((a, i) => (
+              <button key={i} className="il-continue" onClick={() => store.apply(a)}>
+                {String(a['label'] ?? 'Begin the next act')}
+              </button>
+            ))
+          ) : (
+            <button className="il-continue" onClick={() => store.reset()}>
+              New game
+            </button>
+          )}
           <button className="il-close" onClick={() => store.dismissInterlude()}>
             Close
           </button>
@@ -164,7 +185,8 @@ function LeaderPortrait({
 /**
  * Campaign: the fate a player chose for the next act at the Intermission, and the Power they start
  * it with once the Intermission has halved it. Every player chooses one, so a player without one
- * has not reached the choice yet and shows nothing.
+ * has not reached the choice yet and shows nothing. An Act II fate is shown by its cards; an Act
+ * III fate by its name alone (docs/24 decision 3).
  */
 function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element | null {
   const fate = nextFateOf(state, faction)
@@ -172,10 +194,10 @@ function NextAct({ state, faction }: { state: GameState; faction: FactionId }): 
   return (
     <>
       <span className="gos-next-act">
-        Act II as the {FATE[fate].name}, from {numberText(state.power[faction] ?? 0)} power
+        Act {roman(state.act + 1)} as the {FATE[fate].name}, from {numberText(state.power[faction] ?? 0)} power
         {state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
       </span>
-      <ActTwoCards fate={fate} />
+      {state.act === 1 ? <ActTwoCards fate={fate} /> : null}
     </>
   )
 }
@@ -232,16 +254,19 @@ function FateOutcome({
 }): JSX.Element | null {
   const sheet = fateSheet(state, faction)
   if (sheet === undefined) return null
-  const resolution = resolutionOf(state, faction)
+  // This act's card: a player whose fate was inert in it resolved none, and has an older one.
+  const resolution = resolutionOf(state, faction, state.act === 2 || state.act === 3 ? state.act : 1)
   const done = sheet.left === 0
   const outcome =
-    resolution === undefined
-      ? done
-        ? 'objective complete'
-        : `${sheet.left} short of the objective`
-      : resolution.completed
-        ? 'objective complete'
-        : `failed by ${resolution.short}: −${resolution.powerLost} power`
+    sheet.left === undefined
+      ? 'played inert, with no objective: it counts as failed, and no Power is lost'
+      : resolution === undefined
+        ? done
+          ? 'objective complete'
+          : `${sheet.left} short of the objective`
+        : resolution.completed
+          ? 'objective complete'
+          : `failed by ${resolution.short}: −${resolution.powerLost} power`
   return (
     <>
       <span className={`gos-fate${done ? ' done' : ''}`}>
@@ -265,13 +290,16 @@ function FateOutcome({
 function ChapterWins({
   history,
   faction,
+  act,
   compact = false,
 }: {
   history: GameHistory
   faction: FactionId
+  /** The act that ended: a campaign's screen reads that act's chapters only. */
+  act: number
   compact?: boolean
 }): JSX.Element | null {
-  const lines = history.chapters.flatMap((ch) =>
+  const lines = history.chapters.filter((ch) => ch.act === act).flatMap((ch) =>
     ch.results.flatMap((r) =>
       r.awards
         .filter((a) => a.faction === faction)

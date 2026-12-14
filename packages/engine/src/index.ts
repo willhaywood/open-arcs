@@ -61,6 +61,7 @@ export { CheckSeize, StartChapter, StartRound, TurnModule } from './rules/turn.j
 export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,
+  arrangeThen,
   canTake,
   offerMoveMore,
   overflowThen,

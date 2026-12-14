@@ -5377,11 +5377,15 @@ button {
   cursor: zoom-in;
   transition: transform 0.15s ease;
 }
-.am-fate-card:hover,
+.am-fate-card:hover:not(:disabled),
 .am-fate-card:focus-visible {
   transform: translateY(-3px);
   outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+/* An Act III fate is chosen by name only: there is nothing to read. */
+.am-fate-card:disabled {
+  cursor: default;
 }
 .am-act {
   font-family: inherit;
