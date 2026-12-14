@@ -12,6 +12,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   resolutionOf,
   withCampaignState,
 } from '../src/index.js'
@@ -25,7 +26,7 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
 function afterSetup(fates: Partial<Record<FactionId, FateId>>, seed = 5): GameState {
-  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed, fates }), registry)
+  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -64,14 +65,6 @@ describe('Resolve Fate', () => {
     expect(r.state.log).toContain('yellow, the Magnate, completed their objective')
     expect(r.state.log).toContain('white, the Admiral, failed their objective by 4 and lost 4 Power')
     expect(r.state.log).toContain("white's Resolution: scrap the Use Imperial Foundries edict from the rules booklet")
-  })
-
-  it('a player with no fate resolves nothing and keeps their Power', () => {
-    const base = afterSetup(THREE)
-    const r = endAct({ ...base, power: { red: 2, yellow: 2, blue: 2, white: 5 } }, { red: 3, yellow: 3, blue: 3 })
-    expect(resolutionOf(r.state, 'white')).toBeUndefined()
-    expect(actPowerOf(r.state)?.['white']).toBe(5)
-    expect(Object.keys(campaignState(r.state).resolutions).sort()).toEqual(['blue', 'red', 'yellow'])
   })
 
   it('nothing is resolved before the act ends', () => {

@@ -54,6 +54,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   golemGate,
   golemToken,
   golemsInPlay,
@@ -80,7 +81,7 @@ const registry = campaignRegistry().register({
 const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...state.ruleChain, 'test-terminal'] })
 
 const options = (players: number, seed: number, fates: Partial<Record<FactionId, FateId>> = {}) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, fates })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) })
 
 function afterSetup(seed: number, players = 3, fates: Partial<Record<FactionId, FateId>> = {}): RuleResult {
   let r = startGame(options(players, seed, fates), registry)
@@ -274,7 +275,8 @@ describe('Golem Beacon: Awaken', () => {
   })
 
   it("counts a 2-player game's ambition-box tokens as a rival's", () => {
-    const two = afterSetup(5, 2, { yellow: 'caretaker' }).state
+    // Red the Admiral: Imperial Officers is a Weapon, and so adds to no ambition here.
+    const two = afterSetup(5, 2, { red: 'admiral', yellow: 'caretaker' }).state
     const bare = emptied(emptied(two, 'red'), 'yellow')
     const open = openSlots(bare.resources, slotsOf(bare, 'yellow')).length
     // The resources that score an ambition, and its box's tokens; Weapons score nothing.

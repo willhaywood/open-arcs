@@ -44,6 +44,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   favorsOf,
   isRegent,
   leagueTokens,
@@ -59,8 +60,14 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const THEN: Action = { type: 'turn/lead-main', faction: 'red' }
 
+/**
+ * The fates at these tables: red the Steward and First Regent, and no Magnate, as the tests put the
+ * Merchant League where they need it.
+ */
+const TABLE = { red: 'steward', yellow: 'founder', blue: 'partisan', white: 'advocate' } as const
+
 const options = (players: number, seed: number) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
 
 function afterSetup(seed: number, players = 4): RuleResult {
   let r = startGame(options(players, seed), registry)
@@ -689,11 +696,15 @@ describe('the Imperial Trust', () => {
 
   it('counts toward the First Regent\'s ambitions, and nobody else\'s', () => {
     const state = withTrust(['Relic', 'Relic', 'Psionic', 'Material', 'Fuel', 'Weapon'])
-    expect(metric(state, 'red', 'Keeper')).toBe(2)
-    expect(metric(state, 'red', 'Empath')).toBe(1)
-    expect(metric(state, 'red', 'Tycoon')).toBe(2)
+    // What the Trust adds to what each player's own cards count already.
+    const none = withTrust([])
+    const added = (f: FactionId, ambition: 'Keeper' | 'Empath' | 'Tycoon'): number =>
+      metric(state, f, ambition) - metric(none, f, ambition)
+    expect(added('red', 'Keeper')).toBe(2)
+    expect(added('red', 'Empath')).toBe(1)
+    expect(added('red', 'Tycoon')).toBe(2)
     for (const f of ['yellow', 'blue', 'white'] as const) {
-      expect([metric(state, f, 'Keeper'), metric(state, f, 'Empath'), metric(state, f, 'Tycoon')]).toEqual([0, 0, 0])
+      expect([added(f, 'Keeper'), added(f, 'Empath'), added(f, 'Tycoon')]).toEqual([0, 0, 0])
     }
   })
 

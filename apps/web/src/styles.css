@@ -5481,7 +5481,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-/* The fate's illustration (`FaceArt` crops the card to it). Empty for a player with no fate. */
+/* The fate's illustration (`FaceArt` crops the card to it). */
 .sm-face {
   flex: none;
   width: 88px;
@@ -7213,7 +7213,6 @@ button {
   border-color: var(--gold);
   color: var(--gold);
 }
-.es-none,
 .es-favors {
   font-size: 11.5px;
   color: var(--muted);

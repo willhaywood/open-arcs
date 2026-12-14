@@ -7,7 +7,7 @@
  * Rendered to markup, with no browser: the images' labels are the thing asserted.
  */
 
-import { HEARTH, campaignOptions, golemToken, withCampaignState } from '@arcs/campaign'
+import { HEARTH, campaignOptions, fatesForSeats, golemToken, withCampaignState } from '@arcs/campaign'
 import { ResourceSlot, applyExternal, contentsOf, move, parseResourceToken, startGame } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 import { createElement } from 'react'
@@ -22,7 +22,7 @@ const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
 /** Blue the Caretaker, after setup. */
 function withCaretaker(): GameState {
-  let r = startGame(campaignOptions({ factions: SEATS, seed: 5, fates: { blue: 'caretaker' } }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS, seed: 5, fates: fatesForSeats(SEATS, { blue: 'caretaker' }) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

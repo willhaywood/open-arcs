@@ -85,22 +85,18 @@ function favorsHeld(state: GameState, holder: FactionId): [string, number][] {
 
 /**
  * The table, a row to a player: the fate they play, their standing with the Empire and the
- * Favors they hold. A player with no fate has no face, and keeps the column so the rows line up.
+ * Favors they hold.
  */
 function Table({ state }: { state: GameState }): JSX.Element {
-  const faces = state.factions.map((f) => faceOf(state, f))
-  const anyFace = faces.some((face) => face !== undefined)
   return (
     <div className="sm-table">
-      {state.factions.map((f, i) => {
-        const face = faces[i]
+      {state.factions.map((f) => {
+        const face = faceOf(state, f)
         const held = favorsHeld(state, f)
         return (
           <div key={f} className="sm-seat">
             {face !== undefined ? (
               <FaceArt face={face} className="sm-face" style={{ boxShadow: `0 0 0 1px ${colorOf(f)}` }} />
-            ) : anyFace ? (
-              <span className="sm-face" />
             ) : null}
             <div className="sm-seat-body">
               <div className="sm-seat-who">

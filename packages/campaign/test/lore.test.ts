@@ -36,17 +36,24 @@ import {
 import type { Action, ColorId, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { COUNCIL_SLOT, campaignOptions, campaignRegistry, campaignState, isRegent, withCampaignState } from '../src/index.js'
+import { COUNCIL_SLOT, campaignOptions, campaignRegistry, campaignState, fatesForSeats, isRegent, withCampaignState } from '../src/index.js'
 import { noSummit } from './no-summit.js'
 import { readOn, rolled } from './read-on.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
+
+/**
+ * The fates at these tables: none with lore of its own (the Steward's Imperial Authority, the
+ * Caretaker's Golem cards), and none that takes the First Regent tile, so red holds it.
+ */
+const TABLE = { red: 'founder', yellow: 'magnate', blue: 'advocate', white: 'partisan' } as const
+
 const THEN: Action = { type: 'turn/lead-main', faction: 'red' }
 const BASE_LORE = LORE.filter((c) => c.set === 'base').map((c) => c.id)
 
 const options = (players: number, seed: number) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
 
 function afterSetup(seed: number, players = 4): RuleResult {
   let r = startGame(options(players, seed), registry)
@@ -139,7 +146,7 @@ describe('setup: lore in the Court deck', () => {
 
 describe('the setup option: expansion lore', () => {
   const withExpansion = (players: number, seed: number) =>
-    campaignOptions({ factions: SEATS.slice(0, players), seed, expansionLore: true })
+    campaignOptions({ factions: SEATS.slice(0, players), seed, expansionLore: true, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
 
   function dealt(o: ReturnType<typeof withExpansion>): GameState {
     let r = startGame(o, registry)
@@ -150,9 +157,9 @@ describe('the setup option: expansion lore', () => {
   }
 
   it('is carried in the game\'s options, and a game set up without it has no trace of it', () => {
-    expect(withExpansion(4, 7).ext).toEqual({ campaign: { expansionLore: true } })
-    expect('ext' in options(4, 7)).toBe(false)
-    expect(campaignOptions({ factions: [...SEATS], seed: 7, expansionLore: false })).toEqual(options(4, 7))
+    expect(withExpansion(4, 7).ext).toEqual({ campaign: { expansionLore: true, fates: TABLE } })
+    expect(options(4, 7).ext).toEqual({ campaign: { fates: TABLE } })
+    expect(campaignOptions({ factions: [...SEATS], seed: 7, expansionLore: false, fates: fatesForSeats([...SEATS], TABLE) })).toEqual(options(4, 7))
     expect(campaignState(dealt(withExpansion(4, 7))).expansionLore).toBe(true)
     expect(campaignState(afterSetup(7).state).expansionLore).toBe(false)
     // Before setup runs the option is all that `ext` holds; every other field reads as it starts.
@@ -275,12 +282,13 @@ describe('a lore card in the Court', () => {
 
   it('is not a Guild card: Diplomatic Fiasco does not count it', () => {
     let state = withRow(afterSetup(5).state, ['cc13', 'bc02', 'bc05', 'bc08'])
-    // Yellow holds one Guild card and two lore cards, with one agent in supply: nothing to discard.
+    // Yellow holds two Guild cards, its fate's Merchant League and one more, and two lore cards,
+    // with two agents in supply: nothing to discard.
     state = withLore(state, 'yellow', 'lore01', 'lore02')
     state = { ...state, courtCards: move(state.courtCards, 'bc09', CourtPile.secured('yellow')) }
     let figures = state.figures
     const agents = contentsOf(figures, Location.reserve('yellow')).filter((id) => parseFigureId(id).piece === 'Agent')
-    for (const id of agents.slice(1)) figures = move(figures, id, Location.captives('red'))
+    for (const id of agents.slice(2)) figures = move(figures, id, Location.captives('red'))
     state = { ...state, figures }
 
     const out = readOn(

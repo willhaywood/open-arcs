@@ -8,7 +8,7 @@
  * Rendered to markup, with no browser.
  */
 
-import { campaignOptions } from '@arcs/campaign'
+import { campaignOptions, fatesForSeats } from '@arcs/campaign'
 import { startGame } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 import { createElement } from 'react'
@@ -33,7 +33,7 @@ beforeAll(() => {
 afterAll(() => quiet.mockRestore())
 
 function campaign(): GameState {
-  return startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 3 }), registry).state
+  return startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 3, fates: fatesForSeats(['red', 'yellow', 'blue', 'white']) }), registry).state
 }
 
 describe('the ambition column', () => {

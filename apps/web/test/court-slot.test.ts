@@ -11,7 +11,7 @@
  * **every pick the shelf claims resolves to a card it can draw.**
  */
 
-import { CAMPAIGN_GUILDS, campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { CAMPAIGN_GUILDS, campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import {
   CourtPile,
   applyExternal,
@@ -159,7 +159,7 @@ describe('the card shelf draws every pick it claims', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const seats = ['red', 'yellow', 'blue'] as const
       const seen = sweep(
-        campaignOptions({ factions: [...seats], seed, fates: { [seats[seed % 3]!]: 'steward' } }),
+        campaignOptions({ factions: [...seats], seed, fates: fatesForSeats([...seats], { [seats[seed % 3]!]: 'steward' }) }),
         1400,
         (ask, i) => {
           // Take the Bargain whenever it is on offer, so the sweep reaches its shelf.
@@ -193,7 +193,7 @@ describe('the card shelf draws every pick it claims', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const seats = ['red', 'yellow', 'blue'] as const
       const seen = sweep(
-        campaignOptions({ factions: [...seats], seed, fates: { [seats[seed % 3]!]: 'advocate' } }),
+        campaignOptions({ factions: [...seats], seed, fates: fatesForSeats([...seats], { [seats[seed % 3]!]: 'advocate' }) }),
         1400,
         (ask, i) => {
           const recover = ask.actions.find(
@@ -224,7 +224,7 @@ describe('the card shelf draws every pick it claims', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const seats = ['red', 'yellow', 'blue'] as const
       const seen = sweep(
-        campaignOptions({ factions: [...seats], seed, fates: { [seats[seed % 3]!]: 'believer' } }),
+        campaignOptions({ factions: [...seats], seed, fates: fatesForSeats([...seats], { [seats[seed % 3]!]: 'believer' }) }),
         1400,
         (ask, i) => {
           const teach = ask.actions.find(
@@ -271,7 +271,7 @@ describe('the card shelf draws every pick it claims', () => {
 
 describe('court card art', () => {
   const base = startGame({ board: 'Board4MixUp1', factions: ['red', 'yellow', 'blue', 'white'], seed: 1 }, registry).state
-  const campaign = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 1 }), gameRegistry()).state
+  const campaign = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 1, fates: fatesForSeats(['red', 'yellow', 'blue']) }), gameRegistry()).state
   const court = (file: string): RegExp => new RegExp(`game-assets/court/${file}\\.webp$`)
 
   it('a Guild or Vox card is in the court folder', () => {

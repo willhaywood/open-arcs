@@ -35,6 +35,7 @@ import {
   campaignState,
   commandersOf,
   controls,
+  fatesForSeats,
   isFirstRegent,
   isRegent,
   withCampaignState,
@@ -46,11 +47,17 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
 /**
+ * The fates at these tables: none with lore of its own (the Steward's Imperial Authority, the
+ * Caretaker's Golem cards), and none that takes the First Regent tile, so red holds it.
+ */
+const TABLE = { red: 'founder', yellow: 'magnate', blue: 'advocate', white: 'partisan' } as const
+
+/**
  * A game with setup answered. `spread` 0 takes every placement's first option; other values walk
  * through the options, so players land in different systems and share them differently.
  */
 function afterSetup(seed: number, players = 4, spread = 0): RuleResult {
-  let r = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) }), registry)
   for (let i = 0; r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place'; i++) {
     const options = r.continue.actions
     r = applyExternal(r, options[(i * spread * 3 + spread) % options.length]!, registry)
@@ -100,7 +107,7 @@ describe('regents', () => {
   })
 
   it('the first player is First Regent before anyone places', () => {
-    const started = startGame(campaignOptions({ factions: [...SEATS], seed: 3 }), registry)
+    const started = startGame(campaignOptions({ factions: [...SEATS], seed: 3, fates: fatesForSeats([...SEATS], TABLE) }), registry)
     expect(started.continue.kind === 'ask' && started.continue.actions[0]!.type).toBe('campaign/place')
     expect(campaignState(started.state).firstRegent).toBe('red')
     expect(campaignState(started.state).regents).toEqual([...SEATS])

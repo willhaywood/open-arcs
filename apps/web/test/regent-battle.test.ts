@@ -6,7 +6,7 @@
  * Rendered to markup, with no browser: the buttons' text is the thing asserted.
  */
 
-import { campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
 import type { Action, FactionId, GameState, SystemId } from '@arcs/engine'
 import { createElement } from 'react'
@@ -22,7 +22,7 @@ const STOP = { type: 'turn/lead-main', faction: 'red' }
 
 /** Red's turn, with two red ships, two Imperial ships and a Free city on an emptied planet. */
 function field(): { state: GameState; planet: SystemId } {
-  let r = startGame(campaignOptions({ factions: SEATS, seed: 5 }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS, seed: 5, fates: fatesForSeats(SEATS) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

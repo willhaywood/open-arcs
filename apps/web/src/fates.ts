@@ -17,6 +17,7 @@ import {
   MAGNATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
   fateOf,
+  fatesForSeats,
   objectiveOf,
   standing,
 } from '@arcs/campaign'
@@ -75,7 +76,10 @@ function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where
   return { holder: undefined, where: 'in the Court' }
 }
 
-/** Everything the table can know about a player's fate, or undefined for a player without one. */
+/**
+ * Everything the table can know about a player's fate, or undefined before setup has given them
+ * one, and in a base game.
+ */
 export function fateSheet(state: GameState, faction: FactionId): FateSheet | undefined {
   const fate = fateOf(state, faction)
   if (fate === undefined) return undefined
@@ -138,24 +142,26 @@ export function objectiveProgress(left: number): string {
 export type FatePicks = Readonly<Partial<Record<FactionId, FateId>>>
 
 /**
- * Give a seat a fate, or none. A fate goes to one player at most (`checkFates`), so giving it to
- * one seat takes it from whoever had it: the picker can never hold a choice the game would refuse.
+ * Give a seat a fate. Every player has one and a fate goes to one player at most (`checkFates`),
+ * so the seat that held it takes this seat's fate in exchange: the picker can never hold a choice
+ * the game would refuse.
  */
-export function giveFate(picks: FatePicks, seat: FactionId, fate: FateId | undefined): FatePicks {
-  const next: Partial<Record<FactionId, FateId>> = {}
-  for (const [f, held] of Object.entries(picks) as [FactionId, FateId][]) {
-    if (f !== seat && held !== fate) next[f] = held
+export function giveFate(picks: FatePicks, seat: FactionId, fate: FateId): FatePicks {
+  const next: Partial<Record<FactionId, FateId>> = { ...picks }
+  const holder = (Object.keys(picks) as FactionId[]).find((f) => f !== seat && picks[f] === fate)
+  if (holder !== undefined) {
+    const mine = picks[seat]
+    if (mine === undefined) delete next[holder]
+    else next[holder] = mine
   }
-  if (fate !== undefined) next[seat] = fate
+  next[seat] = fate
   return next
 }
 
-/** The picks of the seats actually playing: lowering the player count drops the rest. */
+/**
+ * The fates of the seats actually playing, one each: a seat's pick if it has one, else the first
+ * fate nobody holds (`fatesForSeats`). Lowering the player count drops the rest.
+ */
 export function seatedFates(picks: FatePicks, seats: readonly FactionId[]): FatePicks {
-  const next: Partial<Record<FactionId, FateId>> = {}
-  for (const f of seats) {
-    const held = picks[f]
-    if (held !== undefined) next[f] = held
-  }
-  return next
+  return fatesForSeats(seats, picks)
 }

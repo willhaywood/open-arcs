@@ -41,6 +41,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   withCampaignState,
 } from '../src/index.js'
 
@@ -49,7 +50,7 @@ const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const STOP = { type: 'turn/lead-main', faction: 'red' } as const
 
 function afterSetup(seed: number, players = 4): RuleResult {
-  let r = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players)) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

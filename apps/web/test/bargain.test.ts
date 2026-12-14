@@ -3,7 +3,7 @@
  * asked one at a time, so the shelf says how many are still to place.
  */
 
-import { campaignOptions } from '@arcs/campaign'
+import { campaignOptions, fatesForSeats } from '@arcs/campaign'
 import { advance, applyExternal, startGame } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
@@ -15,7 +15,7 @@ const registry = gameRegistry()
 const STOP = { type: 'turn/lead-main', faction: 'red' } as const
 
 function afterSetup(): GameState {
-  let r = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 5 }), registry)
+  let r = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 5, fates: fatesForSeats(['red', 'yellow', 'blue', 'white']) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

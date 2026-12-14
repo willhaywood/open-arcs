@@ -27,6 +27,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   withCampaignState,
 } from '../src/index.js'
 import { Escort } from '../src/movement.js'
@@ -38,7 +39,7 @@ const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const STOP = { type: 'turn/lead-main', faction: 'red' } as const
 
 function afterSetup(seed: number): RuleResult {
-  let r = startGame(campaignOptions({ factions: [...SEATS], seed }), registry)
+  let r = startGame(campaignOptions({ factions: [...SEATS], seed, fates: fatesForSeats([...SEATS]) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -401,7 +402,7 @@ describe('whole games with Imperial ships on the move', () => {
     let saved = false
 
     for (let seed = 1; seed <= 16; seed++) {
-      const options = campaignOptions({ factions: [...SEATS], seed })
+      const options = campaignOptions({ factions: [...SEATS], seed, fates: fatesForSeats([...SEATS]) })
       let r = startGame(options, registry)
       for (let i = 0; i < 5000 && r.continue.kind === 'ask'; i++) {
         const ask = r.continue
@@ -425,7 +426,8 @@ describe('whole games with Imperial ships on the move', () => {
           r = readOn(noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry), registry)
         }
 
-        // Fifteen Imperial ships, on the map or in reserve, at every step.
+        // Fifteen Imperial ships, on the map, in reserve, or a trophy of an Outlaw who attacked
+        // the Empire (the Founder turns Outlaw in some of these games), at every step.
         const { state } = r
         const onMap = state.board.systems.reduce((n, s) => n + shipsOf(state, 'empire', s).length, 0)
         const inReserve = contentsOf(state.figures, Location.reserve('empire')).length
@@ -437,8 +439,7 @@ describe('whole games with Imperial ships on the move', () => {
             ).length,
           0,
         )
-        expect(trophies).toBe(0)
-        expect(onMap + inReserve).toBe(15)
+        expect(onMap + inReserve + trophies).toBe(15)
         expect(campaignState(state).escorting).toBe(false)
       }
     }

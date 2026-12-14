@@ -6,7 +6,7 @@
  * the objective card says; at 0 the objective is complete.
  *
  * The fates are drawn when the game's options ask for it (`drawFates`, below). Otherwise the
- * options say who plays which, and a player with no fate plays without an objective (docs/23).
+ * options name a fate for every player: no one plays without one (docs/24 decision 2).
  *
  * What a completed or a failed objective does when the act ends is each fate's Resolution card,
  * resolved by `resolution.ts`.
@@ -196,16 +196,24 @@ export function fateNameAndSet(fate: NextFateId): { readonly name: string; reado
   return isActOneFate(fate) ? FATE[fate] : ACT_TWO_FATE[fate]
 }
 
+/** The fate a player plays, or undefined before setup has given them one (or in a base game). */
 export function fateOf(state: Pick<GameState, 'ext'>, faction: FactionId): FateId | undefined {
   return campaignState(state).fates[faction]
 }
 
-/** The space a player's objective marker stands on, or undefined for a player with no fate. */
+/** The fate a player plays, once setup has given every player one. */
+export function fateHeld(state: Pick<GameState, 'ext'>, faction: FactionId): FateId {
+  const fate = fateOf(state, faction)
+  if (fate === undefined) throw new Error(`${faction} has no fate`)
+  return fate
+}
+
+/** The space a player's objective marker stands on, or undefined before setup has placed it. */
 export function objectiveOf(state: Pick<GameState, 'ext'>, faction: FactionId): number | undefined {
   return campaignState(state).objectives[faction]
 }
 
-/** The fates a game's options may name: built, each to one seated player, one a player. */
+/** The fates a game's options may name: built, one for every seated player, each to one player. */
 export function checkFates(
   factions: readonly FactionId[],
   fates: Readonly<Partial<Record<FactionId, FateId>>>,
@@ -217,15 +225,32 @@ export function checkFates(
     if (seen.has(fate)) throw new Error(`the ${FATE[fate].name} is given to two players`)
     seen.add(fate)
   }
+  for (const faction of factions) {
+    if (fates[faction] === undefined) throw new Error(`${faction} has no fate: name one for every player, or draw them`)
+  }
 }
 
-/** Setup steps 2C and 2D: each player with a fate sets up from its objective card, in turn order. */
+/**
+ * A fate for every seat: the ones named, and for each seat without one the first of `FATES` that
+ * nobody holds. Named fates of seats not in `seats` are dropped. The new-game screen starts its
+ * picker from this, and tests name the one fate they are about and let it seat the rest.
+ */
+export function fatesForSeats(
+  seats: readonly FactionId[],
+  named: Readonly<Partial<Record<FactionId, FateId>>> = {},
+): Partial<Record<FactionId, FateId>> {
+  const held = new Set(seats.flatMap((f) => (named[f] === undefined ? [] : [named[f]])))
+  const free = FATES.filter((fate) => !held.has(fate))
+  return Object.fromEntries(seats.map((f) => [f, named[f] ?? free.shift()!]))
+}
+
+/** Setup steps 2C and 2D: each player sets up from their fate's objective card, in turn order. */
 export function setUpFates(state: GameState): GameState {
   const { fates } = campaignState(state)
   checkFates(state.factions, fates)
   let next = state
   for (const faction of state.factions) {
-    switch (fates[faction]) {
+    switch (fates[faction]!) {
       case 'steward':
         next = setUpSteward(next, faction)
         break
@@ -249,8 +274,6 @@ export function setUpFates(state: GameState): GameState {
         break
       case 'believer':
         next = setUpBeliever(next, faction)
-        break
-      case undefined:
         break
     }
   }
@@ -350,7 +373,7 @@ export function advance(state: GameState, faction: FactionId, by: number, why: s
 export function advanceForWins(state: GameState): GameState {
   let next = state
   for (const win of state.ambitionWins) {
-    switch (fateOf(next, win.faction)) {
+    switch (fateHeld(next, win.faction)) {
       case 'steward':
         next = advance(next, win.faction, stewardAdvance(next, win.faction, win.power), `winning ${win.ambition}`)
         break
@@ -374,7 +397,6 @@ export function advanceForWins(state: GameState): GameState {
       case 'magnate':
       case 'advocate':
       case 'admiral':
-      case undefined:
         break
     }
   }
@@ -385,7 +407,7 @@ export function advanceForWins(state: GameState): GameState {
 export function advanceForChapterEnd(state: GameState): GameState {
   let next = state
   for (const faction of state.factions) {
-    switch (fateOf(next, faction)) {
+    switch (fateHeld(next, faction)) {
       case 'founder':
         next = advance(next, faction, founderHolds(next, faction), 'the systems they control as an Outlaw')
         break
@@ -396,7 +418,6 @@ export function advanceForChapterEnd(state: GameState): GameState {
       case 'partisan':
       case 'admiral':
       case 'believer':
-      case undefined:
         break
     }
   }

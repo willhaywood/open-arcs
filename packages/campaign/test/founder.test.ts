@@ -47,6 +47,7 @@ import {
   campaignRegistry,
   campaignState,
   fateOf,
+  fatesForSeats,
   isRegent,
   objectiveOf,
   standing,
@@ -72,7 +73,7 @@ const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...s
 const stopped = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'test/stop'
 
 const options = (players: number, seed: number, fates: Partial<Record<FactionId, FateId>> = {}) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, fates })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) })
 
 function afterSetup(seed: number, players = 4, fates: Partial<Record<FactionId, FateId>> = {}): RuleResult {
   let r = startGame(options(players, seed, fates), registry)
@@ -82,8 +83,20 @@ function afterSetup(seed: number, players = 4, fates: Partial<Record<FactionId, 
   return r
 }
 
+/**
+ * The rivals' fates beside a yellow Founder. None of them takes the First Regent tile, so the
+ * first player holds it, and none is the Founder.
+ */
+const RIVALS = { red: 'magnate', blue: 'advocate', white: 'partisan' } as const
+
 /** A four-player game after setup. Yellow, second in turn order, is the Founder; red is First Regent. */
-const founded = (seed = 5): GameState => afterSetup(seed, 4, { yellow: 'founder' }).state
+const founded = (seed = 5): GameState => afterSetup(seed, 4, { ...RIVALS, yellow: 'founder' }).state
+
+/** The same table with no Founder: yellow plays the one fate nobody else does. */
+const unfounded = (seed = 5): GameState => afterSetup(seed, 4, { ...RIVALS, yellow: 'steward' }).state
+
+/** Red the Founder, and no Steward or Admiral, so red is also the First Regent. */
+const RED_FOUNDER = { red: 'founder', yellow: 'magnate', blue: 'advocate', white: 'partisan' } as const
 
 /** `faction` out of the Empire, by hand: no card played and nothing else touched. */
 const outlawed = (state: GameState, ...factions: FactionId[]): GameState =>
@@ -197,16 +210,16 @@ describe('the Founder\'s setup', () => {
     expect(hasGuild(state, 'yellow', PARADE_FLEETS)).toBe(true)
     expect(state.lores['yellow'] ?? []).toEqual([])
     expect(campaignState(state).regents).toEqual(['red', 'yellow', 'blue', 'white'])
-    // The tile is the first player's, as it is with no fate at the table.
+    // The tile is the first player's, as it is when no fate takes it.
     expect(campaignState(state).firstRegent).toBe('red')
     expect(standing(state, 'yellow')).toBe('Regent')
     expect(state.log).toContain('yellow is the Founder: Inspire Confidence in the Cause')
     expect(state.log).toContain('yellow gained Parade Fleets')
     expect(state.log).toContain('yellow\'s objective marker starts at 14')
+    // The rivals set up their own fates, and none of them holds Parade Fleets.
     for (const f of ['red', 'blue', 'white'] as const) {
-      expect(fateOf(state, f)).toBeUndefined()
-      expect(objectiveOf(state, f)).toBeUndefined()
-      expect(securedBy(state, f)).toEqual([])
+      expect(fateOf(state, f)).toBe(RIVALS[f])
+      expect(securedBy(state, f)).not.toContain(PARADE_FLEETS)
     }
   })
 
@@ -218,7 +231,7 @@ describe('the Founder\'s setup', () => {
   })
 
   it('changes nothing else: the same seed places the same pieces and deals the same Court', () => {
-    const plain = afterSetup(5).state
+    const plain = unfounded()
     const fated = founded()
     expect([...fated.figures.at]).toEqual([...plain.figures.at])
     expect(contentsOf(fated.courtCards, CourtPile.deck())).toEqual(contentsOf(plain.courtCards, CourtPile.deck()))
@@ -231,7 +244,7 @@ describe('the Founder\'s setup', () => {
     const state = afterSetup(5, 4, { red: 'founder', blue: 'steward' }).state
     expect(securedBy(state, 'red')).toEqual([PARADE_FLEETS])
     expect(campaignState(state).firstRegent).toBe('blue')
-    expect(campaignState(state).objectives).toEqual({ red: 14, blue: 14 })
+    expect(campaignState(state).objectives).toEqual({ red: 14, yellow: 10, blue: 14, white: 18 })
   })
 
   it('survives a save: the loaded game has the same Founder', () => {
@@ -268,7 +281,8 @@ function exile(): { state: GameState; planets: SystemId[]; gate: SystemId } {
 describe('the Founder\'s objective', () => {
   it('Inspire Confidence in the Cause: 3 for each ambition won as an Outlaw, whatever it paid', () => {
     const { state } = exile()
-    const rich = holding(state, { yellow: ['Material', 'Material', 'Relic'], red: ['Material'] })
+    // Two Relics: the Advocate's Guild Overseers is a Relic card.
+    const rich = holding(state, { yellow: ['Material', 'Material', 'Relic', 'Relic'], red: ['Material'] })
     const one = scored(rich, ['Tycoon'])
     expect(one.ambitionWins.map((w) => `${w.faction} ${w.ambition}`)).toEqual(['yellow Tycoon'])
     expect(objectiveOf(one, 'yellow')).toBe(11)
@@ -292,7 +306,8 @@ describe('the Founder\'s objective', () => {
     const second = scored(holding(state, { yellow: ['Material'], red: ['Material', 'Material', 'Material'] }), ['Tycoon'])
     expect(second.ambitionWins.map((w) => w.faction)).toEqual(['red'])
     expect(objectiveOf(second, 'yellow')).toBe(14)
-    const tied = scored(holding(state, { yellow: ['Material'], red: ['Material', 'Material'] }), ['Tycoon'])
+    // And red's Merchant League is a Fuel card.
+    const tied = scored(holding(state, { yellow: ['Material'], red: ['Material'] }), ['Tycoon'])
     expect(tied.ambitionWins).toEqual([])
     expect(objectiveOf(tied, 'yellow')).toBe(14)
   })
@@ -338,7 +353,8 @@ describe('the Founder\'s objective', () => {
 
   it('the rulebook\'s example: an Outlaw who wins 2 ambitions and controls 3 systems advances 9', () => {
     const { state, planets } = exile()
-    let s = holding(state, { yellow: ['Material', 'Relic'] })
+    // Two Relics to Guild Overseers' one.
+    let s = holding(state, { yellow: ['Material', 'Relic', 'Relic'] })
     for (const id of planets.slice(0, 3)) s = bring(cleared(s, id), 'yellow', id, 'Ship', 1)
     const after = scored(s, ['Tycoon', 'Keeper'])
     expect(objectiveOf(after, 'yellow')).toBe(5)
@@ -361,11 +377,11 @@ describe('the Founder\'s objective', () => {
     expect(after.log.filter((l) => l === 'yellow completed their objective')).toHaveLength(1)
   })
 
-  it('an outlaw with no fate has no marker, and the Steward\'s does not read the map', () => {
+  it('a rival Outlaw\'s systems move no marker, and the Steward\'s does not read the map', () => {
     const base = afterSetup(5, 4, { yellow: 'founder', red: 'steward' }).state
     const s = base.board.systems.find((id) => !system(id).isGate)!
     const after = scored(bring(cleared(outlawed(base, 'blue'), s), 'blue', s, 'Ship', 2))
-    expect(campaignState(after).objectives).toEqual({ red: 14, yellow: 14 })
+    expect(campaignState(after).objectives).toEqual(campaignState(base).objectives)
   })
 
   it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, below 0 if need be', () => {
@@ -376,7 +392,7 @@ describe('the Founder\'s objective', () => {
     // The whole of the marker's space, whatever yellow had: Power can go below 0 (rulebook p28).
     expect(short.log).toContain('yellow, the Founder, failed their objective by 13 and lost 13 Power')
     expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - 13)
-    expect(scored(withCampaignState(last, { objectives: { yellow: 1 } })).log).toContain(
+    expect(scored(withCampaignState(last, { objectives: { ...campaignState(last).objectives, yellow: 1 } })).log).toContain(
       'yellow, the Founder, completed their objective',
     )
   })
@@ -394,16 +410,17 @@ describe('Parade Fleets', () => {
       faction: 'yellow',
       then: STOP,
     })
-    expect(CAMPAIGN_HOOKS.afterDeclare!(state, 'red', STOP)).toBeUndefined()
+    // White's fate, the Partisan's, adds nothing to a declaration. (Red's Merchant League does.)
+    expect(CAMPAIGN_HOOKS.afterDeclare!(state, 'white', STOP)).toBeUndefined()
     // And with no Founder in the game nobody holds the card.
-    for (const f of SEATS) expect(CAMPAIGN_HOOKS.afterDeclare!(afterSetup(5).state, f, STOP)).toBeUndefined()
+    for (const f of SEATS) expect(CAMPAIGN_HOOKS.afterDeclare!(unfounded(), f, STOP)?.type).not.toBe('campaign/parade')
   })
 
   it('a real declaration leads to it: the Founder leads, declares, and is offered the Free cities', () => {
     // Red is first to lead in every game, so red is the Founder here.
     let offered: RuleResult | undefined
     for (let seed = 1; seed <= 20 && offered === undefined; seed++) {
-      const start = afterSetup(seed, 4, { red: 'founder' })
+      const start = afterSetup(seed, 4, RED_FOUNDER)
       for (const lead of asked(start).filter((a) => a.type === 'turn/lead')) {
         const led = applyExternal(start, lead, registry)
         const declare = asked(led).find((a) => a.type === 'ambition/declare')
@@ -651,7 +668,7 @@ describe('leaving the Empire', () => {
   })
 
   it('Parade Fleets tells a First Regent what leaving sets off', () => {
-    const state = afterSetup(5, 4, { red: 'founder' }).state
+    const state = afterSetup(5, 4, RED_FOUNDER).state
     const ask = (s: GameState): string => prompt(choose(run(s, Parade('red')), 'Place no ships'))
     expect(ask(state)).toBe('Parade Fleets: you may become an Outlaw (the First Regent tile passes on)')
     const alone = outlawed(state, 'yellow', 'blue', 'white')
@@ -662,7 +679,7 @@ describe('leaving the Empire', () => {
   })
 
   it('a First Regent Founder who leaves by the card hands the tile on', () => {
-    const state = powered(afterSetup(5, 4, { red: 'founder' }).state, { white: 2 })
+    const state = powered(afterSetup(5, 4, RED_FOUNDER).state, { white: 2 })
     const left = choose(choose(run(state, Parade('red')), 'Place no ships'), 'Become an Outlaw')
     expect(stopped(left)).toBe(true)
     expect(campaignState(left.state).firstRegent).toBe('white')
@@ -729,8 +746,8 @@ describe('whole games with a Founder', () => {
 
           const { state } = r
           const campaign = campaignState(state)
-          // The objective marker is the Founder's alone, and it never climbs.
-          expect(Object.keys(campaign.objectives)).toEqual([founder])
+          // Every player has a marker, and the Founder's never climbs.
+          expect(Object.keys(campaign.objectives).sort()).toEqual([...state.factions].sort())
           const now = objectiveOf(state, founder)!
           expect(now).toBeLessThanOrEqual(marker)
           expect(now).toBeGreaterThanOrEqual(0)

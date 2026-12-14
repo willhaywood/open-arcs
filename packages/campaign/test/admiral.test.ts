@@ -41,6 +41,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   objectiveOf,
   withCampaignState,
 } from '../src/index.js'
@@ -61,7 +62,7 @@ const stoppable = (state: GameState): GameState => ({ ...state, ruleChain: [...s
 const STOP: Action = { type: 'test/stop' }
 
 const options = (players: number, seed: number, fates: Partial<Record<FactionId, FateId>> = {}) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed, fates })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) })
 
 /** Setup's placements made, the first offered each time, or a Starport where `starports` says so. */
 function afterSetup(
@@ -79,8 +80,14 @@ function afterSetup(
   return r
 }
 
-/** A three-player game after setup. Yellow is the Admiral, and it is yellow's turn. */
-const set = (seed = 5): GameState => ({ ...afterSetup(seed, 3, { yellow: 'admiral' }).state, current: 'yellow' })
+/**
+ * A three-player game after setup. Yellow is the Admiral, with no Steward at the table, so it is
+ * the First Regent, and it is yellow's turn.
+ */
+const set = (seed = 5): GameState => ({
+  ...afterSetup(seed, 3, { red: 'partisan', yellow: 'admiral', blue: 'founder' }).state,
+  current: 'yellow',
+})
 
 const run = (state: GameState, action: Action): RuleResult => advance(stoppable(state), action, registry)
 const asked = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' ? r.continue.actions : [])
@@ -602,7 +609,8 @@ describe('whole games with an Admiral', () => {
           const before = r.state
           r = applyExternal(r, player(ask, seed, i), registry)
           const at = objectiveOf(r.state, holder)!
-          expect(Object.keys(campaignState(r.state).objectives)).toEqual([holder])
+          // Every player has a marker.
+          expect(Object.keys(campaignState(r.state).objectives).sort()).toEqual([...r.state.factions].sort())
           expect(at).toBeGreaterThanOrEqual(0)
           expect(at).toBeLessThanOrEqual(now)
           if (at < now) expect(campaignState(before).regents).toContain(holder)

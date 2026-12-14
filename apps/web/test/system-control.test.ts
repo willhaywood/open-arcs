@@ -4,7 +4,7 @@
  * pointer.
  */
 
-import { campaignOptions, campaignState, withCampaignState } from '@arcs/campaign'
+import { campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import { Location, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
 import type { FactionId, GameState, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
@@ -58,7 +58,7 @@ describe('a base game', () => {
 
 describe('a campaign', () => {
   // After setup: everyone a regent, red the First.
-  let r = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 5 }), registry)
+  let r = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 5, fates: fatesForSeats(['red', 'yellow', 'blue', 'white']) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }

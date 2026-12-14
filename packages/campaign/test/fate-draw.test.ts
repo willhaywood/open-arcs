@@ -17,6 +17,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   isFirstRegent,
   objectiveOf,
 } from '../src/index.js'
@@ -45,7 +46,10 @@ describe('the setup option', () => {
   it('is carried in the options, and only when asked for', () => {
     const options = campaignOptions({ factions: ['red', 'yellow'], seed: 1, drawFates: true })
     expect(options.ext).toEqual({ [CAMPAIGN_MODULE]: { drawFates: true } })
-    expect(campaignOptions({ factions: ['red', 'yellow'], seed: 1 }).ext).toBeUndefined()
+    // Named fates are carried as they are, and with no draw.
+    expect(campaignOptions({ factions: ['red', 'yellow'], seed: 1, fates: fatesForSeats(['red', 'yellow']) }).ext).toEqual({
+      [CAMPAIGN_MODULE]: { fates: { red: 'steward', yellow: 'founder' } },
+    })
   })
 
   it('cannot be given with named fates', () => {

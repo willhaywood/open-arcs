@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { hashFor, linkFor, parseLink } from '../src/multiplayer/link.js'
 import { Session } from '../src/multiplayer/session.js'
 import type { SessionHost } from '../src/multiplayer/session.js'
-import { campaignOptions } from '@arcs/campaign'
+import { campaignOptions, fatesForSeats } from '@arcs/campaign'
 import { applyExternal, encodeAction, startGame, defaultRegistry } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 
@@ -226,7 +226,7 @@ describe('a joined session, against the real server', () => {
    * joined by link — so the join is exercised with a campaign game and a move already made.
    */
   it('joins a campaign game and replays it under the campaign rules', async () => {
-    const campaign = campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 5 })
+    const campaign = campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 5, fates: fatesForSeats(['red', 'yellow', 'blue']) })
     const store = new MemoryStore()
     serve(store)
     const created = await store.create(campaign, ['red', 'yellow', 'blue'])

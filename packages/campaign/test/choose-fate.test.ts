@@ -18,6 +18,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  fatesForSeats,
   favorsOf,
   nextFateOf,
   withCampaignState,
@@ -30,7 +31,7 @@ const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
 
 function afterSetup(fates: Partial<Record<FactionId, FateId>> = FOUR, seed = 5): GameState {
-  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed, fates }), registry)
+  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -108,14 +109,14 @@ describe('the draw', () => {
     expect(new Set([1, 2, 3, 4, 5].map(deal)).size).toBeGreaterThan(1)
   })
 
-  it('is only for fate players, and a game with none ends at once', () => {
-    const two = endAct(afterSetup({ red: 'steward', blue: 'advocate' }), { red: 0, blue: 2 })
-    expect(Object.keys(campaignState(two.state).nextFateDraw).sort()).toEqual(['blue', 'red'])
-    expect(Object.keys(campaignState(chooseAll(two).state).nextFates).sort()).toEqual(['blue', 'red'])
+  it('is for every player, and a player with no Resolution to draw by is refused', () => {
+    const all = endAct(afterSetup(), MIXED)
+    expect(Object.keys(campaignState(all.state).nextFateDraw).sort()).toEqual([...SEATS].sort())
+    expect(Object.keys(campaignState(chooseAll(all).state).nextFates).sort()).toEqual([...SEATS].sort())
 
-    const none = endAct(afterSetup({}), {})
-    expect(none.continue.kind).toBe('gameOver')
-    expect(campaignState(none.state).nextFates).toEqual({})
+    // Every player holds a fate (docs/24 decision 2), so one with no marker at the act's end, and
+    // so no Resolution, is a broken game.
+    expect(() => endAct(afterSetup(), { red: 0, blue: 2 })).toThrow('yellow has no Resolution to draw by')
   })
 })
 

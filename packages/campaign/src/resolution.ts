@@ -20,7 +20,7 @@ import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { faithfulStack } from './believer.js'
 import { golemGate, golemKind, golemName, golemsInPlay } from './caretaker.js'
 import type { GolemKind } from './caretaker.js'
-import { FATE, fateOf, objectiveOf } from './fates.js'
+import { FATE, fateHeld, objectiveOf } from './fates.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { FateId, Resolution } from './state.js'
 
@@ -195,17 +195,18 @@ function steps(state: GameState, faction: FactionId, fate: FateId, completed: bo
 }
 
 /**
- * Resolve Fate: each fate player, in turn order, resolves their Resolution card, and a player who
+ * Resolve Fate: each player, in turn order, resolves their Resolution card, and a player who
  * failed loses the Power their objective marker stands on, below 0 if need be: the rulebook's
- * example (p28) takes a player from 2 Power to -3. A player with no fate has no card.
+ * example (p28) takes a player from 2 Power to -3. A fate with no objective marker has nothing to
+ * resolve: none does yet, and an unbuilt fate dealt for a later act will not (docs/24 section 7.1).
  */
 export function resolveFates(state: GameState): GameState {
   let next = state
   const resolutions: Partial<Record<FactionId, Resolution>> = {}
   for (const faction of state.factions) {
-    const fate = fateOf(state, faction)
+    const fate = fateHeld(state, faction)
     const left = objectiveOf(state, faction)
-    if (fate === undefined || left === undefined) continue
+    if (left === undefined) continue
     const completed = left === 0
     const power = next.power[faction] ?? 0
     const resolution: Resolution = {

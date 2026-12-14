@@ -16,6 +16,7 @@ import {
   STEWARD_OBJECTIVE,
   campaignOptions,
   campaignState,
+  fatesForSeats,
   withCampaignState,
 } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
@@ -32,7 +33,7 @@ const registry = gameRegistry()
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 
 function afterSetup(seed: number, fates: Partial<Record<FactionId, FateId>> = {}): GameState {
-  let r = startGame(campaignOptions({ factions: SEATS, seed, fates }), registry)
+  let r = startGame(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) }), registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -91,10 +92,19 @@ describe('the player boards', () => {
     }
   })
 
-  it('a board with nothing held shows no card row', () => {
-    const state = afterSetup(5)
-    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
-    expect(markup).not.toContain('pb-guilds')
+  it('a board with no Guild card shows no row of them', () => {
+    // Every board has its fate's row, and every fate gives its player a Guild card at setup, which
+    // gets a row of its own. Take those cards away and only the fate's row is left.
+    const rows = (state: GameState, f: FactionId): number =>
+      (boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' })), f).match(/class="pb-guilds/g) ?? [])
+        .length
+    const started = afterSetup(5)
+    let courtCards = started.courtCards
+    for (const f of SEATS) {
+      expect(rows(started, f), f).toBe(2)
+      for (const id of contentsOf(courtCards, CourtPile.secured(f))) courtCards = move(courtCards, id, CourtPile.discard())
+    }
+    for (const f of SEATS) expect(rows({ ...started, courtCards }, f), f).toBe(1)
   })
 
   it('every board wears its standing with the Empire, and a base game\'s boards wear none', () => {
@@ -131,8 +141,10 @@ describe('the player boards', () => {
       // The fate's own cards sit with the rest of what blue holds.
       expect(board).toContain('>Imperial Authority<')
       expect(board).toContain('>Dealmakers<')
+      // Every other board names its own fate.
       for (const other of SEATS.filter((f) => f !== 'blue')) {
-        expect(boardOf(markup, other), other).not.toContain('pb-fband')
+        expect(boardOf(markup, other), other).toContain('pb-fband')
+        expect(boardOf(markup, other), other).not.toContain('>Steward<')
       }
     }
   })
@@ -149,9 +161,10 @@ describe('the player boards', () => {
       expect(board.match(/--portrait-art:url\(&#x27;[^)]*fate\/fate01\.webp&#x27;\)/g) ?? []).toHaveLength(2)
       expect(board).toContain(`class="pb-portrait${current === 'blue' ? '' : ' mini'}"`)
       expect(board).toContain('Steward — blue&#x27;s fate, click to read')
-      // A player with no fate has no face to wear.
+      // Every other board wears its own fate's face.
       for (const other of SEATS.filter((f) => f !== 'blue')) {
-        expect(boardOf(markup, other), other).not.toContain('portrait')
+        expect(boardOf(markup, other), other).toContain('pb-portrait')
+        expect(boardOf(markup, other), other).not.toContain('fate/fate01.webp')
       }
     }
   })

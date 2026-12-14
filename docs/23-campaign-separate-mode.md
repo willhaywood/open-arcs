@@ -4117,8 +4117,9 @@ to their rivals and takes the new Fate Set.
 - **What a Fate Set holds** beyond the cards Act I uses (its Act II objective, Resolution and
   ability cards) is Act II's, so "scrap the rest" and "take the new set" change nothing here.
   Section 26 handles Resolution cards the same way.
-- **A player with no fate**, which the options allow, has no Fate card to keep or return and draws
-  nothing. A game with no fate players skips the step.
+- **A player with no fate**, which the options allowed when this was built, had no Fate card to
+  keep or return and drew nothing. The options no longer allow one (docs/24 decision 2), so every
+  player draws, and a player with no Resolution to draw by is refused.
 
 **Not built, or open.**
 

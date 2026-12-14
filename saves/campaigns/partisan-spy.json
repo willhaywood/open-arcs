@@ -21,7 +21,9 @@
       "campaign": {
         "fates": {
           "red": "steward",
-          "blue": "partisan"
+          "yellow": "founder",
+          "blue": "partisan",
+          "white": "magnate"
         }
       }
     }

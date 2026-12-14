@@ -21,7 +21,9 @@
       "campaign": {
         "fates": {
           "red": "steward",
-          "blue": "believer"
+          "yellow": "founder",
+          "blue": "believer",
+          "white": "magnate"
         }
       }
     }
@@ -74,14 +76,14 @@
     "campaign/event-continue(faction=\"blue\",then={\"type\":\"campaign/edicts\",\"then\":{\"type\":\"round/start\"}})",
     "campaign/policy-enforce(faction=\"red\",policy=\"war\",then={\"type\":\"round/start\"})",
     "campaign/event-continue(faction=\"red\",then={\"type\":\"campaign/imperial-action\",\"faction\":\"red\",\"then\":{\"type\":\"round/start\"}})",
-    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#4\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#5\")",
-    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#5\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#4\")",
-    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#4\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#5\")",
-    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#5\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#4\")",
-    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#4\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#5\")",
-    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#5\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#4\")",
-    "resources/arrange-discard(faction=\"blue\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}},token=\"Weapon#4\")",
-    "resources/arrange-done(faction=\"blue\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":56,\"then\":{\"type\":\"round/start\"}}})",
+    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#4\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#5\")",
+    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#5\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#4\")",
+    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#4\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#5\")",
+    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#5\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#4\")",
+    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#4\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#5\")",
+    "resources/arrange-move(faction=\"blue\",swap=\"Fuel#5\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},to=\"cityslot:blue:2\",token=\"Fuel#4\")",
+    "resources/arrange-discard(faction=\"blue\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}},token=\"Weapon#4\")",
+    "resources/arrange-done(faction=\"blue\",then={\"type\":\"campaign/arm\",\"faction\":\"red\",\"to\":[\"white\"],\"then\":{\"type\":\"campaign/edict-report\",\"from\":62,\"then\":{\"type\":\"round/start\"}}})",
     "campaign/event-continue(faction=\"red\",then={\"type\":\"round/start\"})",
     "turn/pass(faction=\"blue\")",
     "turn/lead(card=\"Construction-2\",faction=\"white\",suit=\"Construction\")",

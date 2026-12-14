@@ -32,6 +32,7 @@ import {
   campaignRegistry,
   campaignState,
   eventCardCount,
+  fatesForSeats,
   isEventCard,
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
@@ -40,8 +41,14 @@ import { readOn, rolled } from './read-on.js'
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
+/**
+ * The fates at these tables: none with a Fate Crisis of its own (the Magnate's, the Caretaker's),
+ * so the event's steps are the Blight's, the Court's and the dice's alone.
+ */
+const TABLE = { red: 'steward', yellow: 'founder', blue: 'advocate', white: 'partisan' } as const
+
 const options = (players: number, seed: number) =>
-  campaignOptions({ factions: SEATS.slice(0, players), seed })
+  campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), TABLE) })
 
 /** A game with setup answered, standing at the first ask of chapter 1. */
 function afterSetup(seed: number, players = 4): RuleResult {
