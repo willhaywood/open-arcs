@@ -1,10 +1,18 @@
 /**
- * The Intermission after Resolve Fate (campaign rulebook p28-29): Clear Court, Clear Pieces,
- * Repair & Destroy Pieces, and Shift Initiative & Power.
+ * The Intermission (campaign rulebook p28-29), from Resolve Fate to Choose Fate, a step at a time.
  *
- * They run once Act I's last chapter is scored and each fate is resolved (`resolution.ts`). The
- * last step, Choose Fate, follows them (`choose-fate.ts`), and the game stops after it: Act II is
- * not built.
+ * Act I's last chapter is scored, and then each step is its own action, so a step may stop to ask
+ * and the next goes on from what it left. In order (docs/24 section 5, steps 2 to 7):
+ *
+ *   - **Resolve Fate**, one player at a time in turn order (`resolution.ts`).
+ *   - **Clear Court, Clear Pieces, and Repair & Destroy Pieces**, with the act's result kept
+ *     first.
+ *   - **The fleet.** A player with no ships and no starports on the map places 3 fresh ships in a
+ *     gate of their choice, in turn order. It comes after Repair & Destroy, which is what can
+ *     leave a player with nothing.
+ *   - **Settle.** A player whose slots a returned city covered arranges them, in turn order.
+ *   - **Shift Initiative & Power**, once every player's slots are settled.
+ *   - **Choose Fate** (`choose-fate.ts`). The game stops after it: Act II is not built.
  *
  * The act's result is the Power Resolve Fate leaves. It is kept (`CampaignState.actPower`) before
  * the Power is halved, so the game's end names the act's leader and can show the Power each player
@@ -18,6 +26,9 @@
  *     At two players the ambition boxes are emptied.
  *   - **Repair & Destroy Pieces.** Damaged Blight is repaired, then damaged ships and buildings are
  *     destroyed, then the buildings in systems with Blight and no ships.
+ *   - **The fleet.** Any gate in play may take it, as with the base game's rule for a player swept
+ *     from the map at the end of their turn (rulebook p22), and fewer than 3 are placed if fewer
+ *     are in the player's supply. A city alone does not hold the map.
  *   - A city that goes back to its player covers one of their resource slots. A player left holding
  *     more than their slots allow arranges them, as the base rules have it, in turn order.
  *   - **Shift Initiative & Power.** The player with the most Power takes the initiative, and each
@@ -25,6 +36,7 @@
  */
 
 import {
+  Continue as C,
   CourtPile,
   Location,
   ResourceSlot,
@@ -37,19 +49,45 @@ import {
   parseFigureId,
   parseResourceToken,
   register,
+  system as systemInfo,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, FigureId, GameState, SystemId } from '@arcs/engine'
+import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { dealNextFates } from './choose-fate.js'
 import { COUNCIL_SLOT } from './court.js'
 import { TRUST } from './edicts.js'
 import { LEAGUE } from './magnate.js'
+import { resolveFate } from './resolution.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** The Court cards scrapped from the game, in the Court cards' tracker. */
 export const COURT_SCRAP = 'campaign:court-scrap'
 
+/** One player's Resolve Fate. */
+const ResolveFate = (faction: FactionId): Action => ({ type: 'campaign/resolve-fate', faction })
+
+/** Clear Court, Clear Pieces, and Repair & Destroy Pieces. */
+const Clear = (): Action => ({ type: 'campaign/intermission-clear' })
+
+/** Look for the next player with no ships and no starports on the map. */
+const Fleet = (): Action => ({ type: 'campaign/intermission-fleet' })
+
+/** A player with nothing on the map places their fleet in a gate. */
+const PlaceFleet = (faction: FactionId, system: SystemId): Action => ({
+  type: 'campaign/intermission-fleet-place',
+  faction,
+  system,
+  label: `Place ships in ${system}`,
+})
+
 /** Sent back to once a player has arranged their slots, to look for the next who must. */
 export const Settle = (): Action => ({ type: 'campaign/intermission-settle' })
+
+/** After Choose Fate: the game's end, while Act II is not built (`module.ts`). */
+const ActOver = (): Action => ({ type: 'campaign/act-over' })
+
+/** How many fresh ships a player with nothing on the map places. */
+const FLEET = 3
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
@@ -213,8 +251,8 @@ function repairAndDestroy(state: GameState): GameState {
   )
 }
 
-/** The Intermission's steps from Clear Court to Repair & Destroy, with the act's result kept first. */
-export function clearForNextAct(state: GameState): GameState {
+/** Clear Court, Clear Pieces, and Repair & Destroy Pieces, with the act's result kept first. */
+function clearForNextAct(state: GameState): GameState {
   const actPower: Partial<Record<FactionId, number>> = {}
   for (const f of state.factions) actPower[f] = state.power[f] ?? 0
   return repairAndDestroy(clearPieces(clearCourt(withCampaignState(state, { actPower }))))
@@ -224,7 +262,7 @@ export function clearForNextAct(state: GameState): GameState {
  * The first player in turn order whose slots no longer hold what they did, asked to arrange them,
  * or undefined once every player's are settled.
  */
-export function unsettled(state: GameState): Continue | undefined {
+function unsettled(state: GameState): Continue | undefined {
   for (const f of state.initiativeOrder) {
     const next = overflowThen(state, f, Settle())
     if (next.kind !== 'then') return next
@@ -237,7 +275,7 @@ export function unsettled(state: GameState): Continue | undefined {
  * earliest in turn order of those level; "Each player who has more than 1 Power loses half their
  * Power, rounding to lose less Power."
  */
-export function shiftInitiativeAndPower(state: GameState): GameState {
+function shiftInitiativeAndPower(state: GameState): GameState {
   const power = (f: FactionId): number => state.power[f] ?? 0
   const holder = state.initiativeOrder.reduce((a, b) => (power(b) > power(a) ? b : a))
   const level = state.initiativeOrder.filter((f) => f !== holder && power(f) === power(holder))
@@ -258,6 +296,86 @@ export function shiftInitiativeAndPower(state: GameState): GameState {
       ', and takes the initiative',
     changes.length === 0 ? 'Intermission: nobody has more than 1 Power to halve' : `Intermission: Power is halved: ${changes.join(', ')}`,
   )
+}
+
+/** Whether a player has a ship or a starport on the map. A Flagship will count as a ship (docs/25). */
+function holdsTheMap(state: GameState, faction: FactionId): boolean {
+  return onMap(state).some(([, id]) => {
+    const { color, piece } = parseFigureId(id)
+    return color === faction && (piece === 'Ship' || piece === 'Starport')
+  })
+}
+
+/** The ships in a player's supply, all fresh: a ship sent home is repaired on the way. */
+const freshShips = (state: GameState, faction: FactionId): FigureId[] =>
+  contentsOf(state.figures, Location.reserve(faction)).filter(isShip)
+
+/** The act's last chapter is scored: the Intermission begins with the first player in turn order. */
+export function beginIntermission(state: GameState): RuleResult {
+  return { state, continue: C.then(ResolveFate(state.initiativeOrder[0]!)) }
+}
+
+/** One player's Resolve Fate, then the next player's in turn order, then the table is cleared. */
+export function performResolveFate(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const at = state.initiativeOrder.indexOf(faction)
+  if (at === -1) throw new Error(`${faction} is not in the turn order`)
+  const after = state.initiativeOrder[at + 1]
+  return { state: resolveFate(state, faction), continue: C.then(after === undefined ? Clear() : ResolveFate(after)) }
+}
+
+/** Clear Court, Clear Pieces, and Repair & Destroy Pieces, then the fleet. */
+export function performClear(state: GameState): RuleResult {
+  return { state: clearForNextAct(state), continue: C.then(Fleet()) }
+}
+
+/**
+ * The first player in turn order with no ships and no starports on the map is asked for a gate,
+ * any gate in play. Once there is nobody left to ask, the players settle their slots.
+ */
+export function performFleet(state: GameState): RuleResult {
+  const swept = state.initiativeOrder.find((f) => !holdsTheMap(state, f) && freshShips(state, f).length > 0)
+  if (swept === undefined) return { state, continue: C.then(Settle()) }
+  const gates = state.board.systems.filter((s) => systemInfo(s).isGate)
+  return {
+    state,
+    continue: C.ask(
+      swept,
+      gates.map((g) => PlaceFleet(swept, g)),
+      'You have no ships or starports on the map: place 3 fresh ships in a gate',
+    ),
+  }
+}
+
+/** The fleet placed, 3 ships or as many as the supply holds, and then the next player is looked for. */
+export function performFleetPlace(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const target = action['system'] as SystemId
+  if (holdsTheMap(state, faction)) throw new Error(`${faction} has ships or starports on the map`)
+  if (!state.board.systems.includes(target) || !systemInfo(target).isGate) {
+    throw new Error(`${target} is not a gate in play`)
+  }
+  const ships = freshShips(state, faction).slice(0, FLEET)
+  let figures = state.figures
+  for (const id of ships) figures = move(figures, id, Location.system(target))
+  return {
+    state: said(
+      { ...state, figures },
+      `Intermission: ${faction} has no ships or starports on the map and places ${count(ships.length, 'fresh ship')} in ${target}`,
+    ),
+    continue: C.then(Fleet()),
+  }
+}
+
+/**
+ * The first player in turn order whose slots need arranging is asked to, and sent back here. Once
+ * every player's are settled, the initiative and the Power shift and each player chooses a fate
+ * for Act II (`choose-fate.ts`).
+ */
+export function performSettleSlots(state: GameState): RuleResult {
+  const arrange = unsettled(state)
+  if (arrange !== undefined) return { state, continue: arrange }
+  return dealNextFates(shiftInitiativeAndPower(state), ActOver())
 }
 
 /** Each player's Power as the act ended, before the Intermission halved it, once it has. */

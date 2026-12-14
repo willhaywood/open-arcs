@@ -109,10 +109,16 @@ import {
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
-import { dealNextFates, performChooseFate } from './choose-fate.js'
+import { performChooseFate } from './choose-fate.js'
 import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
-import { clearForNextAct, shiftInitiativeAndPower, unsettled } from './intermission.js'
-import { resolveFates } from './resolution.js'
+import {
+  beginIntermission,
+  performClear,
+  performFleet,
+  performFleetPlace,
+  performResolveFate,
+  performSettleSlots,
+} from './intermission.js'
 import { performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performLeague, performLeagueGain } from './magnate.js'
 import {
@@ -177,8 +183,7 @@ export const ACT_ONE_CHAPTERS = 3
  *
  * The base check ends the game at a power threshold or after chapter five. An act has no power
  * threshold and Act I has three chapters, so both halves differ. After the third comes the
- * Intermission: each fate is resolved (`resolution.ts`), then the table is cleared for the next act
- * (`intermission.ts`).
+ * Intermission, a step at a time (`intermission.ts`).
  */
 function performCheckAct(scored: GameState): RuleResult {
   // The chapter has just been scored: each first place moves its winner's objective marker, and
@@ -187,18 +192,7 @@ function performCheckAct(scored: GameState): RuleResult {
   if (state.chapter < ACT_ONE_CHAPTERS) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
-  return endAct(clearForNextAct(resolveFates(state)))
-}
-
-/**
- * The rest of the Intermission once the table is cleared: any player whose slots a returned city
- * covered arranges them, then the initiative and the Power shift, then each fate player chooses a
- * fate for Act II (`choose-fate.ts`).
- */
-function endAct(cleared: GameState): RuleResult {
-  const arrange = unsettled(cleared)
-  if (arrange !== undefined) return { state: cleared, continue: arrange }
-  return dealNextFates(shiftInitiativeAndPower(cleared), { type: 'campaign/act-over' })
+  return beginIntermission(state)
 }
 
 /**
@@ -264,8 +258,17 @@ export const CampaignModule: RuleModule = {
         return performFillFreeCities(state)
       case 'ambition/check-win':
         return performCheckAct(state)
+      // The Intermission's steps, in the order they run (`intermission.ts`).
+      case 'campaign/resolve-fate':
+        return performResolveFate(state, action)
+      case 'campaign/intermission-clear':
+        return performClear(state)
+      case 'campaign/intermission-fleet':
+        return performFleet(state)
+      case 'campaign/intermission-fleet-place':
+        return performFleetPlace(state, action)
       case 'campaign/intermission-settle':
-        return endAct(state)
+        return performSettleSlots(state)
       case 'campaign/choose-fate':
         return performChooseFate(state, action)
       case 'campaign/act-over':

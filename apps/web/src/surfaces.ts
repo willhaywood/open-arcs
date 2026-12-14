@@ -230,6 +230,8 @@ const MAP = [
   'action/repair',
   // Rulebook p22 no-elimination placement. Mandatory (no escape); the gates light up.
   'turn/reinforce',
+  // Campaign: the same placement at the Intermission (campaign rulebook p28), after Repair & Destroy.
+  'campaign/intermission-fleet-place',
   /*
    * Phase 2: the picks whose subject is a system or a piece. Build rings the buildable systems
    * (a popover offers the pieces where more than one could go up); Tax, Song of Freedom and

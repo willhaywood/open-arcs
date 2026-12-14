@@ -1,6 +1,7 @@
 /**
  * The Intermission after Resolve Fate (campaign rulebook p28-29): Clear Court, Clear Pieces,
- * Repair & Destroy Pieces, and Shift Initiative & Power, when Act I ends.
+ * Repair & Destroy Pieces, the fleet for a player with nothing on the map, and Shift Initiative &
+ * Power, when Act I ends, each step its own action.
  */
 
 import {
@@ -15,13 +16,15 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
+  perform,
   phantomHolding,
   register,
   slotsOf,
   startGame,
   supplyOf,
+  system,
 } from '@arcs/engine'
-import type { ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -87,6 +90,34 @@ function empty(state: GameState, s: SystemId): GameState {
 }
 
 const lineStarting = (state: GameState, start: string): string | undefined => state.log.find((l) => l.startsWith(start))
+
+/** The last chapter's win check, as `endAct` makes it, before it is checked. */
+function lastChapter(state: GameState): GameState {
+  const done: Partial<Record<FactionId, number>> = {}
+  for (const f of Object.keys(campaignState(state).objectives) as FactionId[]) done[f] = 0
+  return withCampaignState({ ...state, chapter: ACT_ONE_CHAPTERS, ambitionWins: [] }, { objectives: done })
+}
+
+/** A player's pieces of the kinds given taken off the map, back to their supply and fresh. */
+function strip(state: GameState, faction: FactionId, pieces: readonly string[]): GameState {
+  const gone = state.board.systems.flatMap((s) =>
+    contentsOf(state.figures, Location.system(s)).filter((id) => {
+      const p = parseFigureId(id)
+      return p.color === faction && pieces.includes(p.piece)
+    }),
+  )
+  let figures = state.figures
+  for (const id of gone) figures = move(figures, id, Location.reserve(faction))
+  return { ...state, figures, damaged: state.damaged.filter((id) => !gone.includes(id)) }
+}
+
+/** A player's pieces of a kind on the map. */
+const onTheMap = (state: GameState, faction: FactionId, piece: string): FigureId[] =>
+  state.board.systems.flatMap((s) =>
+    contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).color === faction && parseFigureId(id).piece === piece),
+  )
+
+const GATES = (state: GameState): SystemId[] => state.board.systems.filter((s) => system(s).isGate)
 
 describe('Clear Court', () => {
   it('returns the Court cards and what is attached to them to the deck, keeps the Council, sends the agents home and scraps the discard pile', () => {
@@ -297,6 +328,134 @@ describe('Shift Initiative & Power', () => {
     expect(actPowerOf(r.state)).toEqual({ red: 7, yellow: 8, blue: 0, white: 0 })
     expect(r.continue.kind === 'gameOver' && r.continue.winners).toEqual(['yellow'])
     expect(r.continue.kind === 'gameOver' && r.continue.reason).toMatch(/yellow leads with 8 power/)
+  })
+})
+
+describe('the Intermission, a step at a time', () => {
+  /** The act's end followed one action at a time, as the rules chain it, until one asks. */
+  function walk(state: GameState): { actions: Action[]; result: RuleResult } {
+    const actions: Action[] = []
+    let r = perform(lastChapter(state), { type: 'ambition/check-win' }, registry)
+    while (r.continue.kind === 'then') {
+      actions.push(r.continue.action)
+      r = perform(r.state, r.continue.action, registry)
+    }
+    return { actions, result: r }
+  }
+
+  it('resolves each fate in turn order, then clears, then looks for a fleet, then settles, then deals the fates', () => {
+    const base = afterSetup()
+    const { actions, result } = walk({ ...base, initiativeOrder: ['blue', 'white', 'red', 'yellow'] })
+    expect(actions).toEqual([
+      { type: 'campaign/resolve-fate', faction: 'blue' },
+      { type: 'campaign/resolve-fate', faction: 'white' },
+      { type: 'campaign/resolve-fate', faction: 'red' },
+      { type: 'campaign/resolve-fate', faction: 'yellow' },
+      { type: 'campaign/intermission-clear' },
+      { type: 'campaign/intermission-fleet' },
+      { type: 'campaign/intermission-settle' },
+    ])
+    if (result.continue.kind !== 'ask') throw new Error('nobody was asked to choose a fate')
+    expect(result.continue.actions[0]!.type).toBe('campaign/choose-fate')
+    // Each player's Resolution is logged in turn order, all before the Court is cleared.
+    const at = (start: string) => result.state.log.findIndex((l) => l.startsWith(start))
+    const order = ['blue, the Advocate', 'white, the Admiral', 'red, the Steward', 'yellow, the Magnate'].map(at)
+    expect(order.every((n) => n >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(order[3]!).toBeLessThan(at('Intermission: the Court is cleared'))
+  })
+
+  it("resolves before it clears: the Magnate's card reads the Court discard pile before Clear Court scraps it", () => {
+    const base = afterSetup()
+    const state = { ...base, courtCards: move(base.courtCards, 'bc09', CourtPile.discard()) }
+    const after = endAct(state).state
+    const line = after.log.findIndex((l) => l.startsWith("yellow's Resolution: return ") && l.endsWith(' from the Court discard pile to the Court deck'))
+    expect(line).toBeGreaterThanOrEqual(0)
+    expect(line).toBeLessThan(after.log.findIndex((l) => l.startsWith('Intermission: the Court is cleared')))
+    expect(contentsOf(after.courtCards, COURT_SCRAP)).toContain('bc09')
+  })
+
+  it('a player with no ships and no starports on the map places 3 fresh ships in the gate they choose; a player with a starport does not', () => {
+    let state = strip(afterSetup(), 'red', ['Ship', 'Starport'])
+    // Red keeps their cities, which do not hold the map. Blue has a starport and no ships.
+    expect(onTheMap(state, 'red', 'City').length).toBeGreaterThan(0)
+    state = strip(state, 'blue', ['Ship', 'Starport'])
+    // Away from Blight, which would take a starport with no ship beside it at Repair & Destroy.
+    const port = fromSupply(state, 'blue', 'Starport')
+    const clear = state.board.systems.find(
+      (s) => !contentsOf(state.figures, Location.system(s)).some((id) => parseFigureId(id).piece === 'Blight'),
+    )!
+    state = put(state, clear, [port])
+
+    let r = advance(lastChapter(state), { type: 'ambition/check-win' }, registry)
+    if (r.continue.kind !== 'ask') throw new Error('red was not asked')
+    expect(r.continue.faction).toBe('red')
+    expect(r.continue.prompt).toBe('You have no ships or starports on the map: place 3 fresh ships in a gate')
+    // Any gate in play.
+    expect(r.continue.actions.map((a) => a['system'])).toEqual(GATES(r.state))
+    expect(r.continue.actions.every((a) => a.type === 'campaign/intermission-fleet-place')).toBe(true)
+    // Not before the table is cleared, and not after the Power is halved.
+    expect(lineStarting(r.state, 'Intermission: buildings in systems with Blight')).toBeDefined()
+    expect(lineStarting(r.state, 'Intermission: Power is halved')).toBeUndefined()
+
+    const gate = GATES(r.state)[0]!
+    r = applyExternal(r, r.continue.actions.find((a) => a['system'] === gate)!, registry)
+    const placed = onTheMap(r.state, 'red', 'Ship')
+    expect(placed).toHaveLength(3)
+    expect(contentsOf(r.state.figures, Location.system(gate))).toEqual(expect.arrayContaining(placed))
+    expect(r.state.damaged.filter((id) => placed.includes(id))).toEqual([])
+    expect(r.state.log).toContain(`Intermission: red has no ships or starports on the map and places 3 fresh ships in ${gate}`)
+
+    // Blue is not asked: the fates are dealt next, and the act ends.
+    if (r.continue.kind !== 'ask') throw new Error('nobody was asked to choose a fate')
+    expect(r.continue.actions[0]!.type).toBe('campaign/choose-fate')
+    expect(onTheMap(r.state, 'blue', 'Ship')).toEqual([])
+    expect(chooseOn(r, registry).continue.kind).toBe('gameOver')
+  })
+
+  it('asks each player with nothing on the map in turn order', () => {
+    let state = afterSetup()
+    for (const f of ['red', 'white'] as FactionId[]) state = strip(state, f, ['Ship', 'Starport'])
+    let r = advance(lastChapter({ ...state, initiativeOrder: ['white', 'yellow', 'blue', 'red'] }), { type: 'ambition/check-win' }, registry)
+    const asked: FactionId[] = []
+    while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/intermission-fleet-place') {
+      asked.push(r.continue.faction)
+      r = applyExternal(r, r.continue.actions[0]!, registry)
+    }
+    expect(asked).toEqual(['white', 'red'])
+  })
+
+  it('places the fleet after Repair & Destroy, which can leave a player with nothing', () => {
+    let state = strip(afterSetup(), 'red', ['Starport'])
+    const ships = onTheMap(state, 'red', 'Ship')
+    expect(ships.length).toBeGreaterThan(0)
+    state = { ...state, damaged: [...state.damaged, ...ships] }
+    const r = advance(lastChapter(state), { type: 'ambition/check-win' }, registry)
+    if (r.continue.kind !== 'ask') throw new Error('red was not asked')
+    expect(r.continue.faction).toBe('red')
+    expect(r.continue.actions[0]!.type).toBe('campaign/intermission-fleet-place')
+    expect(lineStarting(r.state, 'Intermission: damaged pieces destroyed: ')).toContain(`${ships.length} red ship`)
+  })
+
+  it('places the fleet before the slots are settled', () => {
+    let state = strip(afterSetup(), 'red', ['Ship', 'Starport'])
+    // One of red's cities is blue's trophy, and red's slots are all full, as above.
+    const city = onTheMap(state, 'red', 'City')[0]!
+    let resources = state.resources
+    for (const slot of slotsOf(state, 'red')) {
+      if (contentsOf(resources, slot).length > 0) continue
+      const kind = RESOURCES.find((x) => supplyOf(resources, x).length > 0)!
+      resources = move(resources, supplyOf(resources, kind)[0]!, slot)
+    }
+    state = { ...state, resources, figures: move(state.figures, city, Location.trophies('blue')) }
+
+    let r = advance(lastChapter(state), { type: 'ambition/check-win' }, registry)
+    if (r.continue.kind !== 'ask') throw new Error('red was not asked')
+    expect(r.continue.actions[0]!.type).toBe('campaign/intermission-fleet-place')
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+    if (r.continue.kind !== 'ask') throw new Error('red was not asked to arrange')
+    expect(r.continue.faction).toBe('red')
+    expect(r.continue.prompt).toMatch(/can no longer hold every resource/)
   })
 })
 
