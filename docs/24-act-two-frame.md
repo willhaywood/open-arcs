@@ -255,6 +255,27 @@ Notes on the steps:
   and only "C" fate players set an objective marker. Its end of game, grand ambitions and
   Resettle are not designed here.
 
+As built (PR F3):
+
+- Steps 2 to 6 follow `ambition/check-win` as `then` actions: `campaign/resolve-fate` with a
+  `faction`, once per player in turn order, then `campaign/intermission-clear`,
+  `campaign/intermission-fleet` and `campaign/intermission-settle`. Settle shifts the initiative
+  and the Power once every player's slots are settled, then deals the fates (step 7, unchanged).
+  The chain and its order are in `intermission.ts`; `module.ts` routes each action type to it.
+- Resolve Fate now runs in turn order. It ran in seating order before, though its comment said
+  turn order. Only the order of its log lines changes.
+- Step 4 asks the first player in turn order with no ships and no starports on the map, and ships
+  in their supply, for a gate: any gate in play, as in the base rule (p22). Their pick,
+  `campaign/intermission-fleet-place`, places up to 3 ships, and the step looks again. The
+  engine's own check is private to `turn.ts`, so the campaign has its own and no engine file is
+  touched. The web draws the pick as it draws the base rule's: the gates are ringed on the map.
+- The engine follows `then` actions without journaling them, so no save changed: a rebuild left
+  `saves/campaigns` byte for byte the same.
+- `intermission.test.ts` has six new tests: the chain walked one action at a time; the Magnate's
+  card reading the Court discard before Clear Court scraps it; the fleet, where a player with only
+  a starport is not asked; two players asked in turn order; a player whose last ships Repair &
+  Destroy takes; and the fleet asked before the slots are settled.
+
 ## 6. Resolution cards as effects
 
 A Resolution card is a short list of moves. `resolve` returns them as data, and one function

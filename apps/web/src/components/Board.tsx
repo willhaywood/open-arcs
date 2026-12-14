@@ -113,6 +113,8 @@ function uprisingSystems(
     if (
       a.type === 'vox/uprising-place' ||
       a.type === 'turn/reinforce' ||
+      // Campaign: the Intermission's fleet for a player with nothing on the map, the same rule.
+      a.type === 'campaign/intermission-fleet-place' ||
       a.type === 'turn/gates-place' ||
       a.type === 'turn/ships-place' ||
       // Campaign: the Policy of Escalation's two Imperial ships, and Parade Fleets' two Loyal ones.
@@ -1086,7 +1088,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               : 'Mass Uprising — click any system in the cluster you want'
             : placeType === 'turn/gates-place'
               ? 'Gatekeepers — click a gate to place a ship'
-              : placeType === 'turn/reinforce'
+              : placeType === 'turn/reinforce' || placeType === 'campaign/intermission-fleet-place'
                 ? 'Swept from the map — click a gate to place your ships'
                 : placeType === 'turn/ships-place'
                   ? 'Place your ships — click a system you control'
