@@ -915,6 +915,28 @@ describe('a faction swept from the map', () => {
   })
 
   /*
+   * A mode may say a faction has a fleet the count does not see (`RuleHooks.hasFleet`): the
+   * campaign's Flagship, a piece of its own kind. With no answer from the hook the count decides,
+   * which is every base game.
+   */
+  it('is left alone when a mode says it still has a fleet, and not when the mode has no answer', () => {
+    const base = startGame({ board: 'Board3Frontiers', factions: [...THREE], seed: 5 }, registry)
+    const gone = midRound(sweep(base.state, 'blue'), 'blue')
+    const types = (state: GameState): string[] => {
+      const out = endTurn(state, 'blue')
+      return out.continue.kind === 'ask' ? out.continue.actions.map((a) => a.type) : []
+    }
+
+    expect(types({ ...gone, hooks: { hasFleet: (_state, faction) => (faction === 'blue' ? true : undefined) } })).not.toContain(
+      'turn/reinforce',
+    )
+    expect(types({ ...gone, hooks: { hasFleet: () => undefined } })).toContain('turn/reinforce')
+    expect(types({ ...gone, hooks: { hasFleet: (_state, faction) => (faction === 'red' ? true : undefined) } })).toContain(
+      'turn/reinforce',
+    )
+  })
+
+  /*
    * Cities are deliberately not counted. The condition is "no starports **or ships**", so a faction
    * reduced to cities alone still comes back — which is the case worth pinning, since a bare city
    * is exactly the position someone is left in after losing a fleet.

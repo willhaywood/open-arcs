@@ -36,6 +36,7 @@ import {
   takesRecover,
 } from './advocate.js'
 import { perform as performBlightSpeaker, spawnAsk, takesSpawn } from './blight-speaker.js'
+import { perform as performFlagship } from './flagship.js'
 import {
   buriesWhenDone,
   departEnvoys,
@@ -175,6 +176,7 @@ import {
   performConvene,
   performEmpire,
   performFillFreeCities,
+  performSetupComplete,
   performFreeCities,
   performGovern,
   performNextPlacement,
@@ -231,11 +233,13 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
 
 /**
  * The fates drawn for Act II and Act III, each with a `perform` for its own actions (docs/24
- * section 3.3). Asked in this order for an action no case below takes. A fate that wraps a base
- * action still has a case, where the order of the wrappers can be read.
+ * section 3.3), and the Flagship four of them give (docs/25). Asked in this order for an action
+ * no case below takes. A fate that wraps a base action still has a case, where the order of the
+ * wrappers can be read.
  */
 const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advance) => RuleResult | undefined)[] = [
   performBlightSpeaker,
+  performFlagship,
 ]
 
 export const CampaignModule: RuleModule = {
@@ -269,6 +273,8 @@ export const CampaignModule: RuleModule = {
         )
       case 'campaign/fill-free':
         return performFillFreeCities(state)
+      case 'campaign/setup-complete':
+        return performSetupComplete(state)
       case 'ambition/check-win':
         return performCheckAct(state)
       // The Intermission's steps, in the order they run (`intermission.ts`).

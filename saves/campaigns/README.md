@@ -33,6 +33,12 @@ on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is it
 on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore
 Ships' Spawn among the card actions.
 
+The `flagship-` games are set up with the development option that gives red a Flagship when
+setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question
+that asks: click a system with red's pieces. `flagship-board.json` is the same game in the first
+chapter, with the Flagship on the map, red's buildings turned Free, and a starport and a city
+on red's Flagship board. A Flagship cannot yet build, move or be attacked.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 12 | 229 |
@@ -69,6 +75,8 @@ Ships' Spawn among the card actions.
 | `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 695 |
 | `blight-speaker-setup.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | blue, the Blight Speaker, is at its Act II setup: 2 ships to scrap, then the fleet to replenish | 1 | 687 |
 | `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (5 system(s) to Spawn in, 14 to go) | 58 | 470 |
+| `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
+| `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

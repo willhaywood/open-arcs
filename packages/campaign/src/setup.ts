@@ -64,6 +64,7 @@ import type {
 import { placeGolems } from './caretaker.js'
 import { dealCampaignCourt } from './court.js'
 import { dealFates, setUpFates } from './fates.js'
+import { DevFlagships, devFlagships } from './flagship.js'
 import { POLICY_NAME, registerEdictPiles } from './edicts.js'
 import { CAMPAIGN_HOOKS } from './laws.js'
 import { PLANET_SYMBOLS, POLICIES, campaignState, withCampaignState } from './state.js'
@@ -113,6 +114,8 @@ export const SeatPlayers = (): Action => ({ type: 'campaign/players' })
 export const TakeRegency = (): Action => ({ type: 'campaign/take-regency' })
 export const NextPlacement = (): Action => ({ type: 'campaign/place-next' })
 export const FillFreeCities = (): Action => ({ type: 'campaign/fill-free' })
+/** Setup is done, where something came between step 7 and the first chapter. */
+const SetupComplete = (): Action => ({ type: 'campaign/setup-complete' })
 
 /** A player's setup choice: one building and three ships in a system the Empire holds. */
 export const PlaceBuilding = (
@@ -428,7 +431,15 @@ export function performPlace(
   }
 }
 
-/** Step 7, and the hand-over to the base turn loop. */
+/** The hand-over to the base turn loop. */
+export function performSetupComplete(state: GameState): RuleResult {
+  return { state, continue: C.milestone('setup complete', StartChapter()) }
+}
+
+/**
+ * Step 7, and the hand-over to the base turn loop. Under the development option the players it
+ * names gain a Flagship first, each in turn (`flagship.ts`).
+ */
 export function performFillFreeCities(state: GameState): RuleResult {
   let figures = state.figures
   const filled: SystemId[] = []
@@ -445,8 +456,8 @@ export function performFillFreeCities(state: GameState): RuleResult {
     ...state.log,
     ...(filled.length > 0 ? [`Free cities fill the open slots in ${filled.join(', ')}`] : []),
   ]
-  return {
-    state: { ...state, figures, log },
-    continue: C.milestone('setup complete', StartChapter()),
-  }
+  const set: GameState = { ...state, figures, log }
+  const flagships = devFlagships(set)
+  if (flagships.length > 0) return { state: set, continue: C.then(DevFlagships(flagships, SetupComplete())) }
+  return performSetupComplete(set)
 }

@@ -179,6 +179,12 @@ export interface RuleHooks {
    * the step goes ahead.
    */
   readonly interrupt?: (state: GameState, next: Continue) => RuleResult | undefined
+  /**
+   * Whether `faction` still has a fleet on the map, whatever its ships and starports there count
+   * to. `true`: it is not swept from the map, and places no ships at the end of its turn. The
+   * campaign's Flagship, which is neither. With no answer, the count decides.
+   */
+  readonly hasFleet?: (state: GameState, faction: FactionId) => boolean | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

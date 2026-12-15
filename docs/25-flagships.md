@@ -1,6 +1,6 @@
 # 25. Flagships
 
-Status: **proposed 2026-12-14.** A design for the implementation sessions. No code is written.
+Status: **proposed 2026-12-14; G1 built 2026-12-15** (section 6.1). G2 to G5 are not built.
 The project owner decided on 2026-12-13 that Flagships are built early, before the four fates that
 use them (the Pathfinder, the Hegemon, the Planet Breaker and the Pirate). On 2026-12-14 they
 accepted two points this design raised: the hooks of one rule area land in the PR that first uses
@@ -237,15 +237,93 @@ Then the four fates. What each asks of this design:
 Act III's Resettle clears the twelve locations and swaps the piece for a ship. Nothing here is in
 its way.
 
+### 6.1 The piece and the board, as built (PR G1)
+
+`packages/campaign/src/flagship.ts` holds the model of section 2, the queries of section 2.3 and
+`gainFlagship`. What differs from the sections above, and what was found on the way:
+
+- **The back of the board was found** (an image on a fan site of card images; paraphrased here,
+  none of its text copied). It gives four steps: place the Flagship in a system with the player's
+  Loyal pieces; replace every Loyal city and starport on the map with a Free one of its kind;
+  flip the board and set it under the player board; take the aid card. So the piece goes down
+  first and the swap follows, which is why a system holding only a building of theirs is
+  offered. This settles ruling 1.
+- **`gainFlagship(state, faction, start, then)`** asks one question, `campaign/flagship-place`,
+  answered on the map. Its answer places the piece, swaps the buildings, registers the twelve
+  locations, places the fate's starting pieces fresh, and asks the player to settle their
+  resources if the returned cities cover a slot that holds one. It throws for a player who has a
+  Flagship already.
+- **The swap keeps what a building was.** Damage moves to the Free building, and so does the
+  mark of a Cloud City (`state.unslotted`), so it still stands beside the slots.
+- **The Free supply cannot run out.** The rulebook's Empty Supply rule (p15) says to use a proxy
+  piece when a Free building must be placed and the supply has none. The swap makes one. This
+  replaces ruling 6's default.
+- **A slot's location has a rule**: it takes the player's own cities and starports and refuses
+  everything else, so a later PR cannot put a ship or a rival's piece there by mistake.
+- **`Flagship` is in a list of its own**, `MODE_PIECES` in the engine's `ids.ts`, beside
+  `NPC_PIECES`. It is not an NPC piece: it belongs to a player.
+- **`hasFleet`** is the one hook of section 4 that landed. The other seven wait for the PRs that
+  use them. Same-seed was run against main for it.
+- **Control** is one line in the campaign's `ruleValue`: where a player's Flagship stands, their
+  fresh ships plus one. A regent commanding Imperial ships there still holds the system by
+  command, which is checked first.
+- **Routing.** `flagship.ts` exports `perform`, and `module.ts` asks it from the list the fates'
+  own actions go through (`FATES_OWN`). Act I's setup now ends through a named action,
+  `campaign/setup-complete`, so the development option can run before it.
+- **The development option** is `dev.flagships`, a list of seats. Each gains a Flagship when
+  setup ends, in turn order, with `DEV_START`: the Pathfinder's starting pieces, a starport on
+  the Slipstream Drive and a city on the Hull. Naming a seat nobody plays throws. The new-game
+  screen offers it for the first seat, in development builds only.
+- **`BUILT_AT`** (section 2.2) is not in the file yet. Nothing in G1 reads it, and G2 adds it
+  with the build that does.
+- **The Intermission** logs the board pieces it destroys on a line of their own, only at a table
+  with a Flagship: "damaged Flagship Upgrades and Armor destroyed: red's Ship Crane".
+- **The screen.** The piece is drawn in its system with its own art. A system's tip shows it
+  beside its player's fresh ships and counts it in the order. The board is drawn under what a
+  player holds, on the full board and the compact ones: the printed panel, the player's piece in
+  each slot built, the damaged art for a damaged one, and the slot names again on top. It is not
+  yet clickable. The deploy's art trim does not touch the six images it reads.
+- **Two saves**, `flagship-place.json` on the question and `flagship-board.json` in the first
+  chapter after it.
+
+What a Flagship cannot do until the later PRs: build on its board or at the Flagship (G2), move
+(G3), or take hits (G4). A battle declared against a system holding only a Flagship rolls, and
+its hits find no piece to take them.
+
+**Raids, until G4.** After the swap a Flagship player has no Loyal building on the map, and the
+base rule lets a rival collect raid dice anywhere against such a player. The Flagship rule is
+narrower (p24): only where a building or the Flagship defends. So until `raidDice` lands with
+G4, a Flagship player's ordinary ships can be raided in systems away from the Flagship, which
+the rulebook does not allow. It is reachable only under the development option.
+
+**The publisher's FAQ and errata were searched** for Flagship entries, as section 7 asked. None
+changes G1. For the later PRs:
+
+- A city on a Flagship board cannot be freed (Song of Freedom). The build has this already, since
+  the card reads a system's cities.
+- A Flagship is a Loyal ship for a card that asks for one.
+- A card that counts buildings on the map does not count board pieces.
+- A card that destroys buildings at planets of a type does destroy the Upgrades and Armor of a
+  Flagship standing at one.
+- The errata reworded two objectives to say "on the map", with the note that Upgrades and Armor
+  now count as in the Flagship's system for more purposes. **This bears on section 2.2**, where a
+  board piece is in no system and so is invisible to every rule that reads a system. That
+  remains right as the default, and G5's sweep must list each rule where the publisher now
+  counts them, as it already does for the lore cards of p25.
+
+A fan site's FAQ, which marks itself as mostly unofficial, says a player with no Loyal piece on
+the map places 3 ships at a gate and the Flagship with them. The build offers any gate and
+places no ships. The Intermission gives such a player 3 ships before any fate sets up, so this
+is only reached by a player whose supply had none.
+
 ## 7. Not known, and rulings to make
 
-Each has a default so work is not held. The publisher's FAQ and errata were not searched for
-Flagship entries; the session that builds G1 should, since decision 6 of [24](24-act-two-frame.md)
-makes them the rule.
+Each has a default so work is not held. The publisher's FAQ and errata were searched for Flagship
+entries when G1 was built; section 6.1 has what they say.
 
-1. **Where the Flagship is placed.** The rulebook says the back of the board describes setup, and
-   the project has no image of it. Default, the reference's: any system holding the player's
-   pieces, or any gate if they have none.
+1. **Where the Flagship is placed.** *Settled by the back of the board (section 6.1):* a system
+   holding the player's Loyal pieces. With none on the map, the reference's fallback is kept: any
+   gate.
 2. **Annexing with a Flagship.** Tyrant's Authority replaces a rival's building with a Loyal one
    in a building slot. The rule bars building Loyal buildings on the map and excepts lore that
    builds outside slots. Default: barred. *Inference* from the wording; no ruling found.
@@ -257,8 +335,8 @@ makes them the rule.
 5. **Armor left over an empty Upgrade slot** after the Intermission destroys a damaged Upgrade
    under a fresh Armor. The rulebook is silent. Default, the reference's: it stays, and the
    Upgrade may be built again under it.
-6. **The Free supply running out** during the swap. Default: swap while pieces last, in an order
-   the player picks, and return the rest to the reserve.
+6. **The Free supply running out** during the swap. *Settled by the rulebook's Empty Supply rule
+   (p15, section 6.1):* a proxy piece is used, so every building is swapped.
 7. **Control Array and cities at gates.** The rulebook says any cities in the cluster; the
    reference leaves out cities in the cluster's gate. Default: the rulebook.
 8. **Control Array under the Imperial Truce.** The Truce bars a regent from taxing a rival regent

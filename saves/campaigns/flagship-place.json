@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "options": {
+    "board": "BoardFull",
+    "factions": [
+      "red",
+      "yellow",
+      "blue",
+      "white"
+    ],
+    "seed": 1,
+    "npcColors": [
+      "empire",
+      "blights",
+      "free"
+    ],
+    "modules": [
+      "campaign"
+    ],
+    "ext": {
+      "campaign": {
+        "fates": {
+          "red": "steward",
+          "yellow": "founder",
+          "blue": "magnate",
+          "white": "advocate"
+        },
+        "devFlagships": [
+          "red"
+        ]
+      }
+    }
+  },
+  "journal": [
+    "campaign/place(faction=\"red\",piece=\"Starport\",system=\"6-Arrow\")",
+    "campaign/place(faction=\"yellow\",piece=\"City\",system=\"5-Arrow\")",
+    "campaign/place(faction=\"blue\",piece=\"Starport\",system=\"5-Crescent\")",
+    "campaign/place(faction=\"white\",piece=\"City\",system=\"6-Hex\")",
+    "campaign/place(faction=\"white\",piece=\"Starport\",system=\"6-Crescent\")",
+    "campaign/place(faction=\"blue\",piece=\"City\",system=\"5-Hex\")",
+    "campaign/place(faction=\"yellow\",piece=\"Starport\",system=\"5-Hex\")",
+    "campaign/place(faction=\"red\",piece=\"City\",system=\"6-Crescent\")"
+  ]
+}

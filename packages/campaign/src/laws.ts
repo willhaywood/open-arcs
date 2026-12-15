@@ -32,6 +32,7 @@ import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './care
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
+import { flagshipOf, flagshipSystem } from './flagship.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
@@ -156,6 +157,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * in systems with their Loyal pieces, inheriting Empire control as it applies." Imperial
    * Officers' holder ignores the Presence Law, and commands it with no Loyal piece there
    * (`admiral.ts`).
+   *
+   * Not a law: a Flagship "is a fresh Loyal ship" (p22), and so counts as one where it stands
+   * (`flagship.ts`).
    */
   ruleValue(state, color, s) {
     if (color === 'empire') return freshShips(state, 'empire', s) > 0 ? EMPIRE_CONTROLS : 0
@@ -166,8 +170,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
       state.current === color &&
       freshShips(state, 'empire', s) > 0 &&
       (present(state, color, s) || commandsAnywhere(state, color))
-    return commands ? REGENT_COMMANDS : undefined
+    if (commands) return REGENT_COMMANDS
+    return flagshipSystem(state, color) === s ? freshShips(state, color, s) + 1 : undefined
   },
+
+  // Not a law: a Flagship is a ship on the map, so its player is never swept from it and places
+  // no ships at the end of a turn, though their starports are on its board (`flagship.ts`).
+  hasFleet: (state, faction) => (flagshipOf(state, faction) !== undefined ? true : undefined),
 
   /*
    * Imperial Truce: "Regents cannot harm Imperial ships ... and they cannot harm or tax Rival
