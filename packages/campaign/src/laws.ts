@@ -32,7 +32,7 @@ import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './care
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
-import { flagshipOf, flagshipSystem } from './flagship.js'
+import { boardPieceLabel, flagshipBuilds, flagshipOf, flagshipSystem } from './flagship.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
@@ -177,6 +177,20 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: a Flagship is a ship on the map, so its player is never swept from it and places
   // no ships at the end of a turn, though their starports are on its board (`flagship.ts`).
   hasFleet: (state, faction) => (flagshipOf(state, faction) !== undefined ? true : undefined),
+
+  /*
+   * Not a law: with a Flagship, "you cannot build Loyal cities or starports on the map" (p22).
+   * That closes the building slots, an annexed building's among them (docs/25 ruling 2). Lore
+   * that builds outside the slots, a Cloud City or a gate's building, "does let you place Loyal
+   * buildings on the map again" (p25), and the base rule asks nothing of this hook for those.
+   */
+  mayBuildInSlots: (state, faction) => (flagshipOf(state, faction) !== undefined ? false : undefined),
+
+  // Instead they build on the Flagship's board, and a ship a turn at the Flagship (`flagship.ts`).
+  buildExtras: flagshipBuilds,
+
+  // A building on a Flagship board is named by its slot, "Ship Crane Armor" (`flagship.ts`).
+  pieceLabel: boardPieceLabel,
 
   /*
    * Imperial Truce: "Regents cannot harm Imperial ships ... and they cannot harm or tax Rival

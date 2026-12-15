@@ -1,28 +1,36 @@
 /**
- * Flagships, PR G1 of docs/25 (`flagship.ts`): the piece and its board, gaining one, and the four
- * places the rules already had to count it as a ship: control, the end-of-turn fleet rule, the
- * Intermission and Act II's Blight at the gates. Building, moving and battle are later PRs.
+ * Flagships, PRs G1 and G2 of docs/25 (`flagship.ts`): the piece and its board, gaining one, and
+ * the four places the rules already had to count it as a ship: control, the end-of-turn fleet
+ * rule, the Intermission and Act II's Blight at the gates. Then building: the map's slots closed,
+ * the board's twelve, the ship a turn at the Flagship, and a repair. Moving and battle are later
+ * PRs.
  *
  * No fate grants a Flagship yet, so a table is given one by calling `gainFlagship`, and the
  * development option that does the same at the end of Act I's setup is tested last.
  */
 
 import {
+  CLOUD_CITIES,
   Continue as C,
+  GATE_STATIONS,
+  HIDDEN_HARBORS,
   Location,
+  RESOURCES,
   advance,
   applyExternal,
   contentsOf,
+  freeSlots,
   gain,
   move,
   parseFigureId,
+  planetResource,
   rules,
   slotsOf,
   startGame,
   system,
   unhandled,
 } from '@arcs/engine'
-import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -30,6 +38,7 @@ import {
   DEV_START,
   ROWS,
   SLOTS,
+  boardPieceLabel,
   boardPieces,
   campaignOptions,
   campaignRegistry,
@@ -41,10 +50,12 @@ import {
   gainFlagship,
   hasUpgrade,
   isShiplike,
+  openSlots,
+  shipsLeftAtFlagship,
   slotLabel,
   withCampaignState,
 } from '../src/index.js'
-import type { StartingPieces } from '../src/index.js'
+import type { Row, Slot, StartingPieces } from '../src/index.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -495,6 +506,403 @@ describe("Act II's Blight at the gates", () => {
     const after = advance({ ...state, act: 2, chapter: 0 }, { type: 'campaign/act-blight', part: 'gates' }, registry).state
     expect(inSystem(after, open!, 'blights')).toHaveLength(1)
     expect(inSystem(after, mine!, 'blights')).toEqual([])
+  })
+})
+
+describe('building with a Flagship', () => {
+  const BUILD = 'campaign/flagship-build'
+  const SHIP = 'campaign/flagship-ship'
+
+  /** What a Build offers `faction`, on their own turn. Nothing when the action falls through. */
+  function building(state: GameState, faction: FactionId = 'red'): RuleResult {
+    return advance({ ...state, current: faction }, { type: 'action/take', faction, action: 'Build', then: STOP }, registry)
+  }
+  const menu = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' && r.continue.prompt === 'Build' ? r.continue.actions : [])
+  const builds = (state: GameState, faction: FactionId = 'red'): readonly Action[] => menu(building(state, faction))
+  /** The slots a Build offers, as "crane armor City". */
+  const slotsOffered = (state: GameState): string[] =>
+    builds(state)
+      .filter((a) => a.type === BUILD)
+      .map((a) => `${String(a['slot'])} ${String(a['row'])} ${String(a['piece'])}`)
+
+  /** One answer of a Build, taken. */
+  function take(state: GameState, pick: (a: Action) => boolean): GameState {
+    const r = building(state)
+    const answer = menu(r).find(pick)
+    if (answer === undefined) throw new Error('that build is not offered')
+    const after = applyExternal(r, answer, registry)
+    expect(offered(after)).toEqual(['test/stop'])
+    return after.state
+  }
+  const onBoard = (slot: Slot, row: Row, piece: string) => (a: Action): boolean =>
+    a.type === BUILD && a['slot'] === slot && a['row'] === row && a['piece'] === piece
+  const aShip = (a: Action): boolean => a.type === SHIP
+
+  const planetOf = (state: GameState, type: Resource): SystemId =>
+    state.board.systems.find((s) => !system(s).isGate && planetResource(state, s) === type)!
+  const aGate = (state: GameState): SystemId => state.board.systems.find((s) => system(s).isGate)!
+  /** Red's Flagship alone in a system, which it then controls. */
+  const flagshipAloneAt = (state: GameState, s: SystemId): GameState => flagshipTo(emptied(state, s), 'red', s)
+  const damage = (state: GameState, id: FigureId): GameState => ({ ...state, damaged: [...state.damaged, id] })
+  const pieceAt = (state: GameState, slot: Slot, row: Row): FigureId => contentsOf(state.figures, BoardSlot[row]('red', slot))[0]!
+
+  /** The planet type each slot is built at, as the board prints it: Upgrade, then Armor. */
+  const PRINTED: Readonly<Record<Slot, readonly [Resource | 'any', Resource | 'any']>> = {
+    slipstream: ['Fuel', 'Relic'],
+    tractor: ['Relic', 'Weapon'],
+    control: ['Psionic', 'Material'],
+    defense: ['Weapon', 'Psionic'],
+    crane: ['Material', 'Fuel'],
+    hull: ['any', 'any'],
+  }
+  /** Every Upgrade built: three starports and three cities, which leaves both kinds in the supply. */
+  const ALL_UPGRADES: StartingPieces = {
+    slipstream: 'Starport',
+    tractor: 'City',
+    control: 'Starport',
+    defense: 'City',
+    crane: 'Starport',
+    hull: 'City',
+  }
+
+  describe('the map', () => {
+    /** A planet with two building slots, cleared. */
+    const twoSlots = (state: GameState): SystemId => state.board.systems.find((x) => (system(x).buildingSlots ?? 0) >= 2)!
+    /** That planet with a red ship sent to it: red is present, and controls it. */
+    function site(state: GameState): { state: GameState; s: SystemId } {
+      const s = twoSlots(state)
+      const cleared = emptied(state, s)
+      expect(freeSlots(cleared, s)).toBe(2)
+      return { state: sent(cleared, 'red', 'Ship', s), s }
+    }
+    const mapBuilds = (state: GameState): string[] =>
+      builds(state)
+        .filter((a) => a.type === 'action/build' && a['piece'] !== 'Ship')
+        .map((a) => String(a['label']))
+
+    it('offers a player without a Flagship a city and a starport in an open slot', () => {
+      const { state, s } = site(table())
+      expect(mapBuilds(state)).toEqual(expect.arrayContaining([`Build City in ${s}`, `Build Starport in ${s}`]))
+      expect(builds(state).some((a) => a.type === BUILD || a.type === SHIP)).toBe(false)
+    })
+
+    it('offers a Flagship player no city and no starport in a slot anywhere', () => {
+      const { state } = site(withFlagship('red'))
+      expect(mapBuilds(state)).toEqual([])
+    })
+
+    it('still offers a Cloud City and a gate\'s city, which are built outside the slots', () => {
+      const { state: base, s } = site(withFlagship('red'))
+      const gate = aGate(base)
+      const ready: GameState = {
+        ...sent(emptied(base, gate), 'red', 'Ship', gate),
+        resources: gain(base.resources, slotsOf(base, 'red'), planetResource(base, s)!).tracker,
+        lores: { red: [CLOUD_CITIES, GATE_STATIONS] },
+      }
+      const labels = mapBuilds(ready)
+      expect(labels).toEqual(
+        expect.arrayContaining([`Build Cloud City in ${s} (pay ${planetResource(base, s)!})`, `Build City on ${gate} (Gate Stations)`]),
+      )
+      // And nothing else on the map: every building offered is one of those two cards'.
+      expect(labels.every((l) => l.startsWith('Build Cloud City in ') || l.endsWith('(Gate Stations)'))).toBe(true)
+    })
+
+    it('leaves a rival\'s slots open while one player has a Flagship', () => {
+      const base = withFlagship('red')
+      const s = twoSlots(base)
+      const state = sent(emptied(base, s), 'yellow', 'Ship', s)
+      const labels = builds(state, 'yellow').map((a) => String(a['label']))
+      expect(labels).toEqual(expect.arrayContaining([`Build City in ${s}`, `Build Starport in ${s}`]))
+    })
+  })
+
+  describe('the board', () => {
+    it.each(RESOURCES)('at a %s planet, offers the Upgrade of that type and the Hull, and no Armor over an empty slot', (type) => {
+      const base = withFlagship('red')
+      const state = flagshipAloneAt(base, planetOf(base, type))
+      const upgrade = SLOTS.find((slot) => PRINTED[slot][0] === type)!
+      expect(slotsOffered(state)).toEqual([
+        `${upgrade} upgrade City`,
+        `${upgrade} upgrade Starport`,
+        'hull upgrade City',
+        'hull upgrade Starport',
+      ])
+      expect(openSlots(state, 'red')).toEqual([
+        { slot: upgrade, row: 'upgrade' },
+        { slot: 'hull', row: 'upgrade' },
+      ])
+    })
+
+    it.each(RESOURCES)('at a %s planet with every Upgrade built, offers the Armor of that type and the Hull\'s', (type) => {
+      const base = withFlagship('red', ALL_UPGRADES)
+      const state = flagshipAloneAt(base, planetOf(base, type))
+      const armor = SLOTS.find((slot) => PRINTED[slot][1] === type)!
+      expect(boardPieces(state, 'red')).toHaveLength(6)
+      expect(slotsOffered(state)).toEqual([
+        `${armor} armor City`,
+        `${armor} armor Starport`,
+        'hull armor City',
+        'hull armor Starport',
+      ])
+    })
+
+    it('each of the twelve slots has one planet type, or any', () => {
+      // Every type builds one Upgrade and one Armor, in different slots, and the Hull takes any.
+      for (const type of RESOURCES) {
+        const up = SLOTS.filter((slot) => PRINTED[slot][0] === type)
+        const over = SLOTS.filter((slot) => PRINTED[slot][1] === type)
+        expect(up).toHaveLength(1)
+        expect(over).toHaveLength(1)
+        expect(up[0]).not.toBe(over[0])
+      }
+    })
+
+    it('offers nothing on the board at a gate, the Hull included', () => {
+      const base = withFlagship('red', ALL_UPGRADES)
+      const state = flagshipAloneAt(base, aGate(base))
+      expect(slotsOffered(state)).toEqual([])
+      expect(openSlots(state, 'red')).toEqual([])
+      expect(slotsOffered(flagshipAloneAt(withFlagship('red'), aGate(base)))).toEqual([])
+    })
+
+    it('offers Armor only over an Upgrade that is built and fresh', () => {
+      const base = withFlagship('red', { hull: 'City' })
+      const state = flagshipAloneAt(base, planetOf(base, 'Fuel'))
+      // Fuel builds the Slipstream Drive and the Ship Crane's Armor: no Crane, no Armor for it.
+      expect(slotsOffered(state)).toEqual([
+        'slipstream upgrade City',
+        'slipstream upgrade Starport',
+        'hull armor City',
+        'hull armor Starport',
+      ])
+      const worn = damage(state, pieceAt(state, 'hull', 'upgrade'))
+      expect(slotsOffered(worn)).toEqual(['slipstream upgrade City', 'slipstream upgrade Starport'])
+      // With the Crane built, its Armor is offered; damaged, it is not.
+      const craned = flagshipAloneAt(withFlagship('red', { crane: 'Starport' }), planetOf(base, 'Fuel'))
+      expect(slotsOffered(craned)).toContain('crane armor City')
+      expect(slotsOffered(damage(craned, pieceAt(craned, 'crane', 'upgrade')))).not.toContain('crane armor City')
+    })
+
+    it('offers only the kind of building the supply has', () => {
+      const base = withFlagship('red')
+      let next = base.figures
+      for (const id of inSupply(base, 'red', 'City')) next = move(next, id, Location.trophies('yellow'))
+      const state = flagshipAloneAt({ ...base, figures: next }, planetOf(base, 'Relic'))
+      expect(slotsOffered(state)).toEqual(['tractor upgrade Starport', 'hull upgrade Starport'])
+    })
+
+    it('builds the piece in its slot, fresh where its player controls, and a slot is built in once', () => {
+      const base = withFlagship('red')
+      const s = planetOf(base, 'Material')
+      const state = flagshipAloneAt(base, s)
+      expect(rules(state, 'red', s)).toBe(true)
+      const after = take(state, onBoard('crane', 'upgrade', 'Starport'))
+      expect(boardPieces(after, 'red')).toEqual([
+        { slot: 'crane', row: 'upgrade', id: pieceAt(after, 'crane', 'upgrade'), piece: 'Starport', damaged: false },
+      ])
+      expect(inSupply(after, 'red', 'Starport')).toHaveLength(4)
+      expect(after.log).toContain('red built a starport on their Flagship board, as the Ship Crane')
+      expect(slotsOffered(after)).toEqual(['hull upgrade City', 'hull upgrade Starport'])
+      // And the piece is in no system: nothing that reads the map's buildings sees it.
+      expect(buildings(after, 'red')).toEqual([])
+    })
+
+    it('places the piece damaged where a rival controls the Flagship\'s system, and fresh where nobody does', () => {
+      const base = withFlagship('red')
+      const s = planetOf(base, 'Material')
+      const level = sent(flagshipAloneAt(base, s), 'yellow', 'Ship', s)
+      expect(rules(level, 'yellow', s)).toBe(false)
+      const fresh = take(level, onBoard('hull', 'upgrade', 'City'))
+      expect(fresh.damaged).not.toContain(pieceAt(fresh, 'hull', 'upgrade'))
+
+      const held = sent(level, 'yellow', 'Ship', s)
+      expect(rules(held, 'yellow', s)).toBe(true)
+      const after = take(held, onBoard('hull', 'upgrade', 'City'))
+      expect(after.damaged).toContain(pieceAt(after, 'hull', 'upgrade'))
+      expect(after.log).toContain(`red built a city on their Flagship board, as the Hull (damaged: yellow controls ${s})`)
+    })
+
+    it('places the piece damaged where the Empire controls, for an Outlaw', () => {
+      const base = withFlagship('red')
+      const s = planetOf(base, 'Weapon')
+      const state = sent(flagshipAloneAt(base, s), 'empire', 'Ship', s)
+      // A regent commands the Imperial ships where their Flagship stands, and so builds fresh.
+      const loyal = take(state, onBoard('defense', 'upgrade', 'Starport'))
+      expect(loyal.damaged).not.toContain(pieceAt(loyal, 'defense', 'upgrade'))
+      const outlaw = withCampaignState(state, { regents: [] })
+      const after = take(outlaw, onBoard('defense', 'upgrade', 'Starport'))
+      expect(after.damaged).toContain(pieceAt(after, 'defense', 'upgrade'))
+      expect(after.log).toContain(`red built a starport on their Flagship board, as the Defense Array (damaged: the Empire controls ${s})`)
+    })
+
+    it('opens a resource slot with a city, and not with a starport', () => {
+      const base = withFlagship('red')
+      const state = flagshipAloneAt(base, planetOf(base, 'Psionic'))
+      const before = slotsOf(state, 'red').length
+      expect(slotsOf(take(state, onBoard('control', 'upgrade', 'Starport')), 'red')).toHaveLength(before)
+      expect(slotsOf(take(state, onBoard('control', 'upgrade', 'City')), 'red').length).toBeGreaterThan(before)
+    })
+
+    it('refuses a slot that is not open, and a kind the supply lacks', () => {
+      const base = withFlagship('red')
+      const state = flagshipAloneAt(base, planetOf(base, 'Material'))
+      const answer = menu(building(state)).find(onBoard('crane', 'upgrade', 'City'))!
+      expect(() => advance(state, { ...answer, slot: 'defense' }, registry)).toThrow(/may not build their Defense Array now/)
+      expect(() => advance(state, { ...answer, row: 'armor' }, registry)).toThrow(/may not build their Ship Crane Armor now/)
+      let next = state.figures
+      for (const id of inSupply(state, 'red', 'City')) next = move(next, id, Location.trophies('yellow'))
+      expect(() => advance({ ...state, figures: next }, answer, registry)).toThrow(/has no City to build/)
+    })
+
+    it('follows the rulebook\'s example: a damaged Ship Crane, repaired, and then its Armor at a Fuel planet', () => {
+      // "Your Flagship is at a Material planet ... A Rival controls the system, so it is placed damaged."
+      const base = withFlagship('red')
+      const material = planetOf(base, 'Material')
+      const held = sent(flagshipAloneAt(base, material), 'yellow', 'Ship', material, 2)
+      const built = take(held, onBoard('crane', 'upgrade', 'Starport'))
+      const crane = pieceAt(built, 'crane', 'upgrade')
+      expect(built.damaged).toContain(crane)
+      // At a Fuel planet the Armor waits for the repair.
+      const fuel = flagshipAloneAt(built, planetOf(built, 'Fuel'))
+      expect(slotsOffered(fuel)).not.toContain('crane armor City')
+      const repaired = { ...fuel, damaged: fuel.damaged.filter((id) => id !== crane) }
+      expect(slotsOffered(repaired)).toContain('crane armor City')
+      const armored = take(repaired, onBoard('crane', 'armor', 'City'))
+      expect(boardPieces(armored, 'red').map((p) => `${p.slot} ${p.row} ${p.piece}`)).toEqual(['crane upgrade Starport', 'crane armor City'])
+    })
+  })
+
+  describe('a ship at the Flagship', () => {
+    const shipsAt = (state: GameState, s: SystemId): FigureId[] => inSystem(state, s, 'red', 'Ship')
+
+    it('builds one ship a turn in the Flagship\'s system, whatever starports the board has', () => {
+      const base = withFlagship('red', { slipstream: 'Starport', defense: 'Starport' })
+      const s = aGate(base)
+      const state = flagshipAloneAt(base, s)
+      expect(shipsLeftAtFlagship(state, 'red')).toBe(1)
+      expect(builds(state).filter(aShip).map((a) => a['label'])).toEqual([`Build Ship at your Flagship in ${s}`])
+
+      const after = take(state, aShip)
+      expect(shipsAt(after, s)).toHaveLength(1)
+      expect(after.damaged).not.toContain(shipsAt(after, s)[0])
+      expect(after.log).toContain(`red built a ship at their Flagship in ${s}`)
+      expect(shipsLeftAtFlagship(after, 'red')).toBe(0)
+      expect(builds(after).some(aShip)).toBe(false)
+    })
+
+    it('builds one with no starport on the board at all', () => {
+      const base = withFlagship('red')
+      const state = flagshipAloneAt(base, aGate(base))
+      expect(boardPieces(state, 'red')).toEqual([])
+      expect(builds(state).some(aShip)).toBe(true)
+    })
+
+    it.each([false, true])('builds two with a Ship Crane, a Build each (Crane damaged: %s)', (worn) => {
+      const base = withFlagship('red', { crane: 'City' })
+      const s = aGate(base)
+      const fresh = flagshipAloneAt(base, s)
+      const state = worn ? damage(fresh, pieceAt(fresh, 'crane', 'upgrade')) : fresh
+      expect(shipsLeftAtFlagship(state, 'red')).toBe(2)
+      const one = take(state, aShip)
+      expect(shipsLeftAtFlagship(one, 'red')).toBe(1)
+      const two = take(one, aShip)
+      expect(shipsAt(two, s)).toHaveLength(2)
+      expect(shipsLeftAtFlagship(two, 'red')).toBe(0)
+      expect(builds(two).some(aShip)).toBe(false)
+    })
+
+    it('clears the count at the turn\'s end', () => {
+      const base = withFlagship('red')
+      const state = take(flagshipAloneAt(base, aGate(base)), aShip)
+      expect(shipsLeftAtFlagship(state, 'red')).toBe(0)
+      const lead = { faction: 'red', suit: 'Construction', strength: 3 } as GameState['lead']
+      const ended = advance({ ...state, current: 'red', lead }, { type: 'turn/end', faction: 'red' }, registry).state
+      expect(shipsLeftAtFlagship(ended, 'red')).toBe(1)
+      expect(builds(ended).some(aShip)).toBe(true)
+    })
+
+    it('places the ship damaged where a rival controls, and fresh for Hidden Harbors\' holder', () => {
+      const base = withFlagship('red')
+      const s = aGate(base)
+      const held = sent(flagshipAloneAt(base, s), 'yellow', 'Ship', s, 2)
+      const after = take(held, aShip)
+      expect(after.damaged).toContain(shipsAt(after, s)[0])
+      expect(after.log).toContain(`red built a ship at their Flagship in ${s} (damaged: yellow controls ${s})`)
+      const harbored = take({ ...held, lores: { red: [HIDDEN_HARBORS] } }, aShip)
+      expect(harbored.damaged).not.toContain(shipsAt(harbored, s)[0])
+    })
+
+    it('is not offered with no ship in the supply, or to a player without a Flagship', () => {
+      const base = withFlagship('red')
+      let next = base.figures
+      for (const id of inSupply(base, 'red', 'Ship')) next = move(next, id, Location.trophies('yellow'))
+      expect(builds(flagshipAloneAt({ ...base, figures: next }, aGate(base))).some(aShip)).toBe(false)
+      expect(builds(base, 'yellow').some(aShip)).toBe(false)
+      expect(shipsLeftAtFlagship(base, 'yellow')).toBe(0)
+    })
+
+    it('refuses a ship beyond the turn\'s count', () => {
+      const base = withFlagship('red')
+      const state = flagshipAloneAt(base, aGate(base))
+      const answer = menu(building(state)).find(aShip)!
+      const built = take(state, aShip)
+      expect(() => advance(built, answer, registry)).toThrow(/may not build a ship at their Flagship now/)
+    })
+
+    it('leaves a Free starport the player controls its own ship, in the same system too', () => {
+      // A planet with a Free starport and the Flagship alone: red controls it, and so the starport.
+      const base = withFlagship('red')
+      const s = planetOf(base, 'Relic')
+      const state = sent(flagshipAloneAt(base, s), 'free', 'Starport', s)
+      const atStarport = (a: Action): boolean => a.type === 'action/build' && a['piece'] === 'Ship' && a['system'] === s
+      expect(builds(state).some(atStarport)).toBe(true)
+      expect(builds(state).some(aShip)).toBe(true)
+      // The Flagship's one ship is counted at the Flagship: the starport still builds its own.
+      const one = take(state, aShip)
+      expect(builds(one).some(aShip)).toBe(false)
+      expect(builds(one).some(atStarport)).toBe(true)
+      const two = take(one, atStarport)
+      expect(shipsAt(two, s)).toHaveLength(2)
+      expect(builds(two).some(atStarport)).toBe(false)
+    })
+  })
+
+  describe('a repair', () => {
+    const repairs = (state: GameState): readonly Action[] => {
+      const r = advance({ ...state, current: 'red' }, { type: 'action/take', faction: 'red', action: 'Repair', then: STOP }, registry)
+      return r.continue.kind === 'ask' && r.continue.prompt === 'Repair' ? r.continue.actions.filter((a) => a.type === 'action/repair') : []
+    }
+
+    it('names a board piece by its slot', () => {
+      const state = withFlagship('red', { crane: 'Starport' })
+      expect(boardPieceLabel(state, pieceAt(state, 'crane', 'upgrade'))).toBe('Ship Crane')
+      const armor = inSupply(state, 'red', 'City')[0]!
+      const armored = { ...state, figures: move(state.figures, armor, BoardSlot.armor('red', 'crane')) }
+      expect(boardPieceLabel(armored, armor)).toBe('Ship Crane Armor')
+      // A piece on the map, or in a supply, is left to the base rules.
+      expect(boardPieceLabel(state, inSupply(state, 'red', 'City')[0]!)).toBeUndefined()
+      expect(boardPieceLabel(state, flagshipOf(state, 'red')!)).toBeUndefined()
+    })
+
+    it('is offered for a damaged board piece, by name, and repairs it', () => {
+      const base = withFlagship('red', { crane: 'Starport', hull: 'City' })
+      const crane = pieceAt(base, 'crane', 'upgrade')
+      const state = damage(base, crane)
+      const offer = repairs(state)
+      expect(offer.map((a) => a['label'])).toEqual(['Repair Ship Crane'])
+      expect(offer[0]!['figure']).toBe(crane)
+      const after = advance({ ...state, current: 'red' }, offer[0]!, registry).state
+      expect(after.damaged).not.toContain(crane)
+      expect(after.log).toContain('red repaired the Ship Crane')
+      expect(boardPieces(after, 'red').find((p) => p.slot === 'crane')!.damaged).toBe(false)
+    })
+
+    it('names a ship on the map as the base rules do', () => {
+      const base = withFlagship('red')
+      const s = base.board.systems.find((x) => inSystem(base, x, 'red', 'Ship').length > 0)!
+      const ship = inSystem(base, s, 'red', 'Ship')[0]!
+      expect(repairs(damage(base, ship)).map((a) => a['label'])).toEqual([`Repair Ship in ${s}`])
+    })
   })
 })
 

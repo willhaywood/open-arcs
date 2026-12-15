@@ -1,9 +1,9 @@
 /**
- * Flagships (campaign rulebook p22-25; docs/25): the piece, its board, and gaining one.
+ * Flagships (campaign rulebook p22-25; docs/25): the piece, its board, gaining one, and building.
  *
- * Some fates drawn for Act II turn their player into a Flagship. This file is PR G1 of docs/25:
- * what a Flagship is and how a player comes to have one. Building on the board, moving the piece
- * and battling with it are the PRs after.
+ * Some fates drawn for Act II turn their player into a Flagship. This file is PRs G1 and G2 of
+ * docs/25: what a Flagship is, how a player comes to have one, and what they build with it.
+ * Moving the piece and battling with it are the PRs after.
  *
  *   - **The piece** is a figure of a kind of its own, `Flagship`, one a player. It is a fresh
  *     Loyal ship that cannot be removed from the map, and the second half holds because no rule
@@ -29,24 +29,53 @@
  *     when the supply has none.
  *   - **A starting piece is fresh**, and one whose kind the player's supply lacks is not placed.
  *
+ * **Building** (p22). A Flagship player builds no city or starport in a building slot on the map
+ * (`laws.ts` closes them), and builds on the board instead:
+ *
+ *   - **An Upgrade or an Armor** while the Flagship is at a planet of the type its slot shows,
+ *     and the Hull's two at any planet. Either kind of building goes in any slot. Armor needs its
+ *     Upgrade built and fresh. Like anything built, the piece arrives damaged where anyone else
+ *     controls the Flagship's system.
+ *   - **One ship a turn at the Flagship**, whatever starports are on the board, and two with a
+ *     Ship Crane, fresh or damaged. Each is a Build of its own. They are counted at the Flagship
+ *     alone (docs/25 ruling 3), so a Free starport the player controls in the same system still
+ *     builds its ship.
+ *   - **A repair** may be spent on a board piece. The base rule offers it, since it lists a
+ *     player's damaged pieces wherever they are; this file gives the piece its name.
+ *
  * This file imports none of `laws.ts`, `setup.ts`, `intermission.ts`, `next-act.ts` or
  * `module.ts`: they import it.
  */
 
 import {
   Continue as C,
+  HIDDEN_HARBORS,
   Location,
   contentsOf,
   figureId,
+  hasLore,
   move,
   overflowThen,
   parseFigureId,
   place,
+  planetResource,
   present,
   register,
+  rules,
   system as systemInfo,
 } from '@arcs/engine'
-import type { Action, FactionId, FigureId, GameState, LocationId, RuleResult, SystemId, Tracker } from '@arcs/engine'
+import type {
+  Action,
+  ColorId,
+  FactionId,
+  FigureId,
+  GameState,
+  LocationId,
+  Resource,
+  RuleResult,
+  SystemId,
+  Tracker,
+} from '@arcs/engine'
 
 import { campaignState } from './state.js'
 
@@ -76,7 +105,8 @@ export const BoardSlot = {
 /** "Ship Crane", and "Ship Crane Armor" for the slot over it. */
 export const slotLabel = (slot: Slot, row: Row): string => (row === 'armor' ? `${SLOT_NAME[slot]} Armor` : SLOT_NAME[slot])
 
-type Building = 'City' | 'Starport'
+const BUILDINGS = ['City', 'Starport'] as const
+type Building = (typeof BUILDINGS)[number]
 
 /** The pieces a fate's setup places on the board: a city or a starport on each Upgrade named. */
 export type StartingPieces = Readonly<Partial<Record<Slot, Building>>>
@@ -282,6 +312,165 @@ function performPlace(state: GameState, action: Action): RuleResult {
   return { state: next, continue: overflowThen(next, faction, then) }
 }
 
+// --- Building ------------------------------------------------------------------------------------
+
+/**
+ * The planet type a Flagship must be at to build in a slot: for its Upgrade, and for the Armor
+ * over it (p25, and the board's own art). The Hull's two are built at any planet.
+ */
+const BUILT_AT: Readonly<Record<Slot, Readonly<Record<Row, Resource | 'any'>>>> = {
+  slipstream: { upgrade: 'Fuel', armor: 'Relic' },
+  tractor: { upgrade: 'Relic', armor: 'Weapon' },
+  control: { upgrade: 'Psionic', armor: 'Material' },
+  defense: { upgrade: 'Weapon', armor: 'Psionic' },
+  crane: { upgrade: 'Material', armor: 'Fuel' },
+  hull: { upgrade: 'any', armor: 'any' },
+}
+
+/** The mark each ship built at a Flagship leaves in `usedThisTurn`, which the turn's end clears. */
+const shipBuilt = (faction: FactionId): string => `flagship-ship:${faction}`
+
+const BuildOnBoard = (faction: FactionId, slot: Slot, row: Row, piece: Building, then: Action): Action => ({
+  type: 'campaign/flagship-build',
+  faction,
+  slot,
+  row,
+  piece,
+  then,
+  label: `Build ${piece} as ${slotLabel(slot, row)}`,
+})
+
+const BuildShip = (faction: FactionId, s: SystemId, then: Action): Action => ({
+  type: 'campaign/flagship-ship',
+  faction,
+  system: s,
+  then,
+  label: `Build Ship at your Flagship in ${s}`,
+})
+
+/** One of a player's pieces of a kind in their supply, if any. */
+function supplied(state: GameState, faction: FactionId, piece: string): FigureId | undefined {
+  return contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === piece)
+}
+
+/**
+ * Whoever else controls a system, if anyone does: "When you build anything in a system that is
+ * controlled by anyone other than you, place the piece damaged" (base rulebook 7.2.2). Read
+ * before the piece lands, as the base Build reads it.
+ */
+function heldByAnother(state: GameState, faction: FactionId, s: SystemId): ColorId | undefined {
+  return state.colors.find((c) => c !== faction && rules(state, c, s))
+}
+
+const holderName = (color: ColorId): string => (color === 'empire' ? 'the Empire' : color)
+
+/**
+ * The slots a player may build in now: those of the planet type their Flagship is at, and the
+ * Hull's at any planet. None at a gate, which has no type. A slot is built in once, and Armor
+ * only over an Upgrade that is built and fresh.
+ */
+export function openSlots(state: GameState, faction: FactionId): { slot: Slot; row: Row }[] {
+  const s = flagshipSystem(state, faction)
+  if (s === undefined || systemInfo(s).isGate) return []
+  const type = planetResource(state, s)
+  const built = boardPieces(state, faction)
+  const standing = (slot: Slot, row: Row): BoardPiece | undefined => built.find((p) => p.slot === slot && p.row === row)
+  return ROWS.flatMap((row) =>
+    SLOTS.flatMap((slot) => {
+      const needs = BUILT_AT[slot][row]
+      if (needs !== 'any' && needs !== type) return []
+      if (standing(slot, row) !== undefined) return []
+      if (row === 'armor') {
+        const under = standing(slot, 'upgrade')
+        if (under === undefined || under.damaged) return []
+      }
+      return [{ slot, row }]
+    }),
+  )
+}
+
+/** Ships a player may still build at their Flagship this turn: 1, and 2 with a Ship Crane (p25). */
+export function shipsLeftAtFlagship(state: GameState, faction: FactionId): number {
+  if (flagshipOf(state, faction) === undefined) return 0
+  const built = state.usedThisTurn.filter((mark) => mark === shipBuilt(faction)).length
+  return Math.max(0, (hasUpgrade(state, faction, 'crane') ? 2 : 1) - built)
+}
+
+/**
+ * For the `buildExtras` hook: what a Flagship player's Build offers beside the base rules' own.
+ * A city or a starport, whichever their supply has, in each slot open now, and a ship at the
+ * Flagship while the turn's count allows one.
+ */
+export function flagshipBuilds(state: GameState, faction: FactionId, then: Action): Action[] {
+  const s = flagshipSystem(state, faction)
+  if (s === undefined) return []
+  const kinds = BUILDINGS.filter((piece) => supplied(state, faction, piece) !== undefined)
+  const options = openSlots(state, faction).flatMap(({ slot, row }) =>
+    kinds.map((piece) => BuildOnBoard(faction, slot, row, piece, then)),
+  )
+  if (shipsLeftAtFlagship(state, faction) > 0 && supplied(state, faction, 'Ship') !== undefined) {
+    options.push(BuildShip(faction, s, then))
+  }
+  return options
+}
+
+function performBuildOnBoard(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const slot = action['slot'] as Slot
+  const row = action['row'] as Row
+  const piece = action['piece'] as Building
+  const s = flagshipSystem(state, faction)
+  if (s === undefined || !openSlots(state, faction).some((o) => o.slot === slot && o.row === row)) {
+    throw new Error(`${faction} may not build their ${slotLabel(slot, row)} now`)
+  }
+  const id = supplied(state, faction, piece)
+  if (id === undefined) throw new Error(`${faction} has no ${piece} to build`)
+  const holder = heldByAnother(state, faction, s)
+  const next: GameState = {
+    ...state,
+    figures: move(state.figures, id, BoardSlot[row](faction, slot)),
+    damaged: holder === undefined ? state.damaged : [...state.damaged, id],
+  }
+  const line =
+    `${faction} built a ${piece.toLowerCase()} on their Flagship board, as the ${slotLabel(slot, row)}` +
+    (holder === undefined ? '' : ` (damaged: ${holderName(holder)} controls ${s})`)
+  // A city built on the board has left the supply, and so opens a resource slot (`slotsOf`).
+  return { state: said(next, line), continue: C.then(action['then'] as Action) }
+}
+
+function performBuildShip(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const s = flagshipSystem(state, faction)
+  if (s === undefined || shipsLeftAtFlagship(state, faction) === 0) {
+    throw new Error(`${faction} may not build a ship at their Flagship now`)
+  }
+  const id = supplied(state, faction, 'Ship')
+  if (id === undefined) throw new Error(`${faction} has no Ship to build`)
+  // Hidden Harbors: "You always build ships fresh", as the base Build reads it.
+  const holder = hasLore(state, faction, HIDDEN_HARBORS) ? undefined : heldByAnother(state, faction, s)
+  const next: GameState = {
+    ...state,
+    figures: move(state.figures, id, Location.system(s)),
+    damaged: holder === undefined ? state.damaged : [...state.damaged, id],
+    usedThisTurn: [...state.usedThisTurn, shipBuilt(faction)],
+  }
+  const line =
+    `${faction} built a ship at their Flagship in ${s}` +
+    (holder === undefined ? '' : ` (damaged: ${holderName(holder)} controls ${s})`)
+  return { state: said(next, line), continue: C.then(action['then'] as Action) }
+}
+
+/**
+ * For the `pieceLabel` hook: a board piece by its slot, "Ship Crane Armor". Undefined for a piece
+ * that is on no Flagship board, which the base rules name.
+ */
+export function boardPieceLabel(state: Pick<GameState, 'figures'>, id: FigureId): string | undefined {
+  const at = state.figures.at.get(id)
+  if (at?.startsWith('flagship:') !== true) return undefined
+  const [, , slot, row] = at.split(':')
+  return slotLabel(slot as Slot, row as Row)
+}
+
 // --- The development option ----------------------------------------------------------------------
 
 /**
@@ -316,6 +505,8 @@ function performDevFlagships(state: GameState, action: Action): RuleResult {
 /** The Flagship's own actions. Undefined for any other. */
 export function perform(state: GameState, action: Action): RuleResult | undefined {
   if (action.type === 'campaign/flagship-place') return performPlace(state, action)
+  if (action.type === 'campaign/flagship-build') return performBuildOnBoard(state, action)
+  if (action.type === 'campaign/flagship-ship') return performBuildShip(state, action)
   if (action.type === 'campaign/dev-flagships') return performDevFlagships(state, action)
   return undefined
 }

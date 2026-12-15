@@ -185,6 +185,24 @@ export interface RuleHooks {
    * campaign's Flagship, which is neither. With no answer, the count decides.
    */
   readonly hasFleet?: (state: GameState, faction: FactionId) => boolean | undefined
+  /**
+   * Whether `faction` may build a city or a starport in a building slot of `system`, or annex one
+   * there. `false`: it may not. What is built beside the slots (a Cloud City) or at a gate is not
+   * in a slot and stays, and so does a ship. The campaign's Flagship player, who builds on a board
+   * of their own instead. With no answer, the slots are open.
+   */
+  readonly mayBuildInSlots?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
+  /**
+   * Builds a mode adds to `faction`'s Build, beside the base rules' own: the campaign's Flagship
+   * board and the ship built at the Flagship. Each comes back to `then` when it is done.
+   */
+  readonly buildExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
+  /**
+   * How a mode names a piece that stands where the base rules have no name for it: the campaign's
+   * "Ship Crane Armor", for a building on a Flagship board. It is read after "the". With no
+   * answer, a piece is named by its kind and the system it stands in.
+   */
+  readonly pieceLabel?: (state: GameState, piece: FigureId) => string | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

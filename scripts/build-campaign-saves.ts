@@ -23,8 +23,9 @@
  * under the development option that plays the fates not built for it inert: the stop between the
  * acts, and Act II's first chapter. Two are the Blight Speaker's, the one fate built for
  * Act II, under the same option: its setup's first question, and Spore Ships' Spawn on offer.
- * The last two are a Flagship's, under the development option that gives a player one when
- * setup ends: the system to place it in, and the first chapter with its board set.
+ * The last four are a Flagship's, under the development option that gives a player one when
+ * setup ends: the system to place it in, the first chapter with its board set, a Build with slots
+ * of the board open, and a Repair of a piece built damaged on it.
  *
  *   npm run saves:campaign
  *
@@ -46,11 +47,13 @@ import {
   campaignState,
   fatesForSeats,
   favorsOf,
+  flagshipSites,
   flagshipSystem,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
   leagueTokens,
+  openSlots,
   slotLabel,
   spawnSystems,
   teachSlots,
@@ -63,7 +66,9 @@ import {
   contentsOf,
   heldTokens,
   parseFigureId,
+  planetResource,
   recoverSlots,
+  rules,
   serializeGame,
   slotsOf,
   startGame,
@@ -936,11 +941,20 @@ function blightSpeaker(): Parked[] {
 }
 
 /**
- * A Flagship (docs/25 PR G1), under the development option that gives a player one when Act I's
- * setup ends, as no fate that grants one is built. One save is the question it asks, the system to
- * place it in. The other is the same game with the Flagship placed, in the first system offered, on
- * the first question of the first chapter: the piece on the map, the player's buildings Free, and
- * the starting pieces on its board.
+ * A Flagship (docs/25 PRs G1 and G2), under the development option that gives a player one when
+ * Act I's setup ends, as no fate that grants one is built. One save is the question it asks, the
+ * system to place it in. The second is the same game with the Flagship placed, in the first system
+ * offered, on the first question of the first chapter: the piece on the map, the player's
+ * buildings Free, and the starting pieces on its board.
+ *
+ * The third plays that chapter on to its player's first Build: slots of the board open at the
+ * Flagship's planet, a ship at the Flagship, and a ship at the Free starport their own became.
+ *
+ * The fourth is for a Repair of a board piece, which needs one built damaged, and so a system
+ * somebody else controls. The Flagship goes in the other system offered, where a rival has a
+ * fleet. Its player's Prelude moves their own ships out, the Imperial ships with them, so that
+ * the rival controls the system with the Flagship alone in it. What they then build on the board
+ * arrives damaged, and their next action is the Repair.
  */
 function flagship(): Parked[] {
   const seed = 1
@@ -974,7 +988,47 @@ function flagship(): Parked[] {
     options,
     result: set,
   }
-  return [place, board]
+
+  const led = ['Lead Construction-2', 'Do not declare'] as const
+  const atBuild = played(board, 'flagship-build.json', '', [...led, /^Begin actions/, 'Build'])
+  const home = flagshipSystem(atBuild.result.state, who)!
+  const open = openSlots(atBuild.result.state, who).map((o) => slotLabel(o.slot, o.row))
+  const kinds = atBuild.result.continue.kind === 'ask' ? atBuild.result.continue.actions.map((a) => a.type) : []
+  if (open.length === 0 || !kinds.includes('campaign/flagship-ship') || !kinds.includes('action/build')) {
+    throw new Error('the Build did not offer a slot of the board, a ship at the Flagship and a ship at a Free starport')
+  }
+  const build: Parked = {
+    ...atBuild,
+    what:
+      `${who} at a Build, their Flagship in ${home}, a ${planetResource(atBuild.result.state, home)} planet: ` +
+      `the ${open.join(' and the ')} open on its board, a ship at the Flagship and one at the Free starport there`,
+  }
+
+  // The other system offered, where a rival's fleet stands.
+  const away = flagshipSites(r.state, who).find((s) => s !== flagshipSystem(set.state, who))
+  if (away === undefined) throw new Error('only one system was offered for the Flagship')
+  const atRepair = played(place, 'flagship-repair.json', '', [
+    `Place your Flagship in ${away}`,
+    ...led,
+    /^Fuel: Move/,
+    new RegExp(`^Move ${away} → `),
+    /^Move 3 ships to /,
+    /^Bring \d+ Imperial ship/,
+    /^Begin actions/,
+    'Build',
+    'Build City as Hull Armor',
+    'Repair',
+  ])
+  const holder = atRepair.result.state.factions.find((f) => f !== who && rules(atRepair.result.state, f, away))
+  const worn = boardPieces(atRepair.result.state, who).filter((p) => p.damaged).map((p) => slotLabel(p.slot, p.row))
+  if (holder === undefined || worn.length !== 1 || atRepair.result.continue.kind !== 'ask' || atRepair.result.continue.prompt !== 'Repair') {
+    throw new Error('the game did not reach a Repair of one damaged board piece in a system a rival controls')
+  }
+  const repair: Parked = {
+    ...atRepair,
+    what: `${who} at a Repair: their ${worn[0]} was built damaged, as ${holder} controls ${away} with the Flagship alone there`,
+  }
+  return [place, board, build, repair]
 }
 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
@@ -1034,7 +1088,11 @@ const readme = [
   'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',
   'that asks: click a system with red\'s pieces. `flagship-board.json` is the same game in the first',
   'chapter, with the Flagship on the map, red\'s buildings turned Free, and a starport and a city',
-  'on red\'s Flagship board. A Flagship cannot yet build, move or be attacked.',
+  'on red\'s Flagship board. `flagship-build.json` is that game at red\'s first Build: click a lit',
+  'slot of the Flagship board for a city or a starport, or the Flagship\'s system for a ship.',
+  '`flagship-repair.json` has the Flagship in the other system, which a rival controls once red\'s',
+  'ships have left it: the Armor red built there arrived damaged, and a click on it repairs it.',
+  'A Flagship cannot yet move or be attacked.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

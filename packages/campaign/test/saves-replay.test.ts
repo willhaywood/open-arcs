@@ -17,7 +17,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, hasGuild, loadGame } from '@arcs/engine'
+import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, hasGuild, loadGame, rules } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -31,6 +31,8 @@ import {
   flagshipSystem,
   leagueTokens,
   objectiveOf,
+  openSlots,
+  slotLabel,
   spawnSystems,
 } from '../src/index.js'
 
@@ -324,5 +326,41 @@ describe('the Magnate\'s saves', () => {
     const mine = [...result.state.figures.at].filter(([id, at]) => /^red\/(City|Starport)\//.test(id) && at.startsWith('system:'))
     expect(mine).toEqual([])
     expect(result.state.factions.filter((f) => flagshipOf(result.state, f) !== undefined)).toEqual(['red'])
+  })
+
+  it("a Flagship's Build: the same game at red's first Build, with slots of the board, a ship at the Flagship and one at a Free starport", () => {
+    const board = load('flagship-board.json').result
+    const { result } = load('flagship-build.json')
+    expect(result.state.journal.slice(0, board.state.journal.length)).toEqual(board.state.journal)
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.faction).toBe('red')
+    expect(result.continue.prompt).toBe('Build')
+    const offered = result.continue.actions
+    // A city and a starport for each open slot, and no building on the map.
+    const open = openSlots(result.state, 'red')
+    expect(open.length).toBeGreaterThan(0)
+    expect(offered.filter((a) => a.type === 'campaign/flagship-build').map((a) => `${String(a['slot'])} ${String(a['row'])} ${String(a['piece'])}`)).toEqual(
+      open.flatMap((o) => [`${o.slot} ${o.row} City`, `${o.slot} ${o.row} Starport`]),
+    )
+    expect(offered.filter((a) => a.type === 'action/build').map((a) => a['piece'])).toEqual(['Ship'])
+    expect(offered.filter((a) => a.type === 'campaign/flagship-ship').map((a) => a['system'])).toEqual([flagshipSystem(result.state, 'red')])
+  })
+
+  it("a Flagship's Repair: a piece built damaged on the board, where a rival controls, offered by its name", () => {
+    const place = load('flagship-place.json').result
+    const { result } = load('flagship-repair.json')
+    expect(result.state.journal.slice(0, place.state.journal.length)).toEqual(place.state.journal)
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.faction).toBe('red')
+    expect(result.continue.prompt).toBe('Repair')
+    const worn = boardPieces(result.state, 'red').filter((p) => p.damaged)
+    expect(worn).toHaveLength(1)
+    const repairs = result.continue.actions.filter((a) => a.type === 'action/repair')
+    expect(repairs.map((a) => [a['figure'], a['label']])).toEqual([[worn[0]!.id, `Repair ${slotLabel(worn[0]!.slot, worn[0]!.row)}`]])
+    // It arrived damaged because a rival, and not red, controls the Flagship's system.
+    const s = flagshipSystem(result.state, 'red')!
+    expect(rules(result.state, 'red', s)).toBe(false)
+    expect(result.state.factions.some((f) => f !== 'red' && rules(result.state, f, s))).toBe(true)
+    expect(result.state.log.some((l) => l.includes('on their Flagship board, as the') && l.includes('(damaged: '))).toBe(true)
   })
 })

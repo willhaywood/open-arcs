@@ -7320,6 +7320,55 @@ button {
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
 }
+/* A damaged piece a Repair could mend: the piece itself is the button, ringed. */
+.pb-flagship-pick {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--gold), 0 0 9px 2px var(--gold);
+}
+.pb-flagship-pick img,
+.pb-flagship-build img {
+  display: block;
+  width: 100%;
+}
+.pb-flagship-pick:hover,
+.pb-flagship-pick:focus-visible {
+  box-shadow: 0 0 0 3px #fff, 0 0 12px 3px var(--gold);
+}
+/* A slot open to a Build: the pieces that could go up in it, side by side, each a button. */
+.pb-flagship-open {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+  width: 13.2%;
+  padding: 0.5% 0.3%;
+  transform: translate(-50%, -50%);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1.5px var(--gold), 0 0 8px 1px var(--gold);
+}
+/* Taller than the piece it shows, so the whole lit cell takes the click. */
+.pb-flagship-build {
+  flex: 0 1 48%;
+  padding: 13% 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.pb-flagship-build:only-child {
+  flex-basis: 62%;
+}
+.pb-flagship-build:hover,
+.pb-flagship-build:focus-visible {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.16);
+}
 
 /* --- campaign: a fate on its player's board (PlayerBoards' FateBand), and the callout as a
    marker moves (FateCallout.tsx) --- */

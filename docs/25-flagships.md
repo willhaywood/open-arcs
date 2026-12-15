@@ -1,6 +1,7 @@
 # 25. Flagships
 
-Status: **proposed 2026-12-14; G1 built 2026-12-15** (section 6.1). G2 to G5 are not built.
+Status: **proposed 2026-12-14; G1 built 2026-12-15** (section 6.1); **G2 built 2026-12-16**
+(section 6.2). G3 to G5 are not built.
 The project owner decided on 2026-12-13 that Flagships are built early, before the four fates that
 use them (the Pathfinder, the Hegemon, the Planet Breaker and the Pirate). On 2026-12-14 they
 accepted two points this design raised: the hooks of one rule area land in the PR that first uses
@@ -286,9 +287,9 @@ its way.
 - **Two saves**, `flagship-place.json` on the question and `flagship-board.json` in the first
   chapter after it.
 
-What a Flagship cannot do until the later PRs: build on its board or at the Flagship (G2), move
-(G3), or take hits (G4). A battle declared against a system holding only a Flagship rolls, and
-its hits find no piece to take them.
+What a Flagship cannot do until the later PRs: move (G3), or take hits (G4). Building came with
+G2 (section 6.2). A battle declared against a system holding only a Flagship rolls, and its hits
+find no piece to take them.
 
 **Raids, until G4.** After the swap a Flagship player has no Loyal building on the map, and the
 base rule lets a rival collect raid dice anywhere against such a player. The Flagship rule is
@@ -316,6 +317,63 @@ the map places 3 ships at a gate and the Flagship with them. The build offers an
 places no ships. The Intermission gives such a player 3 ships before any fate sets up, so this
 is only reached by a player whose supply had none.
 
+### 6.2 Building, as built (PR G2)
+
+Three hooks of section 4 landed, each read by `offerBuild` or `offerRepair` in the engine's
+`standard-actions.ts`, and the campaign answers them in `CAMPAIGN_HOOKS`. Same-seed was run
+against main for them. The rules are in `flagship.ts`, under "Building".
+
+- **`mayBuildInSlots`** is `false` for a player with a Flagship, in every system. `offerBuild`
+  then offers no city or starport in a building slot and no Tyrant's Authority annex. It still
+  offers a Cloud City, the gate builds, and every ship: at a Free starport the player controls,
+  and by Tool Priests. This is ruling 2 as built.
+- **`buildExtras`** adds a mode's options to the Build's own, before the Guild cards'
+  alternatives and Cancel. A Build with nothing of its own to offer is still asked when a mode
+  adds something, which is a Flagship player's case at a planet with no starport.
+- **`pieceLabel`** names a piece for a Repair: the option reads "Repair Hull Armor" and the log
+  "red repaired the Hull Armor". A piece on the map is named as before. The hit assignment reads
+  the same hook from G4 on.
+- **`BUILT_AT`** is the table of section 2.2, read off the board: the planet type each of the
+  twelve slots is built at. **`openSlots(state, faction)`** applies it. A slot is open when the
+  Flagship stands at a planet of its type, or at any planet for the Hull's two; never at a gate.
+  A slot is built in once. Armor is open only over an Upgrade that stands and is fresh.
+- **Two actions.** `campaign/flagship-build` places a city or a starport from the player's
+  supply in a slot, either kind in any slot, and only the kind the supply still has is offered.
+  `campaign/flagship-ship` places a ship in the Flagship's system. Each is one Build, as a ship
+  at a starport is.
+- **Built damaged** where anyone else controls the Flagship's system, the base rule (7.2.2),
+  read before the piece lands. "Anyone else" is a rival and also the Empire, for an Outlaw. A
+  regent on their own turn commands the Imperial ships beside their Flagship, so they hold the
+  system and build fresh. The log says who: "(damaged: white controls 6-Crescent)".
+- **Hidden Harbors** keeps the ship built at the Flagship fresh, as it does a ship built at a
+  starport. This is the one lore card read ahead of G5, because the build would otherwise
+  contradict the card for whoever holds it.
+- **A city on the board opens a resource slot** with no code of its own: slots are counted from
+  the cities that have left the supply.
+- **The ship count** is a mark in `usedThisTurn`, one for each ship built at the Flagship, which
+  the turn's end clears with the rest. `shipsLeftAtFlagship` is 1 less the marks, or 2 less the
+  marks with anything built on the Ship Crane, damaged or not (p25: an Upgrade works either
+  way). Starports on the board build nothing. The count is the Flagship's alone, so a Free
+  starport the player controls in the same system builds one more. This is ruling 3 as built.
+- **The screen.** Both questions belong to the map's surface, and the Flagship's board answers
+  them beside it. On a Build, each open slot of the player's own board is ringed and holds a
+  button for each kind they may build there, a city and a starport; one click builds. The ship
+  is a ring on the Flagship's system, as a ship at a starport is, and where the system also has
+  a Free starport the two are told apart in the choice: "Ship at your Flagship" and "Ship at the
+  Free starport". On a Repair, a damaged piece on the board is itself the button. The bar under
+  the map says where to click and holds Cancel. Only the board of the player being asked is
+  clickable, and only for the client that may answer.
+- **Two saves.** `flagship-build.json` is on a Build with the Ship Crane and the Hull Armor
+  open. `flagship-repair.json` is on a Repair of a piece built damaged: the Flagship is placed
+  in the system a rival's fleet shares, and its player's ships and their Imperial escort leave
+  before the Build, so the rival controls it.
+
+The rulebook's example on p22 is a test: a Ship Crane built at a Material planet a rival
+controls arrives damaged, and its Armor is open at a Fuel planet only once the Crane is repaired.
+
+What a Flagship still cannot do: move (G3) or take hits (G4). The raid gap of section 6.1 stands
+until G4.
+
 ## 7. Not known, and rulings to make
 
 Each has a default so work is not held. The publisher's FAQ and errata were searched for Flagship
@@ -326,10 +384,11 @@ entries when G1 was built; section 6.1 has what they say.
    gate.
 2. **Annexing with a Flagship.** Tyrant's Authority replaces a rival's building with a Loyal one
    in a building slot. The rule bars building Loyal buildings on the map and excepts lore that
-   builds outside slots. Default: barred. *Inference* from the wording; no ruling found.
+   builds outside slots. Default: barred. *Inference* from the wording; no ruling found. *Built
+   so in G2 (section 6.2).*
 3. **Ship Crane.** The rulebook's line reads as two ships a turn in the Flagship's system; the aid
    card and the reference read it as two at the Flagship. Default: two at the Flagship, so a
-   controlled Free starport in the same system builds a third.
+   controlled Free starport in the same system builds a third. *Built so in G2 (section 6.2).*
 4. **A destroyed board piece as a Trophy.** The rulebook is silent. Default: yes, as any destroyed
    defending piece is (p14), and as the reference has it.
 5. **Armor left over an empty Upgrade slot** after the Intermission destroys a damaged Upgrade
