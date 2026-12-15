@@ -41,7 +41,14 @@ on red's Flagship board. `flagship-build.json` is that game at red's first Build
 slot of the Flagship board for a city or a starport, or the Flagship's system for a ship.
 `flagship-repair.json` has the Flagship in the other system, which a rival controls once red's
 ships have left it: the Armor red built there arrived damaged, and a click on it repairs it.
-A Flagship cannot yet move or be attacked.
+`flagship-move.json` is the `flagship-board.json` game at a Move: click the Flagship's system
+and then a destination, and the ship picker has a row for each number of ships and one for the
+Flagship alone. Ships that leave are followed by a second question, whether the Flagship goes
+with them, and then by the Imperial ship there, which red, a regent, may bring. Moved to the
+gate, the Flagship runs on, as red controls the Free starport it leaves.
+`flagship-slipstream.json` is that game a step earlier, in red's Prelude: the Slipstream Drive
+is in the tray, and catapults the Flagship alone or other ships from its system, once a turn.
+A Flagship cannot yet be attacked.
 
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
@@ -82,7 +89,9 @@ A Flagship cannot yet move or be attacked.
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 6-Arrow, a Material planet: the Ship Crane and the Hull Armor open on its board, a ship at the Flagship and one at the Free starport there | 1 | 13 |
-| `flagship-repair.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Repair: their Hull Armor was built damaged, as white controls 6-Crescent with the Flagship alone there | 1 | 19 |
+| `flagship-repair.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Repair: their Hull Armor was built damaged, as white controls 6-Crescent with the Flagship alone there | 1 | 20 |
+| `flagship-move.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Move, their Flagship in 6-Arrow with 3 of their ships and a Free starport they control: it may go with a fleet, stay, or go alone, and a move to 6-Gate runs on | 1 | 12 |
+| `flagship-slipstream.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red's Prelude, their Flagship in 6-Arrow with 3 of their ships: the Slipstream Drive on offer | 1 | 11 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

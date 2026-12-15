@@ -135,6 +135,8 @@ const PRELUDE = [
   'turn/prelude-tycoon',
   // Campaign: spending an Awake Golem (`packages/campaign/src/caretaker.ts`).
   'campaign/golem-spend',
+  // Campaign: a Flagship's Slipstream Drive, once a turn (`packages/campaign/src/flagship-move.ts`).
+  'campaign/slipstream',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -283,6 +285,17 @@ const MAP = [
    */
   'campaign/flagship-ship',
   'campaign/flagship-build',
+  /*
+   * Campaign: a Flagship's moves. Alone, it is chosen from and to as a move is, and then clicked
+   * in the move's own ship picker, where a fleet's question offers it too. Whether it goes with a
+   * fleet is two rows of that picker, the ships with it and without. The Slipstream Drive's
+   * catapult is chosen the same way: where to, then which row goes.
+   */
+  'campaign/flagship-pick',
+  'campaign/flagship-move',
+  'campaign/flagship-along',
+  'campaign/slipstream-pick',
+  'campaign/slipstream-go',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

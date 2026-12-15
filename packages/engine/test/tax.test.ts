@@ -165,6 +165,20 @@ describe('taxing', () => {
       advance(hooked, taxAction(system, cityIn(hooked, system, 'red')) as never, registry)
       expect(asked).toBe(0)
     })
+
+    it('the option says "capture an agent" only where the tax takes one', () => {
+      const offered = (answer: boolean | undefined): string => {
+        const { state, system } = ruledPlanet('yellow', true)
+        const hooked: GameState = { ...state, hooks: { ...state.hooks, taxCaptures: () => answer } }
+        const take = { type: 'action/take', faction: 'red', action: 'Tax', then: { type: 'turn/end', faction: 'red' } }
+        const r = advance(hooked, take as never, registry)
+        if (r.continue.kind !== 'ask') throw new Error('the Tax asked nothing')
+        const option = r.continue.actions.find((a) => a.type === 'action/tax-city' && a['system'] === system)!
+        return String(option['label'])
+      }
+      expect(offered(undefined)).toBe("Tax yellow's city in " + ruledPlanet('yellow', true).system + ' (+Material, capture an agent)')
+      expect(offered(false)).toBe("Tax yellow's city in " + ruledPlanet('yellow', true).system + ' (+Material)')
+    })
   })
 })
 

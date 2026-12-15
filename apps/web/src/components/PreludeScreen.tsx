@@ -34,7 +34,7 @@ import { useState } from 'react'
 
 import { courtArt } from '../court-slot.js'
 import { store } from '../store.js'
-import { colorOf } from '../theme.js'
+import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
 import { golemFace, tokenArt } from '../golems.js'
@@ -114,6 +114,7 @@ export function PreludeScreen({
   const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
   const guild = asked.filter((a) => a.type === 'turn/prelude-guild')
   const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
+  const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
   const spends = asked.filter(
     (a) =>
       a.type === 'turn/prelude-spend' ||
@@ -262,6 +263,29 @@ export function PreludeScreen({
                   </div>
                 )
               })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Campaign: a Flagship's Slipstream Drive, a move of its own once a turn (`flagship-move.ts`). */}
+        {slipstream !== undefined ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Flagship — once a turn</h3>
+            <div className="pr-cards">
+              <div className="pr-card-slot">
+                <button
+                  className="pr-card flagship"
+                  onClick={() => store.apply(slipstream)}
+                  title={String(slipstream['label'])}
+                >
+                  <img src={figureArt(faction, 'flagship') ?? undefined} alt="" />
+                  <span>
+                    <span className="pr-card-name">Slipstream Drive</span>
+                    <br />
+                    <span className="pr-card-what">A Catapult move: your Flagship alone, or other ships from it</span>
+                  </span>
+                </button>
+              </div>
             </div>
           </section>
         ) : null}

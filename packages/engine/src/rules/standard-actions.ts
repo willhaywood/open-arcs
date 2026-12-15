@@ -178,8 +178,10 @@ const MoveMoreGo = (
  *
  * It chains: HRF passes `cascade = true` again for the next leg, so a fleet launched from a
  * starport can run along the gate ring until it stops at a planet or a rival-held gate.
+ *
+ * Exported for a mode that moves a piece of its own as a ship moves: the campaign's Flagship.
  */
-function canCatapult(
+export function canCatapult(
   state: GameState,
   faction: FactionId,
   from: SystemId,
@@ -217,8 +219,10 @@ function usesStarport(state: GameState, faction: FactionId, starport: string, s:
  * One function for the opening leg, each further leg and the "and further" label, so the three
  * cannot disagree — and one place for a mode to add its own stops (`RuleHooks.endsCatapult`).
  * Always asked of the board before the fleet moves in; see `performMoveMoreGo`.
+ *
+ * Exported with `canCatapult`, for the further legs of such a run.
  */
-function endsCatapult(state: GameState, faction: FactionId, gate: SystemId): boolean {
+export function endsCatapult(state: GameState, faction: FactionId, gate: SystemId): boolean {
   const hooked = state.hooks.endsCatapult?.(state, faction, gate)
   if (hooked !== undefined) return hooked
   return state.factions.some((e) => e !== faction && rules(state, e, gate))
@@ -574,8 +578,10 @@ function performMartyr(
  *
  * Every leg of a move triggers it, catapult continuations and Sprinter Drives included, because
  * HRF puts it in the single move primitive that all of them re-enter.
+ *
+ * Exported for a mode whose own move is a move of the mover's ships: the campaign's Flagship.
  */
-function gatePortsCapture(state: GameState, mover: FactionId, to: SystemId): GameState {
+export function gatePortsCapture(state: GameState, mover: FactionId, to: SystemId): GameState {
   if (!systemInfo(to).isGate) return state
   let next = state
   for (const holder of state.factions) {
@@ -1055,6 +1061,8 @@ function offerTax(state: GameState, faction: FactionId, then: PipReturn): Contin
     for (const city of taxableAt(state, faction, s)) {
       if (taxGainsNothing(state, faction, s, city, planetResource(state, s))) continue
       const owner = cityOwner(state, faction, city)
+      // Empath's Bond, and a mode's own grant (`taxCaptures`), tax a rival's city with no captive.
+      const captures = taxCaptive(state, faction, s, city) !== undefined
       options.push({
         ...TaxCity(faction, s, then),
         city,
@@ -1062,7 +1070,7 @@ function offerTax(state: GameState, faction: FactionId, then: PipReturn): Contin
         label:
           owner === undefined
             ? `Tax ${s} (+${planetResource(state, s)})`
-            : `Tax ${owner}'s city in ${s} (+${planetResource(state, s)}, capture an agent)`,
+            : `Tax ${owner}'s city in ${s} (+${planetResource(state, s)}${captures ? ', capture an agent' : ''})`,
       })
     }
     // Inspiring's empty building slots, taxed "like Loyal cities" — the planet's resource, and

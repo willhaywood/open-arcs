@@ -62,7 +62,10 @@ export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,
   arrangeThen,
+  canCatapult,
   canTake,
+  endsCatapult,
+  gatePortsCapture,
   offerMoveMore,
   overflowThen,
 } from './rules/standard-actions.js'

@@ -189,6 +189,15 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/flagship-ship', 'campaign/flagship-build']) {
       expect(lone(type), type).toBe('map')
     }
+    // A Flagship's moves: alone, with a fleet or left behind, and the Slipstream Drive's catapult,
+    // which the Prelude offers and the map then asks from where to and with what.
+    for (const type of ['campaign/flagship-pick', 'campaign/flagship-move', 'campaign/flagship-along']) {
+      expect(lone(type), type).toBe('map')
+    }
+    expect(lone('campaign/slipstream')).toBe('prelude')
+    for (const type of ['campaign/slipstream-pick', 'campaign/slipstream-go']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 

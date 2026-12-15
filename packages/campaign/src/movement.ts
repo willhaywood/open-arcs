@@ -19,6 +19,10 @@
  * come along, and Imperial ships move with no Loyal ship at all. That second move is this module's
  * own, offered beside the holder's fleets on a Move. Its opening leg is made here, catapult
  * included, and further legs go by the base rules' catapult, as a fleet's do.
+ *
+ * A regent's Flagship "is a fresh Loyal ship" (p22), so it is one of the Loyal ships the law
+ * counts, with a fleet or moving alone, and the move this module hands on may be one that takes
+ * it (`flagship-move.ts`).
  */
 
 import {
@@ -37,6 +41,8 @@ import {
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { escortsAny } from './admiral.js'
+import { flagshipSystem } from './flagship.js'
+import { FLAGSHIP_MOVE, performOwnMove } from './flagship-move.js'
 import { isRegent, withCampaignState } from './state.js'
 
 /**
@@ -83,19 +89,23 @@ function unlabelled(action: Action): Action {
 }
 
 const isMove = (action: Action): boolean =>
-  action.type === 'action/move-ships' || action.type === 'action/move-more-go'
+  action.type === 'action/move-ships' || action.type === 'action/move-more-go' || action.type === FLAGSHIP_MOVE
 
 /** Where the ships of this move are leaving from. */
 function originOf(state: GameState, moving: Action): SystemId | undefined {
-  if (moving.type === 'action/move-ships') return moving['from'] as SystemId
+  if (moving.type === 'action/move-ships' || moving.type === FLAGSHIP_MOVE) return moving['from'] as SystemId
   // A catapult leg names its ships, not their system: they stand where the last leg left them.
   const first = (moving['group'] as readonly FigureId[])[0]
   const at = first === undefined ? undefined : state.figures.at.get(first)
   return at?.startsWith('system:') === true ? at.slice('system:'.length) : undefined
 }
 
-/** How many of the faction's own ships this move will actually carry. */
+/**
+ * How many of the faction's own ships this move will actually carry. Their Flagship is one: by
+ * itself, as the one piece of a leg's group, or brought along with a fleet (`flagship`).
+ */
 function loyalShipsMoving(state: GameState, moving: Action, from: SystemId): number {
+  if (moving.type === FLAGSHIP_MOVE) return 1
   const asked = moving['count'] as number
   const here = contentsOf(state.figures, Location.system(from))
   const mine =
@@ -105,7 +115,7 @@ function loyalShipsMoving(state: GameState, moving: Action, from: SystemId): num
           return f.color === moving['faction'] && f.piece === 'Ship'
         })
       : (moving['group'] as readonly FigureId[]).filter((id) => here.includes(id))
-  return Math.min(asked, mine.length)
+  return Math.min(asked, mine.length) + (moving['flagship'] === true ? 1 : 0)
 }
 
 /** The Imperial ships in a system, fresh ones first — the order the base rules move a fleet in. */
@@ -206,10 +216,7 @@ export function performEscort(state: GameState, action: Action): RuleResult {
       : takeImperial(state, goingWith(state, moving, from), imperial, action['damaged'] as number | undefined)
 
   const mixed = escort.length > 0
-  const base = StandardActionsModule.perform(
-    mixed ? withCampaignState(state, { escorting: true }) : state,
-    moving,
-  )
+  const base = performOwnMove(mixed ? withCampaignState(state, { escorting: true }) : state, moving)
   if (base.continue.kind === 'unhandled') throw new Error(`the base rules did not move: ${moving.type}`)
   if (!mixed) return carrying(base, [])
 
@@ -257,7 +264,7 @@ export function performRegentMove(state: GameState, action: Action): RuleResult 
   const ask = escortAsk(state, action)
   if (ask !== undefined) return { state, continue: ask }
   if (!isRegent(state, action['faction'] as FactionId)) return undefined
-  return carrying(StandardActionsModule.perform(state, action), [])
+  return carrying(performOwnMove(state, action), [])
 }
 
 /**
@@ -328,14 +335,15 @@ const ImperialPick = (faction: FactionId, from: SystemId, to: SystemId, then: Ac
  * For the `moveExtras` hook: the holder's moves of Imperial ships alone, from each system with
  * Imperial ships and none of the holder's own. Where the holder has ships, the same move is offered
  * in that fleet's "how many?" question instead (`withImperialOnly`), so the map has one move for
- * each system and destination.
+ * each system and destination. Where their Flagship stands alone, it is offered in the Flagship's
+ * question, for the same reason (`flagship-move.ts`).
  */
 export function imperialMoves(state: GameState, faction: FactionId, then: Action): Action[] {
   if (!escortsAny(state, faction)) return []
   const options: Action[] = []
   for (const from of state.board.systems) {
     const n = imperialShipsAt(state, from).length
-    if (n === 0 || ownShipsAt(state, faction, from).length > 0) continue
+    if (n === 0 || ownShipsAt(state, faction, from).length > 0 || flagshipSystem(state, faction) === from) continue
     for (const to of connectedSystems(state.board, from)) {
       options.push({
         ...ImperialPick(faction, from, to, then),
@@ -350,7 +358,8 @@ export function imperialMoves(state: GameState, faction: FactionId, then: Action
 
 /**
  * A fleet's "how many?" question, with Imperial ships where it starts: the holder may instead move
- * the Imperial ships alone, leaving their own behind.
+ * the Imperial ships alone, leaving their own behind. And the question a Flagship's move alone
+ * asks, the same way.
  */
 export function withImperialOnly(state: GameState, action: Action, base: RuleResult): RuleResult {
   const faction = action['faction'] as FactionId

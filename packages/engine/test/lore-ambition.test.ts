@@ -704,6 +704,9 @@ describe("Empath's Bond (lore20)", () => {
   it('takes no Captive when it does — the card says so out loud', () => {
     const { s } = rivalHeld('City')
     const act = ask(offer(s, 'Tax')).actions.find((a) => a.type === 'action/tax-city')!
+    // And the option does not promise one.
+    expect(String(act['label'])).toMatch(/^Tax yellow's city in /)
+    expect(String(act['label'])).not.toContain('capture an agent')
     const after = advance(s, act, registry).state
     expect(contentsOf(after.figures, Location.captives('red')).length).toBe(
       contentsOf(s.figures, Location.captives('red')).length,
