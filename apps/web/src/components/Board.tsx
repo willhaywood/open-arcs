@@ -330,9 +330,11 @@ function moveGraph(cont: Continue): {
   if (cont.kind !== 'ask') return { origins, onward }
   for (const a of cont.actions) {
     // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is, and so are
-    // Imperial ships moved alone, except the one a fleet's own question offers (`only`).
+    // Imperial ships moved alone, except the one a fleet's own question offers (`only`). So are
+    // a Flagship's move with none of its player's ships, and its Slipstream Drive's catapult.
     const imperial = a.type === 'campaign/imperial-pick' && a['only'] !== true
-    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial) {
+    const flagship = a.type === 'campaign/flagship-pick' || a.type === 'campaign/slipstream-pick'
+    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship) {
       const from = a['from'] as string
       const to = a['to'] as string
       const dests = origins.get(from) ?? new Map<string, Action>()
@@ -351,23 +353,45 @@ function shipColor(a: Action): string {
   return first === undefined ? (a['faction'] as string) : parseFigureId(first).color
 }
 
+interface FleetRow {
+  /** The ships in the row. */
+  count: number
+  /** How many of them are damaged ones, drawn as such. */
+  damaged: number
+  /** Campaign: the mover's Flagship is in the row, after the ships or by itself. */
+  flagship: boolean
+  /** What clicking the row does, in words. */
+  title: string
+  action: Action
+}
+
+interface FleetChoice {
+  to: string
+  faction: string
+  /** What the hint bar says of the question. */
+  hint: string
+  /** Each row shows how many ships it holds. */
+  counted: boolean
+  options: FleetRow[]
+}
+
+/** Campaign: a move of a Flagship by itself, on an opening leg or as the one piece of a catapult leg. */
+function flagshipAlone(a: Action): boolean {
+  if (a.type === 'campaign/flagship-move') return true
+  const group = a['group'] as readonly string[] | undefined
+  return a.type === 'action/move-more-go' && group?.length === 1 && parseFigureId(group[0]!).piece === 'Flagship'
+}
+
 /**
  * A pending "how many ships continue?" decision, if the engine is asking one.
  *
  * Covers both the opening leg (`action/move-ships`) and every catapult leg
  * (`action/move-more-go`) — they are the same question, so they get the same answer surface.
  */
-function fleetChoice(cont: Continue): {
-  to: string
-  faction: string
-  /** The campaign's "how many Imperial ships", rather than a count of your own. */
-  escort: boolean
-  /** The engine's own question, which says whether the Movement Law's limit applies. */
-  prompt: string
-  /** `damaged` of each row's ships are damaged ones, drawn as such. */
-  options: { count: number; damaged: number; action: Action }[]
-} | null {
+function fleetChoice(cont: Continue): FleetChoice | null {
   if (cont.kind !== 'ask') return null
+  const prompt = cont.prompt ?? ''
+  const said = (a: Action): string => String(a['label'] ?? '')
   /*
    * The campaign's escort question is the same picture — rows of ships at the destination, pick a
    * row — so it rides the same picker, drawn with the Empire's ships and with a row for none. So
@@ -379,31 +403,72 @@ function fleetChoice(cont: Continue): {
     return {
       to: escorts[0]!['to'] as string,
       faction: 'empire',
-      escort: true,
-      prompt: cont.prompt ?? '',
+      // The engine's own question, which says whether the Movement Law's limit applies.
+      hint: prompt,
+      counted: true,
       options: escorts
         .map((a) => ({
           count: (a['imperial'] ?? a['count']) as number,
           damaged: (a['damaged'] ?? 0) as number,
+          flagship: false,
+          title: said(a),
           action: a,
         }))
         .sort((a, b) => b.count - a.count || a.damaged - b.damaged),
     }
   }
+  /*
+   * Campaign: a Flagship's questions are rows of the same picker, with the Flagship drawn in the
+   * rows it goes in. "Does it go with the fleet?" is the ships with it and the ships without. The
+   * Slipstream Drive's "who goes?" is a row for each number of ships, and one for the Flagship.
+   */
+  const along = cont.actions.filter((a) => a.type === 'campaign/flagship-along' || a.type === 'campaign/slipstream-go')
+  if (along.length > 0) {
+    return {
+      to: along[0]!['to'] as string,
+      faction: along[0]!['faction'] as string,
+      hint: prompt,
+      // "Bring it or leave it" is the same ships twice, so their number tells nothing.
+      counted: along.some((a) => a.type === 'campaign/slipstream-go'),
+      options: along.map((a) => ({
+        count: (a['count'] ?? 0) as number,
+        damaged: 0,
+        flagship: a['bring'] === true || a['flagship'] === true,
+        title: said(a),
+        action: a,
+      })),
+    }
+  }
   const opts = cont.actions.filter(
-    (a) => a.type === 'action/move-ships' || a.type === 'action/move-more-go',
+    (a) => a.type === 'action/move-ships' || a.type === 'action/move-more-go' || a.type === 'campaign/flagship-move',
   )
   if (opts.length === 0) return null
+  const options = opts
+    .map((a): FleetRow => {
+      // Campaign: "Only your Flagship", in a fleet's question or as the whole of its own.
+      if (flagshipAlone(a)) return { count: 0, damaged: 0, flagship: true, title: said(a), action: a }
+      const count = a['count'] as number
+      return {
+        count,
+        damaged: 0,
+        flagship: false,
+        title: `Continue with ${count} ship${count === 1 ? '' : 's'}`,
+        action: a,
+      }
+    })
+    .sort((a, b) => b.count - a.count)
+  const to = opts[0]!['to'] as string
   return {
-    to: opts[0]!['to'] as string,
+    to,
     // Drawn in the color of the ships going, not the mover's: a catapult leg may be Imperial ships
     // moved alone by Imperial Officers' holder.
     faction: shipColor(opts[0]!),
-    escort: false,
-    prompt: cont.prompt ?? '',
-    options: opts
-      .map((a) => ({ count: a['count'] as number, damaged: 0, action: a }))
-      .sort((a, b) => b.count - a.count),
+    // Campaign: a picker holding the Flagship and no ships is its own move, to be confirmed.
+    hint: options.some((o) => o.count > 0)
+      ? `Click the ships that carry on to ${to} — the rest stay behind`
+      : `Click your Flagship to move it to ${to}`,
+    counted: true,
+    options,
   }
 }
 
@@ -633,7 +698,13 @@ export function Board({ state, cont }: Props): JSX.Element {
   }, [askKey])
 
   const picking = origins.size > 0 || onward.size > 0
-  const dests = from === null ? undefined : origins.get(from)
+  /*
+   * Campaign: the Slipstream Drive's catapult leaves from the Flagship's system and no other, so
+   * that origin is chosen already and its destinations are lit at once.
+   */
+  const slipping = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/slipstream-pick')
+  const origin = from ?? (slipping ? ([...origins.keys()][0] ?? null) : null)
+  const dests = origin === null ? undefined : origins.get(origin)
   const fleet = fleetChoice(cont)
   const battleSys = battleSystems(cont)
   const rifles = riflesSystems(cont)
@@ -1001,7 +1072,7 @@ export function Board({ state, cont }: Props): JSX.Element {
             const role = roleOf(s.id)
             if (role === null) return null
             const { cx, cy, r } = centreOf(state, s.id)
-            const selected = s.id === from
+            const selected = s.id === origin
             return (
               <g
                 key={`hit-${s.id}`}
@@ -1030,9 +1101,7 @@ export function Board({ state, cont }: Props): JSX.Element {
       <SystemTip state={state} svgRef={svgRef} />
       {fleet !== null ? (
         <div className="board-hint">
-          {fleet.escort
-            ? fleet.prompt
-            : `Click the ships that carry on to ${fleet.to} — the rest stay behind`}
+          {fleet.hint}
           {imperialOnly !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(imperialOnly)}>
               {String(imperialOnly['label'] ?? 'Only Imperial ships')}
@@ -1215,11 +1284,13 @@ export function Board({ state, cont }: Props): JSX.Element {
         <div className="board-hint">
           {onward.size > 0
             ? 'Catapult — click a system to continue'
-            : from === null
-              ? seeking
-                ? 'Seeker Golem — click a system to catapult from'
-                : 'Click a system to move from'
-              : `Moving from ${from} — click a destination`}
+            : slipping
+              ? `Slipstream Drive — click a system next to your Flagship to catapult to`
+              : origin === null
+                ? seeking
+                  ? 'Seeker Golem — click a system to catapult from'
+                  : 'Click a system to move from'
+                : `Moving from ${origin} — click a destination`}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}
@@ -1318,17 +1389,13 @@ function FleetPicker({
   scale,
 }: {
   state: GameState
-  choice: {
-    to: string
-    faction: string
-    escort: boolean
-    options: { count: number; damaged: number; action: Action }[]
-  }
+  choice: FleetChoice
   /** Map units per CSS pixel, so this chrome keeps a fixed on-screen size. */
   scale: number
 }): JSX.Element {
   const art = figureArt(choice.faction, 'ship')
   const hurtArt = figureArt(choice.faction, 'ship', true)
+  const flagshipArt = figureArt(choice.faction, 'flagship')
   const target = centreOf(state, choice.to)
 
   // Sizes below are CSS pixels, converted to map units so they do not shrink with the board.
@@ -1336,11 +1403,20 @@ function FleetPicker({
   const ICON_W = px(46)
   const ICON_H = px(19)
   const GAP = px(5)
-  const ROW_H = ICON_H + px(12)
+  // Campaign: a Flagship stands taller than a ship lies, so a picker with one has taller rows.
+  const anyFlagship = choice.options.some((o) => o.flagship)
+  const FLAG_W = px(24)
+  const FLAG_H = px(33)
+  const TALLEST = anyFlagship ? FLAG_H : ICON_H
+  const ROW_H = TALLEST + px(12)
   const PAD = px(9)
 
-  const widest = Math.max(...choice.options.map((o) => o.count))
-  const widestRow = widest * ICON_W + (widest - 1) * GAP
+  /** How wide a row's pieces are: its ships, then its Flagship. */
+  const rowWidth = (o: FleetRow): number => {
+    const pieces = o.count + (o.flagship ? 1 : 0)
+    return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + Math.max(0, pieces - 1) * GAP
+  }
+  const widestRow = Math.max(...choice.options.map(rowWidth))
   // The count sits in its own column. Leaving it out of the box width put the widest row's
   // numeral outside the panel.
   const NUM_GAP = px(8)
@@ -1374,15 +1450,11 @@ function FleetPicker({
         const rowX = left + PAD
         return (
           <g
-            key={`${o.count}/${o.damaged}`}
+            key={`${o.count}/${o.damaged}/${o.flagship ? 'flagship' : ''}`}
             className="fp-row"
             onClick={() => store.apply(o.action)}
           >
-            <title>
-              {choice.escort
-                ? String(o.action['label'] ?? '')
-                : `Continue with ${o.count} ship${o.count === 1 ? '' : 's'}`}
-            </title>
+            <title>{o.title}</title>
             {/* Full-width hit area, so the gap beside a short row is still clickable. */}
             <rect
               className="fp-hit"
@@ -1399,20 +1471,34 @@ function FleetPicker({
                 className="fp-ship"
                 href={(k < o.count - o.damaged ? art : hurtArt) ?? undefined}
                 x={rowX + k * (ICON_W + GAP)}
-                y={rowY}
+                y={rowY + (TALLEST - ICON_H) / 2}
                 width={ICON_W}
                 height={ICON_H}
                 preserveAspectRatio="xMidYMid meet"
               />
             ))}
-            <text
-              className="fp-n"
-              x={left + PAD + widestRow + NUM_GAP}
-              y={rowY + ICON_H * 0.85}
-              style={{ fontSize: px(17) }}
-            >
-              {o.count}
-            </text>
+            {o.flagship ? (
+              <image
+                className="fp-ship fp-flagship"
+                href={flagshipArt ?? undefined}
+                x={rowX + o.count * (ICON_W + GAP)}
+                y={rowY}
+                width={FLAG_W}
+                height={FLAG_H}
+                preserveAspectRatio="xMidYMid meet"
+              />
+            ) : null}
+            {/* The ships in the row, counted: 0 marks an empty one. A Flagship by itself needs no number. */}
+            {choice.counted && (o.count > 0 || !o.flagship) ? (
+              <text
+                className="fp-n"
+                x={left + PAD + widestRow + NUM_GAP}
+                y={rowY + (TALLEST - ICON_H) / 2 + ICON_H * 0.85}
+                style={{ fontSize: px(17) }}
+              >
+                {o.count}
+              </text>
+            ) : null}
           </g>
         )
       })}

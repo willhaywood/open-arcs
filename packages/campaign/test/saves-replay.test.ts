@@ -17,7 +17,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, hasGuild, loadGame, rules } from '@arcs/engine'
+import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, canCatapult, hasGuild, loadGame, rules, system } from '@arcs/engine'
+import type { Action, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -32,6 +33,7 @@ import {
   leagueTokens,
   objectiveOf,
   openSlots,
+  slipstreamReady,
   slotLabel,
   spawnSystems,
 } from '../src/index.js'
@@ -362,5 +364,50 @@ describe('the Magnate\'s saves', () => {
     expect(rules(result.state, 'red', s)).toBe(false)
     expect(result.state.factions.some((f) => f !== 'red' && rules(result.state, f, s))).toBe(true)
     expect(result.state.log.some((l) => l.includes('on their Flagship board, as the') && l.includes('(damaged: '))).toBe(true)
+    // Red's ships left the Flagship behind, which the move now asks about.
+    expect(result.state.journal.some((entry) => entry.includes('campaign/flagship-along'))).toBe(true)
+  })
+
+  it("a Flagship's Slipstream Drive: on offer in its player's Prelude, in the flagship-board game", () => {
+    const board = load('flagship-board.json').result
+    const { result } = load('flagship-slipstream.json')
+    expect(result.state.journal.slice(0, board.state.journal.length)).toEqual(board.state.journal)
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.faction).toBe('red')
+    expect(result.continue.actions.filter((a) => a.type === 'campaign/slipstream')).toHaveLength(1)
+    expect(result.continue.actions.some((a) => a.type === 'turn/prelude-done')).toBe(true)
+    expect(slipstreamReady(result.state, 'red')).toBe(true)
+  })
+
+  it("a Flagship's Move: its player's fleet beside it, and a starport they control to launch a run to the gate", () => {
+    const prelude = load('flagship-slipstream.json').result
+    const { result } = load('flagship-move.json')
+    expect(result.state.journal.slice(0, prelude.state.journal.length)).toEqual(prelude.state.journal)
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.faction).toBe('red')
+    const home = flagshipSystem(result.state, 'red')!
+    const fromHome = result.continue.actions.filter((a) => a.type === 'action/move-pick' && a['from'] === home)
+    expect(fromHome.length).toBeGreaterThan(0)
+    // Its player has ships beside it, so the Flagship alone is in the fleet's own question.
+    expect(result.continue.actions.some((a) => a.type === 'campaign/flagship-pick')).toBe(false)
+    const toGate = fromHome.find((a) => system(a['to'] as SystemId).isGate)!
+    expect(canCatapult(result.state, 'red', home, toGate['to'] as SystemId)).toBe(true)
+    const size = applyExternal(result, toGate, registry)
+    const options = size.continue.kind === 'ask' ? size.continue.actions : []
+    const only = options.find((a: Action) => a.type === 'campaign/flagship-move')!
+    expect(only['label']).toBe('Only your Flagship')
+    // Ships that leave are asked about the Flagship, and it goes alone without the question.
+    const fleet = applyExternal(size, options.find((a: Action) => a.type === 'action/move-ships')!, registry)
+    expect(fleet.continue.kind === 'ask' ? fleet.continue.actions.map((a) => a.type) : []).toEqual([
+      'campaign/flagship-along',
+      'campaign/flagship-along',
+    ])
+    // An Imperial ship stands beside it, and red is a regent: the Flagship is a Loyal ship to go with.
+    const escort = applyExternal(size, only, registry)
+    const escorts = escort.continue.kind === 'ask' ? escort.continue.actions.filter((a) => a.type === 'campaign/escort') : []
+    expect(escorts.map((a) => a['imperial'])).toEqual([1, 0])
+    const alone = applyExternal(escort, escorts[1]!, registry)
+    expect(flagshipSystem(alone.state, 'red')).toBe(toGate['to'])
+    expect(alone.continue.kind === 'ask' ? alone.continue.actions.some((a) => a.type === 'action/move-more') : false).toBe(true)
   })
 })

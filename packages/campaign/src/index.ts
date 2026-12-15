@@ -100,6 +100,7 @@ export {
   SLOT_NAME,
   boardPieceLabel,
   boardPieces,
+  controlArrayReaches,
   flagshipOf,
   flagshipSites,
   flagshipSystem,
@@ -112,6 +113,7 @@ export {
   slotLabel,
 } from './flagship.js'
 export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
+export { slipstreamReady } from './flagship-move.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export {

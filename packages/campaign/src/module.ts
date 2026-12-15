@@ -38,6 +38,14 @@ import {
 import { perform as performBlightSpeaker, spawnAsk, takesSpawn } from './blight-speaker.js'
 import { perform as performFlagship } from './flagship.js'
 import {
+  FLAGSHIP_MOVE,
+  alongAsk,
+  offerFlagshipAlone,
+  perform as performFlagshipMoves,
+  performFlagshipMove,
+  withFlagshipOnly,
+} from './flagship-move.js'
+import {
   buriesWhenDone,
   departEnvoys,
   isBlightLooms,
@@ -240,6 +248,7 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
 const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advance) => RuleResult | undefined)[] = [
   performBlightSpeaker,
   performFlagship,
+  performFlagshipMoves,
 ]
 
 export const CampaignModule: RuleModule = {
@@ -310,17 +319,30 @@ export const CampaignModule: RuleModule = {
         // Imperial ships moved alone by Imperial Officers' holder go on by a leg of their own.
         const leg = performImperialLeg(state, action)
         if (leg !== undefined) return leg
-        // A regent leaving Imperial ships behind is asked whether they come; else the base moves.
-        return performRegentMove(state, action) ?? unhandled(state)
+        // A fleet leaving its player's Flagship is asked whether that goes too (`flagship-move.ts`).
+        const along = alongAsk(state, action)
+        if (along !== undefined) return { state, continue: along }
+        // A regent leaving Imperial ships behind is asked whether they come; else the move is
+        // made, by the base rules or, where it takes a Flagship, with that set down beside it.
+        return performRegentMove(state, action) ?? performFlagshipMove(state, action) ?? unhandled(state)
       }
-      // A regent's catapult run names the Imperial ships still with it to each leg (`movement.ts`).
-      case 'action/move-more':
-        return performRunOn(state, action) ?? unhandled(state)
+      // A Flagship moved alone is a Loyal ship moved: a regent's may bring an Imperial ship.
+      case FLAGSHIP_MOVE:
+        return performRegentMove(state, action) ?? performFlagshipMove(state, action) ?? unhandled(state)
+      // A regent's catapult run names the Imperial ships still with it to each leg (`movement.ts`),
+      // and a run a Flagship is with may send it on alone.
+      case 'action/move-more': {
+        if (action['withFlagship'] !== true) return performRunOn(state, action) ?? unhandled(state)
+        return withFlagshipOnly(state, action, performRunOn(state, action) ?? StandardActionsModule.perform(state, action))
+      }
       case 'campaign/escort':
         return performEscort(state, action)
-      // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`).
+      // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`),
+      // and a Flagship's player their Flagship with none of their ships (`flagship-move.ts`).
       case 'action/move-pick':
-        return withImperialOnly(state, action, StandardActionsModule.perform(state, action))
+        return withFlagshipOnly(state, action, withImperialOnly(state, action, StandardActionsModule.perform(state, action)))
+      case 'campaign/flagship-pick':
+        return withImperialOnly(state, action, offerFlagshipAlone(state, action))
       case 'campaign/imperial-pick':
         return offerImperialCount(state, action)
       case 'campaign/imperial-move':

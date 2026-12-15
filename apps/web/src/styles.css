@@ -4662,6 +4662,10 @@ button {
 .pr-card.golem img {
   border-radius: 50%;
 }
+/* Campaign: the Flagship stands tall, so it is drawn narrower to keep the card a tile's height. */
+.pr-card.flagship img {
+  width: 24px;
+}
 .pr-card-name {
   font-family: var(--font-display);
   font-size: 10px;

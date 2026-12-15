@@ -2,8 +2,9 @@
  * Flagships (campaign rulebook p22-25; docs/25): the piece, its board, gaining one, and building.
  *
  * Some fates drawn for Act II turn their player into a Flagship. This file is PRs G1 and G2 of
- * docs/25: what a Flagship is, how a player comes to have one, and what they build with it.
- * Moving the piece and battling with it are the PRs after.
+ * docs/25: what a Flagship is, how a player comes to have one, and what they build with it. The
+ * Control Array's reach is here too. Moving the piece is `flagship-move.ts`, and battling with it
+ * is the PR after.
  *
  *   - **The piece** is a figure of a kind of its own, `Flagship`, one a player. It is a fresh
  *     Loyal ship that cannot be removed from the map, and the second half holds because no rule
@@ -179,6 +180,20 @@ export function hasUpgrade(state: Pick<GameState, 'figures' | 'damaged'>, factio
 /** The fresh starports on a player's board, Upgrades and Armor alike: its dice in battle (p23). */
 export function freshBoardStarports(state: Pick<GameState, 'figures' | 'damaged'>, faction: FactionId): number {
   return boardPieces(state, faction).filter((p) => p.piece === 'Starport' && !p.damaged).length
+}
+
+/**
+ * Control Array (p25): "While your Flagship is in a gate, you may tax any cities in its cluster
+ * like they are Loyal." Whether that reaches a system: the Upgrade is built, fresh or damaged,
+ * the Flagship stands in a gate, and the system is in the gate's cluster. The gate is in its own
+ * cluster, so a city standing in it is reached too (docs/25 ruling 7).
+ */
+export function controlArrayReaches(state: Pick<GameState, 'figures' | 'damaged'>, faction: FactionId, s: SystemId): boolean {
+  if (!hasUpgrade(state, faction, 'control')) return false
+  const at = flagshipSystem(state, faction)
+  if (at === undefined) return false
+  const gate = systemInfo(at)
+  return gate.isGate && systemInfo(s).cluster === gate.cluster
 }
 
 // --- Gaining a Flagship --------------------------------------------------------------------------

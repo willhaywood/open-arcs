@@ -1,9 +1,10 @@
 /**
- * Flagships, PRs G1 and G2 of docs/25 (`flagship.ts`): the piece and its board, gaining one, and
- * the four places the rules already had to count it as a ship: control, the end-of-turn fleet
- * rule, the Intermission and Act II's Blight at the gates. Then building: the map's slots closed,
- * the board's twelve, the ship a turn at the Flagship, and a repair. Moving and battle are later
- * PRs.
+ * Flagships, PRs G1 to G3 of docs/25 (`flagship.ts`, `flagship-move.ts`): the piece and its
+ * board, gaining one, and the four places the rules already had to count it as a ship: control,
+ * the end-of-turn fleet rule, the Intermission and Act II's Blight at the gates. Then building:
+ * the map's slots closed, the board's twelve, the ship a turn at the Flagship, and a repair. Then
+ * moving: with a fleet, alone and along a catapult run, the Slipstream Drive, and the Control
+ * Array's taxes. Battle is a later PR.
  *
  * No fate grants a Flagship yet, so a table is given one by calling `gainFlagship`, and the
  * development option that does the same at the end of Act I's setup is tested last.
@@ -12,17 +13,22 @@
 import {
   CLOUD_CITIES,
   Continue as C,
+  CourtPile,
+  GATE_PORTS,
   GATE_STATIONS,
   HIDDEN_HARBORS,
+  IMPERIAL_OFFICERS,
   Location,
   RESOURCES,
   advance,
   applyExternal,
+  connectedSystems,
   contentsOf,
   freeSlots,
   gain,
   move,
   parseFigureId,
+  place,
   planetResource,
   rules,
   slotsOf,
@@ -42,6 +48,8 @@ import {
   boardPieces,
   campaignOptions,
   campaignRegistry,
+  campaignState,
+  controlArrayReaches,
   fatesForSeats,
   flagshipOf,
   flagshipSites,
@@ -52,6 +60,7 @@ import {
   isShiplike,
   openSlots,
   shipsLeftAtFlagship,
+  slipstreamReady,
   slotLabel,
   withCampaignState,
 } from '../src/index.js'
@@ -145,7 +154,7 @@ function withFlagship(faction: FactionId = 'red', start: StartingPieces = {}, fr
   return placed(gainFlagship(from, faction, start, STOP)).state
 }
 
-/** The Flagship moved to a system, as a later PR's Move will move it. */
+/** The Flagship set down in a system, for a test that is not about how it got there. */
 function flagshipTo(state: GameState, faction: FactionId, s: SystemId): GameState {
   return { ...state, figures: move(state.figures, flagshipOf(state, faction)!, Location.system(s)) }
 }
@@ -903,6 +912,716 @@ describe('building with a Flagship', () => {
       const ship = inSystem(base, s, 'red', 'Ship')[0]!
       expect(repairs(damage(base, ship)).map((a) => a['label'])).toEqual([`Repair Ship in ${s}`])
     })
+  })
+})
+
+/** The answer to the question asked, chosen by a test of the option. */
+function answered(r: RuleResult, pick: (a: Action) => boolean): RuleResult {
+  if (r.continue.kind !== 'ask') throw new Error('nothing is asked')
+  const answer = r.continue.actions.find(pick)
+  if (answer === undefined) {
+    throw new Error(`not offered, among: ${r.continue.actions.map((a) => String(a['label'] ?? a.type)).join(' | ')}`)
+  }
+  return applyExternal(r, answer, registry)
+}
+const ofType = (type: string, also: (a: Action) => boolean = () => true) => (a: Action): boolean => a.type === type && also(a)
+const labelled = (label: string) => (a: Action): boolean => a['label'] === label
+const labels = (r: RuleResult): string[] => (r.continue.kind === 'ask' ? r.continue.actions.map((a) => String(a['label'])) : [])
+const prompt = (r: RuleResult): string | undefined => (r.continue.kind === 'ask' ? r.continue.prompt : undefined)
+const going = (to: SystemId) => (a: Action): boolean => a['to'] === to
+
+/** A gate with a planet of its cluster and another gate beside it. */
+function lane(state: GameState): { planet: SystemId; gate: SystemId; next: SystemId } {
+  for (const gate of state.board.systems.filter((s) => system(s).isGate)) {
+    const around = connectedSystems(state.board, gate)
+    const planet = around.find((s) => !system(s).isGate && system(s).cluster === system(gate).cluster)
+    const next = around.find((s) => system(s).isGate)
+    if (planet !== undefined && next !== undefined) return { planet, gate, next }
+  }
+  throw new Error('no gate has a planet and a gate beside it')
+}
+
+/**
+ * Red's Flagship at a planet with `ships` of red's ships, and that planet, its gate and the next
+ * gate otherwise empty: no Imperial ship, no rival and no Blight to stop a run or ask a question.
+ */
+function field(ships = 0, start: StartingPieces = {}): { state: GameState; planet: SystemId; gate: SystemId; next: SystemId } {
+  const base = withFlagship('red', start)
+  const { planet, gate, next } = lane(base)
+  const cleared = emptied(emptied(emptied(base, planet), gate), next)
+  const state = sent(flagshipTo(cleared, 'red', planet), 'red', 'Ship', planet, ships)
+  expect(inSystem(state, planet, 'red', 'Ship')).toHaveLength(ships)
+  return { state: { ...state, current: 'red' }, planet, gate, next }
+}
+
+/** A Free starport in a system, which launches a catapult for whoever controls the system. */
+function freePort(state: GameState, s: SystemId): GameState {
+  const next = sent(state, 'free', 'Starport', s)
+  expect(inSystem(next, s, 'free', 'Starport')).toHaveLength(1)
+  return next
+}
+
+describe('moving a Flagship', () => {
+  const PICK = 'campaign/flagship-pick'
+  const ALONE = 'campaign/flagship-move'
+  const ALONG = 'campaign/flagship-along'
+  const FLEET = 'action/move-pick'
+  const LEG = 'action/move-more'
+  const ESCORT = 'campaign/escort'
+
+  /** What a Move offers `faction`, on their own turn. */
+  const moving = (state: GameState, faction: FactionId = 'red'): RuleResult =>
+    advance({ ...state, current: faction }, { type: 'action/take', faction, action: 'Move', then: STOP }, registry)
+  const redShips = (state: GameState, s: SystemId): number => inSystem(state, s, 'red', 'Ship').length
+  /** The Imperial ships a regent may bring, as the escort question counts them. */
+  const escorts = (r: RuleResult): number[] =>
+    r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === ESCORT).map((a) => a['imperial'] as number) : []
+
+  describe('with a fleet', () => {
+    it('asks whether the Flagship goes too, once the ships that leave are chosen', () => {
+      const { state, planet, gate } = field(2)
+      const pick = answered(moving(state), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const asked = answered(pick, labelled(`Move 2 ships to ${gate}`))
+      expect(offered(asked)).toEqual([ALONG, ALONG])
+      expect(labels(asked)).toEqual(['Bring your Flagship', 'Leave your Flagship'])
+      expect(prompt(asked)).toBe(`Your Flagship — does it go to ${gate} with the 2 ships?`)
+      // Nothing has moved yet.
+      expect(redShips(asked.state, planet)).toBe(2)
+      expect(flagshipSystem(asked.state, 'red')).toBe(planet)
+    })
+
+    it('goes when the answer is to bring it', () => {
+      const { state, planet, gate } = field(2)
+      const pick = answered(moving(state), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const after = answered(answered(pick, labelled(`Move 1 ship to ${gate}`)), labelled('Bring your Flagship'))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(redShips(after.state, gate)).toBe(1)
+      expect(redShips(after.state, planet)).toBe(1)
+      expect(after.state.log.slice(-2)).toEqual([`red moved 1 ship ${planet} → ${gate}`, `red's Flagship went with them to ${gate}`])
+      expect(offered(after)).toEqual(['test/stop'])
+    })
+
+    it('stays when the answer is to leave it', () => {
+      const { state, planet, gate } = field(2)
+      const pick = answered(moving(state), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const after = answered(answered(pick, labelled(`Move 2 ships to ${gate}`)), labelled('Leave your Flagship'))
+      expect(flagshipSystem(after.state, 'red')).toBe(planet)
+      expect(redShips(after.state, gate)).toBe(2)
+      expect(after.state.log.at(-1)).toBe(`red moved 2 ships ${planet} → ${gate}`)
+      expect(offered(after)).toEqual(['test/stop'])
+    })
+
+    it('asks nothing of a fleet that leaves another system', () => {
+      const { state, gate, next } = field(0)
+      const elsewhere = sent(state, 'red', 'Ship', next, 2)
+      const pick = answered(moving(elsewhere), ofType(FLEET, (a) => a['from'] === next && a['to'] === gate))
+      expect(labels(pick)).toEqual([`Move 2 ships to ${gate}`, `Move 1 ship to ${gate}`, 'Cancel'])
+      const after = answered(pick, labelled(`Move 2 ships to ${gate}`))
+      expect(offered(after)).toEqual(['test/stop'])
+      expect(redShips(after.state, gate)).toBe(2)
+    })
+
+    it('asks nothing of a rival whose fleet leaves the Flagship\'s system', () => {
+      const { state, planet, gate } = field(0)
+      const shared = sent(state, 'yellow', 'Ship', planet, 2)
+      const pick = answered(moving(shared, 'yellow'), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      expect(labels(pick)).toEqual([`Move 2 ships to ${gate}`, `Move 1 ship to ${gate}`, 'Cancel'])
+      const after = answered(pick, labelled(`Move 2 ships to ${gate}`))
+      expect(offered(after)).toEqual(['test/stop'])
+      expect(flagshipSystem(after.state, 'red')).toBe(planet)
+    })
+
+    it('asks nothing of a player without a Flagship', () => {
+      const base = table()
+      const { planet, gate } = lane(base)
+      const state = sent(emptied(emptied(base, planet), gate), 'red', 'Ship', planet, 2)
+      const pick = answered(moving(state), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      expect(labels(pick)).toEqual([`Move 2 ships to ${gate}`, `Move 1 ship to ${gate}`, 'Cancel'])
+      expect(offered(answered(pick, labelled(`Move 2 ships to ${gate}`)))).toEqual(['test/stop'])
+    })
+  })
+
+  describe('alone', () => {
+    it('is offered by the Move itself where its player has no ships beside it, to each system next to it', () => {
+      const { state, planet } = field(0)
+      const picks = (moving(state).continue as { actions: readonly Action[] }).actions.filter((a) => a.type === PICK)
+      expect(picks.map((a) => a['from'])).toEqual(picks.map(() => planet))
+      expect(picks.map((a) => String(a['to'])).sort()).toEqual([...connectedSystems(state.board, planet)].sort())
+    })
+
+    it('moves one system and stops, with no starport to launch it', () => {
+      const { state, planet, gate } = field(0, { slipstream: 'Starport', hull: 'Starport' })
+      const asked = answered(moving(state), ofType(PICK, going(gate)))
+      expect(labels(asked)).toEqual([`Move your Flagship to ${gate}`, 'Cancel'])
+      const after = answered(asked, ofType(ALONE))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(after.state.log.at(-1)).toBe(`red moved their Flagship ${planet} → ${gate}`)
+      // The starports on its board launch nothing (p22): the move is over.
+      expect(offered(after)).toEqual(['test/stop'])
+    })
+
+    it('is given a way back before it moves', () => {
+      const { state, planet, gate } = field(0)
+      const back = answered(answered(moving(state), ofType(PICK, going(gate))), labelled('Cancel'))
+      expect(flagshipSystem(back.state, 'red')).toBe(planet)
+      expect(offered(back)).toEqual(['test/stop'])
+    })
+
+    it('runs on through the gates from a Free starport its player controls', () => {
+      const { state: bare, planet, gate, next } = field(0)
+      const state = freePort(bare, planet)
+      expect(rules(state, 'red', planet)).toBe(true)
+      const offer = moving(state)
+      expect(labels(offer)).toContain(`Move your Flagship ${planet} → ${gate} — and further`)
+      const atGate = answered(answered(offer, ofType(PICK, going(gate))), ofType(ALONE))
+      expect(flagshipSystem(atGate.state, 'red')).toBe(gate)
+      expect(prompt(atGate)).toBe(`Catapult — continue from ${gate}?`)
+      const onward = answered(atGate, ofType(LEG, going(next)))
+      expect(flagshipSystem(onward.state, 'red')).toBe(next)
+      expect(onward.state.log.at(-1)).toBe(`red continued their Flagship to ${next}`)
+      // Still on the gates, so the run may go on again, or stop here.
+      expect(prompt(onward)).toBe(`Catapult — continue from ${next}?`)
+      const stopped = answered(onward, labelled('Stop here'))
+      expect(flagshipSystem(stopped.state, 'red')).toBe(next)
+      expect(offered(stopped)).toEqual(['test/stop'])
+    })
+
+    it('ends its run at a planet', () => {
+      const { state: bare, planet, gate } = field(0)
+      const state = freePort(bare, planet)
+      const atGate = answered(answered(moving(state), ofType(PICK, going(gate))), ofType(ALONE))
+      const back = answered(atGate, ofType(LEG, going(planet)))
+      expect(flagshipSystem(back.state, 'red')).toBe(planet)
+      expect(offered(back)).toEqual(['test/stop'])
+    })
+
+    it('does not run on from a Free starport a rival controls', () => {
+      const { state: bare, planet, gate } = field(0)
+      // Two fresh rival ships outnumber the Flagship's one.
+      const state = sent(freePort(bare, planet), 'yellow', 'Ship', planet, 2)
+      expect(rules(state, 'red', planet)).toBe(false)
+      const after = answered(answered(moving(state), ofType(PICK, going(gate))), ofType(ALONE))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(offered(after)).toEqual(['test/stop'])
+    })
+
+    it('ends its run at a gate a rival controls', () => {
+      const { state: bare, planet, gate, next } = field(0)
+      // An outlaw's two ships hold the next gate; the Empire's truce is not in question.
+      const held = sent(freePort(bare, planet), 'yellow', 'Ship', next, 2)
+      const state = withCampaignState(held, { regents: campaignState(held).regents.filter((f) => f !== 'yellow') })
+      const atGate = answered(answered(moving(state), ofType(PICK, going(gate))), ofType(ALONE))
+      expect(labels(atGate)).toContain(`Continue to ${next}`)
+      const stopped = answered(atGate, ofType(LEG, going(next)))
+      expect(flagshipSystem(stopped.state, 'red')).toBe(next)
+      expect(offered(stopped)).toEqual(['test/stop'])
+    })
+
+    it('is offered in a fleet\'s own question where its player has ships beside it', () => {
+      const { state, planet, gate } = field(2)
+      const offer = moving(state)
+      expect(offered(offer)).not.toContain(PICK)
+      const pick = answered(offer, ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      expect(labels(pick)).toEqual([`Move 2 ships to ${gate}`, `Move 1 ship to ${gate}`, 'Only your Flagship', 'Cancel'])
+      const after = answered(pick, labelled('Only your Flagship'))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(redShips(after.state, planet)).toBe(2)
+      expect(offered(after)).toEqual(['test/stop'])
+    })
+
+    it('pays Gate Ports\' toll as a ship does, moving into a rival\'s gate', () => {
+      const { state: bare, gate } = field(0)
+      const tolled: GameState = {
+        ...sent(sent(bare, 'yellow', 'Starport', gate), 'yellow', 'Ship', gate, 2),
+        lores: { yellow: [GATE_PORTS] },
+      }
+      expect(rules({ ...tolled, current: 'yellow' }, 'yellow', gate)).toBe(true)
+      const after = answered(answered(moving(tolled), ofType(PICK, going(gate))), ofType(ALONE))
+      expect(figures(after.state, Location.captives('yellow'), 'red', 'Agent')).toHaveLength(1)
+      expect(after.state.log).toContain('yellow captured a red agent (Gate Ports)')
+    })
+
+    it('refuses a system that is not next to it', () => {
+      const { state, planet } = field(0)
+      const far = state.board.systems.find((s) => s !== planet && !connectedSystems(state.board, planet).includes(s))!
+      const move: Action = { type: ALONE, faction: 'red', from: planet, to: far, then: STOP }
+      expect(() => advance(state, move, registry)).toThrow(/is not next to/)
+    })
+  })
+
+  describe('control', () => {
+    it('follows the Flagship', () => {
+      const { state, planet, gate } = field(0)
+      expect(rules(state, 'red', planet)).toBe(true)
+      expect(rules(state, 'red', gate)).toBe(false)
+      const after = answered(answered(moving(state), ofType(PICK, going(gate))), ofType(ALONE)).state
+      expect(rules({ ...after, current: 'red' }, 'red', gate)).toBe(true)
+      expect(rules({ ...after, current: 'red' }, 'red', planet)).toBe(false)
+    })
+  })
+
+  describe('a catapult run with a fleet', () => {
+    /** Two ships and the Flagship launched from a Free starport into the gate. */
+    function launched(ships = 2): { run: RuleResult; planet: SystemId; gate: SystemId; next: SystemId } {
+      const { state: bare, planet, gate, next } = field(ships)
+      const pick = answered(moving(freePort(bare, planet)), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const run = answered(answered(pick, labelled(`Move ${ships} ship${ships === 1 ? '' : 's'} to ${gate}`)), labelled('Bring your Flagship'))
+      expect(flagshipSystem(run.state, 'red')).toBe(gate)
+      expect(prompt(run)).toBe(`Catapult — continue from ${gate}?`)
+      return { run, planet, gate, next }
+    }
+
+    it('asks again at each leg, and the Flagship goes on or is dropped at the gate', () => {
+      const { run, gate, next } = launched()
+      const size = answered(run, ofType(LEG, going(next)))
+      expect(labels(size)).toEqual([
+        `Continue 2 ships to ${next}`,
+        `Continue 1 ship to ${next} (leave 1 behind)`,
+        'Only your Flagship',
+        'Stop here',
+      ])
+      const asked = answered(size, labelled(`Continue 2 ships to ${next}`))
+      expect(labels(asked)).toEqual(['Bring your Flagship', 'Leave your Flagship'])
+
+      const brought = answered(asked, labelled('Bring your Flagship'))
+      expect(flagshipSystem(brought.state, 'red')).toBe(next)
+      expect(redShips(brought.state, next)).toBe(2)
+
+      const dropped = answered(asked, labelled('Leave your Flagship'))
+      expect(flagshipSystem(dropped.state, 'red')).toBe(gate)
+      expect(redShips(dropped.state, next)).toBe(2)
+    })
+
+    it('picks up no Flagship it left behind: later legs ask nothing', () => {
+      const { run, gate, next } = launched()
+      const dropped = answered(answered(answered(run, ofType(LEG, going(next))), labelled(`Continue 2 ships to ${next}`)), labelled('Leave your Flagship'))
+      // The fleet turns back through the gate the Flagship was dropped at, and goes by it.
+      const size = answered(dropped, ofType(LEG, going(gate)))
+      expect(labels(size)).toEqual([`Continue 2 ships to ${gate}`, `Continue 1 ship to ${gate} (leave 1 behind)`, 'Stop here'])
+      const back = answered(size, labelled(`Continue 2 ships to ${gate}`))
+      expect(offered(back)).not.toContain(ALONG)
+      const on = answered(back, ofType(LEG, going(next)))
+      expect(labels(on)).not.toContain('Only your Flagship')
+      expect(flagshipSystem(on.state, 'red')).toBe(gate)
+    })
+
+    it('may send the Flagship on alone and leave the ships at the gate', () => {
+      const { run, gate, next } = launched()
+      const alone = answered(answered(run, ofType(LEG, going(next))), labelled('Only your Flagship'))
+      expect(flagshipSystem(alone.state, 'red')).toBe(next)
+      expect(redShips(alone.state, gate)).toBe(2)
+      expect(alone.state.log.at(-1)).toBe(`red continued their Flagship to ${next}`)
+      // The run is the Flagship's now.
+      expect(prompt(alone)).toBe(`Catapult — continue from ${next}?`)
+    })
+
+    it('asks how many of a run of one ship, since the Flagship may be the one to go on', () => {
+      const { run, gate, next } = launched(1)
+      const size = answered(run, ofType(LEG, going(next)))
+      expect(labels(size)).toEqual([`Continue 1 ship to ${next}`, 'Only your Flagship', 'Stop here'])
+      const asked = answered(size, labelled(`Continue 1 ship to ${next}`))
+      expect(labels(asked)).toEqual(['Bring your Flagship', 'Leave your Flagship'])
+      const left = answered(asked, labelled('Leave your Flagship'))
+      expect(redShips(left.state, next)).toBe(1)
+      expect(flagshipSystem(left.state, 'red')).toBe(gate)
+    })
+
+    it('leaves a run without the Flagship as the base rules have it: one ship goes on unasked', () => {
+      const { state: bare, planet, gate, next } = field(1)
+      const pick = answered(moving(freePort(bare, planet)), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const run = answered(answered(pick, labelled(`Move 1 ship to ${gate}`)), labelled('Leave your Flagship'))
+      const on = answered(run, ofType(LEG, going(next)))
+      expect(redShips(on.state, next)).toBe(1)
+      expect(flagshipSystem(on.state, 'red')).toBe(planet)
+    })
+  })
+
+  describe('a regent\'s Imperial escort', () => {
+    /** Red, a regent, with their Flagship, `ships` of their own and two Imperial ships at the planet. */
+    function escorted(ships: number): { state: GameState; planet: SystemId; gate: SystemId } {
+      const { state: bare, planet, gate } = field(ships)
+      const state = sent(bare, 'empire', 'Ship', planet, 2)
+      expect(inSystem(state, planet, 'empire', 'Ship')).toHaveLength(2)
+      expect(campaignState(state).regents).toContain('red')
+      return { state, planet, gate }
+    }
+
+    it('is still asked, after the Flagship\'s question', () => {
+      const { state, planet, gate } = escorted(1)
+      const pick = answered(moving(state), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const asked = answered(pick, labelled(`Move 1 ship to ${gate}`))
+      expect(offered(asked)).toEqual([ALONG, ALONG])
+      const left = answered(asked, labelled('Leave your Flagship'))
+      // One ship of their own moves, so one Imperial ship may.
+      expect(escorts(left)).toEqual([1, 0])
+    })
+
+    it('counts a Flagship brought along as one more Loyal ship', () => {
+      const { state, planet, gate } = escorted(1)
+      const pick = answered(moving(state), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const brought = answered(answered(pick, labelled(`Move 1 ship to ${gate}`)), labelled('Bring your Flagship'))
+      expect(escorts(brought)).toEqual([2, 1, 0])
+      const after = answered(brought, ofType(ESCORT, (a) => a['imperial'] === 2))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(redShips(after.state, gate)).toBe(1)
+      expect(inSystem(after.state, gate, 'empire', 'Ship')).toHaveLength(2)
+    })
+
+    it('lets a Flagship that moves alone bring one Imperial ship', () => {
+      const { state, planet, gate } = escorted(0)
+      const asked = answered(answered(moving(state), ofType(PICK, going(gate))), ofType(ALONE))
+      expect(escorts(asked)).toEqual([1, 0])
+      const after = answered(asked, ofType(ESCORT, (a) => a['imperial'] === 1))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(inSystem(after.state, gate, 'empire', 'Ship')).toHaveLength(1)
+      expect(inSystem(after.state, planet, 'empire', 'Ship')).toHaveLength(1)
+    })
+
+    it('keeps both questions on each leg of a run: the Flagship first, then the Imperial ships still with it', () => {
+      const { state: bare, planet, gate } = escorted(1)
+      const { next } = lane(bare)
+      const pick = answered(moving(freePort(bare, planet)), ofType(FLEET, (a) => a['from'] === planet && a['to'] === gate))
+      const brought = answered(answered(pick, labelled(`Move 1 ship to ${gate}`)), labelled('Bring your Flagship'))
+      const atGate = answered(brought, ofType(ESCORT, (a) => a['imperial'] === 2))
+      expect(prompt(atGate)).toBe(`Catapult — continue from ${gate}?`)
+
+      const size = answered(atGate, ofType(LEG, going(next)))
+      expect(labels(size)).toEqual([`Continue 1 ship to ${next}`, 'Only your Flagship', 'Stop here'])
+      // The ship and the Flagship go on: two Loyal ships, so both Imperial ships may.
+      const asked = answered(answered(size, labelled(`Continue 1 ship to ${next}`)), labelled('Bring your Flagship'))
+      expect(escorts(asked)).toEqual([2, 1, 0])
+      const all = answered(asked, ofType(ESCORT, (a) => a['imperial'] === 2))
+      expect(flagshipSystem(all.state, 'red')).toBe(next)
+      expect(redShips(all.state, next)).toBe(1)
+      expect(inSystem(all.state, next, 'empire', 'Ship')).toHaveLength(2)
+
+      // The Flagship goes on alone: one Loyal ship, so one Imperial ship may, of the run's two.
+      const alone = answered(size, labelled('Only your Flagship'))
+      expect(escorts(alone)).toEqual([1, 0])
+      const one = answered(alone, ofType(ESCORT, (a) => a['imperial'] === 1))
+      expect(flagshipSystem(one.state, 'red')).toBe(next)
+      expect(redShips(one.state, gate)).toBe(1)
+      expect(inSystem(one.state, next, 'empire', 'Ship')).toHaveLength(1)
+      expect(inSystem(one.state, gate, 'empire', 'Ship')).toHaveLength(1)
+    })
+
+    it('asks an outlaw with a Flagship nothing about Imperial ships', () => {
+      const { state: regent, planet, gate } = escorted(0)
+      const state = withCampaignState(regent, { regents: campaignState(regent).regents.filter((f) => f !== 'red') })
+      const after = answered(answered(moving(state), ofType(PICK, going(gate))), ofType(ALONE))
+      expect(offered(after)).toEqual(['test/stop'])
+      expect(inSystem(after.state, planet, 'empire', 'Ship')).toHaveLength(2)
+    })
+
+    it('gives Imperial Officers\' holder one move a system and destination, with the Imperial ships alone inside it', () => {
+      const { state: bare, planet, gate } = escorted(0)
+      const state: GameState = { ...bare, courtCards: place(bare.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured('red')) }
+      const offer = moving(state)
+      const toGate = (offer.continue as { actions: readonly Action[] }).actions.filter((a) => a['from'] === planet && a['to'] === gate)
+      expect(toGate.map((a) => a.type)).toEqual([PICK])
+      const asked = answered(offer, ofType(PICK, going(gate)))
+      expect(labels(asked)).toEqual([`Move your Flagship to ${gate}`, 'Only Imperial ships', 'Cancel'])
+      // The Officers' holder brings any number with a Loyal ship, and the Flagship is one.
+      expect(escorts(answered(asked, ofType(ALONE)))).toEqual([2, 1, 0])
+    })
+  })
+})
+
+describe('the Slipstream Drive', () => {
+  const DRIVE = 'campaign/slipstream'
+  const PICK = 'campaign/slipstream-pick'
+  const GO = 'campaign/slipstream-go'
+  const WITH_DRIVE: StartingPieces = { slipstream: 'Starport' }
+
+  const prelude = (state: GameState, faction: FactionId = 'red'): RuleResult =>
+    advance({ ...state, current: faction }, { type: 'turn/prelude', faction, suit: 'Mobilization', pips: 2 }, registry)
+  const drive = (r: RuleResult): boolean => offered(r).includes(DRIVE)
+  const redShips = (state: GameState, s: SystemId): number => inSystem(state, s, 'red', 'Ship').length
+
+  it('is offered in the Prelude to a player who has built it', () => {
+    const { state } = field(0, WITH_DRIVE)
+    expect(slipstreamReady(state, 'red')).toBe(true)
+    const r = prelude(state)
+    expect(drive(r)).toBe(true)
+    expect(labels(r)).toContain('Slipstream Drive: a Catapult move from your Flagship')
+  })
+
+  it('is not offered without the Upgrade, whatever else is on the board', () => {
+    const { state } = field(2, { tractor: 'Starport', control: 'City', defense: 'Starport', crane: 'City', hull: 'Starport' })
+    expect(slipstreamReady(state, 'red')).toBe(false)
+    expect(drive(prelude(state))).toBe(false)
+  })
+
+  it('is not offered to a rival, nor to a player without a Flagship', () => {
+    const { state } = field(0, WITH_DRIVE)
+    expect(drive(prelude(state, 'yellow'))).toBe(false)
+    expect(drive(prelude(table()))).toBe(false)
+  })
+
+  it('works damaged, as every Upgrade does', () => {
+    const { state } = field(0, WITH_DRIVE)
+    const worn: GameState = { ...state, damaged: [...state.damaged, contentsOf(state.figures, BoardSlot.upgrade('red', 'slipstream'))[0]!] }
+    expect(drive(prelude(worn))).toBe(true)
+  })
+
+  it('is no part of a Move: only the Prelude offers it', () => {
+    const { state } = field(2, WITH_DRIVE)
+    const move = advance(state, { type: 'action/take', faction: 'red', action: 'Move', then: STOP }, registry)
+    expect(offered(move).filter((t) => t.startsWith('campaign/slipstream'))).toEqual([])
+  })
+
+  it('asks where to, among the systems next to the Flagship, and then who goes', () => {
+    const { state, planet, gate } = field(2, WITH_DRIVE)
+    const where = answered(prelude(state), ofType(DRIVE))
+    expect(prompt(where)).toBe('Slipstream Drive — a Catapult move from your Flagship')
+    const picks = (where.continue as { actions: readonly Action[] }).actions.filter((a) => a.type === PICK)
+    expect(picks.map((a) => a['from'])).toEqual(picks.map(() => planet))
+    expect(picks.map((a) => String(a['to'])).sort()).toEqual([...connectedSystems(state.board, planet)].sort())
+    expect(labels(where).at(-1)).toBe('Cancel')
+    const who = answered(where, ofType(PICK, going(gate)))
+    expect(labels(who)).toEqual([
+      `Catapult 2 ships to ${gate}`,
+      `Catapult 1 ship to ${gate}`,
+      `Catapult your Flagship alone to ${gate}`,
+      'Cancel',
+    ])
+  })
+
+  it('launches the Flagship alone with no starport, and its run goes on through the gates', () => {
+    const { state, planet, gate, next } = field(2, WITH_DRIVE)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    const atGate = answered(who, ofType(GO, (a) => a['flagship'] === true))
+    expect(flagshipSystem(atGate.state, 'red')).toBe(gate)
+    expect(redShips(atGate.state, planet)).toBe(2)
+    expect(atGate.state.log.slice(-2)).toEqual([
+      `red's Slipstream Drive launched their Flagship from ${planet}`,
+      `red continued their Flagship to ${gate}`,
+    ])
+    expect(prompt(atGate)).toBe(`Catapult — continue from ${gate}?`)
+    const on = answered(atGate, ofType('action/move-more', going(next)))
+    expect(flagshipSystem(on.state, 'red')).toBe(next)
+  })
+
+  it('launches other ships from the Flagship, which stays, and asks nothing about it', () => {
+    const { state, planet, gate, next } = field(2, WITH_DRIVE)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    const atGate = answered(who, ofType(GO, (a) => a['count'] === 2))
+    expect(redShips(atGate.state, gate)).toBe(2)
+    expect(flagshipSystem(atGate.state, 'red')).toBe(planet)
+    expect(atGate.state.log.slice(-2)).toEqual([`red's Slipstream Drive launched a catapult from ${planet}`, `red continued 2 ships to ${gate}`])
+    // The run is the ships' own: it goes on, one may be dropped, and the Flagship is not in it.
+    const size = answered(atGate, ofType('action/move-more', going(next)))
+    expect(labels(size)).toEqual([`Continue 2 ships to ${next}`, `Continue 1 ship to ${next} (leave 1 behind)`, 'Stop here'])
+    const on = answered(size, labelled(`Continue 1 ship to ${next} (leave 1 behind)`))
+    expect(redShips(on.state, next)).toBe(1)
+    expect(redShips(on.state, gate)).toBe(1)
+    expect(flagshipSystem(on.state, 'red')).toBe(planet)
+  })
+
+  it('may send some of the ships and keep the rest beside the Flagship', () => {
+    const { state, planet, gate } = field(3, WITH_DRIVE)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    const after = answered(who, ofType(GO, (a) => a['count'] === 1))
+    expect(redShips(after.state, gate)).toBe(1)
+    expect(redShips(after.state, planet)).toBe(2)
+  })
+
+  it('offers only the Flagship where no other ship of its player stands', () => {
+    const { state, gate } = field(0, WITH_DRIVE)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    expect(labels(who)).toEqual([`Catapult your Flagship alone to ${gate}`, 'Cancel'])
+  })
+
+  it('is used once a turn, and comes back with the next', () => {
+    const { state, gate } = field(0, WITH_DRIVE)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    const moved = answered(who, ofType(GO, (a) => a['flagship'] === true))
+    const stopped = answered(moved, labelled('Stop here'))
+    expect(slipstreamReady(stopped.state, 'red')).toBe(false)
+    // Back in the Prelude, or past it where nothing else is left to spend: the Drive is not there.
+    expect(drive(stopped)).toBe(false)
+    expect(drive(prelude(stopped.state))).toBe(false)
+    const again: Action = { type: GO, faction: 'red', to: gate, flagship: true, then: STOP }
+    expect(() => advance(stopped.state, again, registry)).toThrow(/no Slipstream Drive to use now/)
+
+    const lead = { faction: 'red', suit: 'Mobilization', strength: 3 } as GameState['lead']
+    const ended = advance({ ...stopped.state, current: 'red', lead }, { type: 'turn/end', faction: 'red' }, registry).state
+    expect(slipstreamReady(ended, 'red')).toBe(true)
+    expect(drive(prelude(ended))).toBe(true)
+  })
+
+  it('spends nothing when the player backs out, at either question', () => {
+    const { state, planet, gate } = field(1, WITH_DRIVE)
+    const where = answered(prelude(state), ofType(DRIVE))
+    const out = answered(where, labelled('Cancel'))
+    expect(drive(out)).toBe(true)
+    const later = answered(answered(where, ofType(PICK, going(gate))), labelled('Cancel'))
+    expect(drive(later)).toBe(true)
+    expect(flagshipSystem(later.state, 'red')).toBe(planet)
+    expect(slipstreamReady(later.state, 'red')).toBe(true)
+  })
+
+  it('refuses more ships than stand beside the Flagship', () => {
+    const { state, gate } = field(1, WITH_DRIVE)
+    const go: Action = { type: GO, faction: 'red', to: gate, count: 2, then: STOP }
+    expect(() => advance(state, go, registry)).toThrow(/has no 2 ships/)
+  })
+
+  it('asks a regent which Imperial ships go with the ships it launches, as any move of theirs does', () => {
+    const { state: bare, planet, gate } = field(2, WITH_DRIVE)
+    const state = sent(bare, 'empire', 'Ship', planet, 3)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    const asked = answered(who, ofType(GO, (a) => a['count'] === 2))
+    const escorts = (asked.continue as { actions: readonly Action[] }).actions.filter((a) => a.type === 'campaign/escort')
+    expect(escorts.map((a) => a['imperial'])).toEqual([2, 1, 0])
+    const after = answered(asked, ofType('campaign/escort', (a) => a['imperial'] === 2))
+    expect(inSystem(after.state, gate, 'empire', 'Ship')).toHaveLength(2)
+    expect(redShips(after.state, gate)).toBe(2)
+  })
+
+  it('takes no Imperial ship with a Flagship it launches alone, on any leg of the run', () => {
+    const { state: bare, planet, gate, next } = field(0, WITH_DRIVE)
+    const state = sent(bare, 'empire', 'Ship', planet, 2)
+    const who = answered(answered(prelude(state), ofType(DRIVE)), ofType(PICK, going(gate)))
+    const atGate = answered(who, ofType(GO, (a) => a['flagship'] === true))
+    expect(offered(atGate)).not.toContain('campaign/escort')
+    expect(flagshipSystem(atGate.state, 'red')).toBe(gate)
+    const on = answered(atGate, ofType('action/move-more', going(next)))
+    expect(offered(on)).not.toContain('campaign/escort')
+    expect(flagshipSystem(on.state, 'red')).toBe(next)
+    expect(inSystem(on.state, planet, 'empire', 'Ship')).toHaveLength(2)
+  })
+})
+
+describe('the Control Array', () => {
+  const TAX = 'action/tax-city'
+  const WITH_ARRAY: StartingPieces = { control: 'City' }
+
+  /** What a Tax offers `faction`, on their own turn. */
+  const taxes = (state: GameState, faction: FactionId = 'red'): readonly Action[] => {
+    const r = advance({ ...state, current: faction }, { type: 'action/take', faction, action: 'Tax', then: STOP }, registry)
+    return r.continue.kind === 'ask' && r.continue.prompt === 'Tax' ? r.continue.actions.filter((a) => a.type === TAX) : []
+  }
+  const cityIn = (state: GameState, s: SystemId, color: ColorId): FigureId => inSystem(state, s, color, 'City')[0]!
+
+  /**
+   * Red's Flagship in a gate with nothing else in it, and in its cluster a Free city at one planet
+   * and yellow's city at another, neither of which red controls. `away` is a planet of another
+   * cluster with a Free city.
+   */
+  function cluster(start: StartingPieces = WITH_ARRAY): {
+    state: GameState
+    gate: SystemId
+    free: SystemId
+    rival: SystemId
+    away: SystemId
+  } {
+    const base = withFlagship('red', start)
+    const gate = base.board.systems.find((s) => system(s).isGate)!
+    const planets = (n: number): SystemId[] => base.board.systems.filter((s) => !system(s).isGate && system(s).cluster === n)
+    const [free, rival] = planets(system(gate).cluster) as [SystemId, SystemId]
+    const away = planets(base.board.systems.map((s) => system(s).cluster).find((n) => n !== system(gate).cluster)!)[0]!
+    let state = [gate, free, rival, away].reduce(emptied, base)
+    state = sent(sent(sent(state, 'free', 'City', free), 'yellow', 'City', rival), 'free', 'City', away)
+    expect([inSystem(state, free, 'free', 'City'), inSystem(state, rival, 'yellow', 'City'), inSystem(state, away, 'free', 'City')].map((c) => c.length)).toEqual([1, 1, 1])
+    return { state: flagshipTo(state, 'red', gate), gate, free, rival, away }
+  }
+  const taxed = (state: GameState, options: readonly Action[]): SystemId[] => options.map((a) => a['system'] as SystemId)
+
+  it('reaches every system of the gate\'s cluster while the Flagship is in the gate, and no other', () => {
+    const { state, gate, free, rival, away } = cluster()
+    expect([gate, free, rival].map((s) => controlArrayReaches(state, 'red', s))).toEqual([true, true, true])
+    expect(controlArrayReaches(state, 'red', away)).toBe(false)
+    expect(controlArrayReaches(state, 'yellow', free)).toBe(false)
+  })
+
+  it('offers each city of the cluster once, a rival\'s and a Free one, with no ship of the player\'s there', () => {
+    const { state, free, rival, away } = cluster()
+    const offered = taxes(state)
+    expect(taxed(state, offered).filter((s) => s === free)).toEqual([free])
+    expect(taxed(state, offered).filter((s) => s === rival)).toEqual([rival])
+    expect(taxed(state, offered)).not.toContain(away)
+    expect(offered.find((a) => a['system'] === free)!['city']).toBe(cityIn(state, free, 'free'))
+    expect(offered.find((a) => a['system'] === rival)!['city']).toBe(cityIn(state, rival, 'yellow'))
+  })
+
+  it('takes no captive, and says so in what it offers', () => {
+    const { state, rival } = cluster()
+    const r = advance({ ...state, current: 'red' }, { type: 'action/take', faction: 'red', action: 'Tax', then: STOP }, registry)
+    const option = (r.continue as { actions: readonly Action[] }).actions.find((a) => a.type === TAX && a['system'] === rival)!
+    expect(option['label']).toBe(`Tax yellow's city in ${rival} (+${planetResource(state, rival)})`)
+    const captives = (s: GameState): number => contentsOf(s.figures, Location.captives('red')).length
+    const before = captives(state)
+    const after = applyExternal(r, option, registry).state
+    expect(captives(after)).toBe(before)
+    expect(after.log.some((line) => line.includes('captured'))).toBe(false)
+    expect(after.log).toContain(`red taxed ${rival} (+${planetResource(state, rival)})`)
+  })
+
+  it('offers a city it has taxed this turn no second time', () => {
+    const { state, free, rival } = cluster()
+    const r = advance({ ...state, current: 'red' }, { type: 'action/take', faction: 'red', action: 'Tax', then: STOP }, registry)
+    const option = (r.continue as { actions: readonly Action[] }).actions.find((a) => a.type === TAX && a['system'] === free)!
+    const after = applyExternal(r, option, registry).state
+    expect(after.taxedThisTurn).toContain(cityIn(state, free, 'free'))
+    expect(taxed(after, taxes(after))).not.toContain(free)
+    expect(taxed(after, taxes(after))).toContain(rival)
+  })
+
+  it('offers nothing while the Flagship is at a planet, in the cluster or not', () => {
+    const { state, free, rival } = cluster()
+    // At the planet with the Free city, red controls it and taxes that one city as anyone would.
+    const atPlanet = flagshipTo(state, 'red', free)
+    expect(controlArrayReaches(atPlanet, 'red', rival)).toBe(false)
+    expect(taxed(atPlanet, taxes(atPlanet))).not.toContain(rival)
+  })
+
+  it('offers nothing without the Upgrade, and works with a damaged one', () => {
+    const none = cluster({ hull: 'City', tractor: 'Starport' })
+    expect(taxed(none.state, taxes(none.state))).not.toContain(none.free)
+    expect(taxed(none.state, taxes(none.state))).not.toContain(none.rival)
+
+    const { state, free, rival } = cluster()
+    const worn: GameState = { ...state, damaged: [...state.damaged, contentsOf(state.figures, BoardSlot.upgrade('red', 'control'))[0]!] }
+    expect(taxed(worn, taxes(worn))).toEqual(expect.arrayContaining([free, rival]))
+  })
+
+  it('reaches a city in the gate itself, which is in its own cluster', () => {
+    const { state: base, gate } = cluster()
+    // A rival's city at the gate, as Gate Stations builds one, and the planets of the cluster bare.
+    const state: GameState = { ...sent(base, 'yellow', 'City', gate), lores: { yellow: [GATE_STATIONS] } }
+    const city = cityIn(state, gate, 'yellow')
+    expect(taxes(state).some((a) => a['city'] === city)).toBe(true)
+  })
+
+  it('leaves a rival regent\'s city under the Imperial Truce alone', () => {
+    const { state: steward, free, rival } = cluster()
+    // Red is this table's Steward, whose Imperial Authority lifts the Truce for its own taxes.
+    const state: GameState = { ...steward, lores: { ...steward.lores, red: [] } }
+    expect(campaignState(state).regents).toEqual(expect.arrayContaining(['red', 'yellow']))
+    const truce = sent(state, 'empire', 'Ship', rival)
+    expect(taxed(truce, taxes(truce))).not.toContain(rival)
+    expect(taxed(truce, taxes(truce))).toContain(free)
+    // An outlaw's city has no truce to stand behind.
+    const outlaw = withCampaignState(truce, { regents: campaignState(truce).regents.filter((f) => f !== 'yellow') })
+    expect(taxed(outlaw, taxes(outlaw))).toContain(rival)
+  })
+
+  it('takes a captive as any tax does where the player controls the rival\'s system', () => {
+    const { state, rival } = cluster()
+    const held = sent(state, 'red', 'Ship', rival, 2)
+    expect(rules({ ...held, current: 'red' }, 'red', rival)).toBe(true)
+    const r = advance({ ...held, current: 'red' }, { type: 'action/take', faction: 'red', action: 'Tax', then: STOP }, registry)
+    const option = (r.continue as { actions: readonly Action[] }).actions.find((a) => a.type === TAX && a['system'] === rival)!
+    expect(option['label']).toBe(`Tax yellow's city in ${rival} (+${planetResource(held, rival)}, capture an agent)`)
+    const after = applyExternal(r, option, registry).state
+    expect(figures(after, Location.captives('red'), 'yellow', 'Agent')).toHaveLength(1)
+  })
+
+  it('gives a rival with no Control Array nothing in the cluster', () => {
+    const { state, free, rival } = cluster()
+    expect(taxed(state, taxes(state, 'blue'))).not.toContain(free)
+    expect(taxed(state, taxes(state, 'blue'))).not.toContain(rival)
   })
 })
 

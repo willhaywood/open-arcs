@@ -23,9 +23,10 @@
  * under the development option that plays the fates not built for it inert: the stop between the
  * acts, and Act II's first chapter. Two are the Blight Speaker's, the one fate built for
  * Act II, under the same option: its setup's first question, and Spore Ships' Spawn on offer.
- * The last four are a Flagship's, under the development option that gives a player one when
+ * The last six are a Flagship's, under the development option that gives a player one when
  * setup ends: the system to place it in, the first chapter with its board set, a Build with slots
- * of the board open, and a Repair of a piece built damaged on it.
+ * of the board open, a Repair of a piece built damaged on it, a Move from the Flagship's system,
+ * and a Prelude with the Slipstream Drive on offer.
  *
  *   npm run saves:campaign
  *
@@ -54,6 +55,7 @@ import {
   golemsInPlay,
   leagueTokens,
   openSlots,
+  slipstreamReady,
   slotLabel,
   spawnSystems,
   teachSlots,
@@ -63,6 +65,7 @@ import {
   Location,
   applyExternal,
   attachedTo,
+  canCatapult,
   contentsOf,
   heldTokens,
   parseFigureId,
@@ -72,6 +75,7 @@ import {
   serializeGame,
   slotsOf,
   startGame,
+  system,
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 
@@ -941,7 +945,7 @@ function blightSpeaker(): Parked[] {
 }
 
 /**
- * A Flagship (docs/25 PRs G1 and G2), under the development option that gives a player one when
+ * A Flagship (docs/25 PRs G1 to G3), under the development option that gives a player one when
  * Act I's setup ends, as no fate that grants one is built. One save is the question it asks, the
  * system to place it in. The second is the same game with the Flagship placed, in the first system
  * offered, on the first question of the first chapter: the piece on the map, the player's
@@ -955,6 +959,11 @@ function blightSpeaker(): Parked[] {
  * fleet. Its player's Prelude moves their own ships out, the Imperial ships with them, so that
  * the rival controls the system with the Flagship alone in it. What they then build on the board
  * arrives damaged, and their next action is the Repair.
+ *
+ * The last two are for moving it. One is the second game at a Move its player's Prelude bought,
+ * with their ships and a Free starport they control beside the Flagship: it may go with them,
+ * stay, or go alone and run on through the gates. The other is that game a step earlier, in the
+ * Prelude, with the Slipstream Drive it starts with on offer.
  */
 function flagship(): Parked[] {
   const seed = 1
@@ -1013,6 +1022,7 @@ function flagship(): Parked[] {
     /^Fuel: Move/,
     new RegExp(`^Move ${away} → `),
     /^Move 3 ships to /,
+    'Leave your Flagship',
     /^Bring \d+ Imperial ship/,
     /^Begin actions/,
     'Build',
@@ -1028,7 +1038,38 @@ function flagship(): Parked[] {
     ...atRepair,
     what: `${who} at a Repair: their ${worn[0]} was built damaged, as ${holder} controls ${away} with the Flagship alone there`,
   }
-  return [place, board, build, repair]
+
+  const atPrelude = played(board, 'flagship-slipstream.json', '', [...led])
+  const preludes = atPrelude.result.continue.kind === 'ask' ? atPrelude.result.continue.actions.map((a) => a.type) : []
+  if (!preludes.includes('campaign/slipstream') || !slipstreamReady(atPrelude.result.state, who)) {
+    throw new Error('the Prelude did not offer the Slipstream Drive')
+  }
+  const slipstream: Parked = {
+    ...atPrelude,
+    what: `${who}'s Prelude, their Flagship in ${home} with ${shipsBeside(atPrelude.result.state, who, home)} of their ships: the Slipstream Drive on offer`,
+  }
+
+  const atMove = played(atPrelude, 'flagship-move.json', '', [/^Fuel: Move/])
+  const moves = atMove.result.continue.kind === 'ask' ? atMove.result.continue.actions : []
+  const gate = moves.find((a) => a.type === 'action/move-pick' && a['from'] === home && system(a['to'] as SystemId).isGate)?.['to'] as SystemId | undefined
+  if (gate === undefined || !canCatapult(atMove.result.state, who, home, gate)) {
+    throw new Error('the Move did not offer a fleet from the Flagship to a gate, with a starport to launch it')
+  }
+  const moving: Parked = {
+    ...atMove,
+    what:
+      `${who} at a Move, their Flagship in ${home} with ${shipsBeside(atMove.result.state, who, home)} of their ships ` +
+      `and a Free starport they control: it may go with a fleet, stay, or go alone, and a move to ${gate} runs on`,
+  }
+  return [place, board, build, repair, moving, slipstream]
+}
+
+/** How many of a player's own ships stand in a system. */
+function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number {
+  return contentsOf(state.figures, Location.system(s)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.color === faction && f.piece === 'Ship'
+  }).length
 }
 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
@@ -1092,7 +1133,14 @@ const readme = [
   'slot of the Flagship board for a city or a starport, or the Flagship\'s system for a ship.',
   '`flagship-repair.json` has the Flagship in the other system, which a rival controls once red\'s',
   'ships have left it: the Armor red built there arrived damaged, and a click on it repairs it.',
-  'A Flagship cannot yet move or be attacked.',
+  '`flagship-move.json` is the `flagship-board.json` game at a Move: click the Flagship\'s system',
+  'and then a destination, and the ship picker has a row for each number of ships and one for the',
+  'Flagship alone. Ships that leave are followed by a second question, whether the Flagship goes',
+  'with them, and then by the Imperial ship there, which red, a regent, may bring. Moved to the',
+  'gate, the Flagship runs on, as red controls the Free starport it leaves.',
+  '`flagship-slipstream.json` is that game a step earlier, in red\'s Prelude: the Slipstream Drive',
+  'is in the tray, and catapults the Flagship alone or other ships from its system, once a turn.',
+  'A Flagship cannot yet be attacked.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

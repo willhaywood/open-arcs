@@ -32,7 +32,8 @@ import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './care
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
-import { boardPieceLabel, flagshipBuilds, flagshipOf, flagshipSystem } from './flagship.js'
+import { boardPieceLabel, controlArrayReaches, flagshipBuilds, flagshipOf, flagshipSystem } from './flagship.js'
+import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
@@ -133,11 +134,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // (`magnate.ts`).
   cardLost: leagueLost,
 
-  // Golem Actions: "You may spend your Awake Golems to optionally take their actions" (`caretaker.ts`).
-  preludeExtras: golemPreludes,
+  // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
+  // (`caretaker.ts`). And a Flagship's Slipstream Drive, once a turn (`flagship-move.ts`).
+  preludeExtras: (state, faction, then) => [
+    ...(golemPreludes(state, faction, then) ?? []),
+    ...slipstreamPreludes(state, faction, then),
+  ],
 
-  // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside (`movement.ts`).
-  moveExtras: imperialMoves,
+  // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
+  // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`).
+  moveExtras: (state, faction, then) => [...imperialMoves(state, faction, then), ...flagshipMoves(state, faction, then)],
 
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
@@ -309,20 +315,26 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Imperial Authority: any city the Empire controls, "like they are Loyal, ignoring the
     // Empire's Presence and Truce Laws". A Loyal city is taxed without controlling its system.
     if (authorityReaches(state, faction, s)) return true
+    // Not a law: a Flagship's Control Array, from a gate, taxes "any cities in its cluster like
+    // they are Loyal" (p25; `flagship.ts`). It lifts no law, so the Truce below still bars a
+    // rival regent's city (docs/25 ruling 8).
+    const array = controlArrayReaches(state, faction, s)
     // A Free city is taxed by whoever controls its system, and has no agent to give up. Empath's
     // Bond taxes "any cities like they are Loyal", and a Free city is one of any.
-    if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND)
+    if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND) || array
     if (underTruce(state, faction, owner, s)) return false
-    return undefined
+    return array ? true : undefined
   },
 
   /*
    * Imperial Authority: "(Don't take Captives.)" That is said of the tax the card allows. Where
    * its holder could have taxed the city without the card, by controlling the system with no
    * truce in the way, the tax is an ordinary one and takes its captive.
+   *
+   * The Control Array says the same of the tax it allows (p25), and is read the same way.
    */
   taxCaptures(state, faction, city: FigureId, s) {
-    if (!authorityReaches(state, faction, s)) return undefined
+    if (!authorityReaches(state, faction, s) && !controlArrayReaches(state, faction, s)) return undefined
     const ordinary = rules(state, faction, s) && !underTruce(state, faction, parseFigureId(city).color, s)
     return ordinary ? undefined : false
   },

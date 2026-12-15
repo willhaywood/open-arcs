@@ -1,7 +1,7 @@
 # 25. Flagships
 
 Status: **proposed 2026-12-14; G1 built 2026-12-15** (section 6.1); **G2 built 2026-12-16**
-(section 6.2). G3 to G5 are not built.
+(section 6.2); **G3 built 2026-12-16** (section 6.3). G4 and G5 are not built.
 The project owner decided on 2026-12-13 that Flagships are built early, before the four fates that
 use them (the Pathfinder, the Hegemon, the Planet Breaker and the Pirate). On 2026-12-14 they
 accepted two points this design raised: the hooks of one rule area land in the PR that first uses
@@ -371,8 +371,101 @@ against main for them. The rules are in `flagship.ts`, under "Building".
 The rulebook's example on p22 is a test: a Ship Crane built at a Material planet a rival
 controls arrives damaged, and its Armor is open at a Fuel planet only once the Crane is repaired.
 
-What a Flagship still cannot do: move (G3) or take hits (G4). The raid gap of section 6.1 stands
-until G4.
+What a Flagship still could not do after G2: move, which is G3 (section 6.3), or take hits (G4).
+The raid gap of section 6.1 stands until G4.
+
+### 6.3 Moving, as built (PR G3)
+
+No new hook. The rules are in `flagship-move.ts`, and the campaign answers the existing hooks
+`moveExtras`, `preludeExtras`, `mayTax` and `taxCaptures` for them in `CAMPAIGN_HOOKS`. The
+engine changed in two small ways, so same-seed was run against main although the table above
+does not ask for it: three functions of `standard-actions.ts` are exported (`canCatapult`,
+`endsCatapult`, `gatePortsCapture`), so that the Flagship's own move reads the same tests a
+fleet's does, and a Tax option says "capture an agent" only where the tax takes one (below).
+
+**With a fleet.** The base rules move a number of ships and never name one, and the Flagship is
+not a `Ship`, so no fleet holds it. When ships are about to leave the system it stands in, their
+player is asked a second question after "how many?": bring the Flagship, or leave it. The base
+move is then made untouched and the Flagship is set down beside the ships. This is the Imperial
+escort's pattern, and the escort's question comes after it.
+
+**Alone.** "Only your Flagship" is one more answer to a fleet's "how many?" from its system.
+Where its player has no ships beside it, the Move offers the Flagship's move itself, to each
+system next to it, and one confirming question follows. It moves one system. It runs on when a
+ship would: it left a system with a starport its player may use, which for a Flagship player is
+a Free starport in a system they control (p15), since the starports on its board launch nothing
+(p22). The run's further legs are the base rules' catapult legs for a group of one piece.
+
+**A catapult run.** A run drops pieces at a gate and picks none up. So each further leg of a run
+the Flagship is with asks again: the leg's "how many?" has "Only your Flagship", and ships that
+go on are followed by "bring it or leave it". A Flagship left at a gate is out of the run. A run
+of one ship is asked "how many?" where the base rules would send the ship on unasked, since the
+Flagship may be the one to go.
+
+**What its own move shares with a ship's.** The starport that launches a run and the gate that
+ends one, by the engine's own tests and so by the campaign's laws on them (the Empire's control,
+an outlaw's, Blight). Gate Ports' toll on a move into a rival's gate. A move with a fleet pays
+the toll once, as the fleet's move.
+
+**Control follows it** with no code of its own: control counts where the piece stands (G1).
+
+**A regent's Imperial escort** (`movement.ts`). The Flagship is a fresh Loyal ship (p22), so it
+is one of the Loyal ships the Imperial Movement law counts. Brought with a fleet it lets one more
+Imperial ship come, and moved alone it may bring one. The question is asked after the Flagship's,
+on every leg. Imperial Officers' holder, who moves Imperial ships with none of their own, finds
+that move in the Flagship's question where the Flagship stands without their ships, so the map
+still has one move for each system and destination.
+
+**The Slipstream Drive.** In the Prelude, beside what the slots buy, once a turn: a mark in
+`usedThisTurn`, set when the move is made and not before, so backing out of either question
+spends nothing. It costs no pip and no resource, as the rulebook names no cost for it. It asks where to, among the systems next to the Flagship, and then who goes: a
+row for each number of the player's ships there, and one for the Flagship alone. The move is a
+Catapult move with no starport, as the Seeker Golem's is, so its first leg is a catapult leg and
+the run goes on by the base rules. The Upgrade works damaged, as every Upgrade does. Ruling 9 as
+built: ships that go are a fleet like any other, so a regent is asked which Imperial ships come
+along. The Flagship launched "alone" takes none, on any leg.
+
+**The Control Array.** `controlArrayReaches(state, faction, s)`: the Upgrade is built, fresh or
+damaged, the Flagship stands in a gate, and `s` is in that gate's cluster. Where it reaches,
+`mayTax` lets the player tax a city, a rival's and a Free one alike, and `taxCaptures` says no
+captive is taken. The Tax scans every system already, so each city is offered once, and one
+taxed this turn is not offered again. Ruling 7 as built: the gate is in its own cluster, so a
+city in the gate is reached (one stands there by Gate Stations). Ruling 8 as built: the Truce is
+tested first, so a rival regent's city beside Imperial ships is not offered. Where the player
+controls the city's system with no truce in the way, the tax is an ordinary one and takes its
+captive, which is how Imperial Authority's "(Don't take Captives.)" is read.
+
+**The Tax label.** `offerTax` wrote "capture an agent" on every rival's city. It now writes it
+only where the tax takes a captive. That also corrects the label of an Empath's Bond tax and of
+an Imperial Authority one, which took none and said they did.
+
+**The screen.** All of it is on the map, in the move's own gestures. A Flagship without its
+player's ships is an origin to click, as a fleet is. The ship picker draws the Flagship as a
+piece in its rows: a row of its own for "Only your Flagship", and for "bring it or leave it" two
+rows, the ships with it and the ships without. The Slipstream Drive is a card in the Prelude's
+tray; chosen, the map lights the systems next to the Flagship at once, since there is one origin,
+and the picker then has a row for each number of ships and one for the Flagship. The Control
+Array's cities are rung where they stand, as any city to tax is.
+
+**Two saves.** `flagship-move.json` is at a Move with the Flagship, three of its player's ships,
+an Imperial ship and a Free starport they control in one system. `flagship-slipstream.json` is
+that game a step earlier, in the Prelude. `flagship-repair.json` was rebuilt: its ships leave
+the Flagship behind, which is now an answer in its journal.
+
+Readings made here, each the nearest to the rulebook's words:
+
+- **"Flagship alone" under the Slipstream Drive takes no Imperial ship.** The card gives two
+  moves, the Flagship alone or other ships, and an Imperial ship beside it is another ship. On
+  an ordinary Move the Flagship is a Loyal ship moving, and an Imperial ship may go with it.
+- **"Other ships from your Flagship" are the player's own**, with the escort the law allows.
+  Imperial Officers' holder is not offered Imperial ships alone by the Drive.
+- **The Flagship question is asked only of a Flagship that could go**: of its own player, where
+  it stands with the ships that leave, and on a further leg only while it is with the run.
+
+Left for G5, with the lore: the Seeker Golem's launch does not take a Flagship, and Sprinter
+Drives does not move it again.
+
+What a Flagship still cannot do: take hits (G4).
 
 ## 7. Not known, and rulings to make
 
@@ -397,11 +490,14 @@ entries when G1 was built; section 6.1 has what they say.
 6. **The Free supply running out** during the swap. *Settled by the rulebook's Empty Supply rule
    (p15, section 6.1):* a proxy piece is used, so every building is swapped.
 7. **Control Array and cities at gates.** The rulebook says any cities in the cluster; the
-   reference leaves out cities in the cluster's gate. Default: the rulebook.
+   reference leaves out cities in the cluster's gate. Default: the rulebook. *Built so in G3
+   (section 6.3).*
 8. **Control Array under the Imperial Truce.** The Truce bars a regent from taxing a rival regent
-   where Imperial ships stand. Default: the Truce wins, as a bar does over a permission.
+   where Imperial ships stand. Default: the Truce wins, as a bar does over a permission. *Built
+   so in G3 (section 6.3).*
 9. **Slipstream Drive and a regent's Imperial ships.** "Other ships from your Flagship" in the
    reference includes whatever the player may move. Default: the Imperial Movement law applies to
-   this move as to any.
+   this move as to any. *Built so in G3 (section 6.3), with the Flagship launched alone taking no
+   Imperial ship.*
 10. **Mirror Plating on a lone Flagship without a Defense Array.** It adds an intercept face and
     there is nothing to deal the hits. Default, the reference's: no hits.
