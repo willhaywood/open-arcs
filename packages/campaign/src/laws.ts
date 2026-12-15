@@ -13,7 +13,9 @@
 import {
   EMPATHS_BOND,
   Location,
+  SPORE_SHIPS,
   contentsOf,
+  hasGuild,
   isFaction,
   loreActive,
   parseFigureId,
@@ -25,6 +27,7 @@ import type { ColorId, FactionId, FigureId, GameState, RuleHooks, SystemId } fro
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { overseersAllow } from './advocate.js'
 import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.js'
+import { spawnReady } from './blight-speaker.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
@@ -104,9 +107,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
   // (`caretaker.ts`), Informants' Spy once a turn with a numbered card in hand (`partisan.ts`), and
   // Spreading the Faith's Teach while the Faithful stack has a card and the Court a target
-  // (`believer.ts`).
+  // (`believer.ts`), and Spore Ships' Spawn while its holder controls a fresh Blight and there is a
+  // Blight to place (`blight-speaker.ts`).
   altReady: (state, faction, alt) =>
-    awakenReady(state, faction, alt) ?? spyReady(state, faction, alt) ?? teachReady(state, faction, alt),
+    awakenReady(state, faction, alt) ??
+    spyReady(state, faction, alt) ??
+    teachReady(state, faction, alt) ??
+    spawnReady(state, faction, alt),
 
   // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
@@ -263,10 +270,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * control stops it and the Empire's never does. A regent with Imperial ships in its fleet is
    * stopped by an outlaw's control and by nothing else.
    *
-   * Blight in the gate, fresh or damaged, ends anyone's run (campaign rulebook p19).
+   * Blight in the gate, fresh or damaged, ends anyone's run (campaign rulebook p19), except Spore
+   * Ships' holder's: "When you take a Catapult move, Blight no longer ends it." The card lifts the
+   * Blight's stop and nothing else, so its holder's run still ends where a law above ends it.
    */
   endsCatapult(state, faction, gate) {
-    if (present(state, 'blights', gate)) return true
+    if (present(state, 'blights', gate) && !hasGuild(state, faction, SPORE_SHIPS)) return true
     if (!isRegent(state, faction)) return rules(state, 'empire', gate) ? true : undefined
     if (!campaignState(state).escorting) return undefined
     return endsImperialRun(state, faction, gate)

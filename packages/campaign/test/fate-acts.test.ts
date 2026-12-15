@@ -1,6 +1,6 @@
 /**
  * The fates as data (docs/24 sections 3.1 and 3.2): the 24 Fate cards by set, which acts each is
- * built for, and what each Act I Resolution card does, as effects, for a completed and a failed
+ * built for, and what each Resolution card built does, as effects, for a completed and a failed
  * objective. The steps those effects read as are `resolution.test.ts`'s; here it is the cards
  * each effect moves, against the cards' own numbers.
  */
@@ -67,6 +67,11 @@ function resolved(fate: FateId, completed: boolean, state?: GameState): unknown[
   return FATE_ACTS[fate][1]!.resolve(state ?? at.state, at.faction, completed).map(moves)
 }
 
+/** An Act II fate's Resolution card. None built reads the table, so any table and seat will do. */
+function resolvedActTwo(fate: FateId, completed: boolean): unknown[] {
+  return FATE_ACTS[fate][2]!.resolve(ONE, 'red', completed).map(moves)
+}
+
 const ids = (set: string, ...n: number[]): string[] => n.map((i) => `${set}-${String(i).padStart(2, '0')}`)
 
 describe('the Fate cards', () => {
@@ -94,13 +99,12 @@ describe('the Fate cards', () => {
     ])
   })
 
-  it('are built for Act I if they are "A" fates, and none is built for a later act yet', () => {
+  it('are built for Act I if they are "A" fates, the Blight Speaker for Act II, and none for Act III yet', () => {
     for (const fate of FATES) expect(isBuilt(fate, 1), fate).toBe(true)
     for (const fate of [...FATE_SETS.B, ...FATE_SETS.C]) expect(isBuilt(fate, 1), fate).toBe(false)
-    for (const fate of [...FATE_SETS.A, ...FATE_SETS.B, ...FATE_SETS.C]) {
-      expect(isBuilt(fate, 2), fate).toBe(false)
-      expect(isBuilt(fate, 3), fate).toBe(false)
-    }
+    const all: readonly FateId[] = [...FATE_SETS.A, ...FATE_SETS.B, ...FATE_SETS.C]
+    expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['blight-speaker'])
+    expect(all.filter((fate) => isBuilt(fate, 3))).toEqual([])
     expect(isBuilt('judge', 1)).toBe(false)
     expect(isBuilt('nobody' as FateId, 1)).toBe(false)
   })
@@ -258,5 +262,29 @@ describe('the Act I Resolution cards', () => {
       { kind: 'to-court-deck', cards: ['f08-18', 'f08-19'] },
       { kind: 'custom', cards: faithfulStack(TWO) },
     ])
+  })
+})
+
+describe('the Act II Resolution cards', () => {
+  it('the Blight Speaker, completed', () => {
+    expect(resolvedActTwo('blight-speaker', true)).toEqual([
+      { kind: 'gain', cards: ['f13-04'] },
+      { kind: 'to-court-deck', cards: ids('f13', 5, 6, 7, 8, 9) },
+      { kind: 'scrap', cards: ids('f13', 10, 11) },
+    ])
+  })
+
+  it('the Blight Speaker, failed', () => {
+    expect(resolvedActTwo('blight-speaker', false)).toEqual([
+      { kind: 'scrap', cards: ids('f13', 4, 5, 6, 7, 8) },
+      { kind: 'to-court-deck', cards: ids('f13', 9, 10, 11) },
+    ])
+  })
+
+  it('name each card of the set after the Resolution card once, on either side', () => {
+    for (const completed of [true, false]) {
+      const cards = (resolvedActTwo('blight-speaker', completed) as { cards: string[] }[]).flatMap((e) => e.cards)
+      expect([...cards].sort()).toEqual(ids('f13', 4, 5, 6, 7, 8, 9, 10, 11))
+    }
   })
 })

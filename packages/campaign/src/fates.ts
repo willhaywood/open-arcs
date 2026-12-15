@@ -27,6 +27,7 @@ import {
   INFORMANTS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  SPORE_SHIPS,
   SPREADING_THE_FAITH,
   STONE_SPEAKERS,
   shuffle,
@@ -36,12 +37,13 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { PARTISAN_SEIZING } from './partisan.js'
-import { FATES, campaignState, withCampaignState } from './state.js'
-import type { FateId } from './state.js'
+import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
+import type { Act, FateId } from './state.js'
 
 /**
  * What the table reads of a fate. Every fate has a name and a set. The rest is read off the cards
- * of an act the fate is built for, and is absent until it is: for now, Act I's, of the "A" fates.
+ * of the act the fate is drawn for, and is absent until the fate is built for it: Act I's for the
+ * "A" fates, and Act II's for a "B" fate.
  */
 export interface FateInfo {
   readonly name: string
@@ -173,12 +175,23 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     when: 'at any time',
   },
 
-  // The "B" fates, drawn for Act II (p29). None is built: a name and a set to read.
+  // The "B" fates, drawn for Act II (p29). One not built is a name and a set to read.
   pathfinder: { name: 'Pathfinder', set: 9, actTwo: 1, cards: [] },
   hegemon: { name: 'Hegemon', set: 10, actTwo: 1, cards: [] },
   'planet-breaker': { name: 'Planet Breaker', set: 11, actTwo: 1, cards: [] },
   pirate: { name: 'Pirate', set: 12, actTwo: 1, cards: [] },
-  'blight-speaker': { name: 'Blight Speaker', set: 13, actTwo: 1, cards: [] },
+  'blight-speaker': {
+    name: 'Blight Speaker',
+    objective: 'Contact an Ancient Intelligence',
+    set: 13,
+    actTwo: 1,
+    cards: [SPORE_SHIPS],
+    advances: [
+      '1 for each Blight in a system with their ships, on each ambition won',
+      '1 for each Spawn',
+    ],
+    when: 'at any time',
+  },
   pacifist: { name: 'Pacifist', set: 14, actTwo: 1, cards: [] },
   peacekeeper: { name: 'Peacekeeper', set: 15, actTwo: 1, cards: [] },
   warden: { name: 'Warden', set: 16, actTwo: 1, cards: [] },
@@ -192,6 +205,12 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
   'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
   conspirator: { name: 'Conspirator', set: 23, cards: [] },
   judge: { name: 'Judge', set: 24, cards: [] },
+}
+
+/** The act a fate is drawn for, by its set: what `FATE` holds of it is read off that act's cards. */
+export function actDrawnFor(fate: FateId): Act {
+  if ((FATE_SETS.A as readonly FateId[]).includes(fate)) return 1
+  return (FATE_SETS.B as readonly FateId[]).includes(fate) ? 2 : 3
 }
 
 /**

@@ -206,6 +206,12 @@ export const FAITHFUL_DISCIPLES = 'f08-02'
 export const SPREADING_THE_FAITH = 'f08-03'
 
 /**
+ * Spore Ships, the Blight Speaker's Guild card. Its Spawn, and what it lifts of the Blight's hold
+ * on a Catapult move, are the mode's to resolve.
+ */
+export const SPORE_SHIPS = 'f13-02'
+
+/**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
  *
@@ -222,6 +228,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(INFORMANTS, 'Informants', 'Psionic', 0),
   guild(IMPERIAL_OFFICERS, 'Imperial Officers', 'Weapon', 0),
   guild(FAITHFUL_DISCIPLES, 'Faithful Disciples', 'Relic', 0),
+  guild(SPORE_SHIPS, 'Spore Ships', 'Psionic', 0),
 ]
 
 const BY_ID = new Map(

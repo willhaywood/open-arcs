@@ -6,8 +6,9 @@
  * through its cards, which act through `laws.ts` and `module.ts` wherever the card is.
  *
  * Whether a fate is built for an act is whether it has an entry here. Each fate's file exports its
- * entries, and this file lists them. The eight "A" fates are built for Act I. No fate is built for
- * Act II or Act III yet: one dealt for them is inert (`fateActOf`).
+ * entries, and this file lists them. The eight "A" fates are built for Act I, and of the "B" fates
+ * the Blight Speaker is built for Act II. Any other fate dealt for Act II or Act III is inert
+ * (`fateActOf`).
  */
 
 import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
@@ -15,6 +16,7 @@ import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arc
 import { ADMIRAL_ACT_ONE } from './admiral.js'
 import { ADVOCATE_ACT_ONE } from './advocate.js'
 import { BELIEVER_ACT_ONE } from './believer.js'
+import { BLIGHT_SPEAKER_ACT_TWO } from './blight-speaker.js'
 import { CARETAKER_ACT_ONE } from './caretaker.js'
 import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
@@ -58,7 +60,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   hegemon: {},
   'planet-breaker': {},
   pirate: {},
-  'blight-speaker': {},
+  'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
   pacifist: {},
   peacekeeper: {},
   warden: {},

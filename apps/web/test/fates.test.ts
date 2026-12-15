@@ -26,6 +26,7 @@ import {
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   PARADE_FLEETS,
+  SPORE_SHIPS,
   applyExternal,
   move,
   place,
@@ -40,7 +41,7 @@ import { describe, expect, it } from 'vitest'
 import { actTwoArt, fateArt } from '../src/campaign-art.js'
 import { buildChapterReport } from '../src/chapter-report.js'
 import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
-import { FateReaderBody, fateFaces } from '../src/components/FateReader.js'
+import { FateReaderBody, fateFaces, readInFull } from '../src/components/FateReader.js'
 import { ActTwoCards } from '../src/components/GameOverScreen.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
 import { PlayerBoards } from '../src/components/PlayerBoards.js'
@@ -253,6 +254,27 @@ describe('a fate, read off the game', () => {
     // The chapter's report leaves out what has no marker.
     expect(buildChapterReport(state, state).objectives).toEqual([])
   })
+
+  it('reads the Blight Speaker in Act II as any built fate: its objective, its marker and its card', () => {
+    const base = campaign(FOUR, 'blue')
+    const state = withCampaignState(
+      { ...base, act: 2, courtCards: place(base.courtCards, [SPORE_SHIPS], CourtPile.secured('red')) },
+      { fates: { ...campaignState(base).fates, red: 'blight-speaker' }, objectives: { red: 9 } },
+    )
+    expect(fateSheet(state, 'red')).toMatchObject({
+      fate: 'blight-speaker',
+      name: 'Blight Speaker',
+      objective: 'Contact an Ancient Intelligence',
+      left: 9,
+      start: 14,
+      cards: [{ id: SPORE_SHIPS, name: 'Spore Ships', kind: 'guild', holder: 'red', where: 'held by red' }],
+    })
+    // The band on its board, and the kept Steward beside it, which is played inert.
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
+    expect(html).toContain('Contact an Ancient Intelligence')
+    expect(html).toContain('5/14')
+    expect(fateSheet(state, 'blue')!.objective).toBe('not built yet')
+  })
 })
 
 describe('the fate reader', () => {
@@ -314,6 +336,30 @@ describe('the fate reader', () => {
     expect(html).toContain('Planet Breaker')
     expect(html).toContain('Fate for Act II')
     expect(html).toContain('Act II is not built yet')
+  })
+
+  it('reads an Act II fate that is built in full, for either act: its objective by name and the card its setup gives', () => {
+    expect(readInFull('blight-speaker')).toBe(true)
+    expect(readInFull('blight-speaker', 2)).toBe(true)
+    expect(readInFull('pirate', 2)).toBe(false)
+    expect(readInFull('steward')).toBe(true)
+    expect(readInFull('steward', 2)).toBe(false)
+    for (const act of [1, 2] as const) {
+      expect(fateFaces('blight-speaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+        ['Objective', 'f13/f13-01b.webp'],
+        ['Fate card', 'fate/fate13.webp'],
+        ['Setup', 'f13/f13-01a.webp'],
+        ['Spore Ships', 'f13/f13-02.webp'],
+      ])
+    }
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'blight-speaker', act: 2, face: SPORE_SHIPS, onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('f13/f13-02.webp')
+    expect(html).toContain('Blight Speaker: Spore Ships')
+    expect(html).toContain('Fate for Act II')
+    expect(html).toContain('Contact an Ancient Intelligence')
+    expect(html).not.toContain('is not built yet')
   })
 
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {

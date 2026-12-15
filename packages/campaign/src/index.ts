@@ -33,7 +33,7 @@ export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
 // `advance` writes the log line the web app's objective callout reads (`objectiveMoves`).
-export { FATE, actTwoCard, advance, fateOf, fatesForSeats, objectiveOf } from './fates.js'
+export { FATE, actDrawnFor, actTwoCard, advance, fateOf, fatesForSeats, objectiveOf } from './fates.js'
 export { nextFateOf } from './choose-fate.js'
 export type { FateInfo } from './fates.js'
 export { FATE_ACTS, isBuilt } from './fate-acts.js'
@@ -75,6 +75,7 @@ export {
   scrapped,
   teachSlots,
 } from './believer.js'
+export { BLIGHT_SPEAKER_OBJECTIVE, FLEET_REPLENISHED, blightBesideShips, spawnSystems } from './blight-speaker.js'
 export {
   CARETAKER_OBJECTIVE,
   GOLEMS,

@@ -27,6 +27,12 @@ Act II, which are played inert: no setup and no objective. `act-two-begin.json` 
 between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II's first
 chapter.
 
+The `blight-speaker-` games are set up with the same option, and a player dealt the Blight
+Speaker, the one fate built for Act II, chose it. The table's fates are Act I's: the "Parked
+on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is its Act II setup,
+on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore
+Ships' Spawn among the card actions.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 12 | 229 |
@@ -59,8 +65,10 @@ chapter.
 | `believer-disciples.json` | red Steward, yellow Founder, blue Believer, white Magnate | blue, the Believer, has led a Faithful card and declaring Tyrant gains one more action pip with Faithful Disciples | 3 | 111 |
 | `act-end.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the last choice of Act I: any choice resolves the fates | 9 | 544 |
 | `act-choose-fate.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the choice of fate for Act II, yellow's first | 9 | 545 |
-| `act-two-begin.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the stop between Acts I and II, with every fate dealt for Act II inert | 1 | 684 |
-| `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, every fate inert | 1 | 687 |
+| `act-two-begin.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the stop between Acts I and II, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 684 |
+| `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 695 |
+| `blight-speaker-setup.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | blue, the Blight Speaker, is at its Act II setup: 2 ships to scrap, then the fleet to replenish | 1 | 687 |
+| `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (5 system(s) to Spawn in, 14 to go) | 58 | 470 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

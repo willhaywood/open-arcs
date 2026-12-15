@@ -29,6 +29,7 @@ import {
   DEALMAKERS,
   GUILD_INVESTIGATORS,
   INFORMANTS,
+  SPORE_SHIPS,
   SPREADING_THE_FAITH,
   attachedTo,
   courtCard,
@@ -457,6 +458,15 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Teach — attach your top Faithful card to a Guild card in the Court',
     on: 'Influence',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'teach') === true,
+  },
+  // Spore Ships — "Spawn (Build)": damage a fresh Blight you control to place a damaged Blight in
+  // the same system. Where the Blight is, and whether there is one to place, is the mode's to say.
+  {
+    id: 'spawn',
+    card: SPORE_SHIPS,
+    label: 'Spawn — damage a fresh Blight you control to place a damaged Blight with it',
+    on: 'Build',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'spawn') === true,
   },
 ]
 

@@ -9,6 +9,7 @@ import {
   ADMIRAL_OBJECTIVE,
   ADVOCATE_OBJECTIVE,
   BELIEVER_OBJECTIVE,
+  BLIGHT_SPEAKER_OBJECTIVE,
   CARETAKER_OBJECTIVE,
   FATE,
   faithfulStack,
@@ -56,8 +57,8 @@ export interface FateSheet {
 }
 
 /**
- * Where the objective marker starts. Each fate's objective card prints its own three spaces. Only
- * the fates built for Act I have one.
+ * Where the objective marker starts. Each fate's objective card prints its own three spaces. A
+ * fate has one for the act it is drawn for, once it is built for that act.
  */
 const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>> = {
   steward: STEWARD_OBJECTIVE,
@@ -68,6 +69,7 @@ const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>
   partisan: PARTISAN_OBJECTIVE,
   admiral: ADMIRAL_OBJECTIVE,
   believer: BELIEVER_OBJECTIVE,
+  'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {

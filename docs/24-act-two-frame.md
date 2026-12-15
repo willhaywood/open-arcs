@@ -426,6 +426,64 @@ After F5: the Flagships ([25](25-flagships.md)), then the four Flagship fates, t
 cards with section 6's effects turned on card by card, then the other new fates and the kept
 fates' Act II entries, as the scope review orders them.
 
+### 8.1 The Blight Speaker, as built (PR F5)
+
+The fate is `blight-speaker.ts`, with one line in `FATE_ACTS`. Nothing in the frame changed to
+take it, which is what F5 was to show. What it added around the frame:
+
+- **`perform` takes the objective's `advance` as a third argument**:
+  `perform(state, action, advance)`, not section 3.3's `perform(state, action)`. A fate file
+  imports none of `fates.ts`, `laws.ts` or `module.ts`, since they import it, and Spawn moves the
+  marker. `module.ts` holds the fixed list as `FATES_OWN` and asks it from its `default` branch.
+- **Spawn is a guild alternative on a Build** (`FATE_ALTS` in the engine, id `spawn`), ready
+  through the `altReady` hook, as Recover and Awaken are. `module.ts` takes the alternative and
+  asks for the system; the base rules refuse it. The engine's part is the card (`SPORE_SHIPS`,
+  a protected Psionic Guild card), the alternative and that refusal.
+- **The Catapult rule** is one line in `laws.ts`: Blight ends a Catapult move unless the mover
+  holds Spore Ships. A rival's control of the gate still ends it.
+- **`blight.ts`** holds the Empty Supply rule for Blight (p19): the supply first, then the
+  Trophies of the player with the most, the earliest in turn order on a tie. Blight Looms used
+  the same rule from a private copy and now calls this one.
+- **The web** claims the three asks on the map (`surfaces.ts`). The scrap rings the player's
+  ships on the map and offers the supply as a button on the hint; the replenish and Spawn are
+  clicks on a system. The reader shows a fate drawn for Act II in full (`readInFull`,
+  `actDrawnFor`): its objective card, its setup side and Spore Ships. The deploy keeps the fate's
+  four images.
+- **Targets on the map are drawn largest first.** A target is sized to the pieces in its system,
+  and with Spawn offered in two systems side by side the larger covered its neighbor's reticle
+  and took its click. This is in the shared place bucket in `Board.tsx`, so it holds for every
+  ask drawn there.
+- **Two saves**, `blight-speaker-setup.json` and `blight-speaker-spawn.json`, and the two Act II
+  saves now carry a Blight Speaker through its setup.
+
+Readings, where the cards leave a choice. Each is a default taken, for the project owner to
+confirm or change:
+
+1. **The scrap is the player's choice**, a ship at a time, from the supply or any system, fresh
+   or damaged. With fewer than 2 ships anywhere they scrap what there is.
+2. **The replenish may place in the same system again.** The card's wording could also be read
+   as one ship per system. The reference places a ship at a time with repeats allowed, and this
+   follows it. It is not optional, and it stops at 8 on the map, damaged ships counted, or when
+   the supply is empty.
+3. **"Blight you control" is Blight in a system the player controls**, as the Caretaker's Golems
+   are read.
+4. **A win is first place alone.** Its count is every Blight, fresh or damaged, in a system
+   holding at least one of the winner's ships, fresh or damaged.
+5. **Spawn follows the Empty Supply rule.** With no Blight in the supply, the new one comes from
+   a rival's Trophies. The reference turns Spawn off when the supply is empty; the rulebook's
+   rule is general, and Blight Looms already follows it here. With neither source, Spawn is not
+   offered.
+6. **Spawn moves the marker for the Blight Speaker only, in Act II.** Spore Ships is protected
+   in Act II, so the question of another holder comes with Act III.
+
+Not done:
+
+- **The Resolution is recorded and not applied.** The eight cards it names are Act III's and
+  have no rules, so section 6's rule holds it whole. The Power lost on a failure is applied.
+- **One built fate does not open the draw.** Rule 4 of section 7 needs as many built fates as
+  players, so Act II is still reached only with the development option.
+- **The other "B" fates' images** are still trimmed from the deploy.
+
 ## 9. Not covered
 
 - Each fate's own rules. The card notes are in `docs/act2-digests/`, which stays out of commits.

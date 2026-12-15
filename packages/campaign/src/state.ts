@@ -45,7 +45,7 @@ export const ACT_NAME: Readonly<Record<Act, string>> = { 1: 'I', 2: 'II', 3: 'II
 /** The "A" fates, which Act I is played with, all of them built. */
 export const FATES = FATE_SETS.A
 
-/** The "B" fates, drawn for Act II. None is built yet. */
+/** The "B" fates, drawn for Act II. The ones built for it are in `FATE_ACTS` (`fate-acts.ts`). */
 export const ACT_TWO_FATES = FATE_SETS.B
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy (`edicts.ts`). */

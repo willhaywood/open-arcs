@@ -716,6 +716,14 @@
     "campaign/choose-fate(faction=\"red\",fate=\"pacifist\",then={\"type\":\"campaign/act-over\"})",
     "campaign/act-setup(faction=\"yellow\")",
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-blight\",\"part\":\"planets\"})",
-    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-ambitions\"})"
+    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-ambitions\"})",
+    "campaign/blight-speaker-scrap(faction=\"blue\",figure=\"blue/Ship/7\",left=2,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-scrap(faction=\"blue\",figure=\"blue/Ship/4\",left=1,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"4-Arrow\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"1-Crescent\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"4-Gate\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"1-Hex\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"5-Arrow\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"2-Crescent\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})"
   ]
 }

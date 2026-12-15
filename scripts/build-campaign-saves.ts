@@ -19,9 +19,10 @@
  * with Stone-Speakers. Three are the Partisan's: Informants' Spy on offer, a rival choosing which of
  * tied cards to give back, and a seize by Provoking Outrage on offer. Two are the Believer's:
  * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. Two are Act I's
- * end: its last question, and the first choice of a fate for Act II after it. The last two are
- * Act II under the development option that plays its fates inert: the stop between the acts, and
- * Act II's first chapter.
+ * end: its last question, and the first choice of a fate for Act II after it. Two are Act II
+ * under the development option that plays the fates not built for it inert: the stop between the
+ * acts, and Act II's first chapter. The last two are the Blight Speaker's, the one fate built for
+ * Act II, under the same option: its setup's first question, and Spore Ships' Spawn on offer.
  *
  *   npm run saves:campaign
  *
@@ -46,6 +47,7 @@ import {
   golemGate,
   golemsInPlay,
   leagueTokens,
+  spawnSystems,
   teachSlots,
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
@@ -55,12 +57,13 @@ import {
   attachedTo,
   contentsOf,
   heldTokens,
+  parseFigureId,
   recoverSlots,
   serializeGame,
   slotsOf,
   startGame,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 
 const registry = campaignRegistry()
 const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
@@ -849,8 +852,8 @@ function actTwo(): Parked[] {
       if (between === undefined && ask.actions.some((a) => a.type === 'campaign/act-setup')) between = r
       if (r.state.act === 2 && r.state.chapter === 1) {
         return [
-          { file: 'act-two-begin.json', what: 'the stop between Acts I and II, with every fate dealt for Act II inert', seed, options, result: between! },
-          { file: 'act-two-chapter-one.json', what: `Act II's first chapter, ${ask.faction}'s first question, every fate inert`, seed, options, result: r },
+          { file: 'act-two-begin.json', what: `the stop between Acts I and II, with ${actTwoFates(between!.state, 'nextFates')}`, seed, options, result: between! },
+          { file: 'act-two-chapter-one.json', what: `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`, seed, options, result: r },
         ]
       }
       r = applyExternal(r, summiteer(ask, seed, i), registry)
@@ -859,10 +862,78 @@ function actTwo(): Parked[] {
   throw new Error('no game reached Act II under the development option')
 }
 
+/** "red the Pirate, yellow the Blight Speaker, ...": the fates of Act II, chosen or being played. */
+function actTwoFates(state: GameState, from: 'nextFates' | 'fates'): string {
+  const fates = campaignState(state)[from]
+  return state.factions.map((f) => `${f} the ${FATE[fates[f]!].name}`).join(', ')
+}
+
+/**
+ * Where a replenishing Blight Speaker puts a ship to have a Blight to Spawn from: a system with a
+ * fresh Blight and no rival's fresh ship, which one ship of theirs then controls. Undefined when
+ * the map has none left without a ship of theirs.
+ */
+function besideFreshBlight(state: GameState, ask: Ask): Action | undefined {
+  const pieces = (s: SystemId) => contentsOf(state.figures, Location.system(s)).map((id) => ({ id, ...parseFigureId(id) }))
+  const fresh = (id: string): boolean => !state.damaged.includes(id)
+  return ask.actions.find((a) => {
+    if (a.type !== 'campaign/blight-speaker-replenish') return false
+    const here = pieces(a['system'] as SystemId)
+    return (
+      here.some((p) => p.piece === 'Blight' && fresh(p.id)) &&
+      !here.some((p) => p.piece === 'Ship' && p.color !== ask.faction && fresh(p.id)) &&
+      !here.some((p) => p.piece === 'Ship' && p.color === ask.faction)
+    )
+  })
+}
+
+/**
+ * The Blight Speaker, the one fate built for Act II (docs/24 PR F5), under the development option
+ * that lets a game reach it: a player who is dealt the Blight Speaker chooses it. One save is its
+ * setup's first question, a ship to scrap. The other is the same kind of game played on until
+ * Spore Ships' Spawn is on offer at a Build, the Blight Speaker having replenished beside fresh
+ * Blight. Of the Spawns found, the one with the most systems to take it in is kept.
+ */
+function blightSpeaker(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
+  let setup: Parked | undefined
+  let spawn: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates), dev: { dealUnbuiltFates: true } })
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = `${ask.faction}, the Blight Speaker,`
+      if (setup === undefined && ask.actions[0]!.type === 'campaign/blight-speaker-scrap') {
+        setup = { file: 'blight-speaker-setup.json', what: `${who} is at its Act II setup: 2 ships to scrap, then the fleet to replenish`, seed, options, result: r }
+      }
+      if (ask.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'spawn')) {
+        const systems = spawnSystems(r.state, ask.faction).length
+        const left = campaignState(r.state).objectives[ask.faction]
+        if (spawn === undefined || systems > spawn.score) {
+          spawn = {
+            file: 'blight-speaker-spawn.json',
+            what: `${who} is at a Build with Spore Ships' Spawn on offer (${systems} system(s) to Spawn in, ${left} to go)`,
+            seed,
+            options,
+            result: r,
+            score: systems,
+          }
+        }
+      }
+      const chosen = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'blight-speaker')
+      r = applyExternal(r, chosen ?? besideFreshBlight(r.state, ask) ?? summiteer(ask, seed, i), registry)
+    }
+  }
+  if (setup === undefined) throw new Error('no game dealt a Blight Speaker for Act II')
+  if (spawn === undefined) throw new Error("no Blight Speaker reached a Build with Spore Ships' Spawn on offer")
+  return [setup, spawn]
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -905,6 +976,12 @@ const readme = [
   'Act II, which are played inert: no setup and no objective. `act-two-begin.json` is stopped',
   'between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II\'s first',
   'chapter.',
+  '',
+  'The `blight-speaker-` games are set up with the same option, and a player dealt the Blight',
+  'Speaker, the one fate built for Act II, chose it. The table\'s fates are Act I\'s: the "Parked',
+  'on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is its Act II setup,',
+  'on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore',
+  'Ships\' Spawn among the card actions.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',
