@@ -124,7 +124,9 @@ function uprisingSystems(
       a.type === 'campaign/golem-warrior' ||
       // The Blight Speaker's replenishing ship, and the system whose Blight Spore Ships spawns.
       a.type === 'campaign/blight-speaker-replenish' ||
-      a.type === 'campaign/blight-speaker-spawn'
+      a.type === 'campaign/blight-speaker-spawn' ||
+      // A new Flagship's system.
+      a.type === 'campaign/flagship-place'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -1151,6 +1153,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                           ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                           : placeType === 'campaign/blight-speaker-spawn'
                             ? 'Spawn — click a system where you control a fresh Blight'
+                            : placeType === 'campaign/flagship-place'
+                              ? 'Flagship — click a system with your pieces to place it'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1570,6 +1574,7 @@ const PIECE_ART: Record<string, string> = {
   Starport: 'starport',
   Agent: 'agent',
   Blight: 'blight',
+  Flagship: 'flagship',
 }
 
 /** Native on-map size of each token, from the asset dimensions. */
@@ -1580,6 +1585,8 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   Agent: { w: 42, h: 68 },
   // The Blight is a round token, about the size of a city on the table.
   Blight: { w: 116, h: 116 },
+  // Campaign: a Flagship stands taller than a city, as the piece does on the table.
+  Flagship: { w: 131, h: 179 },
 }
 
 const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing

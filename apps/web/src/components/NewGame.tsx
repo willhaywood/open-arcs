@@ -109,6 +109,12 @@ export function NewGame(): JSX.Element {
    */
   const [dealUnbuilt, setDealUnbuilt] = useState(false)
   /**
+   * Campaign only, and only in a development build: the first seat gains a Flagship when setup
+   * ends, so one can be played before a fate that grants it is built (docs/25 section 6). Players
+   * never see it.
+   */
+  const [devFlagship, setDevFlagship] = useState(false)
+  /**
    * Campaign only: how the seats get their fates. As the rulebook has it, each player draws two
    * Fate cards and keeps one, in the game (p6). Or the table hands them out here: a fate for every
    * seat, each fate to one seat (docs/24 decision 2).
@@ -164,7 +170,9 @@ export function NewGame(): JSX.Element {
       randomInitiative: true,
       tableFirst: true,
       ...(drawFates ? { drawFates: true } : { fates: seatedFates(fates, seats) }),
-      ...(import.meta.env.DEV && dealUnbuilt ? { dev: { dealUnbuiltFates: true } } : {}),
+      ...(import.meta.env.DEV && (dealUnbuilt || devFlagship)
+        ? { dev: { ...(dealUnbuilt ? { dealUnbuiltFates: true } : {}), ...(devFlagship ? { flagships: [seats[0]!] } : {}) } }
+        : {}),
     })
   }
 
@@ -347,6 +355,21 @@ export function NewGame(): JSX.Element {
                   />
                   <span className="ng-plaque-text">Deal unbuilt fates</span>
                   <em className="ng-plaque-sub">development only: plays Act II inert</em>
+                </label>
+              ) : null}
+              {import.meta.env.DEV ? (
+                <label
+                  className={`ng-plaque${devFlagship ? ' on' : ''}`}
+                  title="Development builds only. The first seat gains a Flagship when setup ends, with a starport on its Slipstream Drive and a city on its Hull, before any fate that grants one is built."
+                >
+                  <input
+                    type="checkbox"
+                    checked={devFlagship}
+                    disabled={revealed}
+                    onChange={(e) => setDevFlagship(e.target.checked)}
+                  />
+                  <span className="ng-plaque-text">A Flagship for the first seat</span>
+                  <em className="ng-plaque-sub">development only: gained when setup ends</em>
                 </label>
               ) : null}
             </div>

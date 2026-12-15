@@ -50,7 +50,14 @@ export const PIECES = ['Ship', 'City', 'Starport', 'Agent'] as const
  */
 export const NPC_PIECES = ['Blight'] as const
 
-export type Piece = (typeof PIECES)[number] | (typeof NPC_PIECES)[number]
+/**
+ * Pieces a mode gives a player beside the four in the box's player tray: the campaign's Flagship
+ * (docs/25). Vocabulary only, as `NPC_PIECES` is: no rule in this package places one, and every
+ * rule here that picks a ship or a building asks for that kind by name, so none can pick this.
+ */
+export const MODE_PIECES = ['Flagship'] as const
+
+export type Piece = (typeof PIECES)[number] | (typeof NPC_PIECES)[number] | (typeof MODE_PIECES)[number]
 
 /*
  * How the log names a color. A player is their color, and "red damaged blue Ship" reads. The

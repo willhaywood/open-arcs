@@ -10,6 +10,7 @@
  */
 
 import {
+  BoardSlot,
   FOUNDER_OBJECTIVE,
   LEAGUE,
   MAGNATE_OBJECTIVE,
@@ -17,10 +18,12 @@ import {
   campaignOptions,
   campaignState,
   fatesForSeats,
+  flagshipSystem,
+  gainFlagship,
   withCampaignState,
 } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
-import { CourtPile, applyExternal, contentsOf, courtCard, move, startGame, supplyOf } from '@arcs/engine'
+import { CourtPile, advance, applyExternal, contentsOf, courtCard, move, startGame, supplyOf } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -242,6 +245,39 @@ describe('the player boards', () => {
     expect(board).toContain('Dealmakers — Psionic, cannot be raided away')
     expect(board).toContain('icon/keys-x.webp')
     expect(board).not.toContain('icon/keys-0.webp')
+  })
+
+  describe('a Flagship board (docs/25)', () => {
+    /** Blue with a Flagship: a starport on the Slipstream Drive, a city on the Hull, the city damaged. */
+    function withFlagship(): GameState {
+      const asked = gainFlagship(afterSetup(5), 'blue', { slipstream: 'Starport', hull: 'City' }, { type: 'chapter/start' })
+      if (asked.continue.kind !== 'ask') throw new Error('not asked where the Flagship goes')
+      const state = advance(asked.state, asked.continue.actions[0]!, registry).state
+      return { ...state, damaged: [...state.damaged, contentsOf(state.figures, BoardSlot.upgrade('blue', 'hull'))[0]!] }
+    }
+
+    it('is drawn for its player, on the full board and the compact one, with each piece in its slot', () => {
+      const state = withFlagship()
+      for (const current of ['blue', 'red'] as const) {
+        const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current })), 'blue')
+        expect(board).toContain(current === 'blue' ? 'class="pb-flagship"' : 'class="pb-flagship mini"')
+        expect(board).toContain(`blue&#x27;s Flagship, in ${flagshipSystem(state, 'blue')}: 2 of 12 slots built`)
+        expect(board).toContain('game-assets/flagship-panel.webp')
+        expect(board).toContain('game-assets/flagship-overlay.webp')
+        expect(board).toContain('alt="Slipstream Drive: a fresh starport"')
+        expect(board).toContain('game-assets/figure/b-starport.webp')
+        expect(board).toContain('alt="Hull: a damaged city"')
+        expect(board).toContain('game-assets/figure/b-city-damaged.webp')
+        expect(board.match(/pb-flagship-piece/g)).toHaveLength(2)
+      }
+    })
+
+    it('is not drawn for a player without one, nor in a base game', () => {
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: withFlagship(), current: 'blue' }))
+      for (const f of ['red', 'yellow', 'white'] as const) expect(boardOf(markup, f)).not.toContain('pb-flagship')
+      const base = startGame({ board: 'Board4MixUp1', factions: SEATS, seed: 1 }, registry).state
+      expect(renderToStaticMarkup(createElement(PlayerBoards, { state: base, current: 'red' }))).not.toContain('pb-flagship')
+    })
   })
 
   it('Power below 0 is printed with a minus sign, on the full board and the compact ones', () => {

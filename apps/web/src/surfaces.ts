@@ -273,6 +273,8 @@ const MAP = [
   'campaign/blight-speaker-scrap',
   'campaign/blight-speaker-replenish',
   'campaign/blight-speaker-spawn',
+  // Campaign: the system a player's new Flagship is placed in. A system pick.
+  'campaign/flagship-place',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

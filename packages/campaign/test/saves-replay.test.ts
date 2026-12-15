@@ -20,7 +20,19 @@ import { fileURLToPath } from 'node:url'
 import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, hasGuild, loadGame } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens, objectiveOf, spawnSystems } from '../src/index.js'
+import {
+  DEV_START,
+  EVENT_CONTINUE,
+  boardPieces,
+  campaignRegistry,
+  campaignState,
+  flagshipOf,
+  flagshipSites,
+  flagshipSystem,
+  leagueTokens,
+  objectiveOf,
+  spawnSystems,
+} from '../src/index.js'
 
 import { chooseOn } from './read-on.js'
 
@@ -50,7 +62,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -286,5 +298,31 @@ describe('the Magnate\'s saves', () => {
     expect(result.continue.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'spawn')).toBe(true)
     expect(spawnSystems(result.state, speaker).length).toBeGreaterThan(0)
     expect(objectiveOf(result.state, speaker)).toBeGreaterThan(0)
+  })
+
+  it("a Flagship's system: red asked as setup ends, before the first chapter, with nothing gained yet", () => {
+    const { result } = load('flagship-place.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.faction).toBe('red')
+    expect(result.state.chapter).toBe(0)
+    expect(result.continue.actions.every((a) => a.type === 'campaign/flagship-place')).toBe(true)
+    expect(result.continue.actions.map((a) => a['system'])).toEqual(flagshipSites(result.state, 'red'))
+    expect(flagshipOf(result.state, 'red')).toBeUndefined()
+  })
+
+  it('a Flagship in play: the same game in the first chapter, the piece placed and its board set', () => {
+    const place = load('flagship-place.json').result
+    const { result } = load('flagship-board.json')
+    expect(result.state.journal.slice(0, place.state.journal.length)).toEqual(place.state.journal)
+    expect(result.state.chapter).toBe(1)
+    expect(flagshipSites(place.state, 'red')).toContain(flagshipSystem(result.state, 'red'))
+    expect(boardPieces(result.state, 'red').map((p) => [p.slot, p.row, p.piece, p.damaged])).toEqual([
+      ['slipstream', 'upgrade', DEV_START.slipstream, false],
+      ['hull', 'upgrade', DEV_START.hull, false],
+    ])
+    // Their buildings on the map are Free now, and no rival has a Flagship.
+    const mine = [...result.state.figures.at].filter(([id, at]) => /^red\/(City|Starport)\//.test(id) && at.startsWith('system:'))
+    expect(mine).toEqual([])
+    expect(result.state.factions.filter((f) => flagshipOf(result.state, f) !== undefined)).toEqual(['red'])
   })
 })

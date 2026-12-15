@@ -92,6 +92,23 @@ export {
 export type { GolemKind } from './caretaker.js'
 export { FOUNDER_OBJECTIVE } from './founder.js'
 export { BLOCKED_BY, PARTISAN_OBJECTIVE, PARTISAN_SEIZING, highest, provokable } from './partisan.js'
+export {
+  BoardSlot,
+  DEV_START,
+  ROWS,
+  SLOTS,
+  SLOT_NAME,
+  boardPieces,
+  flagshipOf,
+  flagshipSites,
+  flagshipSystem,
+  freshBoardStarports,
+  gainFlagship,
+  hasUpgrade,
+  isShiplike,
+  slotLabel,
+} from './flagship.js'
+export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export {
@@ -138,9 +155,11 @@ export interface CampaignSetup {
   /**
    * Options for development builds and the save script, never offered to players (docs/24
    * decision 7). `dealUnbuiltFates`: the draw at an Intermission deals the next act's whole set,
-   * fates not built for it included, and an unbuilt fate is played inert.
+   * fates not built for it included, and an unbuilt fate is played inert. `flagships`: these
+   * players gain a Flagship when Act I's setup ends, until the fates that grant one are built
+   * (docs/25 section 6).
    */
-  readonly dev?: { readonly dealUnbuiltFates?: boolean }
+  readonly dev?: { readonly dealUnbuiltFates?: boolean; readonly flagships?: readonly FactionId[] }
 }
 
 /**
@@ -156,6 +175,10 @@ export function campaignOptions(setup: CampaignSetup): NewGameOptions {
     throw new Error('the fates are either drawn or named, not both')
   }
   if (setup.drawFates !== true) checkFates(setup.factions, fates)
+  const flagships = setup.dev?.flagships ?? []
+  for (const f of flagships) {
+    if (!setup.factions.includes(f)) throw new Error(`${f} is given a Flagship and is not playing`)
+  }
   const asked = {
     ...(setup.expansionLore === true ? { expansionLore: true } : {}),
     ...(Object.keys(fates).length > 0 ? { fates: { ...fates } } : {}),
@@ -163,6 +186,7 @@ export function campaignOptions(setup: CampaignSetup): NewGameOptions {
     ...(setup.randomInitiative === true ? { randomInitiative: true } : {}),
     ...(setup.tableFirst === true ? { tableFirst: true } : {}),
     ...(setup.dev?.dealUnbuiltFates === true ? { dealUnbuiltFates: true } : {}),
+    ...(flagships.length > 0 ? { devFlagships: [...new Set(flagships)] } : {}),
   }
   return {
     board: CAMPAIGN_BOARD,

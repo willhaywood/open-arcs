@@ -155,8 +155,14 @@ export function SystemTip({
           {control.fresh.map((f) => (
             // Beside a fresh Imperial ship the players' ships decide nothing, so they are dimmed.
             <span key={f.color} className={`sys-tip-count${control.imperial && f.color !== 'empire' ? ' dim' : ''}`}>
-              <Mark color={f.color} />
-              {f.count}
+              {f.count > 0 ? (
+                <>
+                  <Mark color={f.color} />
+                  {f.count}
+                </>
+              ) : null}
+              {/* Campaign: their Flagship stands here, and counts as one fresh ship more. */}
+              {f.flagship === true ? <FlagshipMark color={f.color} /> : null}
             </span>
           ))}
         </div>
@@ -174,6 +180,14 @@ export function SystemTip({
     </div>,
     document.body,
   )
+}
+
+/** A player's Flagship, named for a reader who cannot see the piece. */
+function FlagshipMark({ color }: { color: ColorId }): JSX.Element {
+  const art = figureArt(color, 'flagship')
+  const name = `${colorName(color)} Flagship`
+  if (art === null) return <span className="sys-tip-none">{name}</span>
+  return <img className="sys-tip-flagship" src={art} alt={name} />
 }
 
 /** A color's ship, as the player boards mark a player: the Empire's is an Imperial ship. */

@@ -1498,7 +1498,7 @@ const Reinforce = (faction: FactionId, system: SystemId): Action => ({
  * both the ordinary case and a faction whose ships are all held as someone else's trophies.
  */
 function offerReinforce(state: GameState, faction: FactionId): Continue | undefined {
-  if (fleetOnMap(state, faction) > 0) return undefined
+  if (state.hooks.hasFleet?.(state, faction) === true || fleetOnMap(state, faction) > 0) return undefined
   const spare = contentsOf(state.figures, Location.reserve(faction)).filter(
     (id) => parseFigureId(id).piece === 'Ship',
   )

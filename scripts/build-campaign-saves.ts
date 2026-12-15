@@ -21,8 +21,10 @@
  * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. Two are Act I's
  * end: its last question, and the first choice of a fate for Act II after it. Two are Act II
  * under the development option that plays the fates not built for it inert: the stop between the
- * acts, and Act II's first chapter. The last two are the Blight Speaker's, the one fate built for
+ * acts, and Act II's first chapter. Two are the Blight Speaker's, the one fate built for
  * Act II, under the same option: its setup's first question, and Spore Ships' Spawn on offer.
+ * The last two are a Flagship's, under the development option that gives a player one when
+ * setup ends: the system to place it in, and the first chapter with its board set.
  *
  *   npm run saves:campaign
  *
@@ -38,15 +40,18 @@ import { join } from 'node:path'
 import {
   EVENT_CONTINUE,
   FATE,
+  boardPieces,
   campaignOptions,
   campaignRegistry,
   campaignState,
   fatesForSeats,
   favorsOf,
+  flagshipSystem,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
   leagueTokens,
+  slotLabel,
   spawnSystems,
   teachSlots,
 } from '@arcs/campaign'
@@ -930,10 +935,52 @@ function blightSpeaker(): Parked[] {
   return [setup, spawn]
 }
 
+/**
+ * A Flagship (docs/25 PR G1), under the development option that gives a player one when Act I's
+ * setup ends, as no fate that grants one is built. One save is the question it asks, the system to
+ * place it in. The other is the same game with the Flagship placed, in the first system offered, on
+ * the first question of the first chapter: the piece on the map, the player's buildings Free, and
+ * the starting pieces on its board.
+ */
+function flagship(): Parked[] {
+  const seed = 1
+  const who: FactionId = 'red'
+  const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS), dev: { flagships: [who] } })
+  let r = startGame(options, registry)
+  for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions[0]!.type !== 'campaign/flagship-place'; i++) {
+    r = applyExternal(r, summiteer(r.continue, seed, i), registry)
+  }
+  if (r.continue.kind !== 'ask' || r.continue.actions[0]!.type !== 'campaign/flagship-place') {
+    throw new Error('setup did not ask where the Flagship goes')
+  }
+  const place: Parked = {
+    file: 'flagship-place.json',
+    what: `${who} is gaining a Flagship as setup ends: a system with their pieces to place it in (${r.continue.actions.length} offered)`,
+    seed,
+    options,
+    result: r,
+  }
+  let set = applyExternal(r, r.continue.actions[0]!, registry)
+  // Their cities are back in the supply, so a resource that no longer fits is settled first.
+  for (let i = 0; i < STEPS && set.continue.kind === 'ask' && set.state.chapter === 0; i++) {
+    set = applyExternal(set, summiteer(set.continue, seed, i), registry)
+  }
+  if (set.continue.kind !== 'ask' || set.state.chapter !== 1) throw new Error('the first chapter did not start after the Flagship')
+  const built = boardPieces(set.state, who).map((p) => `a ${p.piece.toLowerCase()} on the ${slotLabel(p.slot, p.row)}`)
+  const board: Parked = {
+    file: 'flagship-board.json',
+    what: `the first chapter, ${set.continue.faction}'s first question: ${who}'s Flagship in ${flagshipSystem(set.state, who)}, with ${built.join(' and ')} on its board`,
+    seed,
+    options,
+    result: set,
+  }
+  return [place, board]
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...flagship()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -982,6 +1029,12 @@ const readme = [
   'on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is its Act II setup,',
   'on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore',
   'Ships\' Spawn among the card actions.',
+  '',
+  'The `flagship-` games are set up with the development option that gives red a Flagship when',
+  'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',
+  'that asks: click a system with red\'s pieces. `flagship-board.json` is the same game in the first',
+  'chapter, with the Flagship on the map, red\'s buildings turned Free, and a starport and a city',
+  'on red\'s Flagship board. A Flagship cannot yet build, move or be attacked.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

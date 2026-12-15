@@ -52,6 +52,7 @@ import { dealActCourt } from './court.js'
 import { list } from './effects.js'
 import { actOf, fateActOf, isBuilt } from './fate-acts.js'
 import { FATE } from './fates.js'
+import { isShiplike } from './flagship.js'
 import { clusterResources } from './setup.js'
 import { ACT_NAME, CHAPTERS_IN_ACT, LAST_ACT_PLAYED, PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { Act, EventStep } from './state.js'
@@ -189,9 +190,11 @@ export function performActBlight(state: GameState, action: Action): RuleResult {
     where.length === 0 ? [] : [`${head}: no Blight was left in the supply to place in ${list(where)}`]
 
   if (action['part'] === 'gates') {
-    // "A Flagship is a ship": none is built yet (docs/25).
+    // A Flagship is a ship, and a gate it stands in takes no Blight (docs/25).
     const empty = state.board.systems.filter(
-      (s) => systemInfo(s).isGate && !piecesIn(state, s).some((p) => p.piece === 'Blight' || p.piece === 'Ship'),
+      (s) =>
+        systemInfo(s).isGate &&
+        !contentsOf(state.figures, Location.system(s)).some((id) => parseFigureId(id).piece === 'Blight' || isShiplike(id)),
     )
     const done = spread(state, empty)
     const lines = [

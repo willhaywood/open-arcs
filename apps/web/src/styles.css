@@ -4099,6 +4099,14 @@ button {
   font-weight: 700;
 }
 
+/* Campaign: a Flagship in the system, beside its player's ships. Taller than a ship, as the piece is. */
+.sys-tip-flagship {
+  width: 16px;
+  height: 22px;
+  margin-left: 2px;
+  object-fit: contain;
+}
+
 .sys-tip-none {
   color: var(--muted);
 }
@@ -7280,6 +7288,37 @@ button {
 .cm-note.es-zoom-note {
   margin-top: 6px;
   margin-bottom: auto;
+}
+
+/* --- campaign: a Flagship player's board (PlayerBoards' FlagshipPanel). The printed board, sized
+   by its own art, with each built slot's piece placed over it by fractions of the art. --- */
+.pb-flagship {
+  position: relative;
+  align-self: center;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1186 / 363;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.pb-flagship.mini {
+  max-width: 300px;
+}
+.pb-flagship-art,
+.pb-flagship-names {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pb-flagship-names {
+  pointer-events: none;
+}
+.pb-flagship-piece {
+  position: absolute;
+  width: 8.6%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
 }
 
 /* --- campaign: a fate on its player's board (PlayerBoards' FateBand), and the callout as a

@@ -4,8 +4,8 @@
  * pointer.
  */
 
-import { campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
-import { Location, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
+import { campaignOptions, campaignState, fatesForSeats, flagshipOf, gainFlagship, withCampaignState } from '@arcs/campaign'
+import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
 import type { FactionId, GameState, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
@@ -107,6 +107,45 @@ describe('a campaign', () => {
     expect(systemControl(outlawed, s).commanders).toEqual(['blue'])
     const plain = r.state.board.systems.find((x) => !here(r.state, x).some((id) => parseFigureId(id).color === 'empire'))!
     expect(systemControl(table, plain)).toMatchObject({ commanders: undefined, imperial: false, scoring: undefined })
+  })
+})
+
+describe("a campaign Flagship", () => {
+  let r = startGame(campaignOptions({ factions: ['red', 'yellow', 'blue', 'white'], seed: 5, fates: fatesForSeats(['red', 'yellow', 'blue', 'white']) }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  // Red gains a Flagship, which is then stood in a system with no Imperial ship, alone.
+  const asked = gainFlagship(r.state, 'red', {}, { type: 'chapter/start' })
+  if (asked.continue.kind !== 'ask') throw new Error('not asked where the Flagship goes')
+  const gained = advance(asked.state, asked.continue.actions[0]!, registry).state
+  const s = gained.board.systems.find((x) => !here(gained, x).some((id) => ['empire', 'red'].includes(parseFigureId(id).color)))!
+  const alone = fleetsIn(gained, s, {})
+  const table: GameState = { ...alone, figures: move(alone.figures, flagshipOf(alone, 'red')!, Location.system(s)) }
+  const with_ = (ships: Partial<Record<string, number>>): GameState => {
+    const set = fleetsIn(table, s, ships)
+    return { ...set, figures: move(set.figures, flagshipOf(set, 'red')!, Location.system(s)) }
+  }
+
+  it('is shown beside its player, with no ships of theirs, and controls an empty system', () => {
+    expect(systemControl(table, s)).toMatchObject({ controller: 'red', fresh: [{ color: 'red', count: 0, flagship: true }] })
+  })
+
+  it('counts as one ship more in the order, and ties one rival ship', () => {
+    const tied = systemControl(with_({ yellow: 1 }), s)
+    expect(tied.controller).toBeUndefined()
+    expect(tied.fresh).toEqual(expect.arrayContaining([{ color: 'red', count: 0, flagship: true }, { color: 'yellow', count: 1 }]))
+    const escorted = systemControl(with_({ yellow: 2, red: 2 }), s)
+    expect(escorted.controller).toBe('red')
+    expect(escorted.fresh).toEqual([
+      { color: 'red', count: 2, flagship: true },
+      { color: 'yellow', count: 2 },
+    ])
+  })
+
+  it('is not shown in any other system', () => {
+    const other = table.board.systems.find((x) => x !== s)!
+    expect(systemControl(table, other).fresh.some((f) => f.flagship === true)).toBe(false)
   })
 })
 

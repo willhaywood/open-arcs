@@ -36,14 +36,17 @@ import {
   FATE,
   HEARTH,
   POLICY_NAME,
+  boardPieces,
   campaignState,
   favorsOf,
+  flagshipSystem,
   leagueHolder,
   leagueTokens,
+  slotLabel,
   standing,
   trustTokens,
 } from '@arcs/campaign'
-import type { Standing } from '@arcs/campaign'
+import type { BoardPiece, Row, Slot, Standing } from '@arcs/campaign'
 import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
@@ -111,6 +114,8 @@ interface FactionBoard {
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
   fate: FateSheet | undefined
+  /** Campaign only: this player's Flagship, where it stands and what is built on its board. */
+  flagship: { system: string; pieces: readonly BoardPiece[] } | undefined
   /** Leaders and Lore: the drafted leader and lore, if the variant is on. */
   leader: string | undefined
   lore: readonly string[]
@@ -173,9 +178,16 @@ function read(state: GameState, faction: FactionId): FactionBoard {
         : [],
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
+    flagship: flagshipOn(state, faction),
     leader: state.leaders[faction],
     lore: state.lores[faction] ?? [],
   }
+}
+
+/** A player's Flagship and its board, or undefined for a player without one and in a base game. */
+function flagshipOn(state: GameState, faction: FactionId): FactionBoard['flagship'] {
+  const system = flagshipSystem(state, faction)
+  return system === undefined ? undefined : { system, pieces: boardPieces(state, faction) }
 }
 
 export function PlayerBoards({
@@ -286,6 +298,7 @@ function FullBoard({
 
       <Drafted board={board} />
       <Secured state={state} board={board} />
+      <FlagshipPanel board={board} />
       </div>
       <Portrait board={board} />
     </section>
@@ -358,6 +371,7 @@ function MiniBoard({
 
       <Drafted board={board} mini />
       <Secured state={state} board={board} mini />
+      <FlagshipPanel board={board} mini />
       </div>
       <Portrait board={board} mini />
     </section>
@@ -792,6 +806,58 @@ function Secured({
         )
       })}
       {open !== null ? <CardZoom state={state} cardId={open} onClose={() => setOpen(null)} /> : null}
+    </div>
+  )
+}
+
+/**
+ * Where each slot's piece sits on the Flagship board's art, as fractions of its width and height:
+ * the six columns left to right, the Armor row over the Upgrade row.
+ */
+const FLAGSHIP_COLUMN: Readonly<Record<Slot, number>> = {
+  slipstream: 0.0717,
+  tractor: 0.209,
+  control: 0.344,
+  defense: 0.656,
+  crane: 0.7925,
+  hull: 0.9275,
+}
+const FLAGSHIP_ROW: Readonly<Record<Row, number>> = { armor: 0.248, upgrade: 0.6 }
+
+/**
+ * Campaign: a Flagship player's board (docs/25), under what they hold. The printed board, with
+ * the player's own city or starport in each slot built, drawn tipped when it is damaged. The
+ * names are drawn again over the pieces, as a piece covers the one printed under it.
+ *
+ * Nothing for a player without a Flagship, so a base game's board is as it was.
+ */
+function FlagshipPanel({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element | null {
+  const { flagship, faction } = board
+  if (flagship === undefined) return null
+  const built = flagship.pieces.length
+  return (
+    <div
+      className={`pb-flagship${mini ? ' mini' : ''}`}
+      role="group"
+      aria-label={`${faction}'s Flagship board`}
+      title={`${faction}'s Flagship, in ${flagship.system}: ${built === 0 ? 'nothing built on its board' : `${built} of 12 slots built`}`}
+    >
+      <img className="pb-flagship-art" src={asset('game-assets/flagship-panel.webp')} alt="" />
+      {flagship.pieces.map((p) => {
+        const name = `${slotLabel(p.slot, p.row)}: a ${p.damaged ? 'damaged' : 'fresh'} ${p.piece.toLowerCase()}`
+        const art = figureArt(faction, p.piece.toLowerCase(), p.damaged)
+        return art === null ? null : (
+          <img
+            key={`${p.slot}-${p.row}`}
+            className={`pb-flagship-piece${p.damaged ? ' damaged' : ''}`}
+            style={{ left: `${FLAGSHIP_COLUMN[p.slot] * 100}%`, top: `${FLAGSHIP_ROW[p.row] * 100}%` }}
+            src={art}
+            alt={name}
+            title={name}
+          />
+        )
+      })}
+      <img className="pb-flagship-names" src={asset('game-assets/flagship-overlay.webp')} alt="" />
     </div>
   )
 }

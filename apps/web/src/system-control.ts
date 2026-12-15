@@ -4,7 +4,7 @@
  * The map draws no control marks; a player who wants to know hovers the system and sees icons:
  * who controls it right now, the fresh ships that decide it (damaged ones do not count), and in a
  * campaign, where Imperial ships stand, the regents who command them on their own turn (the
- * Presence Law).
+ * Presence Law). A campaign Flagship is a fresh ship of its player's, and is shown beside theirs.
  *
  * A fresh Imperial ship gives the Empire the system whatever the players have there, so in such a
  * system the players' ships decide nothing. On a regent's own turn the Presence Law lends it that
@@ -15,7 +15,7 @@
  * campaign's `controls` and `commandersOf`.
  */
 
-import { CAMPAIGN_MODULE, commandersOf, controls } from '@arcs/campaign'
+import { CAMPAIGN_MODULE, commandersOf, controls, flagshipSystem } from '@arcs/campaign'
 import { Location, contentsOf, isFaction, parseFigureId, present, rules } from '@arcs/engine'
 import type { ColorId, FactionId, GameState, SystemId } from '@arcs/engine'
 
@@ -25,8 +25,11 @@ export interface SystemControl {
   readonly controller: ColorId | undefined
   /** The controller holds it by commanding the Imperial ships on its own turn. */
   readonly commanding: boolean
-  /** The fresh ships here by color, the Empire's included, most first. */
-  readonly fresh: ReadonlyArray<{ readonly color: ColorId; readonly count: number }>
+  /**
+   * The fresh ships here by color, the Empire's included, most first. `flagship` is set where the
+   * color's Flagship stands here too: it counts as one more, and is not in `count`.
+   */
+  readonly fresh: ReadonlyArray<{ readonly color: ColorId; readonly count: number; readonly flagship?: true }>
   /** A campaign system with a fresh Imperial ship: the Empire's control decides, not the players' ships. */
   readonly imperial: boolean
   /** In a campaign where Imperial ships stand: the regents who command them on their own turn. */
@@ -40,6 +43,7 @@ export interface SystemControl {
 
 export function systemControl(state: GameState, s: SystemId): SystemControl {
   const here = contentsOf(state.figures, Location.system(s))
+  const worth = (f: { count: number; flagship?: true }): number => f.count + (f.flagship === true ? 1 : 0)
   const fresh = state.colors
     .map((color) => ({
       color,
@@ -47,9 +51,10 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
         const f = parseFigureId(id)
         return f.color === color && f.piece === 'Ship' && !state.damaged.includes(id)
       }).length,
+      ...(isFaction(color) && flagshipSystem(state, color) === s ? { flagship: true as const } : {}),
     }))
-    .filter((f) => f.count > 0)
-    .sort((a, b) => b.count - a.count)
+    .filter((f) => worth(f) > 0)
+    .sort((a, b) => worth(b) - worth(a))
   const campaign = state.ruleChain.includes(CAMPAIGN_MODULE)
   const imperial = campaign && fresh.some((f) => f.color === 'empire')
   const controller = state.colors.find((c) => rules(state, c, s))

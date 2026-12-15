@@ -26,10 +26,11 @@
  *     in the Imperial Trust (`edicts.ts`) and on the Merchant League (`magnate.ts`), to the supply.
  *     At two players the ambition boxes are emptied.
  *   - **Repair & Destroy Pieces.** Damaged Blight is repaired, then damaged ships and buildings are
- *     destroyed, then the buildings in systems with Blight and no ships.
+ *     destroyed, those on a Flagship board with them, then the buildings in systems with Blight
+ *     and no ships. A Flagship is a ship there (`flagship.ts`).
  *   - **The fleet.** Any gate in play may take it, as with the base game's rule for a player swept
  *     from the map at the end of their turn (rulebook p22), and fewer than 3 are placed if fewer
- *     are in the player's supply. A city alone does not hold the map.
+ *     are in the player's supply. A city alone does not hold the map, and a Flagship does.
  *   - A city that goes back to its player covers one of their resource slots. A player left holding
  *     more than their slots allow arranges them, as the base rules have it, in turn order.
  *   - **Shift Initiative & Power.** The player with the most Power takes the initiative, and each
@@ -57,6 +58,7 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, Syst
 import { dealNextFates } from './choose-fate.js'
 import { COUNCIL_SLOT } from './court.js'
 import { TRUST } from './edicts.js'
+import { boardPieces, isShiplike, slotLabel } from './flagship.js'
 import { LEAGUE } from './magnate.js'
 import { COURT_SCRAP } from './effects.js'
 import { resolveFate } from './resolution.js'
@@ -218,7 +220,9 @@ function clearPieces(state: GameState): GameState {
 /**
  * D. Repair & Destroy Pieces: "Repair all damaged Blight. Destroy all damaged ships, buildings,
  * and Flagship Upgrades and Armor. Destroy all buildings in systems that have Blight and no ships."
- * There are no Flagships before Act II.
+ * A Flagship is a ship, and so keeps the buildings in its system. A fresh Armor is left over the
+ * slot of a destroyed Upgrade, which may be built under it again: the rulebook pairs them only
+ * when one is built.
  */
 function repairAndDestroy(state: GameState): GameState {
   const blight = state.damaged.filter((id) => parseFigureId(id).piece === 'Blight')
@@ -235,10 +239,22 @@ function repairAndDestroy(state: GameState): GameState {
     `Intermission: damaged pieces destroyed: ${damaged.length === 0 ? 'none' : tally(damaged)}`,
   )
 
+  // Said only of a table with a Flagship, so that an act without one reads as it did.
+  const boards = next.factions.map((f) => [f, boardPieces(next, f)] as const).filter(([, held]) => held.length > 0)
+  if (boards.length > 0) {
+    const worn = boards.flatMap(([f, held]) => held.filter((p) => p.damaged).map((p) => ({ f, ...p })))
+    next = said(
+      sendHome(next, worn.map((p) => p.id)),
+      `Intermission: damaged Flagship Upgrades and Armor destroyed: ${
+        worn.length === 0 ? 'none' : list(worn.map((p) => `${p.f}'s ${slotLabel(p.slot, p.row)}`))
+      }`,
+    )
+  }
+
   const pieces = onMap(next)
   const bare = next.board.systems.filter((s) => {
     const here = pieces.filter(([at]) => at === s).map(([, id]) => id)
-    return here.some((id) => parseFigureId(id).piece === 'Blight') && !here.some(isShip)
+    return here.some((id) => parseFigureId(id).piece === 'Blight') && !here.some(isShiplike)
   })
   const razed = pieces.filter(([s, id]) => bare.includes(s) && isBuilding(id)).map(([, id]) => id)
   return said(
@@ -294,11 +310,11 @@ function shiftInitiativeAndPower(state: GameState): GameState {
   )
 }
 
-/** Whether a player has a ship or a starport on the map. A Flagship will count as a ship (docs/25). */
+/** Whether a player has a ship or a starport on the map. A Flagship is a ship (docs/25). */
 function holdsTheMap(state: GameState, faction: FactionId): boolean {
   return onMap(state).some(([, id]) => {
     const { color, piece } = parseFigureId(id)
-    return color === faction && (piece === 'Ship' || piece === 'Starport')
+    return color === faction && (isShiplike(id) || piece === 'Starport')
   })
 }
 

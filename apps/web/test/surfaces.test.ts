@@ -182,6 +182,8 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/blight-speaker-scrap', 'campaign/blight-speaker-replenish', 'campaign/blight-speaker-spawn']) {
       expect(lone(type), type).toBe('map')
     }
+    // A new Flagship's system. No fate grants one yet, so no sweep reaches it.
+    expect(lone('campaign/flagship-place')).toBe('map')
   })
 })
 
