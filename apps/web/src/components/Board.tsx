@@ -287,7 +287,8 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
   const m = new Map<string, Action[]>()
   if (cont.kind !== 'ask') return m
   for (const a of cont.actions) {
-    if (a.type !== 'action/build' && a.type !== 'campaign/place') continue
+    // Campaign: the ship built at a Flagship is a build in its system like any other.
+    if (a.type !== 'action/build' && a.type !== 'campaign/place' && a.type !== 'campaign/flagship-ship') continue
     const s = String(a['system'])
     m.set(s, [...(m.get(s) ?? []), a])
   }
@@ -296,6 +297,16 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
 
 /** The option's label without the system the popover is already standing on. */
 function buildChipLabel(a: Action): string {
+  /*
+   * Campaign: a ship at a Free starport says so. A Flagship player's popover may hold it beside
+   * the ship built at the Flagship, and "Ship" alone would not tell the two apart.
+   */
+  const at = a['starport']
+  if (a.type === 'action/build' && a['piece'] === 'Ship' && typeof at === 'string') {
+    // Tool Priests names a city here, and keeps its own label.
+    const built = parseFigureId(at)
+    if (built.color === 'free' && built.piece === 'Starport') return 'Ship at the Free starport'
+  }
   return String(a['label'] ?? a['piece'])
     .replace(/ (?:in|on) [-\w]+/, '')
     .replace(/^Build /, '')
@@ -639,8 +650,19 @@ export function Board({ state, cont }: Props): JSX.Element {
   // Campaign: the Golem actions that borrow the move and the repair gestures name themselves.
   const seeking = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-seek')
   const protecting = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-repair')
+  /*
+   * Campaign: a Flagship player's board is not on the map. Its slots and its damaged pieces are
+   * lit on their player board (`PlayerBoards`), and the hint bar here still names the ask and
+   * carries its way out, with or without a target on the map.
+   */
+  const boardBuilds = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/flagship-build')
+  const boardRepairs =
+    cont.kind === 'ask' &&
+    cont.actions.some(
+      (a) => a.type === 'action/repair' && state.figures.at.get(String(a['figure']))?.startsWith('flagship:') === true,
+    )
   const repairOut =
-    cont.kind === 'ask' && repairs.length > 0
+    cont.kind === 'ask' && (repairs.length > 0 || boardRepairs)
       ? cont.actions.find((a) => a.type === 'action/skip')
       : undefined
   /*
@@ -662,7 +684,7 @@ export function Board({ state, cont }: Props): JSX.Element {
       ? cont.actions.find((a) => a.type === 'campaign/imperial-pick' && a['only'] === true)
       : undefined
   const buildOut =
-    cont.kind === 'ask' && builds.size > 0
+    cont.kind === 'ask' && (builds.size > 0 || boardBuilds)
       ? cont.actions.find((a) => a.type === 'action/skip')
       : undefined
   /*
@@ -1083,24 +1105,34 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
-      ) : repairs.length > 0 ? (
+      ) : repairs.length > 0 || boardRepairs ? (
         <div className="board-hint">
-          {protecting ? 'Protector Golem — click a damaged ship to repair it' : 'Repair — click the damaged piece to fix it'}
+          {protecting
+            ? 'Protector Golem — click a damaged ship to repair it'
+            : !boardRepairs
+              ? 'Repair — click the damaged piece to fix it'
+              : repairs.length > 0
+                ? 'Repair — click the damaged piece to fix it, on the map or on your Flagship board'
+                : 'Repair — click the damaged piece on your Flagship board'}
           {repairOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(repairOut)}>
               {String(repairOut['label'] ?? 'Cancel')}
             </button>
           ) : null}
         </div>
-      ) : builds.size > 0 ? (
+      ) : builds.size > 0 || boardBuilds ? (
         <div className="board-hint">
           {placing
             ? buildAt === null
               ? 'Place a building and 3 ships — click a system the Empire holds'
               : `Placing in ${buildAt} — City or Starport`
-            : buildAt === null
-              ? 'Build — click a system'
-              : `Building in ${buildAt} — pick what goes up`}
+            : buildAt !== null
+              ? `Building in ${buildAt} — pick what goes up`
+              : !boardBuilds
+                ? 'Build — click a system'
+                : builds.size > 0
+                  ? 'Build — click a system, or a slot on your Flagship board'
+                  : 'Build — click a slot on your Flagship board'}
           {buildOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(buildOut)}>
               {String(buildOut['label'] ?? 'Cancel')}

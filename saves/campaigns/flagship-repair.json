@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "options": {
+    "board": "BoardFull",
+    "factions": [
+      "red",
+      "yellow",
+      "blue",
+      "white"
+    ],
+    "seed": 1,
+    "npcColors": [
+      "empire",
+      "blights",
+      "free"
+    ],
+    "modules": [
+      "campaign"
+    ],
+    "ext": {
+      "campaign": {
+        "fates": {
+          "red": "steward",
+          "yellow": "founder",
+          "blue": "magnate",
+          "white": "advocate"
+        },
+        "devFlagships": [
+          "red"
+        ]
+      }
+    }
+  },
+  "journal": [
+    "campaign/place(faction=\"red\",piece=\"Starport\",system=\"6-Arrow\")",
+    "campaign/place(faction=\"yellow\",piece=\"City\",system=\"5-Arrow\")",
+    "campaign/place(faction=\"blue\",piece=\"Starport\",system=\"5-Crescent\")",
+    "campaign/place(faction=\"white\",piece=\"City\",system=\"6-Hex\")",
+    "campaign/place(faction=\"white\",piece=\"Starport\",system=\"6-Crescent\")",
+    "campaign/place(faction=\"blue\",piece=\"City\",system=\"5-Hex\")",
+    "campaign/place(faction=\"yellow\",piece=\"Starport\",system=\"5-Hex\")",
+    "campaign/place(faction=\"red\",piece=\"City\",system=\"6-Crescent\")",
+    "campaign/flagship-place(faction=\"red\",start={\"slipstream\":\"Starport\",\"hull\":\"City\"},system=\"6-Crescent\",then={\"type\":\"campaign/dev-flagships\",\"left\":[],\"then\":{\"type\":\"campaign/setup-complete\"}})",
+    "turn/lead(card=\"Construction-2\",faction=\"red\",suit=\"Construction\")",
+    "ambition/skip-declare(faction=\"red\",pips=4,suit=\"Construction\")",
+    "turn/prelude-spend(action=\"Move\",faction=\"red\",pips=4,resource=\"Fuel\",suit=\"Construction\")",
+    "action/move-pick(faction=\"red\",from=\"6-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"red\",\"suit\":\"Construction\",\"pips\":4},to=\"6-Arrow\")",
+    "action/move-ships(count=3,faction=\"red\",from=\"6-Crescent\",then={\"type\":\"turn/prelude\",\"faction\":\"red\",\"suit\":\"Construction\",\"pips\":4},to=\"6-Arrow\")",
+    "campaign/escort(faction=\"red\",imperial=1,move={\"type\":\"action/move-ships\",\"faction\":\"red\",\"from\":\"6-Crescent\",\"to\":\"6-Arrow\",\"count\":3,\"then\":{\"type\":\"turn/prelude\",\"faction\":\"red\",\"suit\":\"Construction\",\"pips\":4}},to=\"6-Arrow\")",
+    "turn/prelude-done(faction=\"red\",pips=4,suit=\"Construction\")",
+    "action/take(action=\"Build\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Construction\",\"done\":1,\"total\":4})",
+    "campaign/flagship-build(faction=\"red\",piece=\"City\",row=\"armor\",slot=\"hull\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Construction\",\"done\":1,\"total\":4})",
+    "action/take(action=\"Repair\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Construction\",\"done\":2,\"total\":4})"
+  ]
+}

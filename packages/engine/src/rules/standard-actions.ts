@@ -1337,7 +1337,9 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
   )
 
   for (const s of sites) {
-    const slotFree = freeSlots(state, s) > 0
+    // A mode may close the building slots to a faction that builds elsewhere (`mayBuildInSlots`).
+    const slotsOpen = state.hooks.mayBuildInSlots?.(state, faction, s) !== false
+    const slotFree = slotsOpen && freeSlots(state, s) > 0
     /*
      * Presence is the whole eligibility test — rulebook 7.2.1: "Place 1 starport or city in an
      * empty building slot in a system **with a Loyal piece**." This used to require *ruling* the
@@ -1398,7 +1400,7 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
      *
      * It is a Build, so it needs a piece of the same kind in your own reserve to put down.
      */
-    if (loreActive(state, faction, TYRANTS_AUTHORITY) && rules(state, faction, s)) {
+    if (slotsOpen && loreActive(state, faction, TYRANTS_AUTHORITY) && rules(state, faction, s)) {
       for (const id of contentsOf(state.figures, Location.system(s))) {
         const f = parseFigureId(id)
         if (f.piece !== 'City' && f.piece !== 'Starport') continue
@@ -1435,7 +1437,9 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
     }
   }
 
-  const all = withAlts(state, faction, 'Build', then, options)
+  // A mode's own builds, which need no system of the list above (`buildExtras`).
+  const extras = state.hooks.buildExtras?.(state, faction, then as Action) ?? []
+  const all = withAlts(state, faction, 'Build', then, [...options, ...extras])
   if (all.length === 0) return C.then(then as Action)
   return C.ask(faction, [...all, skip(faction, then)], 'Build')
 }
@@ -1838,6 +1842,13 @@ const RepairPiece = (faction: FactionId, figure: string, then: PipReturn): Actio
   then,
 })
 
+/** "City in 3-Arrow": a piece by its kind and the system it stands in, or its kind alone off the map. */
+function pieceAndSystem(state: GameState, id: string): string {
+  const at = state.figures.at.get(id)
+  const where = at !== undefined && at.startsWith('system:') ? ` in ${at.slice('system:'.length)}` : ''
+  return `${parseFigureId(id).piece}${where}`
+}
+
 /** Repair un-damages one of the faction's damaged pieces. Unblocked by the battle damage state. */
 function offerRepair(state: GameState, faction: FactionId, then: PipReturn): Continue {
   // Its own damaged pieces, and any other a mode lets it repair (`RuleHooks.mayRepair`).
@@ -1851,13 +1862,10 @@ function offerRepair(state: GameState, faction: FactionId, then: PipReturn): Con
      * *entity id* would heal, which is no answer to "which ship?". The map draws these picks on
      * the damaged pieces themselves; this is the same answer for the list surfaces.
      */
-    const at = state.figures.at.get(id)
-    const where =
-      at !== undefined && at.startsWith('system:') ? ` in ${at.slice('system:'.length)}` : ''
     return {
       ...RepairPiece(faction, id, then),
       faction,
-      label: `Repair ${parseFigureId(id).piece}${where}`,
+      label: `Repair ${state.hooks.pieceLabel?.(state, id) ?? pieceAndSystem(state, id)}`,
     }
   })
   const all = withAlts(state, faction, 'Repair', then, options)
@@ -1872,14 +1880,13 @@ function performRepair(
   then: PipReturn,
 ): RuleResult {
   // Same translation as the offer's label: the log names the piece and its system, not the id.
-  const at = state.figures.at.get(figure)
-  const where =
-    at !== undefined && at.startsWith('system:') ? ` in ${at.slice('system:'.length)}` : ''
+  const named = state.hooks.pieceLabel?.(state, figure)
+  const what = named === undefined ? `a ${pieceAndSystem(state, figure)}` : `the ${named}`
   return {
     state: {
       ...state,
       damaged: state.damaged.filter((id) => id !== figure),
-      log: [...state.log, `${faction} repaired a ${parseFigureId(figure).piece}${where}`],
+      log: [...state.log, `${faction} repaired ${what}`],
     },
     continue: C.then(then as Action),
   }

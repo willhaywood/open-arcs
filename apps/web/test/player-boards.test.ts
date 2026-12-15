@@ -23,8 +23,20 @@ import {
   withCampaignState,
 } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
-import { CourtPile, advance, applyExternal, contentsOf, courtCard, move, startGame, supplyOf } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import {
+  CourtPile,
+  Location,
+  advance,
+  applyExternal,
+  contentsOf,
+  courtCard,
+  move,
+  planetResource,
+  startGame,
+  supplyOf,
+  system,
+} from '@arcs/engine'
+import type { Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -270,6 +282,51 @@ describe('the player boards', () => {
         expect(board).toContain('game-assets/figure/b-city-damaged.webp')
         expect(board.match(/pb-flagship-piece/g)).toHaveLength(2)
       }
+    })
+
+    /** The ask a standard action opens for blue, on blue's turn. */
+    function asking(state: GameState, action: 'Build' | 'Repair'): { state: GameState; cont: Continue } {
+      const r = advance({ ...state, current: 'blue' }, { type: 'action/take', faction: 'blue', action, then: { type: 'chapter/start' } }, registry)
+      if (r.continue.kind !== 'ask' || r.continue.prompt !== action) throw new Error(`blue is not asked to ${action}`)
+      return { state: r.state, cont: r.continue }
+    }
+
+    /** Blue's Flagship moved to a planet of a type, where its board can be built on. */
+    function flagshipAt(state: GameState, type: Resource): GameState {
+      const planet = state.board.systems.find((s) => !system(s).isGate && planetResource(state, s) === type)!
+      return { ...state, figures: move(state.figures, 'blue/Flagship/1', Location.system(planet)) }
+    }
+
+    it('lights the slots a Build may build in, a button for each piece, on the acting player\'s board', () => {
+      // At a Material planet the Ship Crane is open. The Hull is built, and damaged, so its Armor is not.
+      const { state, cont } = asking(flagshipAt(withFlagship(), 'Material'), 'Build')
+      const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue', cont })), 'blue')
+      expect(board.match(/class="pb-flagship-open"/g)).toHaveLength(1)
+      expect(board).toContain('aria-label="Build the Ship Crane"')
+      expect(board).toContain('title="Build a city as the Ship Crane"')
+      expect(board).toContain('title="Build a starport as the Ship Crane"')
+      expect(board.match(/class="pb-flagship-build"/g)).toHaveLength(2)
+      // The built pieces are not buttons in a Build.
+      expect(board).not.toContain('pb-flagship-pick')
+    })
+
+    it('makes a damaged board piece the button of a Repair', () => {
+      const { state, cont } = asking(withFlagship(), 'Repair')
+      const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue', cont })), 'blue')
+      expect(board.match(/pb-flagship-pick/g)).toHaveLength(1)
+      expect(board).toContain('title="Repair the Hull"')
+      expect(board).toContain('alt="Hull: a damaged city"')
+      expect(board).not.toContain('pb-flagship-open')
+    })
+
+    it('takes no click with no ask to answer, nor for an ask that is another player\'s', () => {
+      const { state, cont } = asking(flagshipAt(withFlagship(), 'Material'), 'Build')
+      const plain = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' }))
+      expect(plain).not.toContain('pb-flagship-open')
+      expect(plain).not.toContain('<button type="button" class="pb-flagship')
+      // Red's turn: blue's board is a compact one, and the ask in hand is not about it.
+      const theirs = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red', cont }))
+      expect(theirs).not.toContain('pb-flagship-open')
     })
 
     it('is not drawn for a player without one, nor in a base game', () => {

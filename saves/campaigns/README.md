@@ -37,7 +37,11 @@ The `flagship-` games are set up with the development option that gives red a Fl
 setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question
 that asks: click a system with red's pieces. `flagship-board.json` is the same game in the first
 chapter, with the Flagship on the map, red's buildings turned Free, and a starport and a city
-on red's Flagship board. A Flagship cannot yet build, move or be attacked.
+on red's Flagship board. `flagship-build.json` is that game at red's first Build: click a lit
+slot of the Flagship board for a city or a starport, or the Flagship's system for a ship.
+`flagship-repair.json` has the Flagship in the other system, which a rival controls once red's
+ships have left it: the Armor red built there arrived damaged, and a click on it repairs it.
+A Flagship cannot yet move or be attacked.
 
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
@@ -77,6 +81,8 @@ on red's Flagship board. A Flagship cannot yet build, move or be attacked.
 | `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (5 system(s) to Spawn in, 14 to go) | 58 | 470 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
+| `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 6-Arrow, a Material planet: the Ship Crane and the Hull Armor open on its board, a ship at the Flagship and one at the Free starport there | 1 | 13 |
+| `flagship-repair.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Repair: their Hull Armor was built damaged, as white controls 6-Crescent with the Flagship alone there | 1 | 19 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

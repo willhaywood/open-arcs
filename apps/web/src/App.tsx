@@ -256,7 +256,8 @@ export function App(): JSX.Element {
               <EventStop state={state} cont={cont} />
             </Watching>
           )}
-          <PlayerBoards state={state} current={current} />
+          {/* The boards take a click only for an ask on a player's own board, and only from whoever may answer it. */}
+          <PlayerBoards state={state} current={current} cont={acting ? cont : undefined} />
         </section>
         {logOpen ? (
           <div className="log-drawer" role="complementary" aria-label="Game log">

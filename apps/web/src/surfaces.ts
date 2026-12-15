@@ -275,6 +275,14 @@ const MAP = [
   'campaign/blight-speaker-spawn',
   // Campaign: the system a player's new Flagship is placed in. A system pick.
   'campaign/flagship-place',
+  /*
+   * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
+   * with Build's other rings. A city or starport on the Flagship board is a click on the slot,
+   * which the player's board lights (`PlayerBoards`); the map's hint bar says so and carries the
+   * way out, as it does for a Repair whose damaged piece is on that board.
+   */
+  'campaign/flagship-ship',
+  'campaign/flagship-build',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

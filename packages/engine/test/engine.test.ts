@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   AMBITIONS,
+  CLOUD_CITIES,
   COLOR_IDS,
   Continue,
   FACTION_IDS,
@@ -27,6 +28,7 @@ import {
   encodeAction,
   figureId,
   freeSlots,
+  gain,
   heldTokens,
   isFaction,
   move,
@@ -38,6 +40,7 @@ import {
   parseResourceToken,
   phantomHolding,
   pieceName,
+  planetResource,
   prependRuleModule,
   rng,
   ruleValue,
@@ -47,6 +50,7 @@ import {
   slotsOf,
   startGame,
   supplyOf,
+  TYRANTS_AUTHORITY,
   targetsAt,
   unhandled,
   withArticle,
@@ -687,6 +691,85 @@ describe('rule hooks: where a mode changes a base rule', () => {
       expect(buildsAt({ ...state, hooks: { mayBuildIn: (_st, f, s) => f === 'red' && s === away } })).toEqual(['City', 'Starport'])
       // `undefined` is the base rule: a piece of one's own in the system.
       expect(buildsAt({ ...state, hooks: { mayBuildIn: () => undefined } })).toEqual([])
+    })
+
+    it('mayBuildInSlots: a mode may close the building slots, and what is built beside them stays', () => {
+      // A planet with two open slots: a red ship controls it, and a yellow city stands in one slot.
+      const site = state.board.systems.find((s) => freeSlots(state, s) >= 2 && contentsOf(state.figures, Location.system(s)).length === 0)!
+      const type = planetResource(state, site)!
+      const placed = move(move(state.figures, reserveOf(state, 'red', 'Ship'), Location.system(site)), reserveOf(state, 'yellow', 'City'), Location.system(site))
+      // Red holds Tyrant's Authority with Tyrant declared, and Cloud Cities with a resource to pay for one.
+      const ready: GameState = {
+        ...state,
+        figures: placed,
+        resources: gain(state.resources, slotsOf(state, 'red'), type).tracker,
+        lores: { red: [TYRANTS_AUTHORITY, CLOUD_CITIES] },
+        declared: [{ ambition: 'Tyrant', marker: { high: 5, low: 3 }, round: 1 }],
+      }
+      const builds = (st: GameState): Action[] => {
+        const c = advance(st, { type: 'action/take', faction: 'red', action: 'Build', then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask' ? c.actions.filter((a) => a.type === 'action/build') : []
+      }
+      const at = (st: GameState): string[] => builds(st).filter((a) => a['system'] === site).map((a) => String(a['label']))
+      const ships = (st: GameState): string[] => builds(st).filter((a) => a['piece'] === 'Ship').map((a) => String(a['label']))
+      expect(at(ready)).toEqual([
+        `Build City in ${site}`,
+        `Build Starport in ${site}`,
+        `Annex yellow's City in ${site} (Tyrant's Authority)`,
+        `Build Cloud City in ${site} (pay ${type})`,
+      ])
+      expect(ships(ready).length).toBeGreaterThan(0)
+
+      const closed: GameState = { ...ready, hooks: { mayBuildInSlots: (_st, f) => (f === 'red' ? false : undefined) } }
+      expect(at(closed)).toEqual([`Build Cloud City in ${site} (pay ${type})`])
+      // No city or starport in a slot anywhere, and every ship that was offered still is.
+      expect(builds(closed).filter((a) => a['piece'] !== 'Ship' && a['cloud'] !== true)).toEqual([])
+      expect(ships(closed)).toEqual(ships(ready))
+      // `undefined` and `true` are the base rule.
+      expect(at({ ...ready, hooks: { mayBuildInSlots: () => undefined } })).toEqual(at(ready))
+      expect(at({ ...ready, hooks: { mayBuildInSlots: () => true } })).toEqual(at(ready))
+    })
+
+    it('buildExtras: a mode adds builds of its own to a Build, ahead of the way out', () => {
+      // The Build's own question, or nothing when the action falls through to what is next.
+      const take = (st: GameState): Action[] => {
+        const c = advance(st, { type: 'action/take', faction: 'red', action: 'Build', then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask' && c.prompt === 'Build' ? [...c.actions] : []
+      }
+      const base = take(state)
+      const extra = (then: Action): Action => ({ type: 'test/extra-build', faction: 'red', then, label: 'Build on a board of my own' })
+      const more = take({ ...state, hooks: { buildExtras: (_st, f, then) => (f === 'red' ? [extra(then)] : []) } })
+      expect(more.map((a) => a.type)).toEqual([...base.slice(0, -1).map((a) => a.type), 'test/extra-build', 'action/skip'])
+      // It comes back to the same place the base builds do.
+      expect(more.find((a) => a.type === 'test/extra-build')!['then']).toEqual(base[0]!['then'])
+
+      // A player with nothing in their supply has no base build, and is still asked for the mode's own.
+      let figures = state.figures
+      for (const id of contentsOf(state.figures, Location.reserve('red'))) figures = move(figures, id, Location.trophies('yellow'))
+      const bare: GameState = { ...state, figures }
+      expect(take(bare)).toEqual([])
+      expect(take({ ...bare, hooks: { buildExtras: (_st, _f, then) => [extra(then)] } }).map((a) => a.type)).toEqual([
+        'test/extra-build',
+        'action/skip',
+      ])
+    })
+
+    it('pieceLabel: a mode names a piece the base rules have no name for', () => {
+      const ship = fleetOf(state, 'red', home)[0]!
+      const hurt: GameState = { ...state, damaged: [...state.damaged, ship] }
+      const repair = (st: GameState): Action => {
+        const c = advance(st, { type: 'action/take', faction: 'red', action: 'Repair', then: STOP }, defaultRegistry()).continue
+        if (c.kind !== 'ask') throw new Error('no Repair was offered')
+        return c.actions.find((a) => a.type === 'action/repair' && a['figure'] === ship)!
+      }
+      expect(repair(hurt)['label']).toBe(`Repair Ship in ${home}`)
+      expect(advance(hurt, repair(hurt), defaultRegistry()).state.log).toContain(`red repaired a Ship in ${home}`)
+
+      const named: GameState = { ...hurt, hooks: { pieceLabel: (_st, piece) => (piece === ship ? 'Ship Crane Armor' : undefined) } }
+      expect(repair(named)['label']).toBe('Repair Ship Crane Armor')
+      const after = advance(named, repair(named), defaultRegistry()).state
+      expect(after.log).toContain('red repaired the Ship Crane Armor')
+      expect(after.damaged).not.toContain(ship)
     })
 
     it('two players: setup sets out the out-of-play planets\' resources on the ambition boxes (Setup K)', () => {

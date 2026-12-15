@@ -184,6 +184,11 @@ describe('the campaign\'s own asks', () => {
     }
     // A new Flagship's system. No fate grants one yet, so no sweep reaches it.
     expect(lone('campaign/flagship-place')).toBe('map')
+    // A Flagship player's builds: the ship is a ring on the Flagship's system, and a slot of the
+    // board is lit on their player board, with the map's hint bar naming the ask.
+    for (const type of ['campaign/flagship-ship', 'campaign/flagship-build']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 

@@ -98,6 +98,7 @@ export {
   ROWS,
   SLOTS,
   SLOT_NAME,
+  boardPieceLabel,
   boardPieces,
   flagshipOf,
   flagshipSites,
@@ -106,6 +107,8 @@ export {
   gainFlagship,
   hasUpgrade,
   isShiplike,
+  openSlots,
+  shipsLeftAtFlagship,
   slotLabel,
 } from './flagship.js'
 export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
