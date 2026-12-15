@@ -17,10 +17,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GUILD_OVERSEERS, applyExternal, attachedTo, hasGuild, loadGame } from '@arcs/engine'
+import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, hasGuild, loadGame } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens } from '../src/index.js'
+import { EVENT_CONTINUE, campaignRegistry, campaignState, leagueTokens, objectiveOf, spawnSystems } from '../src/index.js'
 
 import { chooseOn } from './read-on.js'
 
@@ -50,7 +50,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -260,5 +260,31 @@ describe('the Magnate\'s saves', () => {
     expect(chapter.state.chapter).toBe(1)
     expect(chapter.state.ambitionable.map((m) => `${m.high}/${m.low}`)).toEqual(['3/2', '5/3', '4/2'])
     expect(chapter.state.journal.slice(0, begin.state.journal.length)).toEqual(begin.state.journal)
+    // The fates chosen between the acts are the ones played, and a Blight Speaker among them set up.
+    expect(campaignState(chapter.state).fates).toEqual(campaignState(begin.state).nextFates)
+    const speaker = chapter.state.factions.find((f) => campaignState(chapter.state).fates[f] === 'blight-speaker')
+    if (speaker !== undefined) expect(hasGuild(chapter.state, speaker, SPORE_SHIPS)).toBe(true)
+  })
+
+  it("the Blight Speaker's setup: its player at the first of 2 ships to scrap, the card and the marker given", () => {
+    const { result } = load('blight-speaker-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const speaker = result.continue.faction
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[speaker]).toBe('blight-speaker')
+    expect(result.continue.actions.every((a) => a.type === 'campaign/blight-speaker-scrap' && a['left'] === 2)).toBe(true)
+    expect(hasGuild(result.state, speaker, SPORE_SHIPS)).toBe(true)
+    expect(objectiveOf(result.state, speaker)).toBe(14)
+  })
+
+  it("Spore Ships' Spawn: the Blight Speaker at a Build in Act II, with Spawn on offer", () => {
+    const { result } = load('blight-speaker-spawn.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const speaker = result.continue.faction
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[speaker]).toBe('blight-speaker')
+    expect(result.continue.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'spawn')).toBe(true)
+    expect(spawnSystems(result.state, speaker).length).toBeGreaterThan(0)
+    expect(objectiveOf(result.state, speaker)).toBeGreaterThan(0)
   })
 })

@@ -38,6 +38,7 @@ import {
   IMPERIAL_OFFICERS,
   INFORMANTS,
   FAITHFUL_DISCIPLES,
+  SPORE_SHIPS,
   SPREADING_THE_FAITH,
   advance,
   altsFor,
@@ -115,6 +116,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       INFORMANTS,
       IMPERIAL_OFFICERS,
       FAITHFUL_DISCIPLES,
+      SPORE_SHIPS,
     ])
   })
 
@@ -206,6 +208,24 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
   it("Spreading the Faith's Teach joins Influence, open only where the mode says so", () => {
     const teach = FATE_ALTS.find((a) => a.id === 'teach')!
     expect(teach).toMatchObject({ card: SPREADING_THE_FAITH, source: 'fate', on: 'Influence' })
+  })
+
+  it("Spore Ships, the Blight Speaker's, is a Psionic Guild card with no key cost and Spawn in place of Build", () => {
+    expect(courtCard(SPORE_SHIPS)).toMatchObject({
+      id: 'f13-02',
+      name: 'Spore Ships',
+      kind: 'guild',
+      suit: 'Psionic',
+      keys: 0,
+    })
+    // Spawn is open while its holder controls a fresh Blight, and only a mode has Blight.
+    expect(FATE_ALTS.find((a) => a.id === 'spawn')).toMatchObject({ card: SPORE_SHIPS, on: 'Build' })
+    expect(altsFor(holding(base(), 'red', SPORE_SHIPS), 'red', 'Build').map((a) => a.id)).not.toContain('spawn')
+  })
+
+  it("Spore Ships' Spawn is refused by the base rules, which do not know what it does", () => {
+    const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'spawn', then: THEN }
+    expect(() => advance(holding(base(), 'red', SPORE_SHIPS), take, registry)).toThrow('Spawn is not resolved by the base rules')
   })
 
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {

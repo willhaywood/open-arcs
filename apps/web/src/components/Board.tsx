@@ -23,7 +23,7 @@ import {
   withArticle,
 } from '@arcs/engine'
 import type { Action, ColorId, Continue, GameState, SystemInfo } from '@arcs/engine'
-import { golemGate, golemsInPlay } from '@arcs/campaign'
+import { FLEET_REPLENISHED, golemGate, golemsInPlay } from '@arcs/campaign'
 import { useEffect, useRef, useState } from 'react'
 
 import { store, useBotUi } from '../store.js'
@@ -121,7 +121,10 @@ function uprisingSystems(
       a.type === 'campaign/requisition' ||
       a.type === 'campaign/parade-place' ||
       // And the Warrior Golem's system, where every damaged ship is destroyed.
-      a.type === 'campaign/golem-warrior'
+      a.type === 'campaign/golem-warrior' ||
+      // The Blight Speaker's replenishing ship, and the system whose Blight Spore Ships spawns.
+      a.type === 'campaign/blight-speaker-replenish' ||
+      a.type === 'campaign/blight-speaker-spawn'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -205,7 +208,34 @@ function stackPosition(
  * Inspiring's empty-slot tax names a slot rather than a figure; that target falls back to the
  * system's anchor, which is where the empty slot markers sit.
  */
-const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune']
+/*
+ * The Blight Speaker's scrap picks a ship the same way, a ring on each stack of theirs. The ship
+ * in their supply is not on the map: `scrapChoice` finds it for the hint bar.
+ */
+const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/blight-speaker-scrap']
+
+/** Campaign: a player's ships on the map, which the Blight Speaker's replenishing counts up to 8. */
+function fleetOnMap(state: GameState, faction: string): number {
+  return state.board.systems.reduce((n, s) => {
+    const ships = contentsOf(state.figures, Location.system(s)).filter((id) => {
+      const f = parseFigureId(id)
+      return f.color === faction && f.piece === 'Ship'
+    })
+    return n + ships.length
+  }, 0)
+}
+
+/**
+ * Campaign: the Blight Speaker's scrap, if it is the ask. How many ships are still owed, and the
+ * option that takes one from the supply, which no ring on the map can stand for.
+ */
+function scrapChoice(state: GameState, cont: Continue): { left: number; supply: Action | undefined } | null {
+  if (cont.kind !== 'ask') return null
+  const scraps = cont.actions.filter((a) => a.type === 'campaign/blight-speaker-scrap')
+  if (scraps.length === 0) return null
+  const onMap = (a: Action): boolean => state.figures.at.get(String(a['figure']))?.startsWith('system:') === true
+  return { left: Number(scraps[0]!['left']), supply: scraps.find((a) => !onMap(a)) }
+}
 
 function piecePickTargets(
   state: GameState,
@@ -598,6 +628,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   const eventMarks = stepMarks(state, cont)
   const repairs = repairTargets(state, cont)
   const piecePicks = piecePickTargets(state, cont)
+  const scrap = scrapChoice(state, cont)
   const builds = buildPicks(cont)
   /** The build rings are showing a campaign setup placement, not a Build action. */
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
@@ -813,11 +844,19 @@ export function Board({ state, cont }: Props): JSX.Element {
           )
         })}
 
-        {/* Mass Uprising — the whole cluster lights up, then the systems ships land in. */}
+        {/*
+          Mass Uprising — the whole cluster lights up, then the systems ships land in.
+
+          Drawn largest first. A target is sized to the pieces in its system, so a crowded system's
+          reaches over a neighbor's reticle, and the one drawn last takes the click: with Spore
+          Ships' Spawn offered in two systems side by side, a click on one reticle went to the
+          other. With the smaller on top, each reticle is its own system's.
+        */}
         {uprising.map.size > 0 &&
-          [...uprising.map.entries()].map(([id, action]) => {
-            const { cx, cy, r } = centreOf(state, id)
-            return (
+          [...uprising.map.entries()]
+            .map(([id, action]) => ({ id, action, ...centreOf(state, id) }))
+            .sort((a, b) => b.r - a.r)
+            .map(({ id, action, cx, cy, r }) => (
               <g
                 key={`uprising-${id}`}
                 className="sys-hit battle"
@@ -827,8 +866,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                 <Reticle cx={cx} cy={cy} kind="battle" />
                 <circle className="sys-target" cx={cx} cy={cy} r={r} />
               </g>
-            )
-          })}
+            ))}
 
         {/* Galactic Rifles — pick the firing system, then the system it strikes. */}
         {rifles.map.size > 0 &&
@@ -1067,6 +1105,17 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
+      ) : scrap !== null ? (
+        // Not optional, so no way out: a ring on each of their stacks, and the supply's ship here.
+        <div className="board-hint">
+          {`Blight Speaker — scrap ${scrap.left} of your ships` +
+            (piecePicks.length === 0 ? '' : scrap.supply === undefined ? ': click one on the map' : ': click one on the map, or')}
+          {scrap.supply !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(scrap.supply!)}>
+              Scrap one from your supply
+            </button>
+          ) : null}
+        </div>
       ) : piecePicks.length > 0 ? (
         <div className="board-hint">
           {piecePicks[0]!.type === 'action/tax-city'
@@ -1098,6 +1147,10 @@ export function Board({ state, cont }: Props): JSX.Element {
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
                       : placeType === 'campaign/golem-warrior'
                         ? 'Warrior Golem — click a system to destroy every damaged ship in it'
+                        : placeType === 'campaign/blight-speaker-replenish'
+                          ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
+                          : placeType === 'campaign/blight-speaker-spawn'
+                            ? 'Spawn — click a system where you control a fresh Blight'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>

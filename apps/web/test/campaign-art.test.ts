@@ -78,6 +78,13 @@ describe('campaign art', () => {
     expect(asked.length).toBeGreaterThan(12)
     expect(new Set(asked).size).toBe(asked.length)
     for (const file of asked) expect(existsSync(join(ART, file)), file).toBe(true)
+    // A fate drawn for Act II is on the list once it is built: the Blight Speaker's, and no other's.
+    expect(asked.filter((f) => /^(fate\/fate|f)(09|1[0-6])/.test(f))).toEqual([
+      'fate/fate13.webp',
+      'f13/f13-01a.webp',
+      'f13/f13-01b.webp',
+      'f13/f13-02.webp',
+    ])
   })
 
   it('the deploy keeps exactly the cards the screen asks for, in both of its jobs', () => {

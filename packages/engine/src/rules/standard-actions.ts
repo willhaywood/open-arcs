@@ -2736,6 +2736,9 @@ function offerGuildAlt(
     // And Informants' Spy.
     case 'spy':
       throw new Error('Spy is not resolved by the base rules')
+    // And Spore Ships' Spawn.
+    case 'spawn':
+      throw new Error('Spawn is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

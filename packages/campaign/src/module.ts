@@ -35,6 +35,7 @@ import {
   recoverAsk,
   takesRecover,
 } from './advocate.js'
+import { perform as performBlightSpeaker, spawnAsk, takesSpawn } from './blight-speaker.js'
 import {
   buriesWhenDone,
   departEnvoys,
@@ -228,6 +229,15 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
   return { ...result, state: advance(result.state, faction, by, why) }
 }
 
+/**
+ * The fates drawn for Act II and Act III, each with a `perform` for its own actions (docs/24
+ * section 3.3). Asked in this order for an action no case below takes. A fate that wraps a base
+ * action still has a case, where the order of the wrappers can be read.
+ */
+const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advance) => RuleResult | undefined)[] = [
+  performBlightSpeaker,
+]
+
 export const CampaignModule: RuleModule = {
   id: CAMPAIGN_MODULE,
   perform(state: GameState, action: Action): RuleResult {
@@ -417,13 +427,15 @@ export const CampaignModule: RuleModule = {
         return afterTrophies(state, action, result, advance)
       }
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
-      // the Caretaker's Golem Beacon, the Partisan's Informants and the Believer's Spreading the Faith.
+      // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith
+      // and the Blight Speaker's Spore Ships.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
         if (takesAwaken(action)) return performAwaken(state, action)
         if (takesSpy(action)) return performSpy(state, action)
         if (takesTeach(action)) return { state, continue: teachAsk(state, action) }
+        if (takesSpawn(action)) return { state, continue: spawnAsk(state, action) }
         return unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':
@@ -563,6 +575,10 @@ export const CampaignModule: RuleModule = {
       case 'vox/done':
         return buriesWhenDone(action) ? performVoxDone(state, action) : unhandled(state)
       default:
+        for (const own of FATES_OWN) {
+          const result = own(state, action, advance)
+          if (result !== undefined) return result
+        }
         return unhandled(state)
     }
   },

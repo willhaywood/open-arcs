@@ -11,7 +11,7 @@
  * is a broken image nobody sees locally.
  */
 
-import { FATE, FATES, actTwoCard } from '@arcs/campaign'
+import { ACT_TWO_FATES, FATE, FATES, actTwoCard, isBuilt } from '@arcs/campaign'
 import type { FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
 
@@ -123,7 +123,9 @@ export const GUILD_PRINTING: Readonly<Record<string, string>> = {
  * is that the two agree.
  */
 export function campaignArtFiles(): string[] {
-  const fates = FATES.flatMap((fate) => {
+  // Each fate built for the act it is drawn for: the "A" fates, and the "B" fates built so far.
+  const built = [...FATES, ...ACT_TWO_FATES.filter((fate) => isBuilt(fate, 2))]
+  const fates = built.flatMap((fate) => {
     const set = two(FATE[fate].set)
     return [
       `fate/fate${set}.webp`,

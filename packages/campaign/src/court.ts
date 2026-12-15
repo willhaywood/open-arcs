@@ -62,6 +62,7 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
+import { blightToPlace } from './blight.js'
 import { trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
@@ -841,9 +842,7 @@ function bloom(state: GameState): GameState {
       blighted.push(s)
       continue
     }
-    const fresh =
-      contentsOf(figures, Location.reserve('blights')).find((id) => parseFigureId(id).piece === 'Blight') ??
-      blightTrophy(state, figures)
+    const fresh = blightToPlace(state, figures)?.id
     if (fresh === undefined) {
       short.push(s)
       continue
@@ -862,14 +861,6 @@ function bloom(state: GameState): GameState {
     ...(short.length > 0 ? [`Blight Looms: no Blight was left to place in ${short.join(', ')}`] : []),
   )
   return markStep({ ...next, figures, damaged }, [...mended, ...placed])
-}
-
-/** A Blight from the trophies of whoever holds the most, when the supply has none. */
-function blightTrophy(state: GameState, figures: GameState['figures']): FigureId | undefined {
-  const held = (f: FactionId): FigureId[] =>
-    contentsOf(figures, Location.trophies(f)).filter((id) => parseFigureId(id).piece === 'Blight')
-  const most = state.initiativeOrder.reduce((a, b) => (held(b).length > held(a).length ? b : a))
-  return held(most)[0]
 }
 
 // --- the Vox cards, secured ----------------------------------------------------------------

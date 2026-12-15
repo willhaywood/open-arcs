@@ -265,6 +265,14 @@ const MAP = [
    */
   'campaign/imperial-pick',
   'campaign/imperial-move',
+  /*
+   * Campaign: the Blight Speaker's Act II setup, and Spore Ships' Spawn. The ship to scrap is
+   * rung where it stands, as Repair's is, with the supply's on the hint bar; the system a
+   * replenishing ship goes to, and the one whose Blight spawns, are system picks.
+   */
+  'campaign/blight-speaker-scrap',
+  'campaign/blight-speaker-replenish',
+  'campaign/blight-speaker-spawn',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

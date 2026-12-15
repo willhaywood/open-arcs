@@ -177,6 +177,11 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/imperial-pick', 'campaign/imperial-move']) {
       expect(lone(type), type).toBe('map')
     }
+    // The Blight Speaker's Act II setup, a ship to scrap and a system to place one in, and Spore
+    // Ships' Spawn, the system whose Blight spawns: all picked on the map.
+    for (const type of ['campaign/blight-speaker-scrap', 'campaign/blight-speaker-replenish', 'campaign/blight-speaker-spawn']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 
