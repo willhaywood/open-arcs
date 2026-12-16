@@ -164,6 +164,26 @@ describe('reading a step', () => {
     expect(leftWords({ ...red!, freshLeft: 3, damagedLeft: 0 })).toBe('3 fresh')
   })
 
+  it('says what a Flagship\'s board took, by the name of each slot, and that the Flagship is left', () => {
+    const red = BLIGHT.strikes[1]!
+    const some = {
+      ...red,
+      nowDamaged: 1,
+      destroyed: 0,
+      damagedLeft: 1,
+      flagship: { nowDamaged: ['Hull'], destroyed: ['Hull Armor', 'Ship Crane Armor', 'Ship Crane'], left: 2 },
+    }
+    expect(stoodWords(some)).toBe('2 fresh, the Flagship')
+    expect(struckWords(some)).toBe('damaged 1, destroyed the Hull Armor, Ship Crane Armor and Ship Crane, damaged the Hull')
+    expect(leftWords(some)).toBe('1 damaged, the Flagship with 2 on its board')
+
+    // Alone, with nothing on its board to hit.
+    const alone = { ...red, fresh: 0, hits: 0, nowDamaged: 0, destroyed: 0, flagship: { nowDamaged: [], destroyed: [], left: 0 } }
+    expect(stoodWords(alone)).toBe('the Flagship')
+    expect(struckWords(alone)).toBe('untouched')
+    expect(leftWords(alone)).toBe('the Flagship with nothing on its board')
+  })
+
   it('has a Crisis in its own words for each of the five Vox cards and the Merchant League', () => {
     expect(Object.keys(CRISIS_RULE).sort()).toEqual(['cc11', 'cc12', 'cc13', 'cc14', 'cc15', 'f03-02'])
   })
@@ -234,6 +254,15 @@ describe('the panel', () => {
     const both = drawn(state, odd)
     expect(buttons(both)).toBe(2)
     expect(both).toContain('Something else')
+  })
+
+  it('a Blight Crisis with a Flagship in it says how its board takes hits, and one without says nothing of it', () => {
+    const [, red] = BLIGHT.strikes
+    const struck = { ...red!, flagship: { nowDamaged: ['Hull'], destroyed: [], left: 1 } }
+    const said = text(drawn(at({ ...BLIGHT, strikes: [struck] })))
+    expect(said).toContain('on the rightmost Armor, or on the rightmost Upgrade when there is no Armor')
+    expect(said).toContain('damaged the Hull')
+    expect(text(drawn(at(BLIGHT)))).not.toContain('Flagship')
   })
 
   it('a stop with no step held still has its way on', () => {

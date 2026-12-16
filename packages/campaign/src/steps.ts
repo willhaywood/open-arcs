@@ -50,7 +50,8 @@ const has = (state: GameState, s: SystemId, test: (piece: string, color: string)
 
 /**
  * The systems with Blight in them, in board order: those where a ship stands with it, which a
- * Blight Crisis hits, and those where none does. Only Imperial ships and the players' are hit.
+ * Blight Crisis hits, and those where none does. Only Imperial ships and the players' are hit, a
+ * Flagship among them, which takes its hits on its board.
  */
 export function blightGround(state: GameState): { struck: SystemId[]; quiet: SystemId[] } {
   const hit = ['empire', ...state.factions]
@@ -58,7 +59,7 @@ export function blightGround(state: GameState): { struck: SystemId[]; quiet: Sys
   const quiet: SystemId[] = []
   for (const s of state.board.systems) {
     if (!has(state, s, (piece) => piece === 'Blight')) continue
-    const ships = has(state, s, (piece, color) => piece === 'Ship' && hit.includes(color))
+    const ships = has(state, s, (piece, color) => (piece === 'Ship' || piece === 'Flagship') && hit.includes(color))
     ;(ships ? struck : quiet).push(s)
   }
   return { struck, quiet }

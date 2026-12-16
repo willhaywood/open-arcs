@@ -2328,6 +2328,15 @@ button {
   stroke-linecap: round;
   transition: stroke 0.13s ease, stroke-width 0.13s ease;
 }
+/* The one system there is to pick, a Flagship's for its Slipstream Drive: with no others to make a
+   wall of, it is drawn to be found. */
+.sys-hit.sole .ret-ring {
+  stroke: var(--gold);
+  stroke-width: 2.5;
+}
+.sys-hit.sole .ret-disc {
+  fill: rgba(201, 169, 97, 0.12);
+}
 /*
  * Hover is where the weight went. Everything the resting state gave up comes back at once — the
  * disc fills, the ring and sweep thicken to full colour, the ticks light, and the whole reticle
@@ -7341,6 +7350,19 @@ button {
 .pb-flagship-pick:hover,
 .pb-flagship-pick:focus-visible {
   box-shadow: 0 0 0 3px #fff, 0 0 12px 3px var(--gold);
+}
+/* A piece a hit could land on, in the battle window: the red of that window's targets, outside a
+   pale ring that parts it from a red player's own pieces. */
+.pb-flagship-pick.hit {
+  box-shadow: 0 0 0 2px #f6ded8, 0 0 0 4px #e0604e, 0 0 12px 4px rgba(224, 96, 78, 0.7);
+}
+.pb-flagship-pick.hit:hover,
+.pb-flagship-pick.hit:focus-visible {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px #ff6a58, 0 0 16px 6px #ff6a58;
+}
+/* In the battle window the board sits under its player's pieces, clear of their badges. */
+.da-force .pb-flagship {
+  margin-top: 12px;
 }
 /* A slot open to a Build: the pieces that could go up in it, side by side, each a button. */
 .pb-flagship-open {

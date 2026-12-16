@@ -32,7 +32,17 @@ import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './care
 import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
-import { boardPieceLabel, controlArrayReaches, flagshipBuilds, flagshipOf, flagshipSystem } from './flagship.js'
+import {
+  boardPieceLabel,
+  controlArrayReaches,
+  flagshipBuilds,
+  flagshipDice,
+  flagshipIntercept,
+  flagshipOf,
+  flagshipRaidLimit,
+  flagshipSystem,
+  hittable,
+} from './flagship.js'
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
@@ -197,6 +207,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // A building on a Flagship board is named by its slot, "Ship Crane Armor" (`flagship.ts`).
   pieceLabel: boardPieceLabel,
+
+  // A Flagship in battle (p23-25; `flagship.ts`): its dice, its Defense Array, the limit on raid
+  // dice against its player, and the board that takes its hits.
+  battleDice: (state, color, s) => (isFaction(color) ? flagshipDice(state, color, s) : undefined),
+  interceptHits: (state, color, s) => (isFaction(color) ? flagshipIntercept(state, color, s) : undefined),
+  raidDice: (state, _attacker, enemy, s) => (isFaction(enemy) ? flagshipRaidLimit(state, enemy, s) : undefined),
+  alsoHit: (state, color, s) => (isFaction(color) ? hittable(state, color, s) : undefined),
 
   /*
    * Imperial Truce: "Regents cannot harm Imperial ships ... and they cannot harm or tax Rival

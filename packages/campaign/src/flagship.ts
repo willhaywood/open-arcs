@@ -1,10 +1,10 @@
 /**
- * Flagships (campaign rulebook p22-25; docs/25): the piece, its board, gaining one, and building.
+ * Flagships (campaign rulebook p22-25; docs/25): the piece, its board, gaining one, building and
+ * taking hits.
  *
- * Some fates drawn for Act II turn their player into a Flagship. This file is PRs G1 and G2 of
- * docs/25: what a Flagship is, how a player comes to have one, and what they build with it. The
- * Control Array's reach is here too. Moving the piece is `flagship-move.ts`, and battling with it
- * is the PR after.
+ * Some fates drawn for Act II turn their player into a Flagship. This file is PRs G1, G2 and G4 of
+ * docs/25: what a Flagship is, how a player comes to have one, what they build with it, and how it
+ * fights. The Control Array's reach is here too. Moving the piece is `flagship-move.ts`.
  *
  *   - **The piece** is a figure of a kind of its own, `Flagship`, one a player. It is a fresh
  *     Loyal ship that cannot be removed from the map, and the second half holds because no rule
@@ -43,6 +43,24 @@
  *     builds its ship.
  *   - **A repair** may be spent on a board piece. The base rule offers it, since it lists a
  *     player's damaged pieces wherever they are; this file gives the piece its name.
+ *
+ * **Battle** (p23, p24). The base rules fight it, and ask four hooks what a Flagship adds in the
+ * system it stands in (`laws.ts`):
+ *
+ *   - **Dice**: one for each fresh starport on the board, with the player's other ships or alone.
+ *     With no ship and no fresh starport the Flagship may not declare a battle. Since no hit
+ *     removes it, its player always has an attacking ship left to raid with.
+ *   - **Hits** land on the board's pieces: with the ships attacking, and with the buildings
+ *     defending, so hits meant for ships reach the board once no other ship is left. A slot's
+ *     Armor is hit before its Upgrade. A destroyed piece is a Trophy as any is (docs/25 ruling 4)
+ *     and, having stood in no system, provokes no Outrage and no ransack.
+ *   - **Interception**: none from the Flagship without a Defense Array, and with one a hit for
+ *     each fresh starport on the board.
+ *   - **Raid dice** against its player need a building or the Flagship in the battle's system, and
+ *     a Tractor Beam there shuts them off.
+ *
+ * In a Crisis (`events.ts`) the Flagship takes hits once its player has no other fresh ship there:
+ * on the rightmost Armor, then on the rightmost Upgrade.
  *
  * This file imports none of `laws.ts`, `setup.ts`, `intermission.ts`, `next-act.ts` or
  * `module.ts`: they import it.
@@ -194,6 +212,63 @@ export function controlArrayReaches(state: Pick<GameState, 'figures' | 'damaged'
   if (at === undefined) return false
   const gate = systemInfo(at)
   return gate.isGate && systemInfo(s).cluster === gate.cluster
+}
+
+// --- Battle and Crises ---------------------------------------------------------------------------
+
+/**
+ * For the `battleDice` hook: the dice a Flagship collects attacking in the system it stands in,
+ * one for each fresh starport on its board (p23). Undefined where the player has no Flagship.
+ */
+export function flagshipDice(state: Pick<GameState, 'figures' | 'damaged'>, faction: FactionId, s: SystemId): number | undefined {
+  return flagshipSystem(state, faction) === s ? freshBoardStarports(state, faction) : undefined
+}
+
+/**
+ * Defense Array (p25): "When your Flagship is defending in battle, it deals intercept hits equal
+ * to the number of fresh starports on its Flagship board." Without one it deals none.
+ */
+export function flagshipIntercept(state: Pick<GameState, 'figures' | 'damaged'>, faction: FactionId, s: SystemId): number {
+  if (flagshipSystem(state, faction) !== s || !hasUpgrade(state, faction, 'defense')) return 0
+  return freshBoardStarports(state, faction)
+}
+
+/**
+ * The Raid Dice Limit against a player with a Flagship (p24): raid dice may be collected "only if
+ * there are defending buildings or a defending Flagship". A player with no building on the map is
+ * raidable anywhere by the base limit, and a Flagship player often has none, so the Flagship's
+ * limit takes that part away. And the Tractor Beam (p25): "When your Flagship is defending in
+ * battle, the attacker cannot collect raid dice."
+ */
+export function flagshipRaidLimit(
+  state: Pick<GameState, 'figures' | 'damaged'>,
+  faction: FactionId,
+  s: SystemId,
+): 'open' | 'buildings' | 'none' | undefined {
+  const at = flagshipSystem(state, faction)
+  if (at === undefined) return undefined
+  if (at !== s) return 'buildings'
+  return hasUpgrade(state, faction, 'tractor') ? 'none' : 'open'
+}
+
+/**
+ * The board pieces a hit may land on now: each slot's Armor, and its Upgrade once the Armor is
+ * gone (p23). Nothing where the Flagship is not in the system.
+ */
+export function hittable(state: Pick<GameState, 'figures' | 'damaged'>, faction: FactionId, s: SystemId): FigureId[] {
+  if (flagshipSystem(state, faction) !== s) return []
+  const pieces = boardPieces(state, faction)
+  const armored = new Set(pieces.filter((p) => p.row === 'armor').map((p) => p.slot))
+  return pieces.filter((p) => p.row === 'armor' || !armored.has(p.slot)).map((p) => p.id)
+}
+
+/**
+ * The order a Crisis hits the board in (p24): "Take each hit to your Flagship with your rightmost
+ * Armor. If no Armor remains, take the hit with its rightmost Upgrade."
+ */
+export function crisisOrder(state: Pick<GameState, 'figures' | 'damaged'>, faction: FactionId): BoardPiece[] {
+  // `boardPieces` lists the Upgrades and then the Armor, each left to right: this is its reverse.
+  return boardPieces(state, faction).reverse()
 }
 
 // --- Gaining a Flagship --------------------------------------------------------------------------

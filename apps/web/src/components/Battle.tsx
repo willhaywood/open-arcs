@@ -21,7 +21,9 @@
  * cosmetic and never decides a face.
  */
 
-import type { Action, Continue, DieType, GameState } from '@arcs/engine'
+import { flagshipSystem } from '@arcs/campaign'
+import { isFaction } from '@arcs/engine'
+import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@arcs/engine'
 import { useMemo, useState } from 'react'
 
 import { dieArt } from '../dice-art.js'
@@ -107,7 +109,11 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
     const enemy = String(first['enemy'])
     return (
       <Shell system={system} faction={faction} enemy={enemy}>
-        <DiceGather rolls={rollOpts} cancel={cancel}>
+        <DiceGather
+          rolls={rollOpts}
+          cancel={cancel}
+          flagship={isFaction(faction as ColorId) && flagshipSystem(state, faction as FactionId) === system}
+        >
           <Forces state={state} system={system} faction={faction} enemy={enemy} />
         </DiceGather>
       </Shell>
@@ -320,10 +326,13 @@ function RerollTray({
 function DiceGather({
   rolls,
   cancel,
+  flagship,
   children,
 }: {
   rolls: readonly Action[]
   cancel: Action | undefined
+  /** Campaign: the attacker's Flagship is here, and collects dice for its board's fresh starports. */
+  flagship: boolean
   /** The two fleets. Rendered just above the footer, where they also sit during assignment, so
       they hold the same place on screen as the window moves from gathering to resolving. */
   children: React.ReactNode
@@ -360,7 +369,9 @@ function DiceGather({
 
   return (
     <>
-      <div className="da-prompt">Gather your dice — up to {maxTotal}, one per ship here</div>
+      <div className="da-prompt">
+        Gather your dice — up to {maxTotal}, one per {flagship ? 'other ship here and per fresh starport on your Flagship board' : 'ship here'}
+      </div>
 
       <div className="dg-cards">
         {DICE.filter((d) => cap[d] > 0).map((die) => (

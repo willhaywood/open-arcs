@@ -20,15 +20,18 @@
  * Legality is never decided here: a piece is clickable exactly when the engine is offering a
  * `battle/hit` for it, which is what keeps the phase order (own ships → enemy ships → enemy
  * buildings) and the Cities-only-when-buildings-are-hit rule honest.
+ *
+ * In the campaign a Flagship stands in its player's force, and its board is drawn under them: the
+ * pieces on it take hits too, and are clicked there.
  */
 
-import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, parseFigureId } from '@arcs/engine'
+import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
-
 
 import { store } from '../store.js'
 import { colorOf, figureArt, piecesName } from '../theme.js'
 import { useRoll } from './Dice3D.js'
+import { FlagshipPanel, flagshipOn } from './FlagshipPanel.js'
 import { CardPill } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
 
@@ -59,6 +62,7 @@ const PIECE_ART: Record<string, string> = {
   Starport: 'starport',
   Agent: 'agent',
   Blight: 'blight',
+  Flagship: 'flagship',
 }
 
 /**
@@ -73,8 +77,8 @@ const EMPTY_ART: Record<string, string> = {
   Blight: 'blight-empty',
 }
 
-/** Ships first, then the buildings behind them, then anything else. */
-const ORDER: Record<string, number> = { Ship: 0, Starport: 1, City: 2, Agent: 3 }
+/** Ships first, then a Flagship, then the buildings behind them, then anything else. */
+const ORDER: Record<string, number> = { Ship: 0, Flagship: 1, Starport: 2, City: 3, Agent: 4 }
 
 /**
  * The hits placed so far in this battle — the trailing run of journalled `battle/hit` actions,
@@ -100,6 +104,9 @@ interface PlacedHit {
   self: boolean
 }
 
+/** Whether a piece stands on a Flagship board now, which is where it is drawn and clicked. */
+const onFlagshipBoard = (state: GameState, id: string): boolean => state.figures.at.get(id)?.startsWith('flagship:') === true
+
 /**
  * Everything fighting on one side of this battle: still in the system, or already hit in it.
  *
@@ -107,6 +114,9 @@ interface PlacedHit {
  * Imperial ships beside a regent — so the roster asks the engine for the fleet instead of
  * filtering by color. A piece already destroyed has left the system and the fleet with it; the
  * hit that killed it says which side it stood on, the attacker's own for a self-hit.
+ *
+ * A piece hit on a Flagship board and still there is left to the board. One destroyed there is
+ * listed like any other piece destroyed, as its slot is empty.
  */
 function rosterFor(
   state: GameState,
@@ -119,11 +129,55 @@ function rosterFor(
   const here = contentsOf(state.figures, Location.system(system)).filter(
     (id) => parseFigureId(id).color === color || fleet.has(id),
   )
-  const hit = placed.filter((p) => p.self === attacking).map((p) => p.target)
+  const hit = placed.filter((p) => p.self === attacking && !onFlagshipBoard(state, p.target)).map((p) => p.target)
   return [...new Set([...here, ...hit])]
     .map((id) => ({ id, ...parseFigureId(id) }))
     .map((f) => ({ id: f.id, color: f.color, piece: f.piece }))
     .sort((a, b) => (ORDER[a.piece] ?? 9) - (ORDER[b.piece] ?? 9) || a.id.localeCompare(b.id))
+}
+
+/** The Flagship board of the side that has its Flagship in this battle, taking the hits offered on it. */
+function FlagshipInBattle({
+  state,
+  system,
+  color,
+  hits,
+}: {
+  state: GameState
+  system: string
+  color: string
+  hits?: ReadonlyMap<string, Action>
+}): JSX.Element | null {
+  const faction = color as ColorId
+  if (!isFaction(faction)) return null
+  const flagship = flagshipOn(state, faction)
+  if (flagship?.system !== system) return null
+  return <FlagshipPanel flagship={flagship} faction={faction} picks={hits === undefined ? undefined : { hits }} />
+}
+
+/** What the hits waiting may be placed on, by what is offered: pieces in the system, on a Flagship board, or both. */
+function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): string | undefined {
+  const phase = hits[0]?.['phase'] as 'self' | 'ships' | 'buildings' | undefined
+  const boarded = hits.filter((a) => onFlagshipBoard(state, String(a['target']))).length
+  const some = (n: number, one: string): string => `Assign ${n} ${one}${n === 1 ? '' : 's'}`
+  switch (phase) {
+    case undefined:
+      return undefined
+    case 'self':
+      return `${some(ctx.self, 'self-hit')} — pick ${
+        boarded === 0 ? 'ships from your force' : boarded < hits.length ? 'ships, or pieces on your Flagship board' : 'pieces on your Flagship board'
+      }`
+    case 'ships':
+      return `${some(ctx.ships, 'hit')} to ${piecesName(ctx.enemy, 'ships')}`
+    case 'buildings':
+      return `${some(ctx.buildings, 'hit')} to ${
+        boarded === 0
+          ? piecesName(ctx.enemy, 'buildings')
+          : boarded < hits.length
+            ? `${piecesName(ctx.enemy, 'buildings')}, here or on the Flagship board`
+            : `${ctx.enemy}'s Flagship board`
+      }`
+  }
 }
 
 export function DamageAssign({
@@ -176,15 +230,8 @@ export function DamageAssign({
   }
 
   const prompt =
-    phase === 'self'
-      ? `Assign ${ctx.self} self-hit${ctx.self === 1 ? '' : 's'} — pick ships from your force`
-      : phase === 'ships'
-        ? `Assign ${ctx.ships} hit${ctx.ships === 1 ? '' : 's'} to ${piecesName(ctx.enemy, 'ships')}`
-        : phase === 'buildings'
-          ? `Assign ${ctx.buildings} hit${ctx.buildings === 1 ? '' : 's'} to ${piecesName(ctx.enemy, 'buildings')}`
-          : assigned > 0
-            ? 'Damage assigned — confirm, or start over'
-            : 'No effect — the dice came up empty'
+    assignPrompt(state, ctx, hits) ??
+    (assigned > 0 ? 'Damage assigned — confirm, or start over' : 'No effect — the dice came up empty')
 
   return (
     <>
@@ -225,7 +272,9 @@ export function DamageAssign({
             damaged={state.damaged}
             byTarget={byTarget}
             active={phase === 'self'}
-          />
+          >
+            <FlagshipInBattle state={state} system={ctx.system} color={ctx.faction} hits={byTarget} />
+          </Force>
           <Force
             label={piecesName(ctx.enemy, 'force')}
             color={ctx.enemy}
@@ -234,7 +283,9 @@ export function DamageAssign({
             damaged={state.damaged}
             byTarget={byTarget}
             active={phase === 'ships' || phase === 'buildings'}
-          />
+          >
+            <FlagshipInBattle state={state} system={ctx.system} color={ctx.enemy} hits={byTarget} />
+          </Force>
 
           <div className="da-actions">
             <button className="da-ghost" onClick={undoLast} disabled={!store.canUndo()}>
@@ -262,7 +313,8 @@ export function DamageAssign({
 
 /**
  * Both fleets, shown without any pending hits — the context the gather step needs, since the
- * dice you may roll are capped by the ships you have here and Raid dice need enemy buildings.
+ * dice you may roll are capped by the ships you have here and Raid dice need enemy buildings. A
+ * Flagship here brings its board, whose fresh starports are its dice.
  */
 export function Forces({
   state,
@@ -287,7 +339,9 @@ export function Forces({
         damaged={state.damaged}
         byTarget={none}
         active
-      />
+      >
+        <FlagshipInBattle state={state} system={system} color={faction} />
+      </Force>
       <Force
         label={piecesName(enemy, 'force')}
         color={enemy}
@@ -296,7 +350,9 @@ export function Forces({
         damaged={state.damaged}
         byTarget={none}
         active
-      />
+      >
+        <FlagshipInBattle state={state} system={system} color={enemy} />
+      </Force>
     </>
   )
 }
@@ -318,6 +374,7 @@ function Force({
   damaged,
   byTarget,
   active,
+  children,
 }: {
   label: string
   color: string
@@ -327,6 +384,8 @@ function Force({
   byTarget: ReadonlyMap<string, Action>
   /** Whether this side is the one currently taking hits — dims the other. */
   active: boolean
+  /** Its Flagship board, under the pieces. */
+  children?: React.ReactNode
 }): JSX.Element {
   return (
     <div className={`da-force${active ? ' active' : ''}`}>
@@ -347,6 +406,7 @@ function Force({
           ))
         )}
       </div>
+      {children}
     </div>
   )
 }

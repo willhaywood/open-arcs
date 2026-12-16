@@ -699,12 +699,12 @@ export function Board({ state, cont }: Props): JSX.Element {
 
   const picking = origins.size > 0 || onward.size > 0
   /*
-   * Campaign: the Slipstream Drive's catapult leaves from the Flagship's system and no other, so
-   * that origin is chosen already and its destinations are lit at once.
+   * Campaign: the Slipstream Drive's catapult leaves from the Flagship's system and no other. That
+   * system is still picked first, as a move's is, so nothing is lit that could be taken for a
+   * second place to leave from.
    */
   const slipping = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/slipstream-pick')
-  const origin = from ?? (slipping ? ([...origins.keys()][0] ?? null) : null)
-  const dests = origin === null ? undefined : origins.get(origin)
+  const dests = from === null ? undefined : origins.get(from)
   const fleet = fleetChoice(cont)
   const battleSys = battleSystems(cont)
   const rifles = riflesSystems(cont)
@@ -1072,11 +1072,11 @@ export function Board({ state, cont }: Props): JSX.Element {
             const role = roleOf(s.id)
             if (role === null) return null
             const { cx, cy, r } = centreOf(state, s.id)
-            const selected = s.id === origin
+            const selected = s.id === from
             return (
               <g
                 key={`hit-${s.id}`}
-                className={`sys-hit ${role}${selected ? ' selected' : ''}`}
+                className={`sys-hit ${role}${selected ? ' selected' : slipping && from === null ? ' sole' : ''}`}
                 onClick={() => onSystem(s.id)}
               >
                 <title>
@@ -1284,13 +1284,13 @@ export function Board({ state, cont }: Props): JSX.Element {
         <div className="board-hint">
           {onward.size > 0
             ? 'Catapult — click a system to continue'
-            : slipping
-              ? `Slipstream Drive — click a system next to your Flagship to catapult to`
-              : origin === null
-                ? seeking
-                  ? 'Seeker Golem — click a system to catapult from'
+            : from === null
+              ? seeking
+                ? 'Seeker Golem — click a system to catapult from'
+                : slipping
+                  ? 'Slipstream Drive — click your Flagship to catapult from it'
                   : 'Click a system to move from'
-                : `Moving from ${origin} — click a destination`}
+              : `${slipping ? 'Slipstream Drive' : 'Moving'} from ${from} — click a destination`}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}

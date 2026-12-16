@@ -22,8 +22,11 @@
  *
  * Hit allocation is player-directed, matching HRF's AssignHitsAction (game-battle.scala:474):
  * the attacker chooses which of their own and the enemy's pieces each hit lands on, within
- * each phase. Still deferred and flagged in docs/09: reroll effects, allies, flagships and
- * agent capture are not modelled.
+ * each phase. Still deferred and flagged in docs/09: reroll effects, allies and agent capture are
+ * not modelled.
+ *
+ * A mode may have something fight that is not a ship (`RuleHooks.battleDice`, `interceptHits`) and
+ * pieces off the map that take its hits (`alsoHit`): the campaign's Flagship and its board.
  */
 
 import type { Action } from '../action.js'
@@ -159,8 +162,17 @@ export function interceptionRisk(
   raid: number,
 ): { readonly chance: number; readonly hits: number } {
   const chance = 1 - (5 / 6) ** assault * (4 / 6) ** raid
-  const hits = battleFleet(state, system, enemy).filter((id) => !state.damaged.includes(id)).length
-  return { chance, hits }
+  return { chance, hits: interceptStrength(state, system, enemy) }
+}
+
+/** The hits an interception deals for `color`: one a fresh ship of its fleet, and what a mode adds. */
+function interceptStrength(
+  state: Battlefield & { readonly damaged: readonly string[] },
+  system: SystemId,
+  color: ColorId,
+): number {
+  const fresh = battleFleet(state, system, color).filter((id) => !state.damaged.includes(id)).length
+  return fresh + (hooksOf(state)?.interceptHits?.(state as GameState, color, system) ?? 0)
 }
 
 /**
@@ -172,8 +184,31 @@ export function interceptionRisk(
  * ships mean the holder's own color and read the board directly.
  */
 export function battleFleet(state: Battlefield, system: SystemId, color: ColorId): readonly string[] {
-  const hooked = (state as Partial<GameState>).hooks?.battleFleet?.(state as GameState, color, system)
+  const hooked = hooksOf(state)?.battleFleet?.(state as GameState, color, system)
   return hooked ?? piecesAt(state, system, color, isShip)
+}
+
+/** A mode's hooks. Only a full game state has any, so an observed one answers with the base rules. */
+const hooksOf = (state: Battlefield): GameState['hooks'] | undefined => (state as Partial<GameState>).hooks
+
+/** What fights for `color` in `system` besides its fleet, as its dice (`RuleHooks.battleDice`). */
+const diceBesideFleet = (state: Battlefield, system: SystemId, color: ColorId): number | undefined =>
+  hooksOf(state)?.battleDice?.(state as GameState, color, system)
+
+/**
+ * The dice `color` collects attacking in `system`, before any card: one for each ship of its
+ * fleet, and what a mode adds. With none, it may not declare a battle there.
+ */
+function attackDice(state: Battlefield, system: SystemId, color: ColorId): number {
+  return battleFleet(state, system, color).length + (diceBesideFleet(state, system, color) ?? 0)
+}
+
+/**
+ * Whether `color` still has an attacking ship in `system`, which a raid needs once the hits are
+ * placed: a ship of its fleet, or what a mode has fight there that no hit removes.
+ */
+export function stillAttacking(state: GameState, system: SystemId, color: ColorId): boolean {
+  return battleFleet(state, system, color).length > 0 || diceBesideFleet(state, system, color) !== undefined
 }
 
 export function enemiesAt(state: Battlefield, s: SystemId, self: FactionId): ColorId[] {
@@ -194,7 +229,7 @@ export function enemiesAt(state: Battlefield, s: SystemId, self: FactionId): Col
  */
 export function targetsAt(state: Battlefield, s: SystemId, self: FactionId): ColorId[] {
   const enemies = enemiesAt(state, s, self)
-  const mayHarm = (state as Partial<GameState>).hooks?.mayHarm
+  const mayHarm = hooksOf(state)?.mayHarm
   if (mayHarm === undefined) return enemies
   return enemies.filter((e) => mayHarm(state as GameState, self, e, s) ?? true)
 }
@@ -207,15 +242,14 @@ export function targetsAt(state: Battlefield, s: SystemId, self: FactionId): Col
  */
 export function canBattle(state: Battlefield, faction: FactionId): boolean {
   return state.board.systems.some(
-    (s) =>
-      battleFleet(state, s, faction).length > 0 && targetsAt(state, s, faction).length > 0,
+    (s) => attackDice(state, s, faction) > 0 && targetsAt(state, s, faction).length > 0,
   )
 }
 
 function offerDeclare(state: GameState, faction: FactionId, then: PipReturn): Continue {
   const options: Action[] = []
   for (const s of state.board.systems) {
-    if (battleFleet(state, s, faction).length === 0) continue
+    if (attackDice(state, s, faction) === 0) continue
     if (targetsAt(state, s, faction).length === 0) continue
     options.push({ type: 'battle/system', faction, system: s, then, label: `Battle in ${s}` })
   }
@@ -407,7 +441,7 @@ function openBattleArmed(
   if (!armed) return offerGather(state, faction, system, enemy, then)
 
   // Nothing of the attacker's to hit: the volley simply has no target.
-  if (battleFleet(state, system, faction).length === 0) {
+  if (selfHitTargets(state, system, faction).length === 0) {
     return offerGather(state, faction, system, enemy, then)
   }
 
@@ -434,6 +468,9 @@ function openBattleArmed(
  * Enumerate legal dice pools: total <= attacker ships in the system, at most six of each
  * die type, and raid dice only when the enemy has buildings (HRF's freeRaid). Matches the
  * combination enumeration in game-battle.scala:194.
+ *
+ * A mode may add dice for what fights beside the ships, and set its own limit on raid dice
+ * (`RuleHooks.battleDice`, `raidDice`).
  */
 function offerGather(
   state: GameState,
@@ -442,7 +479,7 @@ function offerGather(
   enemy: ColorId,
   then: PipReturn,
 ): Continue {
-  const ships = battleFleet(state, system, faction).length
+  const ships = attackDice(state, system, faction)
   /*
    * Committed (Rebel) raises the *limit*, not the fleet: HRF adds it to the same total the
    * ships feed (game-battle.scala:148), so you may roll two dice more than you have ships.
@@ -461,7 +498,8 @@ function offerGather(
   const gatekept =
     systemInfo(system).isGate && hasGuild(state, faction, GATEKEEPERS) ? 2 : 0
   const maxDice = Math.min(ships + committed + gatekept, 18)
-  const enemyBuildings = piecesAt(state, system, enemy, isBuilding).length > 0
+  const limit = state.hooks.raidDice?.(state, faction, enemy, system)
+  const enemyBuildings = limit === 'open' || piecesAt(state, system, enemy, isBuilding).length > 0
   // Hidden Harbors (lore05) shuts the raid dice off entirely while the defender still has an
   // undamaged starport here (game-battle.scala:159). Buildings alone are no longer enough.
   const harbored = defenderHasFreshStarport(state, system, enemy)
@@ -488,11 +526,12 @@ function offerGather(
    */
   const defenderFaction = defendingFaction(state, enemy)
   const homeless =
+    limit === undefined &&
     defenderFaction !== undefined &&
     state.board.systems.every(
       (s) => piecesAt(state, s, defenderFaction, isBuilding).length === 0,
     )
-  const maxRaid = (enemyBuildings && !harbored) || homeless ? 6 : exosuits
+  const maxRaid = limit === 'none' ? 0 : (enemyBuildings && !harbored) || homeless ? 6 : exosuits
   const wary = hasTrait(state, faction, 'Wary')
 
   /*
@@ -540,7 +579,10 @@ interface Resolve {
   faction: FactionId
   system: SystemId
   enemy: ColorId
-  /** Hits the attacker must place on their **own** ships (self-damage + interception). */
+  /**
+   * Hits the attacker must place on their **own** ships (self-damage + interception), or on a
+   * mode's pieces that take them too.
+   */
   self: number
   /**
    * How much of the original `self` came from interception rather than self-damage faces. Kept
@@ -563,6 +605,11 @@ interface Resolve {
   razed: boolean
   /** The attacker destroyed something of the enemy's, which is what Beloved keys off. */
   tookTrophies?: boolean
+  /**
+   * A city of the attacker's own went back to its supply, which may cover a resource slot again.
+   * Only a mode's can (`RuleHooks.alsoHit`): in a base game an attacker loses ships alone.
+   */
+  cityHome?: boolean
   /**
    * Set for a Galactic Rifles volley, which mimics a battle but is not one — no post-battle
    * effects run off it.
@@ -872,10 +919,8 @@ function resolveRoll(
    * is the price, paid once per intercepted battle rather than once per hit.
    */
   const irregular = defender !== undefined && hasTrait(state, defender, 'Irregular')
-  const defenderFresh = battleFleet(state, system, enemy).filter(
-    (id) => !state.damaged.includes(id),
-  ).length
-  const strike = irregular && defender !== undefined ? weaponReach(state, defender) : defenderFresh
+  const strike =
+    irregular && defender !== undefined ? weaponReach(state, defender) : interceptStrength(state, system, enemy)
   const intercepted = intercept > 0 ? strike : 0
   const self = tally.self + intercepted
 
@@ -943,6 +988,15 @@ function standing(state: GameState, system: SystemId, color: ColorId, kind: (p: 
   ]
 }
 
+/** The pieces off the map that take hits for a color here (`RuleHooks.alsoHit`). */
+const alsoHit = (state: GameState, system: SystemId, color: ColorId, role: 'attacker' | 'defender'): readonly string[] =>
+  state.hooks.alsoHit?.(state, color, system, role) ?? []
+
+/** What an attacker may place a self-hit on: its fleet, and a mode's pieces that are hit like it. */
+function selfHitTargets(state: GameState, system: SystemId, color: ColorId): string[] {
+  return [...standingFleet(state, system, color), ...alsoHit(state, system, color, 'attacker')]
+}
+
 /**
  * The enemy pieces a ship-hit can land on, and how many hits each takes.
  *
@@ -967,11 +1021,14 @@ function shipHitTargets(state: GameState, ctx: Resolve): { id: string; hits: num
  * and interception), then enemy ships, then enemy buildings. A phase with nothing to assign,
  * or no piece left to take a hit, is skipped; ship-hits with no enemy ship left **overflow**
  * into building hits, exactly as before.
+ *
+ * A mode's pieces off the map are on offer with the attacker's ships and with the enemy's
+ * buildings. They are not ships, so ship-hits reach the enemy's only by that overflow.
  */
 function offerAssign(state: GameState, ctx: Resolve): Continue {
   // Self-damage: the attacker sacrifices their own ships.
   if (ctx.self > 0) {
-    const targets = standingFleet(state, ctx.system, ctx.faction)
+    const targets = selfHitTargets(state, ctx.system, ctx.faction)
     if (targets.length === 0) return offerAssign(state, { ...ctx, self: 0 })
     return hitAsk(state, ctx, 'self', targets, `${ctx.faction} — assign ${ctx.self} self-hit(s)`)
   }
@@ -990,7 +1047,10 @@ function offerAssign(state: GameState, ctx: Resolve): Continue {
 
   // Enemy buildings.
   if (ctx.buildings > 0) {
-    const targets = standing(state, ctx.system, ctx.enemy, isBuilding)
+    const targets = [
+      ...standing(state, ctx.system, ctx.enemy, isBuilding),
+      ...alsoHit(state, ctx.system, ctx.enemy, 'defender'),
+    ]
     if (targets.length > 0) {
       return hitAsk(state, ctx, 'buildings', targets, `${ctx.faction} — assign ${ctx.buildings} building hit(s)`)
     }
@@ -1024,14 +1084,20 @@ function hitAsk(
 ): Continue {
   const options: Action[] = targets.map((id) => {
     const dmg = state.damaged.includes(id)
-    const p = parseFigureId(id)
     return {
       ...Hit(ctx, phase, id),
       faction: ctx.faction,
-      label: `${dmg ? 'Destroy' : 'Damage'} ${pieceName(p.color, p.piece)}`,
+      label: `${dmg ? 'Destroy' : 'Damage'} ${hitName(state, id)}`,
     }
   })
   return C.ask(ctx.faction, options, prompt)
+}
+
+/** "blue Ship", or a mode's name for a piece that stands in no system: "blue's Ship Crane Armor". */
+function hitName(state: GameState, id: string): string {
+  const { color, piece } = parseFigureId(id)
+  const label = state.hooks.pieceLabel?.(state, id)
+  return label === undefined ? pieceName(color, piece) : `${sideName(color)}'s ${label}`
 }
 
 /** Apply one assigned hit: damage a fresh piece, or destroy a damaged one. */
@@ -1043,11 +1109,14 @@ function performHit(
 ): RuleResult {
   const p = parseFigureId(target)
   const wasDamaged = state.damaged.includes(target)
+  // Read before the piece moves: a mode names one by where it stands.
+  const name = hitName(state, target)
 
   let figures = state.figures
   let damaged = state.damaged
   const log = [...state.log]
   let razed = ctx.razed
+  let cityHome = false
 
   if (wasDamaged) {
     /*
@@ -1072,17 +1141,23 @@ function performHit(
     // take self-hits there.
     const home = taker === undefined ? Location.reserve(p.color) : Location.trophies(taker)
     figures = move(figures, target, home)
+    // "a blue Ship", and "their Ship Crane Armor", of which there is one.
+    const label = state.hooks.pieceLabel?.(state, target)
+    const lost = label === undefined ? withArticle(name) : `their ${label}`
     log.push(
       phase === 'self'
         ? taker === undefined
-          ? `${ctx.faction} lost ${withArticle(pieceName(p.color, p.piece))}`
-          : `${ctx.faction} lost ${withArticle(pieceName(p.color, p.piece))} (${taker} trophy)`
-        : `${ctx.faction} destroyed ${pieceName(p.color, p.piece)} (trophy)`,
+          ? `${ctx.faction} lost ${lost}`
+          : `${ctx.faction} lost ${lost} (${taker} trophy)`
+        : `${ctx.faction} destroyed ${name} (trophy)`,
     )
-    if (p.piece === 'City') razed = true
+    // Only a city that stood in a system is razed. A mode's that stands in none provokes no
+    // Outrage and no ransack.
+    if (p.piece === 'City' && state.figures.at.get(target)?.startsWith('system:') === true) razed = true
+    if (p.piece === 'City' && taker === undefined) cityHome = true
   } else {
     damaged = [...damaged, target]
-    log.push(`${ctx.faction} damaged ${pieceName(p.color, p.piece)}`)
+    log.push(`${ctx.faction} damaged ${name}`)
   }
 
   /*
@@ -1094,7 +1169,7 @@ function performHit(
   // One hit, unless a mode says this piece takes more (see `shipHitTargets`).
   const cost =
     phase === 'ships' && !isShip(p.piece) ? (state.hooks.hitsToHarm?.(state, target) ?? 1) : 1
-  const next = { ...ctx, razed, tookTrophies, [phase]: ctx[phase] - cost }
+  const next = { ...ctx, razed, tookTrophies, ...(cityHome ? { cityHome: true } : {}), [phase]: ctx[phase] - cost }
   // A destroyed piece leaves the board, so it must stop counting as a Cloud City — otherwise the
   // stale id would make the *next* city built from that same piece unslotted by accident.
   const state2: GameState = {
@@ -1120,6 +1195,11 @@ function performFinish(state: GameState, ctx: Resolve): RuleResult {
   // Outrage first, once the hits are dealt, then the raid: a spending decision, and the raider's,
   // one purchase at a time.
   const cleared: GameState = razeOutrage({ ...state, lastRoll: undefined }, ctx)
+  // "You must discard resources you cannot hold", so the attacker sees to a slot the hits covered
+  // before a raid can fill another.
+  if (ctx.cityHome === true) {
+    return { state: cleared, continue: overflowThen(cleared, ctx.faction, { type: 'battle/raid-resume', ctx }) }
+  }
   return { state: cleared, continue: offerRaid(cleared, ctx) }
 }
 
@@ -1173,7 +1253,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   const settle = { type: 'battle/settle', ctx } as Action
   const victim = defendingFaction(state, ctx.enemy)
   if (ctx.keys <= 0 || victim === undefined) return C.then(settle)
-  if (battleFleet(state, ctx.system, ctx.faction).length === 0) {
+  if (!stillAttacking(state, ctx.system, ctx.faction)) {
     return C.log(`${ctx.faction} has no attacking ships left to raid with`, C.then(settle))
   }
 
