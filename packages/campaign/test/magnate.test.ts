@@ -63,6 +63,7 @@ import type { EventStep, FateId } from '../src/index.js'
 import { pauseOnRoll } from '../src/steps.js'
 import { forceCost } from '../src/summit.js'
 import { readOn, rolled } from './read-on.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -830,6 +831,7 @@ describe('whole games with a Magnate', () => {
           const chosen = trader(ask, seed, i)
           if (chosen.type === 'campaign/league-gain') seen.gained += 1
           r = applyExternal(r, chosen, registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
 
           const { state } = r
           const campaign = campaignState(state)
@@ -847,7 +849,7 @@ describe('whole games with a Magnate', () => {
           expect(holders.length).toBeLessThanOrEqual(1)
           if (campaign.summit !== undefined) seen.given = Math.max(seen.given, campaign.summit.given.length)
         }
-        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+        expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
 
         for (const line of r.state.log) {
           if (line.endsWith('to the Galactic Core') && line.includes(' exported ')) seen.exported += 1

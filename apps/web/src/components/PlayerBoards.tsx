@@ -24,6 +24,7 @@ import {
   courtCard,
   hasLore,
   GOLEM_HEARTH,
+  PIRATE_HOARD,
   outragedResources,
   parseFigureId,
   parseResourceToken,
@@ -39,6 +40,7 @@ import {
   campaignState,
   favorsOf,
   leagueHolder,
+  hoardTokens,
   leagueTokens,
   standing,
   trustTokens,
@@ -109,6 +111,11 @@ interface FactionBoard {
   league: readonly Resource[]
   /** Campaign only, and only for the Golem Hearth's holder: the Golems on it, by the face each shows. */
   hearth: readonly TokenArt[]
+  /**
+   * Campaign only, and only for the Pirate Hoard's holder: the resources on it. They are the
+   * holder's to spend and count toward their ambitions.
+   */
+  hoard: readonly TokenArt[]
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -175,6 +182,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
       hasLore(state, faction, GOLEM_HEARTH) && state.resources.contents.has(HEARTH)
         ? contentsOf(state.resources, HEARTH).map((id) => tokenArt(state, id))
         : [],
+    hoard: hoardTokens(state, faction).map((id) => tokenArt(state, id)),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     flagship: flagshipOn(state, faction),
@@ -632,6 +640,16 @@ function portraitBackdrop(board: FactionBoard): React.CSSProperties | undefined 
   return { ['--portrait-art']: `url('${portrait.art}')` } as React.CSSProperties
 }
 
+/** The resources on the Pirate Hoard, as its card carries them. */
+function hoardOnCard(resources: readonly TokenArt[]): OnCard {
+  return {
+    tokens: resources,
+    badge: asset('game-assets/icon/keys-2-hoard.webp'),
+    badgeLabel: '2 keys each to raid',
+    note: 'Resources on the Hoard',
+  }
+}
+
 /** The Golems on the Golem Hearth, as its card carries them. */
 function hearthOnCard(golems: readonly TokenArt[]): OnCard {
   return {
@@ -669,7 +687,10 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
           kind={kind}
           owner={board.faction}
           // Campaign: the Golems on the Golem Hearth ride on its card, with the kit's Golem key art.
-          onCard={id === GOLEM_HEARTH ? hearthOnCard(board.hearth) : undefined}
+          // And the Pirate Hoard's resources on its card, with the kit's Hoard key art.
+          onCard={
+            id === GOLEM_HEARTH ? hearthOnCard(board.hearth) : id === PIRATE_HOARD ? hoardOnCard(board.hoard) : undefined
+          }
         />
       ))}
     </div>

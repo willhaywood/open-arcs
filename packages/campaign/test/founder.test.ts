@@ -57,6 +57,7 @@ import {
 import type { FateId } from '../src/index.js'
 import { noSummit } from './no-summit.js'
 import { chooseOn, readOn } from './read-on.js'
+import { atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -743,6 +744,7 @@ describe('whole games with a Founder', () => {
           if (chosen.type === 'campaign/first-regent') handed += 1
           const wasRegent = isRegent(r.state, founder)
           r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
 
           const { state } = r
           const campaign = campaignState(state)

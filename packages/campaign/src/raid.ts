@@ -87,6 +87,13 @@ export function performFreeRaid(state: GameState, action: Action): RuleResult {
   const settle: Action = { type: 'battle/settle', ctx }
   if (resource === undefined) return { state, continue: C.then(settle) }
 
+  // A raid is a steal, so a place of the raider's own for stolen resources may take it: the
+  // Pirate Hoard, whose card reminds that Free buildings can be raided (`pirate.ts`).
+  const token = supplyOf(state.resources, resource).at(-1)
+  const raided = { ...state, log: [...state.log, `${ctx.faction} raided the Free States in ${ctx.system}: took 1 ${resource}`] }
+  const placed = token === undefined ? undefined : state.hooks.stealInto?.(raided, ctx.faction, token, settle)
+  if (placed !== undefined) return placed
+
   // The base rule for any gain: into an open slot, else into overflow for the player to resolve.
   const taken = gain(
     state.resources,

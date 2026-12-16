@@ -7,7 +7,7 @@
  *
  * Whether a fate is built for an act is whether it has an entry here. Each fate's file exports its
  * entries, and this file lists them. The eight "A" fates are built for Act I, and of the "B" fates
- * the Blight Speaker is built for Act II. Any other fate dealt for Act II or Act III is inert
+ * the Blight Speaker and the Pirate are built for Act II. Any other fate dealt for Act II or Act III is inert
  * (`fateActOf`).
  */
 
@@ -22,6 +22,7 @@ import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
+import { PIRATE_ACT_TWO } from './pirate.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { STEWARD_ACT_ONE } from './steward.js'
@@ -59,7 +60,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   pathfinder: {},
   hegemon: {},
   'planet-breaker': {},
-  pirate: {},
+  pirate: { 2: PIRATE_ACT_TWO },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
   pacifist: {},
   peacekeeper: {},

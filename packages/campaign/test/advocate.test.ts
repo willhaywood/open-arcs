@@ -51,6 +51,7 @@ import {
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { departEnvoys } from '../src/court.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -564,6 +565,7 @@ describe('whole games with an Advocate', () => {
           if (ask.actions.length === 0) break // the base game's Farseers dead end
           const before = r.state
           r = applyExternal(r, advocate(ask, seed, i, before), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
           const { state } = r
 
           // Every card is somewhere, once: an attached card is in a pile of its own.
@@ -585,7 +587,7 @@ describe('whole games with an Advocate', () => {
             expect((pile ?? []).length).toBeLessThanOrEqual(1)
           }
         }
-        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+        expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
 
         for (const line of r.state.log) {
           if (line.includes(' recovered ') && line.includes(' and attached it to ')) seen.recovered += 1

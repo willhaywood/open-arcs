@@ -706,12 +706,15 @@ function performSeize(
 
 // --- prelude ---------------------------------------------------------------
 
-/** One spendable token of `r` in the faction's usable slots, if any. */
+/**
+ * One spendable token of `r` of the faction's: from their usable slots, and with none there, from
+ * what a mode keeps for them to spend as their own (`RuleHooks.alsoSpendable`). A Prelude's spend
+ * and a rival's steal by type both take it.
+ */
 function tokenOf(state: GameState, faction: FactionId, r: Resource): string | undefined {
   const capacity = slotsOf(state, faction)
-  return heldTokens(state.resources, capacity).find(
-    (id) => parseResourceToken(id).resource === r,
-  )
+  const isR = (id: string): boolean => parseResourceToken(id).resource === r
+  return heldTokens(state.resources, capacity).find(isR) ?? state.hooks.alsoSpendable?.(state, faction)?.find(isR)
 }
 
 /** Pay one token of `r` back to the supply. Throws rather than silently granting a freebie. */
@@ -1060,14 +1063,15 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
             ? named
             : undefined
       if (token === undefined) return { state, continue: back }
-      let resources = spendToken(state.resources, token)
+      const where = named === undefined ? rival : `${rival}'s ${from ?? 'play area'}`
+      const stole = spent(state, `stole ${resource} from ${where}`)
+      // A mode's own place for stolen resources takes it from where it is (`RuleHooks.stealInto`).
+      const placed = state.hooks.stealInto?.(stole, faction, token, backTo)
+      if (placed !== undefined) return placed
+      let resources = spendToken(stole.resources, token)
       const capacity = slotsOf(state, faction)
       resources = gain(resources, capacity, resource, ResourceSlot.overflow(faction)).tracker
-      const where = named === undefined ? rival : `${rival}'s ${from ?? 'play area'}`
-      return {
-        state: spent({ ...state, resources }, `stole ${resource} from ${where}`),
-        continue: back,
-      }
+      return { state: { ...stole, resources }, continue: back }
     }
 
     case 'silver-tongues-card': {

@@ -28,6 +28,7 @@ import {
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_COUNCIL,
+  isProtected,
   LORE,
   Location,
   MERCHANT_LEAGUE,
@@ -39,6 +40,8 @@ import {
   INFORMANTS,
   FAITHFUL_DISCIPLES,
   SPORE_SHIPS,
+  PIRATE_FLEET,
+  PIRATE_HOARD,
   SPREADING_THE_FAITH,
   advance,
   altsFor,
@@ -117,6 +120,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       IMPERIAL_OFFICERS,
       FAITHFUL_DISCIPLES,
       SPORE_SHIPS,
+      PIRATE_FLEET,
     ])
   })
 
@@ -228,6 +232,13 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(() => advance(holding(base(), 'red', SPORE_SHIPS), take, registry)).toThrow('Spawn is not resolved by the base rules')
   })
 
+  it("the Pirate's cards: the Pirate Fleet, a protected Weapon Guild card, and the Pirate Hoard, lore", () => {
+    expect(courtCard(PIRATE_FLEET)).toMatchObject({ id: 'f12-03', name: 'Pirate Fleet', kind: 'guild', suit: 'Weapon', keys: 0 })
+    expect(isProtected(PIRATE_FLEET)).toBe(true)
+    expect(loreCard(PIRATE_HOARD)).toEqual({ id: 'f12-02', name: 'Pirate Hoard', set: 'fate' })
+    expect(courtCard(PIRATE_HOARD)).toEqual({ id: PIRATE_HOARD, name: 'Pirate Hoard', kind: 'lore' })
+  })
+
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {
     expect(courtCard(PARADE_FLEETS)).toMatchObject({
       id: 'f02-02',
@@ -241,7 +252,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
   it('Imperial Authority is lore, by either lookup, and reads as lore in the court', () => {
     expect(loreCard(IMPERIAL_AUTHORITY)).toEqual({ id: 'f01-02', name: 'Imperial Authority', set: 'fate' })
     expect(findLore(IMPERIAL_AUTHORITY)).toBe(loreCard(IMPERIAL_AUTHORITY))
-    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY, GOLEM_BEACON, GOLEM_HEARTH])
+    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY, GOLEM_BEACON, GOLEM_HEARTH, PIRATE_HOARD])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })
 

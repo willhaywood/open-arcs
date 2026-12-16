@@ -356,6 +356,8 @@ function DiceGather({
 
   const total = pool.Skirmish + pool.Assault + pool.Raid
   const chosen = byCombo.get(`${pool.Skirmish}/${pool.Assault}/${pool.Raid}`)
+  // Campaign: raid dice the Pirate Fleet opens, on its terms (`limited` on the pool).
+  const limited = rolls.some((a) => a['limited'] === true)
 
   const bump = (die: DieType, delta: number): void => {
     setPool((p) => {
@@ -369,6 +371,12 @@ function DiceGather({
 
   return (
     <>
+      {limited ? (
+        <div className="da-note">
+          Raid dice here are the Pirate Fleet's: the raid takes resources only, one for each damaged
+          defending ship.
+        </div>
+      ) : null}
       <div className="da-prompt">
         Gather your dice — up to {maxTotal}, one per {flagship ? 'other ship here and per fresh starport on your Flagship board' : 'ship here'}
       </div>

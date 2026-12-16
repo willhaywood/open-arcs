@@ -15,6 +15,7 @@ import type { Action, Ambition, FactionId, GameState } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import { FATES, campaignOptions, campaignRegistry, campaignState, isFirstRegent, isRegent, objectiveOf, resolutionOf } from '../src/index.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -147,6 +148,7 @@ describe('the eight fates together', () => {
 
           const before = r.state
           r = applyExternal(r, player(r.state, ask, seed, i), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
 
           const moved: Partial<Record<FactionId, number>> = {}
           for (const line of r.state.log.slice(before.log.length)) {
@@ -171,7 +173,7 @@ describe('the eight fates together', () => {
           }
         }
 
-        expect(r.continue.kind, at).toBe('gameOver')
+        expect(actOneOver(r), at).toBe(true)
         expect(Object.keys(campaignState(r.state).objectives).sort()).toEqual([...seats].sort())
         for (const faction of seats) expect(resolutionOf(r.state, faction), `${at}: ${faction}`).toBeDefined()
         const again = replayGame(options, r.state.journal, registry)

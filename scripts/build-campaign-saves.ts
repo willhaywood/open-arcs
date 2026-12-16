@@ -21,9 +21,10 @@
  * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. Two are Act I's
  * end: its last question, and the first choice of a fate for Act II after it. Two are Act II
  * under the development option that plays the fates not built for it inert: the stop between the
- * acts, and Act II's first chapter. Two are the Blight Speaker's, the one fate built for
- * Act II, under the same option: its setup's first question, and Spore Ships' Spawn on offer.
- * The last eight are a Flagship's, under the development option that gives a player one when
+ * acts, and Act II's first chapter. Two are the Blight Speaker's, under the same option: its
+ * setup's first question, and Spore Ships' Spawn on offer. Three are the Pirate's, in games of two,
+ * which go on into Act II with no option: its setup's Flagship to place, the Hoard's question
+ * after a steal, and the Pirate Fleet's raid dice on offer. The last eight are a Flagship's, under the development option that gives a player one when
  * setup ends: the system to place it in, the first chapter with its board set, a Build with slots
  * of the board open, a Repair of a piece built damaged on it, a Move from the Flagship's system,
  * a Prelude with the Slipstream Drive on offer, and a battle each way, the Flagship attacking and
@@ -55,6 +56,7 @@ import {
   POLICY_NAME,
   golemGate,
   golemsInPlay,
+  hoardTokens,
   leagueTokens,
   openSlots,
   slipstreamReady,
@@ -947,6 +949,70 @@ function blightSpeaker(): Parked[] {
 }
 
 /**
+ * The Pirate (docs/26 PR H1), in games of two, which deal the two fates built for Act II and go on
+ * into it with no option. The player of the Pirate battles whenever they can, with the most raid
+ * dice, takes what a raid offers, and puts it on the Hoard. One save is its setup's question, the
+ * system for its Flagship. One is the Hoard's question after a steal, with a slot open. One is the
+ * Pirate choosing dice where only the Pirate Fleet opens raid dice, which limit the raid: of those
+ * found, the one with the most raid dice on offer, and the search ends at three.
+ */
+function pirate(): Parked[] {
+  const pair: FactionId[] = ['red', 'yellow']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
+  let setup: Parked | undefined
+  let stash: Parked | undefined
+  let fleet: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS && (setup === undefined || stash === undefined || (fleet?.score ?? 0) < 3); seed++) {
+    const options = campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair, fates) })
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const pirate = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'pirate' && r.state.act === 2)
+      const who = `${ask.faction}, the Pirate,`
+      if (setup === undefined && ask.faction === pirate && ask.actions[0]!.type === 'campaign/flagship-place') {
+        setup = { file: 'pirate-setup.json', what: `${who} is at its Act II setup: a system for its Flagship (${ask.actions.length} offered)`, seed, options, result: r }
+      }
+      if (stash === undefined && ask.actions.some((a) => a.type === 'campaign/pirate-stash')) {
+        stash = { file: 'pirate-stash.json', what: `${who} has stolen a resource and has a slot open: the Hoard or the slot`, seed, options, result: r }
+      }
+      const limited = ask.actions.filter((a) => a.type === 'battle/roll' && a['limited'] === true)
+      const most = Math.max(0, ...limited.map((a) => Number(a['raid'])))
+      if (ask.faction === pirate && most > (fleet?.score ?? 0)) {
+        fleet = {
+          file: 'pirate-fleet.json',
+          what: `${who} choosing dice against ${String(limited[0]!['enemy'])} in ${String(limited[0]!['system'])}, where only the Pirate Fleet opens raid dice (up to ${most}): the raid after takes resources only, one for each damaged defending ship (${hoardTokens(r.state, pirate).length} on the Hoard now)`,
+          seed,
+          options,
+          result: r,
+          score: most,
+        }
+      }
+      r = applyExternal(r, pirating(ask, r.state, pirate, seed, i), registry)
+    }
+  }
+  if (setup === undefined) throw new Error('no game of two reached the Pirate\'s setup')
+  if (stash === undefined) throw new Error('no Pirate stole a resource with a slot open')
+  if (fleet === undefined) throw new Error('no Pirate had the Fleet\'s raid dice on offer')
+  return [setup, stash, fleet]
+}
+
+/** The seeded player, but the Pirate battles whenever they can, with the most raid dice, and hoards what they take. */
+function pirating(ask: Ask, state: GameState, pirate: FactionId | undefined, seed: number, i: number): Action {
+  const onto = ask.actions.find((a) => a.type === 'campaign/pirate-stash' && a['into'] === 'hoard')
+  if (onto !== undefined) return onto
+  if (ask.faction === pirate) {
+    const take = ask.actions.find((a) => a.type === 'battle/raid-take')
+    if (take !== undefined) return take
+    const battle = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Battle')
+    if (battle !== undefined) return battle
+    const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
+    if (rolls.length > 0) return [...rolls].sort((a, b) => Number(b['raid']) - Number(a['raid']))[0]!
+  }
+  const choices = ask.actions.filter((a) => a.type !== 'turn/prelude-discard')
+  return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
+}
+
+/**
  * A Flagship (docs/25 PRs G1 to G3), under the development option that gives a player one when
  * Act I's setup ends, as no fate that grants one is built. One save is the question it asks, the
  * system to place it in. The second is the same game with the Flagship placed, in the first system
@@ -1161,7 +1227,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1206,10 +1272,17 @@ const readme = [
   'chapter.',
   '',
   'The `blight-speaker-` games are set up with the same option, and a player dealt the Blight',
-  'Speaker, the one fate built for Act II, chose it. The table\'s fates are Act I\'s: the "Parked',
+  'Speaker, a fate built for Act II, chose it. The table\'s fates are Act I\'s: the "Parked',
   'on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is its Act II setup,',
   'on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore',
   'Ships\' Spawn among the card actions.',
+  '',
+  'The `pirate-` games are games of two, which go on into Act II with no option, the Pirate and',
+  'the Blight Speaker dealt. `pirate-setup.json` is the Pirate\'s setup: click a system for its',
+  'Flagship, and fresh ships go to the gates of the clusters with no ship of theirs.',
+  '`pirate-stash.json` is the Pirate\'s question after a steal, in a dialog: the Hoard or the open',
+  'slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid',
+  'dice; the raid after takes resources only, one for each damaged defending ship.',
   '',
   'The `flagship-` games are set up with the development option that gives red a Flagship when',
   'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',

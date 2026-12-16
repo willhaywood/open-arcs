@@ -48,6 +48,7 @@ import {
 import type { FateId } from '../src/index.js'
 import { noteImperialAttack, winningAmbition } from '../src/admiral.js'
 import { readOn } from './read-on.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -608,6 +609,7 @@ describe('whole games with an Admiral', () => {
           if (ask.actions.length === 0) break // the base game's Farseers dead end
           const before = r.state
           r = applyExternal(r, player(ask, seed, i), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
           const at = objectiveOf(r.state, holder)!
           // Every player has a marker.
           expect(Object.keys(campaignState(r.state).objectives).sort()).toEqual([...r.state.factions].sort())
@@ -619,7 +621,7 @@ describe('whole games with an Admiral', () => {
             if (hasGuild(r.state, f, IMPERIAL_OFFICERS)) expect(campaignState(r.state).regents).toContain(f)
           }
         }
-        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+        expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
 
         for (const line of r.state.log) {
           if (line.includes('for Imperial ships placed')) seen.ships += 1

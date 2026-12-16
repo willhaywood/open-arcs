@@ -1741,6 +1741,55 @@ describe('Silver Tongues and what a mode keeps outside the slots (RuleHooks.also
   })
 })
 
+describe("a mode's pile a player spends from and steals into (RuleHooks.alsoSpendable, stealInto)", () => {
+  /** A pile of a mode's that the named player spends from as their own, and that takes what they steal. */
+  const PILE = 'test:pile'
+  const piled = (state: GameState, owner: FactionId, r: Resource, n: number): GameState => {
+    let resources = state.resources.contents.has(PILE) ? state.resources : register(state.resources, PILE)
+    for (const token of supplyOf(resources, r).slice(0, n)) resources = move(resources, token, PILE)
+    return {
+      ...state,
+      resources,
+      hooks: {
+        ...state.hooks,
+        alsoSpendable: (s, f) => (f === owner ? contentsOf(s.resources, PILE) : undefined),
+        stealInto: (s, thief, token, then) =>
+          thief === owner ? { state: { ...s, resources: move(s.resources, token, PILE) }, continue: C.then(then) } : undefined,
+      },
+    }
+  }
+
+  it('offers the pile’s types for a Prelude, and spends the slots before the pile', () => {
+    const state = piled(stripSlots(fresh(), 'red'), 'red', 'Fuel', 1)
+    expect(preludeOffers(state, 'red', 'Mobilization', 'Mobilization').some((o) => o.resource === 'Fuel')).toBe(true)
+    const spend = (s: GameState) =>
+      advance(stoppable(s), { type: 'turn/prelude-spend', faction: 'red', resource: 'Fuel', action: 'Move', suit: 'Mobilization', pips: 1 }, terminal).state
+    expect(contentsOf(spend(state).resources, PILE)).toEqual([])
+    const both = give(state, 'red', 'Fuel')
+    const after = spend(both)
+    expect(contentsOf(after.resources, PILE)).toHaveLength(1)
+    expect(countResource(after.resources, slotsOf(after, 'red'), 'Fuel')).toBe(0)
+  })
+
+  it('lets a rival steal from the pile by type, once the slots have none', () => {
+    const state = withCard2(piled(stripSlots(stripSlots(fresh(), 'red'), 'yellow'), 'yellow', 'Relic', 1), 'red', 'bc20')
+    expect(guildPreludes(state, 'red').some((o) => o.kind === 'silver-tongues-resource' && o.rival === 'yellow' && o.resource === 'Relic')).toBe(true)
+    const step = preludeGuild(state, { ability: 'silver-tongues-resource', card: 'bc20', rival: 'yellow', resource: 'Relic' })
+    expect(contentsOf(step.state.resources, PILE)).toEqual([])
+    expect(countResource(step.state.resources, slotsOf(step.state, 'red'), 'Relic')).toBe(1)
+  })
+
+  it('places what its player steals, in place of their slots', () => {
+    const state = withCard2(piled(stripSlots(stripSlots(fresh(), 'red'), 'yellow'), 'red', 'Material', 0), 'red', 'bc20')
+    const rich = { ...state, resources: gain(state.resources, slotsOf(state, 'yellow'), 'Psionic').tracker }
+    const step = preludeGuild(rich, { ability: 'silver-tongues-resource', card: 'bc20', rival: 'yellow', resource: 'Psionic' })
+    expect(contentsOf(step.state.resources, PILE).map((t) => t.slice(0, t.indexOf('#')))).toEqual(['Psionic'])
+    expect(countResource(step.state.resources, slotsOf(step.state, 'red'), 'Psionic')).toBe(0)
+    expect(contentsOf(step.state.courtCards, CourtPile.discard())).toContain('bc20')
+    expect(step.state.log.some((l) => /stole Psionic from yellow/.test(l))).toBe(true)
+  })
+})
+
 describe('a mode closing Guild cards’ actions (RuleHooks.mayUseGuildActions)', () => {
   /** Red holds Mining Interest and Lattice Spies, with open slots for the first's Prelude. */
   const holder = (): GameState => withCard2(withCard2(stripSlots(fresh(), 'red'), 'red', 'bc02'), 'red', 'bc16')

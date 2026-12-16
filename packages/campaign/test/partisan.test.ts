@@ -42,6 +42,7 @@ import {
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { advanceForWins } from '../src/fates.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -310,6 +311,7 @@ describe('whole games with a Partisan', () => {
             expect(ask.actions.some((a) => a.type === 'turn/seize')).toBe(false)
           }
           r = applyExternal(r, player(ask, seed, i), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
           const at = objectiveOf(r.state, holder)!
           // Every player has a marker.
           expect(Object.keys(campaignState(r.state).objectives).sort()).toEqual([...r.state.factions].sort())
@@ -317,7 +319,7 @@ describe('whole games with a Partisan', () => {
           expect(at).toBeLessThanOrEqual(now)
           now = at
         }
-        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+        expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
 
         for (const line of r.state.log) {
           if (line.endsWith('an action card with Informants')) seen.spied += 1

@@ -457,8 +457,8 @@ describe('the initiative at setup (p4, 1B)', () => {
 })
 
 describe('Act I', () => {
-  it('stops after three chapters and names the power leader', () => {
-    for (const players of [2, 3, 4]) {
+  it('stops after three chapters and names the power leader, at three and four players', () => {
+    for (const players of [3, 4]) {
       for (let seed = 1; seed <= 6; seed++) {
         const end = playOut(setUp(players, seed).result, seed)
         expect(end.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
@@ -473,6 +473,20 @@ describe('Act I', () => {
           expect(end.continue.reason).toContain('Act I ended after 3 chapters')
         }
       }
+    }
+  })
+
+  it('goes on into Act II at two players, with the two fates built for it, and stops after its three chapters', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const end = playOut(setUp(2, seed).result, seed)
+      expect(end.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(end.state.act).toBe(2)
+      expect(end.state.chapter).toBe(3)
+      expect(Object.values(campaignState(end.state).fates).sort()).toEqual(['blight-speaker', 'pirate'])
+      const top = Math.max(...end.state.factions.map((f) => end.state.power[f] ?? 0))
+      expect(end.state.winners).toHaveLength(1)
+      expect(end.state.power[end.state.winners[0]!] ?? 0).toBe(top)
+      if (end.continue.kind === 'gameOver') expect(end.continue.reason).toContain('Act II ended after 3 chapters')
     }
   })
 

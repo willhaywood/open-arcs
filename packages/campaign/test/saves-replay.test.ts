@@ -19,6 +19,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   GUILD_OVERSEERS,
+  PIRATE_FLEET,
+  PIRATE_HOARD,
   SPORE_SHIPS,
   applyExternal,
   attachedTo,
@@ -43,6 +45,7 @@ import {
   flagshipSites,
   flagshipSystem,
   freshBoardStarports,
+  hoardTokens,
   leagueTokens,
   objectiveOf,
   openSlots,
@@ -92,7 +95,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|pirate|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -328,6 +331,45 @@ describe('the Magnate\'s saves', () => {
     expect(result.continue.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'spawn')).toBe(true)
     expect(spawnSystems(result.state, speaker).length).toBeGreaterThan(0)
     expect(objectiveOf(result.state, speaker)).toBeGreaterThan(0)
+  })
+
+  it("the Pirate's setup: a game of two in Act II with no option, the Pirate asked for its Flagship's system", () => {
+    const { options, result } = load('pirate-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pirate = result.continue.faction
+    expect(options.factions).toHaveLength(2)
+    expect(campaignState(result.state).dealUnbuiltFates).toBe(false)
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[pirate]).toBe('pirate')
+    expect(result.continue.actions.every((a) => a.type === 'campaign/flagship-place')).toBe(true)
+    expect(hasGuild(result.state, pirate, PIRATE_FLEET)).toBe(true)
+    expect(result.state.lores[pirate]).toContain(PIRATE_HOARD)
+    expect(objectiveOf(result.state, pirate)).toBe(24)
+  })
+
+  it("the Pirate Hoard's question: a stolen resource in the Pirate's open slot, the Hoard or the slot", () => {
+    const { result } = load('pirate-stash.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pirate = result.continue.faction
+    expect(campaignState(result.state).fates[pirate]).toBe('pirate')
+    expect(result.continue.actions.map((a) => [a.type, a['into']])).toEqual([
+      ['campaign/pirate-stash', 'hoard'],
+      ['campaign/pirate-stash', 'slot'],
+    ])
+    const onto = applyExternal(result, result.continue.actions[0]!, registry)
+    expect(hoardTokens(onto.state, pirate)).toContain(result.continue.actions[0]!['token'])
+  })
+
+  it('the Pirate Fleet: the Pirate choosing dice where only the Fleet opens raid dice, on its terms', () => {
+    const { result } = load('pirate-fleet.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pirate = result.continue.faction
+    expect(campaignState(result.state).fates[pirate]).toBe('pirate')
+    const rolls = result.continue.actions.filter((a) => a.type === 'battle/roll')
+    const raiding = rolls.filter((a) => Number(a['raid']) > 0)
+    expect(raiding.length).toBeGreaterThan(0)
+    expect(raiding.every((a) => a['limited'] === true)).toBe(true)
+    expect(Math.max(...raiding.map((a) => Number(a['raid'])))).toBe(3)
   })
 
   it("a Flagship's system: red asked as setup ends, before the first chapter, with nothing gained yet", () => {

@@ -64,6 +64,7 @@ const TITLES: Record<string, string> = {
   'campaign/stone-take': 'Stone-Speakers',
   'campaign/spy-give': 'Informants',
   'campaign/spy-return': 'Informants',
+  'campaign/pirate-stash': 'Pirate Hoard',
 }
 
 /** The resource a tile option turns on. */

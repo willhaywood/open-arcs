@@ -836,6 +836,65 @@ describe('rule hooks: where a mode changes a base rule', () => {
         expect([limited(built), limited(built, 'buildings'), limited(built, 'none')]).toEqual([all(crowd), all(crowd), 0])
       })
 
+      it("raidDice 'limited' and raidCap: open them, and the raid after takes resources alone, as many as the cap", () => {
+        const limit: GameState = { ...crowd, hooks: { raidDice: () => 'limited' } }
+        const pools = gather(limit)
+        expect(dice(limit, 'raid')).toBe(all(crowd))
+        // The pools with raid dice carry the terms to the raid; the others have none to carry.
+        expect(pools.filter((a) => (a['raid'] as number) > 0).every((a) => a['limited'] === true)).toBe(true)
+        expect(pools.filter((a) => a['raid'] === 0).some((a) => 'limited' in a)).toBe(false)
+
+        // The raid itself: yellow holds two resources and a Guild card, and red has three keys.
+        let resources = crowd.resources
+        for (const r of ['Fuel', 'Relic'] as const) resources = gain(resources, slotsOf(crowd, 'yellow'), r).tracker
+        const card = contentsOf(crowd.courtCards, 'court:deck').find((id) => id === 'bc13') ?? 'bc13'
+        const held: GameState = { ...crowd, resources, courtCards: move(crowd.courtCards, card, 'court:secured:yellow') }
+        const ctx = { faction: 'red', system: home, enemy: 'yellow', self: 0, intercepted: 0, ships: 0, buildings: 0, keys: 3, razed: false, then: STOP }
+        const raid = (st: GameState, terms: Record<string, unknown>) => advance(st, { type: 'battle/finish', ctx: { ...ctx, ...terms } }, defaultRegistry())
+        const takes = (c: Continue) => (c.kind === 'ask' ? c.actions.filter((a) => a.type === 'battle/raid-take') : [])
+
+        // Unlimited, the card is on offer beside the resources.
+        const open = takes(raid(held, {}).continue).map((a) => a['kind'])
+        expect(open).toContain('card')
+        const resourcesOffered = open.filter((k) => k === 'resource').length
+        expect(resourcesOffered).toBeGreaterThanOrEqual(2)
+        // Limited, resources alone, and with no answer from raidCap, none of them.
+        const capped = (cap: number | undefined): GameState => ({ ...held, hooks: { raidCap: () => cap } })
+        expect(takes(raid(held, { limited: true }).continue)).toEqual([])
+        expect(raid(held, { limited: true }).state.log).toContain('red may raid no more resources here')
+        const one = raid(capped(1), { limited: true })
+        expect(takes(one.continue).map((a) => a['kind'])).toEqual(Array(resourcesOffered).fill('resource'))
+        // One taken, and the raid stops with keys still to spend.
+        const cheap = takes(one.continue).reduce((a, b) => ((a['cost'] as number) <= (b['cost'] as number) ? a : b))
+        const after = advance(one.state, cheap, defaultRegistry())
+        expect(takes(after.continue)).toEqual([])
+        expect(after.state.log).toContain('red may raid no more resources here')
+
+        // What a mode keeps for yellow outside the slots (`alsoRaidable`): a Fuel, and a token that
+        // is no resource. A limited raid takes the Fuel and not the other.
+        const fuel = supplyOf(crowd.resources, 'Fuel').at(-1)!
+        const kept = (st: GameState): GameState => ({
+          ...st,
+          hooks: {
+            alsoRaidable: (_st, f) => (f === 'yellow' ? [{ token: fuel, keys: 2 }, { token: 'Golem#1', keys: 2 }] : undefined),
+            raidCap: () => 3,
+          },
+        })
+        const targets = (st: GameState, terms: Record<string, unknown>) => takes(raid(kept(st), terms).continue).map((a) => a['target'])
+        expect(targets(crowd, {})).toEqual(expect.arrayContaining([fuel, 'Golem#1']))
+        expect(targets(crowd, { limited: true })).toContain(fuel)
+        expect(targets(crowd, { limited: true })).not.toContain('Golem#1')
+        // Keeper's Trust guards the Fuel there as it guards one in a slot, from a thief with Fuel.
+        const keeper: GameState = {
+          ...crowd,
+          resources: gain(crowd.resources, slotsOf(crowd, 'red'), 'Fuel').tracker,
+          lores: { ...crowd.lores, yellow: [...(crowd.lores.yellow ?? []), 'lore21'] },
+          declared: [...crowd.declared, { ambition: 'Keeper', marker: { high: 6, low: 3 }, round: 0 }],
+        }
+        expect(targets(keeper, {})).not.toContain(fuel)
+        expect(targets(keeper, {})).toContain('Golem#1')
+      })
+
       it('interceptHits: adds to the hits an interception deals', () => {
         const base = interceptionRisk(crowd, home, 'red', 1, 0).hits
         expect(base).toBe(mine.length)

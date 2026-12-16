@@ -29,6 +29,7 @@ import type { EventStep } from '../src/index.js'
 import { markStep } from '../src/steps.js'
 import { noSummit } from './no-summit.js'
 import { rolled } from './read-on.js'
+import { atActTwo } from './act-one.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -626,6 +627,7 @@ describe('whole games, stopped at every step', () => {
             pool[(seed * 7 + i * 13) % pool.length]!
           before = r.state
           r = noSummit(applyExternal(r, chosen, registry), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
         }
 
         // Every stop is an answer in the journal, so a save holds each one.

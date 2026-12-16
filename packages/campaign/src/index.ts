@@ -116,6 +116,18 @@ export {
 export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
+export {
+  HOARD,
+  HOARD_RAID_KEYS,
+  PIRATE_ACT_TWO,
+  PIRATE_OBJECTIVE,
+  PIRATE_START,
+  fleetRaidCap,
+  gatesWithoutShips,
+  hoardScore,
+  hoardTokens,
+  richerTypes,
+} from './pirate.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export {
   BLIGHT_PIECES,

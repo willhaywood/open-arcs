@@ -58,6 +58,7 @@ import {
 } from '../src/index.js'
 import { noSummit } from './no-summit.js'
 import { readOn, rolled } from './read-on.js'
+import { atActTwo } from './act-one.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -1153,6 +1154,7 @@ describe('whole games with the campaign Court', () => {
             ((seed + i) % 3 !== 0 ? ask.actions.find((a) => a.type === 'campaign/council-crises') : undefined) ??
             pool[(seed * 7 + i * 13) % pool.length]!
           r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
 
           const { state } = r
           // The fifteen cards and the Council, each in exactly one pile of the Court, or scrapped

@@ -39,6 +39,7 @@ import { describe, expect, it } from 'vitest'
 import { COUNCIL_SLOT, campaignOptions, campaignRegistry, campaignState, fatesForSeats, isRegent, withCampaignState } from '../src/index.js'
 import { noSummit } from './no-summit.js'
 import { readOn, rolled } from './read-on.js'
+import { atActTwo } from './act-one.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -590,6 +591,7 @@ describe('whole games with lore in the Court', () => {
             pool[(seed * 7 + i * 13) % pool.length]!
           if (/lore/i.test(chosen.type) || /Tool Priests|Galactic Rifles/.test(String(chosen['label']))) loreActions += 1
           r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
 
           const { state } = r
           const piles = [
@@ -681,6 +683,7 @@ describe('whole games with the expansion lore in play', () => {
           const name = named(chosen)
           if (name !== undefined) used.add(name.toLowerCase())
           r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
         }
       }
     }

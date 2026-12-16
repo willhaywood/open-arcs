@@ -211,6 +211,9 @@ export const SPREADING_THE_FAITH = 'f08-03'
  */
 export const SPORE_SHIPS = 'f13-02'
 
+/** Pirate Fleet, the Pirate's Guild card. The raid dice it opens are the mode's to allow. */
+export const PIRATE_FLEET = 'f12-03'
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -229,6 +232,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(IMPERIAL_OFFICERS, 'Imperial Officers', 'Weapon', 0),
   guild(FAITHFUL_DISCIPLES, 'Faithful Disciples', 'Relic', 0),
   guild(SPORE_SHIPS, 'Spore Ships', 'Psionic', 0),
+  guild(PIRATE_FLEET, 'Pirate Fleet', 'Weapon', 0),
 ]
 
 const BY_ID = new Map(
