@@ -1,0 +1,64 @@
+import { portalSearch } from '@arcs/campaign'
+import type { Continue, FactionId, GameState } from '@arcs/engine'
+import { useEffect, useState } from 'react'
+
+import type { SeatView } from '../multiplayer/seat.js'
+import { colorOf } from '../theme.js'
+
+/**
+ * Campaign: a cover over the screen while the Pathfinder's Portal is hidden, in a game played on
+ * one screen (docs/26 section 2, ruling 2), and the planet once chosen, for its chooser's seat.
+ *
+ * The player to the Pathfinder's right chooses the Portal's planet in secret, on the map. Online,
+ * only their own screen offers the choice (`PRIVATE_ASKS` in `surfaces.ts`). On one screen every
+ * player sees it, so first this asks the table to pass the screen to the chooser, and the map's
+ * picks show once they say they have it. Nothing on the screen names the planet afterwards.
+ */
+export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }): JSX.Element | null {
+  const asked = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/pathfinder-secret')
+  const [shown, setShown] = useState(false)
+  // A later secret ask, in another game, is covered again.
+  useEffect(() => {
+    if (!asked) setShown(false)
+  }, [asked])
+  if (!asked || shown || view.kind !== 'hotseat' || cont.kind !== 'ask') return null
+  const chooser = cont.faction
+  const pathfinder = cont.actions[0]?.['pathfinder'] as FactionId
+  return (
+    <div className="secret-cover" role="dialog" aria-modal="true" aria-labelledby="secret-cover-title">
+      <div className="secret-cover-panel">
+        <h2 id="secret-cover-title" className="secret-cover-title">
+          Clues to the Portal
+        </h2>
+        <p>
+          Pass the screen to <b style={{ color: colorOf(chooser) }}>{chooser}</b>. They choose, in secret, the planet
+          where <b style={{ color: colorOf(pathfinder) }}>{pathfinder}</b>&apos;s Portal is. Everyone else looks away.
+        </p>
+        <button className="secret-cover-go" onClick={() => setShown(true)}>
+          I am {chooser}: show the map
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The Portal's planet, if this client may see it: the seat of the player who chose it, in a joined
+ * game, until the Portal is found. Nobody else, and nobody on one screen, where everyone looks.
+ */
+export function portalSecretFor(state: GameState, view: SeatView): string | undefined {
+  const search = portalSearch(state)
+  if (search === undefined || search.found || view.kind !== 'seat' || view.faction !== search.chooser) return undefined
+  return search.planet
+}
+
+/** Campaign: the Portal's planet, beside the seat badge of the player who chose it (`portalSecretFor`). */
+export function PortalSecret({ state, view }: { state: GameState; view: SeatView }): JSX.Element | null {
+  const planet = portalSecretFor(state, view)
+  if (planet === undefined) return null
+  return (
+    <span className="portal-secret" title="Only you see this: the planet you chose for the Pathfinder's Portal. Do not hint at it.">
+      Portal <b>{planet}</b>
+    </span>
+  )
+}

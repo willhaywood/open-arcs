@@ -22,6 +22,7 @@ import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
+import { PATHFINDER_ACT_TWO } from './pathfinder.js'
 import { PIRATE_ACT_TWO } from './pirate.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
@@ -57,7 +58,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   partisan: { 1: PARTISAN_ACT_ONE },
   admiral: { 1: ADMIRAL_ACT_ONE },
   believer: { 1: BELIEVER_ACT_ONE },
-  pathfinder: {},
+  pathfinder: { 2: PATHFINDER_ACT_TWO },
   hegemon: {},
   'planet-breaker': {},
   pirate: { 2: PIRATE_ACT_TWO },

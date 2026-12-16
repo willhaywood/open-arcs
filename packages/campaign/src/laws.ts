@@ -49,6 +49,7 @@ import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
+import { pathfinderPreludes } from './pathfinder.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
@@ -161,10 +162,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   cardLost: leagueLost,
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
-  // (`caretaker.ts`). And a Flagship's Slipstream Drive, once a turn (`flagship-move.ts`).
+  // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). And the
+  // Pathfinder's Uncovering Clues (`pathfinder.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
+    ...pathfinderPreludes(state, faction, then),
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside

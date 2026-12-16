@@ -7588,3 +7588,77 @@ button {
   border: none;
   border-radius: 10px;
 }
+
+/* --- the cover while the Pathfinder's Portal is hidden (SecretCover) --------
+   Opaque enough that the table reads it as "look away", over everything but the topbar. */
+.secret-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 380;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 6, 10, 0.94);
+}
+.secret-cover-panel {
+  width: min(460px, 100%);
+  background: #0b0d13;
+  border: 1px solid var(--gold-dim);
+  border-radius: 14px;
+  padding: 22px 22px 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.secret-cover-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.secret-cover-panel p {
+  margin: 0 0 10px;
+  color: var(--text);
+}
+.secret-cover-panel b {
+  text-transform: capitalize;
+}
+.secret-cover-go {
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--gold);
+  color: #14100a;
+  border: none;
+  border-radius: 10px;
+}
+
+/* Campaign: the Portal's planet, beside the seat badge of the player who chose it (PortalSecret). */
+.portal-secret {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.portal-secret b {
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}

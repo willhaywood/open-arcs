@@ -115,6 +115,7 @@ export function PreludeScreen({
   const guild = asked.filter((a) => a.type === 'turn/prelude-guild')
   const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
   const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
+  const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')
   const spends = asked.filter(
     (a) =>
       a.type === 'turn/prelude-spend' ||
@@ -258,6 +259,30 @@ export function PreludeScreen({
                         <span className="pr-card-what">
                           {face === undefined ? '' : GOLEM_DOES[face.kind]}
                         </span>
+                      </span>
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Campaign: the Pathfinder's Uncovering Clues, a search of the Flagship's planet (`pathfinder.ts`). */}
+        {searches.length > 0 ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Uncovering Clues — search {String(searches[0]!['system'])}</h3>
+            <div className="pr-cards">
+              {searches.map((a) => {
+                const r = String(a['resource'])
+                return (
+                  <div key={r} className="pr-card-slot">
+                    <button className="pr-card search" onClick={() => store.apply(a)} title={String(a['label'])}>
+                      <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt="" />
+                      <span>
+                        <span className="pr-card-name">Spend {r}</span>
+                        <br />
+                        <span className="pr-card-what">A Clue or the Portal, then its gains</span>
                       </span>
                     </button>
                   </div>

@@ -47,11 +47,13 @@ export type {
   Act,
   BlightStrike,
   CampaignState,
+  Clue,
   Deal,
   EventRoll,
   EventStep,
   FateId,
   Policy,
+  PortalSearch,
   Resolution,
   Standing,
   Summit,
@@ -116,6 +118,23 @@ export {
 export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
+export {
+  CLUES_TO_THE_PORTAL,
+  CLUE_TOKENS,
+  PATHFINDER_ACT_TWO,
+  PATHFINDER_OBJECTIVE,
+  PATHFINDER_START,
+  UNCOVERING_CLUES,
+  clueAt,
+  pathfinderPreludes,
+  planetsInPlay,
+  playerToTheRight,
+  portalSearch,
+  searchPayments,
+  searchable,
+  tokenFor,
+  typesFromElsewhere,
+} from './pathfinder.js'
 export {
   HOARD,
   HOARD_RAID_KEYS,

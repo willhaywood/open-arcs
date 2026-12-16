@@ -389,6 +389,31 @@ export interface CampaignState {
   readonly nextFateDraw: Readonly<Partial<Record<FactionId, readonly FateId[]>>>
   /** The fate each fate player chose for the next act, once the choices are revealed. */
   readonly nextFates: Readonly<Partial<Record<FactionId, FateId>>>
+  /** The Pathfinder's search for the Portal in Act II (`pathfinder.ts`), from their setup on. */
+  readonly portal: PortalSearch | undefined
+}
+
+/** A Clue token at a planet: a Check, or an X. */
+export interface Clue {
+  readonly system: SystemId
+  readonly kind: 'check' | 'x'
+}
+
+/**
+ * The Pathfinder's search for the Portal (`pathfinder.ts`). `planet` is the secret: chosen by
+ * `chooser` at the Pathfinder's setup and kept off every screen but theirs. Nothing in a client's
+ * state can be kept from it, as a rival's hand cannot (docs/26 section 1).
+ */
+export interface PortalSearch {
+  readonly pathfinder: FactionId
+  /** The player to the Pathfinder's right, who holds Clues to the Portal. */
+  readonly chooser: FactionId
+  /** The planet the Portal is at. Undefined until it is chosen. */
+  readonly planet: SystemId | undefined
+  /** The Clue tokens on the map, the first placed first. */
+  readonly clues: readonly Clue[]
+  /** Whether the Portal token has been placed: the Clues and both ability cards are scrapped. */
+  readonly found: boolean
 }
 
 /** A player's Resolution card for one act, as the act left it (`resolution.ts`). */
@@ -441,6 +466,7 @@ const NOT_STARTED: CampaignState = {
   actPower: {},
   nextFateDraw: {},
   nextFates: {},
+  portal: undefined,
 }
 
 /**

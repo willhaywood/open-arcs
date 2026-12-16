@@ -724,6 +724,8 @@
     "campaign/blight-speaker-replenish(faction=\"blue\",system=\"4-Gate\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
     "campaign/blight-speaker-replenish(faction=\"blue\",system=\"1-Hex\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
     "campaign/blight-speaker-replenish(faction=\"blue\",system=\"5-Arrow\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
-    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"2-Crescent\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})"
+    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"2-Crescent\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
+    "campaign/flagship-place(faction=\"white\",start={\"slipstream\":\"Starport\",\"hull\":\"City\"},system=\"4-Gate\",then={\"type\":\"campaign/pathfinder-hide\",\"faction\":\"white\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"}})",
+    "campaign/pathfinder-secret(faction=\"blue\",pathfinder=\"white\",system=\"1-Crescent\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"})"
   ]
 }

@@ -34,6 +34,7 @@ import {
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
 import {
+  CLUES_TO_THE_PORTAL,
   FATE,
   HEARTH,
   POLICY_NAME,
@@ -42,6 +43,7 @@ import {
   leagueHolder,
   hoardTokens,
   leagueTokens,
+  portalSearch,
   standing,
   trustTokens,
 } from '@arcs/campaign'
@@ -116,6 +118,12 @@ interface FactionBoard {
    * holder's to spend and count toward their ambitions.
    */
   hoard: readonly TokenArt[]
+  /**
+   * Campaign only, and only for the player to the Pathfinder's right while the Portal is unfound:
+   * the Pathfinder whose Clues to the Portal they hold. The planet is secret, and not on any board
+   * (`PortalSecret`).
+   */
+  clues: FactionId | undefined
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -145,6 +153,12 @@ function inSupply(state: GameState, faction: FactionId, piece: string): number {
   return contentsOf(state.figures, Location.reserve(faction)).filter(
     (id) => parseFigureId(id).piece === piece,
   ).length
+}
+
+/** The Pathfinder whose Clues to the Portal `faction` holds, if they hold it and the Portal is unfound. */
+function cluesHeld(state: GameState, faction: FactionId): FactionBoard['clues'] {
+  const search = portalSearch(state)
+  return search === undefined || search.found || search.chooser !== faction ? undefined : search.pathfinder
 }
 
 function read(state: GameState, faction: FactionId): FactionBoard {
@@ -183,6 +197,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
         ? contentsOf(state.resources, HEARTH).map((id) => tokenArt(state, id))
         : [],
     hoard: hoardTokens(state, faction).map((id) => tokenArt(state, id)),
+    clues: cluesHeld(state, faction),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     flagship: flagshipOn(state, faction),
@@ -693,7 +708,30 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
           }
         />
       ))}
+      {/* Campaign: the Pathfinder's Clues to the Portal, held by the player to their right. */}
+      {board.clues === undefined ? null : <CluesPill pathfinder={board.clues} holder={board.faction} />}
     </div>
+  )
+}
+
+/**
+ * Campaign: Clues to the Portal, on the board of the player who holds it. That they hold it is
+ * public; the planet they chose is not, and is drawn only for their own seat (`PortalSecret`).
+ */
+function CluesPill({ pathfinder, holder }: { pathfinder: FactionId; holder: FactionId }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        className="pb-guild pb-drafted lore pb-clues"
+        title={`Clues to the Portal — ${holder} holds it for ${pathfinder}, the Pathfinder. The Portal's planet is secret, click to read`}
+        onClick={() => setOpen(true)}
+      >
+        <span className="pb-guild-name">Clues to the Portal</span>
+      </button>
+      {open ? <FateReader fate="pathfinder" act={2} first={CLUES_TO_THE_PORTAL} onClose={() => setOpen(false)} /> : null}
+    </>
   )
 }
 

@@ -141,6 +141,7 @@ import {
   performFateSetUp,
 } from './next-act.js'
 import { performLeague, performLeagueGain } from './magnate.js'
+import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
 import {
   afterInitiative,
@@ -248,6 +249,7 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
  */
 const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advance) => RuleResult | undefined)[] = [
   performBlightSpeaker,
+  performPathfinder,
   performPirate,
   performFlagship,
   performFlagshipMoves,

@@ -1,7 +1,7 @@
 # 26. The four Flagship fates
 
 Status: **proposed 2026-12-16.** A design for the implementation sessions. The Pirate is built
-(PR H1, section 3.1); the other three are not.
+(PR H1, section 3.1), and the Pathfinder (PR H2, section 2.1); the other two are not.
 It follows [24](24-act-two-frame.md) (the act frame, and the Blight Speaker as the first Act II
 fate) and [25](25-flagships.md) (the Flagship, built in G1 to G5), whose decisions stand.
 
@@ -96,6 +96,41 @@ rules out the board's pieces.
 
 **Size.** The reference's file is about 150 lines; Act II is most of it.
 
+### 2.1 As built (PR H2)
+
+Verified in the source of PR H2. The seven rulings above stand as written. No engine change.
+
+- **The search is a record in the campaign state**, `portal`: the Pathfinder, the chooser, the
+  secret planet, the Clues on the map oldest first, and whether the Portal is found
+  (`pathfinder.ts`). The tokens are not figures: nothing moves them but a search, and nothing on
+  the map counts them. The map draws each Clue at its planet with the figure art, and the
+  Portal once it is found.
+- **The two ability cards are not held cards.** Neither carries anything, so they are read in the
+  fate reader (`FATE.pathfinder.abilities`, the second marked as held by the player to the
+  Pathfinder's right) and are not lore or Guild cards. The chooser's board wears a "Clues to the
+  Portal" pill until the Portal is found.
+- **Uncovering Clues** is a mode Prelude action (`preludeExtras`), one option for each type that
+  pays, drawn as a section of the Prelude screen. It returns to the Prelude, so a Slipstream move
+  and a second search may follow in the same Prelude. The payment is a spend, from the slots
+  first, as the Pirate's ruling 2 has it.
+- **The secret.** The ask, `campaign/pathfinder-secret`, is picked on the map and is private
+  (`PRIVATE_ASKS`). On one screen a cover, `SecretCover`, asks the table to pass the screen to
+  the chooser first. Online, the planet is drawn beside the seat badge of its chooser alone
+  (`PortalSecret`), until the Portal is found. As with a hand, it is in every client's copy of
+  the state: the seat views are not a security boundary (`multiplayer/seat.ts`).
+- **The Resolution's failed side** names the planet in its custom step, the secret being out
+  once the act ends.
+
+A reading made while building, a default: *a Check at 1 is placed and logged, and the marker
+stays.* The card's "cannot complete" is read as a floor of 1 for a Check, not as a Check placed
+without its token.
+
+**The draw at three players.** Three fates built for Act II cover a table of three, so from H2 a
+three-player game goes on into Act II and ends after it. The new-game screen's note is unchanged
+("Two players: Acts I and II. Three or four: Act I. No bots."): the project owner chose not to
+advertise Act II at three players until all the Act II fates are built, and the note is reworded
+then. The Pirate's whole-game test plays 32 seeds, as the third fate changes the deals.
+
 ## 3. The Pirate (F12)
 
 **Setup.** The Flagship. Gain the Pirate Hoard (lore) and the Pirate Fleet (a protected Weapon
@@ -187,10 +222,10 @@ Readings made while building, each a default:
 two-player game goes on into Act II, the Pirate and the Blight Speaker dealt, and ends after it
 (docs/24 section 7, rule 4). Section 1 placed this at the fourth PR, which holds for four players
 only. The Act I whole-game tests stop at the stop between the acts (`test/act-one.ts`), and a
-whole-game test plays sixteen two-player games through Act II with the Pirate. The new-game
-screen's note reads "Two players: Acts I and II. Three or four: Act I. No bots.", the project
-owner's choice of words; the next fate built opens Act II to three players, and its PR updates the
-note.
+whole-game test plays two-player games through Act II with the Pirate: 16 in H1, and 32 from H2,
+whose third fate built changes the deals. The new-game screen's note reads "Two players: Acts I
+and II. Three or four: Act I. No bots.", the project owner's choice of words. It stays when the
+next fate built opens Act II to three players (section 2.1).
 
 ## 4. The Hegemon (F10)
 
