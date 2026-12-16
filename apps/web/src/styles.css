@@ -7535,3 +7535,56 @@ button {
     animation: none;
   }
 }
+
+/* --- the notice for phones and tablets (MobileNotice) ----------------------
+   Over everything, the topbar included: it is read before anything else is played. */
+.mobile-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(3px);
+}
+.mobile-notice-panel {
+  width: min(420px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: #0b0d13;
+  border: 1px solid var(--gold-dim);
+  border-radius: 14px;
+  padding: 22px 22px 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.mobile-notice-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.mobile-notice-panel p {
+  margin: 0 0 10px;
+  color: var(--text);
+}
+.mobile-notice-continue {
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--gold);
+  color: #14100a;
+  border: none;
+  border-radius: 10px;
+}

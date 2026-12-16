@@ -2,6 +2,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './App.js'
+import { MobileNotice } from './components/MobileNotice.js'
 import { MULTIPLAYER_URL } from './multiplayer/config.js'
 import { parseLink, recall } from './multiplayer/link.js'
 import { store } from './store.js'
@@ -33,5 +34,6 @@ if (link !== null && link !== undefined && MULTIPLAYER_URL !== null) {
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
+    <MobileNotice />
   </React.StrictMode>,
 )
