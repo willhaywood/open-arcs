@@ -716,6 +716,7 @@
     "campaign/choose-fate(faction=\"red\",fate=\"pacifist\",then={\"type\":\"campaign/act-over\"})",
     "campaign/act-setup(faction=\"yellow\")",
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-blight\",\"part\":\"planets\"})",
-    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-ambitions\"})"
+    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-ambitions\"})",
+    "campaign/flagship-place(faction=\"yellow\",start={\"tractor\":\"Starport\",\"defense\":\"Starport\"},system=\"6-Arrow\",then={\"type\":\"campaign/pirate-replenish\",\"faction\":\"yellow\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"blue\"}})"
   ]
 }

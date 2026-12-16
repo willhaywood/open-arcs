@@ -88,6 +88,7 @@ import {
 } from '../src/index.js'
 import type { Row, Slot, StartingPieces } from '../src/index.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
+import { actOneOver, atActTwo } from './act-one.js'
 import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -2735,6 +2736,8 @@ describe('whole games with a Flagship for every player and the lore between them
       let r: RuleResult = startGame({ ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }, registry)
       let dealt = false
       for (let i = 0; i < 12000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        // Two players go on into Act II, where a fate gains a Flagship: these games are Act I's.
+        if (atActTwo(r)) break
         const answer = player(r.continue, random)
         if (!dealt && r.state.chapter === 1) {
           dealt = true
@@ -2749,7 +2752,7 @@ describe('whole games with a Flagship for every player and the lore between them
         }
         r = applyExternal(r, answer, registry)
       }
-      expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(actOneOver(r), `seed ${seed}`).toBe(true)
       for (const line of r.state.log) {
         if (/Flagship went with/.test(line)) seen.alongside += 1
         if (/sprinted .*the Flagship/.test(line)) seen.sprinted += 1

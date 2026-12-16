@@ -7,16 +7,20 @@
  */
 
 import {
+  ACT_TWO_FATES,
   ADVOCATE_OBJECTIVE,
   FATE,
   FATES,
   FOUNDER_OBJECTIVE,
   MAGNATE_OBJECTIVE,
+  PIRATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
+  actDrawnFor,
   advance,
   campaignOptions,
   campaignState,
   fatesForSeats,
+  isBuilt,
   withCampaignState,
 } from '@arcs/campaign'
 import {
@@ -114,6 +118,16 @@ describe('a fate, read off the game', () => {
       expect(sheet.left).toBe(sheet.start)
       expect(sheet.standing).toBe('First Regent')
     }
+  })
+
+  it('has a start of its own for every fate built for the act it is drawn for', () => {
+    const base = campaign(FOUR.slice(0, 2), 'yellow')
+    for (const fate of [...FATES, ...ACT_TWO_FATES.filter((f) => isBuilt(f, 2))]) {
+      const state = withCampaignState({ ...base, act: actDrawnFor(fate) }, { fates: { ...campaignState(base).fates, yellow: fate } })
+      expect(fateSheet(state, 'yellow')!.start, fate).toBeGreaterThan(0)
+    }
+    const pirate = withCampaignState({ ...base, act: 2 }, { fates: { ...campaignState(base).fates, yellow: 'pirate' } })
+    expect(fateSheet(pirate, 'yellow')!.start).toBe(PIRATE_OBJECTIVE[2])
   })
 
   it('reads the Founder the same way: its own start, its one card, and a Regent until it leaves', () => {
@@ -324,10 +338,10 @@ describe('the fate reader', () => {
   })
 
   it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
-    expect(fateFaces('pirate').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
-      ['Objective', 'f12/f12-01b.webp'],
-      ['Fate card', 'fate/fate12.webp'],
-      ['Setup', 'f12/f12-01a.webp'],
+    expect(fateFaces('pathfinder').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f09/f09-01b.webp'],
+      ['Fate card', 'fate/fate09.webp'],
+      ['Setup', 'f09/f09-01a.webp'],
     ])
     const html = renderToStaticMarkup(
       createElement(FateReaderBody, { fate: 'planet-breaker', face: 'fate', onFace: noop, onClose: noop }),
@@ -341,7 +355,15 @@ describe('the fate reader', () => {
   it('reads an Act II fate that is built in full, for either act: its objective by name and the card its setup gives', () => {
     expect(readInFull('blight-speaker')).toBe(true)
     expect(readInFull('blight-speaker', 2)).toBe(true)
-    expect(readInFull('pirate', 2)).toBe(false)
+    expect(readInFull('pirate', 2)).toBe(true)
+    expect(readInFull('pathfinder', 2)).toBe(false)
+    expect(fateFaces('pirate', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f12/f12-01b.webp'],
+      ['Fate card', 'fate/fate12.webp'],
+      ['Setup', 'f12/f12-01a.webp'],
+      ['Pirate Hoard', 'f12/f12-02.webp'],
+      ['Pirate Fleet', 'f12/f12-03.webp'],
+    ])
     expect(readInFull('steward')).toBe(true)
     expect(readInFull('steward', 2)).toBe(false)
     for (const act of [1, 2] as const) {

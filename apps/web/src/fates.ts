@@ -16,6 +16,7 @@ import {
   PARTISAN_OBJECTIVE,
   FOUNDER_OBJECTIVE,
   MAGNATE_OBJECTIVE,
+  PIRATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
   fateOf,
   fatesForSeats,
@@ -69,6 +70,7 @@ const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>
   partisan: PARTISAN_OBJECTIVE,
   admiral: ADMIRAL_OBJECTIVE,
   believer: BELIEVER_OBJECTIVE,
+  pirate: PIRATE_OBJECTIVE,
   'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
 }
 

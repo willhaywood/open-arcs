@@ -151,6 +151,20 @@ export interface RuleHooks {
    */
   readonly alsoStealable?: (state: GameState, faction: FactionId) => readonly { token: string; from: string }[] | undefined
   /**
+   * Resources a mode keeps for `faction` outside their slots that are theirs to spend as if they
+   * were in a slot: the campaign's Pirate Hoard. A Prelude spends from the slots first, and a
+   * rival's steal of a resource by its type takes from the slots first too. With no answer, only
+   * the slots are spent.
+   */
+  readonly alsoSpendable?: (state: GameState, faction: FactionId) => readonly string[] | undefined
+  /**
+   * A resource `thief` steals, `token`, still where it is taken from, and `then`, what comes once
+   * it is placed. A mode with a place of its own for stolen resources (the campaign's Pirate
+   * Hoard) answers by placing it, asking the thief where if it may go to more than one place, and
+   * going on to `then`. With no answer, it goes to the thief's slots as any gain does.
+   */
+  readonly stealInto?: (state: GameState, thief: FactionId, token: string, then: Action) => RuleResult | undefined
+  /**
    * A secured card `faction` has just lost to Outrage of its suit (`outrage.ts`). A mode answers
    * with what goes with it: the campaign's Merchant League takes the resources on it back to the
    * supply. With no answer, only the card goes.
@@ -216,7 +230,9 @@ export interface RuleHooks {
    *
    *   - `'open'`: here, as if the defender had a building in the system;
    *   - `'buildings'`: only with defending buildings in the system, however few are on the map;
-   *   - `'none'`: none may be collected, whatever the attacker holds.
+   *   - `'none'`: none may be collected, whatever the attacker holds;
+   *   - `'limited'`: here, as with `'open'`, but the raid that follows takes resources and nothing
+   *     else, and no more than `raidCap` allows (the campaign's Pirate Fleet).
    *
    * A card that opens or shuts raid dice (Raider Exosuits, Hidden Harbors) is read after the first
    * two as it is after the base limit. With no answer, the base limit.
@@ -226,7 +242,13 @@ export interface RuleHooks {
     attacker: FactionId,
     enemy: ColorId,
     system: SystemId,
-  ) => 'open' | 'buildings' | 'none' | undefined
+  ) => 'open' | 'buildings' | 'none' | 'limited' | undefined
+  /**
+   * How many resources a raid may take whose dice were collected under `raidDice`'s `'limited'`,
+   * asked once the hits are dealt and before the raid: the campaign's Pirate Fleet, one for each
+   * damaged defending ship. With no answer, none.
+   */
+  readonly raidCap?: (state: GameState, attacker: FactionId, enemy: ColorId, system: SystemId) => number | undefined
   /**
    * Hits an interception deals for `defender` in `system` beyond one for each fresh ship of its
    * fleet: the campaign's Defense Array. Base: none.

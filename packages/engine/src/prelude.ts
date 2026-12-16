@@ -157,10 +157,13 @@ export type PreludeOffer =
   /** Spend a token for nothing, to free the slot. */
   | { kind: 'discard'; resource: Resource }
 
-/** Distinct resource types the faction can actually spend (usable slots only). */
+/**
+ * Distinct resource types the faction can actually spend: their usable slots, and what a mode
+ * keeps for them outside the slots to spend as their own (`RuleHooks.alsoSpendable`).
+ */
 export function spendable(state: GameState, faction: FactionId): Resource[] {
   const capacity = slotsOf(state, faction)
-  const held = heldTokens(state.resources, capacity).map(
+  const held = [...heldTokens(state.resources, capacity), ...(state.hooks.alsoSpendable?.(state, faction) ?? [])].map(
     (id) => parseResourceToken(id).resource,
   )
   return [...new Set(held)]

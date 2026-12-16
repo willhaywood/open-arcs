@@ -27,6 +27,8 @@ import {
   INFORMANTS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  PIRATE_FLEET,
+  PIRATE_HOARD,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   STONE_SPEAKERS,
@@ -179,7 +181,18 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
   pathfinder: { name: 'Pathfinder', set: 9, actTwo: 1, cards: [] },
   hegemon: { name: 'Hegemon', set: 10, actTwo: 1, cards: [] },
   'planet-breaker': { name: 'Planet Breaker', set: 11, actTwo: 1, cards: [] },
-  pirate: { name: 'Pirate', set: 12, actTwo: 1, cards: [] },
+  pirate: {
+    name: 'Pirate',
+    objective: 'Grow Your Hoard of Resources',
+    set: 12,
+    actTwo: 1,
+    cards: [PIRATE_HOARD, PIRATE_FLEET],
+    advances: [
+      '1 for each resource on their Pirate Hoard',
+      '2 for each type of which their Hoard holds more than every rival',
+    ],
+    when: 'at the end of each chapter',
+  },
   'blight-speaker': {
     name: 'Blight Speaker',
     objective: 'Contact an Ancient Intelligence',

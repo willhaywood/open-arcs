@@ -49,6 +49,7 @@ import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
+import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
@@ -110,12 +111,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   /*
    * The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`), and the
    * Merchant League's resources are its holder's (`magnate.ts`). Both are frozen, and "frozen
-   * resources still add to your ambitions" (p27).
+   * resources still add to your ambitions" (p27). Not a law: the Pirate Hoard's resources count
+   * toward its holder's ambitions, as its card reminds (`pirate.ts`).
    */
   alsoHolds(state, faction, resource) {
-    const trust = trustHolding(state, faction, resource)
-    const league = leagueHolding(state, faction, resource)
-    return trust === undefined && league === undefined ? undefined : (trust ?? 0) + (league ?? 0)
+    const held = [
+      trustHolding(state, faction, resource),
+      leagueHolding(state, faction, resource),
+      hoardHolding(state, faction, resource),
+    ].filter((n) => n !== undefined)
+    return held.length === 0 ? undefined : held.reduce((a, b) => a + b, 0)
   },
 
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
@@ -132,8 +137,17 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
 
-  // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`).
-  alsoRaidable: hearthRaidable,
+  // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`), and the
+  // resources on the Pirate Hoard, 2 keys each (`pirate.ts`).
+  alsoRaidable: (state, faction) => {
+    const held = [...(hearthRaidable(state, faction) ?? []), ...hoardRaidable(state, faction)]
+    return held.length === 0 ? undefined : held
+  },
+
+  // Not a law: the Pirate Hoard's resources are its holder's to spend, and a resource its holder
+  // steals may go onto it (`pirate.ts`).
+  alsoSpendable: hoardSpendable,
+  stealInto: stealIntoHoard,
 
   // Frozen resources, on the Imperial Trust and the Merchant League: no raid cost, so a raid
   // takes none, but "Rivals can steal and take frozen resources" (p21, p27; `edicts.ts`).
@@ -211,10 +225,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   pieceLabel: boardPieceLabel,
 
   // A Flagship in battle (p23-25; `flagship.ts`): its dice, its Defense Array, the limit on raid
-  // dice against its player, and the board that takes its hits.
+  // dice against its player, and the board that takes its hits. Not a law: the Pirate Fleet opens
+  // raid dice the rest shut, on its terms (`pirate.ts`).
   battleDice: (state, color, s) => (isFaction(color) ? flagshipDice(state, color, s) : undefined),
   interceptHits: (state, color, s) => (isFaction(color) ? flagshipIntercept(state, color, s) : undefined),
-  raidDice: (state, _attacker, enemy, s) => (isFaction(enemy) ? flagshipRaidLimit(state, enemy, s) : undefined),
+  raidDice: (state, attacker, enemy, s) =>
+    isFaction(enemy) ? fleetRaidDice(state, attacker, enemy, s, flagshipRaidLimit(state, enemy, s)) : undefined,
+  raidCap: (state, _attacker, enemy, s) => (isFaction(enemy) ? fleetRaidCap(state, enemy, s) : undefined),
   alsoHit: (state, color, s) => (isFaction(color) ? hittable(state, color, s) : undefined),
 
   // Lore and a Flagship (p25; `flagship.ts`): the piece is a fresh Loyal ship, and its board's

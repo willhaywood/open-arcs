@@ -1,6 +1,7 @@
 # 26. The four Flagship fates
 
-Status: **proposed 2026-12-16.** A design for the implementation sessions. No code is written.
+Status: **proposed 2026-12-16.** A design for the implementation sessions. The Pirate is built
+(PR H1, section 3.1); the other three are not.
 It follows [24](24-act-two-frame.md) (the act frame, and the Blight Speaker as the first Act II
 fate) and [25](25-flagships.md) (the Flagship, built in G1 to G5), whose decisions stand.
 
@@ -42,6 +43,8 @@ All verified unless marked.
   covers a table of four (docs/24 section 7, rule 4). From the fourth of these PRs on, a game
   reaches Act II without the development option. The preview note on the new-game screen
   ("Act I, no bots.") is then out of date, and that PR asks the project owner for its new words.
+  *Corrected in section 3.1:* a game of two reaches Act II from the first of these PRs, and the
+  note now reads "Two players: Acts I and II. Three or four: Act I. No bots."
 - **The development Flagship option goes** in the last PR, as docs/25 section 6 planned. The
   tests and saves that use it start from a fate instead.
 - **Tokens on planets.** The Pathfinder's Clues and Portal, the Hegemon's Banners, and the Planet
@@ -138,6 +141,56 @@ by the session that builds it.*
    agrees on both.
 
 **Size.** About 120 lines in the reference, and about 60 more in its shared files.
+
+### 3.1 As built (PR H1)
+
+Verified in the source of PR H1. The seven rulings above stand as written.
+
+- **The Hoard is a pile, not a slot.** The plan's inference above (a slot on a card, as Ancient
+  Holdings') did not hold. The Hoard is built as the Caretaker's Golem Hearth is: the lore card in
+  the engine's `FATE_LORE` (`PIRATE_HOARD`), and a pile of its own in the resource tracker
+  (`HOARD` in `pirate.ts`), outside `slotsOf`. Outrage, gains and the settling of slots never
+  touch it, so it needs no exemption. Two existing hooks reach it: `alsoHolds` (ambitions and
+  Keeper's cards) and `alsoRaidable` (2 keys, one token of each type on offer, as the Hearth's).
+- **Two new engine hooks.** `alsoSpendable` adds a mode's tokens to what a player may spend; a
+  spend takes from the slots first. `stealInto` lets a mode place a stolen resource. The engine
+  asks it at a raid's take and at Silver-Tongues, and the campaign at a raid of the Free States.
+- **The Fleet's dice** are a fourth answer to `raidDice`, `'limited'`, with a new hook,
+  `raidCap`. The dice open, and the terms ride on the dice pool into the battle's context. The
+  cap is read once the hits are dealt. A limited raid offers resources only, no Guild card and no
+  Golem, and at the cap it ends with any keys left unspent; the log says so. Against Sworn
+  Guardians it takes nothing.
+- **Keeper's Trust** now also guards a resource a mode keeps outside the slots from a raid, as it
+  guards the slots'. Before H1 no raidable token outside the slots was a resource.
+- **The asks.** The Hoard's question is a dialog with its two answers, drawn by `AskModal`
+  (`campaign/pirate-stash`). The gates of a short replenish are picked on the map
+  (`campaign/pirate-gate`). Both are claimed in `surfaces.ts`. The Hoard's resources are drawn on
+  its card's pill on the player's board, with a badge for the 2-key raid cost, and listed beside
+  the card when it is opened. The dice picker says when raid dice are the Fleet's, on its terms.
+
+Readings made while building, each a default:
+
+1. *The steals that reach the Hoard* are a raid's resource, the Free States' included, and
+   Silver-Tongues'. An Outlaw's steal from the Trust at the Council and the Interests' steals fill
+   the slots, as their own rules place what they take.
+2. *A spend takes from the slots before the Hoard.* The Prelude's discard with no effect is a
+   spend, so it may take a Hoard resource when the slots hold none of the type.
+3. *The Edicts' collection, the Summit's cheapest resource and a Cartel's discard at Tycoon* read
+   the slots only, as the card names none of them.
+4. *Raider Exosuits with the Fleet.* Where both would open raid dice, the dice are the Fleet's,
+   on its terms. Ruling 4's "one card or the other" is not asked: a Pirate holding both cannot
+   take the Exosuits' one unlimited die there. Holding both is rare, and asking would mean a
+   second set of dice pools.
+5. *A limited raid takes no Golem*, as a Golem is not a resource.
+
+**The draw at two players.** Two fates built for Act II cover a table of two, so from H1 a
+two-player game goes on into Act II, the Pirate and the Blight Speaker dealt, and ends after it
+(docs/24 section 7, rule 4). Section 1 placed this at the fourth PR, which holds for four players
+only. The Act I whole-game tests stop at the stop between the acts (`test/act-one.ts`), and a
+whole-game test plays sixteen two-player games through Act II with the Pirate. The new-game
+screen's note reads "Two players: Acts I and II. Three or four: Act I. No bots.", the project
+owner's choice of words; the next fate built opens Act II to three players, and its PR updates the
+note.
 
 ## 4. The Hegemon (F10)
 

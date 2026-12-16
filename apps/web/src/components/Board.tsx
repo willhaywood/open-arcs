@@ -126,7 +126,9 @@ function uprisingSystems(
       a.type === 'campaign/blight-speaker-replenish' ||
       a.type === 'campaign/blight-speaker-spawn' ||
       // A new Flagship's system.
-      a.type === 'campaign/flagship-place'
+      a.type === 'campaign/flagship-place' ||
+      // The Pirate's replenish, when the supply is short of a ship for every gate.
+      a.type === 'campaign/pirate-gate'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -1272,6 +1274,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                             ? 'Spawn — click a system where you control a fresh Blight'
                             : placeType === 'campaign/flagship-place'
                               ? 'Flagship — click a system with your pieces to place it'
+                              : placeType === 'campaign/pirate-gate'
+                                ? 'Replenish your fleet — click a gate to place a ship'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>

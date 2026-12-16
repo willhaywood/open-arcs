@@ -61,6 +61,7 @@ import {
   slotKeys,
   slotCapacity,
   openSlots,
+  isResourceToken,
   parseResourceToken,
   tokenName,
   spendToken,
@@ -109,6 +110,17 @@ const TargetBattle = (
   enemy: ColorId,
   then: PipReturn,
 ): Action => ({ type: 'battle/target', faction, system, enemy, then })
+/**
+ * The dice a battle rolls. `limited` is set where the raid dice were collected under a mode's
+ * `'limited'` opening (`RuleHooks.raidDice`), and goes with the pool to the raid.
+ */
+interface Pool {
+  readonly skirmish: number
+  readonly assault: number
+  readonly raid: number
+  readonly limited?: boolean
+}
+
 const RollBattle = (
   faction: FactionId,
   system: SystemId,
@@ -532,7 +544,9 @@ function offerGather(
     systemInfo(system).isGate && hasGuild(state, faction, GATEKEEPERS) ? 2 : 0
   const maxDice = Math.min(ships + committed + gatekept, 18)
   const limit = state.hooks.raidDice?.(state, faction, enemy, system)
-  const enemyBuildings = limit === 'open' || piecesAt(state, system, enemy, isBuilding).length > 0
+  // Raid dice a mode's card opens only on terms: the raid that follows is limited (`Resolve`).
+  const limited = limit === 'limited'
+  const enemyBuildings = limit === 'open' || limited || piecesAt(state, system, enemy, isBuilding).length > 0
   // Hidden Harbors (lore05) shuts the raid dice off entirely while the defender still has an
   // undamaged starport here (game-battle.scala:159). Buildings alone are no longer enough.
   const harbored = defenderHasFreshStarport(state, system, enemy)
@@ -592,6 +606,7 @@ function offerGather(
         if (wary && assault > skirmish) continue
         options.push({
           ...RollBattle(faction, system, enemy, skirmish, assault, raid, then),
+          ...(limited && raid > 0 ? { limited: true } : {}),
           faction,
           label: `Roll ${skirmish}S ${assault}A ${raid}R`,
         })
@@ -651,6 +666,13 @@ interface Resolve {
   /** Set once Repair Drones has been answered, so the settling it interrupted does not ask again. */
   droned?: boolean
   /**
+   * Set when the raid dice were collected under a mode's `'limited'` opening (`RuleHooks.raidDice`):
+   * the raid takes resources and nothing else, `cap` of them at most.
+   */
+  limited?: boolean
+  /** Under `limited`, the resources the raid may still take, read once the hits are dealt. */
+  cap?: number
+  /**
    * Set only for the Railgun Arrays volley that precedes a battle. It carries no damage beyond
    * its single hit, and finishing it opens the dice menu rather than closing a battle that has
    * not been fought yet.
@@ -697,7 +719,7 @@ function performRoll(
   faction: FactionId,
   system: SystemId,
   enemy: ColorId,
-  pool: { skirmish: number; assault: number; raid: number },
+  pool: Pool,
   then: PipReturn,
 ): RuleResult {
   const [{ rolls }, rng] = rollPoolDetailed(state.rng, pool)
@@ -727,7 +749,7 @@ function offerReroll(
   faction: FactionId,
   system: SystemId,
   enemy: ColorId,
-  pool: { skirmish: number; assault: number; raid: number },
+  pool: Pool,
   rolls: readonly DieRoll[],
   then: PipReturn,
   used: readonly string[] = [],
@@ -876,7 +898,7 @@ function performReroll(
   faction: FactionId,
   system: SystemId,
   enemy: ColorId,
-  pool: { skirmish: number; assault: number; raid: number },
+  pool: Pool,
   rolls: readonly DieRoll[],
   indices: readonly number[],
   then: PipReturn,
@@ -909,7 +931,7 @@ function resolveRoll(
   faction: FactionId,
   system: SystemId,
   enemy: ColorId,
-  pool: { skirmish: number; assault: number; raid: number },
+  pool: Pool,
   rolls: readonly DieRoll[],
   then: PipReturn,
 ): RuleResult {
@@ -965,6 +987,7 @@ function resolveRoll(
     keys: tally.keys,
     dice: rolls,
     razed: false,
+    ...(pool.limited === true ? { limited: true } : {}),
     then,
   }
   // The Weapon is discarded only when the interception actually fired.
@@ -1227,10 +1250,15 @@ function performFinish(state: GameState, ctx: Resolve): RuleResult {
   const cleared: GameState = razeOutrage({ ...state, lastRoll: undefined }, ctx)
   // "You must discard resources you cannot hold", so the attacker sees to a slot the hits covered
   // before a raid can fill another.
-  if (ctx.cityHome === true) {
-    return { state: cleared, continue: overflowThen(cleared, ctx.faction, { type: 'battle/raid-resume', ctx }) }
+  // A limited raid learns how much it may take now that the hits are dealt (`RuleHooks.raidCap`).
+  const raid: Resolve =
+    ctx.limited === true && ctx.cap === undefined
+      ? { ...ctx, cap: cleared.hooks.raidCap?.(cleared, ctx.faction, ctx.enemy, ctx.system) ?? 0 }
+      : ctx
+  if (raid.cityHome === true) {
+    return { state: cleared, continue: overflowThen(cleared, raid.faction, { type: 'battle/raid-resume', ctx: raid }) }
   }
-  return { state: cleared, continue: offerRaid(cleared, ctx) }
+  return { state: cleared, continue: offerRaid(cleared, raid) }
 }
 
 /**
@@ -1286,6 +1314,18 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   if (!stillAttacking(state, ctx.system, ctx.faction)) {
     return C.log(`${ctx.faction} has no attacking ships left to raid with`, C.then(settle))
   }
+  /*
+   * A limited raid (`Resolve.limited`, a mode's `'limited'` raid dice) takes resources and nothing
+   * else, up to its cap. Sworn Guardians shields every resource and is not one itself, so behind
+   * it such a raid has nothing to take.
+   */
+  const limited = ctx.limited === true
+  if (limited && (ctx.cap ?? 0) <= 0) {
+    return C.log(`${ctx.faction} may raid no more resources here`, C.then(settle))
+  }
+  if (limited && hasGuild(state, victim, SWORN_GUARDIANS)) {
+    return C.log(`Sworn Guardians keeps ${ctx.faction}'s raid from ${victim}'s resources`, C.then(settle))
+  }
 
   const options: Action[] = []
 
@@ -1336,7 +1376,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   // Resources, one option per occupied slot the keys can afford.
   for (const slot of slotsOf(state, victim)) {
     const token = contentsOf(state.resources, slot)[0]
-    if (token === undefined) continue
+    if (token === undefined || (limited && !isResourceToken(token))) continue
     if (keepersTrustBars(state, victim, ctx.faction, parseResourceToken(token).resource)) continue
     const cost = slotKeys(slot)
     if (cost > ctx.keys) continue
@@ -1351,8 +1391,12 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   }
 
   // What a mode keeps for the victim outside their slots that a raid can take, at its own cost.
+  // Keeper's Trust guards a resource there as it guards one in a slot.
   for (const { token, keys } of state.hooks.alsoRaidable?.(state, victim) ?? []) {
     if (keys > ctx.keys) continue
+    const resource = isResourceToken(token)
+    if (limited && !resource) continue
+    if (resource && keepersTrustBars(state, victim, ctx.faction, parseResourceToken(token).resource)) continue
     options.push({
       type: 'battle/raid-take',
       ctx,
@@ -1363,8 +1407,8 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
     })
   }
 
-  // Guild cards, at the cost printed on each.
-  for (const id of securedCards(state, victim)) {
+  // Guild cards, at the cost printed on each. A limited raid takes none.
+  for (const id of limited ? [] : securedCards(state, victim)) {
     const card = courtCard(id)
     const cost = card.keys ?? 0
     if (cost === 0 || cost > ctx.keys) continue
@@ -1416,6 +1460,18 @@ function performRaidTake(
       log: [...next.log, `${ctx.faction} raided ${courtCard(target).name} from ${victim}`],
     }
   } else {
+    const spent: Resolve = {
+      ...ctx,
+      keys: ctx.keys - cost,
+      ...(ctx.cap === undefined ? {} : { cap: ctx.cap - 1 }),
+    }
+    // A mode's own place for stolen resources takes the token from where it is, and the raid
+    // goes on once it is placed (`RuleHooks.stealInto`).
+    const raided: GameState = { ...next, log: [...next.log, `${ctx.faction} raided ${tokenName(target)} from ${victim}`] }
+    const placed = isResourceToken(target)
+      ? next.hooks.stealInto?.(raided, ctx.faction, target, { type: 'battle/raid-resume', ctx: spent })
+      : undefined
+    if (placed !== undefined) return placed
     /*
      * The steal is a gain, so the full-board rule applies: "you may rearrange any resources in
      * your resource slots, but you must discard resources you cannot hold" — with no open slot
@@ -1425,18 +1481,14 @@ function performRaidTake(
      * costing the raider the full key price.
      */
     const open = openSlots(next.resources, slotsOf(next, ctx.faction))[0]
-    next = {
-      ...next,
-      resources: move(next.resources, target, open ?? ResourceSlot.overflow(ctx.faction)),
-      log: [...next.log, `${ctx.faction} raided ${tokenName(target)} from ${victim}`],
-    }
+    next = { ...raided, resources: move(next.resources, target, open ?? ResourceSlot.overflow(ctx.faction)) }
     if (open === undefined) {
-      const paid: Resolve = { ...ctx, keys: ctx.keys - cost }
       return {
         state: next,
-        continue: overflowThen(next, ctx.faction, { type: 'battle/raid-resume', ctx: paid }),
+        continue: overflowThen(next, ctx.faction, { type: 'battle/raid-resume', ctx: spent }),
       }
     }
+    return { state: next, continue: offerRaid(next, spent) }
   }
   const spent: Resolve = { ...ctx, keys: ctx.keys - cost }
   return { state: next, continue: offerRaid(next, spent) }
@@ -1817,7 +1869,7 @@ export const BattleModule: RuleModule = {
           action['faction'] as FactionId,
           action['system'] as SystemId,
           action['enemy'] as ColorId,
-          action['pool'] as { skirmish: number; assault: number; raid: number },
+          action['pool'] as Pool,
           action['rolls'] as readonly DieRoll[],
           action['indices'] as readonly number[],
           action['then'] as PipReturn,
@@ -1834,6 +1886,7 @@ export const BattleModule: RuleModule = {
             skirmish: action['skirmish'] as number,
             assault: action['assault'] as number,
             raid: action['raid'] as number,
+            ...(action['limited'] === true ? { limited: true } : {}),
           },
           action['then'] as PipReturn,
         )

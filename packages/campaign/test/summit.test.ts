@@ -49,6 +49,7 @@ import {
 } from '../src/index.js'
 import type { SummitItem } from '../src/index.js'
 import { holds } from '../src/summit.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -1227,6 +1228,7 @@ describe('whole games with Summits in them', () => {
           const ask = r.continue
           if (ask.actions.length === 0) break // the base game's Farseers dead end
           r = applyExternal(r, summiteer(ask, seed, i), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
 
           // Every piece and every token is somewhere, and only once.
           expect(census(r.state)).toBe(all)
@@ -1257,7 +1259,7 @@ describe('whole games with Summits in them', () => {
         }
 
         // The game got to its end, so no Summit held it for good, and none is left open.
-        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+        expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
         expect(campaignState(r.state).summit).toBeUndefined()
 
         let open = false

@@ -57,6 +57,7 @@ import { FOR_AN_EMPTY_STACK, disciplesOnDeclare } from '../src/believer.js'
 import { advanceForWins } from '../src/fates.js'
 import { CAMPAIGN_HOOKS } from '../src/laws.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
+import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -514,6 +515,7 @@ describe('whole games with a Believer', () => {
           const ask = r.continue
           if (ask.actions.length === 0) break // the base game's Farseers dead end
           r = applyExternal(r, player(r.state, ask, seed, i), registry)
+          if (atActTwo(r)) break // two players go on into Act II, which is not this test's
           const at = objectiveOf(r.state, holder)!
           // Every player has a marker.
           expect(Object.keys(campaignState(r.state).objectives).sort()).toEqual([...r.state.factions].sort())
@@ -521,7 +523,7 @@ describe('whole games with a Believer', () => {
           expect(at).toBeLessThanOrEqual(now)
           now = at
         }
-        expect(r.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+        expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
 
         for (const line of r.state.log) {
           if (line.startsWith(`${holder} taught `)) seen.taught += 1

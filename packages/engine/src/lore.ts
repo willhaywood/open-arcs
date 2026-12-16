@@ -84,6 +84,9 @@ export const GOLEM_BEACON = 'f05-02'
 /** Golem Hearth, the Caretaker's other lore. The Golems on it are the campaign's to keep. */
 export const GOLEM_HEARTH = 'f05-03'
 
+/** Pirate Hoard, the Pirate's lore. The resources on it are the campaign's to keep. */
+export const PIRATE_HOARD = 'f12-02'
+
 /**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
@@ -92,6 +95,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(IMPERIAL_AUTHORITY, 'Imperial Authority', 'fate'),
   lore(GOLEM_BEACON, 'Golem Beacon', 'fate'),
   lore(GOLEM_HEARTH, 'Golem Hearth', 'fate'),
+  lore(PIRATE_HOARD, 'Pirate Hoard', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

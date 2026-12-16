@@ -277,6 +277,8 @@ const MAP = [
   'campaign/blight-speaker-spawn',
   // Campaign: the system a player's new Flagship is placed in. A system pick.
   'campaign/flagship-place',
+  // Campaign: the Pirate's Act II setup, a ship to a gate when the supply is short. A system pick.
+  'campaign/pirate-gate',
   /*
    * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
    * with Build's other rings. A city or starport on the Flagship board is a click on the slot,
@@ -370,6 +372,8 @@ const MODAL = [
    */
   'campaign/golem-harvest',
   'campaign/golem-place',
+  // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
+  'campaign/pirate-stash',
   // Campaign: Stone-Speakers, whether to end the turn on a declaration and which Golems to take.
   'campaign/stone-end',
   'campaign/stone-take',
