@@ -17,8 +17,19 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GUILD_OVERSEERS, SPORE_SHIPS, applyExternal, attachedTo, canCatapult, hasGuild, loadGame, rules, system } from '@arcs/engine'
-import type { Action, SystemId } from '@arcs/engine'
+import {
+  GUILD_OVERSEERS,
+  SPORE_SHIPS,
+  applyExternal,
+  attachedTo,
+  battleFleet,
+  canCatapult,
+  hasGuild,
+  loadGame,
+  rules,
+  system,
+} from '@arcs/engine'
+import type { Action, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -30,6 +41,7 @@ import {
   flagshipOf,
   flagshipSites,
   flagshipSystem,
+  freshBoardStarports,
   leagueTokens,
   objectiveOf,
   openSlots,
@@ -409,5 +421,52 @@ describe('the Magnate\'s saves', () => {
     const alone = applyExternal(escort, escorts[1]!, registry)
     expect(flagshipSystem(alone.state, 'red')).toBe(toGate['to'])
     expect(alone.continue.kind === 'ask' ? alone.continue.actions.some((a) => a.type === 'action/move-more') : false).toBe(true)
+  })
+
+  it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {
+    const { result } = load('flagship-attack.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(result.continue.faction).toBe('red')
+    const rolls = result.continue.actions.filter((a) => a.type === 'battle/roll')
+    const s = rolls[0]!['system'] as SystemId
+    expect(flagshipSystem(result.state, 'red')).toBe(s)
+    const ships = battleFleet(result.state, s, 'red').length
+    const ports = freshBoardStarports(result.state, 'red')
+    expect([ships, ports].every((n) => n > 1)).toBe(true)
+    expect(Math.max(...rolls.map((a) => Number(a['skirmish']) + Number(a['assault']) + Number(a['raid'])))).toBe(ships + ports)
+  })
+
+  it('a Flagship attacked: a rival with interception to take, and more hits than the ship beside it can', () => {
+    const { result } = load('flagship-defend.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const rival = result.continue.faction
+    expect(rival).not.toBe('red')
+    const ctx = result.continue.actions[0]!['ctx'] as { system: SystemId; intercepted: number; ships: number; buildings: number }
+    const s = ctx.system
+    expect(flagshipSystem(result.state, 'red')).toBe(s)
+    // The Defense Array's hits are over and above the fresh ships'.
+    const ships = battleFleet(result.state, s, 'red')
+    const fresh = ships.filter((id) => !result.state.damaged.includes(id)).length
+    expect(freshBoardStarports(result.state, 'red')).toBeGreaterThan(0)
+    expect(ctx.intercepted).toBe(fresh + freshBoardStarports(result.state, 'red'))
+    expect(ctx.ships).toBeGreaterThan(2 * ships.length)
+    expect(ctx.buildings).toBeGreaterThan(0)
+
+    // Placed on the first piece offered each time, the hits reach red's board, an Upgrade only
+    // once its Armor is gone.
+    let r: RuleResult = result
+    const offered: string[][] = []
+    while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'battle/hit') {
+      const open = r.continue.actions.map((a) => String(a['target']))
+      const pieces = boardPieces(r.state, 'red')
+      offered.push(open.filter((id) => pieces.some((p) => p.id === id)))
+      for (const p of pieces.filter((b) => b.row === 'armor')) {
+        expect(open).not.toContain(pieces.find((b) => b.row === 'upgrade' && b.slot === p.slot)?.id)
+      }
+      r = applyExternal(r, r.continue.actions[0]!, registry)
+    }
+    expect(offered.at(-1)!.length).toBeGreaterThan(0)
+    expect(r.state.log.some((l) => l.startsWith(`${rival} damaged red's `))).toBe(true)
+    expect(flagshipSystem(r.state, 'red')).toBe(s)
   })
 })

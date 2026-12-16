@@ -62,6 +62,10 @@ export function stepMarks(state: GameState, cont: Continue): { systems: readonly
 
 const n = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
 
+/** "a, b and c". */
+const and = (items: readonly string[]): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+
 /**
  * The hits a system's Blight deals, as the sum it is: 3 for each fresh Blight and 1 for each
  * damaged one (campaign rulebook p18).
@@ -73,28 +77,39 @@ export function blightSum(step: Extract<EventStep, { kind: 'blight' }>): string 
   return `${terms.join(' + ')} = ${n(step.hits, 'hit')}`
 }
 
-/** What stood in the system before the hits. */
+/** What stood in the system before the hits: the ships, and a Flagship. */
 export function stoodWords(strike: BlightStrike): string {
   const parts: string[] = []
   if (strike.fresh > 0) parts.push(`${strike.fresh} fresh`)
   if (strike.damaged > 0) parts.push(`${strike.damaged} damaged`)
+  if (strike.flagship !== undefined) parts.push('the Flagship')
   return parts.join(', ')
 }
 
-/** What is left of one color's ships after the hits. */
+/** What is left of one color's ships after the hits, and of their Flagship's board. */
 export function leftWords(strike: BlightStrike): string {
   const parts: string[] = []
   if (strike.freshLeft > 0) parts.push(`${strike.freshLeft} fresh`)
   if (strike.damagedLeft > 0) parts.push(`${strike.damagedLeft} damaged`)
+  if (strike.flagship !== undefined) {
+    const built = strike.flagship.left
+    parts.push(`the Flagship with ${built === 0 ? 'nothing' : built} on its board`)
+  }
   return parts.length === 0 ? 'none' : parts.join(', ')
 }
 
-/** What the hits did to one color's ships, verb first so it is not read as what is left. */
+/**
+ * What the hits did to one color's ships and to their Flagship's board, verb first so it is not
+ * read as what is left.
+ */
 export function struckWords(strike: BlightStrike): string {
   if (strike.hits === 0) return 'untouched'
   const parts: string[] = []
   if (strike.nowDamaged > 0) parts.push(`damaged ${strike.nowDamaged}`)
   if (strike.destroyed > 0) parts.push(`destroyed ${strike.destroyed}`)
+  const { nowDamaged = [], destroyed = [] } = strike.flagship ?? {}
+  if (destroyed.length > 0) parts.push(`destroyed the ${and(destroyed)}`)
+  if (nowDamaged.length > 0) parts.push(`damaged the ${and(nowDamaged)}`)
   return parts.join(', ')
 }
 

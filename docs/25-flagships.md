@@ -1,7 +1,8 @@
 # 25. Flagships
 
 Status: **proposed 2026-12-14; G1 built 2026-12-15** (section 6.1); **G2 built 2026-12-16**
-(section 6.2); **G3 built 2026-12-16** (section 6.3). G4 and G5 are not built.
+(section 6.2); **G3 built 2026-12-16** (section 6.3); **G4 built 2026-12-16** (section 6.4). G5
+is not built.
 The project owner decided on 2026-12-13 that Flagships are built early, before the four fates that
 use them (the Pathfinder, the Hegemon, the Planet Breaker and the Pirate). On 2026-12-14 they
 accepted two points this design raised: the hooks of one rule area land in the PR that first uses
@@ -155,7 +156,7 @@ campaign package, in the wrap-the-base-result style `movement.ts` and `raid.ts` 
 | No interception without a Defense Array | Adds the board's fresh starports | New hook `interceptHits`. Other defending ships intercept as they do now. |
 | Raid dice limit, Tractor Beam | Two tests in dice collection | New hook `raidDice`. |
 | No Outrage or ransack for a board city | Outrage only where the city stood in a system | Engine: `performHit` marks a city razed only if it stood in a system. Every city hit in a base game does. |
-| Crisis hits | Blight Crises only: fresh ships, then the board right to left | Campaign: wherever a Crisis deals hits to a player's ships, the board follows the fresh ships: Armor from the right, then Upgrades from the right. The Court's Crises too, which the reference leaves a stub. |
+| Crisis hits | Blight Crises only: fresh ships, then the board right to left | Campaign: wherever a Crisis deals hits to a player's ships, the board follows the fresh ships: Armor from the right, then Upgrades from the right. No Crisis but the Blight's deals any in the cards built so far (section 6.4). |
 | Summit: board pieces are not ceded | By its data model | By construction; confirmed in the sweep. |
 | Intermission: damaged board pieces destroyed | Yes | Campaign: `repairAndDestroy` also sweeps the board. Its "Blight and no ships" test counts a Flagship as a ship, which the reference does not. |
 | Elimination | A Flagship is a fleet | New hook `hasFleet`. Without it the base rule gives a Flagship player 3 ships at the end of every turn in which they have no ordinary ship on the map, since their starports are on the board and not on the map. |
@@ -179,7 +180,7 @@ is the base rule.
 | `buildExtras(state, faction, then)` | `offerBuild` | A mode's own Build options, as `moveExtras` is for Move. |
 | `pieceLabel(state, id)` | `offerRepair`, `hitAsk`, and the log lines beside them | How a mode names a piece that is not on the map: "Ship Crane Armor". |
 | `battleDice(state, faction, s)` | `offerGather`, `canBattle`, the declare and system offers | Dice this color collects beyond one per ship of its fleet. A battle may be declared where fleet plus this is above zero. |
-| `raidDice(state, attacker, enemy, s)` | `offerGather` | `true`: raid dice may be collected as if the defender had a building here. `false`: none may be. |
+| `raidDice(state, attacker, enemy, s)` | `offerGather` | `'open'`: raid dice may be collected as if the defender had a building here. `'buildings'`: only with buildings here, however few are on the map. `'none'`: none may be. (Designed as `true` and `false`; section 6.4 says why there are three.) |
 | `interceptHits(state, defender, s)` | `resolveRoll` | Hits an interception deals beyond one per fresh ship of the defending fleet. |
 | `alsoHit(state, color, s, role)` | `offerAssign` | More pieces that take hits for this color: with its ships when `role` is `attacker`, with its buildings when `defender`. |
 
@@ -287,15 +288,15 @@ its way.
 - **Two saves**, `flagship-place.json` on the question and `flagship-board.json` in the first
   chapter after it.
 
-What a Flagship cannot do until the later PRs: move (G3), or take hits (G4). Building came with
-G2 (section 6.2). A battle declared against a system holding only a Flagship rolls, and its hits
-find no piece to take them.
+What a Flagship could not do after G1: build, which is G2 (section 6.2), move, which is G3
+(section 6.3), or take hits, which is G4 (section 6.4). Until G4 a battle declared against a system
+holding only a Flagship rolled, and its hits found no piece to take them.
 
 **Raids, until G4.** After the swap a Flagship player has no Loyal building on the map, and the
 base rule lets a rival collect raid dice anywhere against such a player. The Flagship rule is
-narrower (p24): only where a building or the Flagship defends. So until `raidDice` lands with
-G4, a Flagship player's ordinary ships can be raided in systems away from the Flagship, which
-the rulebook does not allow. It is reachable only under the development option.
+narrower (p24): only where a building or the Flagship defends. So until `raidDice` landed with
+G4, a Flagship player's ordinary ships could be raided in systems away from the Flagship, which
+the rulebook does not allow. It was reachable only under the development option.
 
 **The publisher's FAQ and errata were searched** for Flagship entries, as section 7 asked. None
 changes G1. For the later PRs:
@@ -371,8 +372,8 @@ against main for them. The rules are in `flagship.ts`, under "Building".
 The rulebook's example on p22 is a test: a Ship Crane built at a Material planet a rival
 controls arrives damaged, and its Armor is open at a Fuel planet only once the Crane is repaired.
 
-What a Flagship still could not do after G2: move, which is G3 (section 6.3), or take hits (G4).
-The raid gap of section 6.1 stands until G4.
+What a Flagship still could not do after G2: move, which is G3 (section 6.3), or take hits, which
+is G4 (section 6.4). The raid gap of section 6.1 stood until G4.
 
 ### 6.3 Moving, as built (PR G3)
 
@@ -465,7 +466,84 @@ Readings made here, each the nearest to the rulebook's words:
 Left for G5, with the lore: the Seeker Golem's launch does not take a Flagship, and Sprinter
 Drives does not move it again.
 
-What a Flagship still cannot do: take hits (G4).
+What a Flagship still could not do after G3: take hits, which is G4 (section 6.4).
+
+### 6.4 Battle, as built (PR G4)
+
+The four hooks of section 4, asked by `rules/battle.ts` and answered in `laws.ts` from the
+queries in `flagship.ts`. The Crisis is in `events.ts`.
+
+**The dice.** `battleDice` answers a number where the player's Flagship stands, one for each
+fresh starport on its board, and nothing anywhere else. That difference is used: a number, 0
+included, says that something which no hit removes stands there for that side. So a Flagship
+player always has an attacking ship left to raid with (`stillAttacking`), while a battle may be
+declared only where ships and dice together come to more than none.
+
+**The hits.** `alsoHit` names the pieces a hit may land on now: each slot's Armor, or its Upgrade
+where there is no Armor. The engine offers them with the attacker's ships and with the defender's
+buildings, one hit at a time, and asks again after each, so an Upgrade comes on offer the moment
+its Armor is gone. Ship hits reach the board only through the rule the engine had, that hits with
+no ship left to land on become building hits. The Flagship itself is never offered.
+
+**A destroyed piece** goes to the Trophies of the player who takes it. Only a city that stood in
+a system counts as razed, so one from a board brings no Outrage and no ransack. Where no player
+takes it (Free or Blight defenders), it goes back to its own supply, as a ship does. A city back
+in the supply covers a resource slot again, so a battle that sent one home settles the attacker's
+slots before the raid, and a Crisis settles them after its stop. Only a battle that sent one home
+does: a base game's player can come to a battle with a resource in a covered slot, left there by the
+Trophies that went home at the chapter's end, and the base rules leave it to their next gain
+([15](15-remaining-work.md) section 1).
+
+**Interception.** `interceptHits` adds the board's fresh starports where a Defense Array is built,
+fresh or damaged. The forecast the dice window shows reads the same number.
+
+**Raid dice.** Designed as a yes or a no, the hook has three answers. The base limit has a second
+way in, a defender with no building on the map, and the rulebook's limit for a Flagship (p24)
+leaves it out. A plain "no" away from the Flagship would also have taken the one die Raider
+Exosuits gives, which is the card's own and not the limit's. So the answer is `'buildings'` away
+from the Flagship, which closes the second way in and leaves the cards alone, and `'none'` is kept
+for the Tractor Beam, which closes everything.
+
+**A regent's question.** A regent with ships of their own beside Imperial ships is asked whether to
+attack with them or alone (`regent-battle.ts`). A Flagship with a fresh starport on its board can
+attack alone, so its player is asked with no ordinary ship there. One without collects no dice of
+its own and is not asked.
+
+**A Crisis.** The fresh ships take hits first, then the board, from the rightmost Armor to the
+leftmost and then the Upgrades the same way, then the damaged ships. A fresh piece takes two hits
+and a damaged one takes one. A Flagship is a ship there for the purpose of having a Crisis at all:
+Blight beside a lone Flagship is struck, and with nothing on the board the log says nothing was
+hit. Of the Crises in the game so far only the Blight's deals hits to ships. The Court's five and
+the Merchant League's do not, so the design's "the Court's Crises too" has nothing to apply to.
+
+**The screen.** The battle window draws the Flagship in its player's force and its board under it,
+from the dice to the last hit. The pieces a hit may land on are ringed there and clicked there. A
+piece damaged on the board is drawn on the board alone, and one destroyed joins the force's row as
+an empty silhouette, since its slot is empty. The prompts say where the hits may go and what the
+dice were counted from. The board's drawing moved to a file of its own (`FlagshipPanel.tsx`), as
+two screens use it. The Blight Crisis window says what the board took by the name of each slot,
+and how many pieces are left on it.
+
+**Two saves.** In `flagship-attack.json` red chooses dice with a Flagship, two ships and three
+fresh starports on the board. In `flagship-defend.json` a rival has rolled against red: hits to
+take from a Defense Array, more hits than red's ship can take, a building hit, and a Hull under its
+Armor.
+
+Readings made here, each the nearest to the rulebook's words:
+
+- **Hits that run past the last defending ship** may go to the board or to a building the player
+  has in the system, as the attacker chooses. The rulebook names the board alone, and says its
+  pieces are hit as buildings are.
+- **A damaged ship in a Crisis waits until the board is empty.** The Flagship takes hits where no
+  other *fresh* ship is left, and it is a fresh ship itself, so it comes before the damaged ones.
+- **A Railgun Arrays volley** is a hit on the attacker, so the board takes it as it takes a
+  self-hit.
+- **An Armor over an empty Upgrade slot** (ruling 5) can be hit.
+
+Left for G5, with the lore: what each card that reads fresh ships, fresh starports or buildings in
+a system makes of a Flagship and its board. Those met in battle are Railgun Arrays' holder
+defending with a Flagship alone, Hidden Harbors, Galactic Rifles' dice, Mirror Plating, Seeker
+Torpedoes, Repair Drones and Predictive Sensors.
 
 ## 7. Not known, and rulings to make
 
@@ -483,10 +561,10 @@ entries when G1 was built; section 6.1 has what they say.
    card and the reference read it as two at the Flagship. Default: two at the Flagship, so a
    controlled Free starport in the same system builds a third. *Built so in G2 (section 6.2).*
 4. **A destroyed board piece as a Trophy.** The rulebook is silent. Default: yes, as any destroyed
-   defending piece is (p14), and as the reference has it.
+   defending piece is (p14), and as the reference has it. *Built so in G4 (section 6.4).*
 5. **Armor left over an empty Upgrade slot** after the Intermission destroys a damaged Upgrade
    under a fresh Armor. The rulebook is silent. Default, the reference's: it stays, and the
-   Upgrade may be built again under it.
+   Upgrade may be built again under it. A hit may land on it (section 6.4).
 6. **The Free supply running out** during the swap. *Settled by the rulebook's Empty Supply rule
    (p15, section 6.1):* a proxy piece is used, so every building is swapped.
 7. **Control Array and cities at gates.** The rulebook says any cities in the cluster; the

@@ -1,10 +1,11 @@
 /**
- * Flagships, PRs G1 to G3 of docs/25 (`flagship.ts`, `flagship-move.ts`): the piece and its
+ * Flagships, PRs G1 to G4 of docs/25 (`flagship.ts`, `flagship-move.ts`): the piece and its
  * board, gaining one, and the four places the rules already had to count it as a ship: control,
  * the end-of-turn fleet rule, the Intermission and Act II's Blight at the gates. Then building:
  * the map's slots closed, the board's twelve, the ship a turn at the Flagship, and a repair. Then
  * moving: with a fleet, alone and along a catapult run, the Slipstream Drive, and the Control
- * Array's taxes. Battle is a later PR.
+ * Array's taxes. Then battle: the Flagship's dice, the hits its board takes, interception, raid
+ * dice, and a Blight Crisis.
  *
  * No fate grants a Flagship yet, so a table is given one by calling `gainFlagship`, and the
  * development option that does the same at the end of Act I's setup is tested last.
@@ -14,18 +15,23 @@ import {
   CLOUD_CITIES,
   Continue as C,
   CourtPile,
+  GALACTIC_RIFLES,
   GATE_PORTS,
   GATE_STATIONS,
   HIDDEN_HARBORS,
   IMPERIAL_OFFICERS,
   Location,
+  RAIDER_EXOSUITS,
+  RAILGUN_ARRAYS,
   RESOURCES,
   advance,
   applyExternal,
+  canBattle,
   connectedSystems,
   contentsOf,
   freeSlots,
   gain,
+  interceptionRisk,
   move,
   parseFigureId,
   place,
@@ -1622,6 +1628,583 @@ describe('the Control Array', () => {
     const { state, free, rival } = cluster()
     expect(taxed(state, taxes(state, 'blue'))).not.toContain(free)
     expect(taxed(state, taxes(state, 'blue'))).not.toContain(rival)
+  })
+})
+
+/** Pieces from a player's supply set down on their Flagship board, fresh unless named as worn. */
+type Onto = readonly [Slot, Row, 'City' | 'Starport', 'damaged'?]
+function boarded(state: GameState, faction: FactionId, ...pieces: readonly Onto[]): GameState {
+  let next = state
+  for (const [slot, row, piece, worn] of pieces) {
+    const id = inSupply(next, faction, piece)[0]!
+    next = {
+      ...next,
+      figures: move(next.figures, id, BoardSlot[row](faction, slot)),
+      damaged: worn === undefined ? next.damaged : [...next.damaged, id],
+    }
+  }
+  return next
+}
+const onSlot = (state: GameState, slot: Slot, row: Row, faction: FactionId = 'red'): FigureId =>
+  contentsOf(state.figures, BoardSlot[row](faction, slot))[0]!
+const worn = (state: GameState, ...ids: readonly FigureId[]): GameState => ({ ...state, damaged: [...state.damaged, ...ids] })
+const trophies = (state: GameState, faction: FactionId): readonly FigureId[] => contentsOf(state.figures, Location.trophies(faction))
+
+/** A resource in every slot a player has open, so a city back in their supply leaves one stranded. */
+function stocked(state: GameState, faction: FactionId): GameState {
+  const empty = (s: GameState): number => slotsOf(s, faction).filter((slot) => contentsOf(s.resources, slot).length === 0).length
+  let next = state
+  for (let i = 0; empty(next) > 0; i++) {
+    const r = RESOURCES[i % RESOURCES.length]!
+    next = { ...next, resources: gain(next.resources, slotsOf(next, faction), r, `overflow:${faction}`).tracker }
+  }
+  return next
+}
+
+describe('a Flagship in battle', () => {
+  /*
+   * The dice as a test sets them, by face: S1 is a hit and S2 blank; A1 is 2 hits and a self-hit,
+   * A2 blank, A4 a hit and a self-hit, A5 a hit and an intercept; R2 is 2 keys and an intercept,
+   * R3 a key and a building hit, R4 a self-hit and a key, R5 an intercept.
+   */
+  type Face = 'S1' | 'S2' | 'A1' | 'A2' | 'A4' | 'A5' | 'R2' | 'R3' | 'R4' | 'R5'
+  const DIE = { S: 'Skirmish', A: 'Assault', R: 'Raid' } as const
+
+  /** A battle with its dice rolled, showing `faces`: kept dice go straight to the hits. */
+  function rolled(state: GameState, faction: FactionId, enemy: ColorId, s: SystemId, faces: readonly Face[]): RuleResult {
+    const rolls = faces.map((f) => ({ die: DIE[f[0] as 'S' | 'A' | 'R'], face: Number(f[1]) }))
+    const pool = {
+      skirmish: rolls.filter((r) => r.die === 'Skirmish').length,
+      assault: rolls.filter((r) => r.die === 'Assault').length,
+      raid: rolls.filter((r) => r.die === 'Raid').length,
+    }
+    return advance(
+      { ...state, current: faction },
+      { type: 'battle/reroll', faction, system: s, enemy, pool, rolls, indices: [], then: STOP, used: [] },
+      registry,
+    )
+  }
+  const hits = (r: RuleResult): readonly Action[] =>
+    r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'battle/hit') : []
+  const targets = (r: RuleResult): FigureId[] => hits(r).map((a) => a['target'] as FigureId)
+  const phase = (r: RuleResult): unknown => hits(r)[0]?.['phase']
+  const onto = (r: RuleResult, id: FigureId): RuleResult => answered(r, ofType('battle/hit', (a) => a['target'] === id))
+  const CONFIRM = 'battle/finish'
+  const confirmed = (r: RuleResult): RuleResult => answered(r, ofType(CONFIRM))
+
+  /** What a Battle offers `faction`, on their own turn. */
+  const battling = (state: GameState, faction: FactionId = 'red'): RuleResult =>
+    advance({ ...state, current: faction }, { type: 'action/take', faction, action: 'Battle', then: STOP }, registry)
+  /** The dice menu of a battle in `s`. */
+  function pools(state: GameState, faction: FactionId, enemy: ColorId, s: SystemId): readonly Action[] {
+    const r = advance({ ...state, current: faction }, { type: 'battle/target', faction, system: s, enemy, then: STOP }, registry)
+    return r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'battle/roll') : []
+  }
+  const most = (options: readonly Action[], ...dice: readonly string[]): number =>
+    Math.max(0, ...options.map((a) => dice.reduce((n, d) => n + (a[d] as number), 0)))
+  const size = (options: readonly Action[]): number => most(options, 'skirmish', 'assault', 'raid')
+  const raidDice = (options: readonly Action[]): number => most(options, 'raid')
+
+  /** Red's Flagship and `ships` of red's ships at a planet, with `rivals` of yellow's ships. */
+  function fight(ships: number, rivals: number, ...pieces: readonly Onto[]): { state: GameState; s: SystemId; away: SystemId } {
+    const { state, planet, gate } = field(ships)
+    return { state: boarded(sent(state, 'yellow', 'Ship', planet, rivals), 'red', ...pieces), s: planet, away: gate }
+  }
+
+  describe('its dice', () => {
+    it('are one for each fresh starport on the board, beside one for each of its player\'s ships', () => {
+      const { state, s } = fight(2, 1, ['crane', 'upgrade', 'Starport'], ['hull', 'upgrade', 'Starport'], ['tractor', 'upgrade', 'City'])
+      expect(size(pools(state, 'red', 'yellow', s))).toBe(4)
+      // A damaged one adds none, on an Upgrade or an Armor, and a fresh Armor adds one.
+      expect(size(pools(worn(state, onSlot(state, 'crane', 'upgrade')), 'red', 'yellow', s))).toBe(3)
+      expect(size(pools(boarded(state, 'red', ['hull', 'armor', 'Starport']), 'red', 'yellow', s))).toBe(5)
+      expect(size(pools(boarded(state, 'red', ['hull', 'armor', 'Starport', 'damaged']), 'red', 'yellow', s))).toBe(4)
+    })
+
+    it('may be of any kind, as a ship\'s are', () => {
+      const { state, s } = fight(0, 1, ['crane', 'upgrade', 'Starport'], ['hull', 'upgrade', 'Starport'])
+      const options = pools(state, 'red', 'yellow', s)
+      expect(most(options, 'skirmish')).toBe(2)
+      expect(most(options, 'assault')).toBe(2)
+    })
+
+    it('are collected only where the Flagship stands, and only by its player', () => {
+      const { state, s, away } = fight(2, 2, ['crane', 'upgrade', 'Starport'])
+      expect(size(pools(flagshipTo(state, 'red', away), 'red', 'yellow', s))).toBe(2)
+      expect(size(pools(state, 'yellow', 'red', s))).toBe(2)
+    })
+
+    it('let a Flagship with no ship beside it declare a battle, and with no fresh starport it may not', () => {
+      const armed = fight(0, 1, ['crane', 'upgrade', 'Starport'])
+      const at = (state: GameState): SystemId[] => {
+        const r = battling(state)
+        return r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'battle/system').map((a) => a['system'] as SystemId) : []
+      }
+      expect(at(armed.state)).toContain(armed.s)
+      expect(at(worn(armed.state, onSlot(armed.state, 'crane', 'upgrade')))).not.toContain(armed.s)
+      const bare = fight(0, 1, ['crane', 'upgrade', 'City'])
+      expect(at(bare.state)).not.toContain(bare.s)
+      // Nor is a Battle worth a pip to a player with nothing else to fight with.
+      const alone = (state: GameState): GameState => flagshipTo(swept(flagshipTo(state, 'red', bare.away), 'red'), 'red', bare.s)
+      expect(canBattle(alone(bare.state), 'red')).toBe(false)
+      expect(canBattle(alone(armed.state), 'red')).toBe(true)
+    })
+  })
+
+  describe('attacking', () => {
+    it('is the rulebook\'s example (p23): 2 assault dice for 2 fresh starports, and a self-hit on the Ship Crane by choice', () => {
+      const { state, s } = fight(2, 2, ['crane', 'upgrade', 'Starport'], ['hull', 'upgrade', 'Starport'])
+      const options = pools(state, 'red', 'yellow', s)
+      // Two dice for the ships, and two more for the starports.
+      expect(options.some((a) => a['skirmish'] === 2 && a['assault'] === 2 && a['raid'] === 0)).toBe(true)
+
+      const r = rolled(state, 'red', 'yellow', s, ['S2', 'S2', 'A4', 'A2'])
+      const crane = onSlot(state, 'crane', 'upgrade')
+      expect(phase(r)).toBe('self')
+      expect(targets(r).sort()).toEqual([...inSystem(state, s, 'red', 'Ship'), crane, onSlot(state, 'hull', 'upgrade')].sort())
+      expect(hits(r).find((a) => a['target'] === crane)!['label']).toBe('Damage red\'s Ship Crane')
+      const after = onto(r, crane)
+      expect(after.state.damaged).toContain(crane)
+      expect(after.state.log).toContain('red damaged red\'s Ship Crane')
+      for (const ship of inSystem(after.state, s, 'red', 'Ship')) expect(after.state.damaged).not.toContain(ship)
+    })
+
+    it('must put self-hits on the board once no other attacking ship is left, Armor before its Upgrade', () => {
+      const { state: fresh, s } = fight(1, 1, ['hull', 'upgrade', 'City'], ['hull', 'armor', 'Starport'])
+      const ship = inSystem(fresh, s, 'red', 'Ship')[0]!
+      const state = worn(fresh, ship)
+      const armor = onSlot(state, 'hull', 'armor')
+      const upgrade = onSlot(state, 'hull', 'upgrade')
+      // Four self-hits.
+      let r = rolled(state, 'red', 'yellow', s, ['R4', 'R4', 'R4', 'R4'])
+      expect(targets(r)).toEqual([ship, armor])
+      r = onto(r, ship)
+      expect(targets(r)).toEqual([armor])
+      r = onto(r, armor)
+      expect(targets(r)).toEqual([armor])
+      expect(hits(r)[0]!['label']).toBe('Destroy red\'s Hull Armor')
+      r = onto(r, armor)
+      expect(targets(r)).toEqual([upgrade])
+      r = onto(r, upgrade)
+      expect(offered(r)).toEqual([CONFIRM])
+      // Destroyed attacking pieces are the defender's Trophies.
+      expect(trophies(r.state, 'yellow')).toEqual(expect.arrayContaining([ship, armor]))
+      expect(r.state.log).toContain('red lost their Hull Armor (yellow trophy)')
+      expect(r.state.damaged).toContain(upgrade)
+      expect(r.state.damaged).not.toContain(armor)
+    })
+
+    it('loses the self-hits left when the board is empty, and the Flagship is never a target', () => {
+      const { state, s } = fight(0, 1, ['crane', 'upgrade', 'Starport', 'damaged'])
+      const crane = onSlot(state, 'crane', 'upgrade')
+      const r = rolled(state, 'red', 'yellow', s, ['R4', 'R4', 'R4'])
+      expect(targets(r)).toEqual([crane])
+      const after = onto(r, crane)
+      expect(offered(after)).toEqual([CONFIRM])
+      expect(flagshipSystem(after.state, 'red')).toBe(s)
+      expect(after.state.damaged).not.toContain(flagshipOf(state, 'red'))
+    })
+
+    it('takes a volley of Railgun Arrays on the board where no ship stands beside it', () => {
+      const { state: base, s } = fight(0, 1, ['crane', 'upgrade', 'Starport', 'damaged'], ['hull', 'upgrade', 'Starport'])
+      const state: GameState = { ...base, lores: { ...base.lores, yellow: [RAILGUN_ARRAYS] } }
+      const r = advance({ ...state, current: 'red' }, { type: 'battle/target', faction: 'red', system: s, enemy: 'yellow', then: STOP }, registry)
+      expect(targets(r).sort()).toEqual([onSlot(state, 'crane', 'upgrade'), onSlot(state, 'hull', 'upgrade')].sort())
+      // Hit on its one fresh starport, the Flagship has no dice left to collect and the battle is off.
+      expect(offered(confirmed(onto(r, onSlot(state, 'hull', 'upgrade'))))).toEqual(['test/stop'])
+      expect(offered(confirmed(onto(r, onSlot(state, 'crane', 'upgrade'))))).toContain('battle/roll')
+    })
+
+    it('always has an attacking ship left to raid with', () => {
+      const { state: base, s } = fight(0, 1, ['crane', 'upgrade', 'Starport', 'damaged'])
+      const state = { ...base, resources: gain(base.resources, slotsOf(base, 'yellow'), 'Fuel', 'overflow:yellow').tracker }
+      const crane = onSlot(state, 'crane', 'upgrade')
+      // A self-hit that destroys the last board piece, and 3 keys.
+      const r = confirmed(onto(rolled(state, 'red', 'yellow', s, ['R4', 'R2']), crane))
+      expect(boardPieces(r.state, 'red')).toEqual([])
+      expect(offered(r)).toContain('battle/raid-take')
+
+      // Ships alone that are all destroyed raid nothing, as ever.
+      const { state: plain, planet } = field(1)
+      const elsewhere = flagshipTo(sent({ ...plain, resources: state.resources }, 'yellow', 'Ship', planet), 'red', state.board.systems.find((x) => x !== planet)!)
+      const ship = inSystem(elsewhere, planet, 'red', 'Ship')[0]!
+      const lost = confirmed(onto(rolled(worn(elsewhere, ship), 'red', 'yellow', planet, ['R4', 'R2']), ship))
+      expect(offered(lost)).not.toContain('battle/raid-take')
+      expect(lost.state.log).toContain('red has no attacking ships left to raid with')
+    })
+
+    it('may raid the Free States once its last ship is destroyed', () => {
+      const { state: base, planet: s } = field(1)
+      const state = boarded(sent(base, 'free', 'City', s), 'red', ['crane', 'upgrade', 'Starport'])
+      const ship = inSystem(state, s, 'red', 'Ship')[0]!
+      // The one self-hit destroys the ship, and the die's key is left to spend.
+      const raid = (from: GameState): RuleResult => confirmed(onto(rolled(worn(from, ship), 'red', 'free', s, ['R4']), ship))
+      const r = raid(state)
+      expect(inSystem(r.state, s, 'red', 'Ship')).toEqual([])
+      expect(offered(r)).toContain('battle/raid-take')
+      // With the Flagship elsewhere the same ship leaves nobody to raid.
+      const gone = raid(flagshipTo(state, 'red', state.board.systems.find((x) => x !== s)!))
+      expect(offered(gone)).not.toContain('battle/raid-take')
+      expect(gone.state.log).toContain('red has no attacking ships left to raid with')
+    })
+
+    it('sends a board city home where no player takes it, and its player then sees to the slot it covers', () => {
+      const { state: bare, planet: s } = field(0)
+      const start = boarded(sent(bare, 'blights', 'Blight', s), 'red', ['hull', 'upgrade', 'City', 'damaged'], ['crane', 'upgrade', 'Starport'])
+      const full = stocked(start, 'red')
+      const city = onSlot(full, 'hull', 'upgrade')
+      const r = onto(rolled(full, 'red', 'blights', s, ['R4']), city)
+      expect(inSupply(r.state, 'red', 'City')).toContain(city)
+      expect(r.state.log).toContain('red lost their Hull')
+      const asked = confirmed(r)
+      expect(asked.continue.kind === 'ask' && asked.continue.faction).toBe('red')
+      expect(offered(asked).every((t) => t.startsWith('resources/'))).toBe(true)
+      // Settling is not optional: a resource sits in the slot the city covers.
+      expect(offered(asked)).not.toContain('resources/arrange-done')
+      // As it is when another hit follows the one that sent the city home.
+      const more = confirmed(onto(onto(rolled(full, 'red', 'blights', s, ['R4', 'R4']), city), onSlot(full, 'crane', 'upgrade')))
+      expect(offered(more).every((t) => t.startsWith('resources/'))).toBe(true)
+    })
+  })
+
+  describe('defending', () => {
+    it('is the rulebook\'s example (p24): the fresh ship, and then the Hull Armor twice', () => {
+      const { state, s } = fight(1, 4, ['hull', 'upgrade', 'City'], ['hull', 'armor', 'City'], ['crane', 'upgrade', 'Starport'])
+      const ship = inSystem(state, s, 'red', 'Ship')[0]!
+      const armor = onSlot(state, 'hull', 'armor')
+      // Three hits, an intercept and a building hit.
+      let r = rolled(state, 'yellow', 'red', s, ['S1', 'S1', 'A5', 'R3'])
+      // One intercept hit, from the fresh ship alone: there is no Defense Array.
+      expect(phase(r)).toBe('self')
+      expect((hits(r)[0]!['ctx'] as { self: number }).self).toBe(1)
+      r = onto(r, targets(r)[0]!)
+      // The ship is the only thing a hit may land on while it stands.
+      expect([phase(r), targets(r)]).toEqual(['ships', [ship]])
+      r = onto(r, ship)
+      expect([phase(r), targets(r)]).toEqual(['ships', [ship]])
+      r = onto(r, ship)
+      // The third hit and the building hit go to the board.
+      expect(phase(r)).toBe('buildings')
+      expect((hits(r)[0]!['ctx'] as { buildings: number }).buildings).toBe(2)
+      expect(targets(r).sort()).toEqual([armor, onSlot(state, 'crane', 'upgrade')].sort())
+      r = onto(onto(r, armor), armor)
+      expect(trophies(r.state, 'yellow')).toEqual(expect.arrayContaining([ship, armor]))
+      expect(r.state.log).toContain('yellow destroyed red\'s Hull Armor (trophy)')
+      expect(offered(r)).toEqual([CONFIRM])
+    })
+
+    it('takes building hits on the board while ships stand, and hits only once none does', () => {
+      const { state, s } = fight(2, 3, ['crane', 'upgrade', 'Starport'])
+      const crane = onSlot(state, 'crane', 'upgrade')
+      const building = rolled(state, 'yellow', 'red', s, ['R3'])
+      expect([phase(building), targets(building)]).toEqual(['buildings', [crane]])
+      const ships = rolled(state, 'yellow', 'red', s, ['S1'])
+      expect([phase(ships), targets(ships).sort()]).toEqual(['ships', [...inSystem(state, s, 'red', 'Ship')].sort()])
+      const { state: alone, s: there } = fight(0, 3, ['crane', 'upgrade', 'Starport'])
+      const spilled = rolled(alone, 'yellow', 'red', there, ['S1'])
+      expect([phase(spilled), targets(spilled)]).toEqual(['buildings', [onSlot(alone, 'crane', 'upgrade')]])
+    })
+
+    it('hits an Upgrade only once its Armor is gone, and another slot\'s at any time', () => {
+      const { state, s } = fight(0, 3, ['hull', 'upgrade', 'City'], ['hull', 'armor', 'Starport', 'damaged'], ['crane', 'upgrade', 'City'])
+      const [armor, upgrade, crane] = [onSlot(state, 'hull', 'armor'), onSlot(state, 'hull', 'upgrade'), onSlot(state, 'crane', 'upgrade')]
+      const r = rolled(state, 'yellow', 'red', s, ['R3', 'R3'])
+      expect(targets(r).sort()).toEqual([armor, crane].sort())
+      expect(targets(onto(r, armor)).sort()).toEqual([upgrade, crane].sort())
+    })
+
+    it('hits an Armor left over an empty Upgrade slot', () => {
+      const { state, s } = fight(0, 3, ['hull', 'armor', 'Starport'])
+      expect(targets(rolled(state, 'yellow', 'red', s, ['R3']))).toEqual([onSlot(state, 'hull', 'armor')])
+    })
+
+    it('puts nothing on the board in a battle away from the Flagship', () => {
+      const { state, s, away } = fight(1, 3, ['crane', 'upgrade', 'Starport'])
+      const elsewhere = flagshipTo(state, 'red', away)
+      expect(targets(rolled(elsewhere, 'yellow', 'red', s, ['R3']))).toEqual([])
+      expect(targets(rolled(elsewhere, 'red', 'yellow', s, ['R4']))).toEqual(inSystem(state, s, 'red', 'Ship'))
+    })
+
+    it('offers the player\'s buildings in the system beside the board', () => {
+      const { state: base, s } = fight(0, 3, ['crane', 'upgrade', 'Starport'])
+      const state = sent(base, 'red', 'City', s)
+      const city = inSystem(state, s, 'red', 'City')[0]!
+      expect(targets(rolled(state, 'yellow', 'red', s, ['R3'])).sort()).toEqual([city, onSlot(state, 'crane', 'upgrade')].sort())
+    })
+
+    it('loses a board city as a Trophy, with no Outrage and no ransack', () => {
+      const { state: base, s } = fight(0, 3, ['hull', 'upgrade', 'City', 'damaged'])
+      // Red has an agent in the Court, which a ransack would reach.
+      const agent = inSupply(base, 'red', 'Agent')[0]!
+      const state: GameState = { ...base, figures: move(base.figures, agent, Location.court(1)) }
+      const city = onSlot(state, 'hull', 'upgrade')
+      // The key the die shows is kept: a ransack is asked about once the raid is over.
+      const settled = (r: RuleResult): RuleResult => (offered(r).includes('battle/settle') ? answered(r, ofType('battle/settle')) : r)
+      const after = settled(confirmed(onto(rolled(state, 'yellow', 'red', s, ['R3']), city)))
+      expect(trophies(after.state, 'yellow')).toContain(city)
+      expect(after.state.outraged['yellow'] ?? []).toEqual(state.outraged['yellow'] ?? [])
+      expect(offered(after)).toEqual(['test/stop'])
+
+      // The same city in the system provokes both.
+      const home = { ...state, figures: move(state.figures, city, Location.reserve('red')), damaged: state.damaged.filter((id) => id !== city) }
+      const mapped = sent(home, 'red', 'City', s)
+      const there = inSystem(mapped, s, 'red', 'City')[0]!
+      const razed = settled(confirmed(onto(rolled(worn(mapped, there), 'yellow', 'red', s, ['R3']), there)))
+      expect(razed.state.outraged['yellow']).toContain(planetResource(state, s))
+      expect(offered(razed)).toContain('action/ransack')
+    })
+
+    it('takes the hits of Galactic Rifles on the board, as buildings do', () => {
+      const { state, s, away } = fight(0, 0, ['crane', 'upgrade', 'Starport'])
+      const firing = sent({ ...state, lores: { ...state.lores, yellow: [GALACTIC_RIFLES] } }, 'yellow', 'Ship', away, 6)
+      const r = advance({ ...firing, current: 'yellow' }, { type: 'rifles/roll', faction: 'yellow', from: away, at: s, enemy: 'red', then: STOP }, registry)
+      const dealt = r.state.log.some((line) => / -> [1-9]/.test(line))
+      expect(dealt).toBe(true)
+      expect([phase(r), targets(r)]).toEqual(['buildings', [onSlot(state, 'crane', 'upgrade')]])
+    })
+  })
+
+  describe('its interception', () => {
+    /** The hits an intercept deals the attacker of red's system. */
+    const struck = (state: GameState, s: SystemId): number => {
+      const r = rolled(state, 'yellow', 'red', s, ['R5'])
+      const ctx = (r.continue as { actions: readonly Action[] }).actions[0]!['ctx'] as { intercepted: number }
+      return ctx.intercepted
+    }
+
+    it('is none without a Defense Array, whatever else is built', () => {
+      const { state, s } = fight(0, 3, ['crane', 'upgrade', 'Starport'], ['hull', 'upgrade', 'Starport'])
+      expect(struck(state, s)).toBe(0)
+    })
+
+    it('is a hit for each fresh starport on the board with one, fresh or damaged', () => {
+      const { state, s } = fight(0, 3, ['defense', 'upgrade', 'City'], ['crane', 'upgrade', 'Starport'], ['hull', 'upgrade', 'Starport'])
+      expect(struck(state, s)).toBe(2)
+      expect(struck(worn(state, onSlot(state, 'defense', 'upgrade')), s)).toBe(2)
+      expect(struck(worn(state, onSlot(state, 'hull', 'upgrade')), s)).toBe(1)
+      // The Array's own piece counts when it is a fresh starport.
+      const ported = fight(0, 3, ['defense', 'upgrade', 'Starport'])
+      expect(struck(ported.state, ported.s)).toBe(1)
+    })
+
+    it('leaves the player\'s other fresh ships to intercept as they do', () => {
+      const without = fight(2, 3, ['crane', 'upgrade', 'Starport'])
+      expect(struck(without.state, without.s)).toBe(2)
+      expect(struck(worn(without.state, inSystem(without.state, without.s, 'red', 'Ship')[0]!), without.s)).toBe(1)
+      const within = fight(2, 3, ['defense', 'upgrade', 'City'], ['crane', 'upgrade', 'Starport'])
+      expect(struck(within.state, within.s)).toBe(3)
+      expect(interceptionRisk(within.state, within.s, 'red', 1, 0).hits).toBe(3)
+    })
+
+    it('is none in a battle the Flagship is not in', () => {
+      const { state, s, away } = fight(1, 3, ['defense', 'upgrade', 'Starport'])
+      expect(struck(flagshipTo(state, 'red', away), s)).toBe(1)
+    })
+  })
+
+  describe('raid dice against its player', () => {
+    it('may be collected where the Flagship stands, with no building there', () => {
+      const { state, s } = fight(0, 3)
+      expect(buildings(state, 'red')).toEqual([])
+      expect(raidDice(pools(state, 'yellow', 'red', s))).toBe(3)
+    })
+
+    it('may not where neither it nor a building stands, though its player has no building on the map', () => {
+      const { state, s, away } = fight(1, 3, ['crane', 'upgrade', 'Starport'])
+      const elsewhere = flagshipTo(state, 'red', away)
+      expect(raidDice(pools(elsewhere, 'yellow', 'red', s))).toBe(0)
+      expect(size(pools(elsewhere, 'yellow', 'red', s))).toBe(3)
+      // With a building of theirs there, they may.
+      expect(raidDice(pools(sent(elsewhere, 'red', 'City', s), 'yellow', 'red', s))).toBe(3)
+    })
+
+    it('still follow the base limit against a player with no Flagship', () => {
+      const base = emptied(table(), lane(table()).planet)
+      const { planet } = lane(base)
+      let state = sent(sent(base, 'red', 'Ship', planet), 'yellow', 'Ship', planet, 3)
+      expect(buildings(state, 'red').length).toBeGreaterThan(0)
+      expect(raidDice(pools(state, 'yellow', 'red', planet))).toBe(0)
+      for (const [, id] of buildings(state, 'red')) state = { ...state, figures: move(state.figures, id, Location.reserve('red')) }
+      expect(raidDice(pools(state, 'yellow', 'red', planet))).toBe(3)
+    })
+
+    it('are shut off by a Tractor Beam, fresh or damaged, where the Flagship defends', () => {
+      const { state, s, away } = fight(1, 3, ['tractor', 'upgrade', 'City'])
+      const beam = onSlot(state, 'tractor', 'upgrade')
+      expect(raidDice(pools(state, 'yellow', 'red', s))).toBe(0)
+      expect(size(pools(state, 'yellow', 'red', s))).toBe(3)
+      expect(raidDice(pools(worn(state, beam), 'yellow', 'red', s))).toBe(0)
+      // A building beside the Flagship does not open them again, and the beam does not reach another system.
+      expect(raidDice(pools(sent(state, 'red', 'City', s), 'yellow', 'red', s))).toBe(0)
+      expect(raidDice(pools(sent(flagshipTo(state, 'red', away), 'red', 'City', s), 'yellow', 'red', s))).toBe(3)
+      // It is the defender's: its player attacks as anyone does.
+      expect(raidDice(pools(sent(state, 'yellow', 'City', s), 'red', 'yellow', s))).toBe(1)
+    })
+
+    it('leave Raider Exosuits its one die away from the Flagship, and a Tractor Beam takes it', () => {
+      const { state, s, away } = fight(1, 3, ['tractor', 'upgrade', 'City'])
+      const suited: GameState = { ...state, lores: { ...state.lores, yellow: [RAIDER_EXOSUITS] } }
+      expect(raidDice(pools(flagshipTo(suited, 'red', away), 'yellow', 'red', s))).toBe(1)
+      expect(raidDice(pools(suited, 'yellow', 'red', s))).toBe(0)
+    })
+  })
+
+  describe('a regent\'s, beside Imperial ships', () => {
+    it('is asked whether to attack alone where the board gives it dice', () => {
+      const { state: base, s } = fight(0, 1, ['crane', 'upgrade', 'Starport'], ['hull', 'upgrade', 'Starport'])
+      const outlaw = withCampaignState(base, { regents: ['red'] })
+      const state = sent(outlaw, 'empire', 'Ship', s, 3)
+      const asked = answered(battling(state), ofType('battle/system', (a) => a['system'] === s))
+      expect(labels(asked)).toEqual(['Attack yellow with the Imperial ships', 'Attack yellow alone', 'Cancel'])
+      const dice = (r: RuleResult): number => size((r.continue as { actions: readonly Action[] }).actions.filter((a) => a.type === 'battle/roll'))
+      expect(dice(answered(asked, labelled('Attack yellow alone')))).toBe(2)
+      expect(dice(answered(asked, labelled('Attack yellow with the Imperial ships')))).toBe(5)
+    })
+
+    it('is not asked where only the Imperial ships can attack, and the board takes hits beside them', () => {
+      const { state: base, s } = fight(0, 1, ['crane', 'upgrade', 'City'])
+      const state = sent(withCampaignState(base, { regents: ['red'] }), 'empire', 'Ship', s, 2)
+      const asked = answered(battling(state), ofType('battle/system', (a) => a['system'] === s))
+      expect(offered(asked)).toContain('battle/roll')
+      expect(targets(rolled(state, 'red', 'yellow', s, ['R4'])).sort()).toEqual(
+        [...inSystem(state, s, 'empire', 'Ship'), onSlot(state, 'crane', 'upgrade')].sort(),
+      )
+    })
+  })
+})
+
+describe('a Flagship in a Blight Crisis', () => {
+  const THEN = STOP
+  /** The Crises resolved, as an event's roll sends them on, up to the first stop. */
+  const crises = (state: GameState): RuleResult =>
+    advance(
+      withCampaignState(state, {
+        lastEvent: { chapter: state.chapter, round: state.round, roller: 'red', outcome: 'crises', cluster: 1, symbol: 'Arrow' },
+      }),
+      { type: 'campaign/crises', then: THEN },
+      registry,
+    )
+
+  /** Red's Flagship at a planet with `ships` of red's and Blight that deals `hits`, and no other Blight on the map. */
+  function struck(hits: number, ships: number, ...pieces: readonly Onto[]): { state: GameState; s: SystemId } {
+    const { state: base, planet } = field(ships)
+    let state = base
+    for (const s of state.board.systems) {
+      for (const id of inSystem(state, s, 'blights')) state = { ...state, figures: move(state.figures, id, Location.reserve('blights')) }
+    }
+    const fresh = Math.floor(hits / 3)
+    const weak = hits % 3
+    state = sent(state, 'blights', 'Blight', planet, fresh + weak)
+    state = worn(
+      { ...state, damaged: state.damaged.filter((id) => parseFigureId(id).color !== 'blights') },
+      ...inSystem(state, planet, 'blights').slice(0, weak),
+    )
+    return { state: boarded(state, 'red', ...pieces), s: planet }
+  }
+  const step = (r: RuleResult): unknown => campaignState(r.state).step
+  const line = (r: RuleResult): string | undefined => r.state.log.find((l) => l.startsWith('Blight crisis in'))
+
+  it('takes no hit while a fresh ship of its player is there to take it', () => {
+    const { state, s } = struck(3, 3, ['hull', 'upgrade', 'City'], ['hull', 'armor', 'Starport'])
+    const r = crises(state)
+    for (const id of inSystem(state, s, 'red', 'Ship')) expect(r.state.damaged).toContain(id)
+    expect(boardPieces(r.state, 'red').filter((p) => p.damaged)).toEqual([])
+    expect(line(r)).toBe(`Blight crisis in ${s}: damaged 3 red ships`)
+  })
+
+  it('takes the rest on its rightmost Armor, and then its rightmost Upgrade, before any damaged ship', () => {
+    // One fresh ship, one damaged; Armor over the Hull (right) and the Slipstream Drive (left).
+    const { state: base, s } = struck(
+      6,
+      2,
+      ['slipstream', 'upgrade', 'City'],
+      ['slipstream', 'armor', 'Starport'],
+      ['crane', 'upgrade', 'Starport'],
+      ['hull', 'upgrade', 'City'],
+      ['hull', 'armor', 'Starport'],
+    )
+    const [lame] = inSystem(base, s, 'red', 'Ship') as [FigureId]
+    const state = worn(base, lame)
+    const r = crises(state)
+    // Six hits: one on the fresh ship, two on the Hull Armor, two on the Slipstream Drive Armor,
+    // and one on the rightmost Upgrade.
+    const left = boardPieces(r.state, 'red').map((p) => `${slotLabel(p.slot, p.row)}${p.damaged ? ' (damaged)' : ''}`)
+    expect(left).toEqual(['Slipstream Drive', 'Ship Crane', 'Hull (damaged)'])
+    expect(inSystem(r.state, s, 'red', 'Ship')).toHaveLength(2)
+    expect(line(r)).toBe(
+      `Blight crisis in ${s}: damaged 1 red ship, destroyed red's Hull Armor and Slipstream Drive Armor, damaged red's Hull`,
+    )
+    // Destroyed pieces go home, and nobody takes them.
+    for (const f of SEATS) expect(trophies(r.state, f)).toEqual(trophies(state, f))
+    expect(inSupply(r.state, 'red', 'Starport').length).toBe(inSupply(state, 'red', 'Starport').length + 2)
+    expect(step(r)).toMatchObject({
+      hits: 6,
+      left: 6,
+      strikes: [
+        {
+          whose: 'red',
+          fresh: 1,
+          damaged: 1,
+          hits: 6,
+          nowDamaged: 1,
+          destroyed: 0,
+          freshLeft: 0,
+          damagedLeft: 2,
+          flagship: { nowDamaged: ['Hull'], destroyed: ['Hull Armor', 'Slipstream Drive Armor'], left: 3 },
+        },
+      ],
+    })
+  })
+
+  it('leaves the damaged ships the hits its empty board cannot take', () => {
+    const { state, s } = struck(4, 2, ['hull', 'upgrade', 'Starport', 'damaged'])
+    const r = crises(state)
+    // Two hits damage the ships, one destroys the Hull, and the last destroys a ship.
+    expect(boardPieces(r.state, 'red')).toEqual([])
+    expect(inSystem(r.state, s, 'red', 'Ship')).toHaveLength(1)
+    expect(flagshipSystem(r.state, 'red')).toBe(s)
+  })
+
+  it('is struck alone, as a ship is, and an empty board takes nothing', () => {
+    const { state, s } = struck(3, 0)
+    const r = crises(state)
+    expect(line(r)).toBe(`Blight crisis in ${s}: nothing was hit`)
+    expect(step(r)).toMatchObject({
+      system: s,
+      strikes: [{ whose: 'red', fresh: 0, damaged: 0, hits: 0, flagship: { nowDamaged: [], destroyed: [], left: 0 } }],
+    })
+    expect(flagshipSystem(r.state, 'red')).toBe(s)
+    expect(r.state.damaged).not.toContain(flagshipOf(state, 'red'))
+  })
+
+  it('is shielded by the Imperial ships there, which take the hits first', () => {
+    const { state: base, s } = struck(3, 0, ['hull', 'upgrade', 'Starport'])
+    const r = crises(sent(base, 'empire', 'Ship', s))
+    // Two hits destroy the Imperial ship and the third damages the Hull.
+    expect(inSystem(r.state, s, 'empire', 'Ship')).toEqual([])
+    expect(boardPieces(r.state, 'red').map((p) => p.damaged)).toEqual([true])
+  })
+
+  it('takes none where its player\'s ships are struck and the Flagship is not', () => {
+    const { state: base, s } = struck(3, 1, ['hull', 'upgrade', 'Starport'])
+    const state = flagshipTo(base, 'red', base.board.systems.find((x) => x !== s)!)
+    const r = crises(state)
+    expect(boardPieces(r.state, 'red').map((p) => p.damaged)).toEqual([false])
+    expect((step(r) as { strikes: readonly object[] }).strikes).toEqual([
+      { whose: 'red', fresh: 1, damaged: 0, hits: 2, nowDamaged: 0, destroyed: 1, freshLeft: 0, damagedLeft: 0 },
+    ])
+  })
+
+  it('covers a resource slot again with a city it destroys, which its player sees to once the stop is read', () => {
+    const { state: start } = struck(3, 0, ['hull', 'upgrade', 'City', 'damaged'])
+    const full = stocked(start, 'red')
+    const r = crises(full)
+    expect(offered(r)).toEqual(['campaign/event-continue'])
+    const next = answered(r, ofType('campaign/event-continue'))
+    expect(next.continue.kind === 'ask' && next.continue.faction).toBe('red')
+    expect(offered(next).every((t) => t.startsWith('resources/'))).toBe(true)
+    // Settling is not optional: a resource sits in the slot the city covers.
+    expect(offered(next)).not.toContain('resources/arrange-done')
   })
 })
 

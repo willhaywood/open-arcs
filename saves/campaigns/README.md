@@ -48,7 +48,11 @@ with them, and then by the Imperial ship there, which red, a regent, may bring. 
 gate, the Flagship runs on, as red controls the Free starport it leaves.
 `flagship-slipstream.json` is that game a step earlier, in red's Prelude: the Slipstream Drive
 is in the tray, and catapults the Flagship alone or other ships from its system, once a turn.
-A Flagship cannot yet be attacked.
+`flagship-attack.json` and `flagship-defend.json` are battles in other games, with the same
+option. In the first red chooses dice: roll some assault dice, and a self-hit may go on a ship
+or on the Flagship board in the battle window. In the second a rival has rolled against red:
+place their own hits, then the ones on red's ship, and the rest go on red's Flagship board,
+where the Hull is open once its Armor is gone.
 
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
@@ -92,6 +96,8 @@ A Flagship cannot yet be attacked.
 | `flagship-repair.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Repair: their Hull Armor was built damaged, as white controls 6-Crescent with the Flagship alone there | 1 | 20 |
 | `flagship-move.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Move, their Flagship in 6-Arrow with 3 of their ships and a Free starport they control: it may go with a fleet, stay, or go alone, and a move to 6-Gate runs on | 1 | 12 |
 | `flagship-slipstream.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red's Prelude, their Flagship in 6-Arrow with 3 of their ships: the Slipstream Drive on offer | 1 | 11 |
+| `flagship-attack.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red choosing dice against yellow in 3-Arrow: one for each of their 2 ships there and each of the 3 fresh starports on their Flagship board | 47 | 535 |
+| `flagship-defend.json` | red Steward, yellow Founder, blue Magnate, white Advocate | yellow with their dice rolled against red in 1-Arrow, where a Flagship stands with 1 ship(s): 3 intercept hits to take, and 3 hits and 1 building hit(s) to place | 60 | 491 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

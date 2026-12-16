@@ -82,7 +82,7 @@ export {
   rivalHoldings,
   wouldPlace,
 } from './rules/ambitions.js'
-export { BattleModule, battleFleet, canBattle, interceptionRisk, riflesSources, targetsAt } from './rules/battle.js'
+export { BattleModule, battleFleet, canBattle, interceptionRisk, riflesSources, stillAttacking, targetsAt } from './rules/battle.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule, settleSlots } from './rules/vox.js'
 

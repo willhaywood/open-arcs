@@ -203,6 +203,47 @@ export interface RuleHooks {
    * answer, a piece is named by its kind and the system it stands in.
    */
   readonly pieceLabel?: (state: GameState, piece: FigureId) => string | undefined
+  /**
+   * What fights for `color` in `system` that is no ship of its fleet (`battleFleet`), as the dice
+   * it collects attacking: the campaign's Flagship, which collects one for each fresh starport on
+   * its board. A number, 0 included, says that something of the kind stands there and is left when
+   * the fleet is gone. With no answer, nothing does.
+   */
+  readonly battleDice?: (state: GameState, color: ColorId, system: SystemId) => number | undefined
+  /**
+   * Where `attacker` may collect raid dice against `enemy`, in place of the base limit (defending
+   * buildings in the system, or a defender with no buildings on the map):
+   *
+   *   - `'open'`: here, as if the defender had a building in the system;
+   *   - `'buildings'`: only with defending buildings in the system, however few are on the map;
+   *   - `'none'`: none may be collected, whatever the attacker holds.
+   *
+   * A card that opens or shuts raid dice (Raider Exosuits, Hidden Harbors) is read after the first
+   * two as it is after the base limit. With no answer, the base limit.
+   */
+  readonly raidDice?: (
+    state: GameState,
+    attacker: FactionId,
+    enemy: ColorId,
+    system: SystemId,
+  ) => 'open' | 'buildings' | 'none' | undefined
+  /**
+   * Hits an interception deals for `defender` in `system` beyond one for each fresh ship of its
+   * fleet: the campaign's Defense Array. Base: none.
+   */
+  readonly interceptHits?: (state: GameState, defender: ColorId, system: SystemId) => number | undefined
+  /**
+   * Pieces that stand in no system and take hits for `color` in a battle in `system`: the
+   * buildings on the campaign's Flagship board. They are hit beside its ships while it attacks,
+   * and beside its buildings while it defends. Asked again after each hit, so a piece that is hit
+   * only once another is gone is named then. Base: none.
+   */
+  readonly alsoHit?: (
+    state: GameState,
+    color: ColorId,
+    system: SystemId,
+    role: 'attacker' | 'defender',
+  ) => readonly FigureId[] | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

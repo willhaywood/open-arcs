@@ -71,7 +71,10 @@ export interface BlightStrike {
   /** The ships that stood there before the hits, fresh and damaged. */
   readonly fresh: number
   readonly damaged: number
-  /** The hits they took: every hit offered, or as many as it took to destroy them all. */
+  /**
+   * The hits they took: every hit offered, or as many as it took to destroy them all. A
+   * Flagship's board takes hits for its player too, and those are counted here.
+   */
   readonly hits: number
   /** How many the hits damaged, and how many they destroyed. */
   readonly nowDamaged: number
@@ -79,6 +82,11 @@ export interface BlightStrike {
   /** The ships left standing there after the hits, fresh and damaged. */
   readonly freshLeft: number
   readonly damagedLeft: number
+  /**
+   * Present where this player's Flagship stands there, which is no ship counted above: the pieces
+   * of its board the hits damaged and destroyed, by slot, and how many are left on it.
+   */
+  readonly flagship?: { readonly nowDamaged: readonly string[]; readonly destroyed: readonly string[]; readonly left: number }
 }
 
 /**

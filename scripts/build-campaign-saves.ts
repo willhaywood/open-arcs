@@ -23,10 +23,11 @@
  * under the development option that plays the fates not built for it inert: the stop between the
  * acts, and Act II's first chapter. Two are the Blight Speaker's, the one fate built for
  * Act II, under the same option: its setup's first question, and Spore Ships' Spawn on offer.
- * The last six are a Flagship's, under the development option that gives a player one when
+ * The last eight are a Flagship's, under the development option that gives a player one when
  * setup ends: the system to place it in, the first chapter with its board set, a Build with slots
  * of the board open, a Repair of a piece built damaged on it, a Move from the Flagship's system,
- * and a Prelude with the Slipstream Drive on offer.
+ * a Prelude with the Slipstream Drive on offer, and a battle each way, the Flagship attacking and
+ * a rival attacking it.
  *
  *   npm run saves:campaign
  *
@@ -50,6 +51,7 @@ import {
   favorsOf,
   flagshipSites,
   flagshipSystem,
+  freshBoardStarports,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
@@ -1064,6 +1066,90 @@ function flagship(): Parked[] {
   return [place, board, build, repair, moving, slipstream]
 }
 
+/**
+ * The seeded player again, spoiling for a fight over red's Flagship: red builds on its board, a
+ * starport where either will go, and anyone beside it battles there, with the most dice.
+ */
+function brawler(ask: Ask, state: GameState, seed: number, i: number): Action {
+  const who: FactionId = 'red'
+  const home = flagshipSystem(state, who)
+  const takes = (action: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === action)
+  if (ask.faction === who) {
+    const onBoard = ask.actions.filter((a) => a.type === 'campaign/flagship-build')
+    const build = onBoard.find((a) => a['piece'] === 'Starport') ?? onBoard[0] ?? (openSlots(state, who).length > 0 ? takes('Build') : undefined)
+    if (build !== undefined) return build
+  } else if (home !== undefined && shipsBeside(state, ask.faction, home) > 0) {
+    const battle = takes('Battle')
+    if (battle !== undefined) return battle
+  }
+  const dice = (a: Action): number => Number(a['skirmish']) + 1.5 * Number(a['assault']) + Number(a['raid'])
+  const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
+  return (
+    ask.actions.find((a) => a.type === 'battle/system' && a['system'] === home) ??
+    ask.actions.find((a) => a.type === 'battle/target' && a['enemy'] === who) ??
+    [...rolls].sort((a, b) => dice(b) - dice(a))[0] ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * A Flagship's battles (docs/25 PR G4), under the same option. In one red attacks a rival's ships
+ * with a Flagship and ships, at the dice: a fresh starport or two on the board adds to them. In
+ * the other a rival has rolled against a ship and the Flagship beside it, with everything a board
+ * changes on the table: interception by the Defense Array, more hits than the ship can take, a
+ * building hit, and an Upgrade under its Armor.
+ */
+function flagshipBattles(): Parked[] {
+  const who: FactionId = 'red'
+  let attack: Parked | undefined
+  let defend: Parked | undefined
+  for (let seed = 1; seed <= SEEDS && (attack === undefined || defend === undefined); seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS), dev: { flagships: [who] } })
+    let r = startGame(options, registry)
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const home = flagshipSystem(r.state, who)
+      const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
+      if (home !== undefined && rolls.length > 0 && rolls[0]!['system'] === home) {
+        const enemy = rolls[0]!['enemy'] as FactionId
+        const ships = shipsBeside(r.state, who, home)
+        const armored = boardPieces(r.state, who).some((p) => p.row === 'armor')
+        const ports = freshBoardStarports(r.state, who)
+        if (attack === undefined && ask.faction === who && SEATS.includes(enemy) && shipsBeside(r.state, enemy, home) > 1 && ships > 1 && ports > 1 && armored) {
+          attack = {
+            file: 'flagship-attack.json',
+            what: `${who} choosing dice against ${enemy} in ${home}: one for each of their ${ships} ships there and each of the ${ports} fresh starports on their Flagship board`,
+            seed,
+            options,
+            result: r,
+          }
+        }
+        if (defend === undefined && enemy === who && ships > 0 && armored) {
+          for (const roll of rolls) {
+            const hit = applyExternal(r, roll, registry)
+            const ctx = hit.continue.kind === 'ask' ? (hit.continue.actions[0]!['ctx'] as Record<string, number> | undefined) : undefined
+            if (ctx === undefined || ctx['intercepted']! <= ships || ctx['ships']! <= 2 * ships || ctx['buildings']! === 0) continue
+            defend = {
+              file: 'flagship-defend.json',
+              what:
+                `${ask.faction} with their dice rolled against ${who} in ${home}, where a Flagship stands with ${ships} ship(s): ` +
+                `${ctx['intercepted']} intercept hits to take, and ${ctx['ships']} hits and ${ctx['buildings']} building hit(s) to place`,
+              seed,
+              options,
+              result: hit,
+            }
+            break
+          }
+        }
+      }
+      r = applyExternal(r, brawler(ask, r.state, seed, i), registry)
+    }
+  }
+  if (attack === undefined) throw new Error('no game had the Flagship attack a rival with ships and a board to fight with')
+  if (defend === undefined) throw new Error('no game had a rival roll interception, and hits for the board, against the Flagship')
+  return [attack, defend]
+}
+
 /** How many of a player's own ships stand in a system. */
 function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number {
   return contentsOf(state.figures, Location.system(s)).filter((id) => {
@@ -1075,7 +1161,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...flagship()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1140,7 +1226,11 @@ const readme = [
   'gate, the Flagship runs on, as red controls the Free starport it leaves.',
   '`flagship-slipstream.json` is that game a step earlier, in red\'s Prelude: the Slipstream Drive',
   'is in the tray, and catapults the Flagship alone or other ships from its system, once a turn.',
-  'A Flagship cannot yet be attacked.',
+  '`flagship-attack.json` and `flagship-defend.json` are battles in other games, with the same',
+  'option. In the first red chooses dice: roll some assault dice, and a self-hit may go on a ship',
+  'or on the Flagship board in the battle window. In the second a rival has rolled against red:',
+  'place their own hits, then the ones on red\'s ship, and the rest go on red\'s Flagship board,',
+  'where the Hull is open once its Armor is gone.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

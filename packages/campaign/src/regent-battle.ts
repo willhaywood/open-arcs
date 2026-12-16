@@ -12,8 +12,9 @@
  *
  * So a regent with ships of its own in a system holding Imperial ships is asked, of each target,
  * whether to attack with the Imperial ships or alone. With none of its own there it can only
- * attack with them, and is not asked. Defending, it is never asked: the Imperial ships always
- * fight (`laws.ts`).
+ * attack with them, and is not asked. A Flagship with a fresh starport on its board is a ship that
+ * can attack alone, and one without collects no dice and is not (`flagship.ts`). Defending, a
+ * regent is never asked: the Imperial ships always fight (`laws.ts`).
  *
  * The answer is kept for that one battle (`regentAttack` in the campaign's state), which
  * `battleFleet` reads: the railgun volley, the dice, the self-hits and the Admiral's objective all
@@ -22,7 +23,8 @@
  * they would leave it the moment the regent's last ship there was destroyed, since the Presence Law
  * lets a regent command them only where it has a piece, and the hits still to place would be lost.
  * Its ships are its only presence the battle can take away, and a regent with ships there is
- * always asked, so every battle in which that can happen keeps an answer.
+ * always asked, so every battle in which that can happen keeps an answer. A Flagship is a presence
+ * no battle takes away.
  *
  * The answer is cleared where the battle ends: when it settles, when it is cancelled, and when the
  * railgun volley leaves the regent no ship to roll for.
@@ -31,6 +33,7 @@
 import { BattleModule, Continue as C, Location, contentsOf, parseFigureId, sideName, targetsAt, unhandled } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { flagshipDice } from './flagship.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 
 const shipsOf = (state: GameState, color: ColorId, s: SystemId): number =>
@@ -58,7 +61,8 @@ export function aloneAsk(state: GameState, action: Action): Continue | undefined
   const faction = action['faction'] as FactionId
   const system = action['system'] as SystemId
   if (!isRegent(state, faction)) return undefined
-  if (shipsOf(state, faction, system) === 0 || shipsOf(state, 'empire', system) === 0) return undefined
+  const alone = shipsOf(state, faction, system) + (flagshipDice(state, faction, system) ?? 0)
+  if (alone === 0 || shipsOf(state, 'empire', system) === 0) return undefined
 
   const then = action['then']
   const options: Action[] = targetsAt(state, system, faction).flatMap((enemy) => [

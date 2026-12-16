@@ -415,7 +415,8 @@ a function.
   symbol are rolled and kept for them. (The Court Crises are built since: section 11.)
 - **The Imperial Council** replaces the event in a round it was secured. It arrives with the
   campaign Court (section 11).
-- **Flagships** in a Blight Crisis (p24): there are none before Act II.
+- **Flagships** in a Blight Crisis (p24): there are none before Act II. (Built since: [25](25-flagships.md)
+  section 6.4.)
 - **Saves from before this change** do not replay: the deck they were dealt from had no Event
   cards. This is a preview, and no migration is written.
 

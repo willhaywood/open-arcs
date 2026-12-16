@@ -36,18 +36,15 @@ import {
   FATE,
   HEARTH,
   POLICY_NAME,
-  boardPieces,
   campaignState,
   favorsOf,
-  flagshipSystem,
   leagueHolder,
   leagueTokens,
-  slotLabel,
   standing,
   trustTokens,
 } from '@arcs/campaign'
-import type { BoardPiece, Row, Slot, Standing } from '@arcs/campaign'
-import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/engine'
+import type { Standing } from '@arcs/campaign'
+import type { Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
@@ -59,10 +56,11 @@ import { colorOf, figureArt, numberText } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { EmpireSheet, STANDING_MARK, STANDING_MEANS } from './EmpireSheet.js'
 import { FateReader } from './FateReader.js'
+import { FlagshipPanel, flagshipOn, flagshipPicks } from './FlagshipPanel.js'
+import type { FlagshipBoard, FlagshipPicks } from './FlagshipPanel.js'
 import { CardPill, LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
 import type { DraftKind, OnCard } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
-import { store } from '../store.js'
 
 /**
  * The Prelude action each resource buys, as printed on the board. Reference text for the
@@ -116,7 +114,7 @@ interface FactionBoard {
   /** Campaign only: the fate this player plays and where its objective marker stands. */
   fate: FateSheet | undefined
   /** Campaign only: this player's Flagship, where it stands and what is built on its board. */
-  flagship: { system: string; pieces: readonly BoardPiece[] } | undefined
+  flagship: FlagshipBoard | undefined
   /** Leaders and Lore: the drafted leader and lore, if the variant is on. */
   leader: string | undefined
   lore: readonly string[]
@@ -183,12 +181,6 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     leader: state.leaders[faction],
     lore: state.lores[faction] ?? [],
   }
-}
-
-/** A player's Flagship and its board, or undefined for a player without one and in a base game. */
-function flagshipOn(state: GameState, faction: FactionId): FactionBoard['flagship'] {
-  const system = flagshipSystem(state, faction)
-  return system === undefined ? undefined : { system, pieces: boardPieces(state, faction) }
 }
 
 export function PlayerBoards({
@@ -307,7 +299,7 @@ function FullBoard({
 
       <Drafted board={board} />
       <Secured state={state} board={board} />
-      <FlagshipPanel board={board} picks={picks} />
+      <FlagshipPanel flagship={board.flagship} faction={board.faction} picks={picks} />
       </div>
       <Portrait board={board} />
     </section>
@@ -380,7 +372,7 @@ function MiniBoard({
 
       <Drafted board={board} mini />
       <Secured state={state} board={board} mini />
-      <FlagshipPanel board={board} mini />
+      <FlagshipPanel flagship={board.flagship} faction={board.faction} mini />
       </div>
       <Portrait board={board} mini />
     </section>
@@ -815,144 +807,6 @@ function Secured({
         )
       })}
       {open !== null ? <CardZoom state={state} cardId={open} onClose={() => setOpen(null)} /> : null}
-    </div>
-  )
-}
-
-/**
- * Where each slot's piece sits on the Flagship board's art, as fractions of its width and height:
- * the six columns left to right, the Armor row over the Upgrade row.
- */
-const FLAGSHIP_COLUMN: Readonly<Record<Slot, number>> = {
-  slipstream: 0.0717,
-  tractor: 0.209,
-  control: 0.344,
-  defense: 0.656,
-  crane: 0.7925,
-  hull: 0.9275,
-}
-const FLAGSHIP_ROW: Readonly<Record<Row, number>> = { armor: 0.248, upgrade: 0.6 }
-
-/**
- * Campaign: what the ask in front of a Flagship player offers on their own board. A Build offers
- * a city or a starport for each slot open now, and a Repair each damaged piece on the board.
- */
-interface FlagshipPicks {
-  /** The pieces that may be built in a slot, keyed "crane armor". */
-  readonly builds: ReadonlyMap<string, readonly Action[]>
-  /** The repair of a damaged piece, by its figure id. */
-  readonly repairs: ReadonlyMap<string, Action>
-}
-
-/** The picks an ask has for `faction`'s Flagship board, or undefined when it has none. */
-function flagshipPicks(cont: Continue | undefined, faction: FactionId): FlagshipPicks | undefined {
-  if (cont === undefined || cont.kind !== 'ask' || cont.faction !== faction) return undefined
-  const builds = new Map<string, Action[]>()
-  const repairs = new Map<string, Action>()
-  for (const a of cont.actions) {
-    if (a.type === 'campaign/flagship-build') {
-      const key = `${String(a['slot'])} ${String(a['row'])}`
-      builds.set(key, [...(builds.get(key) ?? []), a])
-    } else if (a.type === 'action/repair') {
-      repairs.set(String(a['figure']), a)
-    }
-  }
-  return builds.size === 0 && repairs.size === 0 ? undefined : { builds, repairs }
-}
-
-/**
- * Campaign: a Flagship player's board (docs/25), under what they hold. The printed board, with
- * the player's own city or starport in each slot built, drawn tipped when it is damaged. The
- * names are drawn again over the pieces, as a piece covers the one printed under it.
- *
- * It takes the clicks of the asks that are about it (`picks`): a slot open to a Build shows the
- * pieces that could go up, each a button, and a damaged piece a Repair could mend is one too.
- * The map's hint bar names the ask and carries its way out (`Board`).
- *
- * Nothing for a player without a Flagship, so a base game's board is as it was.
- */
-function FlagshipPanel({
-  board,
-  mini = false,
-  picks,
-}: {
-  board: FactionBoard
-  mini?: boolean
-  picks?: FlagshipPicks | undefined
-}): JSX.Element | null {
-  const { flagship, faction } = board
-  if (flagship === undefined) return null
-  const built = flagship.pieces.length
-  const at = (slot: Slot, row: Row): { left: string; top: string } => ({
-    left: `${FLAGSHIP_COLUMN[slot] * 100}%`,
-    top: `${FLAGSHIP_ROW[row] * 100}%`,
-  })
-  return (
-    <div
-      className={`pb-flagship${mini ? ' mini' : ''}`}
-      role="group"
-      aria-label={`${faction}'s Flagship board`}
-      title={`${faction}'s Flagship, in ${flagship.system}: ${built === 0 ? 'nothing built on its board' : `${built} of 12 slots built`}`}
-    >
-      <img className="pb-flagship-art" src={asset('game-assets/flagship-panel.webp')} alt="" />
-      {flagship.pieces.map((p) => {
-        const name = `${slotLabel(p.slot, p.row)}: a ${p.damaged ? 'damaged' : 'fresh'} ${p.piece.toLowerCase()}`
-        const art = figureArt(faction, p.piece.toLowerCase(), p.damaged)
-        if (art === null) return null
-        const repair = picks?.repairs.get(p.id)
-        if (repair !== undefined) {
-          const mend = `Repair the ${slotLabel(p.slot, p.row)}`
-          return (
-            <button
-              key={`${p.slot}-${p.row}`}
-              type="button"
-              className="pb-flagship-piece pb-flagship-pick damaged"
-              style={at(p.slot, p.row)}
-              title={mend}
-              aria-label={mend}
-              onClick={() => store.apply(repair)}
-            >
-              <img src={art} alt={name} />
-            </button>
-          )
-        }
-        return (
-          <img
-            key={`${p.slot}-${p.row}`}
-            className={`pb-flagship-piece${p.damaged ? ' damaged' : ''}`}
-            style={at(p.slot, p.row)}
-            src={art}
-            alt={name}
-            title={name}
-          />
-        )
-      })}
-      {[...(picks?.builds ?? [])].map(([key, options]) => {
-        const slot = options[0]!['slot'] as Slot
-        const row = options[0]!['row'] as Row
-        return (
-          <div key={key} className="pb-flagship-open" style={at(slot, row)} role="group" aria-label={`Build the ${slotLabel(slot, row)}`}>
-            {options.map((a) => {
-              const piece = String(a['piece']).toLowerCase()
-              const art = figureArt(faction, piece)
-              const build = `Build a ${piece} as the ${slotLabel(slot, row)}`
-              return art === null ? null : (
-                <button
-                  key={piece}
-                  type="button"
-                  className="pb-flagship-build"
-                  title={build}
-                  aria-label={build}
-                  onClick={() => store.apply(a)}
-                >
-                  <img src={art} alt="" />
-                </button>
-              )
-            })}
-          </div>
-        )
-      })}
-      <img className="pb-flagship-names" src={asset('game-assets/flagship-overlay.webp')} alt="" />
     </div>
   )
 }

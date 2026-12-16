@@ -101,6 +101,7 @@ export {
   boardPieceLabel,
   boardPieces,
   controlArrayReaches,
+  crisisOrder,
   flagshipOf,
   flagshipSites,
   flagshipSystem,

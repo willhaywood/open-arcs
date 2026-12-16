@@ -185,6 +185,7 @@ function Strike({ strike }: { strike: BlightStrike }): JSX.Element {
 function BlightStep({ step }: { step: Extract<EventStep, { kind: 'blight' }> }): JSX.Element {
   const imperial = step.strikes.some((s) => s.whose === 'empire')
   const players = step.strikes.filter((s) => s.whose !== 'empire')
+  const flagship = players.some((s) => s.flagship !== undefined)
   return (
     <div className="es-blight">
       <div>
@@ -227,9 +228,18 @@ function BlightStep({ step }: { step: Extract<EventStep, { kind: 'blight' }> }):
         ) : null}
         {/* A row that took fewer hits than were left: the ships ran out before the hits did. */}
         {players.some((s) => s.hits < step.left) ? (
-          <li>Hits left over once every ship a player had here was destroyed are lost.</li>
+          <li>
+            Hits left over once every ship a player had here was destroyed
+            {flagship ? ', and a Flagship here had nothing left on its board,' : ''} are lost.
+          </li>
         ) : null}
         <li>A fresh ship is hit before a damaged one, so every ship is damaged before any is destroyed.</li>
+        {flagship ? (
+          <li>
+            A Flagship takes hits on its board once its player has no fresh ship here: on the rightmost Armor, or on the
+            rightmost Upgrade when there is no Armor. The Flagship itself cannot be destroyed.
+          </li>
+        ) : null}
         {step.buildings > 0 ? (
           <li>
             The {plural(step.buildings, 'building')} here {step.buildings === 1 ? 'was' : 'were'} not hit. Blight hits

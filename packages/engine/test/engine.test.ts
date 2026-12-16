@@ -30,6 +30,7 @@ import {
   freeSlots,
   gain,
   heldTokens,
+  interceptionRisk,
   isFaction,
   move,
   martyrPairs,
@@ -42,6 +43,7 @@ import {
   pieceName,
   planetResource,
   prependRuleModule,
+  registerAll,
   rng,
   ruleValue,
   rules,
@@ -49,13 +51,14 @@ import {
   sideName,
   slotsOf,
   startGame,
+  stillAttacking,
   supplyOf,
   TYRANTS_AUTHORITY,
   targetsAt,
   unhandled,
   withArticle,
 } from '../src/index.js'
-import type { Action, FactionId, GameState, RuleModule } from '../src/index.js'
+import type { Action, ColorId, FactionId, GameState, RuleModule } from '../src/index.js'
 
 const THREE = ['red', 'yellow', 'blue'] as const
 const FOUR = ['red', 'yellow', 'blue', 'white'] as const
@@ -770,6 +773,150 @@ describe('rule hooks: where a mode changes a base rule', () => {
       const after = advance(named, repair(named), defaultRegistry()).state
       expect(after.log).toContain('red repaired the Ship Crane Armor')
       expect(after.damaged).not.toContain(ship)
+    })
+
+    describe('a mode\'s own piece in a battle, and pieces off the map that take its hits', () => {
+      const gather = (st: GameState, faction: FactionId = 'red', enemy: ColorId = 'yellow'): readonly Action[] => {
+        const c = advance(st, { type: 'battle/target', faction, system: home, enemy, then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask' ? c.actions.filter((a) => a.type === 'battle/roll') : []
+      }
+      const dice = (st: GameState, ...kinds: readonly string[]): number =>
+        Math.max(0, ...gather(st).map((a) => kinds.reduce((n, k) => n + (a[k] as number), 0)))
+      const all = (st: GameState): number => dice(st, 'skirmish', 'assault', 'raid')
+      /** The crowd with none of red's ships on the map. */
+      let without = crowd.figures
+      for (const s of crowd.board.systems) for (const id of fleetOf(crowd, 'red', s)) without = move(without, id, Location.reserve('red'))
+      const shipless: GameState = { ...crowd, figures: without }
+
+      it('battleDice: adds dice to the fleet\'s, and with none of either no battle may be declared', () => {
+        const one: GameState = { ...crowd, hooks: { battleDice: (_st, color, s) => (color === 'red' && s === home ? 1 : undefined) } }
+        expect(all(one)).toBe(all(crowd) + 1)
+
+        const may = (n: number | undefined): boolean => {
+          const st: GameState = { ...shipless, hooks: { battleDice: (_st, color, s) => (color === 'red' && s === home ? n : undefined) } }
+          return canBattle(st, 'red')
+        }
+        expect([may(undefined), may(0), may(1)]).toEqual([false, false, true])
+      })
+
+      it('battleDice: any answer, 0 included, is something left to raid with', () => {
+        expect(stillAttacking(crowd, home, 'red')).toBe(true)
+        expect(stillAttacking(shipless, home, 'red')).toBe(false)
+        expect(stillAttacking({ ...shipless, hooks: { battleDice: () => 0 } }, home, 'red')).toBe(true)
+      })
+
+      it('raidDice: opens them with no building here, holds them to buildings here, or shuts them off', () => {
+        const limited = (st: GameState, limit?: 'open' | 'buildings' | 'none'): number =>
+          dice({ ...st, hooks: { raidDice: () => limit } }, 'raid')
+        // Yellow has a ship here, no building here, and buildings elsewhere.
+        expect([limited(crowd), limited(crowd, 'open'), limited(crowd, 'buildings'), limited(crowd, 'none')]).toEqual([0, all(crowd), 0, 0])
+
+        // With no building anywhere the base limit opens them, and neither of the others does.
+        let figures = crowd.figures
+        for (const s of crowd.board.systems) {
+          for (const id of contentsOf(crowd.figures, Location.system(s))) {
+            const f = parseFigureId(id)
+            if (f.color === 'yellow' && f.piece !== 'Ship') figures = move(figures, id, Location.reserve('yellow'))
+          }
+        }
+        const homeless: GameState = { ...crowd, figures }
+        expect([limited(homeless), limited(homeless, 'buildings'), limited(homeless, 'none')]).toEqual([all(crowd), 0, 0])
+
+        // A building here opens them, unless the mode shuts them off.
+        const built: GameState = { ...homeless, figures: move(figures, reserveOf(homeless, 'yellow', 'City'), Location.system(home)) }
+        expect([limited(built), limited(built, 'buildings'), limited(built, 'none')]).toEqual([all(crowd), all(crowd), 0])
+      })
+
+      it('interceptHits: adds to the hits an interception deals', () => {
+        const base = interceptionRisk(crowd, home, 'red', 1, 0).hits
+        expect(base).toBe(mine.length)
+        const more: GameState = { ...crowd, hooks: { interceptHits: (_st, color, s) => (color === 'red' && s === home ? 2 : undefined) } }
+        expect(interceptionRisk(more, home, 'red', 1, 0).hits).toBe(base + 2)
+        expect(interceptionRisk(more, home, 'yellow', 1, 0).hits).toBe(1)
+      })
+
+      describe('alsoHit', () => {
+        // Red's city, set aside off the map, takes hits for red at home.
+        const city = reserveOf(state, 'red', 'City')
+        const aside = (st: GameState): GameState => ({
+          ...st,
+          figures: move(registerAll(st.figures, ['aside:red']), city, 'aside:red'),
+          hooks: {
+            alsoHit: (s, color, at) => (color === 'red' && at === home && s.figures.at.get(city) === 'aside:red' ? [city] : []),
+            pieceLabel: (s, piece) => (s.figures.at.get(piece) === 'aside:red' ? 'Keep' : undefined),
+          },
+        })
+        const ctx = (faction: FactionId, enemy: ColorId, n: { self?: number; ships?: number; buildings?: number }) => ({
+          faction, system: home, enemy, self: 0, ships: 0, buildings: 0, keys: 0, razed: false, then: STOP, ...n,
+        })
+        /** The next hit to place, after one is placed on `target`. */
+        const placed = (st: GameState, c: ReturnType<typeof ctx>, phase: string, target: string) =>
+          advance(st, { type: 'battle/hit', ctx: c, phase, target }, defaultRegistry())
+        const offers = (r: ReturnType<typeof placed>): readonly Action[] =>
+          r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'battle/hit') : []
+
+        it('is offered beside the attacker\'s ships, by the mode\'s name for it', () => {
+          const r = placed(aside(crowd), ctx('red', 'yellow', { self: 2 }), 'self', mine[0]!)
+          expect(offers(r).map((a) => a['target'])).toEqual([...mine, city])
+          expect(offers(r).at(-1)!['label']).toBe('Damage red\'s Keep')
+          const hurt = advance(r.state, offers(r).at(-1)!, defaultRegistry()).state
+          expect(hurt.damaged).toContain(city)
+          expect(hurt.log).toContain('red damaged red\'s Keep')
+          const lost = placed(hurt, ctx('red', 'yellow', { self: 1 }), 'self', city).state
+          expect(contentsOf(lost.figures, Location.trophies('yellow'))).toContain(city)
+          expect(lost.log).toContain('red lost their Keep (yellow trophy)')
+        })
+
+        it('takes building hits while the defender has ships, and ship hits only once it has none', () => {
+          const defended = aside(crowd)
+          const open = (st: GameState, n: { ships?: number; buildings?: number }): unknown[][] =>
+            offers(placed(st, ctx('yellow', 'red', { self: 1, ...n }), 'self', yellowShip)).map((a) => [a['phase'], a['target']])
+          expect(open(defended, { buildings: 1 }).filter(([, id]) => id === city)).toEqual([['buildings', city]])
+          expect(open(defended, { ships: 1 })).toEqual(mine.map((id) => ['ships', id]))
+          const bare: GameState = { ...defended, figures: mine.reduce((f, id) => move(f, id, Location.reserve('red')), defended.figures) }
+          const spilled = open(bare, { ships: 1 })
+          expect(spilled).toContainEqual(['buildings', city])
+          expect(spilled.every(([phase]) => phase === 'buildings')).toBe(true)
+        })
+
+        it('a city that stood in no system is a trophy, and provokes no Outrage', () => {
+          // At a planet, as a gate has no resource to be outraged over.
+          const world = crowd.board.systems.find((s) => planetResource(crowd, s) !== undefined)!
+          const outraged = (st: GameState): readonly string[] => st.outraged['yellow'] ?? []
+          const finish = (st: GameState): GameState => {
+            const c = { ...ctx('yellow', 'red', { buildings: 1 }), system: world }
+            const r = placed({ ...st, damaged: [...st.damaged, city] }, c, 'buildings', city)
+            const confirm = r.continue.kind === 'ask' ? r.continue.actions.find((a) => a.type === 'battle/finish') : undefined
+            return advance(r.state, confirm!, defaultRegistry()).state
+          }
+          const off = finish(aside(crowd))
+          expect(contentsOf(off.figures, Location.trophies('yellow'))).toContain(city)
+          expect(outraged(off)).toEqual([])
+          const on = finish({ ...crowd, figures: move(crowd.figures, city, Location.system(world)) })
+          expect(contentsOf(on.figures, Location.trophies('yellow'))).toContain(city)
+          expect(outraged(on)).toEqual([planetResource(crowd, world)])
+        })
+
+        it('sees to the attacker\'s resource slots only where a city of their own went back to its supply', () => {
+          // Trophies that go home at a chapter's end can cover a slot that holds a resource, and the
+          // base rules leave it to the next gain (docs/15 section 1). A battle does not ask.
+          const shut = Array.from({ length: 6 }, (_, i) => ResourceSlot.citySlot('yellow', i)).find((x) => !slotsOf(crowd, 'yellow').includes(x))!
+          const held: GameState = { ...crowd, resources: move(crowd.resources, supplyOf(crowd.resources, 'Fuel')[0]!, shut) }
+          const finished = (st: GameState, faction: FactionId, enemy: ColorId, phase: 'self' | 'buildings') => {
+            const r = placed({ ...st, damaged: [...st.damaged, city] }, ctx(faction, enemy, { [phase]: 1 }), phase, city)
+            const confirm = r.continue.kind === 'ask' ? r.continue.actions.find((a) => a.type === 'battle/finish') : undefined
+            const c = advance(r.state, confirm!, defaultRegistry()).continue
+            return c.kind === 'ask' ? c.actions.map((a) => a.type) : []
+          }
+          expect(finished(aside(held), 'yellow', 'red', 'buildings').some((t) => t.startsWith('resources/'))).toBe(false)
+
+          // Red's own city, lost to a defender with no Trophies, covers a slot of red's.
+          const open = slotsOf(aside(crowd), 'red')
+          const full = open.reduce((t, slot) => (contentsOf(t, slot).length > 0 ? t : move(t, supplyOf(t, 'Fuel')[0] ?? supplyOf(t, 'Material')[0]!, slot)), crowd.resources)
+          const asked = finished(aside({ ...crowd, resources: full }), 'red', 'blights', 'self')
+          expect(asked.length > 0 && asked.every((t) => t.startsWith('resources/'))).toBe(true)
+        })
+      })
     })
 
     it('two players: setup sets out the out-of-play planets\' resources on the ambition boxes (Setup K)', () => {

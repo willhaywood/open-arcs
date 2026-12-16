@@ -39,6 +39,7 @@ import {
   parseFigureId,
   pick,
   roll,
+  settleSlots,
   shuffle,
   unhandled,
 } from '@arcs/engine'
@@ -46,6 +47,8 @@ import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, Syste
 
 import { faithfulInPlay, scrapped } from './believer.js'
 import { hearthCrisis } from './caretaker.js'
+import { boardPieces, crisisOrder, flagshipSystem, slotLabel } from './flagship.js'
+import type { BoardPiece } from './flagship.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
@@ -325,35 +328,46 @@ interface Struck {
   readonly taken: number
   readonly destroyed: number
   readonly damaged: number
+  /** The pieces of the Flagship board given that the hits damaged and destroyed. */
+  readonly boardDamaged: readonly BoardPiece[]
+  readonly boardDestroyed: readonly BoardPiece[]
 }
 
 /**
  * Deal up to `hits` to a color's ships in a system, "fresh ships take hits before damaged
  * ships": every fresh ship is damaged before any ship is destroyed. A destroyed ship goes home
  * to its reserve, and nobody takes it as a trophy.
+ *
+ * `board` is a Flagship's that stands there, in the order it is hit (`crisisOrder`). "Your
+ * Flagship only takes hits if no other fresh Loyal ships remain in the system" (p24), and it is a
+ * fresh ship itself, so its board comes after the fresh ships and before the damaged ones. Each
+ * piece takes hits until it is gone, one when it is damaged and two when it is fresh, and the
+ * Flagship takes no more once its board is empty.
  */
-function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number): Struck {
+function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number, board: readonly BoardPiece[] = []): Struck {
   const ships = piecesOf(state, color, 'Ship', s)
   const fresh = ships.filter((id) => !state.damaged.includes(id))
-  // One hit for each fresh ship, then one more for every ship: that order is the rule.
-  const queue = [...fresh, ...ships].slice(0, hits)
+  // One hit for each fresh ship, then the board, then one more for every ship: that order is the
+  // rule.
+  const onBoard = board.flatMap((p) => (p.damaged ? [p.id] : [p.id, p.id]))
+  const queue = [...fresh, ...onBoard, ...ships].slice(0, hits)
 
   const struck = new Map<FigureId, number>()
   for (const id of queue) struck.set(id, (struck.get(id) ?? 0) + 1)
 
   let figures = state.figures
   let damaged = [...state.damaged]
-  let destroyedCount = 0
-  let damagedCount = 0
+  const nowDestroyed = new Set<FigureId>()
+  const nowDamaged = new Set<FigureId>()
   for (const [id, n] of struck) {
     const wasDamaged = state.damaged.includes(id)
     if (wasDamaged || n >= 2) {
       figures = move(figures, id, Location.reserve(color))
       damaged = damaged.filter((d) => d !== id)
-      destroyedCount += 1
+      nowDestroyed.add(id)
     } else {
       damaged.push(id)
-      damagedCount += 1
+      nowDamaged.add(id)
     }
   }
   const after = { ...state, figures, damaged }
@@ -364,8 +378,10 @@ function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number
     stood: { fresh: fresh.length, damaged: ships.length - fresh.length },
     left: { fresh: freshLeft, damaged: standing.length - freshLeft },
     taken: queue.length,
-    destroyed: destroyedCount,
-    damaged: damagedCount,
+    destroyed: ships.filter((id) => nowDestroyed.has(id)).length,
+    damaged: ships.filter((id) => nowDamaged.has(id)).length,
+    boardDamaged: board.filter((p) => nowDamaged.has(p.id)),
+    boardDestroyed: board.filter((p) => nowDestroyed.has(p.id)),
   }
 }
 
@@ -376,6 +392,15 @@ function tally(struck: Struck, whose: string): string | undefined {
   if (parts.length === 0) return undefined
   const n = struck.destroyed + struck.damaged
   return `${parts.join(' and ')} ${whose} ship${n === 1 ? '' : 's'}`
+}
+
+const boardLabels = (pieces: readonly BoardPiece[]): string[] => pieces.map((p) => slotLabel(p.slot, p.row))
+
+/** "destroyed red's Hull Armor", one entry for each thing done to a Flagship's board. */
+function boardTally(struck: Struck, whose: string): string[] {
+  const told = (did: string, pieces: readonly BoardPiece[]): string[] =>
+    pieces.length === 0 ? [] : [`${did} ${whose}'s ${boardLabels(pieces).join(' and ')}`]
+  return [...told('destroyed', struck.boardDestroyed), ...told('damaged', struck.boardDamaged)]
 }
 
 const BlightCrisis = (systems: readonly SystemId[], at: number, of: number, then: Action): Action => ({
@@ -406,6 +431,10 @@ const BUILDINGS = ['City', 'Starport']
  * remaining hit to the Loyal ships of every player in its system" (p18). Each player there takes
  * all of the hits that are left, not a share of them. Buildings are not hit: "Blight hits
  * buildings only during the Intermission".
+ *
+ * A player's Flagship there takes hits on its board, after their fresh ships (`strikeShips`). A
+ * city destroyed on it goes back to the supply and covers a resource slot again, so its player
+ * sees to their slots before the next Crisis.
  */
 export function performBlightCrisis(state: GameState, action: Action): RuleResult {
   const [s, ...rest] = action['systems'] as readonly SystemId[]
@@ -430,14 +459,30 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   if (onImperial !== undefined) results.push(onImperial)
 
   const left = hits - imperial.taken
+  /** Players a city came back to, off the board of their Flagship. */
+  const uncovered: FactionId[] = []
   for (const faction of next.factions) {
     // With no hit left the players' ships are not touched, and are still told of: they were there.
-    const loyal = strikeShips(next, faction, s, left)
+    const flagship = flagshipSystem(next, faction) === s
+    const loyal = strikeShips(next, faction, s, left, flagship ? crisisOrder(next, faction) : [])
     next = loyal.state
-    if (loyal.stood.fresh + loyal.stood.damaged > 0) strikes.push(struckAs(faction, loyal))
+    if (flagship) {
+      strikes.push({
+        ...struckAs(faction, loyal),
+        flagship: {
+          nowDamaged: boardLabels(loyal.boardDamaged),
+          destroyed: boardLabels(loyal.boardDestroyed),
+          left: boardPieces(next, faction).length,
+        },
+      })
+    } else if (loyal.stood.fresh + loyal.stood.damaged > 0) strikes.push(struckAs(faction, loyal))
     const onLoyal = tally(loyal, faction)
     if (onLoyal !== undefined) results.push(onLoyal)
+    results.push(...boardTally(loyal, faction))
+    if (loyal.boardDestroyed.some((p) => p.piece === 'City')) uncovered.push(faction)
   }
+  // Only where a Flagship with an empty board stood alone.
+  if (results.length === 0) results.push('nothing was hit')
 
   const buildings = contentsOf(next.figures, Location.system(s)).filter((id) =>
     BUILDINGS.includes(parseFigureId(id).piece),
@@ -445,7 +490,7 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   return pause(
     { ...next, log: [...next.log, `Blight crisis in ${s}: ${results.join(', ')}`] },
     { kind: 'blight', system: s, at, of, fresh, damaged: blight.length - fresh, hits, strikes, left, buildings },
-    BlightCrisis(rest, at + 1, of, then),
+    uncovered.reduceRight((after, f) => settleSlots(f, after) as Action, BlightCrisis(rest, at + 1, of, then)),
     `The Blight Crisis in ${s}`,
   )
 }
@@ -481,8 +526,9 @@ export function performFateCrises(state: GameState, action: Action): RuleResult 
  * The Fate Crises follow the last Blight Crisis, and the Court's Vox cards follow them
  * (`court.ts`).
  *
- * The Blight Crises are every system where a ship stands with Blight, in board order, one at a
- * time. A system with Blight and no ship beside it has nothing to hit and is passed by.
+ * The Blight Crises are every system where a ship or a Flagship stands with Blight, in board
+ * order, one at a time. A system with Blight and no ship beside it has nothing to hit and is
+ * passed by.
  */
 export function performCrises(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
