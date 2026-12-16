@@ -43,6 +43,7 @@ import {
   CourtPile,
   IMPERIAL_OFFICERS,
   Location,
+  alsoBuildings,
   battleFleet,
   contentsOf,
   hasGuild,
@@ -245,10 +246,13 @@ export function withFoundries(state: GameState, then: Action): Action {
 const imperialReserve = (state: GameState): FigureId[] =>
   contentsOf(state.figures, Location.reserve('empire')).filter((id) => parseFigureId(id).piece === 'Ship')
 
-/** The holder's starports on the map, one entry each: a system with two is offered twice. */
+/**
+ * The holder's starports, one entry each: a system with two is offered twice. Those on a Flagship
+ * board are in the Flagship's system, as they are for lore (p25).
+ */
 function starportsOf(state: GameState, faction: FactionId): SystemId[] {
   return state.board.systems.flatMap((s) =>
-    contentsOf(state.figures, Location.system(s))
+    [...contentsOf(state.figures, Location.system(s)), ...alsoBuildings(state, faction, s)]
       .filter((id) => {
         const f = parseFigureId(id)
         return f.color === faction && f.piece === 'Starport'

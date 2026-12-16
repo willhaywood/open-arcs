@@ -397,9 +397,10 @@ fate's PR could not be looked at in the browser. Tests do not need this; they se
 is the whole set. A fate whose act is not built is **inert**: no setup, no objective marker, no
 Resolution, and its callout says "not built yet". The inert case costs almost nothing, because
 `resolveFates` already skips a player with no objective marker and step 12 skips a fate with no
-entry. The new-game screen shows the option in development builds only, and the save script may
-set it. At the next draw an inert fate counts as failed, with no Power lost. It is the
-reference's own arrangement: there, a fate with no handler for the act is held and does nothing.
+entry. The new-game screen showed the option in development builds only, until the project
+owner took it off the screen (with G5 of docs/25); the save script and the tests may set it. At
+the next draw an inert fate counts as failed, with no Power lost. It is the reference's own
+arrangement: there, a fate with no handler for the act is held and does nothing.
 
 Decision 4 stands for players: the preview deals built fates only. The option is for development
 builds and the save script.

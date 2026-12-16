@@ -13,7 +13,7 @@
 import { connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
-import type { ColorId, FactionId, LocationId, Piece, SystemId } from './ids.js'
+import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from './ids.js'
 import { FUEL_CARTEL, MATERIAL_CARTEL, courtCard, securedCards } from './court.js'
 import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_SOLIDARITY, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
 import { RESOURCES, ResourceSlot, countResource, slotCapacity, supplyOf, usableSlots } from './resources.js'
@@ -52,6 +52,24 @@ export function ruleValue(state: GameState, color: ColorId, s: SystemId): number
     const f = parseFigureId(id)
     return f.color === color && f.piece === 'Ship' && !state.damaged.includes(id)
   }).length
+}
+
+/** What a mode counts as fresh ships of `color`'s in `s` beside its ships (`RuleHooks.alsoShips`). */
+export function alsoShips(state: GameState, color: ColorId, s: SystemId): readonly FigureId[] {
+  return state.hooks.alsoShips?.(state, color, s) ?? []
+}
+
+/** The buildings a mode counts as `color`'s in `s` beside those that stand there (`RuleHooks.alsoBuildings`). */
+export function alsoBuildings(state: GameState, color: ColorId, s: SystemId): readonly FigureId[] {
+  return state.hooks.alsoBuildings?.(state, color, s) ?? []
+}
+
+/** Whether `color` has a fresh starport in `s`, for a lore card that checks for one. */
+export function hasFreshStarport(state: GameState, color: ColorId, s: SystemId): boolean {
+  return [...contentsOf(state.figures, Location.system(s)), ...alsoBuildings(state, color, s)].some((id) => {
+    const f = parseFigureId(id)
+    return f.color === color && f.piece === 'Starport' && !state.damaged.includes(id)
+  })
 }
 
 /** True when `color` strictly out-values every other color present-or-not in `s`. */

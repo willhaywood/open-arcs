@@ -37,7 +37,8 @@
  * Magnate may export: discard 3 resources to advance it. Exporting affects no rival and needs
  * nobody's consent, so it is not a deal, and the floor stays with the Magnate after it.
  *
- * This file imports `court.ts`, `edicts.ts`, `fates.ts` and `magnate.ts`; none of them imports it.
+ * This file imports `court.ts`, `edicts.ts`, `fates.ts`, `flagship.ts` and `magnate.ts`; none of
+ * them imports it.
  */
 
 import {
@@ -64,6 +65,7 @@ import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleRes
 import { COUNCIL_SLOT } from './court.js'
 import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
 import { advance, objectiveOf } from './fates.js'
+import { flagshipSystem } from './flagship.js'
 import {
   EXPORTED,
   FOR_AN_EXPORT,
@@ -157,15 +159,19 @@ export function itemsFrom(state: GameState, from: FactionId, to: FactionId, owed
   // "Invite to Empire: If you're the First Regent, flip an Outlaw's title card to Regent."
   if (campaign.firstRegent === from && !campaign.regents.includes(to)) items.push({ kind: 'invite', from, to })
 
-  // "Cede Control: Replace 1 Loyal piece on the map with 1 Rival piece of that type."
+  // "Cede Control: Replace 1 Loyal piece on the map with 1 Rival piece of that type." The buildings
+  // on a Flagship board cannot be replaced (p24), and stand in no system, so none is offered.
+  const flagship = flagshipSystem(state, from)
   for (const piece of CEDED) {
     if (!spare(to, piece)) continue
     const held = state.board.systems.map((s) => ({ s, there: piecesAt(state, from, piece, s) }))
-    // "You cannot replace your last city, starport, or ship on the map."
-    if (held.reduce((n, h) => n + h.there.length, 0) <= 1) continue
+    // "You cannot replace your last city, starport, or ship on the map." A Flagship is a ship on
+    // the map, so the last other one may go, and it is no piece "of that type" to go itself.
+    const beside = piece === 'Ship' && flagship !== undefined ? 1 : 0
+    if (held.reduce((n, h) => n + h.there.length, beside) <= 1) continue
     for (const { s, there } of held) {
       // "You can only replace a Loyal building if no Loyal ships are in its system."
-      if (piece !== 'Ship' && piecesAt(state, from, 'Ship', s).length > 0) continue
+      if (piece !== 'Ship' && (flagship === s || piecesAt(state, from, 'Ship', s).length > 0)) continue
       for (const damaged of [false, true]) {
         if (there.some((id) => state.damaged.includes(id) === damaged)) {
           items.push({ kind: 'cede', from, to, piece, system: s, damaged })

@@ -271,6 +271,29 @@ export function crisisOrder(state: Pick<GameState, 'figures' | 'damaged'>, facti
   return boardPieces(state, faction).reverse()
 }
 
+// --- Lore ----------------------------------------------------------------------------------------
+
+/**
+ * For the `alsoShips` hook: the Flagship, in the system it stands in. "Lore that improves your
+ * Loyal ships ... does improve your Flagship, since it is a fresh Loyal ship" (p25).
+ */
+export function flagshipAsShip(state: Pick<GameState, 'figures'>, faction: FactionId, s: SystemId): FigureId[] {
+  return flagshipSystem(state, faction) === s ? [flagshipId(faction)] : []
+}
+
+/**
+ * For the `alsoBuildings` hook: the board's pieces, in the system the Flagship stands in. "Lore
+ * that checks for Loyal buildings in a system ... counts Upgrades and Armor as in your Flagship's
+ * system unless the lore says 'on the map'" (p25).
+ */
+export function boardAsBuildings(
+  state: Pick<GameState, 'figures' | 'damaged'>,
+  faction: FactionId,
+  s: SystemId,
+): FigureId[] {
+  return flagshipSystem(state, faction) === s ? boardPieces(state, faction).map((p) => p.id) : []
+}
+
 // --- Gaining a Flagship --------------------------------------------------------------------------
 
 const PlaceFlagship = (faction: FactionId, s: SystemId, start: StartingPieces, then: Action): Action => ({

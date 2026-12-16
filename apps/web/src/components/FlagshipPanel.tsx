@@ -5,6 +5,7 @@
 
 import { boardPieces, flagshipSystem, slotLabel } from '@arcs/campaign'
 import type { BoardPiece, Row, Slot } from '@arcs/campaign'
+import { parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from '../assets.js'
@@ -39,32 +40,51 @@ const FLAGSHIP_ROW: Readonly<Record<Row, number>> = { armor: 0.248, upgrade: 0.6
 
 /**
  * What an ask offers on a Flagship board. Its player is offered a city or a starport for each
- * slot open to a Build, and each damaged piece a Repair could mend. In a battle, whoever places
- * the hits is offered the pieces one may land on, in the battle window.
+ * slot open to a Build, each damaged piece a Repair could mend, and each piece Living Structures
+ * could Prune. The Protector Golem's holder is offered the damaged pieces of every board. In a
+ * battle, whoever places the hits is offered the pieces one may land on, in the battle window.
  */
 export interface FlagshipPicks {
   /** The pieces that may be built in a slot, keyed "crane armor". */
   readonly builds?: ReadonlyMap<string, readonly Action[]>
   /** The repair of a damaged piece, by its figure id. */
   readonly repairs?: ReadonlyMap<string, Action>
+  /** The Prune of a piece into the other kind, by its figure id. */
+  readonly prunes?: ReadonlyMap<string, Action>
   /** The hit on a piece, by its figure id. */
   readonly hits?: ReadonlyMap<string, Action>
 }
 
-/** The picks an ask has for `faction`'s Flagship board in front of them, or undefined when it has none. */
+/**
+ * The picks an ask has for `faction`'s Flagship board, or undefined when it has none. Whoever is
+ * asked, the board is the one the pieces belong to: the Protector Golem mends a rival's too.
+ */
 export function flagshipPicks(cont: Continue | undefined, faction: FactionId): FlagshipPicks | undefined {
-  if (cont === undefined || cont.kind !== 'ask' || cont.faction !== faction) return undefined
+  if (cont === undefined || cont.kind !== 'ask') return undefined
   const builds = new Map<string, Action[]>()
   const repairs = new Map<string, Action>()
+  const prunes = new Map<string, Action>()
   for (const a of cont.actions) {
     if (a.type === 'campaign/flagship-build') {
+      if (cont.faction !== faction) continue
       const key = `${String(a['slot'])} ${String(a['row'])}`
       builds.set(key, [...(builds.get(key) ?? []), a])
-    } else if (a.type === 'action/repair') {
-      repairs.set(String(a['figure']), a)
+      continue
     }
+    const into =
+      a.type === 'action/repair' || a.type === 'campaign/golem-repair' ? repairs : a.type === 'action/lore-prune' ? prunes : undefined
+    const figure = String(a['figure'])
+    if (into !== undefined && parseFigureId(figure).color === faction) into.set(figure, a)
   }
-  return builds.size === 0 && repairs.size === 0 ? undefined : { builds, repairs }
+  return builds.size + repairs.size + prunes.size === 0 ? undefined : { builds, repairs, prunes }
+}
+
+/** What a click on a piece does, in words: "Repair the Hull", "Prune the Hull into a starport". */
+function pickLabel(p: BoardPiece, picks: FlagshipPicks): string {
+  const name = slotLabel(p.slot, p.row)
+  if (picks.repairs?.has(p.id) === true) return `Repair the ${name}`
+  if (picks.prunes?.has(p.id) === true) return `Prune the ${name} into a ${p.piece === 'City' ? 'starport' : 'city'}`
+  return `${p.damaged ? 'Destroy' : 'Damage'} the ${name}`
 }
 
 /**
@@ -73,9 +93,9 @@ export function flagshipPicks(cont: Continue | undefined, faction: FactionId): F
  * under it.
  *
  * It takes the clicks of the asks that are about it (`picks`): a slot open to a Build shows the
- * pieces that could go up, each a button, and a piece a Repair could mend or a hit could land on
- * is one too. The map's hint bar names a Build or a Repair and carries its way out (`Board`), and
- * the battle window names the hits.
+ * pieces that could go up, each a button, and a piece that could be repaired, pruned or hit is one
+ * too. The map's hint bar names each ask but the hits and carries its way out (`Board`), and the
+ * battle window names the hits.
  *
  * Nothing for a player without a Flagship, so a base game's board is as it was.
  */
@@ -108,16 +128,15 @@ export function FlagshipPanel({
         const name = `${slotLabel(p.slot, p.row)}: a ${p.damaged ? 'damaged' : 'fresh'} ${p.piece.toLowerCase()}`
         const art = figureArt(faction, p.piece.toLowerCase(), p.damaged)
         if (art === null) return null
-        const repair = picks?.repairs?.get(p.id)
-        const pick = repair ?? picks?.hits?.get(p.id)
-        if (pick !== undefined) {
-          const verb = repair !== undefined ? 'Repair' : p.damaged ? 'Destroy' : 'Damage'
-          const does = `${verb} the ${slotLabel(p.slot, p.row)}`
+        const hit = picks?.hits?.get(p.id)
+        const pick = picks?.repairs?.get(p.id) ?? picks?.prunes?.get(p.id) ?? hit
+        if (picks !== undefined && pick !== undefined) {
+          const does = pickLabel(p, picks)
           return (
             <button
               key={`${p.slot}-${p.row}`}
               type="button"
-              className={`pb-flagship-piece pb-flagship-pick${repair === undefined ? ' hit' : ''}${p.damaged ? ' damaged' : ''}`}
+              className={`pb-flagship-piece pb-flagship-pick${pick === hit ? ' hit' : ''}${p.damaged ? ' damaged' : ''}`}
               style={at(p.slot, p.row)}
               title={does}
               aria-label={does}

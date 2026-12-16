@@ -1846,7 +1846,7 @@ census was not run.
 **Not built, or open.**
 
 - **The Protector's flagship clause,** an Upgrade or Armor repaired with a Flagship. Flagships
-  are not in the game.
+  are not in the game. (Built since: [25](25-flagships.md) section 6.5.)
 - **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
 
 **Checks.**

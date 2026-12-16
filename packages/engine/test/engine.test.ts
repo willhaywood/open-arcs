@@ -25,7 +25,15 @@ import {
   decodeAction,
   defaultRegistry,
   digest,
+  alsoBuildings,
+  alsoShips,
+  connectedSystems,
   encodeAction,
+  guidable,
+  guideLanes,
+  hasFreshStarport,
+  offerSprint,
+  prunable,
   figureId,
   freeSlots,
   gain,
@@ -53,6 +61,7 @@ import {
   startGame,
   stillAttacking,
   supplyOf,
+  SPRINTER_DRIVES,
   TYRANTS_AUTHORITY,
   targetsAt,
   unhandled,
@@ -917,7 +926,64 @@ describe('rule hooks: where a mode changes a base rule', () => {
           expect(asked.length > 0 && asked.every((t) => t.startsWith('resources/'))).toBe(true)
         })
       })
+  
+    describe('pieces a mode counts where a lore card reads ships or buildings', () => {
+      // Red's starport and an agent of red's, set aside off the map, counted at home.
+      const port = reserveOf(state, 'red', 'Starport')
+      const agent = reserveOf(state, 'red', 'Agent')
+      const counted = (st: GameState): GameState => ({
+        ...st,
+        figures: move(move(registerAll(st.figures, ['aside:red']), port, 'aside:red'), agent, Location.system(home)),
+        hooks: {
+          alsoShips: (_s, color, at) => (color === 'red' && at === home ? [agent] : undefined),
+          alsoBuildings: (_s, color, at) => (color === 'red' && at === home ? [port] : undefined),
+        },
+      })
+      const bare: GameState = { ...crowd, figures: move(crowd.figures, agent, Location.system(home)) }
+
+      it('alsoShips and alsoBuildings: none in a base game, and what the mode names where it names them', () => {
+        expect([alsoShips(bare, 'red', home), alsoBuildings(bare, 'red', home)]).toEqual([[], []])
+        const st = counted(crowd)
+        expect([alsoShips(st, 'red', home), alsoBuildings(st, 'red', home)]).toEqual([[agent], [port]])
+        expect([alsoShips(st, 'yellow', home), alsoBuildings(st, 'red', connectedSystems(st.board, home)[0]!)]).toEqual([[], []])
+      })
+
+      it('alsoBuildings: a fresh starport for the cards that check for one, and one to Prune', () => {
+        const away = (st: GameState): GameState => {
+          let figures = st.figures
+          for (const id of contentsOf(st.figures, Location.system(home))) {
+            if (parseFigureId(id).piece === 'Starport') figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+          }
+          return { ...st, figures }
+        }
+        expect(hasFreshStarport(away(bare), 'red', home)).toBe(false)
+        const st = counted(away(crowd))
+        expect(hasFreshStarport(st, 'red', home)).toBe(true)
+        expect(hasFreshStarport({ ...st, damaged: [port] }, 'red', home)).toBe(false)
+        expect(guideLanes(away(bare), 'red').some((l) => l.from === home || l.to === home)).toBe(false)
+        expect(guideLanes(st, 'red').some((l) => l.from === home)).toBe(true)
+        expect(prunable(st, 'red')).toContain(port)
+        expect(prunable(away(bare), 'red')).not.toContain(port)
+      })
+
+      it('alsoShips: carried by Guide and sprinted by name, beside the ships by number', () => {
+        const st = counted(crowd)
+        expect(guidable(bare, home)).not.toContain(agent)
+        expect(guidable(st, home)).toContain(agent)
+        const next = connectedSystems(st.board, home)[0]!
+        const ships = fleetOf(st, 'red', home).slice(0, 2)
+        const c = offerSprint({ ...st, lores: { red: [SPRINTER_DRIVES] } }, 'red', home, [...ships, agent], STOP)
+        const sprints = c.kind === 'ask' ? c.actions.filter((a) => a.type === 'action/lore-sprint' && a['to'] === next).map((a) => a['label']) : []
+        expect(sprints).toEqual([
+          `Sprint 2 ships and the Agent on to ${next}`,
+          `Sprint 2 ships on to ${next}`,
+          `Sprint 1 ship and the Agent on to ${next}`,
+          `Sprint 1 ship on to ${next}`,
+          `Sprint the Agent on to ${next}`,
+        ])
+      })
     })
+  })
 
     it('two players: setup sets out the out-of-play planets\' resources on the ambition boxes (Setup K)', () => {
       const two = startGame({ board: 'Board2Frontiers', factions: ['red', 'yellow'], seed: 1 }).state

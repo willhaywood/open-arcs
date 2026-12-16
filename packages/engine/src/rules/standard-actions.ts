@@ -18,9 +18,11 @@ import type { StandardAction } from '../cards.js'
 import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
 import {
+  alsoShips,
   citiesInReserve,
   gateCityTypes,
   hasCloudCity,
+  hasFreshStarport,
   connectedSystems,
   freeSlots,
   planetResource,
@@ -74,6 +76,7 @@ import {
   abductableSlots,
   altsFor,
   captivesOf,
+  guidable,
   guideLanes,
   guildAlt,
   martyrPairs,
@@ -405,7 +408,7 @@ function offerFleetSize(
 function offerGuide(state: GameState, faction: FactionId, then: PipReturn): Continue {
   const options: Action[] = []
   for (const { from, to } of guideLanes(state, faction)) {
-    const ships = shipsIn(state, from)
+    const ships = guidable(state, from)
     if (ships.length === 0) continue
     options.push({
       type: 'action/guide-pick',
@@ -442,7 +445,7 @@ function offerGuideMore(
 ): Continue {
   const ships = shipsIn(state, from)
   // Nothing left to carry: the lane is empty, so the action is simply over.
-  if (ships.length === 0) return C.then(then as Action)
+  if (guidable(state, from).length === 0) return C.then(then as Action)
 
   const colors = [...new Set(ships.map((id) => parseFigureId(id).color))]
   const options: Action[] = []
@@ -458,6 +461,22 @@ function offerGuideMore(
         count: n,
         then,
         label: `Guide ${n} ${colorWord(color)} ship${n === 1 ? '' : 's'} to ${to}`,
+      })
+    }
+  }
+  // What a mode counts as a ship is named by itself: it is one piece, not one of a number.
+  for (const color of state.colors) {
+    for (const piece of alsoShips(state, color, from)) {
+      options.push({
+        type: 'action/guide-move',
+        faction,
+        from,
+        to,
+        color,
+        count: 1,
+        piece,
+        then,
+        label: `Guide the ${pieceName(color, parseFigureId(piece).piece)} to ${to}`,
       })
     }
   }
@@ -480,13 +499,17 @@ function performGuide(
   color: string,
   count: number,
   then: PipReturn,
+  piece?: string,
 ): RuleResult {
   // Fresh before damaged, matching `fleetAt` — which ships go is not a decision the card asks for.
   const here = shipsIn(state, from).filter((id) => parseFigureId(id).color === color)
-  const group = [
-    ...here.filter((id) => !state.damaged.includes(id)),
-    ...here.filter((id) => state.damaged.includes(id)),
-  ].slice(0, count)
+  const group =
+    piece !== undefined
+      ? alsoShips(state, color as ColorId, from).filter((id) => id === piece)
+      : [
+          ...here.filter((id) => !state.damaged.includes(id)),
+          ...here.filter((id) => state.damaged.includes(id)),
+        ].slice(0, count)
   if (group.length === 0) return { state, continue: C.then(then as Action) }
 
   let figures = state.figures
@@ -496,7 +519,11 @@ function performGuide(
     figures,
     log: [
       ...state.log,
-      `${faction} guided ${group.length} ${colorWord(color as ColorId)} ship${group.length === 1 ? '' : 's'} ${from} → ${to} (Force Beams)`,
+      `${faction} guided ${
+        piece !== undefined
+          ? `the ${pieceName(color as ColorId, parseFigureId(piece).piece)}`
+          : `${group.length} ${colorWord(color as ColorId)} ship${group.length === 1 ? '' : 's'}`
+      } ${from} → ${to} (Force Beams)`,
     ],
   }
   // No catapult, no Sprint, no toll — but the lane stays open, so the group can be mixed.
@@ -588,11 +615,7 @@ export function gatePortsCapture(state: GameState, mover: FactionId, to: SystemI
     if (holder === mover) continue
     if (!hasLore(next, holder, GATE_PORTS)) continue
     if (!rules(next, holder, to)) continue
-    const fresh = contentsOf(next.figures, Location.system(to)).some((id) => {
-      const f = parseFigureId(id)
-      return f.color === holder && f.piece === 'Starport' && !next.damaged.includes(id)
-    })
-    if (!fresh) continue
+    if (!hasFreshStarport(next, holder, to)) continue
 
     const agent = reservePiece(next, mover, 'Agent')
     if (agent === undefined) {
@@ -658,8 +681,11 @@ function performMoveShips(
  * The same errata rewrites the trigger to "when you move fresh Loyal ships, **except using
  * Sprinter Drives**", closing the loop where a sprint would trigger another sprint. Nothing here
  * re-offers on the sprint's own arrival, so that is already the behaviour.
+ *
+ * Exported for a mode that moves a piece beside the fleet: the campaign's Flagship. A piece in
+ * `group` that is no `Ship` goes or stays by name, and the ships by number as ever.
  */
-function offerSprint(
+export function offerSprint(
   state: GameState,
   faction: FactionId,
   from: SystemId,
@@ -677,23 +703,36 @@ function offerSprint(
   const stop: Action = { type: 'action/lore-sprint-stop', faction, then, spent: started, label: started ? 'Done sprinting' : 'Stay put' }
   if (fresh.length === 0) return started ? C.then(stop) : C.then(then as Action)
 
+  const ships = fresh.filter((id) => parseFigureId(id).piece === 'Ship')
+  const named = fresh.filter((id) => parseFigureId(id).piece !== 'Ship')
   const options: Action[] = []
   for (const dest of connectedSystems(state.board, from)) {
-    for (let n = fresh.length; n >= 1; n--) {
-      options.push({
-        type: 'action/lore-sprint',
-        faction,
-        from,
-        to: dest,
-        ships: fresh.slice(0, n),
-        rest: fresh.slice(n),
-        then,
-        label: `Sprint ${n} ship${n === 1 ? '' : 's'} on to ${dest}`,
-      })
+    for (let n = ships.length; n >= 0; n--) {
+      for (const beside of named.length > 0 ? [named, []] : [[]]) {
+        const going = [...ships.slice(0, n), ...beside]
+        if (going.length === 0) continue
+        options.push({
+          type: 'action/lore-sprint',
+          faction,
+          from,
+          to: dest,
+          ships: going,
+          rest: fresh.filter((id) => !going.includes(id)),
+          then,
+          label: `Sprint ${groupName(going)} on to ${dest}`,
+        })
+      }
     }
   }
   if (options.length === 0) return started ? C.then(stop) : C.then(then as Action)
   return C.ask(faction, [...options, stop], `Sprinter Drives — move again from ${from}?`)
+}
+
+/** "2 ships", "2 ships and the Flagship", "the Flagship": ships by number, any other piece by name. */
+function groupName(ids: readonly string[]): string {
+  const named = ids.map((id) => parseFigureId(id).piece).filter((piece) => piece !== 'Ship')
+  const n = ids.length - named.length
+  return [...(n > 0 ? [`${n} ship${n === 1 ? '' : 's'}`] : []), ...named.map((piece) => `the ${piece}`)].join(' and ')
 }
 
 function performSprint(
@@ -711,7 +750,7 @@ function performSprint(
   const next: GameState = {
     ...tolled,
     figures,
-    log: [...tolled.log, `${faction} sprinted ${ships.length} ship(s) to ${to} (Sprinter Drives)`],
+    log: [...tolled.log, `${faction} sprinted ${groupName(ships)} to ${to} (Sprinter Drives)`],
   }
   // Ships still behind may fan out to somewhere else before the card is spent.
   if (rest.length > 0) {
@@ -2655,13 +2694,17 @@ function offerPrune(state: GameState, faction: FactionId, then: PipReturn): Cont
     const to: Piece = from === 'City' ? 'Starport' : 'City'
     if (reservePiece(state, faction, to) === undefined) continue
     const where = state.figures.at.get(id)
+    const named = state.hooks.pieceLabel?.(state, id)
     options.push({
       type: 'action/lore-prune',
       faction,
       figure: id,
       to,
       then,
-      label: `Prune ${from} to ${to}${where === undefined ? '' : ` in ${where.replace('system:', '')}`}`,
+      label:
+        named !== undefined
+          ? `Prune ${named}: ${from} to ${to}`
+          : `Prune ${from} to ${to}${where === undefined ? '' : ` in ${where.replace('system:', '')}`}`,
     })
   }
   if (options.length === 0) return C.then(then as Action)
@@ -2680,6 +2723,7 @@ function performPrune(
   if (replacement === undefined || where === undefined) {
     return { state, continue: C.then(then as Action) }
   }
+  const named = state.hooks.pieceLabel?.(state, figure)
   // The old building goes home first, so its slot is free for the one replacing it.
   let figures = move(state.figures, figure, Location.reserve(faction))
   figures = move(figures, replacement, where)
@@ -2693,7 +2737,7 @@ function performPrune(
       unslotted: state.unslotted.filter((id) => id !== figure),
       log: [
         ...state.log,
-        `${faction} pruned a ${parseFigureId(figure).piece} into a ${to} (Living Structures)`,
+        `${faction} pruned a ${parseFigureId(figure).piece} into a ${to}${named === undefined ? '' : ` at the ${named}`} (Living Structures)`,
       ],
     },
     continue: C.then(then as Action),
@@ -2935,6 +2979,7 @@ export const StandardActionsModule: RuleModule = {
           action['color'] as string,
           action['count'] as number,
           action['then'] as PipReturn,
+          action['piece'] as string | undefined,
         )
       case 'action/martyr':
         return performMartyr(

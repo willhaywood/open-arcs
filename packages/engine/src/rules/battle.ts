@@ -67,9 +67,12 @@ import {
 } from '../resources.js'
 import { system as systemInfo } from '../board.js'
 import {
+  alsoBuildings,
+  alsoShips,
   citiesInReserve,
   connectedSystems,
   gateCityTypes,
+  hasFreshStarport,
   keepersSolidarityBars,
   keepersTrustBars,
   planetResource,
@@ -246,6 +249,12 @@ export function canBattle(state: Battlefield, faction: FactionId): boolean {
   )
 }
 
+/** How many fresh ships `color` has in `system`, for a card that counts them (`RuleHooks.alsoShips`). */
+function freshShips(state: GameState, system: SystemId, color: ColorId): number {
+  const ships = piecesAt(state, system, color, isShip).filter((id) => !state.damaged.includes(id))
+  return ships.length + alsoShips(state, color, system).length
+}
+
 function offerDeclare(state: GameState, faction: FactionId, then: PipReturn): Continue {
   const options: Action[] = []
   for (const s of state.board.systems) {
@@ -290,21 +299,23 @@ function offerTarget(state: GameState, faction: FactionId, system: SystemId, the
  *
  * Empty unless the defender holds the card, so the caller can use it as the gate as well as the
  * list. "Loyal" is your own colour and "fresh" is undamaged, the same two words every other lore
- * card uses.
+ * card uses. `named` is what a mode counts as a ship there and is brought by name
+ * (`RuleHooks.alsoShips`).
  */
 function sensorSources(
   state: GameState,
   defender: FactionId,
   system: SystemId,
-): { from: SystemId; ships: string[] }[] {
+): { from: SystemId; ships: string[]; named: readonly string[] }[] {
   if (!hasLore(state, defender, PREDICTIVE_SENSORS)) return []
-  const out: { from: SystemId; ships: string[] }[] = []
+  const out: { from: SystemId; ships: string[]; named: readonly string[] }[] = []
   for (const from of connectedSystems(state.board, system)) {
     const ships = contentsOf(state.figures, Location.system(from)).filter((id) => {
       const f = parseFigureId(id)
       return f.color === defender && f.piece === 'Ship' && !state.damaged.includes(id)
     })
-    if (ships.length > 0) out.push({ from, ships })
+    const named = alsoShips(state, defender, from)
+    if (ships.length + named.length > 0) out.push({ from, ships, named })
   }
   return out
 }
@@ -335,7 +346,7 @@ function offerSensors(
   if (sources.length === 0) return C.then(done)
 
   const options: Action[] = []
-  for (const { from, ships } of sources) {
+  for (const { from, ships, named } of sources) {
     for (let n = ships.length; n >= 1; n--) {
       options.push({
         type: 'battle/sensors-pull',
@@ -347,6 +358,20 @@ function offerSensors(
         count: n,
         then,
         label: `Bring ${n} fresh ship${n === 1 ? '' : 's'} from ${from}`,
+      })
+    }
+    for (const piece of named) {
+      options.push({
+        type: 'battle/sensors-pull',
+        faction: defender,
+        system,
+        enemy,
+        attacker,
+        from,
+        count: 1,
+        piece,
+        then,
+        label: `Bring the ${parseFigureId(piece).piece} from ${from}`,
       })
     }
   }
@@ -366,9 +391,13 @@ function performSensorsPull(
   from: SystemId,
   count: number,
   then: PipReturn,
+  piece?: string,
 ): RuleResult {
-  const ships = (sensorSources(state, defender, system).find((s) => s.from === from)?.ships ??
-    []).slice(0, count)
+  const source = sensorSources(state, defender, system).find((s) => s.from === from)
+  const ships =
+    piece === undefined
+      ? (source?.ships ?? []).slice(0, count)
+      : (source?.named ?? []).filter((id) => id === piece)
   if (ships.length === 0) {
     return { state, continue: offerSensors(state, defender, system, enemy, attacker, then) }
   }
@@ -379,7 +408,11 @@ function performSensorsPull(
     figures,
     log: [
       ...state.log,
-      `${defender} pulled ${ships.length} ship${ships.length === 1 ? '' : 's'} ${from} → ${system} (Predictive Sensors)`,
+      `${defender} pulled ${
+        piece === undefined
+          ? `${ships.length} ship${ships.length === 1 ? '' : 's'}`
+          : `the ${parseFigureId(piece).piece}`
+      } ${from} → ${system} (Predictive Sensors)`,
     ],
   }
   return { state: next, continue: offerSensors(next, defender, system, enemy, attacker, then) }
@@ -437,7 +470,7 @@ function openBattleArmed(
   const armed =
     defender !== undefined &&
     hasLore(state, defender, RAILGUN_ARRAYS) &&
-    piecesAt(state, system, enemy, isShip).some((id) => !state.damaged.includes(id))
+    freshShips(state, system, enemy) > 0
   if (!armed) return offerGather(state, faction, system, enemy, then)
 
   // Nothing of the attacker's to hit: the volley simply has no target.
@@ -615,6 +648,8 @@ interface Resolve {
    * effects run off it.
    */
   rifles?: boolean
+  /** Set once Repair Drones has been answered, so the settling it interrupted does not ask again. */
+  droned?: boolean
   /**
    * Set only for the Railgun Arrays volley that precedes a battle. It carries no damage beyond
    * its single hit, and finishing it opens the dice menu rather than closing a battle that has
@@ -646,9 +681,7 @@ function defendingFaction(state: GameState, enemy: ColorId): FactionId | undefin
 function defenderHasFreshStarport(state: GameState, system: SystemId, enemy: ColorId): boolean {
   const who = defendingFaction(state, enemy)
   if (who === undefined || !hasLore(state, who, HIDDEN_HARBORS)) return false
-  return piecesAt(state, system, enemy, (p) => p === 'Starport').some(
-    (id) => !state.damaged.includes(id),
-  )
+  return hasFreshStarport(state, who, system)
 }
 
 /**
@@ -814,10 +847,7 @@ function rerollSources(
 
   const assault = rolls.filter((r) => r.die === 'Assault').length
   if (assault > 0 && hasLore(state, faction, SEEKER_TORPEDOES)) {
-    const fresh = piecesAt(state, system, faction, isShip).filter(
-      (id) => !state.damaged.includes(id),
-    ).length
-    const limit = Math.min(assault, fresh)
+    const limit = Math.min(assault, freshShips(state, system, faction))
     if (limit > 0) {
       out.push({ id: SEEKER_TORPEDOES, name: 'Seeker Torpedoes', die: 'Assault', limit })
     }
@@ -1475,7 +1505,9 @@ function performSettle(state: GameState, ctx: Resolve): RuleResult {
   // Galactic Rifles is not a battle, so nothing that triggers "after you battle" may run off it.
   let settled = state
   if (ctx.rifles !== true) {
-    settled = repairDrones(settled, ctx)
+    const hurt = ctx.droned === true ? [] : droneTargets(state, ctx)
+    if (hurt.length > 1) return { state, continue: offerDrones(state, ctx, hurt) }
+    settled = repairDrones(settled, ctx, hurt[0])
     // "After **any** battle with you" — both sides, so it is offered to attacker and defender.
     settled = resilient(settled, ctx.faction, ctx.system)
     const defender = defendingFaction(settled, ctx.enemy)
@@ -1529,19 +1561,41 @@ function resilient(state: GameState, faction: FactionId, system: SystemId): Game
 /**
  * Repair Drones (lore07): "After you battle as the attacker, repair 1 Loyal attacking ship."
  *
- * Not a choice, and it does not need to be one: ships in a system are interchangeable, so which
- * damaged ship is repaired cannot change anything downstream. HRF prompts (game-battle.scala:686)
- * because its repair step is shared with cards where the target does matter.
+ * Not a choice between ships, and it does not need to be one: ships in a system are
+ * interchangeable, so which damaged ship is repaired cannot change anything downstream. HRF
+ * prompts (game-battle.scala:686) because its repair step is shared with cards where the target
+ * does matter. It matters here only where a mode has an attacking ship that is repaired a piece at
+ * a time, as the campaign's Flagship is: then the attacker is asked which piece.
  */
-function repairDrones(state: GameState, ctx: Resolve): GameState {
-  if (!hasLore(state, ctx.faction, REPAIR_DRONES)) return state
-  const mine = piecesAt(state, ctx.system, ctx.faction, isShip)
-  const hurt = mine.find((id) => state.damaged.includes(id))
+function droneTargets(state: GameState, ctx: Resolve): readonly string[] {
+  if (!hasLore(state, ctx.faction, REPAIR_DRONES)) return []
+  const ship = piecesAt(state, ctx.system, ctx.faction, isShip).find((id) => state.damaged.includes(id))
+  const others = alsoBuildings(state, ctx.faction, ctx.system).filter((id) => state.damaged.includes(id))
+  return [...(ship === undefined ? [] : [ship]), ...others]
+}
+
+/** The choice, made by the gesture a Repair is made with, and back to the rest of the settling. */
+function offerDrones(state: GameState, ctx: Resolve, hurt: readonly string[]): Continue {
+  return C.ask(
+    ctx.faction,
+    hurt.map((id) => ({
+      type: 'action/repair',
+      faction: ctx.faction,
+      figure: id,
+      then: { type: 'battle/settle', ctx: { ...ctx, droned: true } },
+      label: `Repair ${state.hooks.pieceLabel?.(state, id) ?? `Ship in ${ctx.system}`}`,
+    })),
+    'Repair Drones — repair 1 attacking ship',
+  )
+}
+
+function repairDrones(state: GameState, ctx: Resolve, hurt: string | undefined): GameState {
   if (hurt === undefined) return state
+  const named = state.hooks.pieceLabel?.(state, hurt)
   return {
     ...state,
     damaged: state.damaged.filter((id) => id !== hurt),
-    log: [...state.log, `${ctx.faction} repaired a ship (Repair Drones)`],
+    log: [...state.log, `${ctx.faction} repaired ${named === undefined ? 'a ship' : `the ${named}`} (Repair Drones)`],
   }
 }
 
@@ -1572,15 +1626,21 @@ function parseResource(token: string): (typeof RESOURCES)[number] {
  *
  * The pool is one skirmish die per **fresh** ship in the firing system, capped at six — HRF's
  * `min(f.at(s).ships.fresh.num, 6)` (game-lore.scala:284), the same six-of-a-kind limit the
- * physical dice impose in battle. Skirmish dice carry no self, intercept or key faces, so the
+ * physical dice impose in battle. What a mode has fight there beside the ships adds its dice
+ * (`RuleHooks.battleDice`). Skirmish dice carry no self, intercept or key faces, so the
  * firer risks nothing and steals nothing; only ships and buildings come off.
  */
 export function riflesSources(state: GameState, faction: FactionId): SystemId[] {
   return state.board.systems.filter((s) => {
-    const fresh = piecesAt(state, s, faction, isShip).filter((id) => !state.damaged.includes(id))
-    if (fresh.length === 0) return false
+    if (riflesDice(state, faction, s) === 0) return false
     return connectedSystems(state.board, s).some((t) => targetsAt(state, t, faction).length > 0)
   })
+}
+
+/** The skirmish dice a volley from `from` collects. */
+function riflesDice(state: GameState, faction: FactionId, from: SystemId): number {
+  const fresh = piecesAt(state, from, faction, isShip).filter((id) => !state.damaged.includes(id))
+  return Math.min(fresh.length + (diceBesideFleet(state, from, faction) ?? 0), 6)
 }
 
 function offerRiflesFrom(state: GameState, faction: FactionId, then: PipReturn): Continue {
@@ -1627,8 +1687,7 @@ function performRiflesRoll(
   enemy: ColorId,
   then: PipReturn,
 ): RuleResult {
-  const fresh = piecesAt(state, from, faction, isShip).filter((id) => !state.damaged.includes(id))
-  const skirmish = Math.min(fresh.length, 6)
+  const skirmish = riflesDice(state, faction, from)
   if (skirmish === 0) return { state, continue: C.then(then as Action) }
 
   const [{ rolls, tally }, rng] = rollPoolDetailed(state.rng, { skirmish, assault: 0, raid: 0 })
@@ -1738,6 +1797,7 @@ export const BattleModule: RuleModule = {
           action['from'] as SystemId,
           action['count'] as number,
           action['then'] as PipReturn,
+          action['piece'] as string | undefined,
         )
       case 'battle/sensors-done':
         // Back into the battle past the sensors window, never into `openBattle` again.

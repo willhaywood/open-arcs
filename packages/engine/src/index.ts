@@ -67,6 +67,7 @@ export {
   endsCatapult,
   gatePortsCapture,
   offerMoveMore,
+  offerSprint,
   overflowThen,
 } from './rules/standard-actions.js'
 export {

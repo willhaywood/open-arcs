@@ -17,8 +17,11 @@
 import { system as systemInfo } from './board.js'
 import type { StandardAction } from './cards.js'
 import {
+  alsoBuildings,
+  alsoShips,
   citiesInReserve,
   connectedSystems,
+  hasFreshStarport,
   piecesOf,
   planetResource,
   rules,
@@ -235,7 +238,7 @@ export function taxableCities(state: GameState, faction: FactionId): readonly st
 export function prunable(state: GameState, faction: FactionId): readonly string[] {
   const out: string[] = []
   for (const s of state.board.systems) {
-    for (const id of contentsOf(state.figures, Location.system(s))) {
+    for (const id of [...contentsOf(state.figures, Location.system(s)), ...alsoBuildings(state, faction, s)]) {
       const f = parseFigureId(id)
       if (f.color === faction && (f.piece === 'City' || f.piece === 'Starport')) out.push(id)
     }
@@ -256,15 +259,11 @@ export function guideLanes(
 ): { from: SystemId; to: SystemId }[] {
   const out: { from: SystemId; to: SystemId }[] = []
   for (const port of state.board.systems) {
-    const fresh = contentsOf(state.figures, Location.system(port)).some((id) => {
-      const f = parseFigureId(id)
-      return f.color === faction && f.piece === 'Starport' && !state.damaged.includes(id)
-    })
-    if (!fresh) continue
+    if (!hasFreshStarport(state, faction, port)) continue
     for (const next of connectedSystems(state.board, port)) {
       // Outbound only if there is something to carry, and likewise inbound.
-      if (shipsIn(state, port).length > 0) out.push({ from: port, to: next })
-      if (shipsIn(state, next).length > 0) out.push({ from: next, to: port })
+      if (guidable(state, port).length > 0) out.push({ from: port, to: next })
+      if (guidable(state, next).length > 0) out.push({ from: next, to: port })
     }
   }
   return out
@@ -275,6 +274,11 @@ export function shipsIn(state: GameState, system: SystemId): string[] {
   return contentsOf(state.figures, Location.system(system)).filter(
     (id) => parseFigureId(id).piece === 'Ship',
   )
+}
+
+/** Everything Guide may carry out of a system: the ships there, and what a mode counts as one. */
+export function guidable(state: GameState, system: SystemId): string[] {
+  return [...shipsIn(state, system), ...state.colors.flatMap((c) => alsoShips(state, c, system))]
 }
 
 /**

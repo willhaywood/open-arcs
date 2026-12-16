@@ -1,8 +1,8 @@
 # 25. Flagships
 
 Status: **proposed 2026-12-14; G1 built 2026-12-15** (section 6.1); **G2 built 2026-12-16**
-(section 6.2); **G3 built 2026-12-16** (section 6.3); **G4 built 2026-12-16** (section 6.4). G5
-is not built.
+(section 6.2); **G3 built 2026-12-16** (section 6.3); **G4 built 2026-12-16** (section 6.4);
+**G5 built 2026-12-16** (section 6.5).
 The project owner decided on 2026-12-13 that Flagships are built early, before the four fates that
 use them (the Pathfinder, the Hegemon, the Planet Breaker and the Pirate). On 2026-12-14 they
 accepted two points this design raised: the hooks of one rule area land in the PR that first uses
@@ -165,7 +165,7 @@ campaign package, in the wrap-the-base-result style `movement.ts` and `raid.ts` 
 | Slipstream Drive | Two free Prelude moves, once a turn | Existing hook `preludeExtras`, which the Golems use. The move is the campaign's, catapult included, as the Imperial fleet's move alone is. |
 | Control Array | Cities of the cluster's planets taxable from the gate, no captive | Existing hooks `mayTax` and `taxCaptures`. `offerTax` already scans every system. |
 | Tractor Beam | No raid dice | `raidDice`. |
-| Lore, p25 | Partly; Force Beams, Hidden Harbors, Gate Ports and Galactic Rifles ignore the board | The last PR, card by card. |
+| Lore, p25 | Partly; Force Beams, Hidden Harbors, Gate Ports and Galactic Rifles ignore the board | The last PR, card by card, with two hooks, `alsoShips` and `alsoBuildings` (section 6.5). |
 
 ## 4. New extension points in the engine
 
@@ -215,8 +215,8 @@ the full test run and the typecheck.
 browser needs another way in. A development option the project owner accepted,
 `CampaignSetup.dev.flagships`, gives the
 named players a Flagship at the end of Act I's setup, with starting pieces. It sits beside the
-frame's development option, shows in development builds only, and is removed when the fourth
-Flagship fate lands. Tests call `gainFlagship` on a state and do not need it.
+frame's development option, and is removed when the fourth Flagship fate lands. The new-game
+screen offered it in development builds until G5, when the project owner took it off the screen. Tests call `gainFlagship` on a state and do not need it.
 
 | # | PR | Checks |
 | --- | --- | --- |
@@ -466,7 +466,7 @@ Readings made here, each the nearest to the rulebook's words:
   it stands with the ships that leave, and on a further leg only while it is with the run.
 
 Left for G5, with the lore: the Seeker Golem's launch does not take a Flagship, and Sprinter
-Drives does not move it again.
+Drives does not move it again. Both built there (section 6.5).
 
 What a Flagship still could not do after G3: take hits, which is G4 (section 6.4).
 
@@ -545,7 +545,173 @@ Readings made here, each the nearest to the rulebook's words:
 Left for G5, with the lore: what each card that reads fresh ships, fresh starports or buildings in
 a system makes of a Flagship and its board. Those met in battle are Railgun Arrays' holder
 defending with a Flagship alone, Hidden Harbors, Galactic Rifles' dice, Mirror Plating, Seeker
-Torpedoes, Repair Drones and Predictive Sensors.
+Torpedoes, Repair Drones and Predictive Sensors. All built there (section 6.5).
+
+### 6.5 Lore and the sweep, as built (PR G5)
+
+Two more hooks, asked where a lore card reads or moves Loyal ships or checks for Loyal buildings
+in a system, and answered in `laws.ts` from `flagship.ts`. Each is absent in a base game.
+
+| Hook | Asked by | Meaning |
+| --- | --- | --- |
+| `alsoShips(state, color, s)` | Force Beams, Predictive Sensors, Railgun Arrays, Seeker Torpedoes | Pieces of the color in `s` that are no `Ship` and count as fresh ships of theirs. The campaign names the Flagship where it stands. |
+| `alsoBuildings(state, color, s)` | Force Beams, Gate Ports, Hidden Harbors, Living Structures' Prune, Repair Drones | Buildings of the color that stand in no system and count as in `s`. The campaign names the board's pieces, Upgrades and Armor alike, at the Flagship's system. |
+
+`control.ts` reads them (`alsoShips`, `alsoBuildings`, and `hasFreshStarport` for the cards that
+check for a fresh Loyal starport). The cards that destroy or repair a ship do not ask `alsoShips`:
+a Flagship is never damaged or destroyed. The rules that tax a building, build at it or launch from
+it do not ask `alsoBuildings`: p22 shuts all three off for the board. Galactic Rifles reads
+`battleDice` (G4), and Sprinter Drives is given the Flagship by the campaign's move, so neither
+needed a hook.
+
+**The lore cards against p25.**
+
+| Card | What it reads | With a Flagship |
+| --- | --- | --- |
+| Force Beams | A fresh Loyal starport in a system; any ships there or next to it | A fresh starport on the board opens lanes at the Flagship's system. A Flagship is carried by name, the player's own or a rival's, one option beside the counts of ships. The lane stays open for the ships after the Flagship leaves by it. |
+| Gate Ports | A fresh Loyal starport in a gate the holder controls | A fresh starport on the board takes the toll in the gate the Flagship stands in. The card's own build, a starport in a gate, is a build on the map (p25), and the limit of one counts only the gate's pieces. |
+| Hidden Harbors | A fresh defending starport | One on the board shuts off raid dice in the Flagship's system, an Armor as an Upgrade does. |
+| Galactic Rifles | A die for each fresh Loyal ship | A die for each fresh board starport too (p25), through `battleDice`, six at most. A Flagship with such a starport and no ship beside it may fire. |
+| Sprinter Drives | The fresh Loyal ships that just moved | The Flagship is one (p25), moved with a fleet or alone. It is offered by name: with the ships, the ships without it, and it alone. One left behind is not offered. Still once a turn. |
+| Mirror Plating | Assault dice rolled | Adds its intercept. A Flagship with a Defense Array deals hits for it; one without deals none (ruling 10). |
+| Signal Breaker | Whether every attacking ship is fresh | Unchanged: the Flagship is always fresh. |
+| Seeker Torpedoes | A reroll per fresh Loyal attacking ship | One for the Flagship too. |
+| Railgun Arrays | Whether any Loyal defending ship is fresh | A Flagship defending alone arms it, whatever its board holds. |
+| Repair Drones | A damaged Loyal attacking ship | A damaged board piece is one, when the Flagship attacked. With one damaged piece, ship or board, it is repaired unasked, as before. With more, the attacker chooses, in the Repair's gesture; ships in a system are one choice, as they are alike. |
+| Predictive Sensors | Fresh Loyal ships in systems next to the battle | A Flagship there may be brought in, by name. |
+| Living Structures | Prune: a Loyal city or starport. Nurture: a Loyal city to tax | Prune swaps a board piece in its slot, the new piece where the old one was. Nurture taxes no board city (p22). |
+| Tool-Priests | A ship built at a city you control | None at a board city. A ship built there would be built at the Flagship, where p22 allows one a turn whatever the board holds, and the reference reads only cities on the map. |
+| Survival Overrides | A fresh Loyal ship to destroy, and a ship to destroy beside it | Never the Flagship on either side: it cannot be destroyed. |
+| Gate Stations | The cities of a gate's cluster | A board city has no planet of its own, so it gives a gate's city no type. |
+| Cloud Cities | A city built beside the slots | Built on the map (p25; G2). |
+| Raider Exosuits | Raid dice with no defending building | G4 (section 6.4). |
+| Empath's Bond, Tyrant's Authority | A starport to launch from, a building to annex | Board starports launch nothing (p22); annexing is barred (ruling 2). |
+
+The other lore reads neither ships nor buildings in a system, or, as Warlord's Cruelty does, only
+cities to tax, which p22 shuts off for the board.
+
+**The Golems** (`caretaker.ts`). A Flagship is a Loyal ship (p22, and the publisher's FAQ).
+
+- **Seeker.** The spender's Flagship is one of their ships to launch: alone where no ship of theirs
+  stands beside it, or with them, and then the leg asks of it as any run it is with does (G3).
+  Imperial Officers' holder is not offered Imperial ships alone from where it stands, since their
+  own ship is there.
+- **Protector.** "Repair any ships": each player's Flagship is one ship more, repaired by repairing
+  one damaged Upgrade or Armor of its board (p22). Once for each Flagship, as once for each ship.
+  The spender chooses which piece. A rival's piece is lit on their compact player board.
+- **Warrior.** Leaves the Flagship and its board alone: it destroys damaged ships, and a Flagship
+  is never damaged.
+
+**The Summit.** Cede Control replaces a Loyal piece on the map. No board piece is on the map, so
+none is offered (p24). A Loyal building is not offered where the Flagship stands, as one is not
+where a Loyal ship stands. "Your last ship on the map": the Flagship is one, so the last ordinary
+ship may be ceded beside it. The Flagship itself is never ceded: a rival has no piece of its
+type.
+
+**The Edicts.** Requisition Ships, with no system the Empire controls, places its ships at a Loyal
+starport, and a board starport is one at the Flagship's system. Use Imperial Foundries asks once
+for each Loyal starport with a Loyal ship in its system, so once for each one on the board too,
+and replaces an ordinary ship there, never the Flagship.
+
+**The invariant.** `test/watch-flagships.ts` is a rule module put at the front of a game's chain,
+which checks the state before every action and takes none: each Flagship stands in a system and
+is not damaged, and each slot of its board holds at most one piece, a city or starport of the
+player's own. Every game in `flagship.test.ts` runs with it, and the results each test reads are
+checked too. `saves-replay.test.ts` replays each `flagship-*` save with it. A new test in
+`flagship.test.ts` plays twelve whole games at two to four players, each player with a Flagship
+under the development option and every official lore card but Ancient Holdings dealt among them,
+answering at random with a lean to the options that name a piece or come off a card. Each game ends, the watch is never tripped, and the
+games together meet a sprint of the Flagship, a guide of one, a fleet the Flagship goes with, a
+board piece pruned and a volley of rifles.
+
+**The screen.** Each new choice is drawn where its kind already was. Guide's and Sprinter Drives'
+options by the Flagship's name are on the action strip with their kind's others, and the Flagship
+brought by Predictive Sensors is on the battle window's list. A board piece to Prune, to repair
+with the Protector Golem, or to repair with Repair Drones, is lit on its player board and clicked
+there, a rival's on their compact board, and the map's hint bar names the card. No new action type was needed, so `surfaces.ts` claims nothing new.
+
+**The sweep.** The design counted 29 ship tests in the engine's rules and 19 in the campaign; the
+code has grown since. Each is listed here by the rule it serves, with whether a Flagship counts and
+why. "Supply" is a count of the pieces in a supply, which holds no Flagship.
+
+| Where | Rule | A Flagship | Why |
+| --- | --- | --- | --- |
+| engine `control.ts` `ruleValue` | Control | Counts | The campaign's `ruleValue` adds it (G1). |
+| engine `guild-actions.ts` `shipsIn`, `guidable` | Force Beams' carry | Counts | `alsoShips` (above). |
+| engine `guild-actions.ts` `martyrPairs` | Survival Overrides | No | It cannot be destroyed. |
+| engine `prelude.ts`, `turn.ts` (Gatekeepers, a ship placement, the reinforcements), `vox.ts`, `leaders.ts` | Supply | No | Supply. |
+| engine `setup.ts` | Starting pieces | No | A fate gives the Flagship (G1). |
+| engine `turn.ts` `fleetOnMap` | No elimination | Counts | `hasFleet` (G1). |
+| engine `battle.ts` `battleFleet` | A side's dice, its interception and the ship hits it takes | No | It fights through `battleDice`, `interceptHits` and `alsoHit` instead, and takes no hit itself (G4). |
+| engine `battle.ts` `stillAttacking` | A raid needs an attacking ship left | Counts | `battleDice` answers where it stands (G4). |
+| engine `battle.ts` `freshShips` | Railgun Arrays, Seeker Torpedoes | Counts | `alsoShips`. |
+| engine `battle.ts` `sensorSources` | Predictive Sensors | Counts | `alsoShips`, by name. |
+| engine `battle.ts` Signal Breaker | Every attacking ship fresh | Counts as fresh | Always fresh; nothing to change. |
+| engine `battle.ts` `shipHitTargets`, the cost of a hit | Pieces that take ship hits | No | `hitsToHarm` names Blight and never a Flagship. |
+| engine `battle.ts` `droneTargets` | Repair Drones | Its board | `alsoBuildings`. |
+| engine `battle.ts` `riflesDice` | Galactic Rifles | Its board's dice | `battleDice`. |
+| engine `battle.ts` `resilient`; `standard-actions.ts` the must-Battle rider | Leader traits | No | The campaign plays no leaders. |
+| engine `standard-actions.ts` `fleetAt` | A move's fleet | No | The campaign asks of the Flagship beside the fleet (G3). |
+| engine `standard-actions.ts` `offerSprint` | Sprinter Drives | Counts | Given it by the campaign's move. |
+| engine `standard-actions.ts` the Build's ship options, Hidden Harbors' fresh build, a ship at a starport | Building a ship | No | A ship built is an ordinary ship; the one at the Flagship is `buildExtras` (G2). |
+| campaign `admiral.ts`, `control.ts`, `edicts.ts`, `movement.ts` (Imperial ships), `setup.ts`, `steward.ts` | The Empire's ships | No | The Empire has no Flagship. |
+| campaign `admiral.ts` Foundries' ships | A Loyal ship replaced | No | It cannot be removed. Its board's starports count (above). |
+| campaign `blight-speaker.ts` | The fleet the Blight Speaker keeps, scraps and replenishes | Cannot arise | The Blight Speaker and the Flagship fates are Act II fates, and a player has one. Only the development option could put them together. |
+| campaign `caretaker.ts` Protector, Seeker | The Golems | Counts | Above. |
+| campaign `events.ts` `strikeShips` | A Blight Crisis | Its board, after the fresh ships | G4. |
+| campaign `flagship-move.ts` `shipsAt` | The ships beside it | No | Those are the others, by design (G3). |
+| campaign `founder.ts`, `intermission.ts` supply | Supply | No | Supply. |
+| campaign `intermission.ts` damaged pieces destroyed | Repair and Destroy | No | Never damaged; the board is swept (G1). |
+| campaign `intermission.ts` `holdsTheMap` | A fleet for the next act | Counts | `isShiplike` (G1). |
+| campaign `laws.ts` `freshShips` | Control | Counts | Adds it (G1). |
+| campaign `laws.ts` `battleFleet` | A regent's fleet with the Imperial ships | No | It fights through `battleDice` (G4). |
+| campaign `movement.ts` the escort's count | Imperial ships a Loyal move may bring | Counts | G3. |
+| campaign `regent-battle.ts` | A regent's question to attack alone | Its board's dice | G4. |
+| campaign `steps.ts` | A Crisis has ships to hit | Counts | G4. |
+| campaign `summit.ts` Cede Control | The last ship on the map | Counts | Above. |
+
+The rules that take every figure of a color in a system count the Flagship as a figure, and the
+board as nothing, since it stands in no system: `present` and `systemsWherePresent`, `enemiesAt`
+and `targetsAt` (a rival may declare a battle against a Flagship alone, G4), `flagshipSites`, and
+Blight Looms' cluster with Loyal pieces. Each is right as it is.
+
+**Where the publisher counts board pieces as in the Flagship's system** (section 6.1): the lore
+cards of p25 above, and two readings made here, Requisition Ships and Use Imperial Foundries,
+which check for Loyal starports as those cards check for Loyal buildings. The errata's two cards
+that now say "on the map", the Steward's Act III objective and the Warden's Lord Over the Fiefs,
+are not built yet. The FAQ's cards that read the map do not count the board: Song of Freedom (a
+board city cannot be freed, as section 6.1 found) and Uncovering Clues (a fate's card, not built
+yet). Nor does the Tax, which p22 shuts off for the board.
+
+Readings made here, each the nearest to the words:
+
+- **Protector: the spender chooses the piece.** The card says "repair any ships of your choice".
+  The reference lets the Flagship's player choose which piece; here the choice is the spender's,
+  since the card names whose choice it is.
+- **Repair Drones asks only where its answer matters.** One damaged ship among others is the same
+  repair whichever it is, as before. A board piece is not, so with one on offer beside anything
+  else the attacker is asked.
+- **Requisition Ships and Use Imperial Foundries count the board's starports** at the Flagship's
+  system. The rulebook's p25 names lore, and the errata's note says Upgrades and Armor count as in
+  the system "for more purposes". Neither card says "on the map".
+- **Cede Control's last ship.** A Flagship is a ship on the map, so a player who has one keeps it,
+  and the last ordinary ship beside it may be ceded.
+- **A Flagship left at a gate by a catapult run** gets no sprint, and nor do ships (below).
+
+Found on the way, in the base rules, and not changed here (each in Not covered of the PR):
+
+1. Sprinter Drives is not offered after a catapult run, though the card resolves after all
+   Catapult moves and [21](21-leaders-lore-audit.md) says it is. A run of the Flagship, alone or
+   with ships, ends the same way.
+2. The sprint itself never goes on as a catapult, though the publisher's FAQ allows it from a
+   starport.
+3. Signal Breaker can cancel Mirror Plating's intercept, which [14](14-leaders-and-lore.md)
+   records as deliberate; the FAQ says it cannot.
+4. Signal Breaker reads freshness after Railgun Arrays' hit; the FAQ says at the battle's start.
+5. Prune of a damaged building places a fresh one, where the reference and the campaign
+   rulebook's rule for a replaced piece keep the damage. Prune of a city into a starport covers a
+   resource slot and does not settle it. Prune is offered on a Cloud City, which the errata's "in a
+   slot" rules out. The first two now reach the board's pieces too.
 
 ## 7. Not known, and rulings to make
 
@@ -580,4 +746,5 @@ entries when G1 was built; section 6.1 has what they say.
    this move as to any. *Built so in G3 (section 6.3), with the Flagship launched alone taking no
    Imperial ship.*
 10. **Mirror Plating on a lone Flagship without a Defense Array.** It adds an intercept face and
-    there is nothing to deal the hits. Default, the reference's: no hits.
+    there is nothing to deal the hits. Default, the reference's: no hits. *Built so in G5
+    (section 6.5).*

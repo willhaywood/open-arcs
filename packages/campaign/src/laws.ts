@@ -33,8 +33,10 @@ import { spyReady } from './partisan.js'
 import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
 import {
+  boardAsBuildings,
   boardPieceLabel,
   controlArrayReaches,
+  flagshipAsShip,
   flagshipBuilds,
   flagshipDice,
   flagshipIntercept,
@@ -214,6 +216,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   interceptHits: (state, color, s) => (isFaction(color) ? flagshipIntercept(state, color, s) : undefined),
   raidDice: (state, _attacker, enemy, s) => (isFaction(enemy) ? flagshipRaidLimit(state, enemy, s) : undefined),
   alsoHit: (state, color, s) => (isFaction(color) ? hittable(state, color, s) : undefined),
+
+  // Lore and a Flagship (p25; `flagship.ts`): the piece is a fresh Loyal ship, and its board's
+  // buildings are in its system.
+  alsoShips: (state, color, s) => (isFaction(color) ? flagshipAsShip(state, color, s) : undefined),
+  alsoBuildings: (state, color, s) => (isFaction(color) ? boardAsBuildings(state, color, s) : undefined),
 
   /*
    * Imperial Truce: "Regents cannot harm Imperial ships ... and they cannot harm or tax Rival
