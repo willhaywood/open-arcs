@@ -423,9 +423,10 @@ Serial, each on updated main. Checks are in addition to the full test run and th
 | F4 | **The act turns over.** Steps 7 to 14, the gated draw, the development option, chapters and markers by act, "Act II complete". `applyEffects` is called, and applies no side until its cards are built (section 6). | One seeded engine test plays through Act II's end with inert fates and asserts: markers 3/2, 5/3, 4/2 then 5/3, 4/2, 6/3 then 4/2, 6/3, 9/4; 4 Court cards (3 at two players) and the Council In Session; the Blight of steps C and D on a fixed roll, both branches of D; Power carried and halved; the initiative; `act` 2 and chapters 1 to 3; the game over after chapter 3 with "C" names recorded. A marker test for Act III's four chapters: three markers in each, the last three the same set. Without the option, a game still ends after Act I. In the browser, with the option: Begin Act II, a chapter played, real clicks. A save at Act II chapter 1 added to the save script. |
 | F5 | **The first Act II fate, the Blight Speaker**, end to end: its `FateAct`, its cards, its screens. | Its own design. It is the proof that sections 3.2 and 3.3 hold for a fate that was not there at Act I. |
 
-After F5: the Flagships ([25](25-flagships.md)), then the four Flagship fates, then the carried
-cards with section 6's effects turned on card by card, then the other new fates and the kept
-fates' Act II entries, as the scope review orders them.
+After F5: the Flagships ([25](25-flagships.md)), then the four Flagship fates
+([26](26-flagship-fates.md)), then the carried cards with section 6's effects turned on card by
+card, then the other new fates and the kept fates' Act II entries, as the scope review orders
+them.
 
 ### 8.1 The Blight Speaker, as built (PR F5)
 
