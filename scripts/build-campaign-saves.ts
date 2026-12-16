@@ -58,7 +58,9 @@ import {
   golemsInPlay,
   hoardTokens,
   leagueTokens,
+  objectiveOf,
   openSlots,
+  portalSearch,
   slipstreamReady,
   slotLabel,
   spawnSystems,
@@ -1013,6 +1015,66 @@ function pirating(ask: Ask, state: GameState, pirate: FactionId | undefined, see
 }
 
 /**
+ * The Pathfinder (docs/26 PR H2), in games of three, which reach Act II with no option now that
+ * three fates are built for it. A player dealt the Pathfinder chooses it, moves the Flagship when
+ * they can, and searches whenever they can. One save is its setup's secret question, asked of the
+ * player to its right on the map. The other is a Prelude with Uncovering Clues on offer: of those
+ * found, the one with the most Clues on the map already, and the search ends at three.
+ */
+function pathfinder(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  let setup: Parked | undefined
+  let search: (Parked & { score: number }) | undefined
+  for (let seed = 1; seed <= SEEDS && (setup === undefined || (search?.score ?? -1) < 3); seed++) {
+    const options = campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) })
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const portal = portalSearch(r.state)
+      if (setup === undefined && ask.actions[0]!.type === 'campaign/pathfinder-secret') {
+        setup = {
+          file: 'pathfinder-setup.json',
+          what: `${ask.faction}, to the right of ${portal!.pathfinder}, the Pathfinder, is choosing the Portal's planet in secret (${ask.actions.length} planets)`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      const searches = ask.actions.filter((a) => a.type === 'campaign/pathfinder-search')
+      if (searches.length > 0 && portal !== undefined && portal.clues.length > (search?.score ?? -1) && (search?.score ?? -1) < 3) {
+        search = {
+          file: 'pathfinder-search.json',
+          what: `${ask.faction}, the Pathfinder, is at a Prelude with Uncovering Clues on offer at ${String(searches[0]!['system'])} (${portal.clues.length} Clue(s) on the map, ${objectiveOf(r.state, ask.faction)} to go)`,
+          seed,
+          options,
+          result: r,
+          score: portal.clues.length,
+        }
+      }
+      r = applyExternal(r, seeking(ask, portal?.pathfinder, seed, i), registry)
+    }
+  }
+  if (setup === undefined) throw new Error('no game of three reached the Pathfinder\'s secret')
+  if (search === undefined) throw new Error('no Pathfinder had Uncovering Clues on offer')
+  return [setup, search]
+}
+
+/** The seeded player, but a player dealt the Pathfinder takes it, and its player moves the Flagship and searches. */
+function seeking(ask: Ask, pathfinder: FactionId | undefined, seed: number, i: number): Action {
+  const fate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'pathfinder')
+  if (fate !== undefined) return fate
+  if (ask.faction === pathfinder) {
+    const search = ask.actions.find((a) => a.type === 'campaign/pathfinder-search')
+    if (search !== undefined) return search
+    const slip = ask.actions.find((a) => a.type === 'campaign/slipstream' || a.type === 'campaign/slipstream-pick')
+    if (slip !== undefined && (seed + i) % 3 !== 0) return slip
+  }
+  const choices = ask.actions.filter((a) => a.type !== 'turn/prelude-discard')
+  return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
+}
+
+/**
  * A Flagship (docs/25 PRs G1 to G3), under the development option that gives a player one when
  * Act I's setup ends, as no fate that grants one is built. One save is the question it asks, the
  * system to place it in. The second is the same game with the Flagship placed, in the first system
@@ -1227,7 +1289,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1277,12 +1339,18 @@ const readme = [
   'on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore',
   'Ships\' Spawn among the card actions.',
   '',
-  'The `pirate-` games are games of two, which go on into Act II with no option, the Pirate and',
-  'the Blight Speaker dealt. `pirate-setup.json` is the Pirate\'s setup: click a system for its',
+  'The `pirate-` games are games of two, which go on into Act II with no option, the Pirate one of',
+  'the two fates dealt. `pirate-setup.json` is the Pirate\'s setup: click a system for its',
   'Flagship, and fresh ships go to the gates of the clusters with no ship of theirs.',
   '`pirate-stash.json` is the Pirate\'s question after a steal, in a dialog: the Hoard or the open',
   'slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid',
   'dice; the raid after takes resources only, one for each damaged defending ship.',
+  '',
+  'The `pathfinder-` games are games of three, which go on into Act II with no option, and a player',
+  'dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup\'s secret question, asked of',
+  'the player to its right: on one screen, pass it to them first, then click a planet for the',
+  'Portal. In `pathfinder-search.json` the Pathfinder is at a Prelude with Uncovering Clues on',
+  'offer, Clues already on the map: spend a resource to search the Flagship\'s planet.',
   '',
   'The `flagship-` games are set up with the development option that gives red a Flagship when',
   'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',

@@ -5,7 +5,7 @@
  */
 
 import { CourtPile, applyExternal, contentsOf, move, slotsOf, startGame, supplyOf } from '@arcs/engine'
-import type { GameState } from '@arcs/engine'
+import type { Continue, GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -32,6 +32,27 @@ function preludeWithFullSlots() {
 }
 
 describe('the Prelude screen', () => {
+  it("draws the Pathfinder's Uncovering Clues as one button for each type that pays", () => {
+    const start = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry)
+    const then = { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 1 }
+    const search = (resource: string) => ({
+      type: 'campaign/pathfinder-search',
+      faction: 'red',
+      system: '4-Arrow',
+      resource,
+      then,
+      label: `Uncovering Clues: spend ${resource} to search 4-Arrow`,
+    })
+    const done = { type: 'turn/prelude-done', faction: 'red', label: 'Done' }
+    const cont = { kind: 'ask', faction: 'red', prompt: 'Prelude', actions: [search('Weapon'), search('Psionic'), done] } as unknown as Continue
+    const html = renderToStaticMarkup(createElement(PreludeScreen, { state: start.state, cont }))
+    expect(html).toContain('Uncovering Clues — search 4-Arrow')
+    expect(html).toContain('>Spend Weapon<')
+    expect(html).toContain('>Spend Psionic<')
+    expect(html).toContain('icon/weapon.webp')
+  })
+
+
   it('draws a Guild card with nothing to do as a plain discard, its name said once', () => {
     const menu = preludeWithFullSlots()
     const html = renderToStaticMarkup(createElement(PreludeScreen, { state: menu.state, cont: menu.continue }))

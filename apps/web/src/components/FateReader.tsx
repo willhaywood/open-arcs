@@ -73,7 +73,9 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
       key: ability.id,
       label: ability.name,
       art: fateCardArt(ability.id)!,
-      note: `the ${FATE[fate].name}'s own ability` as string | undefined,
+      note: (ability.held === undefined ? `the ${FATE[fate].name}'s own ability` : `held by ${ability.held}`) as
+        | string
+        | undefined,
     })),
     // The laws it brings into force, which bind every player.
     ...(FATE[fate].laws ?? []).map((law) => ({
@@ -197,8 +199,11 @@ export function FateReader({
   sheet?: FateSheet | undefined
   /** The act it is read for: 2 shows the fate's Act II cards. */
   act?: 1 | 2
-  /** The face it opens on. A board's portrait is cropped from the Fate card and opens on that. */
-  first?: 'objective' | 'fate' | 'setup'
+  /**
+   * The face it opens on. A board's portrait is cropped from the Fate card and opens on that, and
+   * Clues to the Portal on a board opens on its own card, by its id.
+   */
+  first?: string
   onClose: () => void
 }): JSX.Element {
   const [face, setFace] = useState<string>(first)

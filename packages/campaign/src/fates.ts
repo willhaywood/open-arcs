@@ -39,6 +39,7 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { PARTISAN_SEIZING } from './partisan.js'
+import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 
@@ -79,7 +80,12 @@ export interface FateInfo {
    * The fate's own ability cards, which are not Court cards: the fate holds them, so nothing can
    * take them. Printed as cards of its set. Absent for a fate with none.
    */
-  readonly abilities?: readonly { readonly id: string; readonly name: string }[]
+  readonly abilities?: readonly {
+    readonly id: string
+    readonly name: string
+    /** Who holds it, where that is not the fate's player: the Pathfinder's Clues to the Portal. */
+    readonly held?: string
+  }[]
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
@@ -178,7 +184,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
   },
 
   // The "B" fates, drawn for Act II (p29). One not built is a name and a set to read.
-  pathfinder: { name: 'Pathfinder', set: 9, actTwo: 1, cards: [] },
+  pathfinder: {
+    name: 'Pathfinder',
+    objective: 'Find the Portal',
+    set: 9,
+    actTwo: 1,
+    cards: [],
+    abilities: [
+      { id: UNCOVERING_CLUES, name: 'Uncovering Clues' },
+      { id: CLUES_TO_THE_PORTAL, name: 'Clues to the Portal', held: "the player to the Pathfinder's right" },
+    ],
+    advances: ['1 for each Check Clue placed, but never the last 1', '8 when the Portal token is placed'],
+    when: 'at any time',
+  },
   hegemon: { name: 'Hegemon', set: 10, actTwo: 1, cards: [] },
   'planet-breaker': { name: 'Planet Breaker', set: 11, actTwo: 1, cards: [] },
   pirate: {

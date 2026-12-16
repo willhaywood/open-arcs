@@ -27,6 +27,7 @@ import { NewGame } from './components/NewGame.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
 import { SeatBadge } from './components/SeatBadge.js'
+import { PortalSecret, SecretCover } from './components/SecretCover.js'
 import { Watching } from './components/Watching.js'
 import { canAct, viewFor } from './multiplayer/seat.js'
 import { setupLabel } from './setups.js'
@@ -163,6 +164,7 @@ export function App(): JSX.Element {
             Act {state.act} · Chapter {state.chapter} · Round {state.round}
           </span>
           <SeatBadge view={seatView} current={current} />
+          <PortalSecret state={state} view={seatView} />
         </div>
         {current !== undefined ? (
           <span className="turn-badge">
@@ -290,6 +292,9 @@ export function App(): JSX.Element {
           * is what makes one wrapper enough.
           */}
         <Battle state={state} cont={cont} />
+
+        {/* Campaign: on one screen, the table passes it before the Pathfinder's Portal is hidden. */}
+        <SecretCover cont={cont} view={seatView} />
 
         {/* The draft is its own screen, over the board it is about to populate. */}
         <DraftScreen state={state} cont={cont} />

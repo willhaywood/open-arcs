@@ -76,14 +76,18 @@ export function isPublicSurface(surface: Surface): boolean {
 /**
  * Asks drawn on a public surface whose options are secret all the same: the Partisan's Informants,
  * which trades hand cards between two players (a modal, since the choice is of a rival as much as
- * a card), and the two Fate cards a player chooses between at setup and again at the
- * Intermission, which are chosen secretly (campaign rulebook p6 and p29).
+ * a card), the two Fate cards a player chooses between at setup and again at the
+ * Intermission, which are chosen secretly (campaign rulebook p6 and p29), and the planet where
+ * the Pathfinder's Portal is, which the player to their right chooses secretly. On one screen,
+ * that last is covered until the table passes the screen (`SecretCover`).
  */
 const PRIVATE_ASKS: readonly string[] = [
   'campaign/spy-give',
   'campaign/spy-return',
   'campaign/keep-fate',
   'campaign/choose-fate',
+  // The planet where the Pathfinder's Portal is, which its chooser alone may see (`pathfinder.ts`).
+  'campaign/pathfinder-secret',
 ]
 
 /** Whether an ask may be drawn for someone who is not the one being asked. */
@@ -137,6 +141,8 @@ const PRELUDE = [
   'campaign/golem-spend',
   // Campaign: a Flagship's Slipstream Drive, once a turn (`packages/campaign/src/flagship-move.ts`).
   'campaign/slipstream',
+  // Campaign: the Pathfinder's Uncovering Clues, a search paid for in the Prelude (`pathfinder.ts`).
+  'campaign/pathfinder-search',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -279,6 +285,8 @@ const MAP = [
   'campaign/flagship-place',
   // Campaign: the Pirate's Act II setup, a ship to a gate when the supply is short. A system pick.
   'campaign/pirate-gate',
+  // Campaign: the planet where the Pathfinder's Portal is, chosen in secret (`pathfinder.ts`).
+  'campaign/pathfinder-secret',
   /*
    * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
    * with Build's other rings. A city or starport on the Flagship board is a click on the slot,

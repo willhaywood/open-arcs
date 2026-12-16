@@ -49,6 +49,8 @@ import {
   leagueTokens,
   objectiveOf,
   openSlots,
+  playerToTheRight,
+  portalSearch,
   slipstreamReady,
   slotLabel,
   spawnSystems,
@@ -95,7 +97,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|pirate|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|pirate|pathfinder|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -369,7 +371,38 @@ describe('the Magnate\'s saves', () => {
     const raiding = rolls.filter((a) => Number(a['raid']) > 0)
     expect(raiding.length).toBeGreaterThan(0)
     expect(raiding.every((a) => a['limited'] === true)).toBe(true)
-    expect(Math.max(...raiding.map((a) => Number(a['raid'])))).toBe(3)
+    expect(Math.max(...raiding.map((a) => Number(a['raid'])))).toBe(5)
+  })
+
+  it("the Pathfinder's secret: a game of three in Act II with no option, the player to its right asked for a planet", () => {
+    const { options, result } = load('pathfinder-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const chooser = result.continue.faction
+    const search = portalSearch(result.state)!
+    expect(options.factions).toHaveLength(3)
+    expect(campaignState(result.state).dealUnbuiltFates).toBe(false)
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[search.pathfinder]).toBe('pathfinder')
+    expect(chooser).toBe(search.chooser)
+    expect(chooser).toBe(playerToTheRight(result.state, search.pathfinder))
+    expect(search.planet).toBeUndefined()
+    expect(result.continue.actions.every((a) => a.type === 'campaign/pathfinder-secret')).toBe(true)
+    expect(result.continue.actions).toHaveLength(18)
+    expect(objectiveOf(result.state, search.pathfinder)).toBe(8)
+    expect(flagshipOf(result.state, search.pathfinder)).toBeDefined()
+  })
+
+  it("the Pathfinder's search: a Prelude with Uncovering Clues on offer at the Flagship's planet", () => {
+    const { result } = load('pathfinder-search.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pathfinder = result.continue.faction
+    const offers = result.continue.actions.filter((a) => a.type === 'campaign/pathfinder-search')
+    expect(campaignState(result.state).fates[pathfinder]).toBe('pathfinder')
+    expect(offers.length).toBeGreaterThan(0)
+    expect(offers.every((a) => a['system'] === flagshipSystem(result.state, pathfinder))).toBe(true)
+    expect(portalSearch(result.state)!.clues.length).toBeGreaterThan(0)
+    const after = applyExternal(result, offers[0]!, registry)
+    expect(after.state.log.slice(result.state.log.length)[0]).toMatch(/ on Uncovering Clues to search /)
   })
 
   it("a Flagship's system: red asked as setup ends, before the first chapter, with nothing gained yet", () => {

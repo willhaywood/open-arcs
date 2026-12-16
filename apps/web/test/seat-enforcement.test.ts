@@ -294,6 +294,18 @@ describe('acting and watching are different questions', () => {
     }
   })
 
+  it("withholds the planet where the Pathfinder's Portal is, picked on the map in secret", () => {
+    const type = 'campaign/pathfinder-secret'
+    const theirs = askOf('blue', type, type)
+    expect(surfaceFor(theirs)).toBe('map')
+    expect((viewFor(theirs, SEAT) as Ask).actions).toEqual([])
+    expect((viewFor(theirs, WATCHING) as Ask).actions).toEqual([])
+    const mine = askOf('red', type, type)
+    expect(viewFor(mine, SEAT)).toBe(mine)
+    // On one screen the picks are drawn, under a cover the table passes first (`SecretCover`).
+    expect(viewFor(theirs, HOTSEAT)).toBe(theirs)
+  })
+
   it('keeps the faction on a withheld ask, because the board still names whose turn it is', () => {
     expect((viewFor(learned('blue'), SEAT) as Ask).faction).toBe('blue')
   })

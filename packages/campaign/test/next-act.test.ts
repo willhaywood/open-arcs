@@ -2,10 +2,11 @@
  * The act turns over (docs/24 section 5, steps 7 to 14, PR F4): the gated draw, the stop between
  * acts, the next act's setup, the chapter's ambition markers by act, and Act II's end.
  *
- * Two fates are built for Act II, the Pirate and the Blight Speaker (`pirate.test.ts`,
- * `blight-speaker.test.ts`). That is enough for two players, whose game goes on into Act II, and
- * too few for three or four, whose game reaches Act II only under the development option, which
- * plays every other fate inert (section 7.1). Without it their game ends after Act I.
+ * Three fates are built for Act II, the Pathfinder, the Pirate and the Blight Speaker
+ * (`pathfinder.test.ts`, `pirate.test.ts`, `blight-speaker.test.ts`). That is enough for two or
+ * three players, whose game goes on into Act II, and too few for four, whose game reaches Act II
+ * only under the development option, which plays every other fate inert (section 7.1). Without it
+ * their game ends after Act I.
  */
 
 import {
@@ -323,12 +324,12 @@ describe("Act II's setup", () => {
 
 describe('the gated draw', () => {
   /**
-   * Two more "B" fates built for Act II beside the Pirate and the Blight Speaker, for the length of
-   * a test. Nothing in them is played.
+   * One more "B" fate built for Act II beside the Pathfinder, the Pirate and the Blight Speaker, for
+   * the length of a test. Nothing in it is played.
    */
   const STUB: FateAct = { setUp: (state, _f, then) => ({ state, continue: { kind: 'then', action: then } }), resolve: () => [] }
-  const STUBBED: readonly FateId[] = ['pathfinder', 'hegemon']
-  const BUILT: readonly FateId[] = [...STUBBED, 'pirate', 'blight-speaker']
+  const STUBBED: readonly FateId[] = ['hegemon']
+  const BUILT: readonly FateId[] = [...STUBBED, 'pathfinder', 'pirate', 'blight-speaker']
   const acts = FATE_ACTS as Record<FateId, Partial<Record<number, FateAct>>>
   afterEach(() => {
     for (const fate of STUBBED) delete acts[fate][2]
@@ -348,14 +349,8 @@ describe('the gated draw', () => {
     expect(r.continue.kind === 'ask' && r.continue.actions[0]!.type).toBe('campaign/act-setup')
   })
 
-  it('deals the whole set when too few are built, and the game ends after Act I', () => {
-    // Three built for a table of four: the Pirate, the Blight Speaker and one more.
-    for (const fate of STUBBED.slice(0, 1)) acts[fate][2] = STUB
-    const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2 })
-    expect(r.continue.kind).toBe('gameOver')
-  })
-
-  it('deals the whole set to four with the Pirate and the Blight Speaker built, as the game stands', () => {
+  it('deals the whole set to four when too few are built, as the game stands, and the game ends after Act I', () => {
+    // Three built for a table of four: the Pathfinder, the Pirate and the Blight Speaker.
     const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2 })
     expect(r.continue.kind).toBe('gameOver')
     const dealt = SEATS.flatMap((f) => campaignState(r.state).nextFates[f] ?? [])
@@ -424,7 +419,7 @@ describe('a game played through Act II under the development option', () => {
     }
     expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(2)
     const lost = r.state.log.slice(begunAt).filter((l) => / and lost -?\d+ Power$/.test(l))
-    expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pirate|Blight Speaker), failed their objective by `).test(l)))).toBe(true)
+    expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pathfinder|Pirate|Blight Speaker), failed their objective by `).test(l)))).toBe(true)
     for (const f of SEATS) {
       const was = campaignState(r.state).actPower[f] ?? 0
       expect(r.state.power[f], f).toBe(was > 1 ? was - Math.floor(was / 2) : was)

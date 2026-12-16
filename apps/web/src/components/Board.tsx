@@ -23,7 +23,7 @@ import {
   withArticle,
 } from '@arcs/engine'
 import type { Action, ColorId, Continue, GameState, SystemInfo } from '@arcs/engine'
-import { FLEET_REPLENISHED, golemGate, golemsInPlay } from '@arcs/campaign'
+import { FLEET_REPLENISHED, golemGate, golemsInPlay, portalSearch } from '@arcs/campaign'
 import { useEffect, useRef, useState } from 'react'
 
 import { store, useBotUi } from '../store.js'
@@ -128,7 +128,9 @@ function uprisingSystems(
       // A new Flagship's system.
       a.type === 'campaign/flagship-place' ||
       // The Pirate's replenish, when the supply is short of a ship for every gate.
-      a.type === 'campaign/pirate-gate'
+      a.type === 'campaign/pirate-gate' ||
+      // The planet where the Pathfinder's Portal is, chosen in secret by the player to their right.
+      a.type === 'campaign/pathfinder-secret'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -923,6 +925,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         })}
 
         <GolemsOnMap state={state} />
+        <CluesOnMap state={state} />
 
         {fleet !== null ? (
           <FleetPicker state={state} choice={fleet} scale={unitsPerPx} />
@@ -1276,6 +1279,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                               ? 'Flagship — click a system with your pieces to place it'
                               : placeType === 'campaign/pirate-gate'
                                 ? 'Replenish your fleet — click a gate to place a ship'
+                                : placeType === 'campaign/pathfinder-secret'
+                                  ? 'Clues to the Portal — click a planet to hide the Portal there, in secret'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1581,6 +1586,54 @@ function MapFrame(): JSX.Element {
 /** Footprint of whatever is currently rendered at a system. */
 /** A Golem token on the map, about the size of a city. */
 const GOLEM_SIZE = 84
+
+/** A Clue or the Portal token on the map, a little smaller than a Golem. */
+const CLUE_SIZE = 70
+
+/**
+ * Campaign: the Pathfinder's Clue tokens, each at the planet it was placed at, and the Portal once
+ * it is found (`packages/campaign/src/pathfinder.ts`). The Portal's planet is secret until then, so
+ * nothing is drawn for it before. Each sits on the edge of its planet's ring, clear of the pieces,
+ * and takes no clicks.
+ */
+function CluesOnMap({ state }: { state: GameState }): JSX.Element | null {
+  const search = portalSearch(state)
+  if (search === undefined) return null
+  const tokens: { system: string; art: string; title: string }[] = search.clues.map((c) => ({
+    system: c.system,
+    art: c.kind === 'check' ? 'clue-right' : 'clue-wrong',
+    title:
+      c.kind === 'check'
+        ? `A Check Clue at ${c.system}: the Portal's planet is in its cluster or has its symbol, not both`
+        : `An X Clue at ${c.system}: the Portal's planet is in another cluster and has another symbol`,
+  }))
+  if (search.found && search.planet !== undefined) {
+    tokens.push({ system: search.planet, art: 'portal', title: `The Portal, at ${search.planet}: ${search.pathfinder} found it` })
+  }
+  if (tokens.length === 0) return null
+  return (
+    <g className="clues" pointerEvents="none">
+      {tokens.map((t) => {
+        const { cx, cy, r } = centreOf(state, t.system)
+        return (
+          <image
+            key={t.system}
+            className="clue-on-map"
+            data-system={t.system}
+            data-token={t.art}
+            href={asset(`game-assets/figure/${t.art}.webp`)}
+            x={cx - r * 0.66 - CLUE_SIZE / 2}
+            y={cy - r * 0.66 - CLUE_SIZE / 2}
+            width={CLUE_SIZE}
+            height={CLUE_SIZE}
+          >
+            <title>{t.title}</title>
+          </image>
+        )
+      })}
+    </g>
+  )
+}
 
 /**
  * Campaign: the Caretaker's Sleeping Golems, each at its gate until the Caretaker takes it

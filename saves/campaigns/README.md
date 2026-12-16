@@ -33,12 +33,18 @@ on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is it
 on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Build with Spore
 Ships' Spawn among the card actions.
 
-The `pirate-` games are games of two, which go on into Act II with no option, the Pirate and
-the Blight Speaker dealt. `pirate-setup.json` is the Pirate's setup: click a system for its
+The `pirate-` games are games of two, which go on into Act II with no option, the Pirate one of
+the two fates dealt. `pirate-setup.json` is the Pirate's setup: click a system for its
 Flagship, and fresh ships go to the gates of the clusters with no ship of theirs.
 `pirate-stash.json` is the Pirate's question after a steal, in a dialog: the Hoard or the open
 slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid
 dice; the raid after takes resources only, one for each damaged defending ship.
+
+The `pathfinder-` games are games of three, which go on into Act II with no option, and a player
+dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup's secret question, asked of
+the player to its right: on one screen, pass it to them first, then click a planet for the
+Portal. In `pathfinder-search.json` the Pathfinder is at a Prelude with Uncovering Clues on
+offer, Clues already on the map: spend a resource to search the Flagship's planet.
 
 The `flagship-` games are set up with the development option that gives red a Flagship when
 setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question
@@ -94,12 +100,14 @@ where the Hull is open once its Armor is gone.
 | `act-end.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the last choice of Act I: any choice resolves the fates | 9 | 544 |
 | `act-choose-fate.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the choice of fate for Act II, yellow's first | 9 | 545 |
 | `act-two-begin.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the stop between Acts I and II, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 684 |
-| `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 695 |
+| `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 697 |
 | `blight-speaker-setup.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | blue, the Blight Speaker, is at its Act II setup: 2 ships to scrap, then the fleet to replenish | 1 | 688 |
-| `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (5 system(s) to Spawn in, 14 to go) | 40 | 565 |
-| `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (3 offered) | 1 | 323 |
-| `pirate-stash.json` | red Steward, yellow Founder | red, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 2 | 463 |
-| `pirate-fleet.json` | red Steward, yellow Founder | yellow, the Pirate, choosing dice against red in 2-Hex, where only the Pirate Fleet opens raid dice (up to 3): the raid after takes resources only, one for each damaged defending ship (0 on the Hoard now) | 24 | 552 |
+| `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (7 system(s) to Spawn in, 14 to go) | 55 | 577 |
+| `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (4 offered) | 2 | 261 |
+| `pirate-stash.json` | red Steward, yellow Founder | red, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 2 | 370 |
+| `pirate-fleet.json` | red Steward, yellow Founder | red, the Pirate, choosing dice against yellow in 5-Crescent, where only the Pirate Fleet opens raid dice (up to 5): the raid after takes resources only, one for each damaged defending ship (1 on the Hoard now) | 4 | 515 |
+| `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | red, to the right of yellow, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 433 |
+| `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | yellow, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 1-Crescent (1 Clue(s) on the map, 8 to go) | 10 | 861 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 6-Arrow, a Material planet: the Ship Crane and the Hull Armor open on its board, a ship at the Flagship and one at the Free starport there | 1 | 13 |

@@ -78,9 +78,14 @@ describe('campaign art', () => {
     expect(asked.length).toBeGreaterThan(12)
     expect(new Set(asked).size).toBe(asked.length)
     for (const file of asked) expect(existsSync(join(ART, file)), file).toBe(true)
-    // A fate drawn for Act II is on the list once it is built: the Pirate's and the Blight
-    // Speaker's, and no other's.
+    // A fate drawn for Act II is on the list once it is built: the Pathfinder's, the Pirate's and
+    // the Blight Speaker's, and no other's.
     expect(asked.filter((f) => /^(fate\/fate|f)(09|1[0-6])/.test(f))).toEqual([
+      'fate/fate09.webp',
+      'f09/f09-01a.webp',
+      'f09/f09-01b.webp',
+      'f09/f09-02.webp',
+      'f09/f09-03.webp',
       'fate/fate12.webp',
       'f12/f12-01a.webp',
       'f12/f12-01b.webp',

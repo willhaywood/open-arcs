@@ -253,6 +253,26 @@ describe('the player boards', () => {
     expect(board).toContain(`>${STEWARD_OBJECTIVE[SEATS.length]!}/${STEWARD_OBJECTIVE[SEATS.length]!}<`)
   })
 
+  it("the player to the Pathfinder's right wears Clues to the Portal, and no board names the planet", () => {
+    const base = afterSetup(5)
+    const state = withCampaignState(
+      { ...base, act: 2 },
+      {
+        fates: { ...campaignState(base).fates, red: 'pathfinder' },
+        portal: { pathfinder: 'red', chooser: 'white', planet: '5-Hex', clues: [], found: false },
+      },
+    )
+    for (const current of SEATS) {
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current }))
+      expect(boardOf(markup, 'white')).toContain('>Clues to the Portal<')
+      for (const f of SEATS.filter((f) => f !== 'white')) expect(boardOf(markup, f)).not.toContain('Clues to the Portal')
+      expect(markup).not.toContain('5-Hex')
+    }
+    // Scrapped once the Portal is found.
+    const found = withCampaignState(state, { portal: { ...campaignState(state).portal!, found: true } })
+    expect(renderToStaticMarkup(createElement(PlayerBoards, { state: found, current: 'red' }))).not.toContain('Clues to the Portal')
+  })
+
   it('a card that cannot be raided says so, not that it costs no keys', () => {
     const state = afterSetup(5, { blue: 'steward' })
     const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' })), 'blue')

@@ -598,6 +598,9 @@ describe('whole games with a Pirate', () => {
     const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
     const call = of('campaign/summit-call')[0]
     if (call !== undefined) return of('action/skip')[0] ?? call
+    // The Pirate, whenever it is one of the two Fate cards to choose between.
+    const pirate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'pirate')
+    if (pirate !== undefined) return pirate
     const stash = of('campaign/pirate-stash')
     if (stash.length > 0) return random() < 0.75 ? stash.find((a) => a['into'] === 'hoard')! : any(stash)
     const take = of('battle/raid-take')
@@ -621,9 +624,9 @@ describe('whole games with a Pirate', () => {
   }
 
   it('two players play on into Act II; the Hoard holds only resources, the marker only moves down, and every save replays', () => {
-    const seen = { asked: 0, hoarded: 0, limited: 0, capped: 0, scored: 0 }
+    const seen = { pirates: 0, asked: 0, hoarded: 0, limited: 0, capped: 0, scored: 0 }
     const seats: readonly FactionId[] = ['red', 'yellow']
-    for (let seed = 1; seed <= 16; seed++) {
+    for (let seed = 1; seed <= 32; seed++) {
       const options = campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) })
       const o = { ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }
       const random = randomOf(seed)
@@ -637,7 +640,8 @@ describe('whole games with a Pirate', () => {
         // Every resource token is somewhere, and only once.
         expect([...state.resources.at.keys()].sort().join(',')).toBe(tokens)
         if (state.act !== 2) continue
-        const pirate = state.factions.find((f) => campaignState(state).fates[f] === 'pirate')!
+        const pirate = state.factions.find((f) => campaignState(state).fates[f] === 'pirate')
+        if (pirate === undefined) continue
         const hoard = state.resources.contents.has(HOARD) ? contentsOf(state.resources, HOARD) : []
         expect(hoard.every(isResourceToken), `seed ${seed}`).toBe(true)
         if (hoard.length > 0) expect(hoardTokens(state, pirate)).toEqual(hoard)
@@ -649,8 +653,12 @@ describe('whole games with a Pirate', () => {
       }
       expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
       expect(r.state.act).toBe(2)
-      const pirate = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'pirate')!
-      expect(resolutionOf(r.state, pirate, 2)).toMatchObject({ act: 2, fate: 'pirate' })
+      // With three fates built for two players, the Pirate is not always dealt.
+      const pirate = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'pirate')
+      if (pirate !== undefined) {
+        seen.pirates += 1
+        expect(resolutionOf(r.state, pirate, 2)).toMatchObject({ act: 2, fate: 'pirate' })
+      }
       for (const line of r.state.log) {
         if (/ put the stolen \w+ on their Pirate Hoard$/.test(line)) seen.hoarded += 1
         if (/ may raid no more resources here$/.test(line)) seen.capped += 1
@@ -664,6 +672,7 @@ describe('whole games with a Pirate', () => {
     }
     // What these games reached: the Hoard's question, steals onto it, the Fleet's raids and their
     // limit, and the chapter's end counting the Hoard.
+    expect(seen.pirates).toBeGreaterThanOrEqual(24)
     expect(seen.asked).toBeGreaterThan(0)
     expect(seen.hoarded).toBeGreaterThan(0)
     expect(seen.limited).toBeGreaterThan(0)

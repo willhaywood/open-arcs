@@ -256,8 +256,8 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act II, as the development option deals it: the Pathfinder and a kept Steward, neither built for it.
-    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'pathfinder' }, objectives: {} })
+    // Act II, as the development option deals it: the Hegemon and a kept Steward, neither built for it.
+    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'hegemon' }, objectives: {} })
     for (const f of ['red', 'blue'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -338,10 +338,10 @@ describe('the fate reader', () => {
   })
 
   it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
-    expect(fateFaces('pathfinder').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
-      ['Objective', 'f09/f09-01b.webp'],
-      ['Fate card', 'fate/fate09.webp'],
-      ['Setup', 'f09/f09-01a.webp'],
+    expect(fateFaces('hegemon').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f10/f10-01b.webp'],
+      ['Fate card', 'fate/fate10.webp'],
+      ['Setup', 'f10/f10-01a.webp'],
     ])
     const html = renderToStaticMarkup(
       createElement(FateReaderBody, { fate: 'planet-breaker', face: 'fate', onFace: noop, onClose: noop }),
@@ -356,7 +356,18 @@ describe('the fate reader', () => {
     expect(readInFull('blight-speaker')).toBe(true)
     expect(readInFull('blight-speaker', 2)).toBe(true)
     expect(readInFull('pirate', 2)).toBe(true)
-    expect(readInFull('pathfinder', 2)).toBe(false)
+    expect(readInFull('pathfinder', 2)).toBe(true)
+    expect(readInFull('hegemon', 2)).toBe(false)
+    // The Pathfinder's two ability cards, one of them held by the player to its right.
+    expect(
+      fateFaces('pathfinder', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
+    ).toEqual([
+      ['Objective', 'f09/f09-01b.webp', undefined],
+      ['Fate card', 'fate/fate09.webp', undefined],
+      ['Setup', 'f09/f09-01a.webp', undefined],
+      ['Uncovering Clues', 'f09/f09-02.webp', "the Pathfinder's own ability"],
+      ['Clues to the Portal', 'f09/f09-03.webp', "held by the player to the Pathfinder's right"],
+    ])
     expect(fateFaces('pirate', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
       ['Objective', 'f12/f12-01b.webp'],
       ['Fate card', 'fate/fate12.webp'],
