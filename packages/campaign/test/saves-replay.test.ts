@@ -26,10 +26,11 @@ import {
   canCatapult,
   hasGuild,
   loadGame,
+  replayGame,
   rules,
   system,
 } from '@arcs/engine'
-import type { Action, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -51,6 +52,7 @@ import {
 } from '../src/index.js'
 
 import { chooseOn } from './read-on.js'
+import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../saves/campaigns')
 const registry = campaignRegistry()
@@ -75,6 +77,18 @@ describe('checked-in campaign saves', () => {
       if (result.continue.kind === 'ask') expect(result.continue.actions.length).toBeGreaterThan(0)
     })
   }
+
+  it('in each with a Flagship, every step keeps it in a system, undamaged, with its board in order', () => {
+    const watched = campaignRegistry().register(flagshipWatch)
+    const flagged = files.filter((f) => f.startsWith('flagship-'))
+    expect(flagged.length).toBeGreaterThan(3)
+    for (const file of flagged) {
+      const save = JSON.parse(readFileSync(join(DIR, file), 'utf8')) as { options: NewGameOptions; journal: string[] }
+      const options = { ...save.options, modules: [FLAGSHIP_WATCH, ...(save.options.modules ?? [])] }
+      const { state } = replayGame(options, save.journal, watched)
+      expect(state.factions.some((f) => flagshipOf(checkFlagships(state), f) !== undefined) || file === 'flagship-place.json', file).toBe(true)
+    }
+  })
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }

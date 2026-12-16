@@ -244,6 +244,18 @@ export interface RuleHooks {
     system: SystemId,
     role: 'attacker' | 'defender',
   ) => readonly FigureId[] | undefined
+  /**
+   * Pieces of `color`'s in `system` that are no `Ship` and count as fresh ships of theirs where a
+   * lore card reads or moves ships: the campaign's Flagship. The cards that destroy or repair a
+   * ship do not ask, since such a piece is never damaged or destroyed. Base: none.
+   */
+  readonly alsoShips?: (state: GameState, color: ColorId, system: SystemId) => readonly FigureId[] | undefined
+  /**
+   * Buildings of `color`'s that stand in no system and count as in `system` where a lore card
+   * checks for buildings there: those on the campaign's Flagship board, where the Flagship is.
+   * A rule that taxes, builds at or launches from a building does not ask. Base: none.
+   */
+  readonly alsoBuildings?: (state: GameState, color: ColorId, system: SystemId) => readonly FigureId[] | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

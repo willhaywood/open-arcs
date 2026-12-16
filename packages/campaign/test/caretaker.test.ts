@@ -51,10 +51,14 @@ import {
   FATES,
   GOLEMS,
   HEARTH,
+  boardPieces,
   campaignOptions,
   campaignRegistry,
   campaignState,
   fatesForSeats,
+  flagshipOf,
+  flagshipSystem,
+  gainFlagship,
   golemGate,
   golemToken,
   golemsInPlay,
@@ -63,7 +67,7 @@ import {
   objectiveOf,
   withCampaignState,
 } from '../src/index.js'
-import type { FateId } from '../src/index.js'
+import type { FateId, StartingPieces } from '../src/index.js'
 import { hearthRaidable, winningDeclared } from '../src/caretaker.js'
 import { advanceForWins } from '../src/fates.js'
 import { readOn, rolled } from './read-on.js'
@@ -521,6 +525,112 @@ function withOfficers(state: GameState, faction: FactionId): GameState {
     : place(state.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured(faction))
   return { ...state, courtCards }
 }
+
+describe('Golems and a Flagship', () => {
+  /** Red with an Awake `golem` and a Flagship in an emptied gate, with `start` on its board. */
+  function flagged(golem: string, start: StartingPieces): { state: GameState; gate: SystemId } {
+    const base = set()
+    const gate = gateOf(base, golem === WARRIOR ? SEEKER : WARRIOR)
+    // The Golem comes after the Flagship, whose swap of the cities covers slots it could be in.
+    const state = filled(holding(emptied(gained(base, 'red', start), 'red'), 'red', golem), 'blue')
+    return { state: flagshipAt(cleared(state, gate), 'red', gate), gate }
+  }
+  function gained(state: GameState, f: FactionId, start: StartingPieces): GameState {
+    const ask = gainFlagship(stoppable(state), f, start, STOP)
+    return { ...advance(ask.state, asked(ask)[0]!, registry).state, ruleChain: state.ruleChain }
+  }
+  const flagshipAt = (state: GameState, f: FactionId, s: SystemId): GameState => ({
+    ...state,
+    figures: move(state.figures, flagshipOf(state, f)!, Location.system(s)),
+  })
+  const onBoard = (state: GameState, f: FactionId): string[] => boardPieces(state, f).map((p) => p.id)
+  const hurt = (state: GameState, ...ids: readonly string[]): GameState => ({ ...state, damaged: [...state.damaged, ...ids] })
+  const spend = (state: GameState, golem: string): RuleResult => run(state, { type: 'campaign/golem-spend', faction: 'red', golem, then: STOP })
+  const seeks = (r: RuleResult, from: SystemId): Action[] => asked(r).filter((a) => a.type === 'campaign/golem-seek' && a['from'] === from)
+
+  it('Seeker launches a Flagship with no ship beside it, as one ship', () => {
+    const { state, gate } = flagged(SEEKER, {})
+    const r = spend(state, SEEKER)
+    const leg = seeks(r, gate)[0]!
+    const to = String(leg['to'])
+    expect(leg['label']).toBe(`Catapult from ${gate} → ${to} (1 ship)`)
+    const gone = advance(r.state, leg, registry).state
+    expect(flagshipSystem(gone, 'red')).toBe(to)
+    expect(gone.log).toContain(`red continued their Flagship to ${to}`)
+  })
+
+  it('Seeker asks of a Flagship beside the ships it launches: with them, left behind, or alone', () => {
+    const { state: base, gate } = flagged(SEEKER, {})
+    const state = bring(base, 'red', gate, 2)
+    const r = spend(state, SEEKER)
+    const leg = seeks(r, gate).find((a) => !system(String(a['to'])).isGate)!
+    const to = String(leg['to'])
+    expect(leg['label']).toBe(`Catapult from ${gate} → ${to} (3 ships)`)
+    const size = advance(r.state, leg, registry)
+    expect(labels(size)).toEqual([
+      `Continue 2 ships to ${to}`,
+      `Continue 1 ship to ${to} (leave 1 behind)`,
+      'Only your Flagship',
+      'Stop here',
+    ])
+    const with2 = choose(size, `Continue 2 ships to ${to}`)
+    expect(labels(with2)).toEqual(['Bring your Flagship', 'Leave your Flagship'])
+    const came = choose(with2, 'Bring your Flagship').state
+    expect([flagshipSystem(came, 'red'), shipsOf(came, 'red', gate).length]).toEqual([to, 0])
+    const left = choose(with2, 'Leave your Flagship').state
+    expect([flagshipSystem(left, 'red'), shipsOf(left, 'red', gate).length]).toEqual([gate, 0])
+    const alone = choose(size, 'Only your Flagship').state
+    expect([flagshipSystem(alone, 'red'), shipsOf(alone, 'red', gate).length]).toEqual([to, 2])
+  })
+
+  it('Seeker does not launch Imperial ships alone from where the Flagship stands', () => {
+    const { state: base, gate } = flagged(SEEKER, {})
+    const state = withOfficers(bring(base, 'empire', gate, 2), 'red')
+    const legs = seeks(spend(state, SEEKER), gate)
+    expect(legs.length).toBeGreaterThan(0)
+    expect(legs.every((a) => a['imperial'] === undefined)).toBe(true)
+    expect(() => run(state, { ...legs[0]!, imperial: true })).toThrow(`red has ships of its own in ${gate}`)
+  })
+
+  it('Protector repairs a Flagship once: one Upgrade or Armor, of the spender\'s choice', () => {
+    const { state: base, gate } = flagged(PROTECTOR, { crane: 'Starport', hull: 'City' })
+    const [crane, hull] = onBoard(base, 'red')
+    const state = hurt(bring(base, 'red', gate, 2, 2), crane!, hull!)
+    let r = spend(state, PROTECTOR)
+    expect(labels(r)).toEqual(expect.arrayContaining([`Repair a red ship in ${gate}`, 'Repair your Ship Crane', 'Repair your Hull']))
+    r = choose(r, 'Repair your Hull')
+    expect(r.state.log).toContain("red's Protector Golem repaired their Hull")
+    expect([crane, hull].map((id) => r.state.damaged.includes(id!))).toEqual([true, false])
+    expect(labels(r)).toEqual([`Repair a red ship in ${gate}`, 'Done repairing'])
+    // The ships are ships of their own, and the Flagship stays repaired once after each of them.
+    r = choose(r, `Repair a red ship in ${gate}`)
+    expect(labels(r)).toEqual([`Repair a red ship in ${gate}`, 'Done repairing'])
+    r = choose(r, `Repair a red ship in ${gate}`)
+    expect(stopped(r)).toBe(true)
+    expect(r.state.damaged).toContain(crane)
+  })
+
+  it('Protector repairs a rival\'s Flagship, since it repairs any ships', () => {
+    const { state: base } = flagged(PROTECTOR, { crane: 'Starport' })
+    const both = filled(gained(emptied(base, 'blue'), 'blue', { tractor: 'Starport' }), 'blue')
+    const state = hurt(both, ...onBoard(both, 'red'), ...onBoard(both, 'blue'))
+    let r = spend(state, PROTECTOR)
+    expect(labels(r)).toEqual(expect.arrayContaining(['Repair your Ship Crane', "Repair blue's Tractor Beam"]))
+    r = choose(r, "Repair blue's Tractor Beam")
+    expect(r.state.log).toContain("red's Protector Golem repaired blue's Tractor Beam")
+    r = choose(r, 'Repair your Ship Crane')
+    expect(stopped(r)).toBe(true)
+  })
+
+  it('Warrior leaves a Flagship alone, and the damaged pieces of its board', () => {
+    const { state: base, gate } = flagged(WARRIOR, { crane: 'Starport' })
+    const state = hurt(bring(base, 'red', gate, 1, 1), ...onBoard(base, 'red'))
+    const after = choose(spend(state, WARRIOR), `Destroy every damaged ship in ${gate}`).state
+    expect(shipsOf(after, 'red', gate)).toEqual([])
+    expect(flagshipSystem(after, 'red')).toBe(gate)
+    expect(onBoard(after, 'red')).toEqual(onBoard(base, 'red'))
+  })
+})
 
 // --- discarding a Golem ------------------------------------------------------------------------------
 

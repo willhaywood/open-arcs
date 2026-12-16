@@ -571,7 +571,9 @@ so it is not re-investigated later.
 
 **Repair Drones is applied without asking.** HRF prompts, but its repair step is shared with cards
 where the target matters; here the ships in a system are interchangeable, so which damaged ship is
-repaired cannot change anything downstream.
+repaired cannot change anything downstream. (The campaign's Flagship board has attacking pieces
+that are not alike, and with one of them damaged beside anything else the attacker is asked:
+[25](25-flagships.md) section 6.5.)
 
 ### Two pieces of shared machinery
 

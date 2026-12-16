@@ -25,18 +25,20 @@ import {
 import type { FateId } from '@arcs/campaign'
 import {
   CourtPile,
+  LIVING_STRUCTURES,
   Location,
   advance,
   applyExternal,
   contentsOf,
   courtCard,
   move,
+  parseFigureId,
   planetResource,
   startGame,
   supplyOf,
   system,
 } from '@arcs/engine'
-import type { Continue, FactionId, GameState, Resource } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -319,14 +321,44 @@ describe('the player boards', () => {
       expect(board).not.toContain('pb-flagship-open')
     })
 
-    it('takes no click with no ask to answer, nor for an ask that is another player\'s', () => {
-      const { state, cont } = asking(flagshipAt(withFlagship(), 'Material'), 'Build')
+    it('makes each piece the button of a Prune, and says what it becomes', () => {
+      const lit = withFlagship()
+      const r = advance({ ...lit, lores: { blue: [LIVING_STRUCTURES] } }, { type: 'action/guild-alt', faction: 'blue', alt: 'prune', then: { type: 'chapter/start' } }, registry)
+      const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state: r.state, current: 'blue', cont: r.continue })), 'blue')
+      expect(board.match(/pb-flagship-pick/g)).toHaveLength(2)
+      expect(board).toContain('title="Prune the Slipstream Drive into a city"')
+      expect(board).toContain('title="Prune the Hull into a starport"')
+      // They are picks, not hits: the hits' red ring is the battle window's.
+      expect(board).not.toContain('pb-flagship-pick hit')
+    })
+
+    it('makes a rival\'s damaged piece a button for the Protector Golem, on their compact board', () => {
+      const state = withFlagship()
+      const hull = contentsOf(state.figures, BoardSlot.upgrade('blue', 'hull'))[0]!
+      const then: Action = { type: 'chapter/start' }
+      const cont: Continue = { kind: 'ask', faction: 'red', prompt: 'Protector Golem', actions: [{ type: 'campaign/golem-repair', faction: 'red', figure: hull, mended: ['blue'], then }] }
+      const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red', cont })), 'blue')
+      expect(board).toContain('class="pb-flagship mini"')
+      expect(board.match(/pb-flagship-pick/g)).toHaveLength(1)
+      expect(board).toContain('title="Repair the Hull"')
+    })
+
+    it('takes no click with no ask to answer, nor for an ask that is not about it', () => {
+      const { state } = asking(flagshipAt(withFlagship(), 'Material'), 'Build')
       const plain = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' }))
       expect(plain).not.toContain('pb-flagship-open')
       expect(plain).not.toContain('<button type="button" class="pb-flagship')
-      // Red's turn: blue's board is a compact one, and the ask in hand is not about it.
-      const theirs = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red', cont }))
-      expect(theirs).not.toContain('pb-flagship-open')
+      // Red's own Build and Repair: blue's board is a compact one, and neither is about it.
+      const mine = contentsOf(state.figures, Location.reserve('red')).find((id) => parseFigureId(id).piece === 'Ship')!
+      for (const offer of [
+        { type: 'campaign/flagship-build', faction: 'red', slot: 'crane', row: 'upgrade', piece: 'City' },
+        { type: 'action/repair', faction: 'red', figure: mine },
+      ]) {
+        const cont: Continue = { kind: 'ask', faction: 'red', actions: [offer] }
+        const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red', cont })), 'blue')
+        expect(board).not.toContain('pb-flagship-open')
+        expect(board).not.toContain('pb-flagship-pick')
+      }
     })
 
     it('is not drawn for a player without one, nor in a base game', () => {

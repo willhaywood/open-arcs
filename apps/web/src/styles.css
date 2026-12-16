@@ -6087,11 +6087,14 @@ button {
  * out of it — the blue means "live and clickable now", and a link waiting to be copied is not.
  */
 
-/* The door to multiplayer, under a hairline so it reads as a separate offer from Start. */
+/*
+ * The door to multiplayer, under a hairline so it reads as a separate offer from the local start.
+ * As large as that button, in outline where it is filled, so the two read as a pair.
+ */
 .ng-online {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 5px;
   margin-top: 14px;
   padding-top: 14px;
@@ -6099,15 +6102,15 @@ button {
 }
 .ng-online-go {
   font-family: var(--font-display);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--gold);
   background: none;
   border: 1px solid rgba(201, 169, 97, 0.45);
-  border-radius: 3px;
-  padding: 8px 18px;
+  border-radius: 10px;
+  padding: 13px;
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
 }
@@ -6120,6 +6123,7 @@ button {
   cursor: default;
 }
 .ng-online em {
+  align-self: center;
   font-family: var(--font-display);
   font-style: normal;
   font-size: 9px;

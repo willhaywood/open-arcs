@@ -30,6 +30,7 @@ import {
   Continue as C,
   Location,
   ResourceSlot,
+  alsoBuildings,
   citiesInReserve,
   contentsOf,
   gain,
@@ -562,7 +563,8 @@ function celebrateRegency(state: GameState): GameState {
 /**
  * "Place 2 fresh Imperial ships in an Empire-controlled system. If no systems are controlled by
  * the Empire, place them at a Loyal starport instead." The Empire controls a system with a fresh
- * Imperial ship in it.
+ * Imperial ship in it. A starport on a Flagship board is in the Flagship's system, as it is for
+ * lore (p25).
  */
 function requisitionShips(state: GameState, faction: FactionId, then: Action): RuleResult {
   if (imperialReserve(state).length === 0) {
@@ -572,7 +574,7 @@ function requisitionShips(state: GameState, faction: FactionId, then: Action): R
     shipsOf(state, 'empire', s).some((id) => !state.damaged.includes(id)),
   )
   const starports = state.board.systems.filter((s) =>
-    contentsOf(state.figures, Location.system(s)).some((id) => {
+    [...contentsOf(state.figures, Location.system(s)), ...alsoBuildings(state, faction, s)].some((id) => {
       const f = parseFigureId(id)
       return f.color === faction && f.piece === 'Starport'
     }),

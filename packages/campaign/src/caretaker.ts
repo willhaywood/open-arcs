@@ -38,6 +38,10 @@
  *   - The Seeker's move launches from any system the spender has ships in, starport or not.
  *     Imperial Officers' holder may launch it with Imperial ships alone, from a system with
  *     Imperial ships and none of their own, as their Officers move them (`movement.ts`).
+ *   - A Flagship is a Loyal ship (p22). The Seeker launches one, beside its player's ships or by
+ *     itself. The Protector repairs each Flagship once, as it does each ship, and to repair a
+ *     Flagship is to repair an Upgrade or an Armor of it: the spender chooses which. The Warrior
+ *     leaves it alone, since it is never damaged (docs/25 section 6.5).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `events.ts` or `module.ts`: they
  * import it.
@@ -78,6 +82,7 @@ import type { Action, ColorId, Continue, FactionId, GameState, Resource, RuleRes
 import { escortsAny } from './admiral.js'
 import { list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
+import { boardPieces, flagshipOf, flagshipSystem, slotLabel } from './flagship.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts: the clock on the objective card, the same at any count. */
@@ -478,10 +483,19 @@ export function performWarrior(state: GameState, action: Action): RuleResult {
 
 /**
  * Protector: "Repair any ships of your choice." One at a time, back to the list, until done. One
- * option for each color's damaged ships in a system, naming one of them: they are alike.
+ * option for each color's damaged ships in a system, naming one of them: they are alike. Each
+ * player's Flagship is one ship more, repaired by any one damaged piece of its board; `mended`
+ * names the players whose Flagship this Golem has repaired already.
  */
-function repairOptions(state: GameState, faction: FactionId, then: Action, started = false): Action[] {
+function repairOptions(
+  state: GameState,
+  faction: FactionId,
+  then: Action,
+  started = false,
+  mended: readonly FactionId[] = [],
+): Action[] {
   const options: Action[] = []
+  const after = mended.length === 0 ? {} : { mended }
   for (const s of state.board.systems) {
     const seen = new Set<string>()
     for (const figure of damagedShipsIn(state, s)) {
@@ -492,8 +506,21 @@ function repairOptions(state: GameState, faction: FactionId, then: Action, start
         type: 'campaign/golem-repair',
         faction,
         figure,
+        ...after,
         then,
         label: `Repair ${withArticle(`${colorWord(color)} ship`)} in ${s}`,
+      })
+    }
+  }
+  for (const owner of state.factions.filter((f) => !mended.includes(f))) {
+    for (const p of boardPieces(state, owner).filter((piece) => piece.damaged)) {
+      options.push({
+        type: 'campaign/golem-repair',
+        faction,
+        figure: p.id,
+        mended: [...mended, owner],
+        then,
+        label: `Repair ${owner === faction ? 'your' : `${owner}'s`} ${slotLabel(p.slot, p.row)}`,
       })
     }
   }
@@ -503,16 +530,22 @@ function repairOptions(state: GameState, faction: FactionId, then: Action, start
 export function performRepair(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const ship = action['figure'] as string
+  const mended = (action['mended'] as readonly FactionId[] | undefined) ?? []
   const then = action['then'] as Action
   if (!state.damaged.includes(ship)) throw new Error(`${ship} is not damaged`)
   const at = state.figures.at.get(ship) ?? ''
   const s = at.startsWith('system:') ? at.slice('system:'.length) : at
   const color = parseFigureId(ship).color
+  const onBoard = state.factions.flatMap((f) => boardPieces(state, f)).find((p) => p.id === ship)
+  const what =
+    onBoard === undefined
+      ? `${withArticle(`${colorWord(color)} ship`)} in ${s}`
+      : `${color === faction ? 'their' : `${color}'s`} ${slotLabel(onBoard.slot, onBoard.row)}`
   const next = said(
     { ...state, damaged: state.damaged.filter((id) => id !== ship) },
-    `${faction}'s Protector Golem repaired ${withArticle(`${colorWord(color)} ship`)} in ${s}`,
+    `${faction}'s Protector Golem repaired ${what}`,
   )
-  const more = repairOptions(next, faction, then, true)
+  const more = repairOptions(next, faction, then, true, mended)
   return {
     state: next,
     continue: more.length === 0 ? C.then(then) : C.ask(faction, more, 'Protector Golem — repair another?'),
@@ -528,14 +561,17 @@ export function performRepair(state: GameState, action: Action): RuleResult {
  * Imperial Officers' holder may also launch Imperial ships alone (`imperial`), from a system with
  * Imperial ships and none of their own. A launch with ships of their own asks, as any regent's
  * leg does, which Imperial ships come along (`movement.ts`).
+ *
+ * The spender's Flagship is one of their ships. Where it stands beside others the launch says so
+ * (`withFlagship`), and the leg asks of it as a run it is with does (`flagship-move.ts`).
  */
 function seekerOptions(state: GameState, faction: FactionId, then: Action): Action[] {
   const options: Action[] = []
   const officers = escortsAny(state, faction)
   for (const from of state.board.systems) {
-    const mine = shipsOf(state, faction, from)
-    const imperial = mine.length === 0 && officers ? shipsOf(state, 'empire', from) : []
-    const n = mine.length + imperial.length
+    const mine = shipsOf(state, faction, from).length + (flagshipSystem(state, faction) === from ? 1 : 0)
+    const imperial = mine === 0 && officers ? shipsOf(state, 'empire', from) : []
+    const n = mine + imperial.length
     if (n === 0) continue
     const ships = `${n}${imperial.length > 0 ? ' Imperial' : ''} ship${n === 1 ? '' : 's'}`
     for (const to of connectedSystems(state.board, from)) {
@@ -564,14 +600,23 @@ export function performSeek(state: GameState, action: Action): RuleResult {
   const from = action['from'] as SystemId
   const imperial = action['imperial'] === true
   if (imperial && !escortsAny(state, faction)) throw new Error(`${faction} cannot move Imperial ships alone`)
-  if (imperial && shipsOf(state, faction, from).length > 0) throw new Error(`${faction} has ships of its own in ${from}`)
-  // The first to go are the first counted.
-  const group = shipsOf(state, imperial ? 'empire' : faction, from)
+  const flagship = flagshipSystem(state, faction) === from ? flagshipOf(state, faction) : undefined
+  const own = shipsOf(state, faction, from)
+  if (imperial && (own.length > 0 || flagship !== undefined)) throw new Error(`${faction} has ships of its own in ${from}`)
+  // The first to go are the first counted. A Flagship with no ship beside it goes by itself.
+  const group = imperial ? shipsOf(state, 'empire', from) : own.length === 0 && flagship !== undefined ? [flagship] : own
   if (group.length === 0) throw new Error(`${faction} has no ${imperial ? 'Imperial ' : ''}ships in ${from}`)
   const ships = imperial ? 'Imperial ships' : 'a catapult'
   return {
     state: said(state, `${faction}'s Seeker Golem launched ${ships} from ${from}`),
-    continue: C.then({ type: 'action/move-more', faction, to: action['to'] as SystemId, group, then: action['then'] as Action }),
+    continue: C.then({
+      type: 'action/move-more',
+      faction,
+      to: action['to'] as SystemId,
+      group,
+      ...(flagship !== undefined && own.length > 0 ? { withFlagship: true } : {}),
+      then: action['then'] as Action,
+    }),
   }
 }
 

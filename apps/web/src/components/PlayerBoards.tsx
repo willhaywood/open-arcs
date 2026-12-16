@@ -191,8 +191,8 @@ export function PlayerBoards({
   state: GameState
   current: string | undefined
   /**
-   * The ask in front of this client, when it may answer it. Campaign: a Build or a Repair of a
-   * Flagship player's is answered on their own board. Left out, the boards take no clicks.
+   * The ask in front of this client, when it may answer it. Campaign: what is built, repaired or
+   * pruned on a Flagship board is answered on that board. Left out, the boards take no clicks.
    */
   cont?: Continue | undefined
 }): JSX.Element {
@@ -211,7 +211,7 @@ export function PlayerBoards({
       <FullBoard state={state} board={read(state, active)} onEmpire={onEmpire} picks={flagshipPicks(cont, active)} />
       <div className="mini-boards">
         {others.map((f) => (
-          <MiniBoard key={f} state={state} board={read(state, f)} onEmpire={onEmpire} />
+          <MiniBoard key={f} state={state} board={read(state, f)} onEmpire={onEmpire} picks={flagshipPicks(cont, f)} />
         ))}
       </div>
       {empire ? <EmpireSheet state={state} onClose={() => setEmpire(false)} /> : null}
@@ -310,10 +310,12 @@ function MiniBoard({
   state,
   board,
   onEmpire,
+  picks,
 }: {
   state: GameState
   board: FactionBoard
   onEmpire: () => void
+  picks: FlagshipPicks | undefined
 }): JSX.Element {
   return (
     <section className={`pboard mini${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
@@ -372,7 +374,7 @@ function MiniBoard({
 
       <Drafted board={board} mini />
       <Secured state={state} board={board} mini />
-      <FlagshipPanel flagship={board.flagship} faction={board.faction} mini />
+      <FlagshipPanel flagship={board.flagship} faction={board.faction} mini picks={picks} />
       </div>
       <Portrait board={board} mini />
     </section>

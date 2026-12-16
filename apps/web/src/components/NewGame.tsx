@@ -103,18 +103,6 @@ export function NewGame(): JSX.Element {
    */
   const [campaignLore, setCampaignLore] = useState(false)
   /**
-   * Campaign, development builds only: the draw at an Intermission deals fates not built for the
-   * next act, which are played inert, so Act II can be played before its fates are built (docs/24
-   * decision 7). Players never see it.
-   */
-  const [dealUnbuilt, setDealUnbuilt] = useState(false)
-  /**
-   * Campaign only, and only in a development build: the first seat gains a Flagship when setup
-   * ends, so one can be played before a fate that grants it is built (docs/25 section 6). Players
-   * never see it.
-   */
-  const [devFlagship, setDevFlagship] = useState(false)
-  /**
    * Campaign only: how the seats get their fates. As the rulebook has it, each player draws two
    * Fate cards and keeps one, in the game (p6). Or the table hands them out here: a fate for every
    * seat, each fate to one seat (docs/24 decision 2).
@@ -170,9 +158,6 @@ export function NewGame(): JSX.Element {
       randomInitiative: true,
       tableFirst: true,
       ...(drawFates ? { drawFates: true } : { fates: seatedFates(fates, seats) }),
-      ...(import.meta.env.DEV && (dealUnbuilt || devFlagship)
-        ? { dev: { ...(dealUnbuilt ? { dealUnbuiltFates: true } : {}), ...(devFlagship ? { flagships: [seats[0]!] } : {}) } }
-        : {}),
     })
   }
 
@@ -288,9 +273,7 @@ export function NewGame(): JSX.Element {
         <div className="ng-field">
           <span className="ng-label">
             Game
-            <em className="ng-hint">
-              {campaign ? 'Act I: setup and three chapters, played by hand' : 'the base game'}
-            </em>
+            <em className="ng-hint">{campaign ? 'Blighted Reach Campaign' : 'the base game'}</em>
           </span>
           <div className="seg ng-mode">
             <button
@@ -323,8 +306,7 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              Not in this preview yet: Acts II and III, and bots. Each player chooses a fate for Act
-              II at the end of Act I, and the game stops there.
+              Act I, no bots.
             </em>
           ) : null}
           {campaign ? (
@@ -340,38 +322,7 @@ export function NewGame(): JSX.Element {
                   onChange={(e) => setCampaignLore(e.target.checked)}
                 />
                 <span className="ng-plaque-text">Expansion lore in the Court</span>
-                <em className="ng-plaque-sub">lore 15-28 as well as 1-14</em>
               </label>
-              {import.meta.env.DEV ? (
-                <label
-                  className={`ng-plaque${dealUnbuilt ? ' on' : ''}`}
-                  title="Development builds only. The draw at the end of Act I deals fates whose Act II is not built. They are played inert, with no setup and no objective, so Act II can be played."
-                >
-                  <input
-                    type="checkbox"
-                    checked={dealUnbuilt}
-                    disabled={revealed}
-                    onChange={(e) => setDealUnbuilt(e.target.checked)}
-                  />
-                  <span className="ng-plaque-text">Deal unbuilt fates</span>
-                  <em className="ng-plaque-sub">development only: plays Act II inert</em>
-                </label>
-              ) : null}
-              {import.meta.env.DEV ? (
-                <label
-                  className={`ng-plaque${devFlagship ? ' on' : ''}`}
-                  title="Development builds only. The first seat gains a Flagship when setup ends, with a starport on its Slipstream Drive and a city on its Hull, before any fate that grants one is built."
-                >
-                  <input
-                    type="checkbox"
-                    checked={devFlagship}
-                    disabled={revealed}
-                    onChange={(e) => setDevFlagship(e.target.checked)}
-                  />
-                  <span className="ng-plaque-text">A Flagship for the first seat</span>
-                  <em className="ng-plaque-sub">development only: gained when setup ends</em>
-                </label>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -400,10 +351,7 @@ export function NewGame(): JSX.Element {
           */}
         {campaign ? (
           <div className="ng-field">
-            <span className="ng-label">
-              Fates
-              <em className="ng-hint">a role for the act, with cards and an objective of its own</em>
-            </span>
+            <span className="ng-label">Fates</span>
             <div className="seg">
               <button className={drawFates ? 'on' : ''} disabled={revealed} onClick={() => setDrawFates(true)}>
                 Draw
@@ -412,18 +360,6 @@ export function NewGame(): JSX.Element {
                 Choose
               </button>
             </div>
-          </div>
-        ) : null}
-        {campaign && drawFates ? (
-          <div className="ng-field">
-            <em className="ng-bot-note">
-              Each player draws two Fate cards and keeps one, in secret, when the game starts.{' '}
-              {FATES.map((id) => (
-                <button key={id} type="button" className="ng-fate-read" onClick={() => setReadingFate(id)}>
-                  Read the {FATE[id].name}
-                </button>
-              ))}
-            </em>
           </div>
         ) : null}
         {campaign && !drawFates ? (
@@ -656,7 +592,7 @@ export function NewGame(): JSX.Element {
         {campaign ? (
           // No card to turn over: the campaign's map is rolled when the game starts.
           <button className="primary ng-start" onClick={enterGame}>
-            Start campaign
+            Start local campaign
           </button>
         ) : revealed ? (
           <div className="ng-go">
@@ -674,7 +610,7 @@ export function NewGame(): JSX.Element {
             onClick={() => setRevealed(true)}
             disabled={picked === null}
           >
-            {picked === null ? 'Take a card' : 'Start game'}
+            {picked === null ? 'Take a card' : 'Start local game'}
           </button>
         )}
 
@@ -686,7 +622,7 @@ export function NewGame(): JSX.Element {
               onClick={() => void createShared()}
               disabled={(!campaign && picked === null) || creating}
             >
-              {creating ? 'Creating…' : 'Play online with friends'}
+              {creating ? 'Creating…' : campaign ? 'Start online campaign' : 'Start online game'}
             </button>
             <em>one link each</em>
             {createError !== null ? <span className="ng-online-error">{createError}</span> : null}

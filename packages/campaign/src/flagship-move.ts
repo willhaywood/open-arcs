@@ -22,8 +22,8 @@
  *     starport, as the Seeker Golem's does (`caretaker.ts`), and its first leg is a catapult leg.
  *
  * What the Flagship's own move shares with a ship's, read from the base rules' functions: the
- * starport that launches a run and the gate that ends one, and Gate Ports' toll on a move into a
- * rival's gate.
+ * starport that launches a run and the gate that ends one, Gate Ports' toll on a move into a
+ * rival's gate, and the further move of Sprinter Drives, which names it among the ships (p25).
  *
  * A regent's Flagship is a Loyal ship they bring along, so the Imperial Movement law counts it
  * (`movement.ts`): one Imperial ship may go with a Flagship that moves alone.
@@ -42,6 +42,7 @@ import {
   gatePortsCapture,
   move,
   offerMoveMore,
+  offerSprint,
   parseFigureId,
   system as systemInfo,
 } from '@arcs/engine'
@@ -164,8 +165,16 @@ function withTheRun(c: Continue): Continue {
   return c
 }
 
-/** The base rules move the ships, and the Flagship is set down beside them. */
+/**
+ * The base rules move the ships, and the Flagship is set down beside them. A move that does not run
+ * on goes to Sprinter Drives, and the base rules ask of the ships they moved, so it is asked again
+ * here of the Flagship too.
+ */
 function performAlongside(state: GameState, faction: FactionId, flagship: FigureId, moving: Action): RuleResult {
+  const sprints =
+    moving.type === 'action/move-ships' &&
+    !canCatapult(state, faction, moving['from'] as SystemId, moving['to'] as SystemId)
+  const group = sprints ? shipsAt(state, faction, moving['from'] as SystemId).slice(0, shipsGoing(state, moving)) : []
   const base = StandardActionsModule.perform(state, moving)
   if (base.continue.kind === 'unhandled') throw new Error(`the base rules did not move: ${moving.type}`)
   // No ship moved, so the offer was a stale one: the Flagship stays with them.
@@ -175,6 +184,9 @@ function performAlongside(state: GameState, faction: FactionId, flagship: Figure
     { ...base.state, figures: move(base.state.figures, flagship, Location.system(to)) },
     `${faction}'s Flagship went with them to ${to}`,
   )
+  if (sprints) {
+    return { state: next, continue: offerSprint(next, faction, to, [...group, flagship], moving['then'] as Action) }
+  }
   return { state: next, continue: withTheRun(base.continue) }
 }
 
@@ -287,7 +299,8 @@ function performAlone(state: GameState, faction: FactionId, flagship: FigureId, 
     { ...tolled, figures: move(tolled.figures, flagship, Location.system(to)) },
     `${faction} moved their Flagship ${from} → ${to}`,
   )
-  return { state: next, continue: onward ? offerMoveMore(next, faction, to, [flagship], then) : C.then(then) }
+  const go = onward ? offerMoveMore : offerSprint
+  return { state: next, continue: go(next, faction, to, [flagship], then) }
 }
 
 /** A further leg of a run of the Flagship alone: the base rules' catapult leg, for a group of one. */

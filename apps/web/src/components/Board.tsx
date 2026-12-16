@@ -727,11 +727,17 @@ export function Board({ state, cont }: Props): JSX.Element {
    * carries its way out, with or without a target on the map.
    */
   const boardBuilds = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/flagship-build')
-  const boardRepairs =
+  const onFlagshipBoard = (...types: readonly string[]): boolean =>
     cont.kind === 'ask' &&
     cont.actions.some(
-      (a) => a.type === 'action/repair' && state.figures.at.get(String(a['figure']))?.startsWith('flagship:') === true,
+      (a) => types.includes(a.type) && state.figures.at.get(String(a['figure']))?.startsWith('flagship:') === true,
     )
+  const boardRepairs = onFlagshipBoard('action/repair', 'campaign/golem-repair')
+  const boardPrunes = onFlagshipBoard('action/lore-prune')
+  /** Repair Drones asks its attacker by the Repair gesture, and goes back into the battle. */
+  const droning =
+    cont.kind === 'ask' &&
+    cont.actions.some((a) => a.type === 'action/repair' && (a['then'] as Action | undefined)?.type === 'battle/settle')
   const repairOut =
     cont.kind === 'ask' && (repairs.length > 0 || boardRepairs)
       ? cont.actions.find((a) => a.type === 'action/skip')
@@ -778,7 +784,7 @@ export function Board({ state, cont }: Props): JSX.Element {
       ? cont.actions.find((a) => a.type === 'ambition/skip-declare' || a.type === 'turn/bards-skip')
       : undefined
   const pieceOut =
-    cont.kind === 'ask' && piecePicks.length > 0
+    cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes)
       ? cont.actions.find((a) => a.type === 'action/skip' || a.type === 'vox/done')
       : undefined
   // The place bucket serves three cards' asks, so the hint names whichever is actually up.
@@ -1177,12 +1183,18 @@ export function Board({ state, cont }: Props): JSX.Element {
       ) : repairs.length > 0 || boardRepairs ? (
         <div className="board-hint">
           {protecting
-            ? 'Protector Golem — click a damaged ship to repair it'
-            : !boardRepairs
-              ? 'Repair — click the damaged piece to fix it'
+            ? !boardRepairs
+              ? 'Protector Golem — click a damaged ship to repair it'
               : repairs.length > 0
-                ? 'Repair — click the damaged piece to fix it, on the map or on your Flagship board'
-                : 'Repair — click the damaged piece on your Flagship board'}
+                ? 'Protector Golem — click a damaged ship, or a damaged piece on a Flagship board, to repair it'
+                : 'Protector Golem — click a damaged piece on a Flagship board to repair it'
+            : `${droning ? 'Repair Drones' : 'Repair'} — ${
+                !boardRepairs
+                  ? 'click the damaged piece to fix it'
+                  : repairs.length > 0
+                    ? 'click the damaged piece to fix it, on the map or on your Flagship board'
+                    : 'click the damaged piece on your Flagship board'
+              }`}
           {repairOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(repairOut)}>
               {String(repairOut['label'] ?? 'Cancel')}
@@ -1219,13 +1231,17 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
-      ) : piecePicks.length > 0 ? (
+      ) : piecePicks.length > 0 || boardPrunes ? (
         <div className="board-hint">
-          {piecePicks[0]!.type === 'action/tax-city'
+          {piecePicks[0]?.type === 'action/tax-city'
             ? 'Tax — click a city'
-            : piecePicks[0]!.type === 'vox/free-city'
+            : piecePicks[0]?.type === 'vox/free-city'
               ? 'Song of Freedom — click a city to free it'
-              : 'Prune — click the building to swap it'}
+              : !boardPrunes
+                ? 'Prune — click the building to swap it'
+                : piecePicks.length > 0
+                  ? 'Prune — click the building to swap it, on the map or on your Flagship board'
+                  : 'Prune — click the building to swap it on your Flagship board'}
           {pieceOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(pieceOut)}>
               {String(pieceOut['label'] ?? 'Cancel')}

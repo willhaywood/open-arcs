@@ -1,11 +1,14 @@
 /**
- * Flagships, PRs G1 to G4 of docs/25 (`flagship.ts`, `flagship-move.ts`): the piece and its
+ * Flagships, PRs G1 to G5 of docs/25 (`flagship.ts`, `flagship-move.ts`): the piece and its
  * board, gaining one, and the four places the rules already had to count it as a ship: control,
  * the end-of-turn fleet rule, the Intermission and Act II's Blight at the gates. Then building:
  * the map's slots closed, the board's twelve, the ship a turn at the Flagship, and a repair. Then
  * moving: with a fleet, alone and along a catapult run, the Slipstream Drive, and the Control
  * Array's taxes. Then battle: the Flagship's dice, the hits its board takes, interception, raid
- * dice, and a Blight Crisis.
+ * dice, and a Blight Crisis. Then each lore card, the Summit and the Edicts.
+ *
+ * Every step of every game here is watched: a Flagship is in a system and never damaged, and its
+ * board holds its player's own buildings, one to a slot (`watch-flagships.ts`).
  *
  * No fate grants a Flagship yet, so a table is given one by calling `gainFlagship`, and the
  * development option that does the same at the end of Act I's setup is tested last.
@@ -15,23 +18,35 @@ import {
   CLOUD_CITIES,
   Continue as C,
   CourtPile,
+  FORCE_BEAMS,
   GALACTIC_RIFLES,
   GATE_PORTS,
   GATE_STATIONS,
   HIDDEN_HARBORS,
   IMPERIAL_OFFICERS,
+  LIVING_STRUCTURES,
   Location,
+  MIRROR_PLATING,
+  PREDICTIVE_SENSORS,
   RAIDER_EXOSUITS,
   RAILGUN_ARRAYS,
+  REPAIR_DRONES,
   RESOURCES,
-  advance,
-  applyExternal,
+  SEEKER_TORPEDOES,
+  SIGNAL_BREAKER,
+  SPRINTER_DRIVES,
+  SURVIVAL_OVERRIDES,
+  TOOL_PRIESTS,
+  advance as engineAdvance,
+  applyExternal as engineApplyExternal,
   canBattle,
   connectedSystems,
   contentsOf,
   freeSlots,
   gain,
+  gateCityTypes,
   interceptionRisk,
+  martyrPairs,
   move,
   parseFigureId,
   place,
@@ -42,7 +57,7 @@ import {
   system,
   unhandled,
 } from '@arcs/engine'
-import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleRegistry, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -64,6 +79,7 @@ import {
   gainFlagship,
   hasUpgrade,
   isShiplike,
+  itemsFrom,
   openSlots,
   shipsLeftAtFlagship,
   slipstreamReady,
@@ -72,17 +88,28 @@ import {
 } from '../src/index.js'
 import type { Row, Slot, StartingPieces } from '../src/index.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
+import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
 const STOP: Action = { type: 'test/stop' }
-const registry = campaignRegistry().register({
-  id: 'test-terminal',
-  perform: (state: GameState, action: Action) =>
-    action.type === 'test/stop'
-      ? { state, continue: C.ask('red', [{ type: 'test/stop', faction: 'red', label: 'stop' }], 'stop') }
-      : unhandled(state),
-})
+const registry = campaignRegistry()
+  .register({
+    id: 'test-terminal',
+    perform: (state: GameState, action: Action) =>
+      action.type === 'test/stop'
+        ? { state, continue: C.ask('red', [{ type: 'test/stop', faction: 'red', label: 'stop' }], 'stop') }
+        : unhandled(state),
+  })
+  .register(flagshipWatch)
+
+/*
+ * The engine's two ways on, with the Flagships checked where they come to rest. The steps between
+ * are checked by the watch, at the front of every chain here (`afterSetup`).
+ */
+const checked = (r: RuleResult): RuleResult => ({ ...r, state: checkFlagships(r.state) })
+const advance = (state: GameState, action: Action, by: RuleRegistry): RuleResult => checked(engineAdvance(state, action, by))
+const applyExternal = (r: RuleResult, action: Action, by: RuleRegistry): RuleResult => checked(engineApplyExternal(r, action, by))
 
 const PLACE = 'campaign/flagship-place'
 
@@ -90,7 +117,8 @@ const PLACE = 'campaign/flagship-place'
 function afterSetup(players = 4, flagships: readonly FactionId[] = []): RuleResult {
   const seats = SEATS.slice(0, players)
   const dev = flagships.length > 0 ? { dev: { flagships } } : {}
-  let r: RuleResult = startGame(campaignOptions({ factions: seats, seed: 5, fates: fatesForSeats(seats), ...dev }), registry)
+  const options = campaignOptions({ factions: seats, seed: 5, fates: fatesForSeats(seats), ...dev })
+  let r: RuleResult = startGame({ ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }, registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -121,10 +149,10 @@ const buildings = (state: GameState, faction: ColorId): [SystemId, FigureId][] =
       .map((id): [SystemId, FigureId] => [s, id]),
   )
 
-/** Every piece in a system sent back to its own supply, fresh. */
+/** Every piece in a system sent back to its own supply, fresh. A Flagship has none to go to, and stays. */
 function emptied(state: GameState, s: SystemId): GameState {
   let next = state.figures
-  const gone = [...contentsOf(state.figures, Location.system(s))]
+  const gone = contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).piece !== 'Flagship')
   for (const id of gone) next = move(next, id, Location.reserve(parseFigureId(id).color))
   return { ...state, figures: next, damaged: state.damaged.filter((id) => !gone.includes(id)) }
 }
@@ -2205,6 +2233,532 @@ describe('a Flagship in a Blight Crisis', () => {
     expect(offered(next).every((t) => t.startsWith('resources/'))).toBe(true)
     // Settling is not optional: a resource sits in the slot the city covers.
     expect(offered(next)).not.toContain('resources/arrange-done')
+  })
+})
+
+describe('lore and a Flagship', () => {
+  const withLore = (state: GameState, faction: FactionId, ...ids: readonly string[]): GameState => ({
+    ...state,
+    lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), ...ids] },
+  })
+  /** What an action offers `faction`, on their own turn. */
+  const taking = (state: GameState, action: string, faction: FactionId = 'red'): RuleResult =>
+    advance({ ...state, current: faction }, { type: 'action/take', faction, action, then: STOP }, registry)
+  /** A card's own action, chosen from the menu of the action it is taken in place of; undefined where it is not there. */
+  function alt(state: GameState, action: string, id: string, faction: FactionId = 'red'): RuleResult | undefined {
+    const r = taking(state, action, faction)
+    const chosen = r.continue.kind === 'ask' ? r.continue.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === id) : undefined
+    return chosen === undefined ? undefined : applyExternal(r, chosen, registry)
+  }
+  const ships = (state: GameState, s: SystemId, color: ColorId = 'red'): number => inSystem(state, s, color, 'Ship').length
+  const stopped = (r: RuleResult): boolean => offered(r)[0] === 'test/stop'
+  /** Yellow declares against red, whose Flagship is in `s`, as far as the first question. */
+  const attacked = (state: GameState, s: SystemId, attacker: FactionId = 'yellow', enemy: FactionId = 'red'): RuleResult =>
+    advance({ ...state, current: attacker }, { type: 'battle/target', faction: attacker, system: s, enemy, then: STOP }, registry)
+  const raid = (r: RuleResult): number =>
+    r.continue.kind === 'ask' ? Math.max(0, ...r.continue.actions.filter((a) => a.type === 'battle/roll').map((a) => a['raid'] as number)) : 0
+  /** A roll already made, showing `dice`, as far as the next question. */
+  const rolledAs = (state: GameState, faction: FactionId, enemy: ColorId, s: SystemId, dice: readonly (readonly [string, number])[]): RuleResult =>
+    advance(
+      { ...state, current: faction },
+      {
+        type: 'battle/reroll',
+        faction,
+        system: s,
+        enemy,
+        pool: {
+          skirmish: dice.filter(([d]) => d === 'Skirmish').length,
+          assault: dice.filter(([d]) => d === 'Assault').length,
+          raid: dice.filter(([d]) => d === 'Raid').length,
+        },
+        rolls: dice.map(([die, face]) => ({ die, face })),
+        indices: [],
+        then: STOP,
+        used: [],
+      },
+      registry,
+    )
+  /** The self-hits an attack has to place once the dice are read. */
+  const selfHits = (r: RuleResult): { self: number; intercepted: number } => {
+    const ctx = (r.continue.kind === 'ask' ? r.continue.actions[0]!['ctx'] : undefined) as { self: number; intercepted: number } | undefined
+    return { self: ctx?.self ?? 0, intercepted: ctx?.intercepted ?? 0 }
+  }
+
+  describe('Force Beams', () => {
+    const lanes = (r: RuleResult | undefined): string[] =>
+      r?.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'action/guide-pick').map((a) => `${String(a['from'])} ${String(a['to'])}`) : []
+
+    it('opens its lanes from a fresh starport on the board, where the Flagship is', () => {
+      const { state: base, planet, gate } = field(1, { crane: 'Starport' })
+      const state = withLore(base, 'red', FORCE_BEAMS)
+      const open = lanes(alt(state, 'Move', 'guide'))
+      expect(open).toEqual(expect.arrayContaining([`${planet} ${gate}`]))
+      // Every lane has the Flagship's system at one end: red has no other starport.
+      expect(open.every((l) => l.split(' ').includes(planet))).toBe(true)
+      // A damaged starport opens none, and nor does a city.
+      expect(alt(worn(state, onSlot(state, 'crane', 'upgrade')), 'Move', 'guide')).toBeUndefined()
+      const city = withLore(field(1, { crane: 'City' }).state, 'red', FORCE_BEAMS)
+      expect(alt(city, 'Move', 'guide')).toBeUndefined()
+      // They move with it.
+      expect(lanes(alt(flagshipTo(state, 'red', gate), 'Move', 'guide')).every((l) => l.split(' ').includes(gate))).toBe(true)
+    })
+
+    it('carries the Flagship by name, beside the ships it carries by number', () => {
+      const { state: base, planet, gate } = field(2, { crane: 'Starport' })
+      const r = answered(alt(withLore(base, 'red', FORCE_BEAMS), 'Move', 'guide')!, ofType('action/guide-pick', (a) => a['from'] === planet && a['to'] === gate))
+      expect(labels(r)).toEqual([`Guide 2 red ships to ${gate}`, `Guide 1 red ship to ${gate}`, `Guide the red Flagship to ${gate}`, 'Cancel'])
+      const one = answered(r, labelled(`Guide the red Flagship to ${gate}`))
+      expect(flagshipSystem(one.state, 'red')).toBe(gate)
+      expect(ships(one.state, planet)).toBe(2)
+      expect(one.state.log).toContain(`red guided the red Flagship ${planet} → ${gate} (Force Beams)`)
+      // The lane stays open for the ships, though the starport that opened it has left.
+      expect(labels(one)).toEqual([`Guide 2 red ships to ${gate}`, `Guide 1 red ship to ${gate}`, `Send no more to ${gate}`])
+      const both = answered(one, labelled(`Guide 2 red ships to ${gate}`))
+      expect([ships(both.state, planet), ships(both.state, gate)]).toEqual([0, 2])
+      expect(stopped(both)).toBe(true)
+    })
+
+    it('carries a rival\'s Flagship, alone or not, since it moves any ships', () => {
+      const { state: base, planet, gate } = field(0, { crane: 'City' })
+      // Yellow holds the card, with a starport at the gate, and red's Flagship is alone at the planet.
+      const state = withLore(sent(base, 'yellow', 'Starport', gate), 'yellow', FORCE_BEAMS)
+      const r = answered(alt(state, 'Move', 'guide', 'yellow')!, ofType('action/guide-pick', (a) => a['from'] === planet && a['to'] === gate))
+      const after = answered(r, labelled(`Guide the red Flagship to ${gate}`))
+      expect(flagshipSystem(after.state, 'red')).toBe(gate)
+      expect(stopped(after)).toBe(true)
+    })
+  })
+
+  describe('Gate Ports', () => {
+    /** Red's Flagship in a gate red controls, and yellow with a ship at the planet beside it. */
+    function toll(start: StartingPieces): { state: GameState; planet: SystemId; gate: SystemId } {
+      const { state, planet, gate } = field(0, start)
+      const held = sent(flagshipTo(state, 'red', gate), 'red', 'Ship', gate)
+      return { state: withLore(sent(held, 'yellow', 'Ship', planet), 'red', GATE_PORTS), planet, gate }
+    }
+    function captured(state: GameState, planet: SystemId, gate: SystemId): number {
+      const before = contentsOf(state.figures, Location.captives('red')).length
+      const r = answered(taking(state, 'Move', 'yellow'), ofType('action/move-pick', (a) => a['from'] === planet && a['to'] === gate))
+      const after = answered(r, ofType('action/move-ships'))
+      expect(ships(after.state, gate, 'yellow')).toBe(1)
+      return contentsOf(after.state.figures, Location.captives('red')).length - before
+    }
+
+    it('takes an agent of a rival who moves into the Flagship\'s gate, for a fresh starport on the board', () => {
+      const { state, planet, gate } = toll({ crane: 'Starport' })
+      expect(captured(state, planet, gate)).toBe(1)
+      expect(captured(worn(state, onSlot(state, 'crane', 'upgrade')), planet, gate)).toBe(0)
+      const city = toll({ crane: 'City' })
+      expect(captured(city.state, city.planet, city.gate)).toBe(0)
+      // And only in the gate the Flagship stands in.
+      expect(captured(sent(flagshipTo(state, 'red', planet), 'red', 'Ship', gate), planet, gate)).toBe(0)
+    })
+
+    it('still builds a starport in the gate: the board\'s are not on the map', () => {
+      const { state, gate } = toll({ crane: 'Starport' })
+      const r = taking(state, 'Build')
+      const ports = r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'action/build' && a['piece'] === 'Starport') : []
+      expect(ports.map((a) => a['system'])).toEqual([gate])
+    })
+  })
+
+  it('Hidden Harbors shuts off raid dice against the Flagship for a fresh starport on the board', () => {
+    const { state: base, planet } = field(0, { crane: 'Starport' })
+    const state = withLore(sent(base, 'yellow', 'Ship', planet, 2), 'red', HIDDEN_HARBORS)
+    expect(raid(attacked(state, planet))).toBe(0)
+    expect(raid(attacked(worn(state, onSlot(state, 'crane', 'upgrade')), planet))).toBeGreaterThan(0)
+    // Armor is in its system as an Upgrade is.
+    const armored = boarded(withLore(sent(field(0, { hull: 'City' }).state, 'yellow', 'Ship', planet, 2), 'red', HIDDEN_HARBORS), 'red', ['hull', 'armor', 'Starport'])
+    expect(raid(attacked(armored, planet))).toBe(0)
+    // It is the Flagship's system that the board is in.
+    const away = sent(flagshipTo(state, 'red', field(0).gate), 'red', 'City', planet)
+    expect(raid(attacked(away, planet))).toBeGreaterThan(0)
+  })
+
+  describe('Galactic Rifles', () => {
+    /** The dice of a volley from `from`, or 0 where none may be fired from there. */
+    function volley(state: GameState, from: SystemId): number {
+      const r = alt(state, 'Battle', 'rifles')
+      if (r?.continue.kind !== 'ask' || !r.continue.actions.some((a) => a['from'] === from)) return 0
+      const fired = answered(answered(r, (a) => a['from'] === from), ofType('rifles/roll', (a) => a['enemy'] === 'yellow'))
+      const line = fired.state.log.find((l) => l.startsWith(`red fired rifles from ${from}`))!
+      return Number(/: (\d+) skirmish/.exec(line)![1])
+    }
+
+    it('collects a die for each fresh starport on the board, beside one for each fresh ship', () => {
+      const { state: base, planet, gate } = field(2, { crane: 'Starport', hull: 'Starport', tractor: 'City' })
+      const state = withLore(sent(base, 'yellow', 'Ship', gate), 'red', GALACTIC_RIFLES)
+      expect(volley(state, planet)).toBe(4)
+      expect(volley(worn(state, onSlot(state, 'hull', 'upgrade')), planet)).toBe(3)
+      expect(volley(worn(state, inSystem(state, planet, 'red', 'Ship')[0]!), planet)).toBe(3)
+      // Six at most, as with ships alone.
+      const more = sent(state, 'red', 'Ship', planet, 4)
+      expect(volley(more, planet)).toBe(6)
+    })
+
+    it('lets a Flagship with no ship beside it fire, and not with no fresh starport', () => {
+      const { state: base, planet, gate } = field(0, { crane: 'Starport' })
+      const state = withLore(sent(base, 'yellow', 'Ship', gate), 'red', GALACTIC_RIFLES)
+      expect(volley(state, planet)).toBe(1)
+      expect(volley(worn(state, onSlot(state, 'crane', 'upgrade')), planet)).toBe(0)
+    })
+  })
+
+  describe('Sprinter Drives', () => {
+    const SPRINT = 'action/lore-sprint'
+    const sprints = (r: RuleResult, to: SystemId): string[] =>
+      r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === SPRINT && a['to'] === to).map((a) => String(a['label'])) : []
+    /** Two of red's ships and the Flagship moved from the planet to its gate. */
+    function arrived(state: GameState, planet: SystemId, gate: SystemId): RuleResult {
+      const r = answered(taking(state, 'Move'), ofType('action/move-pick', (a) => a['from'] === planet && a['to'] === gate))
+      return answered(answered(r, labelled(`Move 2 ships to ${gate}`)), labelled('Bring your Flagship'))
+    }
+
+    it('moves the Flagship on with any of the ships it came with, or alone', () => {
+      const { state: base, planet, gate, next } = field(2)
+      const r = arrived(withLore(base, 'red', SPRINTER_DRIVES), planet, gate)
+      expect(prompt(r)).toBe(`Sprinter Drives — move again from ${gate}?`)
+      expect(sprints(r, next)).toEqual([
+        `Sprint 2 ships and the Flagship on to ${next}`,
+        `Sprint 2 ships on to ${next}`,
+        `Sprint 1 ship and the Flagship on to ${next}`,
+        `Sprint 1 ship on to ${next}`,
+        `Sprint the Flagship on to ${next}`,
+      ])
+      const on = answered(r, labelled(`Sprint 1 ship and the Flagship on to ${next}`))
+      expect([ships(on.state, gate), ships(on.state, next), flagshipSystem(on.state, 'red')]).toEqual([1, 1, next])
+      expect(on.state.log).toContain(`red sprinted 1 ship and the Flagship to ${next} (Sprinter Drives)`)
+      // The ship left behind may still go, and the Flagship has gone.
+      expect(sprints(on, planet)).toEqual([`Sprint 1 ship on to ${planet}`])
+    })
+
+    it('asks of the Flagship again where it stayed while the ships went on', () => {
+      const { state: base, planet, gate, next } = field(2)
+      const r = arrived(withLore(base, 'red', SPRINTER_DRIVES), planet, gate)
+      const on = answered(r, labelled(`Sprint 2 ships on to ${next}`))
+      expect(sprints(on, planet)).toEqual([`Sprint the Flagship on to ${planet}`])
+      const back = answered(on, labelled(`Sprint the Flagship on to ${planet}`))
+      expect([flagshipSystem(back.state, 'red'), ships(back.state, next)]).toEqual([planet, 2])
+      expect(stopped(back)).toBe(true)
+      expect(back.state.loreUsedThisTurn).toContain(SPRINTER_DRIVES)
+    })
+
+    it('leaves the damaged ships of the fleet behind, and the Flagship is always fresh', () => {
+      const { state: base, planet, gate, next } = field(2)
+      const hurt = worn(withLore(base, 'red', SPRINTER_DRIVES), ...inSystem(base, planet, 'red', 'Ship'))
+      expect(sprints(arrived(hurt, planet, gate), next)).toEqual([`Sprint the Flagship on to ${next}`])
+    })
+
+    it('moves a Flagship that moved alone once more', () => {
+      const { state: base, planet, gate, next } = field(0)
+      const alone = (state: GameState): RuleResult =>
+        answered(answered(taking(state, 'Move'), ofType('campaign/flagship-pick', (a) => a['to'] === gate)), ofType('campaign/flagship-move'))
+      expect(stopped(alone(base))).toBe(true)
+      const r = alone(withLore(base, 'red', SPRINTER_DRIVES))
+      expect(sprints(r, next)).toEqual([`Sprint the Flagship on to ${next}`])
+      const on = answered(r, labelled(`Sprint the Flagship on to ${next}`))
+      expect(flagshipSystem(on.state, 'red')).toBe(next)
+      // Once a turn, as for ships.
+      expect(stopped(on)).toBe(true)
+      expect(stopped(alone(flagshipTo(on.state, 'red', planet)))).toBe(true)
+      expect(stopped(answered(r, labelled('Stay put')))).toBe(true)
+    })
+
+    it('pays a rival\'s Gate Ports once for ships and Flagship moving on together', () => {
+      const { state: base, planet, gate, next } = field(2)
+      const held = withLore(sent(sent(base, 'yellow', 'Starport', next), 'yellow', 'Ship', next), 'yellow', GATE_PORTS)
+      const r = arrived(withLore(held, 'red', SPRINTER_DRIVES), planet, gate)
+      const before = contentsOf(r.state.figures, Location.captives('yellow')).length
+      const on = answered(r, labelled(`Sprint 2 ships and the Flagship on to ${next}`))
+      expect(contentsOf(on.state.figures, Location.captives('yellow'))).toHaveLength(before + 1)
+    })
+
+    it('asks nothing of a Flagship that stayed behind, or of a run that goes on as a catapult', () => {
+      const { state: base, planet, gate, next } = field(2)
+      const state = withLore(base, 'red', SPRINTER_DRIVES)
+      const r = answered(taking(state, 'Move'), ofType('action/move-pick', (a) => a['from'] === planet && a['to'] === gate))
+      const left = answered(answered(r, labelled(`Move 2 ships to ${gate}`)), labelled('Leave your Flagship'))
+      expect(sprints(left, next)).toEqual([`Sprint 2 ships on to ${next}`, `Sprint 1 ship on to ${next}`])
+      expect(offered(arrived(freePort(state, planet), planet, gate))).toContain('action/move-more')
+    })
+  })
+
+  describe('in battle', () => {
+    it('Mirror Plating adds its intercept, which hits for the Defense Array and not without one', () => {
+      const assault = [['Assault', 2], ['Assault', 2]] as const
+      const struck = (start: StartingPieces, ...ids: readonly string[]): number => {
+        const { state, planet } = field(0, start)
+        return selfHits(rolledAs(withLore(sent(state, 'yellow', 'Ship', planet, 2), 'red', ...ids), 'yellow', 'red', planet, assault)).intercepted
+      }
+      expect(struck({ defense: 'Starport', hull: 'Starport' })).toBe(0)
+      expect(struck({ defense: 'Starport', hull: 'Starport' }, MIRROR_PLATING)).toBe(2)
+      expect(struck({ crane: 'Starport', hull: 'Starport' }, MIRROR_PLATING)).toBe(0)
+    })
+
+    it('Signal Breaker ignores an intercept for a Flagship attacking alone, which is a fresh ship', () => {
+      const { state: base, planet } = field(0, { crane: 'Starport' })
+      const state = sent(base, 'yellow', 'Ship', planet, 2)
+      const hit = (s: GameState): number => selfHits(rolledAs(s, 'red', 'yellow', planet, [['Assault', 5]])).intercepted
+      expect(hit(state)).toBe(2)
+      expect(hit(withLore(state, 'red', SIGNAL_BREAKER))).toBe(0)
+    })
+
+    it('Seeker Torpedoes rerolls an assault die for the Flagship, as for each fresh ship', () => {
+      const { state: base, planet } = field(1, { crane: 'Starport', hull: 'Starport' })
+      const state = withLore(sent(base, 'yellow', 'Ship', planet, 2), 'red', SEEKER_TORPEDOES)
+      const most = (s: GameState): number => {
+        const r = rolledAs(s, 'red', 'yellow', planet, [['Assault', 2], ['Assault', 2], ['Assault', 2]])
+        return r.continue.kind === 'ask'
+          ? Math.max(0, ...r.continue.actions.filter((a) => a.type === 'battle/reroll').map((a) => (a['indices'] as readonly number[]).length))
+          : 0
+      }
+      expect(most(state)).toBe(2)
+      expect(most(worn(state, ...inSystem(state, planet, 'red', 'Ship')))).toBe(1)
+    })
+
+    it('Railgun Arrays fires for a Flagship defending alone, which is fresh whatever its board is', () => {
+      const { state: base, planet } = field(0, { crane: 'City' })
+      const state = withLore(sent(base, 'yellow', 'Ship', planet, 2), 'red', RAILGUN_ARRAYS)
+      const volleyed = (s: GameState): boolean => offered(attacked(s, planet)).includes('battle/hit')
+      expect(volleyed(state)).toBe(true)
+      expect(volleyed(worn(state, onSlot(state, 'crane', 'upgrade')))).toBe(true)
+      expect(volleyed({ ...state, lores: {} })).toBe(false)
+    })
+
+    it('Predictive Sensors brings the Flagship in by name, from a system next to the battle', () => {
+      const { state: base, planet, gate, next } = field(1)
+      // Red's ship alone at the gate, its Flagship at the planet with another, and yellow attacking.
+      const state = withLore(sent(sent(base, 'red', 'Ship', gate), 'yellow', 'Ship', gate, 2), 'red', PREDICTIVE_SENSORS)
+      const r = attacked(state, gate)
+      expect(r.continue.kind === 'ask' && r.continue.faction).toBe('red')
+      expect(labels(r)).toEqual([`Bring 1 fresh ship from ${planet}`, `Bring the Flagship from ${planet}`, 'Bring in no more ships'])
+      const came = answered(r, labelled(`Bring the Flagship from ${planet}`))
+      expect(flagshipSystem(came.state, 'red')).toBe(gate)
+      expect(came.state.log).toContain(`red pulled the Flagship ${planet} → ${gate} (Predictive Sensors)`)
+      expect(labels(came)).toEqual([`Bring 1 fresh ship from ${planet}`, 'Bring in no more ships'])
+      const fight = answered(came, labelled('Bring in no more ships'))
+      expect(offered(fight)).toContain('battle/roll')
+      expect(fight.continue.kind === 'ask' && fight.continue.faction).toBe('yellow')
+      // Alone in the next system it may come too, and from farther off it may not.
+      const lone = emptied(state, planet)
+      expect(labels(attacked(flagshipTo(lone, 'red', next), gate))).toContain(`Bring the Flagship from ${next}`)
+      const far = state.board.systems.find((s) => s !== gate && !connectedSystems(state.board, gate).includes(s))!
+      expect(labels(attacked(flagshipTo(lone, 'red', far), gate)).some((l) => l.includes('Flagship'))).toBe(false)
+    })
+
+    describe('Repair Drones', () => {
+      /** Red's attack settled, with `hurt` damaged and the card in hand. */
+      function settled(state: GameState, planet: SystemId, ...hurt: readonly FigureId[]): RuleResult {
+        const ctx = { faction: 'red', system: planet, enemy: 'yellow', self: 0, intercepted: 0, ships: 0, buildings: 0, keys: 0, razed: false, then: STOP }
+        return advance({ ...withLore(worn(state, ...hurt), 'red', REPAIR_DRONES), current: 'red' }, { type: 'battle/settle', ctx }, registry)
+      }
+
+      it('asks which to repair where a ship and the board are both damaged', () => {
+        const { state, planet } = field(2, { crane: 'Starport', hull: 'City' })
+        const [ship, crane, hull] = [inSystem(state, planet, 'red', 'Ship')[0]!, onSlot(state, 'crane', 'upgrade'), onSlot(state, 'hull', 'upgrade')]
+        const r = settled(state, planet, ship, crane, hull)
+        expect(prompt(r)).toBe('Repair Drones — repair 1 attacking ship')
+        expect(labels(r)).toEqual([`Repair Ship in ${planet}`, 'Repair Ship Crane', 'Repair Hull'])
+        const after = answered(r, labelled('Repair Hull'))
+        expect([ship, crane, hull].map((id) => after.state.damaged.includes(id))).toEqual([true, true, false])
+        // One, and the battle goes on to its end without asking again.
+        expect(stopped(after)).toBe(true)
+      })
+
+      it('repairs the one damaged piece unasked, a board piece or a ship', () => {
+        const { state, planet, gate } = field(2, { crane: 'Starport' })
+        const [ship, other, crane] = [...inSystem(state, planet, 'red', 'Ship'), onSlot(state, 'crane', 'upgrade')]
+        const board = settled(state, planet, crane!)
+        expect(stopped(board)).toBe(true)
+        expect(board.state.damaged).not.toContain(crane)
+        expect(board.state.log).toContain('red repaired the Ship Crane (Repair Drones)')
+        // Two ships are alike, so one of them is repaired unasked.
+        const fleet = settled(state, planet, ship!, other!)
+        expect(stopped(fleet)).toBe(true)
+        expect(fleet.state.damaged.filter((id) => id === ship || id === other)).toHaveLength(1)
+        // A Flagship that is not in the battle is no attacking ship.
+        const away = settled(flagshipTo(state, 'red', gate), planet, ship!, crane!)
+        expect(stopped(away)).toBe(true)
+        expect(away.state.damaged).toContain(crane)
+      })
+    })
+  })
+
+  describe('Living Structures', () => {
+    const prunes = (r: RuleResult | undefined): readonly Action[] =>
+      r?.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'action/lore-prune') : []
+
+    it('Prune replaces a board piece where it stands, with the other kind', () => {
+      const { state: base } = field(0, { crane: 'Starport', hull: 'City' })
+      const state = withLore(base, 'red', LIVING_STRUCTURES)
+      const r = alt(state, 'Repair', 'prune')!
+      expect(prunes(r).map((a) => a['label'])).toEqual(['Prune Ship Crane: Starport to City', 'Prune Hull: City to Starport'])
+      const after = answered(r, labelled('Prune Ship Crane: Starport to City')).state
+      expect(boardPieces(after, 'red').map((p) => `${p.slot} ${p.piece}`)).toEqual(['crane City', 'hull City'])
+      expect(after.log).toContain('red pruned a Starport into a City at the Ship Crane (Living Structures)')
+      // The new piece is where the old one was, so no slot of the board opens or closes to a Build.
+      expect(openSlots(after, 'red')).toEqual(openSlots(state, 'red'))
+    })
+
+    it('Nurture taxes none of the board\'s cities, which cannot be taxed (p22)', () => {
+      const { state } = field(1, { crane: 'City' })
+      expect(buildings(state, 'red')).toEqual([])
+      expect(alt(withLore(state, 'red', LIVING_STRUCTURES), 'Build', 'nurture')).toBeUndefined()
+    })
+  })
+
+  it('Tool-Priests builds no ship at a city on the board', () => {
+    const { state: base, planet } = field(1, { hull: 'City' })
+    const at = (state: GameState): number => {
+      const r = taking(state, 'Build')
+      return r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'action/build' && a['piece'] === 'Ship' && a['system'] === planet).length : 0
+    }
+    expect(at(withLore(base, 'red', TOOL_PRIESTS))).toBe(at(base))
+    // A city on the map there would summon one.
+    const free = sent(base, 'free', 'City', planet)
+    expect(at(withLore(free, 'red', TOOL_PRIESTS))).toBe(at(free) + 1)
+  })
+
+  it('Gate Stations types a gate\'s city by the cities on the map, not those on a board', () => {
+    const { state: base, planet, gate } = field(0, { hull: 'City' })
+    const bare = system(gate).cluster
+    const state = withLore(
+      base.board.systems.filter((s) => system(s).cluster === bare).reduce((s, at) => flagshipTo(emptied(s, at), 'red', planet), base),
+      'red',
+      GATE_STATIONS,
+    )
+    expect(gateCityTypes(state, gate)).toEqual([])
+    expect(gateCityTypes(sent(state, 'free', 'City', planet), gate)).toEqual([planetResource(state, planet)])
+  })
+
+  it('Survival Overrides destroys no Flagship, on either side', () => {
+    const { state: base, planet } = field(0)
+    const martyrs = (state: GameState, faction: FactionId): boolean => alt(withLore(state, faction, SURVIVAL_OVERRIDES), 'Move', 'martyr', faction) !== undefined
+    // Red's Flagship beside yellow's ship: red has no ship to give up, and yellow none to destroy.
+    const state = sent(base, 'yellow', 'Ship', planet)
+    expect(martyrPairs(state, 'red').filter((p) => p.system === planet)).toEqual([])
+    expect(martyrPairs(state, 'yellow').filter((p) => p.system === planet)).toEqual([])
+    const beside = sent(state, 'red', 'Ship', planet)
+    expect(martyrs(beside, 'red')).toBe(true)
+    expect(martyrPairs(beside, 'yellow').find((p) => p.system === planet)!.victims).toEqual(inSystem(beside, planet, 'red', 'Ship'))
+  })
+})
+
+describe('the Summit and the Edicts with a Flagship', () => {
+  const ceded = (state: GameState, piece: string): SystemId[] =>
+    itemsFrom(state, 'red', 'yellow').flatMap((i) => (i.kind === 'cede' && i.piece === piece ? [i.system] : []))
+
+  it('Cede Control takes no building off the board, and no building where the Flagship stands', () => {
+    const { state, planet, gate } = field(0, { crane: 'Starport', hull: 'City', tractor: 'City' })
+    expect([ceded(state, 'City'), ceded(state, 'Starport')]).toEqual([[], []])
+    // Two cities lore has put back on the map, one of them in the Flagship's system.
+    const cities = sent(sent(state, 'red', 'City', planet), 'red', 'City', gate)
+    expect(ceded(cities, 'City')).toEqual([gate])
+    expect(ceded(flagshipTo(cities, 'red', gate), 'City')).toEqual([planet])
+    // "Your last city": the board's do not stand on the map.
+    expect(ceded(sent(state, 'red', 'City', gate), 'City')).toEqual([])
+  })
+
+  it('Cede Control may take the last ship beside a Flagship, which is a ship on the map and is never ceded', () => {
+    const { state: base, planet, gate } = field(0)
+    const bare = swept(base, 'red')
+    expect(ceded(bare, 'Ship')).toEqual([])
+    expect(ceded(sent(bare, 'red', 'Ship', gate), 'Ship')).toEqual([gate])
+    expect(ceded(sent(bare, 'red', 'Ship', planet), 'Ship')).toEqual([planet])
+    // A player without one keeps their last.
+    const last = sent(swept(base, 'blue'), 'blue', 'Ship', gate)
+    expect(itemsFrom(last, 'blue', 'yellow').some((i) => i.kind === 'cede' && i.piece === 'Ship')).toBe(false)
+  })
+
+  it('Requisition Ships, with no system the Empire controls, places the ships at the Flagship for a starport on the board', () => {
+    const { state: base, planet } = field(0, { crane: 'Starport' })
+    let state = swept(base, 'red')
+    for (const s of state.board.systems) for (const id of inSystem(state, s, 'empire', 'Ship')) state = { ...state, figures: move(state.figures, id, Location.reserve('empire')) }
+    const under = (s: GameState): GameState => withCampaignState(s, { firstRegent: 'red', regents: ['red'], policy: 'escalation' })
+    const acted = (s: GameState): GameState => advance(under(s), { type: 'campaign/imperial-action', faction: 'red', then: STOP }, registry).state
+    const after = acted(state)
+    expect(inSystem(after, planet, 'empire', 'Ship')).toHaveLength(2)
+    const city = acted(flagshipTo(swept(field(0, { crane: 'City' }).state, 'red'), 'red', planet))
+    expect(inSystem(city, planet, 'empire', 'Ship')).toHaveLength(0)
+  })
+
+  it('Use Imperial Foundries asks once for each starport on the board, of a ship beside the Flagship and not of it', () => {
+    const { state: base, planet } = field(2, { crane: 'Starport', hull: 'Starport', tractor: 'City' })
+    const state: GameState = {
+      ...swept(base, 'yellow'),
+      courtCards: place(base.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured('red')),
+    }
+    let r = advance(state, { type: 'campaign/foundries', then: STOP }, registry)
+    expect(labels(r)).toEqual([`Replace a fresh ship in ${planet} with an Imperial ship`, `Keep your ships in ${planet}`])
+    r = answered(r, labelled(`Replace a fresh ship in ${planet} with an Imperial ship`))
+    r = answered(r, labelled(`Replace a fresh ship in ${planet} with an Imperial ship`))
+    expect(offered(r)).toEqual(['test/stop'])
+    expect([inSystem(r.state, planet, 'red', 'Ship').length, inSystem(r.state, planet, 'empire', 'Ship').length]).toEqual([0, 2])
+    expect(flagshipSystem(r.state, 'red')).toBe(planet)
+  })
+})
+
+// --- whole games -------------------------------------------------------------------------------
+
+describe('whole games with a Flagship for every player and the lore between them', () => {
+  const ESCAPEY = /skip|cancel|pass|turn\/end/
+
+  /** A player who answers at random, and takes what names a Flagship or comes off a card more often than not. */
+  function player(ask: { readonly actions: readonly Action[] }, random: () => number): Action {
+    const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+    const call = of('campaign/summit-call')[0]
+    if (call !== undefined) return of('action/skip')[0] ?? call
+    const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
+    const cards = ask.actions.filter((a) => a.type === 'action/guild-alt' || a.type === 'action/lore-sprint' || a['piece'] !== undefined)
+    if (cards.length > 0 && random() < 0.5) return any(cards)
+    const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
+    return any(real.length > 0 && random() < 0.8 ? real : ask.actions)
+  }
+
+  /** Mulberry32, so a failure here is the same failure next time. */
+  function randomOf(seed: number): () => number {
+    let x = Math.imul(seed, 0x9e3779b1) >>> 0
+    return () => {
+      x = (x + 0x6d2b79f5) >>> 0
+      let t = Math.imul(x ^ (x >>> 15), 1 | x)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  it('each ends, and no step of any takes a Flagship off the map or damages it', () => {
+    const seen = { alongside: 0, sprinted: 0, guided: 0, pruned: 0, rifles: 0 }
+    for (let seed = 1; seed <= 12; seed++) {
+      const seats = SEATS.slice(0, 2 + (seed % 3))
+      const options = campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats), dev: { flagships: seats } })
+      const random = randomOf(seed)
+      let r: RuleResult = startGame({ ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }, registry)
+      let dealt = false
+      for (let i = 0; i < 12000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const answer = player(r.continue, random)
+        if (!dealt && r.state.chapter === 1) {
+          dealt = true
+          // Every official card but Ancient Holdings, whose slots this deal would not open.
+          const lores: Partial<Record<FactionId, string[]>> = {}
+          for (let n = 1; n <= 28; n++) {
+            if (n === 13) continue
+            const f = seats[(n + seed) % seats.length]!
+            ;(lores[f] ??= []).push(`lore${String(n).padStart(2, '0')}`)
+          }
+          r = { ...r, state: { ...r.state, lores } }
+        }
+        r = applyExternal(r, answer, registry)
+      }
+      expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
+      for (const line of r.state.log) {
+        if (/Flagship went with/.test(line)) seen.alongside += 1
+        if (/sprinted .*the Flagship/.test(line)) seen.sprinted += 1
+        if (/guided the \w+ Flagship/.test(line)) seen.guided += 1
+        if (/pruned .* at the/.test(line)) seen.pruned += 1
+        if (/fired rifles/.test(line)) seen.rifles += 1
+      }
+    }
+    for (const [what, times] of Object.entries(seen)) expect(times, what).toBeGreaterThan(0)
   })
 })
 
