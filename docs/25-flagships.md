@@ -444,9 +444,11 @@ an Imperial Authority one, which took none and said they did.
 player's ships is an origin to click, as a fleet is. The ship picker draws the Flagship as a
 piece in its rows: a row of its own for "Only your Flagship", and for "bring it or leave it" two
 rows, the ships with it and the ships without. The Slipstream Drive is a card in the Prelude's
-tray; chosen, the map lights the systems next to the Flagship at once, since there is one origin,
-and the picker then has a row for each number of ships and one for the Flagship. The Control
-Array's cities are rung where they stand, as any city to tax is.
+tray; chosen, the map rings the Flagship's system, and once that is clicked the systems next to it,
+as a move does. The picker then has a row for each number of ships and one for the Flagship. (It
+first lit the destinations at once, since there is one origin, and they were taken for more places
+to leave from. Changed in G4.) The Control Array's cities are rung where they stand, as any city to
+tax is.
 
 **Two saves.** `flagship-move.json` is at a Move with the Flagship, three of its player's ships,
 an Imperial ship and a Free starport they control in one system. `flagship-slipstream.json` is
