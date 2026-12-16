@@ -77,6 +77,19 @@ function Purse({ dice, keys }: { dice: readonly DieRoll[]; keys: number }): JSX.
   )
 }
 
+/**
+ * The raid's offers, split onto the two shelves. Every `battle/raid-take` lands on one: a resource,
+ * or a guild card. Sworn Guardians is offered as its own kind (`'guardians'`, taken and buried
+ * rather than secured), and it goes on the card shelf, where it is the only card while the defender
+ * holds it.
+ */
+export function raidShelves(takes: readonly Action[]): { resources: Action[]; cards: Action[] } {
+  return {
+    resources: takes.filter((a) => a['kind'] === 'resource'),
+    cards: takes.filter((a) => a['kind'] === 'card' || a['kind'] === 'guardians'),
+  }
+}
+
 export function RaidModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const [reading, setReading] = useState<string | null>(null)
   const drag = useModalDrag()
@@ -91,8 +104,8 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
     keys: number
     dice?: readonly DieRoll[]
   }
-  const resources = takes.filter((a) => a['kind'] === 'resource')
-  const cards = takes.filter((a) => a['kind'] === 'card')
+  const { resources, cards } = raidShelves(takes)
+  const guarded = cards.some((a) => a['kind'] === 'guardians')
 
   const shelf = (label: string, items: readonly Action[], render: (a: Action) => JSX.Element) =>
     items.length === 0 ? null : (
@@ -139,6 +152,7 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
         {shelf('Guild cards', cards, (a) => {
           const id = String(a['target'])
           const cost = a['cost'] as number
+          const buried = a['kind'] === 'guardians'
           return (
             /*
              * The magnifier reads; the card itself buys. Court art carries real body text that no
@@ -148,7 +162,7 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
             <div key={id} className="raid-slot">
               <button
                 className="raid-item card"
-                title={`Take ${courtCard(id).name} for ${cost} key${cost === 1 ? '' : 's'}`}
+                title={`Take ${courtCard(id).name} for ${cost} key${cost === 1 ? '' : 's'}${buried ? ': it is buried, not kept' : ''}`}
                 onClick={() => store.apply(a)}
               >
                 <img src={courtArt(id, state)} alt={courtCard(id).name} />
@@ -172,6 +186,13 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
             Stop raiding
           </button>
         </div>
+
+        {guarded ? (
+          <p className="da-note">
+            Sworn Guardians shields everything else. Take it first, and it is buried; the rest can
+            then be raided with the keys left.
+          </p>
+        ) : null}
 
         <p className="da-note">
           Keys do not carry over — anything unspent is lost when the battle settles. Use the
