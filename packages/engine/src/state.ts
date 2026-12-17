@@ -116,6 +116,16 @@ export interface RuleHooks {
    */
   readonly alsoHolds?: (state: GameState, faction: FactionId, resource: Resource) => number | undefined
   /**
+   * Power a mode gives `faction` as `ambition` is scored, beside what its place pays and whether or
+   * not it placed: the campaign's Banners of Hegemony, 2 for each Banner in a player's Trophies as
+   * Warlord is scored. `why` finishes the log's line, after "for". With no answer, none.
+   */
+  readonly ambitionBonus?: (
+    state: GameState,
+    faction: FactionId,
+    ambition: Ambition,
+  ) => { readonly power: number; readonly why: string } | undefined
+  /**
    * The cards of the action deck, in the canonical order a chapter shuffles from. Base: the suit
    * cards for the player count. A mode adds cards that are not suit cards (`isSuitCard`) and
    * gives them their play.
@@ -180,6 +190,13 @@ export interface RuleHooks {
    * moved alone by Imperial Officers' holder. Each comes back to `then` when it is done.
    */
   readonly moveExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
+  /**
+   * Systems `faction` may move to from `from` as if they were adjacent, beside the lanes of the
+   * board: the campaign's Song of the Banner, between planets with Banners. A Move's opening leg
+   * and Sprinter Drives' further moves read it. A catapult's onward legs leave a gate, which the
+   * campaign's answer never names. With no answer, the lanes alone.
+   */
+  readonly alsoAdjacent?: (state: GameState, faction: FactionId, from: SystemId) => readonly SystemId[] | undefined
   /**
    * Whether the card `cardId`, played, may declare any ambition, as a 7 may: the campaign's
    * Pluralistic Faith, for a Faithful action card led. With no answer, a card declares the
@@ -255,10 +272,12 @@ export interface RuleHooks {
    */
   readonly interceptHits?: (state: GameState, defender: ColorId, system: SystemId) => number | undefined
   /**
-   * Pieces that stand in no system and take hits for `color` in a battle in `system`: the
-   * buildings on the campaign's Flagship board. They are hit beside its ships while it attacks,
-   * and beside its buildings while it defends. Asked again after each hit, so a piece that is hit
-   * only once another is gone is named then. Base: none.
+   * Pieces that are no ship and no building and take hits for `color` in a battle in `system`: the
+   * buildings on the campaign's Flagship board, which stand in no system, and the campaign's
+   * Banners, which stand in it. They are hit beside its ships while it attacks, and beside its
+   * buildings while it defends; `role` says which, so a mode may name a piece for one side alone.
+   * Asked again after each hit, so a piece that is hit only once another is gone is named then.
+   * Base: none.
    */
   readonly alsoHit?: (
     state: GameState,

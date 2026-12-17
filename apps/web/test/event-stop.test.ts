@@ -544,8 +544,8 @@ describe('a game through the store', () => {
       store.start(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
       for (let i = 0; i < 6000; i++) {
         if (store.interlude !== null) {
-          // The chapter's scoring and the game's end are the only screens left.
-          expect(['chapter', 'gameOver']).toContain(store.interlude.kind)
+          // The chapter's scoring, the stop between the acts and the game's end are the only screens left.
+          expect(['chapter', 'actOver', 'gameOver']).toContain(store.interlude.kind)
           store.dismissInterlude()
           continue
         }
@@ -575,8 +575,9 @@ describe('a game through the store', () => {
       expect(log.filter((l) => l.includes('rolled the event dice')).length).toBeGreaterThan(0)
     }
     expect(stops).toBeGreaterThan(8)
-    // The Fate Crisis is the Magnate's, who is at every one of these tables.
-    expect([...kinds].sort()).toEqual(['blight', 'court', 'edict', 'fate', 'roll'])
+    // The Fate Crisis is the Magnate's, who is at every one of these tables. A table of four goes on
+    // into Act II, whose setup places Blight.
+    expect([...kinds].sort()).toEqual(['act-blight', 'blight', 'court', 'edict', 'fate', 'roll'])
   })
 
   it('an undo from a stop takes the step back with it', () => {

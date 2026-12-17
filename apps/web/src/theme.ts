@@ -61,9 +61,10 @@ const COLOR_LETTER: Record<string, string> = {
 }
 
 export function figureArt(color: string, piece: string, damaged = false): string | null {
-  // The Blight is one token rather than one per color, so its art carries no color prefix.
-  if (piece === 'blight') {
-    return asset(`game-assets/figure/blight${damaged ? '-damaged' : ''}.webp`)
+  // The Blight is one token rather than one per color, so its art carries no color prefix. So is
+  // the Hegemon's Banner, a token of its Fate Set, whatever color the Hegemon plays.
+  if (piece === 'blight' || piece === 'banner') {
+    return asset(`game-assets/figure/${piece}${damaged ? '-damaged' : ''}.webp`)
   }
   const letter = COLOR_LETTER[color]
   if (letter === undefined) return null

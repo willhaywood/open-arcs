@@ -578,6 +578,26 @@ function returnPile(
   return next
 }
 
+/**
+ * What a mode adds to each player as `ambition` is scored, placed or not (`RuleHooks.ambitionBonus`):
+ * the campaign's Banners of Hegemony, on Warlord. Into `power` and `log`, after the places.
+ */
+function payBonuses(
+  state: GameState,
+  ambition: Ambition,
+  power: Partial<Record<FactionId, number>>,
+  log: string[],
+): void {
+  const bonus = state.hooks.ambitionBonus
+  if (bonus === undefined) return
+  for (const f of state.factions) {
+    const got = bonus(state, f, ambition)
+    if (got === undefined || got.power === 0) continue
+    power[f] = (power[f] ?? 0) + got.power
+    log.push(`${f} gained ${got.power} power as ${ambition} was scored, for ${got.why}`)
+  }
+}
+
 function performScore(state: GameState): RuleResult {
   const power: Partial<Record<FactionId, number>> = { ...state.power }
   const log = [...state.log]
@@ -616,6 +636,7 @@ function performScore(state: GameState): RuleResult {
 
     if (scores.length === 0) {
       log.push(`No one scored ${ambition}`)
+      payBonuses(state, ambition, power, log)
       continue
     }
 
@@ -684,6 +705,7 @@ function performScore(state: GameState): RuleResult {
         )
       }
     }
+    payBonuses(state, ambition, power, log)
   }
 
   /*

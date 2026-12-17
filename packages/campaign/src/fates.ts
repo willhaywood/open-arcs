@@ -29,6 +29,7 @@ import {
   PARADE_FLEETS,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  SONG_OF_THE_BANNER,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   STONE_SPEAKERS,
@@ -39,6 +40,7 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { PARTISAN_SEIZING } from './partisan.js'
+import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
@@ -197,7 +199,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ['1 for each Check Clue placed, but never the last 1', '8 when the Portal token is placed'],
     when: 'at any time',
   },
-  hegemon: { name: 'Hegemon', set: 10, actTwo: 1, cards: [] },
+  hegemon: {
+    name: 'Hegemon',
+    objective: 'Plant Banners of the New Order',
+    set: 10,
+    actTwo: 1,
+    cards: [SONG_OF_THE_BANNER],
+    laws: [{ id: BANNERS_OF_HEGEMONY, name: 'Banners of Hegemony' }],
+    abilities: [{ id: PLANTING_BANNERS, name: 'Planting Banners' }],
+    advances: ['1 for each Banner on the map', 'the same again if they won an ambition'],
+    when: 'at the end of each chapter',
+  },
   'planet-breaker': { name: 'Planet Breaker', set: 11, actTwo: 1, cards: [] },
   pirate: {
     name: 'Pirate',

@@ -48,9 +48,16 @@ const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
 
+/**
+ * A game set up under the development option, so the draw at the Intermission's end deals the whole
+ * set and every player has a choice to make: with four "B" fates built, a table of four is dealt
+ * only those, one each (`next-act.test.ts`).
+ */
 function afterSetup(players = 4, seed = 5): GameState {
   const fates = players === 4 ? FOUR : {}
-  let r: RuleResult = startGame(campaignOptions({ factions: SEATS.slice(0, players), seed, fates: fatesForSeats(SEATS.slice(0, players), fates) }), registry)
+  const seats = SEATS.slice(0, players)
+  const options = campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats, fates), dev: { dealUnbuiltFates: true } })
+  let r: RuleResult = startGame(options, registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -67,6 +74,10 @@ function endAct(state: GameState): RuleResult {
   const last = withCampaignState({ ...state, chapter: ACT_ONE_CHAPTERS, ambitionWins: [] }, { objectives: done })
   return chooseOn(advance(last, { type: 'ambition/check-win' }, registry), registry)
 }
+
+/** The act is over, and the game stops before the next act's setup. */
+const stopsBetweenActs = (r: RuleResult): boolean =>
+  !r.state.isOver && r.continue.kind === 'ask' && r.continue.actions.every((a) => a.type === 'campaign/act-setup')
 
 /** The first piece of a kind in a color's supply. */
 function fromSupply(state: GameState, color: ColorId, piece: string): FigureId {
@@ -133,7 +144,7 @@ describe('Clear Court', () => {
     state = withCampaignState({ ...state, courtCards, figures }, { council: 'in session' })
 
     const r = endAct(state)
-    expect(r.state.isOver).toBe(true)
+    expect(stopsBetweenActs(r)).toBe(true)
     const after = r.state
     for (const n of row) expect(contentsOf(after.courtCards, CourtPile.slot(n))).toEqual([])
     expect(contentsOf(after.courtCards, CourtPile.slot(COUNCIL_SLOT))).toEqual(['aid01'])
@@ -293,7 +304,7 @@ describe('Repair & Destroy Pieces', () => {
     r = applyExternal(r, r.continue.actions.find((a) => a.type === 'resources/arrange-discard')!, registry)
     if (r.continue.kind === 'ask') r = applyExternal(r, r.continue.actions.find((a) => a.type === 'resources/arrange-done')!, registry)
     r = chooseOn(r, registry)
-    expect(r.continue.kind).toBe('gameOver')
+    expect(stopsBetweenActs(r)).toBe(true)
     expect(slotsOf(r.state, 'red').length).toBeLessThan(full)
     expect(r.state.power['red']).toBe(4)
   })
@@ -326,8 +337,10 @@ describe('Shift Initiative & Power', () => {
     const r = endAct({ ...base, power: { red: 7, yellow: 8, blue: 0, white: 0 } })
     expect(r.state.power).toMatchObject({ red: 4, yellow: 4 })
     expect(actPowerOf(r.state)).toEqual({ red: 7, yellow: 8, blue: 0, white: 0 })
-    expect(r.continue.kind === 'gameOver' && r.continue.winners).toEqual(['yellow'])
-    expect(r.continue.kind === 'gameOver' && r.continue.reason).toMatch(/yellow leads with 8 power/)
+    // Yellow led the act, so holds the initiative and begins Act II.
+    expect(stopsBetweenActs(r)).toBe(true)
+    expect(r.continue.kind === 'ask' && r.continue.faction).toBe('yellow')
+    expect(r.state.log).toContain('Intermission: yellow has the most Power, 8, and takes the initiative')
   })
 })
 
@@ -410,7 +423,7 @@ describe('the Intermission, a step at a time', () => {
     if (r.continue.kind !== 'ask') throw new Error('nobody was asked to choose a fate')
     expect(r.continue.actions[0]!.type).toBe('campaign/choose-fate')
     expect(onTheMap(r.state, 'blue', 'Ship')).toEqual([])
-    expect(chooseOn(r, registry).continue.kind).toBe('gameOver')
+    expect(stopsBetweenActs(chooseOn(r, registry))).toBe(true)
   })
 
   it('asks each player with nothing on the map in turn order', () => {

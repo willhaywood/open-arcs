@@ -48,6 +48,7 @@ import {
   LIVING_STRUCTURES,
   SURVIVAL_OVERRIDES,
   GOLEM_BEACON,
+  SONG_OF_THE_BANNER,
   hasLore,
 } from './lore.js'
 import { riflesSources } from './rules/battle.js'
@@ -471,6 +472,25 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Spawn — damage a fresh Blight you control to place a damaged Blight with it',
     on: 'Build',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'spawn') === true,
+  },
+  // Song of the Banner — "Call Spirits (Tax)": once per turn, gain 2 resources of a planet with a
+  // Banner. Where the Banners are, and whether it is used this turn, is the mode's to say.
+  {
+    id: 'spirits',
+    card: SONG_OF_THE_BANNER,
+    source: 'lore',
+    label: 'Call Spirits — gain 2 resources of a planet with a Banner',
+    on: 'Tax',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'spirits') === true,
+  },
+  // Song of the Banner — "Call Bodies (Build)": once per turn, place 2 fresh ships at a Banner.
+  {
+    id: 'bodies',
+    card: SONG_OF_THE_BANNER,
+    source: 'lore',
+    label: 'Call Bodies — place 2 fresh ships at a Banner',
+    on: 'Build',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'bodies') === true,
   },
 ]
 

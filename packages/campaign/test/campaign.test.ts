@@ -458,30 +458,14 @@ describe('the initiative at setup (p4, 1B)', () => {
 })
 
 describe('Act I', () => {
-  it('stops after three chapters and names the power leader, at four players', () => {
-    for (const players of [4]) {
-      for (let seed = 1; seed <= 6; seed++) {
-        const end = playOut(setUp(players, seed).result, seed)
-        expect(end.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
-        expect(end.state.isOver).toBe(true)
-        expect(end.state.chapter).toBe(3)
-        expect(ACT_ONE_CHAPTERS).toBe(3)
-
-        const top = Math.max(...end.state.factions.map((f) => end.state.power[f] ?? 0))
-        expect(end.state.winners).toHaveLength(1)
-        expect(end.state.power[end.state.winners[0]!] ?? 0).toBe(top)
-        if (end.continue.kind === 'gameOver') {
-          expect(end.continue.reason).toContain('Act I ended after 3 chapters')
-        }
-      }
-    }
-  })
-
-  it('goes on into Act II at two and three players, with fates built for it, and stops after its three chapters', () => {
+  it('plays three chapters, then goes on into Act II at every table, with fates built for it, and stops after its three chapters', () => {
+    expect(ACT_ONE_CHAPTERS).toBe(3)
     const played = new Set<string>()
-    for (const [players, seed] of [2, 3].flatMap((p) => [1, 2, 3, 4, 5, 6].map((n) => [p, n] as const))) {
+    for (const [players, seed] of [2, 3, 4].flatMap((p) => [1, 2, 3, 4, 5, 6].map((n) => [p, n] as const))) {
       const end = playOut(setUp(players, seed).result, seed)
       expect(end.continue.kind, `${players}p seed ${seed}`).toBe('gameOver')
+      expect(end.state.isOver).toBe(true)
+      expect(end.state.log).toContain('Act I is over')
       expect(end.state.act).toBe(2)
       expect(end.state.chapter).toBe(3)
       const fates = Object.values(campaignState(end.state).fates)
@@ -495,7 +479,7 @@ describe('Act I', () => {
       expect(end.state.power[end.state.winners[0]!] ?? 0).toBe(top)
       if (end.continue.kind === 'gameOver') expect(end.continue.reason).toContain('Act II ended after 3 chapters')
     }
-    expect([...played].sort()).toEqual(['blight-speaker', 'pathfinder', 'pirate'])
+    expect([...played].sort()).toEqual(['blight-speaker', 'hegemon', 'pathfinder', 'pirate'])
   })
 
   it('plays to its end from a random first player, and each player leads it in some game', () => {

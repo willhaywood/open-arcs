@@ -339,7 +339,8 @@ describe('the Steward\'s objective: Consolidate Your Imperial Power', () => {
   it('the act ends by resolving the fate: a failure costs the marker\'s space in Power, below 0 if need be', () => {
     const last = { ...stewarded(), chapter: 3 }
     const short = scoreTycoon(last, { red: 2 })
-    expect(short.isOver).toBe(true)
+    // The act is over, and the game stops before Act II.
+    expect(short.log).toContain('Act I is over')
     // The whole of the marker's space, whatever yellow had: Power can go below 0 (rulebook p28).
     expect(short.log).toContain('yellow, the Steward, failed their objective by 14 and lost 14 Power')
     expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - 14)

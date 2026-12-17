@@ -18,12 +18,14 @@ Imperial Action, and any question it asks first.
 The `magnate-`, `advocate-`, `caretaker-`, `partisan-`, `admiral-` and `believer-` games have
 blue as that fate. The `admiral-` games have no Steward, so the Admiral is the First Regent.
 
+The `act-end` and `act-choose-fate` games are set up with the development option that deals
+the whole set of fates for Act II, built or not: a table of four is otherwise dealt one each.
 In `act-end.json` any choice ends Act I. Each player then chooses a fate for Act II, and the
-Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is
-the same game on the first of those choices.
+game stops between the acts. `act-choose-fate.json` is the same game on the first of those
+choices.
 
-The `act-two-` games are set up with the development option that deals fates not built for
-Act II, which are played inert: no setup and no objective. `act-two-begin.json` is stopped
+The `act-two-` games are set up with the same option, and the fates not built for Act II are
+played inert: no setup and no objective. `act-two-begin.json` is stopped
 between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II's first
 chapter.
 
@@ -34,7 +36,7 @@ on the first ship to scrap. In `blight-speaker-spawn.json` its player is at a Bu
 Ships' Spawn among the card actions.
 
 The `pirate-` games are games of two, which go on into Act II with no option, the Pirate one of
-the two fates dealt. `pirate-setup.json` is the Pirate's setup: click a system for its
+the fates dealt. `pirate-setup.json` is the Pirate's setup: click a system for its
 Flagship, and fresh ships go to the gates of the clusters with no ship of theirs.
 `pirate-stash.json` is the Pirate's question after a steal, in a dialog: the Hoard or the open
 slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid
@@ -45,6 +47,14 @@ dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup's secret que
 the player to its right: on one screen, pass it to them first, then click a planet for the
 Portal. In `pathfinder-search.json` the Pathfinder is at a Prelude with Uncovering Clues on
 offer, Clues already on the map: spend a resource to search the Flagship's planet.
+
+The `hegemon-` games are games of four, which go on into Act II with no option, each player
+dealt one of the four fates built for it. `hegemon-setup.json` is the Hegemon's setup, after
+the replenish to 6 ships at its Flagship: click a ship to scrap, at the Flagship or in the
+supply, four times. In `hegemon-plant.json` the Hegemon is at a Prelude with Planting Banners on
+offer at its Flagship's planet. In `hegemon-song.json` it is at a Build with Call Bodies among
+the card actions and Banners on the map: click a Banner's planet for 2 fresh ships, or Move
+between planets with Banners as if they were adjacent.
 
 The `flagship-` games are set up with the development option that gives red a Flagship when
 setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question
@@ -103,11 +113,14 @@ where the Hull is open once its Armor is gone.
 | `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 697 |
 | `blight-speaker-setup.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | blue, the Blight Speaker, is at its Act II setup: 2 ships to scrap, then the fleet to replenish | 1 | 688 |
 | `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (7 system(s) to Spawn in, 14 to go) | 55 | 577 |
-| `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (4 offered) | 2 | 261 |
-| `pirate-stash.json` | red Steward, yellow Founder | red, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 2 | 370 |
-| `pirate-fleet.json` | red Steward, yellow Founder | red, the Pirate, choosing dice against yellow in 5-Crescent, where only the Pirate Fleet opens raid dice (up to 5): the raid after takes resources only, one for each damaged defending ship (1 on the Hoard now) | 4 | 515 |
-| `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | red, to the right of yellow, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 433 |
-| `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | yellow, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 1-Crescent (1 Clue(s) on the map, 8 to go) | 10 | 861 |
+| `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (3 offered) | 1 | 325 |
+| `pirate-stash.json` | red Steward, yellow Founder | red, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 1 | 549 |
+| `pirate-fleet.json` | red Steward, yellow Founder | red, the Pirate, choosing dice against yellow in 6-Hex, where only the Pirate Fleet opens raid dice (up to 4): the raid after takes resources only, one for each damaged defending ship (0 on the Hoard now) | 1 | 612 |
+| `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | yellow, to the right of blue, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 431 |
+| `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | red, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 2-Arrow (2 Clue(s) on the map, 7 to go) | 53 | 955 |
+| `hegemon-setup.json` | red Steward, yellow Founder, blue Magnate, white Admiral | yellow, the Hegemon, is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship | 1 | 444 |
+| `hegemon-plant.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at a Prelude with Planting Banners on offer at 2-Arrow (2 Banner(s) on the map) | 2 | 953 |
+| `hegemon-song.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at a Build with Call Bodies on offer (3 Banners on the map) | 2 | 955 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 6-Arrow, a Material planet: the Ship Crane and the Hull Armor open on its board, a ship at the Flagship and one at the Free starport there | 1 | 13 |

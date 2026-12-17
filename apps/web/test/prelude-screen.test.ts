@@ -53,6 +53,19 @@ describe('the Prelude screen', () => {
   })
 
 
+  it("draws the Hegemon's Planting Banners as one button, with the Banner's art and its planet", () => {
+    const start = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry)
+    const then = { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 1 }
+    const plant = { type: 'campaign/hegemon-plant', faction: 'red', system: '4-Arrow', then, label: 'Planting Banners: place a Banner at 4-Arrow' }
+    const done = { type: 'turn/prelude-done', faction: 'red', label: 'Done' }
+    const cont = { kind: 'ask', faction: 'red', prompt: 'Prelude', actions: [plant, done] } as unknown as Continue
+    const html = renderToStaticMarkup(createElement(PreludeScreen, { state: start.state, cont }))
+    expect(html).toContain('Planting Banners — 4-Arrow')
+    expect(html).toContain('>Plant a Banner<')
+    expect(html).toContain('figure/banner.webp')
+    expect(html).toContain('title="Planting Banners: place a Banner at 4-Arrow"')
+  })
+
   it('draws a Guild card with nothing to do as a plain discard, its name said once', () => {
     const menu = preludeWithFullSlots()
     const html = renderToStaticMarkup(createElement(PreludeScreen, { state: menu.state, cont: menu.continue }))

@@ -27,7 +27,8 @@
  *     At two players the ambition boxes are emptied.
  *   - **Repair & Destroy Pieces.** Damaged Blight is repaired, then damaged ships and buildings are
  *     destroyed, those on a Flagship board with them, then the buildings in systems with Blight
- *     and no ships. A Flagship is a ship there (`flagship.ts`).
+ *     and no ships. A Flagship is a ship there (`flagship.ts`). A Banner goes as a building does,
+ *     as Banners of Hegemony has it (`hegemon.ts`).
  *   - **The fleet.** Any gate in play may take it, as with the base game's rule for a player swept
  *     from the map at the end of their turn (rulebook p22), and fewer than 3 are placed if fewer
  *     are in the player's supply. A city alone does not hold the map, and a Flagship does.
@@ -104,6 +105,7 @@ const PIECE_NAMES: Readonly<Record<string, readonly [string, string]>> = {
   Starport: ['starport', 'starports'],
   Agent: ['agent', 'agents'],
   Blight: ['Blight', 'Blight'],
+  Banner: ['Banner', 'Banners'],
 }
 
 const COLOR_NAMES: Readonly<Record<string, string>> = { empire: 'Imperial', free: 'Free', blights: '' }
@@ -144,6 +146,12 @@ const onMap = (state: GameState): [SystemId, FigureId][] =>
 
 const isShip = (id: FigureId): boolean => parseFigureId(id).piece === 'Ship'
 const isBuilding = (id: FigureId): boolean => ['City', 'Starport'].includes(parseFigureId(id).piece)
+
+/**
+ * A building, or a Banner, which Banners of Hegemony has "harmed and repaired like buildings" and
+ * destroyed by Blight "in the Intermission if no ships are in their system".
+ */
+const isBuildinglike = (id: FigureId): boolean => isBuilding(id) || parseFigureId(id).piece === 'Banner'
 
 /**
  * B. Clear Court: "Return all cards in the Court except the Imperial Council to the Court deck",
@@ -222,7 +230,7 @@ function clearPieces(state: GameState): GameState {
  * and Flagship Upgrades and Armor. Destroy all buildings in systems that have Blight and no ships."
  * A Flagship is a ship, and so keeps the buildings in its system. A fresh Armor is left over the
  * slot of a destroyed Upgrade, which may be built under it again: the rulebook pairs them only
- * when one is built.
+ * when one is built. A Banner is destroyed as a building is, and kept by a Flagship as one is.
  */
 function repairAndDestroy(state: GameState): GameState {
   const blight = state.damaged.filter((id) => parseFigureId(id).piece === 'Blight')
@@ -233,7 +241,7 @@ function repairAndDestroy(state: GameState): GameState {
 
   const damaged = onMap(next)
     .map(([, id]) => id)
-    .filter((id) => next.damaged.includes(id) && (isShip(id) || isBuilding(id)))
+    .filter((id) => next.damaged.includes(id) && (isShip(id) || isBuildinglike(id)))
   next = said(
     sendHome(next, damaged),
     `Intermission: damaged pieces destroyed: ${damaged.length === 0 ? 'none' : tally(damaged)}`,
@@ -256,7 +264,7 @@ function repairAndDestroy(state: GameState): GameState {
     const here = pieces.filter(([at]) => at === s).map(([, id]) => id)
     return here.some((id) => parseFigureId(id).piece === 'Blight') && !here.some(isShiplike)
   })
-  const razed = pieces.filter(([s, id]) => bare.includes(s) && isBuilding(id)).map(([, id]) => id)
+  const razed = pieces.filter(([s, id]) => bare.includes(s) && isBuildinglike(id)).map(([, id]) => id)
   return said(
     sendHome(next, razed),
     `Intermission: buildings in systems with Blight and no ships destroyed: ${razed.length === 0 ? 'none' : tally(razed)}`,

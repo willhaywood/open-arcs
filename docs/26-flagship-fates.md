@@ -1,7 +1,8 @@
 # 26. The four Flagship fates
 
 Status: **proposed 2026-12-16.** A design for the implementation sessions. The Pirate is built
-(PR H1, section 3.1), and the Pathfinder (PR H2, section 2.1); the other two are not.
+(PR H1, section 3.1), the Pathfinder (PR H2, section 2.1) and the Hegemon (PR H3, section 4.1);
+the Planet Breaker is not.
 It follows [24](24-act-two-frame.md) (the act frame, and the Blight Speaker as the first Act II
 fate) and [25](25-flagships.md) (the Flagship, built in G1 to G5), whose decisions stand.
 
@@ -274,6 +275,67 @@ engine change of the four, to be designed in its PR.*
 
 **Size.** About 140 lines in the reference, and about 45 more in its shared files.
 
+### 4.1 As built (PR H3)
+
+Verified in the source of PR H3. Rulings 1 to 5 and 7 stand as written. Ruling 6 is changed, below.
+
+- **The Banner is a mode piece**, as the Flagship is: `Banner` joins `MODE_PIECES` in the
+  engine's `ids.ts`, the pieces no base rule places. The setup makes the 8 in the Hegemon's
+  supply. This settles the Banner's place in the engine (section 7).
+- **In battle** a Banner joins the defender's buildings through the existing `alsoHit` hook,
+  which already said whether its side attacks or defends. The plan's note that the hook covers
+  only pieces off the map did not hold. A Banner takes building hits, and ship hits only by their
+  overflow, as a building does; it takes none of its own side's self-hits. A lone Banner makes
+  the Hegemon a battle target there. A destroyed Banner goes to the destroyer's Trophies with no
+  change, so it counts toward Warlord as a Trophy, and Warlord's scoring returns it with the other
+  Trophies. Raid dice need a city or a starport, so a Banner opens none. A Repair offers a damaged
+  Banner with no change.
+- **Two new engine hooks.** `ambitionBonus` pays a faction Power as an ambition is scored, beside
+  the places, whether or not the faction placed, and logs it: Banners of Hegemony at Warlord, 2
+  for each Banner in the Trophies. `alsoAdjacent` names systems a player's pieces may move to as
+  if adjacent, and `moveDestinations` reads the lanes and the hook together. The fleet's opening
+  move, Sprinter Drives' further move, the Flagship's move alone and the Slipstream Drive use it,
+  as does the check that opens Tactical's "Move, then must Battle". Catapult legs, Imperial
+  Officers' moves and Force Beams' Guide do not.
+- **Presence.** A Banner is the Hegemon's piece, so the Hegemon is present where one stands
+  (ruling 3), and may Build a city or a starport there as any player present may.
+- **Planting Banners** is a mode Prelude action (`preludeExtras`), drawn as a section of the
+  Prelude screen. It returns to the Prelude, so a Slipstream move and a second planting may
+  follow. The Flagship must stand at a planet, not a gate.
+- **Song of the Banner** is lore in the engine's `FATE_LORE`, with two card actions in
+  `FATE_ALTS`, offered with Tax and with Build as Spore Ships' Spawn is. Each asks for a planet
+  with a Banner, picked on the map, with Cancel on the hint bar, and is marked once a turn in
+  `usedThisTurn`. Call Spirits is offered only for a planet whose resource the supply holds,
+  gains up to 2, and settles the slots after. Call Bodies places up to 2 fresh ships from the
+  supply, and is not offered with none.
+- **The setup.** The replenish counts the Loyal ships on the map, damaged ones too, and not the
+  Flagship. The scrap is its own ask, `campaign/hegemon-scrap`, shaped and drawn as the Blight
+  Speaker's: a ring on each stack on the map, and the supply's ship on the hint bar. It may take a
+  ship the replenish placed.
+- **The objective** counts at each chapter's end, after the ambitions are scored: the Banners on
+  the map, and the same again if the Hegemon is in `ambitionWins`, the chapter's first places
+  alone.
+- **The Resolution card** names Act III's cards on both sides, so it is recorded and not applied.
+
+**Changed: ruling 6.** A Flagship saves a Banner from Blight at the Intermission, alone or not.
+The Intermission already reads a Flagship as a ship where it destroys buildings in systems with
+Blight and no ships (rulebook p22, docs/25), and the law destroys a Banner as it does a building,
+so one test covers both. The reference reads it the other way. Damaged Banners are destroyed at
+the Intermission, as damaged buildings are, as in the reference.
+
+**The draw at four players.** Four fates built for Act II cover every table, so from H3 every
+game goes on into Act II without the development option, and Act I's end ends none. The tests
+that read the game's end there read the stop between the acts. `next-act.test.ts` withdraws the
+Hegemon's entry for its two tests of a table with too few fates built. A table of four is dealt
+the four built fates, one each, and has no choice to make. So the Choose Fate and Intermission
+tests, and the `act-end` and `act-choose-fate` saves, use the development option, which deals the
+whole set, until every "B" fate is built. The save script's walks for the Act I fates' positions,
+and its Flagship battles under the development Flagship, stop at the stop between the acts: in
+Act II the Act I fates are no longer held, and a fate may gain red a second Flagship. The
+Pathfinder's whole-game test plays at four players too, and its seeker hides the Portal at the
+Flagship's planet one time in two, as the new deals left no game that found it. The new-game
+screen's note is unchanged, by the project owner's choice (section 2.1).
+
 ## 5. The Planet Breaker (F11)
 
 **Setup.** The Flagship. Gain Sycophants (a protected Weapon Guild card) and the Hammer Fragments
@@ -349,7 +411,8 @@ real clicks on saves the save script builds.
 - **The private ask on one screen.** No ask in the game is hidden from the table today. The
   Pathfinder's PR designs the cover (section 2, ruling 2).
 - **The Banner's place in the engine** (section 4): a piece kind of its own, or a mode's piece
-  the way the Flagship is. The Hegemon's PR decides, with same-seed as the guard.
+  the way the Flagship is. The Hegemon's PR decides, with same-seed as the guard. Settled in H3:
+  a mode's piece (section 4.1).
 - **Empathy for All and Break World** (section 5, ruling 4).
 - **What Resolutions do at Act III.** Not needed while the game stops after Act II.
 

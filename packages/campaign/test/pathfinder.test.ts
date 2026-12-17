@@ -548,14 +548,23 @@ describe("the Pathfinder's Resolution", () => {
 describe('whole games with a Pathfinder', () => {
   const ESCAPEY = /skip|cancel|pass|turn\/end/
 
-  /** A player who answers at random, takes the Pathfinder when dealt it, and searches when they can. */
-  function seeker(ask: { readonly actions: readonly Action[] }, random: () => number): Action {
+  /**
+   * A player who answers at random, takes the Pathfinder when dealt it, and searches when they can.
+   * Hiding the Portal, they choose the Flagship's own planet one time in two, so that whole games
+   * find it often enough to count: a search at random finds it about one time in eighteen.
+   */
+  function seeker(state: GameState, ask: { readonly actions: readonly Action[] }, random: () => number): Action {
     const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
     const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
     const call = of('campaign/summit-call')[0]
     if (call !== undefined) return of('action/skip')[0] ?? call
     const fate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'pathfinder')
     if (fate !== undefined) return fate
+    const secret = of(SECRET)
+    if (secret.length > 0) {
+      const home = flagshipSystem(state, portalSearch(state)!.pathfinder)
+      return (random() < 1 / 2 ? secret.find((a) => a['system'] === home) : undefined) ?? any(secret)
+    }
     const search = of(SEARCH)
     if (search.length > 0 && random() < 0.9) return any(search)
     const slip = of('campaign/slipstream')
@@ -578,9 +587,9 @@ describe('whole games with a Pathfinder', () => {
     }
   }
 
-  it('two and three players play on into Act II; the Clues follow the cards, the marker only moves down, and every save replays', () => {
+  it('every table plays on into Act II; the Clues follow the cards, the marker only moves down, and every save replays', () => {
     const seen = { games: 0, searches: 0, checks: 0, xs: 0, found: 0 }
-    for (const players of [2, 3]) {
+    for (const players of [2, 3, 4]) {
       const seats = SEATS.slice(0, players)
       for (let seed = 1; seed <= 10; seed++) {
         const options = campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) })
@@ -596,7 +605,7 @@ describe('whole games with a Pathfinder', () => {
             expect(ask.faction).toBe(playerToTheRight(r.state, search.pathfinder))
             expect(ask.actions.every((a) => a.type === SECRET && a['faction'] === ask.faction)).toBe(true)
           }
-          r = applyExternal(r, seeker(ask, random))
+          r = applyExternal(r, seeker(r.state, ask, random))
           const search = portalSearch(r.state)
           if (search === undefined || search.planet === undefined) continue
           // At most six Clues, never two at a planet, none at the Portal's, and none once it is found.
@@ -630,7 +639,7 @@ describe('whole games with a Pathfinder', () => {
         expect(campaignState(again.state)).toEqual(campaignState(r.state))
       }
     }
-    expect(seen.games).toBe(20)
+    expect(seen.games).toBe(30)
     expect(seen.searches).toBeGreaterThan(0)
     expect(seen.checks).toBeGreaterThan(0)
     expect(seen.xs).toBeGreaterThan(0)

@@ -3,6 +3,10 @@
  * completed their objective draws 1 Fate card. Each player who failed it returns their Fate card
  * to the box and draws 2 Fate cards", from the "B" fates after Act I; each chooses one in secret,
  * all are revealed at once, and a player who takes a new fate returns their Favors.
+ *
+ * That is the draw from the whole set. With four "B" fates built, a table of four is dealt only
+ * those and has no choice to make (`next-act.test.ts`, the gated draw), so these tests play under
+ * the development option, which deals the whole set, until every "B" fate is built.
  */
 
 import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame } from '@arcs/engine'
@@ -31,7 +35,8 @@ const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const FOUR: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
 
 function afterSetup(fates: Partial<Record<FactionId, FateId>> = FOUR, seed = 5): GameState {
-  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) }), registry)
+  const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates), dev: { dealUnbuiltFates: true } })
+  let r: RuleResult = startGame(options, registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
   }
@@ -165,8 +170,9 @@ describe('the choice', () => {
     expect(nextFateOf(r.state, 'red')).toBeUndefined()
 
     r = applyExternal(r, pick((r.continue as { actions: readonly Action[] }).actions), registry)
-    expect(r.continue.kind).toBe('gameOver')
-    expect(r.state.isOver).toBe(true)
+    // The act is over, and the game stops before the next act's setup.
+    expect(r.continue.kind === 'ask' && r.continue.actions.map((a) => a.type)).toEqual(['campaign/act-setup'])
+    expect(r.state.isOver).toBe(false)
     expect(campaignState(r.state).nextFateDraw).toEqual({})
     expect(campaignState(r.state).nextFates).toEqual({
       red: drawn['red']![1],

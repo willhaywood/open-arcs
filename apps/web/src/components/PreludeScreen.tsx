@@ -116,6 +116,7 @@ export function PreludeScreen({
   const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
   const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
   const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')
+  const plant = asked.find((a) => a.type === 'campaign/hegemon-plant')
   const spends = asked.filter(
     (a) =>
       a.type === 'turn/prelude-spend' ||
@@ -288,6 +289,25 @@ export function PreludeScreen({
                   </div>
                 )
               })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Campaign: the Hegemon's Planting Banners, a Banner at the Flagship's planet (`hegemon.ts`). */}
+        {plant !== undefined ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Planting Banners — {String(plant['system'])}</h3>
+            <div className="pr-cards">
+              <div className="pr-card-slot">
+                <button className="pr-card" onClick={() => store.apply(plant)} title={String(plant['label'])}>
+                  <img src={figureArt(faction, 'banner') ?? undefined} alt="" />
+                  <span>
+                    <span className="pr-card-name">Plant a Banner</span>
+                    <br />
+                    <span className="pr-card-what">At your Flagship's planet, where no rival stands</span>
+                  </span>
+                </button>
+              </div>
             </div>
           </section>
         ) : null}

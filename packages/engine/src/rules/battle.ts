@@ -26,7 +26,8 @@
  * not modelled.
  *
  * A mode may have something fight that is not a ship (`RuleHooks.battleDice`, `interceptHits`) and
- * pieces off the map that take its hits (`alsoHit`): the campaign's Flagship and its board.
+ * pieces that are no ship and no building take its hits (`alsoHit`): the campaign's Flagship and
+ * its board, and the campaign's Banners.
  */
 
 import type { Action } from '../action.js'
@@ -1041,7 +1042,7 @@ function standing(state: GameState, system: SystemId, color: ColorId, kind: (p: 
   ]
 }
 
-/** The pieces off the map that take hits for a color here (`RuleHooks.alsoHit`). */
+/** The pieces that are no ship and no building and take hits for a color here (`RuleHooks.alsoHit`). */
 const alsoHit = (state: GameState, system: SystemId, color: ColorId, role: 'attacker' | 'defender'): readonly string[] =>
   state.hooks.alsoHit?.(state, color, system, role) ?? []
 

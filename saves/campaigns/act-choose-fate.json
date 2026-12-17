@@ -24,7 +24,8 @@
           "yellow": "magnate",
           "blue": "advocate",
           "white": "admiral"
-        }
+        },
+        "dealUnbuiltFates": true
       }
     }
   },

@@ -2,11 +2,11 @@
  * The act turns over (docs/24 section 5, steps 7 to 14, PR F4): the gated draw, the stop between
  * acts, the next act's setup, the chapter's ambition markers by act, and Act II's end.
  *
- * Three fates are built for Act II, the Pathfinder, the Pirate and the Blight Speaker
- * (`pathfinder.test.ts`, `pirate.test.ts`, `blight-speaker.test.ts`). That is enough for two or
- * three players, whose game goes on into Act II, and too few for four, whose game reaches Act II
- * only under the development option, which plays every other fate inert (section 7.1). Without it
- * their game ends after Act I.
+ * Four fates are built for Act II, the Pathfinder, the Hegemon, the Pirate and the Blight Speaker
+ * (`pathfinder.test.ts`, `hegemon.test.ts`, `pirate.test.ts`, `blight-speaker.test.ts`). That is
+ * enough for every table, so every game goes on into Act II. The development option deals the
+ * whole set instead, and plays every other fate inert (section 7.1). With too few built, as a test
+ * sets up by withdrawing one (`withThreeBuilt`), a game of four ends after Act I.
  */
 
 import {
@@ -27,7 +27,7 @@ import {
   system,
 } from '@arcs/engine'
 import type { Action, Ambition, AmbitionMarker, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   COUNCIL_SLOT,
@@ -52,6 +52,21 @@ const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 const DEV = { dealUnbuiltFates: true } as const
 
 const marks = (markers: readonly AmbitionMarker[]): string[] => markers.map((m) => `${m.high}/${m.low}`)
+
+/**
+ * The Hegemon's entry for Act II withdrawn for the length of `body`: three fates built, too few for
+ * a table of four, as the game stood before the Hegemon was built.
+ */
+function withThreeBuilt<T>(body: () => T): T {
+  const acts = FATE_ACTS as Record<FateId, Partial<Record<number, FateAct>>>
+  const hegemon = acts.hegemon[2]
+  delete acts.hegemon[2]
+  try {
+    return body()
+  } finally {
+    acts.hegemon[2] = hegemon
+  }
+}
 
 /** A game set up, under the development option unless `dev` is false. */
 function afterSetup(players = 4, seed = 5, dev = true): RuleResult {
@@ -179,8 +194,8 @@ describe('the ambition markers by act', () => {
 })
 
 describe('the end of Act I', () => {
-  it('ends the game, without the development option, as it always has', () => {
-    const r = endActOne(afterSetup(4, 5, false).state)
+  it('ends the game, without the development option, when too few fates are built for the table', () => {
+    const r = withThreeBuilt(() => endActOne(afterSetup(4, 5, false).state))
     expect(r.continue.kind).toBe('gameOver')
     if (r.continue.kind !== 'gameOver') return
     expect(r.continue.reason).toMatch(/^Act I ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
@@ -323,20 +338,10 @@ describe("Act II's setup", () => {
 })
 
 describe('the gated draw', () => {
-  /**
-   * One more "B" fate built for Act II beside the Pathfinder, the Pirate and the Blight Speaker, for
-   * the length of a test. Nothing in it is played.
-   */
-  const STUB: FateAct = { setUp: (state, _f, then) => ({ state, continue: { kind: 'then', action: then } }), resolve: () => [] }
-  const STUBBED: readonly FateId[] = ['hegemon']
-  const BUILT: readonly FateId[] = [...STUBBED, 'pathfinder', 'pirate', 'blight-speaker']
-  const acts = FATE_ACTS as Record<FateId, Partial<Record<number, FateAct>>>
-  afterEach(() => {
-    for (const fate of STUBBED) delete acts[fate][2]
-  })
+  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'pirate', 'blight-speaker']
 
   it('deals only built fates once there are enough for the table, and a player may keep only a built fate', () => {
-    for (const fate of STUBBED) acts[fate][2] = STUB
+    expect(FATE_SETS.B.filter((fate) => isBuilt(fate, 2))).toEqual(BUILT)
     // Red completed; the others failed. Four built fates for four players: one card each, no second.
     const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2, blue: 3, white: 1 })
     const chosen = SEATS.map((f) => campaignState(r.state).nextFates[f]!)
@@ -349,12 +354,13 @@ describe('the gated draw', () => {
     expect(r.continue.kind === 'ask' && r.continue.actions[0]!.type).toBe('campaign/act-setup')
   })
 
-  it('deals the whole set to four when too few are built, as the game stands, and the game ends after Act I', () => {
+  it('deals the whole set to four when too few are built, and the game ends after Act I', () => {
     // Three built for a table of four: the Pathfinder, the Pirate and the Blight Speaker.
-    const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2 })
+    const r = withThreeBuilt(() => endActOne(afterSetup(4, 5, false).state, { yellow: 2 }))
     expect(r.continue.kind).toBe('gameOver')
     const dealt = SEATS.flatMap((f) => campaignState(r.state).nextFates[f] ?? [])
-    expect(dealt.some((fate) => !isBuilt(fate, 2) && FATE_SETS.B.includes(fate as (typeof FATE_SETS.B)[number]))).toBe(true)
+    const three: readonly FateId[] = ['pathfinder', 'pirate', 'blight-speaker']
+    expect(dealt.some((fate) => !three.includes(fate) && FATE_SETS.B.includes(fate as (typeof FATE_SETS.B)[number]))).toBe(true)
   })
 })
 

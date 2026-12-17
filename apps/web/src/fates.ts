@@ -15,6 +15,7 @@ import {
   faithfulStack,
   PARTISAN_OBJECTIVE,
   FOUNDER_OBJECTIVE,
+  HEGEMON_OBJECTIVE,
   MAGNATE_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
   PIRATE_OBJECTIVE,
@@ -72,6 +73,7 @@ const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>
   admiral: ADMIRAL_OBJECTIVE,
   believer: BELIEVER_OBJECTIVE,
   pathfinder: PATHFINDER_OBJECTIVE,
+  hegemon: HEGEMON_OBJECTIVE,
   pirate: PIRATE_OBJECTIVE,
   'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
 }

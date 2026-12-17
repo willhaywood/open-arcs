@@ -389,7 +389,8 @@ describe('the Founder\'s objective', () => {
     const { state, planets } = exile()
     const last = { ...bring(cleared(state, planets[0]!), 'yellow', planets[0]!, 'Ship', 1), chapter: 3 }
     const short = scored(last)
-    expect(short.isOver).toBe(true)
+    // The act is over, and the game stops before Act II.
+    expect(short.log).toContain('Act I is over')
     // The whole of the marker's space, whatever yellow had: Power can go below 0 (rulebook p28).
     expect(short.log).toContain('yellow, the Founder, failed their objective by 13 and lost 13 Power')
     expect(short.power['yellow']).toBe((last.power['yellow'] ?? 0) - 13)

@@ -198,6 +198,12 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/slipstream-pick', 'campaign/slipstream-go']) {
       expect(lone(type), type).toBe('map')
     }
+    // The Hegemon: Planting Banners in the Prelude; the setup's scrap, as the Blight Speaker's, and
+    // Song of the Banner's two calls, a planet with a Banner, on the map.
+    expect(lone('campaign/hegemon-plant')).toBe('prelude')
+    for (const type of ['campaign/hegemon-scrap', 'campaign/hegemon-spirits', 'campaign/hegemon-bodies']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 

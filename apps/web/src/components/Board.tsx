@@ -130,7 +130,10 @@ function uprisingSystems(
       // The Pirate's replenish, when the supply is short of a ship for every gate.
       a.type === 'campaign/pirate-gate' ||
       // The planet where the Pathfinder's Portal is, chosen in secret by the player to their right.
-      a.type === 'campaign/pathfinder-secret'
+      a.type === 'campaign/pathfinder-secret' ||
+      // The Hegemon's Song of the Banner: the planet with a Banner it calls on.
+      a.type === 'campaign/hegemon-spirits' ||
+      a.type === 'campaign/hegemon-bodies'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -215,10 +218,12 @@ function stackPosition(
  * system's anchor, which is where the empty slot markers sit.
  */
 /*
- * The Blight Speaker's scrap picks a ship the same way, a ring on each stack of theirs. The ship
- * in their supply is not on the map: `scrapChoice` finds it for the hint bar.
+ * The Blight Speaker's scrap picks a ship the same way, a ring on each stack of theirs, and so
+ * does the Hegemon's. The ship in their supply is not on the map: `scrapChoice` finds it for the
+ * hint bar.
  */
-const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/blight-speaker-scrap']
+const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
+const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', ...Object.keys(SCRAPS)]
 
 /** Campaign: a player's ships on the map, which the Blight Speaker's replenishing counts up to 8. */
 function fleetOnMap(state: GameState, faction: string): number {
@@ -232,15 +237,16 @@ function fleetOnMap(state: GameState, faction: string): number {
 }
 
 /**
- * Campaign: the Blight Speaker's scrap, if it is the ask. How many ships are still owed, and the
- * option that takes one from the supply, which no ring on the map can stand for.
+ * Campaign: the Blight Speaker's or the Hegemon's scrap, if it is the ask. Whose it is, how many
+ * ships are still owed, and the option that takes one from the supply, which no ring on the map
+ * can stand for.
  */
-function scrapChoice(state: GameState, cont: Continue): { left: number; supply: Action | undefined } | null {
+function scrapChoice(state: GameState, cont: Continue): { fate: string; left: number; supply: Action | undefined } | null {
   if (cont.kind !== 'ask') return null
-  const scraps = cont.actions.filter((a) => a.type === 'campaign/blight-speaker-scrap')
+  const scraps = cont.actions.filter((a) => SCRAPS[a.type] !== undefined)
   if (scraps.length === 0) return null
   const onMap = (a: Action): boolean => state.figures.at.get(String(a['figure']))?.startsWith('system:') === true
-  return { left: Number(scraps[0]!['left']), supply: scraps.find((a) => !onMap(a)) }
+  return { fate: SCRAPS[scraps[0]!.type]!, left: Number(scraps[0]!['left']), supply: scraps.find((a) => !onMap(a)) }
 }
 
 function piecePickTargets(
@@ -1228,7 +1234,7 @@ export function Board({ state, cont }: Props): JSX.Element {
       ) : scrap !== null ? (
         // Not optional, so no way out: a ring on each of their stacks, and the supply's ship here.
         <div className="board-hint">
-          {`Blight Speaker — scrap ${scrap.left} of your ships` +
+          {`${scrap.fate} — scrap ${scrap.left} of your ships` +
             (piecePicks.length === 0 ? '' : scrap.supply === undefined ? ': click one on the map' : ': click one on the map, or')}
           {scrap.supply !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(scrap.supply!)}>
@@ -1281,6 +1287,10 @@ export function Board({ state, cont }: Props): JSX.Element {
                                 ? 'Replenish your fleet — click a gate to place a ship'
                                 : placeType === 'campaign/pathfinder-secret'
                                   ? 'Clues to the Portal — click a planet to hide the Portal there, in secret'
+                                  : placeType === 'campaign/hegemon-spirits'
+                                    ? 'Call Spirits — click a planet with a Banner to gain 2 of its resource'
+                                    : placeType === 'campaign/hegemon-bodies'
+                                      ? 'Call Bodies — click a Banner to place 2 fresh ships there'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1766,6 +1776,7 @@ const PIECE_ART: Record<string, string> = {
   Agent: 'agent',
   Blight: 'blight',
   Flagship: 'flagship',
+  Banner: 'banner',
 }
 
 /** Native on-map size of each token, from the asset dimensions. */
@@ -1778,6 +1789,8 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   Blight: { w: 116, h: 116 },
   // Campaign: a Flagship stands taller than a city, as the piece does on the table.
   Flagship: { w: 131, h: 179 },
+  // The Hegemon's Banner, a round token like the Blight's.
+  Banner: { w: 116, h: 116 },
 }
 
 const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing

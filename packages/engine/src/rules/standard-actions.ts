@@ -231,6 +231,20 @@ export function endsCatapult(state: GameState, faction: FactionId, gate: SystemI
   return state.factions.some((e) => e !== faction && rules(state, e, gate))
 }
 
+/**
+ * Where a fleet may go from `from` on a Move's opening leg, and on Sprinter Drives' further moves:
+ * the systems adjacent to it, and any a mode lets `faction` move to as if they were
+ * (`RuleHooks.alsoAdjacent`). A catapult's onward legs leave a gate and read the lanes alone.
+ *
+ * Exported for a mode that moves a piece of its own as a ship moves: the campaign's Flagship.
+ */
+export function moveDestinations(state: GameState, faction: FactionId, from: SystemId): readonly SystemId[] {
+  const lanes = connectedSystems(state.board, from)
+  const more = state.hooks.alsoAdjacent?.(state, faction, from)
+  if (more === undefined || more.length === 0) return lanes
+  return [...lanes, ...more.filter((s) => s !== from && !lanes.includes(s))]
+}
+
 /** Ships this faction can move out of `system`, fresh ones first. */
 function fleetAt(state: GameState, faction: FactionId, system: SystemId): string[] {
   const mine = contentsOf(state.figures, Location.system(system)).filter((id) => {
@@ -253,7 +267,7 @@ function offerMove(state: GameState, faction: FactionId, then: PipReturn): Conti
   for (const system of state.board.systems) {
     const fleet = fleetAt(state, faction, system)
     if (fleet.length === 0) continue
-    for (const dest of connectedSystems(state.board, system)) {
+    for (const dest of moveDestinations(state, faction, system)) {
       // Tactical's must-Battle rider: legs a battle cannot survive are never offered (docs/21 B1).
       if (mustFollowBattle(then) && !mustBattleLegOk(state, faction, system, dest)) continue
       const cat = canCatapult(state, faction, system, dest)
@@ -337,7 +351,7 @@ function mustBattleCap(
 export function canMustBattleMove(state: GameState, faction: FactionId): boolean {
   for (const from of state.board.systems) {
     if (fleetAt(state, faction, from).length === 0) continue
-    for (const to of connectedSystems(state.board, from)) {
+    for (const to of moveDestinations(state, faction, from)) {
       if (mustBattleLegOk(state, faction, from, to)) return true
     }
   }
@@ -706,7 +720,7 @@ export function offerSprint(
   const ships = fresh.filter((id) => parseFigureId(id).piece === 'Ship')
   const named = fresh.filter((id) => parseFigureId(id).piece !== 'Ship')
   const options: Action[] = []
-  for (const dest of connectedSystems(state.board, from)) {
+  for (const dest of moveDestinations(state, faction, from)) {
     for (let n = ships.length; n >= 0; n--) {
       for (const beside of named.length > 0 ? [named, []] : [[]]) {
         const going = [...ships.slice(0, n), ...beside]

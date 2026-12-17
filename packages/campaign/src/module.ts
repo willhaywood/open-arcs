@@ -141,6 +141,7 @@ import {
   performFateSetUp,
 } from './next-act.js'
 import { performLeague, performLeagueGain } from './magnate.js'
+import { perform as performHegemon, songAsk, takesSong } from './hegemon.js'
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
 import {
@@ -250,6 +251,7 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
 const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advance) => RuleResult | undefined)[] = [
   performBlightSpeaker,
   performPathfinder,
+  performHegemon,
   performPirate,
   performFlagship,
   performFlagshipMoves,
@@ -459,8 +461,8 @@ export const CampaignModule: RuleModule = {
         return afterTrophies(state, action, result, advance)
       }
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
-      // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith
-      // and the Blight Speaker's Spore Ships.
+      // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
+      // the Blight Speaker's Spore Ships and the Hegemon's Song of the Banner.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
@@ -468,6 +470,7 @@ export const CampaignModule: RuleModule = {
         if (takesSpy(action)) return performSpy(state, action)
         if (takesTeach(action)) return { state, continue: teachAsk(state, action) }
         if (takesSpawn(action)) return { state, continue: spawnAsk(state, action) }
+        if (takesSong(action)) return { state, continue: songAsk(state, action) }
         return unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':
