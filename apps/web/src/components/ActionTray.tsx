@@ -39,6 +39,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { courtArt } from '../court-slot.js'
+import { handOwner } from '../multiplayer/seat.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { ESCAPES, owns } from '../surfaces.js'
@@ -134,6 +135,14 @@ export function ActionTray({
    * showing, because "pivot" is exactly what makes the suit differ from the round's lead.
    */
   const play = [...state.roundPlays].reverse().find((r) => r.faction === faction)
+  /*
+   * A Copy is played face down (rulebook 5.2.2), so the rail names its card only on the screen that
+   * laid it. The tray is drawn for watchers too, a bot's turn included, and named the card to the
+   * whole table. The screen that laid it is the one that may see that faction's hand (`handOwner`).
+   */
+  const bots = store.botSeats()
+  const humans = state.factions.filter((f) => !bots.includes(f))
+  const laidHere = handOwner(store.seatView(), faction, humans) === faction
   const rows: Row[] = []
 
   /*
@@ -210,7 +219,9 @@ export function ActionTray({
           : play.kind === 'mirror'
             ? // The campaign's Event card: its id is bookkeeping, and "mirror" says what it did.
               'Event (mirror)'
-            : `${play.cardId} (${play.kind})`,
+            : play.kind === 'copy' && !laidHere
+              ? 'face down (copy)'
+              : `${play.cardId} (${play.kind})`,
     entries: pipEntries,
   })
 

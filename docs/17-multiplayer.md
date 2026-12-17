@@ -67,6 +67,7 @@ differently, and conflating them would be the way to believe something false abo
 | --- | --- | --- |
 | **Acting as another faction** | a tampered client | server: `actorOf` reads the `faction` off the encoded action and refuses a seat that does not match |
 | **Seeing another hand** | a mis-click, a shoulder | client: `Hand` renders your own seat's cards, never the current player's |
+| **Seeing a face-down Copy** | a shoulder | client: the log names no card, the played-cards row draws a card back, and the action tray names the card only on the copier's own screen |
 | **Seeing future dice** | nothing | not addressed — every client holds the seed |
 
 **Only the first row is a guarantee.** The server check needs no engine: an encoded action carries
@@ -77,9 +78,9 @@ The second row is hygiene, not security. It closes the leak that mattered in pra
 was rendering *whoever was currently being asked*, so on blue's turn red's browser showed blue's
 hand — but a player who opens devtools can still replay the journal and read everything, because
 `options.seed` has to be in every client for replay to work at all. That is the boundary above, and
-it is unchanged.
+it is unchanged. The third row is hygiene in the same way, and the same replay reads the copied card.
 
-The third row is the one that would need section 5. Nothing about it got better.
+The last row is the one that would need section 5. Nothing about it got better.
 
 **A note on the check being silent rather than strict.** The server stores an action whose faction it
 cannot read, rather than refusing it. Refusing would couple the server to the engine's encoding —

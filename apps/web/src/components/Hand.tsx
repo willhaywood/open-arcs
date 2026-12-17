@@ -97,8 +97,8 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
   /*
    * Whose cards these are — the one place the seat boundary shows up in the rendering.
    *
-   * Rivals' hands are the one genuinely hidden zone in the base game (`observe.ts` has the full
-   * list), so this is the whole of the visible half. It is not a *guarantee*: every client holds the
+   * Rivals' hands are the largest hidden zone in the base game (`observe.ts` has the full list), and
+   * this is their whole visible half. It is not a *guarantee*: every client holds the
    * seed and can replay the journal, which docs/17 section 2 records as a known boundary of the
    * shared-journal design. This stops shoulder-surfing and mis-clicks, not devtools.
    *

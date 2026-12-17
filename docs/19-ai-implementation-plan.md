@@ -2869,6 +2869,9 @@ the action's outcome would do.
   rollout oracles run on the true state, which inflates their labels — section 18 and 20's 12-0
   adjudications and the search-rounds test's re-derived pin used such oracles. With rival hands
   re-dealt, the pinned game-41 position is no longer decided.
+  Since closed in `observe()`: a rival's Copy reaches the bot as a play with no card, the log names
+  no copied card, and the court deck's order is hidden. Foresee's deal also pools rivals' face-down
+  Copies with their hands, so a sampled world no longer knows which cards were copied.
 - **Easy reads as broken rather than weak**: about eight forfeited pips per game against normal's one,
   and it burns cards seizing the initiative, because its fumble applies at every ask.
 - **Seat advantage depends heavily on the board.** In normal-mirror games the first seat wins 37-50%

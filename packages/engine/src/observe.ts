@@ -12,12 +12,18 @@
  * | --- | --- |
  * | `rng` | A bot holding the seed can predict every future die roll and shuffle |
  * | `journal` | Replaying it reconstructs the seed — the same leak by another route |
- * | Rivals' hands | The one genuinely hidden zone in the base game |
+ * | Rivals' hands | Held in hand, and the largest hidden zone in the base game |
+ * | The card behind a rival's Copy | Played face down (rulebook 5.2.2): `roundPlays` keeps the play, not the card |
  * | `unusedLore` | The box's leftovers in shuffled order; the Archivist draws off the top |
+ * | The court deck's order | Face down; a bot reading it knows the next card into the court |
  *
  * Everything else in Arcs is on the table and is passed through: the court, resource slots,
- * declared ambitions, drafted leaders and lore, power, who played what this round. Redacting those
- * would model a game nobody is playing.
+ * declared ambitions, drafted leaders and lore, power, who played what this round (a rival's Copy
+ * as a Copy, without its card). Redacting those would model a game nobody is playing.
+ *
+ * The action discard and the action deck are hidden too, by never being passed: `cards` is not a
+ * field here, for the reason given under `hand` below. The court deck's order is hidden inside
+ * `courtCards` (`courtAsSeen`).
  *
  * ## `hand` is your own, and only your own
  *
@@ -26,6 +32,7 @@
  * the Tracker would carry every rival's hand with it, and the type could not stop it.
  */
 
+import { CourtPile } from './court.js'
 import { CardLocation } from './ids.js'
 import { contentsOf } from './tracker.js'
 import type { BoardVariant } from './board.js'
@@ -43,6 +50,16 @@ import type {
 import type { Tracker } from './tracker.js'
 
 declare const observed: unique symbol
+
+/**
+ * A play of this round as one faction sees it.
+ *
+ * The same as `RoundPlay` except that `cardId` may be missing: a Copy is played face down (rulebook
+ * 5.2.2), so a rival's Copy is seen as a Copy and nothing more. Your own Copy keeps its card, since
+ * you laid it. A distinct type rather than a placeholder string, so a reader that needs the card has
+ * to say what it does without one; nothing in the bots reads it today.
+ */
+export type ObservedRoundPlay = Omit<RoundPlay, 'cardId'> & { readonly cardId: string | undefined }
 
 export interface ObservedState {
   readonly [observed]: true
@@ -72,6 +89,7 @@ export interface ObservedState {
 
   // --- public zones ---------------------------------------------------------
   readonly resources: Tracker
+  /** The court, its deck in no particular order (`courtAsSeen`). */
   readonly courtCards: Tracker
   readonly damaged: readonly string[]
   readonly unslotted: readonly string[]
@@ -82,7 +100,8 @@ export interface ObservedState {
   // --- the round ------------------------------------------------------------
   readonly initiativeOrder: readonly FactionId[]
   readonly lead: Lead | undefined
-  readonly roundPlays: readonly RoundPlay[]
+  /** This round's plays, in order. A rival's Copy is face down, so its `cardId` is absent. */
+  readonly roundPlays: readonly ObservedRoundPlay[]
   readonly seized: FactionId | undefined
   readonly passed: number
   readonly anyBattle: boolean
@@ -107,8 +126,9 @@ export interface ObservedState {
 /**
  * Project full state down to what `faction` may legitimately see.
  *
- * Absent by design: `rng`, `journal`, rivals' hands, `unusedLore`. Add redactions here as hidden
- * zones are introduced — never widen this to pass the full state through.
+ * Absent by design: `rng`, `journal`, rivals' hands, the card behind a rival's Copy, `unusedLore`,
+ * the court deck's order. Add redactions here as hidden zones are introduced — never widen this to
+ * pass the full state through.
  */
 export function observe(state: GameState, self: FactionId): ObservedState {
   const handSizes: Partial<Record<FactionId, number>> = {}
@@ -134,7 +154,7 @@ export function observe(state: GameState, self: FactionId): ObservedState {
     handSizes,
 
     resources: state.resources,
-    courtCards: state.courtCards,
+    courtCards: courtAsSeen(state.courtCards),
     damaged: state.damaged,
     unslotted: state.unslotted,
     planetTypes: state.planetTypes,
@@ -143,7 +163,9 @@ export function observe(state: GameState, self: FactionId): ObservedState {
 
     initiativeOrder: state.initiativeOrder,
     lead: state.lead,
-    roundPlays: state.roundPlays,
+    roundPlays: state.roundPlays.map((p) =>
+      p.kind === 'copy' && p.faction !== self ? { ...p, cardId: undefined } : p,
+    ),
     seized: state.seized,
     passed: state.passed,
     anyBattle: state.anyBattle,
@@ -161,6 +183,23 @@ export function observe(state: GameState, self: FactionId): ObservedState {
     usedThisTurn: state.usedThisTurn,
     loreUsedThisTurn: state.loreUsedThisTurn,
   } as unknown as ObservedState
+}
+
+/**
+ * The court with its deck's order hidden.
+ *
+ * The court deck lies face down, so which card comes up next is unknown to every seat. What it
+ * holds is not: the court cards are all known, and the row, the secured cards and the court
+ * discard are face up, so the deck is whatever is left. Sorting keeps that set and drops the order.
+ *
+ * It also drops one thing the table does know: a card buried goes to the bottom of the deck in
+ * plain view. No bot reads the deck, so nothing is lost today; a bot that comes to want the bottom
+ * needs the buried cards tracked as state, since the order alone cannot say which part is known.
+ */
+function courtAsSeen(court: Tracker): Tracker {
+  const deck = court.contents.get(CourtPile.deck())
+  if (deck === undefined || deck.length < 2) return court
+  return { ...court, contents: new Map(court.contents).set(CourtPile.deck(), [...deck].sort()) }
 }
 
 /**

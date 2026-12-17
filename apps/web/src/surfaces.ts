@@ -58,7 +58,10 @@ export type Surface =
  * listed here rather than anywhere else for the same reason ownership is: a rule about surfaces that
  * lives in two places is a rule that will disagree with itself.
  *
- *   - **`hand`** — rivals' hands are the one genuinely hidden zone in the base game (`observe.ts`).
+ *   - **`hand`** — rivals' hands are hidden (`observe.ts` lists every hidden zone). The other
+ *     hidden card a rival lays, the one behind a face-down Copy, never reaches a surface as an ask:
+ *     the played-cards row draws it as a card back, the log names no card, and the action tray
+ *     names it only on the copier's own screen.
  *   - **`learned`** — the Archivist's five come off the top of `state.unusedLore`, which `observe.ts`
  *     also lists as hidden. Drawing that screen for anyone else would reveal the three they discard,
  *     which is the trap in "a watcher should just see everything".

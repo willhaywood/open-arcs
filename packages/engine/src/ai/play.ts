@@ -406,15 +406,23 @@ const SAMPLES = 5
 /**
  * The same position with every rival's hand re-dealt from the unseen pool.
  *
- * Pool = deck + rivals' hands + discard: exactly the zones `observe` hides from `self`, so a
- * sampled hand is any hand this faction cannot rule out. Sizes are preserved everywhere — the
- * count of a hand is public, its contents are not — and `self`'s own hand never moves. The
- * shuffle consumes the state's generator and the advanced generator is kept, so the deal and the
- * play that follows it draw from one derived stream.
+ * Pool = deck + rivals' hands + rivals' face-down Copies + discard: exactly the cards `observe`
+ * hides from `self`, so a sampled hand is any hand this faction cannot rule out. Sizes are
+ * preserved everywhere — the count of a hand is public, its contents are not — and `self`'s own
+ * hand never moves. The shuffle consumes the state's generator and the advanced generator is kept,
+ * so the deal and the play that follows it draw from one derived stream. Exported for its tests.
  */
-function dealRivals(state: GameState, self: FactionId): GameState {
+export function dealRivals(state: GameState, self: FactionId): GameState {
   const rivals = state.factions.filter((f) => f !== self)
   const hands = rivals.map((r) => [...contentsOf(state.cards, CardLocation.hand(r))])
+  /*
+   * A rival's Copy lies face down in their played pile (rulebook 5.2.2), as unseen as a card in
+   * hand: `observe` shows the play and not the card. Left where it was, every sampled world knew
+   * which cards had been copied, and so that none of them could be in a rival's hand. So each is
+   * pooled, and its slot is dealt a pooled card like any other hidden place. Taken in `roundPlays`
+   * order, which is public, so the same slot draws the same card in observer-identical worlds.
+   */
+  const faceDown = state.roundPlays.filter((p) => p.kind === 'copy' && p.faction !== self)
   const deck = [...contentsOf(state.cards, CardLocation.deck())]
   const discard = [...contentsOf(state.cards, CardLocation.discard())]
   /*
@@ -425,7 +433,7 @@ function dealRivals(state: GameState, self: FactionId): GameState {
    * test that caught this swapped one card between a rival's hand and the deck and watched the
    * replies change.
    */
-  const pool = [...hands.flat(), ...deck, ...discard].sort()
+  const pool = [...hands.flat(), ...faceDown.map((p) => p.cardId), ...deck, ...discard].sort()
   if (pool.length === 0) return state
 
   const [shuffled, nextRng] = shuffle(state.rng, pool)
@@ -452,9 +460,18 @@ function dealRivals(state: GameState, self: FactionId): GameState {
   for (let i = 0; i < rivals.length; i++) {
     cards = moveAll(cards, take(hands[i]!.length), CardLocation.hand(rivals[i]!))
   }
+  /*
+   * The play keeps its place in `roundPlays` and takes the dealt card's id, because the rules read
+   * the card there as well as in the pile: Galactic Bards offers the ambitions of the played card's
+   * strength. A play and its pile left disagreeing would be a world no game can reach.
+   */
+  const dealt = new Map(faceDown.map((p) => [p, take(1)[0]!]))
+  for (const [p, card] of dealt) cards = moveAll(cards, [card], CardLocation.played(p.faction))
   cards = moveAll(cards, take(deck.length), CardLocation.deck())
   cards = moveAll(cards, take(discard.length), CardLocation.discard())
-  return { ...state, cards, rng: nextRng }
+  const roundPlays =
+    dealt.size === 0 ? state.roundPlays : state.roundPlays.map((p) => ({ ...p, cardId: dealt.get(p) ?? p.cardId }))
+  return { ...state, cards, roundPlays, rng: nextRng }
 }
 
 function probeFrom(state: GameState, salt: number): GameState {
@@ -1095,8 +1112,9 @@ export function stepBot(
    *
    * ## The pool is exactly this faction's information set
    *
-   * Deck, every rival's hand, and the discard, pooled and re-dealt with sizes preserved. Those are
-   * precisely the zones `observe` hides; `played` piles and the court are public and stay put.
+   * Deck, every rival's hand, every rival's face-down Copy, and the discard, pooled and re-dealt
+   * with sizes preserved. Those are precisely the cards `observe` hides; the face-up cards in the
+   * `played` piles and the court are public and stay put.
    * A rival's sampled hand can therefore contain any card this faction cannot account for — which
    * is the honest meaning of "they could be holding anything".
    *

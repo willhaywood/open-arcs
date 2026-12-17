@@ -544,7 +544,11 @@ function performCopy(state: GameState, faction: FactionId, cardIdStr: string): R
     cards,
     passed: 0,
     roundPlays: [...state.roundPlays, { faction, cardId: cardIdStr, kind: 'copy' as const }],
-    log: [...state.log, `${faction} copied with ${cardIdStr}`],
+    /*
+     * The line names no card. A Copy is played face down (rulebook 5.2.2) and the log is drawn for
+     * every seat, so naming the card here showed it to the whole table and to the bots' view.
+     */
+    log: [...state.log, `${faction} copied, face down`],
   }
   // Copy grants a single pip, in the lead suit.
   return { state: next, continue: C.then(CheckSeize(faction, 1, lead.suit)) }
