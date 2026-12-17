@@ -42,6 +42,7 @@ import { courtArt } from '../court-slot.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { ESCAPES, owns } from '../surfaces.js'
+import { abilityName } from '../fates.js'
 import { colorOf } from '../theme.js'
 import { cardArt, cardName } from './LeaderCardReader.js'
 
@@ -244,9 +245,10 @@ export function ActionTray({
     const meta = guildAlt(String(list[0]!['alt']))
     rows.push({
       key: card,
-      rail: meta.source === 'lore' ? 'Lore' : 'Court',
+      rail: meta.source === 'lore' ? 'Lore' : meta.source === 'fate' ? 'Fate' : 'Court',
       card: meta.source === 'lore' ? { id: card, kind: 'lore' } : undefined,
-      note: meta.source === 'lore' ? undefined : cardLabel(card),
+      // A fate's own ability card is no Court card: its name is the fate's to give.
+      note: meta.source === 'lore' ? undefined : meta.source === 'fate' ? (abilityName(card) ?? card) : cardLabel(card),
       entries: list.map((a) => {
         const m = guildAlt(String(a['alt']))
         return {

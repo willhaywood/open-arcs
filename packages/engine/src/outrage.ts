@@ -105,10 +105,11 @@ export function provokeOutrage(
 
   /*
    * Outrage also costs you the **secured Guild cards of that suit** — the guilds of that trade
-   * turn on you and leave (`OutrageAction`, game-common.scala:553). Two exemptions, both printed:
+   * turn on you and leave (`OutrageAction`, game-common.scala:553). Three exemptions, all printed:
    *
    *   - a **Loyal** guild stays ("If you Provoke Outrage, keep this card"), which is the first
    *     clause on all five Loyal cards;
+   *   - a card the campaign marks `keptOnOutrage`, its Sycophants, stays for the same words;
    *   - **Guild Loyalty** (lore29, one of the two fan-made cards) keeps all of them.
    *
    * Only guild cards go, and only of the outraged suit; Vox cards are already discarded on use.
@@ -118,7 +119,7 @@ export function provokeOutrage(
   if (!hasLore(state, faction, GUILD_LOYALTY)) {
     for (const id of securedCards(state, faction)) {
       const card = courtCard(id)
-      if (card.kind !== 'guild' || card.suit !== r || card.loyal === true) continue
+      if (card.kind !== 'guild' || card.suit !== r || card.loyal === true || card.keptOnOutrage === true) continue
       courtCards = move(courtCards, id, CourtPile.discard())
       lost.push(id)
     }
@@ -139,7 +140,8 @@ export function provokeOutrage(
   }
   // What a mode keeps on a lost card goes with it: the campaign's Merchant League (`RuleHooks`).
   for (const id of lost) next = state.hooks.cardLost?.(next, faction, id) ?? next
-  return next
+  // And what a mode does when a player provokes one: the campaign's Sycophants (`RuleHooks`).
+  return state.hooks.outrageProvoked?.(next, faction, r) ?? next
 }
 
 function agentInSupply(state: GameState, faction: FactionId): string | undefined {

@@ -2,11 +2,12 @@
  * The act turns over (docs/24 section 5, steps 7 to 14, PR F4): the gated draw, the stop between
  * acts, the next act's setup, the chapter's ambition markers by act, and Act II's end.
  *
- * Four fates are built for Act II, the Pathfinder, the Hegemon, the Pirate and the Blight Speaker
- * (`pathfinder.test.ts`, `hegemon.test.ts`, `pirate.test.ts`, `blight-speaker.test.ts`). That is
- * enough for every table, so every game goes on into Act II. The development option deals the
- * whole set instead, and plays every other fate inert (section 7.1). With too few built, as a test
- * sets up by withdrawing one (`withThreeBuilt`), a game of four ends after Act I.
+ * Five fates are built for Act II, the Pathfinder, the Hegemon, the Planet Breaker, the Pirate and
+ * the Blight Speaker (`pathfinder.test.ts`, `hegemon.test.ts`, `planet-breaker.test.ts`,
+ * `pirate.test.ts`, `blight-speaker.test.ts`). That is enough for every table, so every game goes
+ * on into Act II. The development option deals the whole set instead, and plays every other fate
+ * inert (section 7.1). With too few built, as a test sets up by withdrawing two
+ * (`withThreeBuilt`), a game of four ends after Act I.
  */
 
 import {
@@ -54,17 +55,20 @@ const DEV = { dealUnbuiltFates: true } as const
 const marks = (markers: readonly AmbitionMarker[]): string[] => markers.map((m) => `${m.high}/${m.low}`)
 
 /**
- * The Hegemon's entry for Act II withdrawn for the length of `body`: three fates built, too few for
- * a table of four, as the game stood before the Hegemon was built.
+ * The Hegemon's and the Planet Breaker's entries for Act II withdrawn for the length of `body`:
+ * three fates built, too few for a table of four, as the game stood before the Hegemon was built.
  */
 function withThreeBuilt<T>(body: () => T): T {
   const acts = FATE_ACTS as Record<FateId, Partial<Record<number, FateAct>>>
   const hegemon = acts.hegemon[2]
+  const breaker = acts['planet-breaker'][2]
   delete acts.hegemon[2]
+  delete acts['planet-breaker'][2]
   try {
     return body()
   } finally {
     acts.hegemon[2] = hegemon
+    acts['planet-breaker'][2] = breaker
   }
 }
 
@@ -338,18 +342,21 @@ describe("Act II's setup", () => {
 })
 
 describe('the gated draw', () => {
-  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'pirate', 'blight-speaker']
+  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker']
 
   it('deals only built fates once there are enough for the table, and a player may keep only a built fate', () => {
     expect(FATE_SETS.B.filter((fate) => isBuilt(fate, 2))).toEqual(BUILT)
-    // Red completed; the others failed. Four built fates for four players: one card each, no second.
+    // Red completed; the others failed. Five built fates for four players: one card each, and the
+    // fifth to the first who failed, in turn order, as a second card to choose from.
     const r = endActOne(afterSetup(4, 5, false).state, { yellow: 2, blue: 3, white: 1 })
     const chosen = SEATS.map((f) => campaignState(r.state).nextFates[f]!)
-    expect([...chosen].sort()).toEqual([...BUILT].sort())
+    expect(new Set(chosen).size).toBe(4)
+    for (const fate of chosen) expect(BUILT).toContain(fate)
     // Red's Steward is not built for Act II, so red takes the card drawn and is not asked.
     expect(r.state.log).toContain(`Intermission: red completed their objective and draws a Fate card, and takes it: the Steward is not built for Act II`)
-    expect(r.state.log.filter((l) => / failed their objective, returns the \w+ to the box and draws a Fate card$/.test(l))).toHaveLength(3)
-    expect(r.state.log.some((l) => l.endsWith('chose a Fate card'))).toBe(false)
+    expect(r.state.log.filter((l) => / failed their objective, returns the \w+ to the box and draws a Fate card$/.test(l))).toHaveLength(2)
+    expect(r.state.log.filter((l) => / failed their objective, returns the \w+ to the box and draws two Fate cards$/.test(l))).toHaveLength(1)
+    expect(r.state.log.filter((l) => l.endsWith('chose a Fate card'))).toHaveLength(1)
     // Every fate chosen is built, so Act II can be played without the option.
     expect(r.continue.kind === 'ask' && r.continue.actions[0]!.type).toBe('campaign/act-setup')
   })
@@ -410,22 +417,23 @@ describe('a game played through Act II under the development option', () => {
     expect(begun!.power).toEqual(between!.power)
 
     // Act II's end. A fate played inert resolved no card and lost no Power, and its player drew two.
-    // This table dealt two fates that are built, the Pirate and the Blight Speaker, which resolved their own cards.
+    // This table dealt three fates that are built, the Pirate, the Blight Speaker and the Planet
+    // Breaker, which resolved their own cards.
     if (r.continue.kind !== 'gameOver') return
     expect(r.state.act).toBe(2)
     expect(r.continue.reason).toMatch(/^Act II ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
     const played = campaignState(begun!).fates
     const built = SEATS.filter((f) => isBuilt(played[f]!, 2))
-    expect(built.map((f) => played[f])).toEqual(['pirate', 'blight-speaker'])
+    expect(built.map((f) => played[f])).toEqual(['pirate', 'blight-speaker', 'planet-breaker'])
     for (const f of SEATS) {
       const resolution = resolutionOf(r.state, f, 2)
       if (built.includes(f)) expect(resolution, f).toMatchObject({ act: 2, fate: played[f], applied: false })
       else expect(resolution, f).toBeUndefined()
       expect(FATE_SETS.C).toContain(campaignState(r.state).nextFates[f])
     }
-    expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(2)
+    expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(1)
     const lost = r.state.log.slice(begunAt).filter((l) => / and lost -?\d+ Power$/.test(l))
-    expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pathfinder|Pirate|Blight Speaker), failed their objective by `).test(l)))).toBe(true)
+    expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pathfinder|Pirate|Blight Speaker|Planet Breaker), failed their objective by `).test(l)))).toBe(true)
     for (const f of SEATS) {
       const was = campaignState(r.state).actPower[f] ?? 0
       expect(r.state.power[f], f).toBe(was > 1 ? was - Math.floor(was / 2) : was)

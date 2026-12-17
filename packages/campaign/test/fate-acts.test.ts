@@ -99,11 +99,11 @@ describe('the Fate cards', () => {
     ])
   })
 
-  it('are built for Act I if they are "A" fates, the Pathfinder, the Hegemon, the Pirate and the Blight Speaker for Act II, and none for Act III yet', () => {
+  it('are built for Act I if they are "A" fates, the four Flagship fates and the Blight Speaker for Act II, and none for Act III yet', () => {
     for (const fate of FATES) expect(isBuilt(fate, 1), fate).toBe(true)
     for (const fate of [...FATE_SETS.B, ...FATE_SETS.C]) expect(isBuilt(fate, 1), fate).toBe(false)
     const all: readonly FateId[] = [...FATE_SETS.A, ...FATE_SETS.B, ...FATE_SETS.C]
-    expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['pathfinder', 'hegemon', 'pirate', 'blight-speaker'])
+    expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker'])
     expect(all.filter((fate) => isBuilt(fate, 3))).toEqual([])
     expect(isBuilt('judge', 1)).toBe(false)
     expect(isBuilt('nobody' as FateId, 1)).toBe(false)

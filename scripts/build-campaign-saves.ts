@@ -27,7 +27,10 @@
  * setup's Flagship to place, the Hoard's question after a steal, and the Pirate Fleet's raid dice
  * on offer. Two are the Pathfinder's, in games of three: its setup's secret, and Uncovering Clues
  * on offer. Three are the Hegemon's, in games of four: its setup's scrap, Planting Banners on
- * offer, and Call Bodies on offer with Banners on the map. The last eight are a Flagship's, under the development option that gives a player one when
+ * offer, and Call Bodies on offer with Banners on the map. Four are the Planet Breaker's, in games
+ * of three: its setup's Flagship to place with the Fragments on the map, Repair Hammer on offer,
+ * Sycophants' ships offered after an Outrage, and Sycophants' Prelude on offer. The last eight are
+ * a Flagship's, under the development option that gives a player one when
  * setup ends: the system to place it in, the first chapter with its board set, a Build with slots
  * of the board open, a Repair of a piece built damaged on it, a Move from the Flagship's system,
  * a Prelude with the Slipstream Drive on offer, and a battle each way, the Flagship attacking and
@@ -56,7 +59,9 @@ import {
   favorsOf,
   flagshipSites,
   flagshipSystem,
+  fragmentsOnMap,
   freshBoardStarports,
+  FRAGMENTS,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
@@ -64,10 +69,12 @@ import {
   leagueTokens,
   objectiveOf,
   openSlots,
+  planetBreakerOf,
   portalSearch,
   slipstreamReady,
   slotLabel,
   spawnSystems,
+  takeableFragments,
   teachSlots,
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
@@ -1139,6 +1146,109 @@ function hegemon(): Parked[] {
   return [setup, plant, bodies]
 }
 
+/**
+ * The Planet Breaker (docs/26 PR H4), in games of three, which reach Act II with no option. A
+ * player dealt the Planet Breaker takes it, sends its fleets and its Flagship onto Fragments,
+ * Repairs whenever Repair Hammer is open, and places Sycophants' ships whenever offered. Four saves:
+ * its setup's question, the Flagship's system, with the six Fragments on the map; a Repair with
+ * Repair Hammer on offer, the most Fragments taken that a game reached; Sycophants' offer, once its
+ * holder has provoked Outrage; and a Prelude with Sycophants' 3 ships on offer.
+ */
+function planetBreaker(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  let setup: Parked | undefined
+  let repair: (Parked & { score: number }) | undefined
+  let sycophants: Parked | undefined
+  let prelude: Parked | undefined
+  const done = (): boolean =>
+    setup !== undefined && sycophants !== undefined && prelude !== undefined && (repair?.score ?? -1) >= FRAGMENTS - 1
+  for (let seed = 1; seed <= SEEDS && !done(); seed++) {
+    const options = campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) })
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const breaker = planetBreakerOf(r.state)
+      const who = `${ask.faction}, the Planet Breaker,`
+      const taken = FRAGMENTS - fragmentsOnMap(r.state).length
+      if (setup === undefined && ask.faction === breaker && ask.actions[0]!.type === 'campaign/flagship-place') {
+        setup = {
+          file: 'planet-breaker-setup.json',
+          what: `${who} is at its Act II setup: a system for its Flagship, the ${FRAGMENTS} Hammer Fragments on the map`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      const hammer = ask.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'hammer')
+      if (hammer && taken > (repair?.score ?? -1)) {
+        repair = {
+          file: 'planet-breaker-repair.json',
+          what: `${who} is at a Repair with Repair Hammer on offer at ${takeableFragments(r.state, ask.faction).join(', ')} (${taken} of ${FRAGMENTS} Fragments taken)`,
+          seed,
+          options,
+          result: r,
+          score: taken,
+        }
+      }
+      if (sycophants === undefined && ask.actions[0]!.type === 'campaign/planet-breaker-sycophants') {
+        sycophants = {
+          file: 'planet-breaker-sycophants.json',
+          what: `${who} has provoked Outrage: Sycophants' 2 fresh ships at a planet of that type, or Decline`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      if (prelude === undefined && ask.actions.some((a) => a.type === 'turn/prelude-guild' && a['card'] === 'f11-02')) {
+        prelude = { file: 'planet-breaker-prelude.json', what: `${who} is at a Prelude with Sycophants' 3 ships on offer`, seed, options, result: r }
+      }
+      r = applyExternal(r, breaking(ask, r.state, breaker, seed, i), registry)
+    }
+  }
+  if (setup === undefined) throw new Error("no game of three reached the Planet Breaker's setup")
+  if (repair === undefined) throw new Error('no Planet Breaker had Repair Hammer on offer')
+  if (sycophants === undefined) throw new Error("no Planet Breaker was offered Sycophants' ships")
+  if (prelude === undefined) throw new Error("no Planet Breaker had Sycophants' Prelude on offer")
+  return [setup, repair, sycophants, prelude]
+}
+
+/** The seeded player, but the Planet Breaker goes for the Fragments, Repairs for them, and takes Sycophants' ships. */
+function breaking(ask: Ask, state: GameState, breaker: FactionId | undefined, seed: number, i: number): Action {
+  const fate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'planet-breaker')
+  if (fate !== undefined) return fate
+  if (ask.faction === breaker) {
+    const own = ask.actions.find(
+      (a) =>
+        a.type === 'campaign/planet-breaker-repair' ||
+        a.type === 'campaign/planet-breaker-sycophants' ||
+        (a.type === 'action/guild-alt' && a['alt'] === 'hammer'),
+    )
+    if (own !== undefined) return own
+    if (takeableFragments(state, breaker).length > 0) {
+      const repair = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Repair')
+      if (repair !== undefined) return repair
+    }
+    const fragments = fragmentsOnMap(state)
+    const onto = ask.actions.find((a) => typeof a['to'] === 'string' && fragments.includes(a['to'] as SystemId))
+    if (onto !== undefined) return onto
+    const slip = ask.actions.find((a) => a.type === 'campaign/slipstream' || a.type === 'campaign/slipstream-pick')
+    if (slip !== undefined && (seed + i) % 3 !== 0) return slip
+    // Battles with the most raid dice, to raze a city and so provoke Outrage, for Sycophants.
+    const battle = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Battle')
+    if (battle !== undefined && (seed + i) % 2 === 0) return battle
+    const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
+    if (rolls.length > 0) return [...rolls].sort((a, b) => Number(b['raid']) - Number(a['raid']))[0]!
+    const move = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Move')
+    if (move !== undefined && (seed + i) % 2 === 0) return move
+  }
+  // The Planet Breaker keeps Sycophants for the Outrage, rather than spend it in a Prelude.
+  const choices = ask.actions.filter(
+    (a) => a.type !== 'turn/prelude-discard' && !(ask.faction === breaker && a.type === 'turn/prelude-guild' && a['card'] === 'f11-02'),
+  )
+  return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
+}
+
 /** The seeded player, but the Hegemon plants, slips its Flagship on to new planets, and calls on the Song. */
 function heralding(ask: Ask, hegemon: FactionId | undefined, seed: number, i: number): Action {
   if (ask.faction === hegemon) {
@@ -1370,7 +1480,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1442,6 +1552,16 @@ const readme = [
   'offer at its Flagship\'s planet. In `hegemon-song.json` it is at a Build with Call Bodies among',
   'the card actions and Banners on the map: click a Banner\'s planet for 2 fresh ships, or Move',
   'between planets with Banners as if they were adjacent.',
+  '',
+  'The `planet-breaker-` games are games of three, which go on into Act II with no option, and a',
+  'player dealt the Planet Breaker chose it. `planet-breaker-setup.json` is its setup: click a',
+  'system for its Flagship, with a Hammer Fragment on each of the six planets of the symbol rolled.',
+  'In `planet-breaker-repair.json` the Planet Breaker is at a Repair with Repair Hammer among the',
+  'card actions: click a Fragment in a system it controls to take it and place a fresh ship there.',
+  '`planet-breaker-sycophants.json` is Sycophants\' offer after the Planet Breaker provoked',
+  'Outrage: click a planet of that type for 2 fresh ships, or Decline. In',
+  '`planet-breaker-prelude.json` it is at a Prelude with Sycophants\' 3 ships among the Guild',
+  'abilities.',
   '',
   'The `flagship-` games are set up with the development option that gives red a Flagship when',
   'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',

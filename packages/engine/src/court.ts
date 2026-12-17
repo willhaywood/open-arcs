@@ -111,6 +111,12 @@ export interface CourtCard {
    * every condition reads `(r.is(X) && !outraged(X)) || f.hasGuild(LoyalX)`).
    */
   readonly loyal?: boolean
+  /**
+   * Kept when its holder Provokes Outrage of its suit, as a Loyal guild is, but with none of a
+   * Loyal guild's Prelude grants: the campaign's Sycophants ("When you Provoke Outrage, you keep
+   * this card").
+   */
+  readonly keptOnOutrage?: boolean
 }
 
 const guild = (
@@ -215,6 +221,20 @@ export const SPORE_SHIPS = 'f13-02'
 export const PIRATE_FLEET = 'f12-03'
 
 /**
+ * Sycophants, the Planet Breaker's Guild card. Its holder keeps it when they Provoke Outrage, and
+ * the ships it places then are the mode's to offer. Its Prelude places 3 ships, as a ship
+ * placer's does (`prelude.ts`).
+ */
+export const SYCOPHANTS = 'f11-02'
+
+/**
+ * Hammer Fragments, the Planet Breaker's ability card, by the side its Repair Hammer is printed
+ * on. It is not a Court card: the fate holds it, so whether a player has it is the mode's to say.
+ * Its Repair Hammer is the mode's to resolve.
+ */
+export const HAMMER_FRAGMENTS = 'f11-03a'
+
+/**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
  *
@@ -233,6 +253,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(FAITHFUL_DISCIPLES, 'Faithful Disciples', 'Relic', 0),
   guild(SPORE_SHIPS, 'Spore Ships', 'Psionic', 0),
   guild(PIRATE_FLEET, 'Pirate Fleet', 'Weapon', 0),
+  { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0), keptOnOutrage: true },
 ]
 
 const BY_ID = new Map(

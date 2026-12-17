@@ -31,6 +31,7 @@ import {
   IMPERIAL_AUTHORITY,
   PARADE_FLEETS,
   SPORE_SHIPS,
+  SYCOPHANTS,
   applyExternal,
   move,
   place,
@@ -49,7 +50,7 @@ import { FateReaderBody, fateFaces, readInFull } from '../src/components/FateRea
 import { ActTwoCards } from '../src/components/GameOverScreen.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
 import { PlayerBoards } from '../src/components/PlayerBoards.js'
-import { fateSheet, fateSheets, giveFate, objectiveMoves, objectiveProgress, seatedFates } from '../src/fates.js'
+import { abilityName, fateSheet, fateSheets, giveFate, objectiveMoves, objectiveProgress, seatedFates } from '../src/fates.js'
 import { gameRegistry } from '../src/registry.js'
 
 const registry = gameRegistry()
@@ -256,8 +257,8 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act II, as the development option deals it: the Planet Breaker and a kept Steward, neither built for it.
-    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'planet-breaker' }, objectives: {} })
+    // Act II, as the development option deals it: the Pacifist and a kept Steward, neither built for it.
+    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'pacifist' }, objectives: {} })
     for (const f of ['red', 'blue'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -288,6 +289,30 @@ describe('a fate, read off the game', () => {
     expect(html).toContain('Contact an Ancient Intelligence')
     expect(html).toContain('5/14')
     expect(fateSheet(state, 'blue')!.objective).toBe('not built yet')
+  })
+
+  it('reads the Planet Breaker in Act II: its marker from 12, and Sycophants held', () => {
+    const base = campaign(FOUR, 'blue')
+    const state = withCampaignState(
+      { ...base, act: 2, courtCards: place(base.courtCards, [SYCOPHANTS], CourtPile.secured('red')) },
+      { fates: { ...campaignState(base).fates, red: 'planet-breaker' }, objectives: { red: 10 } },
+    )
+    expect(fateSheet(state, 'red')).toMatchObject({
+      fate: 'planet-breaker',
+      objective: 'Repair the Planet Hammer',
+      left: 10,
+      start: 12,
+      cards: [{ id: SYCOPHANTS, name: 'Sycophants', kind: 'guild', holder: 'red', where: 'held by red' }],
+    })
+  })
+})
+
+describe("a fate's own ability card, named off the table", () => {
+  it('is named by its id, for the card actions it offers; any other card is none', () => {
+    expect(abilityName('f11-03a')).toBe('Hammer Fragments')
+    expect(abilityName('f08-03')).toBe('Spreading the Faith')
+    expect(abilityName(DEALMAKERS)).toBeUndefined()
+    expect(abilityName('bc01')).toBeUndefined()
   })
 })
 
@@ -338,16 +363,16 @@ describe('the fate reader', () => {
   })
 
   it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
-    expect(fateFaces('planet-breaker').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
-      ['Objective', 'f11/f11-01b.webp'],
-      ['Fate card', 'fate/fate11.webp'],
-      ['Setup', 'f11/f11-01a.webp'],
+    expect(fateFaces('pacifist').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f14/f14-01b.webp'],
+      ['Fate card', 'fate/fate14.webp'],
+      ['Setup', 'f14/f14-01a.webp'],
     ])
     const html = renderToStaticMarkup(
-      createElement(FateReaderBody, { fate: 'planet-breaker', face: 'fate', onFace: noop, onClose: noop }),
+      createElement(FateReaderBody, { fate: 'pacifist', face: 'fate', onFace: noop, onClose: noop }),
     )
-    expect(html).toContain('fate/fate11.webp')
-    expect(html).toContain('Planet Breaker')
+    expect(html).toContain('fate/fate14.webp')
+    expect(html).toContain('Pacifist')
     expect(html).toContain('Fate for Act II')
     expect(html).toContain('Act II is not built yet')
   })
@@ -358,7 +383,8 @@ describe('the fate reader', () => {
     expect(readInFull('pirate', 2)).toBe(true)
     expect(readInFull('pathfinder', 2)).toBe(true)
     expect(readInFull('hegemon', 2)).toBe(true)
-    expect(readInFull('planet-breaker', 2)).toBe(false)
+    expect(readInFull('planet-breaker', 2)).toBe(true)
+    expect(readInFull('pacifist', 2)).toBe(false)
     // The Hegemon's lore, its ability and the law it brings into force.
     expect(
       fateFaces('hegemon', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
@@ -379,6 +405,18 @@ describe('the fate reader', () => {
       ['Setup', 'f09/f09-01a.webp', undefined],
       ['Uncovering Clues', 'f09/f09-02.webp', "the Pathfinder's own ability"],
       ['Clues to the Portal', 'f09/f09-03.webp', "held by the player to the Pathfinder's right"],
+    ])
+    // The Planet Breaker's Guild card, both sides of its ability card, and the lore it gains in play.
+    expect(
+      fateFaces('planet-breaker', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
+    ).toEqual([
+      ['Objective', 'f11/f11-01b.webp', undefined],
+      ['Fate card', 'fate/fate11.webp', undefined],
+      ['Setup', 'f11/f11-01a.webp', undefined],
+      ['Sycophants', 'f11/f11-02.webp', undefined],
+      ['Hammer Fragments', 'f11/f11-03a.webp', "the Planet Breaker's own ability"],
+      ['Breaking Worlds', 'f11/f11-03b.webp', "the Planet Breaker's own ability"],
+      ['Planet Hammer', 'f11/f11-04.webp', 'gained with the sixth Hammer Fragment'],
     ])
     expect(fateFaces('pirate', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
       ['Objective', 'f12/f12-01b.webp'],

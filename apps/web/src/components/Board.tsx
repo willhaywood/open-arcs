@@ -23,7 +23,7 @@ import {
   withArticle,
 } from '@arcs/engine'
 import type { Action, ColorId, Continue, GameState, SystemInfo } from '@arcs/engine'
-import { FLEET_REPLENISHED, golemGate, golemsInPlay, portalSearch } from '@arcs/campaign'
+import { FLEET_REPLENISHED, campaignState, fragmentsOnMap, golemGate, golemsInPlay, portalSearch } from '@arcs/campaign'
 import { useEffect, useRef, useState } from 'react'
 
 import { store, useBotUi } from '../store.js'
@@ -133,7 +133,11 @@ function uprisingSystems(
       a.type === 'campaign/pathfinder-secret' ||
       // The Hegemon's Song of the Banner: the planet with a Banner it calls on.
       a.type === 'campaign/hegemon-spirits' ||
-      a.type === 'campaign/hegemon-bodies'
+      a.type === 'campaign/hegemon-bodies' ||
+      // The Planet Breaker's Repair Hammer, a Fragment's planet, and Sycophants' ships, a planet of
+      // the type of the Outrage provoked.
+      a.type === 'campaign/planet-breaker-repair' ||
+      a.type === 'campaign/planet-breaker-sycophants'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -801,7 +805,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   const placeType = [...uprising.map.values()][0]?.type
   const voxOut =
     cont.kind === 'ask' && uprising.map.size > 0
-      ? cont.actions.find((a) => a.type === 'vox/done' || a.type === 'action/skip')
+      ? cont.actions.find((a) => a.type === 'vox/done' || a.type === 'action/skip' || a.type === 'campaign/planet-breaker-decline')
       : undefined
   const riflesOut =
     cont.kind === 'ask' && rifles.map.size > 0
@@ -932,6 +936,7 @@ export function Board({ state, cont }: Props): JSX.Element {
 
         <GolemsOnMap state={state} />
         <CluesOnMap state={state} />
+        <FragmentsOnMap state={state} />
 
         {fleet !== null ? (
           <FleetPicker state={state} choice={fleet} scale={unitsPerPx} />
@@ -1291,6 +1296,10 @@ export function Board({ state, cont }: Props): JSX.Element {
                                     ? 'Call Spirits — click a planet with a Banner to gain 2 of its resource'
                                     : placeType === 'campaign/hegemon-bodies'
                                       ? 'Call Bodies — click a Banner to place 2 fresh ships there'
+                                      : placeType === 'campaign/planet-breaker-repair'
+                                        ? 'Repair Hammer — click a Hammer Fragment you control: take it and place a fresh ship'
+                                        : placeType === 'campaign/planet-breaker-sycophants'
+                                          ? `Sycophants — click a ${(campaignState(state).sycophants?.types ?? []).join(' or ')} planet to place 2 fresh ships`
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1638,6 +1647,37 @@ function CluesOnMap({ state }: { state: GameState }): JSX.Element | null {
             height={CLUE_SIZE}
           >
             <title>{t.title}</title>
+          </image>
+        )
+      })}
+    </g>
+  )
+}
+
+/**
+ * Campaign: the Planet Breaker's Hammer Fragments, each at its planet until the Planet Breaker
+ * takes it (`packages/campaign/src/planet-breaker.ts`). Each sits on the lower edge of its
+ * planet's ring, across from a Clue, and takes no clicks: Repair Hammer's pick is the system.
+ */
+function FragmentsOnMap({ state }: { state: GameState }): JSX.Element | null {
+  const fragments = fragmentsOnMap(state)
+  if (fragments.length === 0) return null
+  return (
+    <g className="fragments" pointerEvents="none">
+      {fragments.map((s) => {
+        const { cx, cy, r } = centreOf(state, s)
+        return (
+          <image
+            key={s}
+            className="fragment-on-map"
+            data-system={s}
+            href={asset('game-assets/figure/hammer.webp')}
+            x={cx - r * 0.66 - CLUE_SIZE / 2}
+            y={cy + r * 0.66 - CLUE_SIZE / 2}
+            width={CLUE_SIZE}
+            height={CLUE_SIZE}
+          >
+            <title>{`A Hammer Fragment at ${s}`}</title>
           </image>
         )
       })}

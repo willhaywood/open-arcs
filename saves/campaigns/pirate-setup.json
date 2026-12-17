@@ -343,12 +343,10 @@
     "battle/finish(ctx={\"faction\":\"red\",\"system\":\"5-Crescent\",\"enemy\":\"yellow\",\"self\":0,\"intercepted\":0,\"ships\":0,\"buildings\":0,\"keys\":0,\"dice\":[{\"die\":\"Skirmish\",\"face\":6}],\"razed\":false,\"then\":{\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Aggression\",\"done\":1,\"total\":2},\"tookTrophies\":false},faction=\"red\")",
     "action/take(action=\"Secure\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Aggression\",\"done\":2,\"total\":2})",
     "action/secure(faction=\"red\",slot=3,then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Aggression\",\"done\":2,\"total\":2})",
-    "campaign/choose-fate(faction=\"yellow\",fate=\"blight-speaker\",then={\"type\":\"campaign/act-over\"})",
-    "campaign/choose-fate(faction=\"red\",fate=\"pirate\",then={\"type\":\"campaign/act-over\"})",
+    "campaign/choose-fate(faction=\"yellow\",fate=\"pirate\",then={\"type\":\"campaign/act-over\"})",
+    "campaign/choose-fate(faction=\"red\",fate=\"hegemon\",then={\"type\":\"campaign/act-over\"})",
     "campaign/act-setup(faction=\"yellow\")",
     "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-blight\",\"part\":\"planets\"})",
-    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-ambitions\"})",
-    "campaign/blight-speaker-scrap(faction=\"yellow\",figure=\"yellow/Ship/7\",left=2,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"})",
-    "campaign/blight-speaker-scrap(faction=\"yellow\",figure=\"yellow/Ship/8\",left=1,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"})"
+    "campaign/event-continue(faction=\"yellow\",then={\"type\":\"campaign/act-ambitions\"})"
   ]
 }

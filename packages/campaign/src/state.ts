@@ -391,6 +391,29 @@ export interface CampaignState {
   readonly nextFates: Readonly<Partial<Record<FactionId, FateId>>>
   /** The Pathfinder's search for the Portal in Act II (`pathfinder.ts`), from their setup on. */
   readonly portal: PortalSearch | undefined
+  /** The Planet Breaker's Hammer Fragments in Act II (`planet-breaker.ts`), from their setup on. */
+  readonly hammer: PlanetHammer | undefined
+  /**
+   * Sycophants' ships, offered once its holder has provoked Outrage, and what play was about to do
+   * when the offer was asked (`planet-breaker.ts`). Undefined at every other time.
+   */
+  readonly sycophants: SycophantsOffer | undefined
+}
+
+/** The Planet Breaker's Hammer Fragments (`planet-breaker.ts`). */
+export interface PlanetHammer {
+  readonly planetBreaker: FactionId
+  /** The planets with a Hammer Fragment on them, in the board's order. The ones taken are on the card. */
+  readonly fragments: readonly SystemId[]
+}
+
+/** Sycophants' offer of ships, noted as its holder provokes Outrage (`planet-breaker.ts`). */
+export interface SycophantsOffer {
+  readonly faction: FactionId
+  /** The types of each Outrage provoked since it was noted: its ships go at a planet of one of them. */
+  readonly types: readonly Resource[]
+  /** What play was about to do when the offer was asked. Undefined until it is. */
+  readonly resume: Continue | undefined
 }
 
 /** A Clue token at a planet: a Check, or an X. */
@@ -467,6 +490,8 @@ const NOT_STARTED: CampaignState = {
   nextFateDraw: {},
   nextFates: {},
   portal: undefined,
+  hammer: undefined,
+  sycophants: undefined,
 }
 
 /**

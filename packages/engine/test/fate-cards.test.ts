@@ -26,6 +26,7 @@ import {
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
+  HAMMER_FRAGMENTS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_COUNCIL,
   isProtected,
@@ -42,8 +43,10 @@ import {
   SPORE_SHIPS,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  PLANET_HAMMER,
   SONG_OF_THE_BANNER,
   SPREADING_THE_FAITH,
+  SYCOPHANTS,
   advance,
   altsFor,
   attachedTo,
@@ -55,6 +58,7 @@ import {
   findLore,
   gain,
   guildAlt,
+  guildPreludes,
   hasGuild,
   locationOf,
   loreCard,
@@ -64,7 +68,9 @@ import {
   parseFigureId,
   place,
   placesInDeclared,
+  provokeOutrage,
   recoverSlots,
+  rules,
   register,
   slotsInCourt,
   slotsOf,
@@ -122,6 +128,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       FAITHFUL_DISCIPLES,
       SPORE_SHIPS,
       PIRATE_FLEET,
+      SYCOPHANTS,
     ])
   })
 
@@ -258,7 +265,14 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
   it('Imperial Authority is lore, by either lookup, and reads as lore in the court', () => {
     expect(loreCard(IMPERIAL_AUTHORITY)).toEqual({ id: 'f01-02', name: 'Imperial Authority', set: 'fate' })
     expect(findLore(IMPERIAL_AUTHORITY)).toBe(loreCard(IMPERIAL_AUTHORITY))
-    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY, GOLEM_BEACON, GOLEM_HEARTH, PIRATE_HOARD, SONG_OF_THE_BANNER])
+    expect(FATE_LORE.map((c) => c.id)).toEqual([
+      IMPERIAL_AUTHORITY,
+      GOLEM_BEACON,
+      GOLEM_HEARTH,
+      PIRATE_HOARD,
+      SONG_OF_THE_BANNER,
+      PLANET_HAMMER,
+    ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })
 
@@ -712,5 +726,69 @@ describe('wouldPlace: first, tied for first, or second alone', () => {
     expect(placesInDeclared(tyrant, 'blue')).toBe(false)
     const keeper: GameState = { ...state, declared: [{ ambition: 'Keeper', marker: { high: 3, low: 2 }, round: 1 }] }
     expect(placesInDeclared(keeper, 'red')).toBe(wouldPlace(state, 'red', 'Keeper'))
+  })
+})
+
+describe("the Planet Breaker's cards: Sycophants and Hammer Fragments", () => {
+  /** Red holds Sycophants and Arms Union, both Weapon cards. */
+  function armed(): GameState {
+    const state = holding(base(), 'red', SYCOPHANTS)
+    return { ...state, courtCards: move(state.courtCards, 'bc11', CourtPile.secured('red')) }
+  }
+
+  it('Sycophants is a protected Weapon Guild card, kept when its holder Provokes Outrage', () => {
+    expect(courtCard(SYCOPHANTS)).toMatchObject({ name: 'Sycophants', kind: 'guild', suit: 'Weapon', keys: 0, keptOnOutrage: true })
+    expect(isProtected(SYCOPHANTS)).toBe(true)
+    const next = provokeOutrage(armed(), 'red', 'Weapon')
+    expect(hasGuild(next, 'red', SYCOPHANTS)).toBe(true)
+    expect(hasGuild(next, 'red', 'bc11')).toBe(false)
+    expect(next.log.at(-1)).toBe('red lost Arms Union to the outrage')
+  })
+
+  it('a mode hears of each Outrage provoked, once its cards are gone (`outrageProvoked`)', () => {
+    const heard: string[] = []
+    const state: GameState = {
+      ...armed(),
+      hooks: {
+        outrageProvoked: (s, faction, r) => {
+          const done = s.outraged[faction]?.includes(r) === true && !hasGuild(s, 'red', 'bc11')
+          heard.push(`${faction} ${r}${done ? '' : ', too soon'}`)
+          return { ...s, log: [...s.log, 'heard'] }
+        },
+      },
+    }
+    const next = provokeOutrage(provokeOutrage(state, 'red', 'Weapon'), 'yellow', 'Fuel')
+    expect(heard).toEqual(['red Weapon', 'yellow Fuel'])
+    expect(next.log.filter((l) => l === 'heard')).toHaveLength(2)
+    // A hook with nothing to say leaves the state as the rule left it.
+    const quiet = { ...armed(), hooks: { outrageProvoked: () => undefined } }
+    const said = provokeOutrage(quiet, 'red', 'Weapon')
+    const plain = provokeOutrage(armed(), 'red', 'Weapon')
+    expect(said.log).toEqual(plain.log)
+    expect(said.outraged).toEqual(plain.outraged)
+    expect(contentsOf(said.courtCards, CourtPile.secured('red'))).toEqual(contentsOf(plain.courtCards, CourtPile.secured('red')))
+  })
+
+  it("Sycophants' Prelude places 3 ships as a ship placer's does, or is a plain discard with no ship to place", () => {
+    const state = holding(base(), 'red', SYCOPHANTS)
+    expect(state.board.systems.some((s) => rules(state, 'red', s))).toBe(true)
+    expect(guildPreludes(state, 'red')).toContainEqual({ kind: 'ships', card: SYCOPHANTS })
+    let figures = state.figures
+    for (const id of contentsOf(figures, Location.reserve('red')).filter((id) => parseFigureId(id).piece === 'Ship')) {
+      figures = move(figures, id, Location.system(state.board.systems[0]!))
+    }
+    const none = guildPreludes({ ...state, figures }, 'red').filter((g) => g.card === SYCOPHANTS)
+    expect(none).toEqual([{ kind: 'discard-card', card: SYCOPHANTS }])
+  })
+
+  it("Repair Hammer is the fate's own alternative to Repair, open where the mode says", () => {
+    expect(guildAlt('hammer')).toMatchObject({ card: HAMMER_FRAGMENTS, source: 'fate', on: 'Repair' })
+    expect(FATE_ALTS.map((a) => a.id)).toContain('hammer')
+    const state = base()
+    expect(altsFor(state, 'red', 'Repair').map((a) => a.id)).not.toContain('hammer')
+    const open = { ...state, hooks: { altReady: (_s: GameState, f: FactionId, alt: string) => f === 'red' && alt === 'hammer' } }
+    expect(altsFor(open, 'red', 'Repair').map((a) => a.id)).toEqual(['hammer'])
+    expect(altsFor(open, 'yellow', 'Repair').map((a) => a.id)).toEqual([])
+    expect(altsFor(open, 'red', 'Build').map((a) => a.id)).not.toContain('hammer')
   })
 })

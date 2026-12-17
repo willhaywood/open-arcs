@@ -56,6 +56,16 @@ offer at its Flagship's planet. In `hegemon-song.json` it is at a Build with Cal
 the card actions and Banners on the map: click a Banner's planet for 2 fresh ships, or Move
 between planets with Banners as if they were adjacent.
 
+The `planet-breaker-` games are games of three, which go on into Act II with no option, and a
+player dealt the Planet Breaker chose it. `planet-breaker-setup.json` is its setup: click a
+system for its Flagship, with a Hammer Fragment on each of the six planets of the symbol rolled.
+In `planet-breaker-repair.json` the Planet Breaker is at a Repair with Repair Hammer among the
+card actions: click a Fragment in a system it controls to take it and place a fresh ship there.
+`planet-breaker-sycophants.json` is Sycophants' offer after the Planet Breaker provoked
+Outrage: click a planet of that type for 2 fresh ships, or Decline. In
+`planet-breaker-prelude.json` it is at a Prelude with Sycophants' 3 ships among the Guild
+abilities.
+
 The `flagship-` games are set up with the development option that gives red a Flagship when
 setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question
 that asks: click a system with red's pieces. `flagship-board.json` is the same game in the first
@@ -112,15 +122,19 @@ where the Hull is open once its Armor is gone.
 | `act-two-begin.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the stop between Acts I and II, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 684 |
 | `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, yellow's first question, with red the Pacifist, yellow the Pirate, blue the Blight Speaker, white the Pathfinder | 1 | 697 |
 | `blight-speaker-setup.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | blue, the Blight Speaker, is at its Act II setup: 2 ships to scrap, then the fleet to replenish | 1 | 688 |
-| `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (7 system(s) to Spawn in, 14 to go) | 55 | 577 |
-| `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (3 offered) | 1 | 325 |
-| `pirate-stash.json` | red Steward, yellow Founder | red, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 1 | 549 |
-| `pirate-fleet.json` | red Steward, yellow Founder | red, the Pirate, choosing dice against yellow in 6-Hex, where only the Pirate Fleet opens raid dice (up to 4): the raid after takes resources only, one for each damaged defending ship (0 on the Hoard now) | 1 | 612 |
-| `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | yellow, to the right of blue, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 431 |
-| `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | red, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 2-Arrow (2 Clue(s) on the map, 7 to go) | 53 | 955 |
-| `hegemon-setup.json` | red Steward, yellow Founder, blue Magnate, white Admiral | yellow, the Hegemon, is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship | 1 | 444 |
-| `hegemon-plant.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at a Prelude with Planting Banners on offer at 2-Arrow (2 Banner(s) on the map) | 2 | 953 |
-| `hegemon-song.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at a Build with Call Bodies on offer (3 Banners on the map) | 2 | 955 |
+| `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | white, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (8 system(s) to Spawn in, 14 to go) | 2 | 643 |
+| `pirate-setup.json` | red Steward, yellow Founder | yellow, the Pirate, is at its Act II setup: a system for its Flagship (6 offered) | 1 | 323 |
+| `pirate-stash.json` | red Steward, yellow Founder | yellow, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 1 | 497 |
+| `pirate-fleet.json` | red Steward, yellow Founder | yellow, the Pirate, choosing dice against red in 1-Crescent, where only the Pirate Fleet opens raid dice (up to 3): the raid after takes resources only, one for each damaged defending ship (1 on the Hoard now) | 5 | 424 |
+| `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | blue, to the right of red, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 433 |
+| `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | red, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 5-Arrow (2 Clue(s) on the map, 7 to go) | 38 | 844 |
+| `hegemon-setup.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship | 1 | 437 |
+| `hegemon-plant.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at a Prelude with Planting Banners on offer at 2-Arrow (2 Banner(s) on the map) | 2 | 655 |
+| `hegemon-song.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at a Build with Call Bodies on offer (4 Banners on the map) | 40 | 917 |
+| `planet-breaker-setup.json` | red Steward, yellow Founder, blue Magnate | blue, the Planet Breaker, is at its Act II setup: a system for its Flagship, the 6 Hammer Fragments on the map | 1 | 431 |
+| `planet-breaker-repair.json` | red Steward, yellow Founder, blue Magnate | red, the Planet Breaker, is at a Repair with Repair Hammer on offer at 2-Crescent (4 of 6 Fragments taken) | 31 | 788 |
+| `planet-breaker-sycophants.json` | red Steward, yellow Founder, blue Magnate | red, the Planet Breaker, has provoked Outrage: Sycophants' 2 fresh ships at a planet of that type, or Decline | 2 | 600 |
+| `planet-breaker-prelude.json` | red Steward, yellow Founder, blue Magnate | blue, the Planet Breaker, is at a Prelude with Sycophants' 3 ships on offer | 1 | 445 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 6-Arrow, a Material planet: the Ship Crane and the Hull Armor open on its board, a ship at the Flagship and one at the Free starport there | 1 | 13 |
