@@ -1670,8 +1670,10 @@ function CluesOnMap({ state }: { state: GameState }): JSX.Element | null {
 
 /**
  * Campaign: the Planet Breaker's Hammer Fragments, each at its planet until the Planet Breaker
- * takes it (`packages/campaign/src/planet-breaker.ts`). Each sits on the lower edge of its
- * planet's ring, across from a Clue, and takes no clicks: Repair Hammer's pick is the system.
+ * takes it (`packages/campaign/src/planet-breaker.ts`). Each sits on its planet's disc, which
+ * lies inside its own system, above the building row across the disc's middle. The ring of
+ * pieces is no guide: its edge can lie beside a neighbor's fleet. A Fragment takes no clicks:
+ * Repair Hammer's pick is the system.
  */
 function FragmentsOnMap({ state }: { state: GameState }): JSX.Element | null {
   const fragments = fragmentsOnMap(state)
@@ -1679,15 +1681,15 @@ function FragmentsOnMap({ state }: { state: GameState }): JSX.Element | null {
   return (
     <g className="fragments" pointerEvents="none">
       {fragments.map((s) => {
-        const { cx, cy, r } = centreOf(state, s)
+        const [x, y] = abovePlanetRow(state, s)
         return (
           <image
             key={s}
             className="fragment-on-map"
             data-system={s}
             href={asset('game-assets/figure/hammer.webp')}
-            x={cx - r * 0.66 - CLUE_SIZE / 2}
-            y={cy + r * 0.66 - CLUE_SIZE / 2}
+            x={x - CLUE_SIZE / 2}
+            y={y - CLUE_SIZE / 2}
             width={CLUE_SIZE}
             height={CLUE_SIZE}
           >
@@ -1743,6 +1745,21 @@ const PIECE_HIT_R = 110
  */
 function HitArea({ cx, cy, r, rivals }: HitCircle & { rivals: readonly HitCircle[] }): JSX.Element {
   return <path className="sys-target" d={hitPath(hitPolygon({ cx, cy, r }, rivals))} />
+}
+
+/**
+ * The centre for a token on a planet's disc, above the building row across its middle: inside the
+ * disc where it is large enough, else clear of the row and over the disc's top edge. A gate has no
+ * planet, so its token goes at the top of its ring of pieces.
+ */
+function abovePlanetRow(state: GameState, id: string): readonly [number, number] {
+  const planet = systemInfo(id).render.planet
+  if (planet === null) {
+    const { cx, cy, r } = centreOf(state, id)
+    return [cx, cy - r]
+  }
+  const [px, py, pr] = planet
+  return [px, py - Math.max(pr - CLUE_SIZE / 2, CLUE_SIZE)]
 }
 
 export function centreOf(state: GameState, id: string): { cx: number; cy: number; r: number } {
