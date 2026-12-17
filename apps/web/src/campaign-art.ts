@@ -11,7 +11,7 @@
  * is a broken image nobody sees locally.
  */
 
-import { ACT_TWO_FATES, FATE, FATES, actTwoCard, isBuilt } from '@arcs/campaign'
+import { ACT_TWO_FATES, FATE, FATES, FATE_SETS, actTwoCard, isBuilt } from '@arcs/campaign'
 import type { FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
 
@@ -140,6 +140,9 @@ export function campaignArtFiles(): string[] {
       ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
     ]
   })
+  // The fates drawn for Act III, chosen by name after Act II: the choice shows each one's Fate card
+  // and nothing more (`AskModal`).
+  const actThree = FATE_SETS.C.map((fate) => `fate/fate${two(FATE[fate].set)}.webp`)
   const empire = [
     ...Object.values(COUNCIL_ART),
     ENVOYS_ART,
@@ -147,5 +150,5 @@ export function campaignArtFiles(): string[] {
     ...Object.values(TITLE_ART),
     ...LAW_CARDS.map((l) => l.id),
   ].map((id) => `empire/${id}.webp`)
-  return [...fates, ...empire]
+  return [...fates, ...actThree, ...empire]
 }

@@ -109,6 +109,11 @@ describe('campaign art', () => {
       'f13/f13-01b.webp',
       'f13/f13-02.webp',
     ])
+    // The fates drawn for Act III are chosen after Act II by their Fate cards, and nothing else of
+    // their sets is drawn.
+    expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f))).toEqual(
+      [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `fate/fate${n}.webp`),
+    )
   })
 
   it('the deploy keeps exactly the cards the screen asks for, in both of its jobs', () => {
