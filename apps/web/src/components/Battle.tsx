@@ -49,6 +49,8 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
   const hitOpts = actions.filter((a) => a.type === 'battle/hit')
   const cancel = actions.find((a) => a.type === 'battle/cancel')
   const done = actions.find((a) => a.type === 'battle/finish')
+  // Campaign: a rival asked whether to battle the Planet Breaker before its Break World, who may Decline.
+  const hold = actions.find((a) => a.type === 'campaign/planet-breaker-hold')
 
   // Resolution: the dice are rolled and hits are being placed. Assignment always ends on a
   // `battle/finish` confirm, so one of these two is present for the whole of it.
@@ -124,7 +126,11 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
     const first = targetOpts[0]!
     return (
       <Shell system={String(first['system'])} faction={String(first['faction'])} enemy={undefined}>
-        <TargetChooser targets={targetOpts} cancel={cancel} />
+        <TargetChooser
+          targets={targetOpts}
+          cancel={cancel ?? hold}
+          prompt={hold !== undefined && cont.kind === 'ask' ? cont.prompt : undefined}
+        />
       </Shell>
     )
   }
@@ -436,12 +442,26 @@ function DiceGather({
  */
 const ALONE_NOTE: Record<string, string> = { false: 'with the Imperial ships', true: 'alone' }
 
-function TargetChooser({ targets, cancel }: { targets: readonly Action[]; cancel: Action | undefined }): JSX.Element {
+/**
+ * Which enemy to attack, or for a regent whether to bring the Imperial ships. A `prompt` given
+ * says why the battle is asked instead, as Break World's does, and a way out other than
+ * `battle/cancel` keeps its own label (Decline).
+ */
+function TargetChooser({
+  targets,
+  cancel,
+  prompt,
+}: {
+  targets: readonly Action[]
+  cancel: Action | undefined
+  prompt?: string | undefined
+}): JSX.Element {
   const regent = targets.some((a) => typeof a['alone'] === 'boolean')
   return (
     <>
       <div className="da-prompt">
-        {regent ? 'Attack with the Imperial ships beside you, or alone?' : 'More than one enemy is here — choose who to attack'}
+        {prompt ??
+          (regent ? 'Attack with the Imperial ships beside you, or alone?' : 'More than one enemy is here — choose who to attack')}
       </div>
       <div className="dg-targets">
         {targets.map((a, i) => {
@@ -463,7 +483,7 @@ function TargetChooser({ targets, cancel }: { targets: readonly Action[]; cancel
       <div className="da-actions">
         {cancel ? (
           <button className="da-ghost" onClick={() => store.apply(cancel)}>
-            Cancel
+            {cancel.type === 'battle/cancel' ? 'Cancel' : String(cancel['label'] ?? 'Cancel')}
           </button>
         ) : null}
       </div>

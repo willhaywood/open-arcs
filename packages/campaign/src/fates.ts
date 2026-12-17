@@ -31,11 +31,13 @@ import {
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
+  REFUGEES,
   SONG_OF_THE_BANNER,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   STONE_SPEAKERS,
   SYCOPHANTS,
+  courtCard,
   shuffle,
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
@@ -97,6 +99,11 @@ export interface FateInfo {
    * Breaker's Planet Hammer, with the sixth Hammer Fragment. Absent for a fate with none.
    */
   readonly gained?: readonly { readonly id: string; readonly name: string; readonly when: string }[]
+  /**
+   * Cards of its set that go into the Court in play, and when: the Planet Breaker's Refugees, each
+   * on the Court deck when a planet of its type is broken. Absent for a fate with none.
+   */
+  readonly toCourt?: readonly { readonly id: string; readonly name: string; readonly when: string }[]
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
@@ -231,6 +238,11 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       { id: BREAKING_WORLDS, name: 'Breaking Worlds' },
     ],
     gained: [{ id: PLANET_HAMMER, name: 'Planet Hammer', when: 'with the sixth Hammer Fragment' }],
+    toCourt: REFUGEES.map((id) => ({
+      id,
+      name: courtCard(id).name,
+      when: `when a ${courtCard(id).suit ?? ''} planet is broken`,
+    })),
     advances: ['1 for each Hammer Fragment taken from the map', '6 for a planet broken with the Planet Hammer'],
     when: 'at any time',
   },

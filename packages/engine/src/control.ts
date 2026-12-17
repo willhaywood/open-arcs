@@ -105,9 +105,13 @@ export function planetResource(
   return RESOURCES.find((r) => r === systemInfo(s).resource)
 }
 
-/** Open building slots: planet capacity minus buildings present. Gates have none. */
+/**
+ * Open building slots: planet capacity minus buildings present. Gates have none, and neither has
+ * a planet a mode closes (`RuleHooks.slotsClosed`, the campaign's Broken Worlds).
+ */
 export function freeSlots(state: GameState, s: SystemId): number {
   const info = systemInfo(s)
+  if (state.hooks.slotsClosed?.(state, s) === true) return 0
   const capacity = info.buildingSlots ?? 0
   // A Cloud City stands beside the slots rather than in one, so it never consumes capacity.
   const buildings = contentsOf(state.figures, Location.system(s)).filter((id) => {

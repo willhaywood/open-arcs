@@ -136,6 +136,7 @@ export function campaignArtFiles(): string[] {
       ...(FATE[fate].laws ?? []).map((law) => `f${set}/${law.id}.webp`),
       ...(FATE[fate].edicts ?? []).map((edict) => `f${set}/${edict.id}.webp`),
       ...(FATE[fate].gained ?? []).map((card) => `f${set}/${card.id}.webp`),
+      ...(FATE[fate].toCourt ?? []).map((card) => `f${set}/${card.id}.webp`),
       // The Believer's Faithful action cards, which are drawn wherever an action card is.
       ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
     ]

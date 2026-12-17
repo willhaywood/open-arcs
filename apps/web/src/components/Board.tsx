@@ -17,13 +17,23 @@ import {
   MAP_SIZE,
   colorWord,
   contentsOf,
+  courtCard,
   freeSlots,
   parseFigureId,
   system as systemInfo,
   withArticle,
 } from '@arcs/engine'
 import type { Action, ColorId, Continue, GameState, SystemInfo } from '@arcs/engine'
-import { FLEET_REPLENISHED, campaignState, fragmentsOnMap, golemGate, golemsInPlay, portalSearch } from '@arcs/campaign'
+import {
+  FLEET_REPLENISHED,
+  brokenWorlds,
+  campaignState,
+  fragmentsOnMap,
+  golemGate,
+  golemsInPlay,
+  hammerToken,
+  portalSearch,
+} from '@arcs/campaign'
 import { useEffect, useRef, useState } from 'react'
 
 import { store, useBotUi } from '../store.js'
@@ -137,9 +147,12 @@ function uprisingSystems(
       a.type === 'campaign/hegemon-spirits' ||
       a.type === 'campaign/hegemon-bodies' ||
       // The Planet Breaker's Repair Hammer, a Fragment's planet, and Sycophants' ships, a planet of
-      // the type of the Outrage provoked.
+      // the type of the Outrage provoked; Prepare's planet for the Hammer token, and a Refugees
+      // card's Resettle, a planet of its type.
       a.type === 'campaign/planet-breaker-repair' ||
-      a.type === 'campaign/planet-breaker-sycophants'
+      a.type === 'campaign/planet-breaker-sycophants' ||
+      a.type === 'campaign/planet-breaker-prepare' ||
+      a.type === 'campaign/planet-breaker-resettle'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -949,6 +962,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         <GolemsOnMap state={state} />
         <CluesOnMap state={state} />
         <FragmentsOnMap state={state} />
+        <HammerOnMap state={state} />
 
         {fleet !== null ? (
           <FleetPicker state={state} choice={fleet} scale={unitsPerPx} />
@@ -1314,6 +1328,10 @@ export function Board({ state, cont }: Props): JSX.Element {
                                         ? 'Repair Hammer — click a Hammer Fragment you control: take it and place a fresh ship'
                                         : placeType === 'campaign/planet-breaker-sycophants'
                                           ? `Sycophants — click a ${(campaignState(state).sycophants?.types ?? []).join(' or ')} planet to place 2 fresh ships`
+                                          : placeType === 'campaign/planet-breaker-prepare'
+                                            ? 'Prepare — click a planet you control to place the Hammer token: Break World may break it on a later turn'
+                                            : placeType === 'campaign/planet-breaker-resettle'
+                                              ? `Resettle — click a ${courtCard(String([...uprising.map.values()][0]?.['card'])).suit ?? ''} planet you control to build a Free city there`
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1694,6 +1712,55 @@ function FragmentsOnMap({ state }: { state: GameState }): JSX.Element | null {
             height={CLUE_SIZE}
           >
             <title>{`A Hammer Fragment at ${s}`}</title>
+          </image>
+        )
+      })}
+    </g>
+  )
+}
+
+/**
+ * Campaign: the Planet Breaker's Hammer token, at the planet Prepare placed it on, and its Broken
+ * Worlds, each a Hammer token turned over (`packages/campaign/src/planet-breaker.ts`). Drawn where a
+ * Fragment is, on the planet's disc above the building row, and they take no clicks.
+ */
+function HammerOnMap({ state }: { state: GameState }): JSX.Element | null {
+  const token = hammerToken(state)
+  const tokens = [
+    ...brokenWorlds(state).map((s) => ({
+      system: s,
+      art: 'broken-world',
+      className: 'broken-world-on-map',
+      title: `A Broken World: ${s} has no building slots`,
+    })),
+    ...(token === undefined
+      ? []
+      : [
+          {
+            system: token,
+            art: 'hammer',
+            className: 'hammer-on-map',
+            title: `The Hammer token at ${token}: Break World may break this planet`,
+          },
+        ]),
+  ]
+  if (tokens.length === 0) return null
+  return (
+    <g className="hammer-tokens" pointerEvents="none">
+      {tokens.map((t) => {
+        const [x, y] = abovePlanetRow(state, t.system)
+        return (
+          <image
+            key={`${t.art}-${t.system}`}
+            className={t.className}
+            data-system={t.system}
+            href={asset(`game-assets/figure/${t.art}.webp`)}
+            x={x - CLUE_SIZE / 2}
+            y={y - CLUE_SIZE / 2}
+            width={CLUE_SIZE}
+            height={CLUE_SIZE}
+          >
+            <title>{t.title}</title>
           </image>
         )
       })}

@@ -112,6 +112,13 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
       art: fateCardArt(card.id)!,
       note: `gained ${card.when}` as string | undefined,
     })),
+    // The cards it sends into the Court in play.
+    ...(FATE[fate].toCourt ?? []).map((card) => ({
+      key: card.id,
+      label: card.name,
+      art: fateCardArt(card.id)!,
+      note: `into the Court ${card.when}` as string | undefined,
+    })),
   ]
 }
 

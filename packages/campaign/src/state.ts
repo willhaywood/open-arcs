@@ -405,6 +405,10 @@ export interface PlanetHammer {
   readonly planetBreaker: FactionId
   /** The planets with a Hammer Fragment on them, in the board's order. The ones taken are on the card. */
   readonly fragments: readonly SystemId[]
+  /** The planet the Hammer token stands at, once Prepared there. Undefined while it is off the map. */
+  readonly token?: SystemId
+  /** The planets broken, each with a Broken World token, in the order they broke. Absent before the first. */
+  readonly broken?: readonly SystemId[]
 }
 
 /** Sycophants' offer of ships, noted as its holder provokes Outrage (`planet-breaker.ts`). */

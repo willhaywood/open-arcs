@@ -84,7 +84,7 @@ export {
   rivalHoldings,
   wouldPlace,
 } from './rules/ambitions.js'
-export { BattleModule, battleFleet, canBattle, interceptionRisk, riflesSources, stillAttacking, targetsAt } from './rules/battle.js'
+export { BattleModule, battleFleet, canBattle, interceptionRisk, mayBattle, riflesSources, stillAttacking, targetsAt } from './rules/battle.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule, settleSlots } from './rules/vox.js'
 
@@ -170,8 +170,10 @@ export interface NewGameOptions {
  * 3. The Pathfinder is built for Act II (PR #144).
  * 4. The Hegemon is built for Act II (PR #146).
  * 5. The Planet Breaker is built for Act II (PR #147).
+ * 6. The Planet Breaker's Planet Hammer does what it says: Prepare, Break World and the Refugees
+ *    (PR #155). Under 5 it did nothing, and a Construction pip with nothing to build was lost.
  */
-export const RULES_VERSION = 5
+export const RULES_VERSION = 6
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

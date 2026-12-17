@@ -209,6 +209,12 @@ const BATTLE = [
   'battle/sensors',
   'battle/sensors-pull',
   'battle/sensors-done',
+  /*
+   * Campaign: a rival's Decline, when the Planet Breaker's Break World asks whether they battle it
+   * first (`planet-breaker.ts`). It comes with that battle's own `battle/target`, and is drawn as its
+   * way out.
+   */
+  'campaign/planet-breaker-hold',
 ]
 
 /**
@@ -301,12 +307,15 @@ const MAP = [
   'campaign/hegemon-spirits',
   'campaign/hegemon-bodies',
   /*
-   * Campaign: the Planet Breaker (`planet-breaker.ts`). Repair Hammer's Fragment and Sycophants'
-   * planet are system picks, with Cancel or Decline on the hint bar.
+   * Campaign: the Planet Breaker (`planet-breaker.ts`). Repair Hammer's Fragment, Sycophants'
+   * planet, Prepare's planet and a Refugees card's Resettle are system picks, with Cancel or Decline
+   * on the hint bar.
    */
   'campaign/planet-breaker-repair',
   'campaign/planet-breaker-sycophants',
   'campaign/planet-breaker-decline',
+  'campaign/planet-breaker-prepare',
+  'campaign/planet-breaker-resettle',
   /*
    * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
    * with Build's other rings. A city or starport on the Flagship board is a click on the slot,

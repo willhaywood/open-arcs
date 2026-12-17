@@ -33,6 +33,7 @@ import {
   GUILD_INVESTIGATORS,
   HAMMER_FRAGMENTS,
   INFORMANTS,
+  REFUGEES,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   attachedTo,
@@ -49,6 +50,7 @@ import {
   LIVING_STRUCTURES,
   SURVIVAL_OVERRIDES,
   GOLEM_BEACON,
+  PLANET_HAMMER,
   SONG_OF_THE_BANNER,
   hasLore,
 } from './lore.js'
@@ -503,6 +505,38 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     on: 'Repair',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'hammer') === true,
   },
+  // Planet Hammer — "Prepare (Build)": place the Hammer token at a planet you control, returning
+  // it from the map first. Where the token is, and which planets may take it, is the mode's to say.
+  {
+    id: 'prepare',
+    card: PLANET_HAMMER,
+    source: 'lore',
+    label: 'Prepare — place the Hammer token at a planet you control',
+    on: 'Build',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'prepare') === true,
+  },
+  // Planet Hammer — "Break World (Battle)": if you did not Prepare this turn, resolve Breaking
+  // Worlds at the Hammer token's planet.
+  {
+    id: 'break',
+    card: PLANET_HAMMER,
+    source: 'lore',
+    label: 'Break World — break the planet with the Hammer token',
+    on: 'Battle',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'break') === true,
+  },
+  // The Refugees cards — "Resettle (Build)": build a Free city on a planet of the card's type you
+  // control; if you do, clear that Outrage, fill your empty slots with that resource, and tuck the
+  // card back under Breaking Worlds. One for each card, as each names its own type.
+  ...REFUGEES.map(
+    (card): GuildAlt => ({
+      id: `resettle-${card}`,
+      card,
+      label: 'Resettle — build a Free city on a planet of its type you control',
+      on: 'Build',
+      available: (state, faction) => state.hooks.altReady?.(state, faction, `resettle-${card}`) === true,
+    }),
+  ),
 ]
 
 const ALL_ALTS = [...GUILD_ALTS, ...LORE_ALTS, ...FATE_ALTS]

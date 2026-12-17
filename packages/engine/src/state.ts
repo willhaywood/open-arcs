@@ -148,6 +148,12 @@ export interface RuleHooks {
    */
   readonly altReady?: (state: GameState, faction: FactionId, alt: string) => boolean | undefined
   /**
+   * Whether planet `s` has no building slots now: the campaign's Broken Worlds. A building that
+   * stands beside the slots (a Cloud City) is not counted by them, so it may still be built.
+   * Base: the board's slots.
+   */
+  readonly slotsClosed?: (state: GameState, s: SystemId) => boolean | undefined
+  /**
    * Tokens a mode keeps for `faction` outside their slots that a raid on them can take, each at
    * its own key cost: the campaign's Golems on a Golem Hearth. The raider takes one as they would
    * a resource from a slot. With no answer, a raid sees only the slots.

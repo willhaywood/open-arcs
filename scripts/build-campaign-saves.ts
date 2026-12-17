@@ -59,9 +59,11 @@ import {
   favorsOf,
   flagshipSites,
   flagshipSystem,
+  brokenWorlds,
   fragmentsOnMap,
   freshBoardStarports,
   FRAGMENTS,
+  hammerToken,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
@@ -71,6 +73,7 @@ import {
   openSlots,
   planetBreakerOf,
   portalSearch,
+  resettlePlanets,
   slipstreamReady,
   slotLabel,
   spawnSystems,
@@ -79,17 +82,27 @@ import {
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
+  CourtPile,
   Location,
+  PLANET_HAMMER,
+  REFUGEES,
   applyExternal,
   attachedTo,
   canCatapult,
+  connectedSystems,
   contentsOf,
+  courtCard,
+  freeSlots,
+  hasGuild,
+  hasLore,
   heldTokens,
   parseFigureId,
   planetResource,
+  recordRulesVersion,
   recoverSlots,
   rules,
   serializeGame,
+  slotsInCourt,
   slotsOf,
   startGame,
   system,
@@ -101,6 +114,8 @@ const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 const SEEDS = 60
 const STEPS = 3000
+/** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
+const BREAKING_SEEDS = 1500
 
 type Ask = Extract<Continue, { kind: 'ask' }>
 
@@ -1249,6 +1264,220 @@ function breaking(ask: Ask, state: GameState, breaker: FactionId | undefined, se
   return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
 }
 
+/**
+ * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
+ * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
+ * and sends a rival after the Refugees card the break brings into the Court. Five saves, from the
+ * first game that reaches them all: a Build with Prepare on offer; a Battle with Break World on
+ * offer; a rival asked whether to battle the Planet Breaker before the break; the first question
+ * after a break, with the Broken World on the map and the Refugees card in the Court; and a rival
+ * holding a Refugees card at a Build with Resettle on offer.
+ *
+ * Few games get there: the Fragments are on six planets, one in each cluster. The search runs
+ * until one does, up to `BREAKING_SEEDS` games.
+ */
+function breakingWorlds(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    // Recorded, as a new game records it: the Planet Hammer works from rules 6 (`BREAKING_WORLDS_FROM`).
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let prepare: Parked | undefined
+    let strike: Parked | undefined
+    let rivals: Parked | undefined
+    let broken: Parked | undefined
+    let resettle: Parked | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const breaker = planetBreakerOf(r.state)
+      const offered = (alt: string | RegExp): Action | undefined =>
+        ask.actions.find(
+          (a) => a.type === 'action/guild-alt' && (typeof alt === 'string' ? a['alt'] === alt : alt.test(String(a['alt']))),
+        )
+      const who = `${ask.faction}, the Planet Breaker,`
+      if (prepare === undefined && offered('prepare') !== undefined) {
+        prepare = { file: 'planet-breaker-prepare.json', what: `${who} holds the Planet Hammer, at a Build with Prepare on offer`, seed, options, result: r }
+      }
+      if (strike === undefined && offered('break') !== undefined) {
+        strike = {
+          file: 'planet-breaker-break.json',
+          what: `${who} is at a Battle with Break World on offer at ${String(hammerToken(r.state))}`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      if (rivals === undefined && ask.actions.some((a) => a.type === 'campaign/planet-breaker-hold')) {
+        rivals = {
+          file: 'planet-breaker-rivals.json',
+          what: `${ask.faction} is asked to battle the Planet Breaker at ${String(hammerToken(r.state))} before it breaks, or Decline`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      if (broken === undefined && brokenWorlds(r.state).length > 0) {
+        broken = { file: 'planet-breaker-broken.json', what: `${brokenWorlds(r.state)[0]!} is broken: its Broken World on the map`, seed, options, result: r }
+      }
+      const resettling = offered(/^resettle-/)
+      if (resettle === undefined && resettling !== undefined) {
+        resettle = {
+          file: 'planet-breaker-resettle.json',
+          what: `${ask.faction} holds ${courtCard(String(resettling['alt']).slice('resettle-'.length)).name}, at a Build with Resettle on offer`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      if (prepare && strike && rivals && broken && resettle) return [prepare, strike, rivals, broken, resettle]
+      r = applyExternal(r, hammering(ask, r.state, breaker, seed, i), registry)
+    }
+  }
+  throw new Error(`no game of three in ${BREAKING_SEEDS} reached each of Breaking Worlds' saves`)
+}
+
+/** Steps from `from` to the nearest of `goals`, over the board's links. */
+function stepsTo(state: GameState, from: SystemId, goals: readonly SystemId[]): number {
+  if (goals.includes(from)) return 0
+  const seen = new Set([from])
+  let frontier = [from]
+  for (let d = 1; frontier.length > 0; d++) {
+    const next: SystemId[] = []
+    for (const s of frontier) {
+      for (const t of connectedSystems(state.board, s)) {
+        if (goals.includes(t)) return d
+        if (seen.has(t)) continue
+        seen.add(t)
+        next.push(t)
+      }
+    }
+    frontier = next
+  }
+  return Number.POSITIVE_INFINITY
+}
+
+/** Of the moves offered, the one that ends nearest `goals`, if it ends nearer than it began. */
+function toward(state: GameState, picks: readonly Action[], goals: readonly SystemId[]): Action | undefined {
+  if (picks.length === 0 || goals.length === 0) return undefined
+  const best = [...picks].sort((a, b) => stepsTo(state, a['to'] as SystemId, goals) - stepsTo(state, b['to'] as SystemId, goals))[0]!
+  return stepsTo(state, best['to'] as SystemId, goals) < stepsTo(state, best['from'] as SystemId, goals) ? best : undefined
+}
+
+/** The most ships of a move's counts offered. */
+const most = (counts: readonly Action[]): Action | undefined => [...counts].sort((a, b) => Number(b['count']) - Number(a['count']))[0]
+
+/** A lead, surpass or pivot of one of `suits`, if one is offered. */
+function playing(ask: Ask, suits: readonly string[], seed: number, i: number): Action | undefined {
+  const plays = ask.actions.filter(
+    (a) => ['turn/lead', 'turn/surpass', 'turn/pivot'].includes(a.type) && suits.includes(String(a['suit'] ?? String(a['card']).split('-')[0])),
+  )
+  return plays.length > 0 ? plays[(seed + i) % plays.length] : undefined
+}
+
+/** The Court slot holding a Refugees card, if one does. */
+const refugeeSlot = (state: GameState): number | undefined =>
+  slotsInCourt(state).find((n) => contentsOf(state.courtCards, CourtPile.slot(n)).some((c) => REFUGEES.includes(c)))
+
+/**
+ * The seeded player, but the Planet Breaker goes for the nearest Fragments with its fleets and its
+ * Flagship, plays Mobilization or Aggression to move and Construction or Administration to Repair,
+ * Prepares as soon as it holds the Planet Hammer (where a rival has ships, or a Guild card of the
+ * planet's type is in the Court) and Breaks on a later turn. Every rival lets the break go ahead,
+ * goes for a Refugees card in the Court, and takes the one it holds to a planet of its type and
+ * Resettles.
+ */
+function hammering(ask: Ask, state: GameState, breaker: FactionId | undefined, seed: number, i: number): Action {
+  const fate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'planet-breaker')
+  if (fate !== undefined) return fate
+  const find = (test: (a: Action) => boolean): Action | undefined => ask.actions.find(test)
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const take = (action: string): Action | undefined => find((a) => a.type === 'action/take' && a['action'] === action)
+  const alt = (id: string | RegExp): Action | undefined =>
+    find((a) => a.type === 'action/guild-alt' && (typeof id === 'string' ? a['alt'] === id : id.test(String(a['alt']))))
+  if (ask.faction === breaker) {
+    const hammer = hasLore(state, breaker, PLANET_HAMMER)
+    const token = hammerToken(state)
+    const own = of('campaign/planet-breaker-repair')[0] ?? alt('hammer') ?? alt('break') ?? (token === undefined ? alt('prepare') : undefined)
+    if (own !== undefined) return own
+    const prepares = of('campaign/planet-breaker-prepare')
+    if (prepares.length > 0) {
+      const rivalled = prepares.find((a) =>
+        contentsOf(state.figures, Location.system(a['system'] as SystemId)).some((id) => {
+          const { color, piece } = parseFigureId(id)
+          return state.factions.includes(color as FactionId) && color !== breaker && (piece === 'Ship' || piece === 'Flagship')
+        }),
+      )
+      const courted = prepares.find((a) => {
+        const type = planetResource(state, a['system'] as SystemId)
+        return slotsInCourt(state).some((n) =>
+          contentsOf(state.courtCards, CourtPile.slot(n)).some((c) => courtCard(c).kind === 'guild' && courtCard(c).suit === type),
+        )
+      })
+      return ((seed % 2 === 0 ? (rivalled ?? courted) : (courted ?? rivalled)) ?? prepares[0])!
+    }
+    if (hammer) {
+      const next = token === undefined ? take('Build') : take('Battle')
+      if (next !== undefined) return next
+    }
+    const holding = takeableFragments(state, breaker).length > 0
+    if (holding) {
+      const repair = take('Repair')
+      if (repair !== undefined) return repair
+    }
+    const suits = hammer
+      ? token === undefined ? ['Construction'] : ['Aggression']
+      : holding ? ['Construction', 'Administration'] : ['Mobilization', 'Aggression']
+    const play = playing(ask, suits, seed, i)
+    if (play !== undefined) return play
+    const fragments = fragmentsOnMap(state)
+    if (fragments.length > 0) {
+      const onward =
+        toward(state, [...of('campaign/flagship-pick'), ...of('campaign/slipstream-pick')], fragments) ??
+        most(of('campaign/slipstream-go').filter((a) => a['flagship'] !== true)) ??
+        most(of('campaign/flagship-along')) ??
+        of('campaign/slipstream')[0] ??
+        toward(state, of('action/move-pick'), fragments) ??
+        most(of('action/move-ships')) ??
+        take('Move')
+      if (onward !== undefined) return onward
+    }
+    const sycophants = of('campaign/planet-breaker-sycophants')[0]
+    if (sycophants !== undefined) return sycophants
+  } else {
+    const yielding = of('campaign/planet-breaker-hold')[0] ?? alt(/^resettle-/) ?? of('campaign/planet-breaker-resettle')[0]
+    if (yielding !== undefined) return yielding
+    const held = REFUGEES.find((c) => hasGuild(state, ask.faction, c))
+    if (held !== undefined) {
+      const ready = resettlePlanets(state, ask.faction, held).length > 0
+      const goals = state.board.systems.filter(
+        (s) => !system(s).isGate && planetResource(state, s) === courtCard(held).suit && freeSlots(state, s) > 0,
+      )
+      const next =
+        (ready ? take('Build') : undefined) ??
+        toward(state, of('action/move-pick'), goals) ??
+        most(of('action/move-ships')) ??
+        playing(ask, ready ? ['Construction'] : ['Mobilization', 'Aggression'], seed, i) ??
+        take('Move')
+      if (next !== undefined) return next
+    }
+    const slot = refugeeSlot(state)
+    if (slot !== undefined) {
+      const next =
+        find((a) => a.type === 'action/secure' && a['slot'] === slot) ??
+        find((a) => a.type === 'action/influence' && a['slot'] === slot) ??
+        take('Secure') ??
+        take('Influence') ??
+        playing(ask, ['Administration', 'Mobilization', 'Aggression'], seed, i)
+      if (next !== undefined) return next
+    }
+  }
+  const choices = ask.actions.filter(
+    (a) => a.type !== 'turn/prelude-discard' && !(ask.faction === breaker && a.type === 'turn/prelude-guild' && a['card'] === 'f11-02'),
+  )
+  return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
+}
+
 /** The seeded player, but the Hegemon plants, slips its Flagship on to new planets, and calls on the Song. */
 function heralding(ask: Ask, hegemon: FactionId | undefined, seed: number, i: number): Action {
   if (ask.faction === hegemon) {
@@ -1480,7 +1709,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1562,6 +1791,16 @@ const readme = [
   'Outrage: click a planet of that type for 2 fresh ships, or Decline. In',
   '`planet-breaker-prelude.json` it is at a Prelude with Sycophants\' 3 ships among the Guild',
   'abilities.',
+  '',
+  'The other `planet-breaker-` saves are one game of three that reached the Planet Hammer. In',
+  '`planet-breaker-prepare.json` the Planet Breaker is at a Build with Prepare among the card',
+  'actions: click it, then a planet it controls for the Hammer token. In',
+  '`planet-breaker-break.json` it is at a Battle with Break World among the card actions, on a',
+  'later turn. `planet-breaker-rivals.json` is the question each rival with ships there is asked',
+  'next: battle the Planet Breaker first, or Decline. `planet-breaker-broken.json` is the first',
+  'question after the break, with the Broken World on the map, its buildings on the card and the',
+  'Refugees card of its type in the Court. In `planet-breaker-resettle.json` a rival holding a',
+  'Refugees card is at a Build with Resettle on offer: click it, then a planet of its type.',
   '',
   'The `flagship-` games are set up with the development option that gives red a Flagship when',
   'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',

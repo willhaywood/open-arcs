@@ -262,6 +262,15 @@ export function canBattle(state: Battlefield, faction: FactionId): boolean {
   )
 }
 
+/**
+ * Whether `faction` may battle `enemy` in `system` now: it has something to roll there and may
+ * harm them. For a battle a mode offers outside the Battle action, as Breaking Worlds offers each
+ * rival one against the Planet Breaker.
+ */
+export function mayBattle(state: GameState, faction: FactionId, system: SystemId, enemy: ColorId): boolean {
+  return attackDice(state, system, faction) > 0 && targetsAt(state, system, faction).includes(enemy)
+}
+
 /** How many fresh ships `color` has in `system`, for a card that counts them (`RuleHooks.alsoShips`). */
 function freshShips(state: GameState, system: SystemId, color: ColorId): number {
   const ships = piecesAt(state, system, color, isShip).filter((id) => !state.damaged.includes(id))

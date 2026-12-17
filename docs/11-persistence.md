@@ -121,6 +121,11 @@ The versions so far, all named after the fact:
 | 3 | PR #144 | and the Pathfinder |
 | 4 | PR #146 | and the Hegemon |
 | 5 | PR #147 | and the Planet Breaker |
+| 6 | PR #155 | the same five, with the Planet Breaker's Planet Hammer working |
+
+Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
+Construction pip with nothing to build was lost; Prepare opens an action there, a question an
+older journal has no answer to (docs/26 section 5.2).
 
 **Games that record no version.** Every game created before this change. Its version is
 `UNRECORDED_RULES_VERSION` (5) unless it went through a change under older rules: `loadGame` and
