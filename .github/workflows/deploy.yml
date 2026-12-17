@@ -75,8 +75,9 @@ jobs:
           # from its set the objective card, Sycophants, both sides of Hammer Fragments and the
           # Planet Hammer; the Pirate's Fate card, and from its set the objective card, the Pirate
           # Hoard and the Pirate Fleet; and the Blight Speaker's Fate card, and from its set the
-          # objective card and Spore Ships.
-          find f[0-9][0-9] fate -type f ! -name 'fate0[1-8].webp' ! -name 'fate09.webp' ! -name 'fate10.webp' ! -name 'fate11.webp' ! -name 'fate12.webp' ! -name 'fate13.webp'  ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' ! -name 'f07-0[1-3]*.webp' ! -name 'f08-0[1-9]*.webp' ! -name 'f08-1[0-4].webp' ! -name 'f09-0[1-3]*.webp' ! -name 'f10-0[1-4]*.webp' ! -name 'f11-0[1-4]*.webp' ! -name 'f12-0[1-3]*.webp' ! -name 'f13-0[12]*.webp' -delete
+          # objective card and Spore Ships. And the Fate cards of the eight fates drawn for Act III,
+          # which the choice after Act II shows by their Fate cards alone.
+          find f[0-9][0-9] fate -type f ! -name 'fate0[1-8].webp' ! -name 'fate09.webp' ! -name 'fate10.webp' ! -name 'fate11.webp' ! -name 'fate12.webp' ! -name 'fate13.webp' ! -name 'fate1[7-9].webp' ! -name 'fate2[0-4].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' ! -name 'f07-0[1-3]*.webp' ! -name 'f08-0[1-9]*.webp' ! -name 'f08-1[0-4].webp' ! -name 'f09-0[1-3]*.webp' ! -name 'f10-0[1-4]*.webp' ! -name 'f11-0[1-4]*.webp' ! -name 'f12-0[1-3]*.webp' ! -name 'f13-0[12]*.webp' -delete
           find f[0-9][0-9] -type d -empty -delete
           # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
           # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
@@ -159,8 +160,9 @@ jobs:
           # from its set the objective card, Sycophants, both sides of Hammer Fragments and the
           # Planet Hammer; the Pirate's Fate card, and from its set the objective card, the Pirate
           # Hoard and the Pirate Fleet; and the Blight Speaker's Fate card, and from its set the
-          # objective card and Spore Ships.
-          find f[0-9][0-9] fate -type f ! -name 'fate0[1-8].webp' ! -name 'fate09.webp' ! -name 'fate10.webp' ! -name 'fate11.webp' ! -name 'fate12.webp' ! -name 'fate13.webp'  ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' ! -name 'f07-0[1-3]*.webp' ! -name 'f08-0[1-9]*.webp' ! -name 'f08-1[0-4].webp' ! -name 'f09-0[1-3]*.webp' ! -name 'f10-0[1-4]*.webp' ! -name 'f11-0[1-4]*.webp' ! -name 'f12-0[1-3]*.webp' ! -name 'f13-0[12]*.webp' -delete
+          # objective card and Spore Ships. And the Fate cards of the eight fates drawn for Act III,
+          # which the choice after Act II shows by their Fate cards alone.
+          find f[0-9][0-9] fate -type f ! -name 'fate0[1-8].webp' ! -name 'fate09.webp' ! -name 'fate10.webp' ! -name 'fate11.webp' ! -name 'fate12.webp' ! -name 'fate13.webp' ! -name 'fate1[7-9].webp' ! -name 'fate2[0-4].webp' ! -name 'f01-0[1-3]*.webp' ! -name 'f02-0[12]*.webp' ! -name 'f03-0[12]*.webp' ! -name 'f04-0[1-3]*.webp' ! -name 'f05-0[1-6]*.webp' ! -name 'f06-0[1-3]*.webp' ! -name 'f07-0[1-3]*.webp' ! -name 'f08-0[1-9]*.webp' ! -name 'f08-1[0-4].webp' ! -name 'f09-0[1-3]*.webp' ! -name 'f10-0[1-4]*.webp' ! -name 'f11-0[1-4]*.webp' ! -name 'f12-0[1-3]*.webp' ! -name 'f13-0[12]*.webp' -delete
           find f[0-9][0-9] -type d -empty -delete
           # Of the Empire's cards it draws the Imperial Council (aid01a, aid01b), the four edict
           # cards (aid02 to aid05), the title card (aid06a, aid06b) and the three laws (aid14 to
