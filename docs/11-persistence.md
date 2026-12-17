@@ -103,6 +103,10 @@ to make". The deploy of #147 did this to every game dealt before it.
 - The state carries it as `GameState.rulesVersion`. A change that alters what a replay does takes
   the next version, adds a line to the list on `RULES_VERSION`, and reads `rulesVersion` so a game
   begun under the older rules plays on under them.
+- A change that only adds needs no version: a new choice in a question already asked, a new
+  card, a new screen. Old games replay as before and gain it. What does not only add: a new
+  question where none was asked (an old journal has no answer to it), a random draw from
+  something different or a different number of draws, and a fix that changes an outcome.
 - A fate built for an act from now on takes the next version in `BUILT_FROM`
   (`packages/campaign/src/fate-acts.ts`). `isBuilt` and `fateActOf` read the game's version, so
   the deal, the check that the next act can be played, and the fate's setup, objective and

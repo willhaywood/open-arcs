@@ -439,12 +439,14 @@ board or map (claimed in `surfaces.ts`), its tokens drawn, its reader pages and 
 in addition to the full test run, the typecheck, a mutation pass on copies, and the browser with
 real clicks on saves the save script builds.
 
-**From H5 on, games in play keep their rules** ([11](11-persistence.md) section 7, added after
-H4). A change that alters what a replay does takes the next rules version and plays older games
-the old way: H5's Prepare and Break World are offered only in games at its version, so a Planet
-Breaker dealt under version 5 keeps playing H4's half. A save made before the change is replayed
-on the new engine as a check, beside the rebuilt ones. The save script records no version yet;
-saves meant to show a newer version's rules need it (`recordRulesVersion`).
+**From H5 on, games in play must keep replaying** ([11](11-persistence.md) section 7, added after
+H4). Most changes only add: a new choice in a question already asked, a new card, a new screen.
+Old games replay as before and gain the new feature, and need no new rules version. A change
+takes the next version only when it alters what a recorded game replays into: a fate built for
+an act (it grows the deal's pool), a new question where none was asked, or a random draw from
+something different. If H5 only adds Prepare and Break World as choices in the Planet Breaker's
+existing questions, it needs none. Each PR checks by replaying saves made before it on the new
+engine, beside the rebuilt ones.
 
 | # | PR | Checks |
 | --- | --- | --- |
