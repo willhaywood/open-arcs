@@ -411,7 +411,7 @@ describe('Imperial Movement: where a catapult run ends', () => {
   })
 })
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games under the laws', () => {
   it('no ask breaks the truce, and Free cities are taxed without a captive', () => {

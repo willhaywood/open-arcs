@@ -88,6 +88,7 @@ import {
 } from '../guild-actions.js'
 import { DeclareBattle, canBattle, enemiesAt } from './battle.js'
 import { VoxTrigger } from './vox.js'
+import { BACK, cancelOr, underWay } from './cancel.js'
 
 /** The pip step to return to after an action resolves. Encoded, so it survives the journal. */
 export interface PipReturn {
@@ -103,6 +104,11 @@ export const TakeAction = (
 
 function skip(faction: FactionId, then: PipReturn): Action {
   return { type: 'action/skip', faction, then, label: 'Cancel' }
+}
+
+/** A first question's Cancel: the pip back if taken from the menu (`cancel.ts`), else `skip`. */
+function cancel(faction: FactionId, then: PipReturn): Action {
+  return cancelOr(faction, then, skip(faction, then))
 }
 
 const GuildAltAction = (faction: FactionId, alt: string, then: PipReturn): Action => ({
@@ -284,7 +290,7 @@ function offerMove(state: GameState, faction: FactionId, then: PipReturn): Conti
   const extras = state.hooks.moveExtras?.(state, faction, then as Action) ?? []
   const all = withAlts(state, faction, 'Move', then, [...options, ...extras])
   if (all.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...all, skip(faction, then)], 'Move')
+  return C.ask(faction, [...all, cancel(faction, then)], 'Move')
 }
 
 /** How many ships go. Any number may move together (`game-movement.scala:98`). */
@@ -379,7 +385,7 @@ function offerFleetSize(
       label: `Move ${n} ship${n === 1 ? '' : 's'} to ${to}`,
     })
   }
-  return C.ask(faction, [...options, skip(faction, then)], `Move to ${to} — how many?`)
+  return C.ask(faction, [...options, cancel(faction, then)], `Move to ${to} — how many?`)
 }
 
 /**
@@ -434,7 +440,7 @@ function offerGuide(state: GameState, faction: FactionId, then: PipReturn): Cont
     })
   }
   if (options.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...options, skip(faction, then)], 'Guide — along which lane?')
+  return C.ask(faction, [...options, cancel(faction, then)], 'Guide — along which lane?')
 }
 
 /**
@@ -497,7 +503,7 @@ function offerGuideMore(
   // Before anything has moved this is still a free exit; after, it is "that is the whole group".
   const stop: Action = moved
     ? { ...(then as Action), faction, label: `Send no more to ${to}` }
-    : skip(faction, then)
+    : cancel(faction, then)
   return C.ask(
     faction,
     [...options, stop],
@@ -573,7 +579,7 @@ function offerMartyr(state: GameState, faction: FactionId, then: PipReturn): Con
     }
   }
   if (options.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...options, skip(faction, then)], 'Martyr — which ship, and whose?')
+  return C.ask(faction, [...options, cancel(faction, then)], 'Martyr — which ship, and whose?')
 }
 
 function performMartyr(
@@ -1140,7 +1146,7 @@ function offerTax(state: GameState, faction: FactionId, then: PipReturn): Contin
   }
   const all = withAlts(state, faction, 'Tax', then, options)
   if (all.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...all, skip(faction, then)], 'Tax')
+  return C.ask(faction, [...all, cancel(faction, then)], 'Tax')
 }
 
 /**
@@ -1502,7 +1508,7 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
   const extras = state.hooks.buildExtras?.(state, faction, then as Action) ?? []
   const all = withAlts(state, faction, 'Build', then, [...options, ...extras])
   if (all.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...all, skip(faction, then)], 'Build')
+  return C.ask(faction, [...all, cancel(faction, then)], 'Build')
 }
 
 /**
@@ -1931,7 +1937,7 @@ function offerRepair(state: GameState, faction: FactionId, then: PipReturn): Con
   })
   const all = withAlts(state, faction, 'Repair', then, options)
   if (all.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...all, skip(faction, then)], 'Repair')
+  return C.ask(faction, [...all, cancel(faction, then)], 'Repair')
 }
 
 function performRepair(
@@ -1989,7 +1995,7 @@ function agentsOn(state: GameState, n: number, color: string): string[] {
  */
 function offerInfluence(state: GameState, faction: FactionId, then: PipReturn): Continue {
   if (reservePiece(state, faction, 'Agent') === undefined) {
-    return C.ask(state.current ?? faction, [skip(faction, then)], `${faction} has no agents left`)
+    return C.ask(state.current ?? faction, [cancel(faction, then)], `${faction} has no agents left`)
   }
   /*
    * Charismatic's "must Secure" rider (docs/21 B1) — the same FAQ shape as Tactical's: "You must
@@ -2010,9 +2016,9 @@ function offerInfluence(state: GameState, faction: FactionId, then: PipReturn): 
     }))
   const all = withAlts(state, faction, 'Influence', then, options)
   if (all.length === 0) {
-    return C.ask(faction, [skip(faction, then)], 'the court is empty')
+    return C.ask(faction, [cancel(faction, then)], 'the court is empty')
   }
-  return C.ask(faction, [...all, skip(faction, then)], `${faction} — Influence`)
+  return C.ask(faction, [...all, cancel(faction, then)], `${faction} — Influence`)
 }
 
 function performInfluence(
@@ -2044,7 +2050,8 @@ function performInfluence(
   const twice =
     again !== true && hasTrait(next, faction, 'Influential') && copiedOrPivoted(next, faction)
   if (!twice) return { state: next, continue: C.then(then as Action) }
-  return { state: next, continue: offerSecondInfluence(next, faction, then) }
+  // An agent is placed: the second's Cancel spends the pip (`cancel.ts`).
+  return { state: next, continue: offerSecondInfluence(next, faction, underWay(then)) }
 }
 
 /** The Noble's second influence: the same menu, marked so it cannot buy a third. */
@@ -2126,9 +2133,9 @@ function offerSecure(state: GameState, faction: FactionId, then: PipReturn): Con
     }))
   const all = withAlts(state, faction, 'Secure', then, options)
   if (all.length === 0) {
-    return C.ask(faction, [skip(faction, then)], `${faction} controls no court card`)
+    return C.ask(faction, [cancel(faction, then)], `${faction} controls no court card`)
   }
-  return C.ask(faction, [...all, skip(faction, then)], `${faction} — Secure`)
+  return C.ask(faction, [...all, cancel(faction, then)], `${faction} — Secure`)
 }
 
 /**
@@ -2601,7 +2608,7 @@ function offerAbduct(state: GameState, faction: FactionId, then: PipReturn): Con
       label: `Abduct ${n_} agent(s) from ${card === undefined ? `slot ${n}` : courtCard(card).name}`,
     }
   })
-  return C.ask(faction, [...options, skip(faction, then)], `Abduct (reach ${weaponReach(state, faction)})`)
+  return C.ask(faction, [...options, cancel(faction, then)], `Abduct (reach ${weaponReach(state, faction)})`)
 }
 
 function performAbduct(
@@ -2647,7 +2654,7 @@ function offerTrade(state: GameState, faction: FactionId, then: PipReturn): Cont
     }
   }
   if (options.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...options, skip(faction, then)], 'Trade')
+  return C.ask(faction, [...options, cancel(faction, then)], 'Trade')
 }
 
 function performTrade(
@@ -2722,7 +2729,7 @@ function offerPrune(state: GameState, faction: FactionId, then: PipReturn): Cont
     })
   }
   if (options.length === 0) return C.then(then as Action)
-  return C.ask(faction, [...options, skip(faction, then)], 'Prune')
+  return C.ask(faction, [...options, cancel(faction, then)], 'Prune')
 }
 
 function performPrune(
@@ -2877,7 +2884,7 @@ export function canTake(
   if (offer.kind !== 'ask') return false
   // Influence and Secure still ask when empty, to explain why; a menu of only escapes counts
   // as nothing to do.
-  return offer.actions.some((a) => a.type !== 'action/skip')
+  return offer.actions.some((a) => a.type !== 'action/skip' && a.type !== BACK)
 }
 
 // --- dispatch --------------------------------------------------------------

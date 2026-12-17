@@ -639,7 +639,7 @@ describe('Dealmakers', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with a Steward', () => {
   it('the marker only moves down, the cards are always somewhere, and every save replays', () => {

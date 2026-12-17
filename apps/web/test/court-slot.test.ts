@@ -37,7 +37,7 @@ import { surfaceFor } from '../src/surfaces.js'
 const registry = defaultRegistry()
 type Ask = Extract<Continue, { kind: 'ask' }>
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 interface Seen {
   asks: number
@@ -265,6 +265,17 @@ describe('the card shelf draws every pick it claims', () => {
 
     for (const type of ['leaders/beloved', 'turn/bards-declare', 'leaders/generous-give']) {
       expect(surfaceFor(shelfOwned(type))).not.toBe('shelf')
+    }
+  })
+
+  it("an Influence's Cancel is the shelf's way out, the one that gives the pip back as well", () => {
+    const state = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+    for (const type of ['action/skip', 'action/back']) {
+      const cancel: Action = { type, faction: 'red', label: 'Cancel' }
+      const cont: Continue = { kind: 'ask', faction: 'red', actions: [{ type: 'action/influence', faction: 'red', slot: 1 }, cancel] }
+      const parts = shelfParts(state, cont)
+      expect(parts.escape, type).toBe(cancel)
+      expect(parts.others, type).toEqual([])
     }
   })
 })

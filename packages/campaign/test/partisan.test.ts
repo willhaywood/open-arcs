@@ -266,7 +266,7 @@ describe('Sow Division in the Reach / Appeal to Your Supporters', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /** A player who answers at random, and takes the Partisan's actions when offered. */
 function player(ask: { actions: readonly Action[] }, seed: number, i: number): Action {

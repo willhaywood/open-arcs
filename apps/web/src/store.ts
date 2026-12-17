@@ -92,6 +92,7 @@ const STUCK_EXITS = [
   'resources/arrange-done',
   'action/skip',
   'battle/cancel',
+  'action/back',
   'ambition/skip-declare',
   'turn/end',
   'turn/pass',

@@ -127,6 +127,15 @@ Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothin
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
 older journal has no answer to (docs/26 section 5.2).
 
+A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
+action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
+pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes
+from the menu) and, while the mark stands, the Cancel is `action/back`, which goes to the pip the
+action was taken at (`packages/engine/src/rules/cancel.ts`). It only adds: an old journal's
+actions carry no mark, their Cancel is the old one, and `action/skip` and `battle/cancel` mean what
+they meant. Replay does not check a recorded action against the options offered, so the mark
+added to new games' journals is no question either.
+
 **Games that record no version.** Every game created before this change. Its version is
 `UNRECORDED_RULES_VERSION` (5) unless it went through a change under older rules: `loadGame` and
 the multiplayer session's `resync` replay it with `replayCompatible`, which tries each version

@@ -535,7 +535,7 @@ describe('a game through the store', () => {
     vi.useRealTimers()
   })
 
-  const ESCAPEY = /skip|cancel|pass|turn\/end/
+  const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
   it('stops at every step as a question on the event surface, with no screen opened over the board', () => {
     const kinds = new Set<string>()

@@ -168,7 +168,7 @@ describe('the Blight as defender', () => {
   })
 })
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with the Blight in them', () => {
   it('Blight is battled and taken as trophies, and all 24 are always somewhere', () => {

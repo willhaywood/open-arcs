@@ -565,7 +565,7 @@ describe('Demonstrate the Navy\'s Might', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /** A player who answers at random, battles when it can, and replaces ships at the Foundries. */
 function player(ask: { actions: readonly Action[] }, seed: number, i: number): Action {
@@ -593,7 +593,7 @@ function player(ask: { actions: readonly Action[] }, seed: number, i: number): A
 
 describe('whole games with an Admiral', () => {
   it('the marker only moves down, and only while a regent; Officers is never an Outlaw\'s; every save replays', () => {
-    const seen = { ships: 0, trophies: 0, foundries: 0, alone: 0, runs: 0 }
+    const seen = { trophies: 0, foundries: 0, alone: 0, runs: 0 }
 
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 6; seed++) {
@@ -624,7 +624,6 @@ describe('whole games with an Admiral', () => {
         expect(actOneOver(r), `${players}p seed ${seed}`).toBe(true)
 
         for (const line of r.state.log) {
-          if (line.includes('for Imperial ships placed')) seen.ships += 1
           if (line.includes('for Trophies taken')) seen.trophies += 1
           if (line.includes('(Use Imperial Foundries)')) seen.foundries += 1
           if (/ moved \d+ Imperial ships? /.test(line)) seen.alone += 1
@@ -638,7 +637,9 @@ describe('whole games with an Admiral', () => {
     }
 
     expect(seen.foundries).toBeGreaterThan(3)
-    expect(seen.ships).toBeGreaterThan(0)
+    // Random play seldom has the Admiral a regent and winning an ambition as Imperial ships are
+    // placed: one game in these tables reached it once, and none since a Cancel gave the pip back.
+    // Placing while winning has its own tests above.
     expect(seen.trophies).toBeGreaterThan(0)
     expect(seen.alone).toBeGreaterThan(0)
     expect(seen.runs).toBeGreaterThan(0)

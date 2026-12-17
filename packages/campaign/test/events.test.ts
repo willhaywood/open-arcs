@@ -529,7 +529,7 @@ describe('a Blight Crisis', () => {
 
 // --- whole games -----------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with Event cards in them', () => {
   it('an event resolves once in each round that saw an Event, and in no other', () => {
@@ -559,15 +559,16 @@ describe('whole games with Event cards in them', () => {
         }
 
         // Read the log: an event is owed from the first Event played until the dice are rolled,
-        // and nothing may be led while one is owed. A round in which the Council was secured
-        // owes the Council's decision instead, and that takes the Event's place.
+        // and nothing may be led while one is owed. A round in which the Council was secured, or
+        // ransacked, which is a secure too, owes the Council's decision instead, and that takes
+        // the Event's place.
         let owed = false
         let council = false
         let decided = false
         for (const line of r.state.log) {
           if (line.includes('played an Event')) owed = true
           if (line.includes('for no actions')) noActions += 1
-          if (line.endsWith('secured the Imperial Council')) council = true
+          if (/ (secured|ransacked) the Imperial Council$/.test(line)) council = true
           if (line.startsWith('The Imperial Council has decided for')) {
             expect(council).toBe(true)
             council = false

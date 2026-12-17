@@ -26,9 +26,11 @@
  */
 
 import {
+  BACK,
   Continue as C,
   Location,
   StandardActionsModule,
+  cancelOr,
   connectedSystems,
   contentsOf,
   move,
@@ -371,7 +373,7 @@ export function withImperialOnly(state: GameState, action: Action, base: RuleRes
     label: 'Only Imperial ships',
   }
   const actions = base.continue.actions
-  const out = actions.findIndex((a) => a.type === 'action/skip')
+  const out = actions.findIndex((a) => a.type === 'action/skip' || a.type === BACK)
   const at = out === -1 ? actions.length : out
   return {
     state: base.state,
@@ -403,7 +405,7 @@ export function offerImperialCount(state: GameState, action: Action): RuleResult
       })
     }
   }
-  options.push({ type: 'action/skip', faction, then, label: 'Cancel' })
+  options.push(cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' }))
   return { state, continue: C.ask(faction, options, `Imperial ships to ${to} — how many?`) }
 }
 

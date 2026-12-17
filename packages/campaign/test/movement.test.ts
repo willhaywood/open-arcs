@@ -304,7 +304,7 @@ describe('a catapult run with Imperial ships', () => {
   })
 })
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('a catapult run carries its Imperial ships on, and picks none up', () => {
   /*

@@ -65,6 +65,7 @@ import {
   REFUGEES,
   SYCOPHANTS,
   attachedTo,
+  cancelOr,
   clearOutrage,
   colorWord,
   contentsOf,
@@ -192,7 +193,7 @@ export function takesHammer(action: Action): boolean {
 export function hammerAsk(state: GameState, action: Action): Continue {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
-  const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
+  const cancel: Action = cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })
   const options: Action[] = takeableFragments(state, faction).map((system) => ({
     type: 'campaign/planet-breaker-repair',
     faction,
@@ -465,7 +466,7 @@ export function prepareAsk(state: GameState, action: Action): Continue {
     then,
     label: `Prepare the Planet Hammer at ${system}` + (token === undefined ? '' : `, taking the Hammer token back from ${token}`),
   }))
-  const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
+  const cancel: Action = cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })
   return C.ask(faction, [...options, cancel], 'Prepare: place the Hammer token at a planet you control')
 }
 
@@ -698,7 +699,7 @@ export function resettleAsk(state: GameState, action: Action): Continue {
     then,
     label: `Resettle at ${system}: build a Free city, clear your ${type} Outrage and fill your empty slots with ${type}`,
   }))
-  const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
+  const cancel: Action = cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })
   return C.ask(faction, [...options, cancel], `Resettle: build a Free city on a ${type} planet you control`)
 }
 

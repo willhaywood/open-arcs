@@ -42,6 +42,7 @@ import {
   FAITHFUL_CARDS,
   FAITHFUL_DISCIPLES,
   SPREADING_THE_FAITH,
+  cancelOr,
   hasGuild,
   metric,
   rivalHoldings,
@@ -277,7 +278,7 @@ export function teachAsk(state: GameState, action: Action): Continue {
   })
   return C.ask(
     faction,
-    [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+    [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
     `Teach: attach ${name} to a Guild card matching a planet with your city`,
   )
 }

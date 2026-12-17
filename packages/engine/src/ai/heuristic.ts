@@ -10,6 +10,7 @@
  */
 
 import { interceptionRisk } from '../rules/battle.js'
+import { BACK } from '../rules/cancel.js'
 import { intentFor, structuralFitness } from './intent.js'
 import type { Fitness } from './intent.js'
 import { WEIGHTS, termsFor, topTerms, valueOf } from './value.js'
@@ -65,14 +66,15 @@ const INTERCEPT_RISK = 0.15
  * **Keyed on the label, because the type cannot tell them apart.** `action/skip` is `Cancel` when it
  * abandons an action and `Done` or `Stop here` when it completes one — the same type, opposite
  * meanings — and a leader's exit is `Cancel` before it places anything and `Done` after. The label
- * is the distinction the engine actually draws, so it is the one to read. `battle/cancel` is matched
- * by type as well, since it can never mean anything else.
+ * is the distinction the engine actually draws, so it is the one to read. `battle/cancel` and
+ * `action/back`, the Cancel that gives the pip back, are matched by type as well, since they can
+ * never mean anything else.
  *
  * A renamed label degrades rather than breaks: the bot could consider cancelling again, which is a
  * weaker bot, not a stuck one.
  */
 export function refuses(action: Action): boolean {
-  return action.type === 'battle/cancel' || action['label'] === 'Cancel'
+  return action.type === 'battle/cancel' || action.type === BACK || action['label'] === 'Cancel'
 }
 
 function describe(action: Action): string {

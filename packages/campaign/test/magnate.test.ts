@@ -764,7 +764,7 @@ describe('Transfer Asset off the Merchant League', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /** A player who answers at random, calls most Summits, deals in them, and exports when it can. */
 function trader(ask: { actions: readonly Action[] }, seed: number, i: number): Action {

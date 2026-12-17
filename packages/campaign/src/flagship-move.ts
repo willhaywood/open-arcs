@@ -34,10 +34,12 @@
  */
 
 import {
+  BACK,
   Continue as C,
   Location,
   StandardActionsModule,
   canCatapult,
+  cancelOr,
   contentsOf,
   endsCatapult,
   gatePortsCapture,
@@ -105,7 +107,7 @@ function shipsGoing(state: GameState, moving: Action): number {
 
 /** `actions` with `added` set before the way out of the question, or last where it has none. */
 function beforeTheWayOut(actions: readonly Action[], added: Action): Action[] {
-  const out = actions.findIndex((a) => a.type === 'action/skip')
+  const out = actions.findIndex((a) => a.type === 'action/skip' || a.type === BACK)
   const at = out === -1 ? actions.length : out
   return [...actions.slice(0, at), added, ...actions.slice(at)]
 }
@@ -233,7 +235,7 @@ export function offerFlagshipAlone(state: GameState, action: Action): RuleResult
       faction,
       [
         { ...FlagshipMove(faction, from, to, then), label: `Move your Flagship to ${to}` },
-        { type: 'action/skip', faction, then, label: 'Cancel' },
+        cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' }),
       ],
       `Your Flagship to ${to}?`,
     ),
@@ -379,7 +381,7 @@ function offerSlipstream(state: GameState, action: Action): RuleResult {
     state,
     continue: C.ask(
       faction,
-      [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+      [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
       'Slipstream Drive — a Catapult move from your Flagship',
     ),
   }
@@ -401,7 +403,7 @@ function offerSlipstreamWho(state: GameState, action: Action): RuleResult {
     state,
     continue: C.ask(
       faction,
-      [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+      [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
       `Slipstream Drive to ${to} — your Flagship alone, or other ships from it`,
     ),
   }

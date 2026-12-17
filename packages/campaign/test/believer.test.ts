@@ -462,7 +462,7 @@ describe('Faithful Disciples', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 const takesTeachAlt = (a: Action): boolean => a.type === 'action/guild-alt' && a['alt'] === 'teach'
 
 /**
