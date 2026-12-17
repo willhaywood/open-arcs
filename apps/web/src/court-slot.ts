@@ -117,7 +117,7 @@ export function shelfItems(state: GameState, cont: Continue): ShelfItem[] {
 }
 
 /** Escapes belong to whichever surface drew the menu, so they never need their own claim. */
-const SHELF_ESCAPES = ['action/skip', 'action/cancel']
+const SHELF_ESCAPES = ['action/skip', 'action/back', 'action/cancel']
 
 /**
  * Everything the shelf draws, partitioned — and the partition is **total**.

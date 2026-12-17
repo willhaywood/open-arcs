@@ -7,6 +7,7 @@
  */
 
 import {
+  BACK,
   BattleModule,
   Continue as C,
   StandardActionsModule,
@@ -375,6 +376,7 @@ export const CampaignModule: RuleModule = {
       case 'battle/finish':
         return afterVolley(state, action)
       case 'battle/cancel':
+      case BACK:
         return endBattle(state, action)
       case 'battle/settle': {
         // Before a battle against the Free States settles, the raider may spend a key.

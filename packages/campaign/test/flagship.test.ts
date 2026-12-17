@@ -2702,7 +2702,7 @@ describe('the Summit and the Edicts with a Flagship', () => {
 // --- whole games -------------------------------------------------------------------------------
 
 describe('whole games with a Flagship for every player and the lore between them', () => {
-  const ESCAPEY = /skip|cancel|pass|turn\/end/
+  const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
   /** A player who answers at random, and takes what names a Flagship or comes off a card more often than not. */
   function player(ask: { readonly actions: readonly Action[] }, random: () => number): Action {

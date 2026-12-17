@@ -241,6 +241,9 @@ function stackPosition(
  * does the Hegemon's. The ship in their supply is not on the map: `scrapChoice` finds it for the
  * hint bar.
  */
+/** An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. */
+const isWayOut = (a: Action): boolean => a.type === 'action/skip' || a.type === 'action/back'
+
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
 const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', ...Object.keys(SCRAPS)]
 
@@ -769,20 +772,21 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.actions.some((a) => a.type === 'action/repair' && (a['then'] as Action | undefined)?.type === 'battle/settle')
   const repairOut =
     cont.kind === 'ask' && (repairs.length > 0 || boardRepairs)
-      ? cont.actions.find((a) => a.type === 'action/skip')
+      ? cont.actions.find(isWayOut)
       : undefined
   /*
    * The ways out the side panel used to render alongside these picks. The map owns the asks now,
    * so their escapes ride in the hint bar: battle's cancel, and the move family's skip — which is
-   * "Cancel" on the opening leg and "Stop here" on a catapult continuation.
+   * "Cancel" on the opening leg and "Stop here" on a catapult continuation. Before an action has
+   * done anything, its Cancel is `action/back`, which gives the pip back.
    */
   const battleOut =
     cont.kind === 'ask' && battleSys.size > 0
-      ? cont.actions.find((a) => a.type === 'battle/cancel')
+      ? cont.actions.find((a) => a.type === 'battle/cancel' || a.type === 'action/back')
       : undefined
   const moveOut =
     cont.kind === 'ask' && (picking || fleet !== null)
-      ? cont.actions.find((a) => a.type === 'action/skip')
+      ? cont.actions.find(isWayOut)
       : undefined
   // Campaign: Imperial Officers' holder may send the Imperial ships alone from a fleet's question.
   const imperialOnly =
@@ -791,7 +795,7 @@ export function Board({ state, cont }: Props): JSX.Element {
       : undefined
   const buildOut =
     cont.kind === 'ask' && (builds.size > 0 || boardBuilds)
-      ? cont.actions.find((a) => a.type === 'action/skip')
+      ? cont.actions.find(isWayOut)
       : undefined
   /*
    * The hand-shaped asks (seize, the mulligan, Farseers, the lead). The cards live on the fan, but
@@ -814,17 +818,17 @@ export function Board({ state, cont }: Props): JSX.Element {
       : undefined
   const pieceOut =
     cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes)
-      ? cont.actions.find((a) => a.type === 'action/skip' || a.type === 'vox/done')
+      ? cont.actions.find((a) => isWayOut(a) || a.type === 'vox/done')
       : undefined
   // The place bucket serves three cards' asks, so the hint names whichever is actually up.
   const placeType = [...uprising.map.values()][0]?.type
   const voxOut =
     cont.kind === 'ask' && uprising.map.size > 0
-      ? cont.actions.find((a) => a.type === 'vox/done' || a.type === 'action/skip' || a.type === 'campaign/planet-breaker-decline')
+      ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || a.type === 'campaign/planet-breaker-decline')
       : undefined
   const riflesOut =
     cont.kind === 'ask' && rifles.map.size > 0
-      ? cont.actions.find((a) => a.type === 'battle/cancel' || a.type === 'action/skip')
+      ? cont.actions.find((a) => a.type === 'battle/cancel' || isWayOut(a))
       : undefined
 
   /** What a click on this system does right now, if anything. */

@@ -77,19 +77,25 @@ function setUp(
   return { result, placers }
 }
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /**
  * Play on with a fixed, seed-varied policy: mostly real actions, an escape every fifth step so
- * turns end and chapters turn over.
+ * turns end and chapters turn over. The Prelude offers Arrange again after each Done, a cycle a
+ * fixed policy can fall into for good, so it opens Arrange at most twice in a row.
  */
 function playOut(start: RuleResult, seed: number, steps = 6000): RuleResult {
   let r = start
+  let arranged = 0
   for (let i = 0; i < steps && r.continue.kind === 'ask'; i++) {
     const a = r.continue
-    const real = a.actions.filter((x) => !ESCAPEY.test(x.type))
-    const pool = (seed * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : a.actions
-    r = readOn(noSummit(applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry), registry), registry)
+    const open = a.actions.filter((x) => arranged < 2 || x.type !== 'turn/prelude-arrange')
+    const real = open.filter((x) => !ESCAPEY.test(x.type))
+    const pool = (seed * 31 + i * 17) % 5 !== 0 && real.length > 0 ? real : open
+    const chosen = pool[(seed * 7 + i * 13) % pool.length]!
+    if (chosen.type === 'turn/prelude-arrange') arranged += 1
+    else if (!chosen.type.startsWith('resources/arrange')) arranged = 0
+    r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
   }
   return r
 }

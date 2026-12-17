@@ -57,7 +57,7 @@ export {
   SetupModule,
   StartSetup,
 } from './rules/setup.js'
-export { CheckSeize, StartChapter, StartRound, TurnModule } from './rules/turn.js'
+export { CheckSeize, StartChapter, StartRound, TurnModule, goBack } from './rules/turn.js'
 export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,
@@ -85,6 +85,7 @@ export {
   wouldPlace,
 } from './rules/ambitions.js'
 export { BattleModule, battleFleet, canBattle, interceptionRisk, mayBattle, riflesSources, stillAttacking, targetsAt } from './rules/battle.js'
+export { BACK, cancelOr, isCancelable, underWay } from './rules/cancel.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule, settleSlots } from './rules/vox.js'
 

@@ -30,6 +30,7 @@ import {
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   LATTICE_SPIES,
+  cancelOr,
   contentsOf,
   courtCard,
   hasGuild,
@@ -185,7 +186,7 @@ export function recoverAsk(state: GameState, action: Action): Continue {
   })
   return C.ask(
     faction,
-    [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+    [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
     `Recover: attach ${name} to a Court card with no agents`,
   )
 }

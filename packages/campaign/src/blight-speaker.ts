@@ -41,6 +41,7 @@ import {
   CourtPile,
   Location,
   SPORE_SHIPS,
+  cancelOr,
   contentsOf,
   move,
   parseFigureId,
@@ -310,7 +311,7 @@ export function spawnAsk(state: GameState, action: Action): Continue {
   }))
   return C.ask(
     faction,
-    [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+    [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
     'Spawn: damage a fresh Blight you control to place a damaged Blight with it',
   )
 }

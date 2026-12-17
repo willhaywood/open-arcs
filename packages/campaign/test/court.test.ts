@@ -1119,7 +1119,7 @@ describe('Guild Envoys Depart', () => {
 
 // --- whole games -----------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with the campaign Court', () => {
   it('the cards and the agents add up after every answer, and every save replays', () => {

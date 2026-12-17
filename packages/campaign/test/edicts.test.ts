@@ -809,7 +809,7 @@ describe('frozen resources: rivals steal and take them (p21, p27)', () => {
 
 // --- whole games -----------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with the Edicts in them', () => {
   it('the pieces add up after every answer, and every save replays', () => {

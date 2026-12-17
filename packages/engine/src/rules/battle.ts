@@ -96,6 +96,7 @@ import type { PipReturn } from './standard-actions.js'
 // Value import back into standard-actions is a cycle, but both sides only touch the other's
 // exports inside function bodies, so neither hits a half-evaluated module.
 import { overflowThen } from './standard-actions.js'
+import { cancelOr, underWay } from './cancel.js'
 import { contentsOf, move } from '../tracker.js'
 
 // --- action constructors ---------------------------------------------------
@@ -461,6 +462,7 @@ function openBattle(
    * It is not a move. Nothing that triggers on moving runs — no catapult, no Sprinter Drives, no
    * Gate Ports toll — because the card grants a repositioning inside a battle, not a Move action.
    */
+  // The defender is asked, so the battle is under way: the attacker's Cancel spends the pip.
   if (defender !== undefined && sensorSources(state, defender, system).length > 0) {
     return C.then({
       type: 'battle/sensors',
@@ -468,7 +470,7 @@ function openBattle(
       system,
       enemy,
       attacker: faction,
-      then,
+      then: underWay(then),
     })
   }
   return openBattleArmed(state, faction, system, enemy, then)
@@ -511,7 +513,8 @@ function openBattleArmed(
     keys: 0,
     razed: false,
     railgun: true,
-    then,
+    // The volley has hit: the attacker's Cancel at the dice spends the pip.
+    then: underWay(then),
   }
   return C.log(
     `${enemy} opens with Railgun Arrays — ${faction} takes a hit before collecting dice`,
@@ -1780,8 +1783,9 @@ function performRiflesRoll(
 
 // --- dispatch --------------------------------------------------------------
 
+/** A Battle's Cancel: the pip back before anything happens (`cancel.ts`), else `battle/cancel`. */
 function cancel(faction: FactionId, then: PipReturn): Action {
-  return { type: 'battle/cancel', faction, then, label: 'Cancel' }
+  return cancelOr(faction, then, { type: 'battle/cancel', faction, then, label: 'Cancel' })
 }
 
 export const BattleModule: RuleModule = {
@@ -1898,7 +1902,8 @@ export const BattleModule: RuleModule = {
             raid: action['raid'] as number,
             ...(action['limited'] === true ? { limited: true } : {}),
           },
-          action['then'] as PipReturn,
+          // The dice are rolled: nothing after this gives the pip back (`cancel.ts`).
+          underWay(action['then'] as PipReturn),
         )
       case 'battle/hit':
         return performHit(

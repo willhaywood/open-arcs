@@ -546,7 +546,7 @@ describe("the Pathfinder's Resolution", () => {
 })
 
 describe('whole games with a Pathfinder', () => {
-  const ESCAPEY = /skip|cancel|pass|turn\/end/
+  const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
   /**
    * A player who answers at random, takes the Pathfinder when dealt it, and searches when they can.
@@ -639,9 +639,9 @@ describe('whole games with a Pathfinder', () => {
         expect(campaignState(again.state)).toEqual(campaignState(r.state))
       }
     }
-    // Five fates are built for Act II, so a table where not every player failed Act I can leave the
-    // Pathfinder in the deck: two of these tables of four do.
-    expect(seen.games).toBe(28)
+    // Five fates are built for Act II, so the fates drawn at the Intermission can leave the
+    // Pathfinder in the deck: five of these tables of two do.
+    expect(seen.games).toBe(25)
     expect(seen.searches).toBeGreaterThan(0)
     expect(seen.checks).toBeGreaterThan(0)
     expect(seen.xs).toBeGreaterThan(0)

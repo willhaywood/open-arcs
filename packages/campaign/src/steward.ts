@@ -28,12 +28,14 @@ import {
   Location,
   bargainSlots,
   canTake,
+  cancelOr,
   contentsOf,
   courtCard,
   hasLore,
   move,
   parseFigureId,
   place,
+  underWay,
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
@@ -152,7 +154,7 @@ export function bargainAsk(state: GameState, action: Action): Continue {
   })
   return C.ask(
     faction,
-    [...options, { type: 'action/skip', faction, then, label: 'Cancel' }],
+    [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
     'choose a Court card a rival could secure',
   )
 }
@@ -187,11 +189,12 @@ export function performBargain(state: GameState, action: Action): RuleResult {
 
   return {
     state: { ...said(state, ...lines), figures },
+    // The bargain is struck: the Secure that ends it is no longer a Cancel away from the pip.
     continue: C.then({
       type: 'action/secure',
       faction: rival,
       slot,
-      then: { type: 'campaign/bargain-influence', faction, left: offered.agents, then },
+      then: { type: 'campaign/bargain-influence', faction, left: offered.agents, then: underWay(then) },
     }),
   }
 }

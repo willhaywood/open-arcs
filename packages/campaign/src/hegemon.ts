@@ -53,6 +53,7 @@ import {
   Location,
   ResourceSlot,
   SONG_OF_THE_BANNER,
+  cancelOr,
   contentsOf,
   figureId,
   gain,
@@ -379,7 +380,7 @@ export function takesSong(action: Action): boolean {
 export function songAsk(state: GameState, action: Action): Continue {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
-  const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
+  const cancel: Action = cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })
   if (action['alt'] === 'spirits') {
     const options: Action[] = spiritPlanets(state).map((system) => ({
       type: 'campaign/hegemon-spirits',

@@ -169,7 +169,7 @@ function player(state: GameState, ask: { faction: FactionId; actions: readonly A
     return mine > 0 && rivalHoldings(state, ask.faction, ambition).every((v) => v < mine)
   }
   if (declares.length > 0 && roll(3, 15) !== 0) return declares.find(ahead) ?? any(declares, 16)
-  const real = ask.actions.filter((a) => !/skip|cancel|pass|turn\/end/.test(a.type))
+  const real = ask.actions.filter((a) => !/skip|cancel|back|pass|turn\/end/.test(a.type))
   return any(roll(5, 17) !== 0 && real.length > 0 ? real : ask.actions, 18)
 }
 
@@ -417,14 +417,14 @@ describe('a game played through Act II under the development option', () => {
     expect(begun!.power).toEqual(between!.power)
 
     // Act II's end. A fate played inert resolved no card and lost no Power, and its player drew two.
-    // This table dealt three fates that are built, the Pirate, the Blight Speaker and the Planet
+    // This table dealt three fates that are built, the Blight Speaker, the Hegemon and the Planet
     // Breaker, which resolved their own cards.
     if (r.continue.kind !== 'gameOver') return
     expect(r.state.act).toBe(2)
     expect(r.continue.reason).toMatch(/^Act II ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
     const played = campaignState(begun!).fates
     const built = SEATS.filter((f) => isBuilt(played[f]!, 2))
-    expect(built.map((f) => played[f])).toEqual(['pirate', 'blight-speaker', 'planet-breaker'])
+    expect(built.map((f) => played[f])).toEqual(['blight-speaker', 'hegemon', 'planet-breaker'])
     for (const f of SEATS) {
       const resolution = resolutionOf(r.state, f, 2)
       if (built.includes(f)) expect(resolution, f).toMatchObject({ act: 2, fate: played[f], applied: false })
@@ -433,7 +433,7 @@ describe('a game played through Act II under the development option', () => {
     }
     expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(1)
     const lost = r.state.log.slice(begunAt).filter((l) => / and lost -?\d+ Power$/.test(l))
-    expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pathfinder|Pirate|Blight Speaker|Planet Breaker), failed their objective by `).test(l)))).toBe(true)
+    expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pathfinder|Pirate|Blight Speaker|Hegemon|Planet Breaker), failed their objective by `).test(l)))).toBe(true)
     for (const f of SEATS) {
       const was = campaignState(r.state).actPower[f] ?? 0
       expect(r.state.power[f], f).toBe(was > 1 ? was - Math.floor(was / 2) : was)

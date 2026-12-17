@@ -1165,7 +1165,7 @@ describe('the Negotiations', () => {
 
 // --- whole games -----------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /** A player who answers at random, calls most Summits, and sees each one through. */
 function summiteer(ask: { actions: readonly Action[] }, seed: number, i: number): Action {

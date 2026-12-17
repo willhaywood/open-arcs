@@ -536,7 +536,7 @@ const TABLE: readonly (readonly [Surface, readonly string[]])[] = [
 ]
 
 /** Ways out of a menu. They belong to whoever drew the menu, so they never decide ownership. */
-export const ESCAPES = ['action/skip', 'battle/cancel', 'turn/end', 'turn/pass']
+export const ESCAPES = ['action/skip', 'action/back', 'battle/cancel', 'turn/end', 'turn/pass']
 
 /**
  * The surface that draws this Ask, or `undefined` if none would.

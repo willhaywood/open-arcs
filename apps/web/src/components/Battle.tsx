@@ -47,7 +47,8 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
   const rollOpts = actions.filter((a) => a.type === 'battle/roll')
   const targetOpts = actions.filter((a) => a.type === 'battle/target')
   const hitOpts = actions.filter((a) => a.type === 'battle/hit')
-  const cancel = actions.find((a) => a.type === 'battle/cancel')
+  // `action/back` is the Cancel that gives the pip back, before the battle is under way.
+  const cancel = actions.find((a) => a.type === 'battle/cancel' || a.type === 'action/back')
   const done = actions.find((a) => a.type === 'battle/finish')
   // Campaign: a rival asked whether to battle the Planet Breaker before its Break World, who may Decline.
   const hold = actions.find((a) => a.type === 'campaign/planet-breaker-hold')

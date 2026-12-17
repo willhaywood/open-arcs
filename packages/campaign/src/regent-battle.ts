@@ -30,7 +30,7 @@
  * railgun volley leaves the regent no ship to roll for.
  */
 
-import { BattleModule, Continue as C, Location, contentsOf, parseFigureId, sideName, targetsAt, unhandled } from '@arcs/engine'
+import { BACK, BattleModule, Continue as C, Location, cancelOr, contentsOf, goBack, parseFigureId, sideName, targetsAt, unhandled } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { flagshipDice } from './flagship.js'
@@ -80,7 +80,7 @@ export function aloneAsk(state: GameState, action: Action): Continue | undefined
   if (options.length === 0) return undefined
   return C.ask(
     faction,
-    [...options, { type: 'battle/cancel', faction, then, label: 'Cancel' }],
+    [...options, cancelOr(faction, then as Action, { type: 'battle/cancel', faction, then, label: 'Cancel' })],
     `Battle in ${system} — with the Imperial ships, or alone?`,
   )
 }
@@ -103,9 +103,10 @@ export function performTarget(state: GameState, action: Action): RuleResult {
   return BattleModule.perform(marked, action)
 }
 
-/** A battle's end, settled or cancelled: the answer goes with it. */
+/** A battle's end, settled or cancelled, the pip given back or not: the answer goes with it. */
 export function endBattle(state: GameState, action: Action): RuleResult {
   if (campaignState(state).regentAttack === undefined) return unhandled(state)
+  if (action.type === BACK) return goBack(clearAttack(state), action)
   return BattleModule.perform(clearAttack(state), action)
 }
 

@@ -546,7 +546,7 @@ describe('the stop after each Court Crisis', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games, stopped at every step', () => {
   it('each stop is the roller\'s alone, or the First Regent\'s, what a Blight stop says is what the board lost, and every save replays', () => {

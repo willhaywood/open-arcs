@@ -712,7 +712,7 @@ describe('leaving the Empire', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with a Founder', () => {
   it('the marker only moves down, the Empire always adds up, and every save replays', () => {
@@ -768,11 +768,16 @@ describe('whole games with a Founder', () => {
           if (regents.length > 0 && !choosing) expect(firstRegent).toBeDefined()
           if (regents.length === 0) expect(trustTokens(state)).toEqual([])
           // Parade Fleets is one player's until a Fuel outrage discards it: never two's. It is
-          // protected, so nothing else takes it. The Intermission scraps the discard pile.
+          // protected, so nothing else takes it. The Intermission scraps the discard pile. An
+          // Advocate's Recover may attach it from there to a Court card, to be secured with it, and
+          // then the Intermission clears it into the Court deck with the rest of the Court.
           const holders = state.factions.filter((f) => hasGuild(state, f, PARADE_FLEETS))
           expect(holders.length).toBeLessThanOrEqual(1)
-          const discarded = actPowerOf(state) === undefined ? CourtPile.discard() : COURT_SCRAP
-          if (holders.length === 0) expect(locationOf(state.courtCards, PARADE_FLEETS)).toBe(discarded)
+          const after = actPowerOf(state) !== undefined
+          const where = locationOf(state.courtCards, PARADE_FLEETS)
+          if (holders.length === 0 && where?.startsWith('court:attached:') !== true) {
+            expect(after ? [COURT_SCRAP, CourtPile.deck()] : [CourtPile.discard()]).toContain(where)
+          }
         }
 
         const again = replayGame(o, r.state.journal, registry)

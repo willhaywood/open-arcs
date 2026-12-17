@@ -160,7 +160,7 @@ describe('whole games with drawn fates', () => {
           r = readOn(noSummit(r, registry), registry)
           if (r.continue.kind !== 'ask') break
           const actions = r.continue.actions
-          const real = actions.filter((a) => !/skip|cancel|pass|turn\/end/.test(a.type))
+          const real = actions.filter((a) => !/skip|cancel|back|pass|turn\/end/.test(a.type))
           const pool = real.length > 0 && i % 5 !== 0 ? real : actions
           r = applyExternal(r, pool[(seed * 7 + i * 13) % pool.length]!, registry)
         }

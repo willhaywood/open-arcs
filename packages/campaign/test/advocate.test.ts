@@ -504,7 +504,7 @@ describe('Prove Yourself to the Overseers', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /**
  * A player who answers at random, declares when it can, and takes the Advocate's actions when

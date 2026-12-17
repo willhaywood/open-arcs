@@ -117,7 +117,7 @@ function player(state: GameState, ask: { faction: FactionId; actions: readonly A
     return mine > 0 && rivalHoldings(state, ask.faction, ambition).every((v) => v < mine)
   }
   if (declares.length > 0 && roll(3, 15) !== 0) return declares.find(ahead) ?? any(declares, 16)
-  const real = ask.actions.filter((a) => !/skip|cancel|pass|turn\/end/.test(a.type))
+  const real = ask.actions.filter((a) => !/skip|cancel|back|pass|turn\/end/.test(a.type))
   return any(roll(5, 17) !== 0 && real.length > 0 ? real : ask.actions, 18)
 }
 

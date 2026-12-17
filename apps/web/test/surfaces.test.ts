@@ -61,7 +61,7 @@ function sweep(options: NewGameOptions, steps: number, pick: (a: Ask, i: number)
   return orphans
 }
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /**
  * The sweep's answer at a Summit's floor or over a deal of three actions, or undefined anywhere
@@ -462,5 +462,20 @@ describe('every Ask has a surface that draws it', () => {
     // combination is the deadlock exactly — the panel steps aside, so the window must draw it.
     expect(surfaceFor(result.continue)).toBe('battle')
     expect(result.state.lastRoll).toBeUndefined()
+  })
+})
+
+describe('the Cancel that gives the pip back', () => {
+  // `action/back`, offered in place of `action/skip` or `battle/cancel` before an action taken from
+  // the pip menu has done anything. A way out like them: it never decides who draws an ask.
+  const back: Action = { type: 'action/back', faction: 'red', label: 'Cancel' }
+  const ask = (...actions: Action[]): Continue => ({ kind: 'ask', faction: 'red', actions })
+
+  it('leaves an ask to whichever surface draws the rest of it, and alone is the strip\'s', () => {
+    for (const type of ['action/influence', 'action/move-pick', 'action/tax-city', 'action/build', 'battle/system', 'battle/roll']) {
+      const pick: Action = { type, faction: 'red', slot: 1 }
+      expect(surfaceFor(ask(pick, back)), type).toBe(surfaceFor(ask(pick)))
+    }
+    expect(surfaceFor(ask(back))).toBe('strip')
   })
 })

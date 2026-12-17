@@ -561,7 +561,7 @@ describe('two expansion lore cards under the laws', () => {
 
 // --- whole games -----------------------------------------------------------------------------
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 describe('whole games with lore in the Court', () => {
   it('lore is taken from the Court and used, the cards add up, and every save replays', () => {

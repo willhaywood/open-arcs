@@ -83,6 +83,7 @@ import {
 } from './standard-actions.js'
 import type { PipReturn } from './standard-actions.js'
 import { hasTrait } from '../leaders.js'
+import { BACK, cancelable } from './cancel.js'
 import {
   TYCOONS_AMBITION,
   TYCOONS_CHARM,
@@ -1367,6 +1368,8 @@ function pipOptions(
 
   // Only offer what could actually do something. Without this a pip spent on Repair with
   // nothing damaged, or Tax with no untaxed city, falls straight through and is simply gone.
+  // An action taken directly may be cancelled for its pip back (`cancel.ts`); a pair may not, as
+  // its follow-up goes on to the same return once the first half is done.
   const options: Action[] = []
   for (const a of available) {
     if (!canTake(state, faction, a, then)) continue
@@ -1374,7 +1377,7 @@ function pipOptions(
     else if (tactical && a === 'Move') options.push(pair('Move', 'Battle', 'Move, then may Battle'))
     else if (charismatic && a === 'Secure')
       options.push(pair('Secure', 'Influence', 'Secure, then may Influence'))
-    else options.push({ ...TakeAction(faction, a, then), faction, label: a })
+    else options.push({ ...TakeAction(faction, a, cancelable(then)), faction, label: a })
   }
 
   /*
@@ -1460,6 +1463,20 @@ function performTurn(
   return {
     state,
     continue: C.ask(faction, [...options, forfeit], `${faction} — action ${done + 1} of ${total} (${suit})`),
+  }
+}
+
+/**
+ * Cancel before the action did anything: back to the pip it was taken at, unspent (`cancel.ts`).
+ * Exported for a mode that marks something as an action begins, to clear it on the way back.
+ */
+export function goBack(state: GameState, action: Action): RuleResult {
+  const then = action['then'] as Action
+  if (then.type !== 'turn/pips') throw new Error(`nothing to go back to from ${then.type}`)
+  const done = (then['done'] as number) - 1
+  return {
+    state,
+    continue: C.then(Turn(then['faction'] as FactionId, then['suit'] as Suit, done, then['total'] as number)),
   }
 }
 
@@ -2090,6 +2107,8 @@ export const TurnModule: RuleModule = {
           action['done'] as number,
           action['total'] as number,
         )
+      case BACK:
+        return goBack(state, action)
       case 'turn/reinforce':
         return performReinforce(
           state,

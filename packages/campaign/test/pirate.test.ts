@@ -587,7 +587,7 @@ describe('steals that reach the Hoard', () => {
 })
 
 describe('whole games with a Pirate', () => {
-  const ESCAPEY = /skip|cancel|pass|turn\/end/
+  const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
   /**
    * A player who answers at random, and leans on battles, raids and the Hoard. They never discard a
