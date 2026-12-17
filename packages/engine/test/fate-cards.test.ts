@@ -42,6 +42,7 @@ import {
   SPORE_SHIPS,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  SONG_OF_THE_BANNER,
   SPREADING_THE_FAITH,
   advance,
   altsFor,
@@ -239,6 +240,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(courtCard(PIRATE_HOARD)).toEqual({ id: PIRATE_HOARD, name: 'Pirate Hoard', kind: 'lore' })
   })
 
+  it("the Hegemon's card: Song of the Banner, lore", () => {
+    expect(loreCard(SONG_OF_THE_BANNER)).toEqual({ id: 'f10-04', name: 'Song of the Banner', set: 'fate' })
+    expect(courtCard(SONG_OF_THE_BANNER)).toEqual({ id: SONG_OF_THE_BANNER, name: 'Song of the Banner', kind: 'lore' })
+  })
+
   it('Parade Fleets is a Fuel Guild card with no key cost', () => {
     expect(courtCard(PARADE_FLEETS)).toMatchObject({
       id: 'f02-02',
@@ -252,7 +258,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
   it('Imperial Authority is lore, by either lookup, and reads as lore in the court', () => {
     expect(loreCard(IMPERIAL_AUTHORITY)).toEqual({ id: 'f01-02', name: 'Imperial Authority', set: 'fate' })
     expect(findLore(IMPERIAL_AUTHORITY)).toBe(loreCard(IMPERIAL_AUTHORITY))
-    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY, GOLEM_BEACON, GOLEM_HEARTH, PIRATE_HOARD])
+    expect(FATE_LORE.map((c) => c.id)).toEqual([IMPERIAL_AUTHORITY, GOLEM_BEACON, GOLEM_HEARTH, PIRATE_HOARD, SONG_OF_THE_BANNER])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })
 

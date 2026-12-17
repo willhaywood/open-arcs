@@ -24,6 +24,8 @@
  * What the Flagship's own move shares with a ship's, read from the base rules' functions: the
  * starport that launches a run and the gate that ends one, Gate Ports' toll on a move into a
  * rival's gate, and the further move of Sprinter Drives, which names it among the ships (p25).
+ * And where a move's first leg may go: the systems next to it, and for the Hegemon the other
+ * planets with Banners (`moveDestinations`, `hegemon.ts`).
  *
  * A regent's Flagship is a Loyal ship they bring along, so the Imperial Movement law counts it
  * (`movement.ts`): one Imperial ship may go with a Flagship that moves alone.
@@ -36,11 +38,11 @@ import {
   Location,
   StandardActionsModule,
   canCatapult,
-  connectedSystems,
   contentsOf,
   endsCatapult,
   gatePortsCapture,
   move,
+  moveDestinations,
   offerMoveMore,
   offerSprint,
   parseFigureId,
@@ -208,7 +210,7 @@ const FlagshipMove = (faction: FactionId, from: SystemId, to: SystemId, then: Ac
 export function flagshipMoves(state: GameState, faction: FactionId, then: Action): Action[] {
   const from = flagshipSystem(state, faction)
   if (from === undefined || shipsAt(state, faction, from).length > 0) return []
-  return connectedSystems(state.board, from).map((to) => ({
+  return moveDestinations(state, faction, from).map((to) => ({
     type: 'campaign/flagship-pick',
     faction,
     from,
@@ -291,7 +293,7 @@ function performAlone(state: GameState, faction: FactionId, flagship: FigureId, 
   const to = moving['to'] as SystemId
   const then = moving['then'] as Action
   if (standsIn(state, flagship) !== from) throw new Error(`${faction}'s Flagship is not in ${from}`)
-  if (!connectedSystems(state.board, from).includes(to)) throw new Error(`${to} is not next to ${from}`)
+  if (!moveDestinations(state, faction, from).includes(to)) throw new Error(`${to} is not next to ${from}`)
   // Read before the piece lands, as the base rules read a fleet's.
   const onward = canCatapult(state, faction, from, to)
   const tolled = gatePortsCapture(state, faction, to)
@@ -365,7 +367,7 @@ function offerSlipstream(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   if (!slipstreamReady(state, faction)) throw new Error(`${faction} has no Slipstream Drive to use now`)
   const from = flagshipSystem(state, faction)!
-  const options: Action[] = connectedSystems(state.board, from).map((to) => ({
+  const options: Action[] = moveDestinations(state, faction, from).map((to) => ({
     type: 'campaign/slipstream-pick',
     faction,
     from,
@@ -417,7 +419,7 @@ function performSlipstream(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   if (!slipstreamReady(state, faction)) throw new Error(`${faction} has no Slipstream Drive to use now`)
   const from = flagshipSystem(state, faction)!
-  if (!connectedSystems(state.board, from).includes(to)) throw new Error(`${to} is not next to ${from}`)
+  if (!moveDestinations(state, faction, from).includes(to)) throw new Error(`${to} is not next to ${from}`)
   const alone = action['flagship'] === true
   const group = alone ? [flagshipOf(state, faction)!] : shipsAt(state, faction, from)
   const count = alone ? 1 : (action['count'] as number)

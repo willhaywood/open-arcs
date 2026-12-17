@@ -143,6 +143,8 @@ const PRELUDE = [
   'campaign/slipstream',
   // Campaign: the Pathfinder's Uncovering Clues, a search paid for in the Prelude (`pathfinder.ts`).
   'campaign/pathfinder-search',
+  // Campaign: the Hegemon's Planting Banners, a Banner at the Flagship's planet (`hegemon.ts`).
+  'campaign/hegemon-plant',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -287,6 +289,14 @@ const MAP = [
   'campaign/pirate-gate',
   // Campaign: the planet where the Pathfinder's Portal is, chosen in secret (`pathfinder.ts`).
   'campaign/pathfinder-secret',
+  /*
+   * Campaign: the Hegemon (`hegemon.ts`). Its setup's scrap is the Blight Speaker's, a ring on each
+   * stack with the supply's ship on the hint bar. Song of the Banner's two calls are system picks,
+   * with Cancel on the hint bar.
+   */
+  'campaign/hegemon-scrap',
+  'campaign/hegemon-spirits',
+  'campaign/hegemon-bodies',
   /*
    * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
    * with Build's other rings. A city or starport on the Flagship board is a click on the slot,

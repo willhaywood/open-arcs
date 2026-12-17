@@ -119,6 +119,31 @@ export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
+  BANNERS,
+  BANNERS_OF_HEGEMONY,
+  BODIES_CALLED,
+  FLEET_REPLENISHED as HEGEMON_FLEET,
+  HEGEMON_ACT_TWO,
+  HEGEMON_OBJECTIVE,
+  HEGEMON_START,
+  PLANTING_BANNERS,
+  POWER_PER_BANNER,
+  SHIPS_SCRAPPED as HEGEMON_SCRAPPED,
+  SPIRITS_CALLED,
+  bannerLanes,
+  bannerPower,
+  bannerScore,
+  bannerSystems,
+  bannerTrophies,
+  bannersAt,
+  bannersInSupply,
+  bannersOnMap,
+  hegemonPreludes,
+  plantable,
+  songReady,
+  spiritPlanets,
+} from './hegemon.js'
+export {
   CLUES_TO_THE_PORTAL,
   CLUE_TOKENS,
   PATHFINDER_ACT_TWO,

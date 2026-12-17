@@ -50,14 +50,16 @@ describe('Resolve Fate', () => {
     const base = afterSetup(FOUR)
     const powered = { ...base, power: { red: 10, yellow: 6, blue: 3, white: 0 } }
     const r = endAct(powered, { red: 9, yellow: 0, blue: 2, white: 4 })
-    expect(r.state.isOver).toBe(true)
+    expect(r.state.log).toContain('Act I is over')
     // Red led by 4 and failed by 9; yellow completed theirs and keeps all 6. White, 4 short with
     // no Power, goes to -4, as the rulebook's example (p28) goes below 0. That is the act's
     // result; the Intermission then halves yellow's 6 and leaves the others, none above 1.
     expect(actPowerOf(r.state)).toEqual({ red: 1, yellow: 6, blue: 1, white: -4 })
     expect(r.state.power).toEqual({ red: 1, yellow: 3, blue: 1, white: -4 })
-    expect(r.continue.kind === 'gameOver' && r.continue.winners).toEqual(['yellow'])
-    expect(r.state.winners).toEqual(['yellow'])
+    // The act's leader takes the initiative and begins Act II.
+    expect(r.state.initiativeOrder[0]).toBe('yellow')
+    expect(r.continue.kind === 'ask' && r.continue.faction).toBe('yellow')
+    expect(r.continue.kind === 'ask' && r.continue.actions.map((a) => a.type)).toEqual(['campaign/act-setup'])
     expect(resolutionOf(r.state, 'red')).toMatchObject({ fate: 'steward', completed: false, short: 9, powerLost: 9 })
     expect(resolutionOf(r.state, 'yellow')).toMatchObject({ fate: 'magnate', completed: true, short: 0, powerLost: 0 })
     expect(resolutionOf(r.state, 'white')).toMatchObject({ fate: 'admiral', completed: false, short: 4, powerLost: 4 })

@@ -1082,5 +1082,66 @@ describe('rule hooks: where a mode changes a base rule', () => {
       expect(metric(hooked, 'red', 'Empath')).toBe(metric(state, 'red', 'Empath'))
     })
   })
+
+  it('ambitionBonus: a mode pays a faction as an ambition is scored, placed or not', () => {
+    const base = startGame({ board: 'Board3MixUp', factions: THREE, seed: 1 }).state
+    // Yellow leads Warlord alone with two of red's ships; blue holds none.
+    let figures = base.figures
+    for (const id of contentsOf(base.figures, Location.reserve('red')).filter((id) => parseFigureId(id).piece === 'Ship').slice(0, 2)) {
+      figures = move(figures, id, Location.trophies('yellow'))
+    }
+    const declared: GameState = { ...base, figures, declared: [{ ambition: 'Warlord', marker: base.ambitionable[0]!, round: 1 }] }
+    const score = (st: GameState) => advance(st, { type: 'ambition/score' }, defaultRegistry()).state
+    const plain = score(declared)
+    const asked: string[] = []
+    const hooked = score({
+      ...declared,
+      hooks: {
+        ambitionBonus: (_st, f, ambition) => {
+          asked.push(`${f} ${ambition}`)
+          return f === 'blue' ? { power: 3, why: 'a test' } : undefined
+        },
+      },
+    })
+    expect(asked).toEqual(['red Warlord', 'yellow Warlord', 'blue Warlord'])
+    expect((hooked.power.blue ?? 0) - (plain.power.blue ?? 0)).toBe(3)
+    expect(hooked.power.yellow).toBe(plain.power.yellow)
+    expect(hooked.log).toContain('blue gained 3 power as Warlord was scored, for a test')
+    // Paid beside the places: the winner is the same, and nothing else moves.
+    expect(hooked.ambitionWins).toEqual(plain.ambitionWins)
+    // And paid when no one places at all.
+    const empty: GameState = { ...base, declared: declared.declared }
+    const nobody = score({ ...empty, hooks: { ambitionBonus: (_st, f) => (f === 'blue' ? { power: 3, why: 'a test' } : undefined) } })
+    expect(nobody.log).toContain('No one scored Warlord')
+    expect((nobody.power.blue ?? 0) - (score(empty).power.blue ?? 0)).toBe(3)
+  })
+
+  it('alsoAdjacent: a mode opens a move to a system that is not next to the fleet', () => {
+    const far = state.board.systems.find((s) => s !== home && !connectedSystems(state.board, home).includes(s))!
+    const destinations = (st: GameState): string[] => {
+      const r = advance(
+        { ...st, current: 'red' },
+        { type: 'action/take', faction: 'red', action: 'Move', then: { type: 'turn/lead-main', faction: 'red' } },
+        defaultRegistry(),
+      )
+      return r.continue.kind === 'ask'
+        ? r.continue.actions.filter((a) => a.type === 'action/move-pick' && a['from'] === home).map((a) => String(a['to']))
+        : []
+    }
+    expect(destinations(state)).toEqual([...connectedSystems(state.board, home)])
+    const hooked: GameState = { ...state, hooks: { alsoAdjacent: (_st, f, from) => (f === 'red' && from === home ? [far, home] : undefined) } }
+    // The lanes, then the mode's systems, without the fleet's own.
+    expect(destinations(hooked)).toEqual([...connectedSystems(state.board, home), far])
+    // Sprinter Drives' further move reads the same.
+    const sprints = (st: GameState): string[] => {
+      const c = offerSprint({ ...st, lores: { red: [SPRINTER_DRIVES] } }, 'red', home, fleetOf(st, 'red', home), {
+        type: 'turn/lead-main',
+        faction: 'red',
+      })
+      return c.kind === 'ask' ? [...new Set(c.actions.filter((a) => a.type === 'action/lore-sprint').map((a) => String(a['to'])))] : []
+    }
+    expect(sprints(state)).toEqual([...connectedSystems(state.board, home)])
+    expect(sprints(hooked)).toEqual([...connectedSystems(state.board, home), far])
+  })
 })
 

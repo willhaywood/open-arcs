@@ -802,6 +802,18 @@ describe('Tactical (Warrior) and Charismatic (Feastbringer) — a second action 
       expect(menu(s, 'Administration')).not.toContain('Move, then must Battle')
     })
 
+    it("Tactical's pair opens for an enemy a mode's adjacency reaches (alsoAdjacent)", () => {
+      let s = empty(played(withLeader(fresh(), 'red', 'leader06'), 'red', 'copy'))
+      const a = s.board.systems[0]!
+      const far = s.board.systems.find((x) => x !== a && !connectedSystems(s.board, a).includes(x))!
+      s = place(s, 'red', a, 'Ship', 2)
+      s = place(s, 'yellow', far, 'Ship', 1)
+      s = { ...s, anyBattle: true }
+      expect(menu(s, 'Administration')).not.toContain('Move, then must Battle')
+      const lane: GameState = { ...s, hooks: { ...s.hooks, alsoAdjacent: (_st, f, from) => (f === 'red' && from === a ? [far] : undefined) } }
+      expect(menu(lane, 'Administration')).toContain('Move, then must Battle')
+    })
+
     it('the must-move offers only legs a battle survives', () => {
       let s = empty(played(withLeader(fresh(), 'red', 'leader06'), 'red', 'copy'))
       const a = s.board.systems[0]!

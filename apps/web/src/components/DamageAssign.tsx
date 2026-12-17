@@ -63,6 +63,7 @@ const PIECE_ART: Record<string, string> = {
   Agent: 'agent',
   Blight: 'blight',
   Flagship: 'flagship',
+  Banner: 'banner',
 }
 
 /**
@@ -75,10 +76,11 @@ const EMPTY_ART: Record<string, string> = {
   Starport: 'building-empty',
   Agent: 'agent-empty',
   Blight: 'blight-empty',
+  Banner: 'banner-empty',
 }
 
-/** Ships first, then a Flagship, then the buildings behind them, then anything else. */
-const ORDER: Record<string, number> = { Ship: 0, Flagship: 1, Starport: 2, City: 3, Agent: 4 }
+/** Ships first, then a Flagship, then the buildings and the Banner hit with them, then anything else. */
+const ORDER: Record<string, number> = { Ship: 0, Flagship: 1, Starport: 2, City: 3, Banner: 4, Agent: 5 }
 
 /**
  * The hits placed so far in this battle — the trailing run of journalled `battle/hit` actions,

@@ -19,12 +19,15 @@
  * with Stone-Speakers. Three are the Partisan's: Informants' Spy on offer, a rival choosing which of
  * tied cards to give back, and a seize by Provoking Outrage on offer. Two are the Believer's:
  * Spreading the Faith's Teach on offer, and a lead with a Faithful card in hand. Two are Act I's
- * end: its last question, and the first choice of a fate for Act II after it. Two are Act II
- * under the development option that plays the fates not built for it inert: the stop between the
- * acts, and Act II's first chapter. Two are the Blight Speaker's, under the same option: its
- * setup's first question, and Spore Ships' Spawn on offer. Three are the Pirate's, in games of two,
- * which go on into Act II with no option: its setup's Flagship to place, the Hoard's question
- * after a steal, and the Pirate Fleet's raid dice on offer. The last eight are a Flagship's, under the development option that gives a player one when
+ * end, under the development option that deals the whole set: its last question, and the first
+ * choice of a fate for Act II after it. Two are Act II under the same option, which plays the
+ * fates not built for it inert: the stop between the acts, and Act II's first chapter. Two are the
+ * Blight Speaker's, under the same option: its setup's first question, and Spore Ships' Spawn on
+ * offer. Three are the Pirate's, in games of two, which go on into Act II with no option: its
+ * setup's Flagship to place, the Hoard's question after a steal, and the Pirate Fleet's raid dice
+ * on offer. Two are the Pathfinder's, in games of three: its setup's secret, and Uncovering Clues
+ * on offer. Three are the Hegemon's, in games of four: its setup's scrap, Planting Banners on
+ * offer, and Call Bodies on offer with Banners on the map. The last eight are a Flagship's, under the development option that gives a player one when
  * setup ends: the system to place it in, the first chapter with its board set, a Build with slots
  * of the board open, a Repair of a piece built damaged on it, a Move from the Flagship's system,
  * a Prelude with the Slipstream Drive on offer, and a battle each way, the Flagship attacking and
@@ -44,6 +47,7 @@ import { join } from 'node:path'
 import {
   EVENT_CONTINUE,
   FATE,
+  bannersOnMap,
   boardPieces,
   campaignOptions,
   campaignRegistry,
@@ -92,6 +96,15 @@ const SEEDS = 60
 const STEPS = 3000
 
 type Ask = Extract<Continue, { kind: 'ask' }>
+
+/**
+ * Whether a walk is still in Act I, short of the stop between the acts. Every table goes on into
+ * Act II now that four fates are built for it (docs/26 section 4.1), and there the Act I fates are
+ * no longer held: the walks that look for their positions stop at the stop. So do the Flagship's
+ * battles, under the development option, as a fate there may gain red a second Flagship.
+ */
+const actOne = (r: RuleResult): boolean =>
+  r.state.act === 1 && !(r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type === 'campaign/act-setup'))
 
 const ESCAPEY = /skip|cancel|pass|turn\/end/
 
@@ -167,7 +180,7 @@ function offers(fates: Partial<Record<FactionId, FateId>>, suffix: string): Park
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const call = ask.actions.find((a) => a.type === 'campaign/summit-call')
       if (call !== undefined) {
@@ -223,7 +236,7 @@ function stops(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const { step, lastEvent } = campaignState(r.state)
       if (step !== undefined && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
@@ -265,7 +278,7 @@ function edicts(): Parked {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const step = campaignState(r.state).step
       if (step?.kind === 'edict' && step.part === 'demand' && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
@@ -322,7 +335,7 @@ function heaviest(fates: Partial<Record<FactionId, FateId>>, suffix: string): Pa
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const { step, lastEvent } = campaignState(r.state)
       if (step?.kind === 'roll' && lastEvent?.outcome === 'crises' && ask.actions.some((a) => a.type === EVENT_CONTINUE)) {
@@ -402,7 +415,7 @@ function magnate(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const on = leagueTokens(r.state).length
       const gain = ask.actions.filter((a) => a.type === 'campaign/league-gain')
@@ -474,7 +487,7 @@ function advocate(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const recover = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'recover')
       const onto = ask.actions.filter((a) => a.type === 'campaign/recover')
@@ -544,7 +557,7 @@ function caretaker(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const awaken = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'awaken')
       const spends = ask.actions.filter((a) => a.type === 'campaign/golem-spend')
@@ -620,7 +633,7 @@ function partisan(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const spy = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'spy')
       const returns = ask.actions.filter((a) => a.type === 'campaign/spy-return')
@@ -677,7 +690,7 @@ function admiral(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const picks = ask.actions.filter((a) => a.type === 'campaign/imperial-pick')
       const runs = picks.filter((a) => String(a['label']).endsWith('and further')).length
@@ -737,7 +750,7 @@ function believer(): Parked[] {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const teach = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'teach')
       if (teach !== undefined) {
@@ -808,15 +821,17 @@ const actEnded = (r: RuleResult): boolean => Object.keys(campaignState(r.state).
  * The end of Act I: a four-fate game on its last question, where every choice ends the act and
  * each fate's Resolution card resolves. Preferred: one where a failed objective's Power changes
  * who leads, then one where objectives were both completed and failed, then completed. The same
- * game, played on to the choice of fate for Act II, is the second save.
+ * game, played on to the choice of fate for Act II, is the second save. Both are under the
+ * development option, which deals the whole set: with four fates built for Act II, a table of four
+ * is otherwise dealt one each and has no choice to make.
  */
 function actEnd(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate', white: 'admiral' }
   let best: (Parked & { score: number; ended: RuleResult }) | undefined
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates), dev: { dealUnbuiltFates: true } })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const next = applyExternal(r, summiteer(ask, seed, i), registry)
       if (!actEnded(r) && actEnded(next)) {
@@ -951,8 +966,8 @@ function blightSpeaker(): Parked[] {
 }
 
 /**
- * The Pirate (docs/26 PR H1), in games of two, which deal the two fates built for Act II and go on
- * into it with no option. The player of the Pirate battles whenever they can, with the most raid
+ * The Pirate (docs/26 PR H1), in games of two, which deal fates built for Act II and go on into it
+ * with no option. The player of the Pirate battles whenever they can, with the most raid
  * dice, takes what a raid offers, and puts it on the Hoard. One save is its setup's question, the
  * system for its Flagship. One is the Hoard's question after a steal, with a slot open. One is the
  * Pirate choosing dice where only the Pirate Fleet opens raid dice, which limit the raid: of those
@@ -1016,7 +1031,7 @@ function pirating(ask: Ask, state: GameState, pirate: FactionId | undefined, see
 
 /**
  * The Pathfinder (docs/26 PR H2), in games of three, which reach Act II with no option now that
- * three fates are built for it. A player dealt the Pathfinder chooses it, moves the Flagship when
+ * fates enough are built for it. A player dealt the Pathfinder chooses it, moves the Flagship when
  * they can, and searches whenever they can. One save is its setup's secret question, asked of the
  * player to its right on the map. The other is a Prelude with Uncovering Clues on offer: of those
  * found, the one with the most Clues on the map already, and the search ends at three.
@@ -1067,6 +1082,72 @@ function seeking(ask: Ask, pathfinder: FactionId | undefined, seed: number, i: n
   if (ask.faction === pathfinder) {
     const search = ask.actions.find((a) => a.type === 'campaign/pathfinder-search')
     if (search !== undefined) return search
+    const slip = ask.actions.find((a) => a.type === 'campaign/slipstream' || a.type === 'campaign/slipstream-pick')
+    if (slip !== undefined && (seed + i) % 3 !== 0) return slip
+  }
+  const choices = ask.actions.filter((a) => a.type !== 'turn/prelude-discard')
+  return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
+}
+
+/**
+ * The Hegemon (docs/26 PR H3), in games of four, which reach Act II with no option now that four
+ * fates are built for it, and deal one of them to each player. The Hegemon plants a Banner whenever
+ * it can, takes the Slipstream Drive two times in three to reach another planet, and calls on the
+ * Song of the Banner when it is offered. One save is its setup's first ship to scrap, after the
+ * replenish at the Flagship. One is a Prelude with Planting Banners on offer, and one a Build with
+ * Call Bodies on offer: of each, the one with the most Banners on the map, and the search ends at
+ * two for the first and three for the second.
+ */
+function hegemon(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate', white: 'admiral' }
+  let setup: Parked | undefined
+  let plant: (Parked & { score: number }) | undefined
+  let bodies: (Parked & { score: number }) | undefined
+  const done = (): boolean => setup !== undefined && (plant?.score ?? -1) >= 2 && (bodies?.score ?? -1) >= 3
+  for (let seed = 1; seed <= SEEDS && !done(); seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates) })
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const hegemon = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'hegemon' && r.state.act === 2)
+      const who = `${ask.faction}, the Hegemon,`
+      const banners = bannersOnMap(r.state)
+      if (setup === undefined && ask.actions[0]!.type === 'campaign/hegemon-scrap') {
+        setup = { file: 'hegemon-setup.json', what: `${who} is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship`, seed, options, result: r }
+      }
+      const plants = ask.actions.filter((a) => a.type === 'campaign/hegemon-plant')
+      if (plants.length > 0 && banners > (plant?.score ?? -1) && (plant?.score ?? -1) < 2) {
+        plant = {
+          file: 'hegemon-plant.json',
+          what: `${who} is at a Prelude with Planting Banners on offer at ${String(plants[0]!['system'])} (${banners} Banner(s) on the map)`,
+          seed,
+          options,
+          result: r,
+          score: banners,
+        }
+      }
+      const calls = ask.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'bodies')
+      if (calls && ask.faction === hegemon && banners > (bodies?.score ?? -1) && (bodies?.score ?? -1) < 3) {
+        bodies = { file: 'hegemon-song.json', what: `${who} is at a Build with Call Bodies on offer (${banners} Banners on the map)`, seed, options, result: r, score: banners }
+      }
+      r = applyExternal(r, heralding(ask, hegemon, seed, i), registry)
+    }
+  }
+  if (setup === undefined) throw new Error("no game of four reached the Hegemon's setup")
+  if (plant === undefined) throw new Error('no Hegemon had Planting Banners on offer')
+  if (bodies === undefined) throw new Error('no Hegemon had Call Bodies on offer')
+  return [setup, plant, bodies]
+}
+
+/** The seeded player, but the Hegemon plants, slips its Flagship on to new planets, and calls on the Song. */
+function heralding(ask: Ask, hegemon: FactionId | undefined, seed: number, i: number): Action {
+  if (ask.faction === hegemon) {
+    const plant = ask.actions.find((a) => a.type === 'campaign/hegemon-plant')
+    if (plant !== undefined) return plant
+    const song = ask.actions.find((a) => a.type === 'action/guild-alt' && (a['alt'] === 'spirits' || a['alt'] === 'bodies'))
+    if (song !== undefined && (seed + i) % 2 === 0) return song
+    const call = ask.actions.find((a) => a.type === 'campaign/hegemon-spirits' || a.type === 'campaign/hegemon-bodies')
+    if (call !== undefined) return call
     const slip = ask.actions.find((a) => a.type === 'campaign/slipstream' || a.type === 'campaign/slipstream-pick')
     if (slip !== undefined && (seed + i) % 3 !== 0) return slip
   }
@@ -1234,7 +1315,7 @@ function flagshipBattles(): Parked[] {
   for (let seed = 1; seed <= SEEDS && (attack === undefined || defend === undefined); seed++) {
     const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS), dev: { flagships: [who] } })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
       const ask = r.continue
       const home = flagshipSystem(r.state, who)
       const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
@@ -1289,7 +1370,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1324,12 +1405,14 @@ const readme = [
   'The `magnate-`, `advocate-`, `caretaker-`, `partisan-`, `admiral-` and `believer-` games have',
   'blue as that fate. The `admiral-` games have no Steward, so the Admiral is the First Regent.',
   '',
+  'The `act-end` and `act-choose-fate` games are set up with the development option that deals',
+  'the whole set of fates for Act II, built or not: a table of four is otherwise dealt one each.',
   'In `act-end.json` any choice ends Act I. Each player then chooses a fate for Act II, and the',
-  'Game Over screen shows each Resolution card and each fate chosen. `act-choose-fate.json` is',
-  'the same game on the first of those choices.',
+  'game stops between the acts. `act-choose-fate.json` is the same game on the first of those',
+  'choices.',
   '',
-  'The `act-two-` games are set up with the development option that deals fates not built for',
-  'Act II, which are played inert: no setup and no objective. `act-two-begin.json` is stopped',
+  'The `act-two-` games are set up with the same option, and the fates not built for Act II are',
+  'played inert: no setup and no objective. `act-two-begin.json` is stopped',
   'between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II\'s first',
   'chapter.',
   '',
@@ -1340,7 +1423,7 @@ const readme = [
   'Ships\' Spawn among the card actions.',
   '',
   'The `pirate-` games are games of two, which go on into Act II with no option, the Pirate one of',
-  'the two fates dealt. `pirate-setup.json` is the Pirate\'s setup: click a system for its',
+  'the fates dealt. `pirate-setup.json` is the Pirate\'s setup: click a system for its',
   'Flagship, and fresh ships go to the gates of the clusters with no ship of theirs.',
   '`pirate-stash.json` is the Pirate\'s question after a steal, in a dialog: the Hoard or the open',
   'slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid',
@@ -1351,6 +1434,14 @@ const readme = [
   'the player to its right: on one screen, pass it to them first, then click a planet for the',
   'Portal. In `pathfinder-search.json` the Pathfinder is at a Prelude with Uncovering Clues on',
   'offer, Clues already on the map: spend a resource to search the Flagship\'s planet.',
+  '',
+  'The `hegemon-` games are games of four, which go on into Act II with no option, each player',
+  'dealt one of the four fates built for it. `hegemon-setup.json` is the Hegemon\'s setup, after',
+  'the replenish to 6 ships at its Flagship: click a ship to scrap, at the Flagship or in the',
+  'supply, four times. In `hegemon-plant.json` the Hegemon is at a Prelude with Planting Banners on',
+  'offer at its Flagship\'s planet. In `hegemon-song.json` it is at a Build with Call Bodies among',
+  'the card actions and Banners on the map: click a Banner\'s planet for 2 fresh ships, or Move',
+  'between planets with Banners as if they were adjacent.',
   '',
   'The `flagship-` games are set up with the development option that gives red a Flagship when',
   'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',

@@ -453,12 +453,10 @@
     "turn/pivot(card=\"Construction-4\",faction=\"red\",suit=\"Construction\")",
     "action/take(action=\"Repair\",faction=\"red\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Construction\",\"done\":1,\"total\":1})",
     "action/repair(faction=\"red\",figure=\"red/Ship/6\",then={\"type\":\"turn/pips\",\"faction\":\"red\",\"suit\":\"Construction\",\"done\":1,\"total\":1})",
+    "campaign/choose-fate(faction=\"blue\",fate=\"pathfinder\",then={\"type\":\"campaign/act-over\"})",
     "campaign/act-setup(faction=\"blue\")",
     "campaign/event-continue(faction=\"blue\",then={\"type\":\"campaign/act-blight\",\"part\":\"planets\"})",
     "campaign/event-continue(faction=\"blue\",then={\"type\":\"campaign/act-ambitions\"})",
-    "campaign/blight-speaker-scrap(faction=\"blue\",figure=\"blue/Ship/13\",left=2,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"})",
-    "campaign/blight-speaker-scrap(faction=\"blue\",figure=\"blue/Ship/2\",left=1,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"})",
-    "campaign/flagship-place(faction=\"red\",start={\"tractor\":\"Starport\",\"defense\":\"Starport\"},system=\"5-Crescent\",then={\"type\":\"campaign/pirate-replenish\",\"faction\":\"red\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"yellow\"}})",
-    "campaign/flagship-place(faction=\"yellow\",start={\"slipstream\":\"Starport\",\"hull\":\"City\"},system=\"6-Hex\",then={\"type\":\"campaign/pathfinder-hide\",\"faction\":\"yellow\",\"then\":{\"type\":\"campaign/act-arrange\",\"faction\":\"blue\"}})"
+    "campaign/flagship-place(faction=\"blue\",start={\"slipstream\":\"Starport\",\"hull\":\"City\"},system=\"6-Crescent\",then={\"type\":\"campaign/pathfinder-hide\",\"faction\":\"blue\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"}})"
   ]
 }

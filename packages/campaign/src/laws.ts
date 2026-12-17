@@ -48,6 +48,7 @@ import {
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { paradeOnDeclare } from './founder.js'
+import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { pathfinderPreludes } from './pathfinder.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
@@ -127,13 +128,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
   // (`caretaker.ts`), Informants' Spy once a turn with a numbered card in hand (`partisan.ts`), and
   // Spreading the Faith's Teach while the Faithful stack has a card and the Court a target
-  // (`believer.ts`), and Spore Ships' Spawn while its holder controls a fresh Blight and there is a
-  // Blight to place (`blight-speaker.ts`).
+  // (`believer.ts`), Spore Ships' Spawn while its holder controls a fresh Blight and there is a
+  // Blight to place (`blight-speaker.ts`), and Song of the Banner's Call Spirits and Call Bodies
+  // once a turn each (`hegemon.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
     teachReady(state, faction, alt) ??
-    spawnReady(state, faction, alt),
+    spawnReady(state, faction, alt) ??
+    songReady(state, faction, alt),
 
   // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
@@ -162,17 +165,27 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   cardLost: leagueLost,
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
-  // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). And the
-  // Pathfinder's Uncovering Clues (`pathfinder.ts`).
+  // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
+  // Pathfinder's Uncovering Clues (`pathfinder.ts`). And the Hegemon's Planting Banners
+  // (`hegemon.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
     ...pathfinderPreludes(state, faction, then),
+    ...hegemonPreludes(state, faction, then),
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
   // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`).
   moveExtras: (state, faction, then) => [...imperialMoves(state, faction, then), ...flagshipMoves(state, faction, then)],
+
+  // Not a law: Song of the Banner, "You may move between planets with Banners as if they were
+  // adjacent" (`hegemon.ts`).
+  alsoAdjacent: bannerLanes,
+
+  // Banners of Hegemony: "When scoring Warlord, gain 2 extra Power for each Banner you have in your
+  // Trophies" (`hegemon.ts`).
+  ambitionBonus: bannerPower,
 
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
@@ -229,13 +242,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // A Flagship in battle (p23-25; `flagship.ts`): its dice, its Defense Array, the limit on raid
   // dice against its player, and the board that takes its hits. Not a law: the Pirate Fleet opens
-  // raid dice the rest shut, on its terms (`pirate.ts`).
+  // raid dice the rest shut, on its terms (`pirate.ts`). And Banners of Hegemony: "Banners can be
+  // harmed and repaired like buildings", so a defender's Banners take building hits (`hegemon.ts`).
+  // They open no raid dice, which the base rules read off cities and starports.
   battleDice: (state, color, s) => (isFaction(color) ? flagshipDice(state, color, s) : undefined),
   interceptHits: (state, color, s) => (isFaction(color) ? flagshipIntercept(state, color, s) : undefined),
   raidDice: (state, attacker, enemy, s) =>
     isFaction(enemy) ? fleetRaidDice(state, attacker, enemy, s, flagshipRaidLimit(state, enemy, s)) : undefined,
   raidCap: (state, _attacker, enemy, s) => (isFaction(enemy) ? fleetRaidCap(state, enemy, s) : undefined),
-  alsoHit: (state, color, s) => (isFaction(color) ? hittable(state, color, s) : undefined),
+  alsoHit: (state, color, s, role) =>
+    isFaction(color) ? [...hittable(state, color, s), ...bannersHit(state, color, s, role)] : undefined,
 
   // Lore and a Flagship (p25; `flagship.ts`): the piece is a fresh Loyal ship, and its board's
   // buildings are in its system.

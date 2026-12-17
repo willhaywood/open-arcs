@@ -66,6 +66,7 @@ export {
   canTake,
   endsCatapult,
   gatePortsCapture,
+  moveDestinations,
   offerMoveMore,
   offerSprint,
   overflowThen,

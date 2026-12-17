@@ -21,13 +21,16 @@ import {
   GUILD_OVERSEERS,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  SONG_OF_THE_BANNER,
   SPORE_SHIPS,
   applyExternal,
   attachedTo,
   battleFleet,
   canCatapult,
+  contentsOf,
   hasGuild,
   loadGame,
+  parseFigureId,
   replayGame,
   rules,
   system,
@@ -38,6 +41,9 @@ import { describe, expect, it } from 'vitest'
 import {
   DEV_START,
   EVENT_CONTINUE,
+  bannerSystems,
+  bannersInSupply,
+  bannersOnMap,
   boardPieces,
   campaignRegistry,
   campaignState,
@@ -97,7 +103,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|pirate|pathfinder|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|pirate|pathfinder|hegemon|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -280,9 +286,11 @@ describe('the Magnate\'s saves', () => {
     const { result } = load('act-end.json')
     const offered = result.continue.kind === 'ask' ? result.continue.actions : []
     expect(offered.length).toBeGreaterThan(0)
+    expect(campaignState(result.state).dealUnbuiltFates).toBe(true)
     for (const action of offered) {
       const next = chooseOn(applyExternal(result, action, registry), registry)
-      expect(next.continue.kind).toBe('gameOver')
+      // The fates chosen, the game stops between the acts.
+      expect(next.continue.kind === 'ask' && next.continue.actions.map((a) => a.type)).toEqual(['campaign/act-setup'])
       expect(Object.keys(campaignState(next.state).resolutions).sort()).toEqual(['blue', 'red', 'white', 'yellow'])
       expect(Object.keys(campaignState(next.state).nextFates).sort()).toEqual(['blue', 'red', 'white', 'yellow'])
     }
@@ -371,7 +379,7 @@ describe('the Magnate\'s saves', () => {
     const raiding = rolls.filter((a) => Number(a['raid']) > 0)
     expect(raiding.length).toBeGreaterThan(0)
     expect(raiding.every((a) => a['limited'] === true)).toBe(true)
-    expect(Math.max(...raiding.map((a) => Number(a['raid'])))).toBe(5)
+    expect(Math.max(...raiding.map((a) => Number(a['raid'])))).toBe(4)
   })
 
   it("the Pathfinder's secret: a game of three in Act II with no option, the player to its right asked for a planet", () => {
@@ -403,6 +411,50 @@ describe('the Magnate\'s saves', () => {
     expect(portalSearch(result.state)!.clues.length).toBeGreaterThan(0)
     const after = applyExternal(result, offers[0]!, registry)
     expect(after.state.log.slice(result.state.log.length)[0]).toMatch(/ on Uncovering Clues to search /)
+  })
+
+  it("the Hegemon's setup: a game of four in Act II with no option, its player at the first of 4 ships to scrap", () => {
+    const { options, result } = load('hegemon-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const hegemon = result.continue.faction
+    expect(options.factions).toHaveLength(4)
+    expect(campaignState(result.state).dealUnbuiltFates).toBe(false)
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[hegemon]).toBe('hegemon')
+    expect(result.continue.actions.every((a) => a.type === 'campaign/hegemon-scrap' && a['left'] === 4)).toBe(true)
+    expect(result.state.lores[hegemon]).toContain(SONG_OF_THE_BANNER)
+    expect(bannersInSupply(result.state, hegemon)).toHaveLength(8)
+    expect(objectiveOf(result.state, hegemon)).toBe(14)
+    // Replenished to 6 ships on the map.
+    const ships = result.state.board.systems.flatMap((s) =>
+      contentsOf(result.state.figures, `system:${s}`).filter((id) => parseFigureId(id).color === hegemon && parseFigureId(id).piece === 'Ship'),
+    )
+    expect(ships.length).toBeGreaterThanOrEqual(6)
+  })
+
+  it("Planting Banners: the Hegemon at a Prelude, a Banner to plant at the Flagship's planet", () => {
+    const { result } = load('hegemon-plant.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const hegemon = result.continue.faction
+    const plants = result.continue.actions.filter((a) => a.type === 'campaign/hegemon-plant')
+    expect(campaignState(result.state).fates[hegemon]).toBe('hegemon')
+    expect(plants.map((a) => a['system'])).toEqual([flagshipSystem(result.state, hegemon)])
+    expect(bannersOnMap(result.state)).toBeGreaterThan(0)
+    const after = applyExternal(result, plants[0]!, registry)
+    expect(bannersOnMap(after.state)).toBe(bannersOnMap(result.state) + 1)
+  })
+
+  it('Song of the Banner: the Hegemon at a Build with Call Bodies on offer, Banners on the map', () => {
+    const { result } = load('hegemon-song.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const hegemon = result.continue.faction
+    expect(campaignState(result.state).fates[hegemon]).toBe('hegemon')
+    const call = result.continue.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'bodies')
+    expect(call).toBeDefined()
+    expect(bannersOnMap(result.state)).toBeGreaterThanOrEqual(2)
+    const asked = applyExternal(result, call!, registry)
+    const picks = asked.continue.kind === 'ask' ? asked.continue.actions.filter((a) => a.type === 'campaign/hegemon-bodies') : []
+    expect(picks.map((a) => a['system']).sort()).toEqual([...bannerSystems(result.state)].sort())
   })
 
   it("a Flagship's system: red asked as setup ends, before the first chapter, with nothing gained yet", () => {
