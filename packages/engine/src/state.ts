@@ -181,6 +181,12 @@ export interface RuleHooks {
    */
   readonly cardLost?: (state: GameState, faction: FactionId, card: string) => GameState | undefined
   /**
+   * `faction` has just provoked Outrage of `r` (`outrage.ts`), its tokens and cards gone. A mode
+   * answers with what it keeps of that: the campaign notes an offer of Sycophants' ships, which
+   * `interrupt` then asks. With no answer, nothing more happens.
+   */
+  readonly outrageProvoked?: (state: GameState, faction: FactionId, r: Resource) => GameState | undefined
+  /**
    * Prelude actions a mode adds to `faction`'s Prelude, beside the base rules' own: the
    * campaign's spending of a Golem. Each comes back to `then`, the Prelude, when it is done.
    */

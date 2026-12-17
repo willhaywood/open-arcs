@@ -479,7 +479,7 @@ describe('Act I', () => {
       expect(end.state.power[end.state.winners[0]!] ?? 0).toBe(top)
       if (end.continue.kind === 'gameOver') expect(end.continue.reason).toContain('Act II ended after 3 chapters')
     }
-    expect([...played].sort()).toEqual(['blight-speaker', 'hegemon', 'pathfinder', 'pirate'])
+    expect([...played].sort()).toEqual(['blight-speaker', 'hegemon', 'pathfinder', 'pirate', 'planet-breaker'])
   })
 
   it('plays to its end from a random first player, and each player leads it in some game', () => {

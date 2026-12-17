@@ -204,6 +204,10 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/hegemon-scrap', 'campaign/hegemon-spirits', 'campaign/hegemon-bodies']) {
       expect(lone(type), type).toBe('map')
     }
+    // The Planet Breaker: Repair Hammer's Fragment and Sycophants' planet, with its Decline, on the map.
+    for (const type of ['campaign/planet-breaker-repair', 'campaign/planet-breaker-sycophants', 'campaign/planet-breaker-decline']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 

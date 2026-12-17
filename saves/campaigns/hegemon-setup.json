@@ -461,17 +461,10 @@
     "action/take(action=\"Move\",faction=\"white\",then={\"type\":\"turn/pips\",\"faction\":\"white\",\"suit\":\"Mobilization\",\"done\":1,\"total\":1})",
     "action/move-pick(faction=\"white\",from=\"6-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"white\",\"suit\":\"Mobilization\",\"done\":1,\"total\":1},to=\"6-Hex\")",
     "action/move-ships(count=6,faction=\"white\",from=\"6-Crescent\",then={\"type\":\"turn/pips\",\"faction\":\"white\",\"suit\":\"Mobilization\",\"done\":1,\"total\":1},to=\"6-Hex\")",
+    "campaign/choose-fate(faction=\"blue\",fate=\"hegemon\",then={\"type\":\"campaign/act-over\"})",
     "campaign/act-setup(faction=\"blue\")",
     "campaign/event-continue(faction=\"blue\",then={\"type\":\"campaign/act-blight\",\"part\":\"planets\"})",
     "campaign/event-continue(faction=\"blue\",then={\"type\":\"campaign/act-ambitions\"})",
-    "campaign/blight-speaker-scrap(faction=\"blue\",figure=\"blue/Ship/1\",left=2,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
-    "campaign/blight-speaker-scrap(faction=\"blue\",figure=\"blue/Ship/5\",left=1,then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
-    "campaign/blight-speaker-replenish(faction=\"blue\",system=\"1-Arrow\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"})",
-    "campaign/flagship-place(faction=\"white\",start={\"slipstream\":\"Starport\",\"hull\":\"City\"},system=\"6-Crescent\",then={\"type\":\"campaign/pathfinder-hide\",\"faction\":\"white\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"}})",
-    "campaign/pathfinder-secret(faction=\"blue\",pathfinder=\"white\",system=\"3-Hex\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"red\"})",
-    "campaign/flagship-place(faction=\"red\",start={\"tractor\":\"Starport\",\"defense\":\"Starport\"},system=\"6-Crescent\",then={\"type\":\"campaign/pirate-replenish\",\"faction\":\"red\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"yellow\"}})",
-    "campaign/pirate-gate(faction=\"red\",system=\"1-Gate\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"yellow\"})",
-    "campaign/pirate-gate(faction=\"red\",system=\"4-Gate\",then={\"type\":\"campaign/act-fate-setup\",\"faction\":\"yellow\"})",
-    "campaign/flagship-place(faction=\"yellow\",start={\"defense\":\"Starport\",\"slipstream\":\"Starport\"},system=\"5-Arrow\",then={\"type\":\"campaign/hegemon-replenish\",\"faction\":\"yellow\",\"then\":{\"type\":\"campaign/act-arrange\",\"faction\":\"blue\"}})"
+    "campaign/flagship-place(faction=\"blue\",start={\"defense\":\"Starport\",\"slipstream\":\"Starport\"},system=\"5-Hex\",then={\"type\":\"campaign/hegemon-replenish\",\"faction\":\"blue\",\"then\":{\"type\":\"campaign/act-fate-setup\",\"faction\":\"white\"}})"
   ]
 }

@@ -22,6 +22,7 @@ import {
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
+  HAMMER_FRAGMENTS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_OFFICERS,
   INFORMANTS,
@@ -29,10 +30,12 @@ import {
   PARADE_FLEETS,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  PLANET_HAMMER,
   SONG_OF_THE_BANNER,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   STONE_SPEAKERS,
+  SYCOPHANTS,
   shuffle,
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
@@ -42,6 +45,7 @@ import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { PARTISAN_SEIZING } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
+import { BREAKING_WORLDS } from './planet-breaker.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 
@@ -88,6 +92,11 @@ export interface FateInfo {
     /** Who holds it, where that is not the fate's player: the Pathfinder's Clues to the Portal. */
     readonly held?: string
   }[]
+  /**
+   * Cards of its set the fate gains in play rather than at its setup, and when: the Planet
+   * Breaker's Planet Hammer, with the sixth Hammer Fragment. Absent for a fate with none.
+   */
+  readonly gained?: readonly { readonly id: string; readonly name: string; readonly when: string }[]
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
@@ -210,7 +219,21 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ['1 for each Banner on the map', 'the same again if they won an ambition'],
     when: 'at the end of each chapter',
   },
-  'planet-breaker': { name: 'Planet Breaker', set: 11, actTwo: 1, cards: [] },
+  'planet-breaker': {
+    name: 'Planet Breaker',
+    objective: 'Repair the Planet Hammer',
+    set: 11,
+    actTwo: 1,
+    cards: [SYCOPHANTS],
+    abilities: [
+      { id: HAMMER_FRAGMENTS, name: 'Hammer Fragments' },
+      // Its back, turned up with the sixth Fragment.
+      { id: BREAKING_WORLDS, name: 'Breaking Worlds' },
+    ],
+    gained: [{ id: PLANET_HAMMER, name: 'Planet Hammer', when: 'with the sixth Hammer Fragment' }],
+    advances: ['1 for each Hammer Fragment taken from the map', '6 for a planet broken with the Planet Hammer'],
+    when: 'at any time',
+  },
   pirate: {
     name: 'Pirate',
     objective: 'Grow Your Hoard of Resources',

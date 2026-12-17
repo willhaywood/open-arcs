@@ -31,6 +31,7 @@ import {
   CourtPile,
   DEALMAKERS,
   GUILD_INVESTIGATORS,
+  HAMMER_FRAGMENTS,
   INFORMANTS,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
@@ -491,6 +492,16 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Call Bodies — place 2 fresh ships at a Banner',
     on: 'Build',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'bodies') === true,
+  },
+  // Hammer Fragments — "Repair Hammer (Repair)": take a Hammer Fragment you control and place a
+  // fresh ship there. Where the Fragments are is the mode's to say.
+  {
+    id: 'hammer',
+    card: HAMMER_FRAGMENTS,
+    source: 'fate',
+    label: 'Repair Hammer — take a Hammer Fragment you control and place a fresh ship there',
+    on: 'Repair',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'hammer') === true,
   },
 ]
 

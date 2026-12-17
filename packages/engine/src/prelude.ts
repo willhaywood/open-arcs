@@ -39,6 +39,7 @@ import {
   SHIP_PLACERS,
   SILVER_TONGUES,
   SWORN_GUARDIANS,
+  SYCOPHANTS,
   UNION_SUITS,
   courtCard,
   isProtected,
@@ -109,12 +110,21 @@ export type GuildPrelude =
   | { kind: 'take-played'; card: string; taken: string; from: FactionId }
   /** Gatekeepers: a ship at every gate. */
   | { kind: 'gates'; card: string }
-  /** Prison Wardens / Skirmishers / Court Enforcers / Loyal Marines: 3 ships in a ruled system. */
+  /**
+   * Prison Wardens / Skirmishers / Court Enforcers / Loyal Marines, and the campaign's Sycophants:
+   * 3 ships in a ruled system.
+   */
   | { kind: 'ships'; card: string }
   /** Elder Broker: one Material, one Fuel, one Weapon. */
   | { kind: 'gain-three'; card: string }
   /** A card from `DISCARD_TO_ACT` discarded for nothing, when what it does is not on offer. */
   | { kind: 'discard-card'; card: string }
+
+/**
+ * The cards whose Prelude places three ships in a system you rule: the base game's four, and the
+ * campaign's Sycophants, whose Prelude reads the same.
+ */
+const PLACES_SHIPS: readonly string[] = [...SHIP_PLACERS, SYCOPHANTS]
 
 /**
  * Guild cards whose Prelude reads "You may discard this to …". The official FAQ rules (on Silver
@@ -132,7 +142,7 @@ const DISCARD_TO_ACT: readonly string[] = [
   MATERIAL_CARTEL,
   FUEL_CARTEL,
   GATEKEEPERS,
-  ...SHIP_PLACERS,
+  ...PLACES_SHIPS,
 ]
 
 export type PreludeOffer =
@@ -384,7 +394,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * system is a spot on the map, so it is asked there once the ability is chosen (the docs/20 B3
    * pattern), and the pane list no longer multiplies by however many systems you rule.
    */
-  for (const card of SHIP_PLACERS) {
+  for (const card of PLACES_SHIPS) {
     if (!cards.includes(card) || shipsInReserve(state, faction) === 0) continue
     if (state.board.systems.some((s) => rules(state, faction, s))) out.push({ kind: 'ships', card })
   }

@@ -19,6 +19,7 @@ import {
   MAGNATE_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
   PIRATE_OBJECTIVE,
+  PLANET_BREAKER_OBJECTIVE,
   STEWARD_OBJECTIVE,
   fateOf,
   fatesForSeats,
@@ -74,6 +75,7 @@ const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>
   believer: BELIEVER_OBJECTIVE,
   pathfinder: PATHFINDER_OBJECTIVE,
   hegemon: HEGEMON_OBJECTIVE,
+  'planet-breaker': PLANET_BREAKER_OBJECTIVE,
   pirate: PIRATE_OBJECTIVE,
   'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
 }
@@ -117,6 +119,15 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     }),
     ...(fate === 'believer' ? { stack: faithfulStack(state) } : {}),
   }
+}
+
+/** The name of a fate's own ability card, by its id, or undefined for a card that is none. */
+export function abilityName(id: string): string | undefined {
+  for (const info of Object.values(FATE)) {
+    const found = info.abilities?.find((a) => a.id === id)
+    if (found !== undefined) return found.name
+  }
+  return undefined
 }
 
 /** The fate players of a game, in seating order. Empty in a base game. */

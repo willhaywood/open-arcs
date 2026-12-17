@@ -298,6 +298,13 @@ const MAP = [
   'campaign/hegemon-spirits',
   'campaign/hegemon-bodies',
   /*
+   * Campaign: the Planet Breaker (`planet-breaker.ts`). Repair Hammer's Fragment and Sycophants'
+   * planet are system picks, with Cancel or Decline on the hint bar.
+   */
+  'campaign/planet-breaker-repair',
+  'campaign/planet-breaker-sycophants',
+  'campaign/planet-breaker-decline',
+  /*
    * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
    * with Build's other rings. A city or starport on the Flagship board is a click on the slot,
    * which the player's board lights (`PlayerBoards`); the map's hint bar says so and carries the

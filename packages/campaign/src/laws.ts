@@ -51,6 +51,7 @@ import { paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { pathfinderPreludes } from './pathfinder.js'
+import { askSycophants, hammerReady, noteSycophants } from './planet-breaker.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
@@ -129,14 +130,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // (`caretaker.ts`), Informants' Spy once a turn with a numbered card in hand (`partisan.ts`), and
   // Spreading the Faith's Teach while the Faithful stack has a card and the Court a target
   // (`believer.ts`), Spore Ships' Spawn while its holder controls a fresh Blight and there is a
-  // Blight to place (`blight-speaker.ts`), and Song of the Banner's Call Spirits and Call Bodies
-  // once a turn each (`hegemon.ts`).
+  // Blight to place (`blight-speaker.ts`), Song of the Banner's Call Spirits and Call Bodies once a
+  // turn each (`hegemon.ts`), and Hammer Fragments' Repair Hammer while a Fragment stands in a
+  // system its holder controls (`planet-breaker.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
     teachReady(state, faction, alt) ??
     spawnReady(state, faction, alt) ??
-    songReady(state, faction, alt),
+    songReady(state, faction, alt) ??
+    hammerReady(state, faction, alt),
 
   // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
@@ -164,6 +167,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // (`magnate.ts`).
   cardLost: leagueLost,
 
+  // Sycophants: "When you Provoke Outrage, ... once per turn you may place 2 fresh ships at a
+  // planet of the Outrage type". The offer is noted here and asked by `interrupt`
+  // (`planet-breaker.ts`).
+  outrageProvoked: noteSycophants,
+
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
   // Pathfinder's Uncovering Clues (`pathfinder.ts`). And the Hegemon's Planting Banners
@@ -189,8 +197,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
-  // if you are an Outlaw" (`admiral.ts`).
-  interrupt: (state, next) => settleGolems(state, next) ?? buryOfficersOfOutlaws(state, next),
+  // if you are an Outlaw" (`admiral.ts`). And Sycophants' ships, once its holder has provoked
+  // Outrage (`planet-breaker.ts`).
+  interrupt: (state, next) => settleGolems(state, next) ?? buryOfficersOfOutlaws(state, next) ?? askSycophants(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,

@@ -1,8 +1,8 @@
 # 26. The four Flagship fates
 
 Status: **proposed 2026-12-16.** A design for the implementation sessions. The Pirate is built
-(PR H1, section 3.1), the Pathfinder (PR H2, section 2.1) and the Hegemon (PR H3, section 4.1);
-the Planet Breaker is not.
+(PR H1, section 3.1), the Pathfinder (PR H2, section 2.1) and the Hegemon (PR H3, section 4.1).
+The Planet Breaker's Fragments are built (PR H4, section 5.1); its Breaking Worlds is not.
 It follows [24](24-act-two-frame.md) (the act frame, and the Blight Speaker as the first Act II
 fate) and [25](25-flagships.md) (the Flagship, built in G1 to G5), whose decisions stand.
 
@@ -389,6 +389,48 @@ under Breaking Worlds. A holder with the Planet Hammer scraps it on gaining it.
 8. *Every building* is every color's, Bunkers and Banners included (FAQ), Free and Imperial too.
 
 **Size.** About 280 lines in the reference, the largest of the four.
+
+### 5.1 As built (PR H4)
+
+Verified in the source of PR H4. Rulings 1 and 6 stand as written; the others are PR H5's.
+
+- **Built for Act II from this PR**, as section 1 counts: the Planet Breaker is dealt, and its
+  Planet Hammer is gained with the sixth Fragment, but Prepare, Break World, Breaking Worlds and
+  the Refugees wait for PR H5. Its objective reads 12, and only Fragments move it until then.
+- **The setup** rolls the event die's symbol alone, uniform over the three, and places a Fragment
+  on each planet of it: six, one in each cluster. The Fragments are markers in the campaign's
+  state (`hammer`), drawn on the map with the `hammer` art. The Planet Breaker gains Sycophants;
+  Hammer Fragments, the Planet Hammer and the Refugees are not Court cards, so nothing in the
+  state holds them until the Planet Hammer is gained.
+- **Repair Hammer** is a fate's own card action in the engine's `FATE_ALTS`, offered with Repair
+  while a Fragment stands in a system the Planet Breaker controls (ruling 1), so a Repair is on
+  offer with nothing damaged. It asks for the Fragment on the map, with Cancel on the hint bar,
+  and places 1 fresh ship from the supply if there is one. The objective advances 1 for each.
+- **The sixth Fragment** gives the Planet Hammer as lore, and the warning and the card turned
+  over to Breaking Worlds are lines in the log. The fate reader shows both sides of the card, and
+  the Planet Hammer as a card gained in play (`FateInfo.gained`).
+- **Sycophants** is a protected Weapon Guild card in the engine's `FATE_GUILD`, kept on Outrage by
+  a flag of its own, `keptOnOutrage`, and not `loyal`: a Loyal card would also give its holder
+  the Weapon Prelude grants. A new engine hook, `outrageProvoked`, tells the campaign of each
+  Outrage once its tokens and cards are gone. The campaign notes an offer for the holder and asks
+  it through `interrupt` once the step that provoked it is done: a planet of any type provoked
+  since, picked on the map, or Decline. The ships placed mark the turn (ruling 6); a decline
+  does not, so a later Outrage that turn offers again. It places what the supply holds, up to 2,
+  and with none it is not offered. In a battle the Outrage comes from the dice's hits or the
+  raid, so the dice are rolled when it is offered, and ships placed in the battle's system add
+  none (FAQ). The map's hint names the types provoked.
+- **Sycophants' Prelude** is the base game's ship placers' (Prison Wardens and the rest): the
+  card is discarded, and 3 ships go to a system the holder controls, picked on the map.
+- **The draw with five built.** A table of four is dealt from five: one card each, and the fifth
+  as a second card to the first who failed, who chooses. `next-act.test.ts` withdraws the
+  Hegemon's and the Planet Breaker's entries for its tests of a table with too few built. A
+  table may leave a built fate undealt, so the Pathfinder's whole-game test counts the games that
+  dealt it.
+- **The Resolution card** names Act III's cards and pieces on both sides, so it is recorded and
+  not applied.
+- **The engine** changes in four places: the `keptOnOutrage` flag, the `outrageProvoked` hook,
+  Sycophants among the Prelude's ship placers, and Repair Hammer in `FATE_ALTS`. A fate's own card
+  action is named on the action tray by the fate table (`abilityName`), as it is no Court card.
 
 ## 6. The PRs
 
