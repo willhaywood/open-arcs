@@ -399,7 +399,9 @@ Verified in the source of PR H4. Rulings 1 and 6 stand as written; the others ar
   the Refugees wait for PR H5. Its objective reads 12, and only Fragments move it until then.
 - **The setup** rolls the event die's symbol alone, uniform over the three, and places a Fragment
   on each planet of it: six, one in each cluster. The Fragments are markers in the campaign's
-  state (`hammer`), drawn on the map with the `hammer` art. The Planet Breaker gains Sycophants;
+  state (`hammer`), drawn on the map with the `hammer` art on their planet's disc, above the
+  building row. They were first drawn at the edge of the system's ring of pieces, which on the
+  Arrow planets lay beside a neighbor's fleet. The Planet Breaker gains Sycophants;
   Hammer Fragments, the Planet Hammer and the Refugees are not Court cards, so nothing in the
   state holds them until the Planet Hammer is gained.
 - **Repair Hammer** is a fate's own card action in the engine's `FATE_ALTS`, offered with Repair
