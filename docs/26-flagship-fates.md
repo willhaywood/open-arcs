@@ -439,6 +439,15 @@ board or map (claimed in `surfaces.ts`), its tokens drawn, its reader pages and 
 in addition to the full test run, the typecheck, a mutation pass on copies, and the browser with
 real clicks on saves the save script builds.
 
+**From H5 on, games in play must keep replaying** ([11](11-persistence.md) section 7, added after
+H4). Most changes only add: a new choice in a question already asked, a new card, a new screen.
+Old games replay as before and gain the new feature, and need no new rules version. A change
+takes the next version only when it alters what a recorded game replays into: a fate built for
+an act (it grows the deal's pool), a new question where none was asked, or a random draw from
+something different. If H5 only adds Prepare and Break World as choices in the Planet Breaker's
+existing questions, it needs none. Each PR checks by replaying saves made before it on the new
+engine, beside the rebuilt ones.
+
 | # | PR | Checks |
 | --- | --- | --- |
 | H1 | **The Pirate** (section 3). The smallest, and it proves a fate gains a Flagship at Act II's setup. | The Hoard: a steal into it, a raid of it at 2 keys, an Outrage that spares it, a spend and an ambition count. The Fleet's dice and its limit, with and without Raider Exosuits. The objective at two, three and four players. Same-seed, as the engine changes. |

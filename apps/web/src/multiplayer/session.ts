@@ -27,7 +27,7 @@
  * check is that this client *holds a seat* — a spectator publishes nothing.
  */
 
-import { decodeAction, encodeAction, replayGame } from '@arcs/engine'
+import { decodeAction, encodeAction, replayCompatible } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 
 import { gameRegistry } from '../registry.js'
@@ -222,10 +222,12 @@ export class Session {
    */
   async resync(): Promise<void> {
     const tail = await this.client.read(this.link.gameId, 0, this.link.seatToken)
-    const options = tail.options as NewGameOptions
+    // A game created before rules versions were recorded is replayed under the one it was played
+    // under (`replayCompatible`); every client works out the same one from the same journal.
+    const { options, result } = replayCompatible(tail.options as NewGameOptions, [...tail.entries], gameRegistry())
     this.options = options
     this.seatFaction = tail.yourFaction ?? null
-    this.host.adopt(options, replayGame(options, [...tail.entries], gameRegistry()))
+    this.host.adopt(options, result)
   }
 
   /** Ask for anything new and apply it. Called on a timer; safe to call by hand. */
