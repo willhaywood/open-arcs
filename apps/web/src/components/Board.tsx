@@ -779,8 +779,8 @@ export function Board({ state, cont }: Props): JSX.Element {
       ? cont.actions.find((a) => a.type === 'action/skip')
       : undefined
   /*
-   * The hand-shaped asks (seize, the mulligan, Farseers). The cards live on the fan, but their
-   * prompt and every way out belong up here, in the hint bar — the fan is a field of costly
+   * The hand-shaped asks (seize, the mulligan, Farseers, the lead). The cards live on the fan, but
+   * their prompt and every way out belong up here, in the hint bar — the fan is a field of costly
    * click targets, and a button an inch from a card that seizes on contact was a misclick trap.
    * A watcher's view has these asks' actions emptied, so the mode reads as plain and no hint
    * (or hand information) renders for them.
@@ -1185,6 +1185,13 @@ export function Board({ state, cont }: Props): JSX.Element {
           Farseers — press Discard on cards below ({handMode.picked.length} picked)
           <button className="hint-out" onClick={() => store.apply(handMode.done)}>
             {String(handMode.done['label'] ?? 'Done')}
+          </button>
+        </div>
+      ) : handMode.kind === 'lead' ? (
+        <div className="board-hint">
+          Your lead — play a card from your hand, or pass the initiative
+          <button className="hint-out" onClick={() => store.apply(handMode.pass)}>
+            {String(handMode.pass['label'] ?? 'Pass')}
           </button>
         </div>
       ) : battleSys.size > 0 ? (

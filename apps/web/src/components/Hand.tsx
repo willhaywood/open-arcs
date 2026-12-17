@@ -63,6 +63,9 @@ export type HandMode =
     }
   | { kind: 'mulligan'; draw: Action; keep: Action }
   | { kind: 'farseers'; done: Action; picked: readonly string[] }
+  // The lead, while the player holds a card to lead: the cards are on the fan, and passing the
+  // initiative instead is a button on the hint bar.
+  | { kind: 'lead'; pass: Action }
 
 export function modeOf(cont: Continue): HandMode {
   if (cont.kind !== 'ask') return { kind: 'plays' }
@@ -78,6 +81,8 @@ export function modeOf(cont: Continue): HandMode {
   if (done !== undefined) {
     return { kind: 'farseers', done, picked: (done['picked'] as readonly string[]) ?? [] }
   }
+  const pass = find('turn/pass')
+  if (pass !== undefined) return { kind: 'lead', pass }
   return { kind: 'plays' }
 }
 
