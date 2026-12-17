@@ -41,7 +41,9 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
  * Whether a card in the rail is drawn upside down. A Faithful card's two halves are printed facing
  * opposite ways along its long edges, and the rail lays every card on its side, a quarter turn
  * anticlockwise, which leaves the Wisdom half reading upright. A card played as Zeal is turned
- * over so that its Zeal half does.
+ * over so that its Zeal half does. Where the rail lies flat under the map its cards stand
+ * upright instead, and a Faithful card (`.faithful`) is turned the other way up there, which
+ * puts the played half's number upright in the top corner.
  */
 export function turnedOver(cardId: string, side: Suit | undefined): boolean {
   return isFaithfulCard(cardId) && side === 'Zeal'
@@ -76,7 +78,9 @@ function Slot({
                   ? `${p.faction}-${p.cardId}-evt-${flash.id}`
                   : `${p.faction}-${p.cardId}`
               }
-              className={`slot-card${flash?.value === p.cardId ? ' evt-flash' : ''}`}
+              className={`slot-card${p.kind !== 'copy' && isFaithfulCard(p.cardId) ? ' faithful' : ''}${
+                flash?.value === p.cardId ? ' evt-flash' : ''
+              }`}
               style={{ borderColor: colorOf(p.faction) }}
               title={`${p.faction} — ${p.kind}`}
             >
