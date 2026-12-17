@@ -5,12 +5,14 @@
  * its Resolution card. Those are what a `FateAct` holds. Everything else a fate does, it does
  * through its cards, which act through `laws.ts` and `module.ts` wherever the card is.
  *
- * Whether a fate is built for an act is whether it has an entry here. Each fate's file exports its
- * entries, and this file lists them. The eight "A" fates are built for Act I, and of the "B" fates
- * the Blight Speaker, the Pathfinder, the Hegemon and the Pirate are built for Act II. Any other fate dealt for Act II or Act III is inert
- * (`fateActOf`).
+ * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
+ * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
+ * them. The eight "A" fates are built for Act I, and of the "B" fates the Blight Speaker, the
+ * Pirate, the Pathfinder, the Hegemon and the Planet Breaker are built for Act II. Any other fate
+ * dealt for Act II or Act III is inert (`fateActOf`).
  */
 
+import { RULES_VERSION } from '@arcs/engine'
 import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { ADMIRAL_ACT_ONE } from './admiral.js'
@@ -78,9 +80,25 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   judge: {},
 }
 
-/** Whether a fate can be played in an act. A name that is no fate is built for nothing. */
-export function isBuilt(fate: FateId, act: Act): boolean {
-  return FATE_ACTS[fate]?.[act] !== undefined
+/**
+ * The rules version each fate was built in, for an act, where it is later than the first
+ * (`RULES_VERSION`). A game keeps the rules it began under, so a fate built since is not built in
+ * it: the Act II deal draws from the fates built, and a fate added to it changed the deal of every
+ * game already past it. A fate built from now on takes the next version, here.
+ */
+const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
+  pirate: { 2: 2 },
+  pathfinder: { 2: 3 },
+  hegemon: { 2: 4 },
+  'planet-breaker': { 2: 5 },
+}
+
+/**
+ * Whether a fate can be played in an act, under a game's rules (`GameState.rulesVersion`);
+ * without them, the newest. A name that is no fate is built for nothing.
+ */
+export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VERSION): boolean {
+  return FATE_ACTS[fate]?.[act] !== undefined && (BUILT_FROM[fate]?.[act] ?? 1) <= rulesVersion
 }
 
 /** A fate's record for an act it is built for. */
@@ -98,7 +116,8 @@ export function fateAct(fate: FateId, act: Act): FateAct {
 export function fateActOf(state: GameState, faction: FactionId): FateAct | undefined {
   const fate = campaignState(state).fates[faction]
   if (fate === undefined) throw new Error(`${faction} has no fate`)
-  return FATE_ACTS[fate]?.[actOf(state)]
+  const act = actOf(state)
+  return isBuilt(fate, act, state.rulesVersion) ? FATE_ACTS[fate]?.[act] : undefined
 }
 
 /** The act a campaign game is in. */

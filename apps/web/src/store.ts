@@ -14,6 +14,7 @@ import {
   loadGame,
   serializeGame,
   NO_ASKS,
+  recordRulesVersion,
   startGame,
   botForLevel,
   stepBot,
@@ -601,9 +602,10 @@ class GameStore {
     this.leaveSession()
     this.cancelBotStep()
     this.forgetBotTurn()
-    this.options = options
+    // A new game keeps the rules it begins under, so its save replays after they change.
+    this.options = recordRulesVersion(options)
     this.generation += 1
-    this.result = startGame(options, this.registry)
+    this.result = startGame(this.options, this.registry)
     this.botEvents = []
     this.clearInterlude()
     this.emit()

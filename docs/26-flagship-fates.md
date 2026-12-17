@@ -439,6 +439,13 @@ board or map (claimed in `surfaces.ts`), its tokens drawn, its reader pages and 
 in addition to the full test run, the typecheck, a mutation pass on copies, and the browser with
 real clicks on saves the save script builds.
 
+**From H5 on, games in play keep their rules** ([11](11-persistence.md) section 7, added after
+H4). A change that alters what a replay does takes the next rules version and plays older games
+the old way: H5's Prepare and Break World are offered only in games at its version, so a Planet
+Breaker dealt under version 5 keeps playing H4's half. A save made before the change is replayed
+on the new engine as a check, beside the rebuilt ones. The save script records no version yet;
+saves meant to show a newer version's rules need it (`recordRulesVersion`).
+
 | # | PR | Checks |
 | --- | --- | --- |
 | H1 | **The Pirate** (section 3). The smallest, and it proves a fate gains a Flagship at Act II's setup. | The Hoard: a steal into it, a raid of it at 2 keys, an Outrage that spares it, a spend and an ambition count. The Fleet's dice and its limit, with and without Raider Exosuits. The objective at two, three and four players. Same-seed, as the engine changes. |

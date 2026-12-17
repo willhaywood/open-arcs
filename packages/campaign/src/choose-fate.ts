@@ -72,7 +72,7 @@ export function dealNextFates(state: GameState): RuleResult {
   const next = nextAct(state)
   const { fates, dealUnbuiltFates } = campaignState(state)
   const set = FATE_SETS[SET_OF_ACT[next]]
-  const built = set.filter((fate) => isBuilt(fate, next))
+  const built = set.filter((fate) => isBuilt(fate, next, state.rulesVersion))
   // The gated deal: built fates only, while there are enough of them for the table.
   const gated = !dealUnbuiltFates && built.length >= state.factions.length
   const [deck, rng] = shuffle(state.rng, gated ? built : set)
@@ -82,10 +82,10 @@ export function dealNextFates(state: GameState): RuleResult {
   // A fate built for the act resolves at its end. One with no Resolution is a broken game; only an
   // inert fate has none (docs/24 section 7.1).
   for (const f of order) {
-    if (resolutionOf(state, f, act) === undefined && isBuilt(fates[f]!, act)) throw new Error(`${f} has no Resolution to draw by`)
+    if (resolutionOf(state, f, act) === undefined && isBuilt(fates[f]!, act, state.rulesVersion)) throw new Error(`${f} has no Resolution to draw by`)
   }
   const failed = (f: FactionId): boolean => resolutionOf(state, f, act)?.completed !== true
-  const mayKeep = (f: FactionId): boolean => !failed(f) && (!gated || isBuilt(fates[f]!, next))
+  const mayKeep = (f: FactionId): boolean => !failed(f) && (!gated || isBuilt(fates[f]!, next, state.rulesVersion))
   const nextFateDraw: Partial<Record<FactionId, FateId[]>> = {}
   for (const f of order) nextFateDraw[f] = mayKeep(f) ? [fates[f]!] : []
   let at = 0

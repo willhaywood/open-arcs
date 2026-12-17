@@ -17,6 +17,7 @@ import {
   serializeGame,
   startGame,
   system,
+  UNRECORDED_RULES_VERSION,
   undo,
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, NewGameOptions, RuleResult } from '@arcs/engine'
@@ -523,7 +524,8 @@ describe('save, load and undo', () => {
     const played = playOut(setUp(4, 8).result, 8, 250)
     const { options: loadedOptions, result } = loadGame(serializeGame(o, played), registry)
 
-    expect(loadedOptions).toEqual(o)
+    // A save that records no rules version loads with the one it replays under (docs/11 section 7).
+    expect(loadedOptions).toEqual({ ...o, rulesVersion: UNRECORDED_RULES_VERSION })
     expect(result.state.journal).toEqual(played.state.journal)
     expect(result.state.log).toEqual(played.state.log)
     expect(result.continue).toEqual(played.continue)

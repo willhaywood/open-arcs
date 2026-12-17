@@ -21,7 +21,7 @@
 
 import { FATE, FATES, campaignOptions } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
-import { boardsFor, leaderPool, lorePool, maxLorePerPlayer } from '@arcs/engine'
+import { boardsFor, leaderPool, lorePool, maxLorePerPlayer, recordRulesVersion } from '@arcs/engine'
 import type { BotLevel, FactionId, NewGameOptions } from '@arcs/engine'
 import { useState } from 'react'
 
@@ -69,6 +69,16 @@ function shuffled<T>(items: readonly T[]): T[] {
     ;[out[i], out[j]] = [out[j]!, out[i]!]
   }
   return out
+}
+
+/**
+ * The options a shared game is created with. Bot seats are dropped (`createShared` says why), and
+ * the rules it begins under are recorded: the server keeps the options as sent, and every client
+ * replays the game under them.
+ */
+export function sharedOptions(options: NewGameOptions): NewGameOptions {
+  const { bots: _dropped, ...withoutBots } = options
+  return recordRulesVersion(withoutBots)
 }
 
 export function NewGame(): JSX.Element {
@@ -188,12 +198,12 @@ export function NewGame(): JSX.Element {
   async function createShared(): Promise<void> {
     const options = chosenOptions()
     if (options === null || MULTIPLAYER_URL === null) return
-    const { bots: _dropped, ...withoutBots } = options
+    const shared = sharedOptions(options)
     setCreating(true)
     setCreateError(null)
     try {
       const client = new MultiplayerClient(MULTIPLAYER_URL)
-      setCreated(await client.create(withoutBots, withoutBots.factions))
+      setCreated(await client.create(shared, shared.factions))
     } catch (e) {
       setCreateError((e as Error).message)
     } finally {

@@ -99,7 +99,7 @@ export function nextActPlayable(state: GameState): boolean {
   const next = nextAct(state)
   if (next > LAST_ACT_PLAYED) return false
   const { nextFates, dealUnbuiltFates } = campaignState(state)
-  return dealUnbuiltFates || state.factions.every((f) => isBuilt(nextFates[f]!, next))
+  return dealUnbuiltFates || state.factions.every((f) => isBuilt(nextFates[f]!, next, state.rulesVersion))
 }
 
 /**

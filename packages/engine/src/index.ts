@@ -148,6 +148,41 @@ export interface NewGameOptions {
    * actions rather than who chose them.
    */
   readonly botLevel?: BotLevel
+  /**
+   * The rules version the game began under (`RULES_VERSION`), recorded when it is created
+   * (`recordRulesVersion`) and read through `GameState.rulesVersion`. Absent in every game
+   * created before versions were recorded, which plays as `UNRECORDED_RULES_VERSION` (docs/11
+   * section 7).
+   */
+  readonly rulesVersion?: number
+}
+
+/**
+ * The rules version a new game is played under (docs/11 section 7).
+ *
+ * A save, and a game on the server, is its options and its journal, replayed on whatever engine
+ * is deployed. A rule that changes what a replay does breaks every game it reaches mid-play, so a
+ * change of that kind takes the next version and reads `GameState.rulesVersion` to keep older
+ * games on the old rule. Each version:
+ *
+ * 1. Every game until the Pirate: of the Act II fates only the Blight Speaker is built.
+ * 2. The Pirate is built for Act II (PR #143).
+ * 3. The Pathfinder is built for Act II (PR #144).
+ * 4. The Hegemon is built for Act II (PR #146).
+ * 5. The Planet Breaker is built for Act II (PR #147).
+ */
+export const RULES_VERSION = 5
+
+/**
+ * The rules of a game whose options record none: one created before versions were recorded, by an
+ * engine whose rules were at most these. One that already went through a change is replayed under
+ * the rules before it (`replayCompatible`).
+ */
+export const UNRECORDED_RULES_VERSION = 5
+
+/** A new game's options, with the rules it begins under recorded unless they already are. */
+export function recordRulesVersion(options: NewGameOptions): NewGameOptions {
+  return options.rulesVersion === undefined ? { ...options, rulesVersion: RULES_VERSION } : options
 }
 
 export function defaultRegistry(): RuleRegistry {
@@ -175,6 +210,7 @@ export function createGame(options: NewGameOptions): GameState {
     board: variant,
     factions: [...options.factions],
     colors: [...options.factions, ...(options.npcColors ?? [])],
+    rulesVersion: options.rulesVersion ?? UNRECORDED_RULES_VERSION,
     ruleChain: [
       ...(options.modules ?? []),
       ...(options.leadersAndLore === undefined ? [] : ['leaders']),
@@ -276,6 +312,39 @@ export function replayGame(
   return result
 }
 
+/**
+ * Replay a game whose options may record no rules version, and say which version it replays under.
+ *
+ * A recorded version is replayed as it is. A game that records none was created before versions
+ * were, under rules no newer than `UNRECORDED_RULES_VERSION`, and it may have gone through a
+ * change under the rules before it: each Act II fate built changed the deal of every game already
+ * past it, so its fate choices no longer replayed. Each version is tried from the newest down, and
+ * the first that replays the whole journal is the game's. The options returned record it, and play
+ * goes on under it. If none replays, the newest one's error is thrown.
+ *
+ * Only a journal can tell the versions apart, so one that stops after the deal and before anyone
+ * chooses replays under the newest: such a game is offered the newest rules' deal.
+ */
+export function replayCompatible(
+  options: NewGameOptions,
+  journal: readonly string[],
+  registry: RuleRegistry = defaultRegistry(),
+): { options: NewGameOptions; result: RuleResult } {
+  if (options.rulesVersion !== undefined) {
+    return { options, result: replayGame(options, journal, registry) }
+  }
+  let first: unknown
+  for (let rulesVersion = UNRECORDED_RULES_VERSION; rulesVersion >= 1; rulesVersion--) {
+    const tried = { ...options, rulesVersion }
+    try {
+      return { options: tried, result: replayGame(tried, journal, registry) }
+    } catch (e) {
+      first ??= e
+    }
+  }
+  throw first
+}
+
 /** Step back one external action by replaying the journal minus its last entry. */
 export function undo(
   options: NewGameOptions,
@@ -322,5 +391,5 @@ export function loadGame(
   if (save.options === undefined || !Array.isArray(save.journal)) {
     throw new Error('save file is missing options or journal')
   }
-  return { options: save.options, result: replayGame(save.options, save.journal, registry) }
+  return replayCompatible(save.options, save.journal, registry)
 }

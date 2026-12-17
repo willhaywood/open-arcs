@@ -81,3 +81,58 @@ reverted; Save downloaded a file with no error; the Load control is wired on bot
   a full game is under 100KB, and Safari's storage eviction hits both alike.
 - **Undo across a full game with bots** — once bots drive some seats, "undo" needs to decide
   whether it steps back one decision or one full player turn. A product question for later.
+
+## 7. Rules versions
+
+Added 2026-12-17, when the project owner asked that saves stay compatible from now on: games are
+being played in production, and a game on the server is replayed by every client that joins it.
+
+**The problem.** Replay reproduces a game only on the engine that recorded it. A save, an
+autosave, and a game on the server are all options plus a journal, replayed on whatever engine
+is deployed, so a rule that changes what a replay does breaks every stored game it reaches. Each
+Act II fate built (PRs #143, #144, #146 and #147) added a card to the pool the Act II deal draws
+from, so every campaign already past the deal was dealt different cards on replay, and the
+fate choices in its journal no longer matched: "yellow has no choice of the fate blight-speaker
+to make". The deploy of #147 did this to every game dealt before it.
+
+**The rule from now on.** A game records the rules version it begins under, and keeps it:
+
+- `RULES_VERSION` (`packages/engine/src/index.ts`) is the newest version. A new game records it
+  in its options as `rulesVersion` (`recordRulesVersion`): the store's `start` for a local game,
+  and `sharedOptions` for a game created on the server, which keeps the options as sent.
+- The state carries it as `GameState.rulesVersion`. A change that alters what a replay does takes
+  the next version, adds a line to the list on `RULES_VERSION`, and reads `rulesVersion` so a game
+  begun under the older rules plays on under them.
+- A fate built for an act from now on takes the next version in `BUILT_FROM`
+  (`packages/campaign/src/fate-acts.ts`). `isBuilt` and `fateActOf` read the game's version, so
+  the deal, the check that the next act can be played, and the fate's setup, objective and
+  Resolution all see the fates built when the game began.
+
+The versions so far, all named after the fact:
+
+| Version | From | Act II fates built |
+| --- | --- | --- |
+| 1 | every game before PR #143 | the Blight Speaker |
+| 2 | PR #143 | and the Pirate |
+| 3 | PR #144 | and the Pathfinder |
+| 4 | PR #146 | and the Hegemon |
+| 5 | PR #147 | and the Planet Breaker |
+
+**Games that record no version.** Every game created before this change. Its version is
+`UNRECORDED_RULES_VERSION` (5) unless it went through a change under older rules: `loadGame` and
+the multiplayer session's `resync` replay it with `replayCompatible`, which tries each version
+from the newest down and keeps the first that replays the whole journal. The local store then
+saves the version it found; a game on the server keeps its options, and every client finds the
+same version from the same journal.
+
+Checked against the checked-in saves of four earlier commits, each replayed on its own engine and
+on this one: every save whose fate choices are in its journal replays to the same log, line for
+line, under the version of its own time (the Hegemon's under 4, the Pathfinder's under 3, the
+Pirate's under 2). Two of those saves are test fixtures in `packages/campaign/test/old-saves/`.
+
+**Not covered.** Only the journal can tell the versions apart. A game that stopped after the deal
+and before anyone chose replays under the newest version, so it is offered the newest rules'
+deal rather than the one it was first shown. A game that went through a rules change other than
+the deal pool, before versions were recorded, is not recovered. Saves made with the development
+option that deals unbuilt fates may load under the newest version with a fate active that was
+inert when it was made.
