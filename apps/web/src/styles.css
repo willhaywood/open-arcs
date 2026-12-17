@@ -2788,7 +2788,7 @@ button {
 /* --- battle -------------------------------------------------------------- */
 
 /* The battle reticle's own colours live with the rest of the reticle rules above. */
-.sys-hit.battle circle:hover {
+.sys-hit.battle .sys-target:hover {
   fill: rgba(224, 96, 78, 0.34);
 }
 

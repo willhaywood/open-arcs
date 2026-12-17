@@ -34,6 +34,8 @@ import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
 import { colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
+import { hitPath, hitPolygon } from '../hit-areas.js'
+import type { HitCircle } from '../hit-areas.js'
 
 interface Props {
   state: GameState
@@ -820,6 +822,16 @@ export function Board({ state, cont }: Props): JSX.Element {
     return null
   }
 
+  /*
+   * Every click target drawn this frame, of every layer below. Each one's area gives way to the
+   * others where they overlap (`hit-areas.ts`), so a click goes to the nearest target's system.
+   */
+  const targets: HitCircle[] = [
+    ...[...uprising.map.keys(), ...rifles.map.keys(), ...builds.keys(), ...battleSys.keys()].map((id) => centreOf(state, id)),
+    ...(picking ? systems.filter((s) => roleOf(s.id) !== null).map((s) => centreOf(state, s.id)) : []),
+    ...[...repairs, ...piecePicks].map((t) => ({ cx: t.at[0], cy: t.at[1], r: PIECE_HIT_R })),
+  ]
+
   function onSystem(id: string): void {
     const move = onward.get(id) ?? dests?.get(id)
     if (move !== undefined) {
@@ -962,17 +974,12 @@ export function Board({ state, cont }: Props): JSX.Element {
         })}
 
         {/*
-          Mass Uprising — the whole cluster lights up, then the systems ships land in.
-
-          Drawn largest first. A target is sized to the pieces in its system, so a crowded system's
-          reaches over a neighbor's reticle, and the one drawn last takes the click: with Spore
-          Ships' Spawn offered in two systems side by side, a click on one reticle went to the
-          other. With the smaller on top, each reticle is its own system's.
+          Mass Uprising — the whole cluster lights up, then the systems ships land in. Two such
+          systems side by side (Spore Ships' Spawn) share their overlap (`HitArea`).
         */}
         {uprising.map.size > 0 &&
           [...uprising.map.entries()]
             .map(([id, action]) => ({ id, action, ...centreOf(state, id) }))
-            .sort((a, b) => b.r - a.r)
             .map(({ id, action, cx, cy, r }) => (
               <g
                 key={`uprising-${id}`}
@@ -981,7 +988,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               >
                 <title>{String(action['label'])}</title>
                 <Reticle cx={cx} cy={cy} kind="battle" />
-                <circle className="sys-target" cx={cx} cy={cy} r={r} />
+                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
             ))}
 
@@ -999,7 +1006,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                   {rifles.kind === 'from' ? `Fire Rifles from ${id}` : String(action['label'])}
                 </title>
                 <Reticle cx={cx} cy={cy} kind="battle" />
-                <circle className="sys-target" cx={cx} cy={cy} r={r} />
+                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
             )
           })}
@@ -1018,7 +1025,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                 : `Repair ${t.piece} in ${t.system}`}
             </title>
             <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
-            <circle className="sys-target" cx={t.at[0]} cy={t.at[1]} r={110} />
+            <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
           </g>
         ))}
 
@@ -1044,7 +1051,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                   : `${placing ? 'Place' : 'Build'} in ${id}…`}
               </title>
               <Reticle cx={cx} cy={cy} kind={buildAt === id ? 'locked' : 'dest'} />
-              <circle className="sys-target" cx={cx} cy={cy} r={r} />
+              <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
             </g>
           )
         })}
@@ -1066,7 +1073,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           <g key={t.key} className="sys-hit" onClick={() => store.apply(t.action)}>
             <title>{t.title}</title>
             <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
-            <circle className="sys-target" cx={t.at[0]} cy={t.at[1]} r={110} />
+            <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
           </g>
         ))}
 
@@ -1082,7 +1089,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               >
                 <title>{`Battle in ${id}`}</title>
                 <Reticle cx={cx} cy={cy} kind="battle" />
-                <circle className="sys-target" cx={cx} cy={cy} r={r} />
+                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
             )
           })}
@@ -1113,7 +1120,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                   cy={cy}
                   kind={role === 'origin' ? (selected ? 'locked' : 'idle') : 'dest'}
                 />
-                <circle className="sys-target" cx={cx} cy={cy} r={r} />
+                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
             )
           })}
@@ -1727,7 +1734,18 @@ function GolemsOnMap({ state }: { state: GameState }): JSX.Element | null {
   )
 }
 
-function centreOf(state: GameState, id: string): { cx: number; cy: number; r: number } {
+/** How far a target on a piece itself reaches (a Repair, a Tax), in map units. */
+const PIECE_HIT_R = 110
+
+/**
+ * A target's click area: its circle, cut back wherever another target's center is nearer
+ * (`hit-areas.ts`). Unpainted; the reticle drawn with it is the art.
+ */
+function HitArea({ cx, cy, r, rivals }: HitCircle & { rivals: readonly HitCircle[] }): JSX.Element {
+  return <path className="sys-target" d={hitPath(hitPolygon({ cx, cy, r }, rivals))} />
+}
+
+export function centreOf(state: GameState, id: string): { cx: number; cy: number; r: number } {
   const info = systemInfo(id)
   const occupied = slotsAndPieces(state, id, groupPieces(state, id)).length
   return footprint(info, occupied)
