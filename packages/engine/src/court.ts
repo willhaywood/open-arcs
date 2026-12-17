@@ -235,11 +235,32 @@ export const SYCOPHANTS = 'f11-02'
 export const HAMMER_FRAGMENTS = 'f11-03a'
 
 /**
+ * The Planet Breaker's five Refugees cards, one for each resource type, 2 keys each. They are in no
+ * deck: one goes on top of the Court deck when a planet of its type is broken. Their Resettle is
+ * the mode's to resolve.
+ */
+export const FORGEWORLD_REFUGEES = 'f11-05'
+export const BLAZEWORLD_REFUGEES = 'f11-06'
+export const DEADWORLD_REFUGEES = 'f11-07'
+export const LOSTWORLD_REFUGEES = 'f11-08'
+export const HEARTWORLD_REFUGEES = 'f11-09'
+
+/** The Refugees cards, in their set's order. */
+export const REFUGEES: readonly string[] = [
+  FORGEWORLD_REFUGEES,
+  BLAZEWORLD_REFUGEES,
+  DEADWORLD_REFUGEES,
+  LOSTWORLD_REFUGEES,
+  HEARTWORLD_REFUGEES,
+]
+
+/**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
  *
  * A key cost of 0 is the X in the key corner of these cards: each is protected (`isProtected`),
  * and a raid offers only cards with a cost.
+ * The Refugees cards print 2 keys and are not protected.
  */
 export const FATE_GUILD: readonly CourtCard[] = [
   guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
@@ -254,6 +275,11 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(SPORE_SHIPS, 'Spore Ships', 'Psionic', 0),
   guild(PIRATE_FLEET, 'Pirate Fleet', 'Weapon', 0),
   { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0), keptOnOutrage: true },
+  guild(FORGEWORLD_REFUGEES, 'Forgeworld Refugees', 'Material', 2),
+  guild(BLAZEWORLD_REFUGEES, 'Blazeworld Refugees', 'Fuel', 2),
+  guild(DEADWORLD_REFUGEES, 'Deadworld Refugees', 'Weapon', 2),
+  guild(LOSTWORLD_REFUGEES, 'Lostworld Refugees', 'Relic', 2),
+  guild(HEARTWORLD_REFUGEES, 'Heartworld Refugees', 'Psionic', 2),
 ]
 
 const BY_ID = new Map(

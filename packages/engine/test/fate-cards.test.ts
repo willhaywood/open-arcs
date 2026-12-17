@@ -44,6 +44,7 @@ import {
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
+  REFUGEES,
   SONG_OF_THE_BANNER,
   SPREADING_THE_FAITH,
   SYCOPHANTS,
@@ -56,6 +57,7 @@ import {
   courtCard,
   defaultRegistry,
   findLore,
+  freeSlots,
   gain,
   guildAlt,
   guildPreludes,
@@ -63,6 +65,7 @@ import {
   locationOf,
   loreCard,
   lorePool,
+  mayBattle,
   metric,
   move,
   parseFigureId,
@@ -129,6 +132,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       SPORE_SHIPS,
       PIRATE_FLEET,
       SYCOPHANTS,
+      ...REFUGEES,
     ])
   })
 
@@ -790,5 +794,81 @@ describe("the Planet Breaker's cards: Sycophants and Hammer Fragments", () => {
     expect(altsFor(open, 'red', 'Repair').map((a) => a.id)).toEqual(['hammer'])
     expect(altsFor(open, 'yellow', 'Repair').map((a) => a.id)).toEqual([])
     expect(altsFor(open, 'red', 'Build').map((a) => a.id)).not.toContain('hammer')
+  })
+})
+
+describe("the Planet Breaker's Breaking Worlds: the Planet Hammer, the Refugees and the Broken Worlds", () => {
+  const all = (state: GameState): GameState => ({ ...state, hooks: { ...state.hooks, altReady: () => true } })
+  const withHammer = (state: GameState, faction: FactionId): GameState => ({
+    ...state,
+    lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), PLANET_HAMMER] },
+  })
+
+  it('the five Refugees are Guild cards of 2 keys, one of each type, in no deck and not protected', () => {
+    expect(REFUGEES.map((id) => courtCard(id))).toEqual([
+      expect.objectContaining({ id: 'f11-05', name: 'Forgeworld Refugees', kind: 'guild', suit: 'Material', keys: 2 }),
+      expect.objectContaining({ id: 'f11-06', name: 'Blazeworld Refugees', kind: 'guild', suit: 'Fuel', keys: 2 }),
+      expect.objectContaining({ id: 'f11-07', name: 'Deadworld Refugees', kind: 'guild', suit: 'Weapon', keys: 2 }),
+      expect.objectContaining({ id: 'f11-08', name: 'Lostworld Refugees', kind: 'guild', suit: 'Relic', keys: 2 }),
+      expect.objectContaining({ id: 'f11-09', name: 'Heartworld Refugees', kind: 'guild', suit: 'Psionic', keys: 2 }),
+    ])
+    for (const id of REFUGEES) {
+      expect(isProtected(id)).toBe(false)
+      expect(BASE_COURT.map((c) => c.id)).not.toContain(id)
+      expect(locationOf(base().courtCards, id)).toBeUndefined()
+    }
+  })
+
+  it("Prepare and Break World are the Planet Hammer's, on a Build and a Battle, for its holder where the mode says", () => {
+    expect(guildAlt('prepare')).toMatchObject({ card: PLANET_HAMMER, source: 'lore', on: 'Build' })
+    expect(guildAlt('break')).toMatchObject({ card: PLANET_HAMMER, source: 'lore', on: 'Battle' })
+    const open = all(base())
+    // Without the lore, nothing; with it, only its holder.
+    expect(altsFor(open, 'red', 'Build').map((a) => a.id)).not.toContain('prepare')
+    const held = withHammer(open, 'red')
+    expect(altsFor(held, 'red', 'Build').map((a) => a.id)).toContain('prepare')
+    expect(altsFor(held, 'red', 'Battle').map((a) => a.id)).toEqual(['break'])
+    expect(altsFor(held, 'yellow', 'Battle').map((a) => a.id)).toEqual([])
+    // Closed where the mode says, and open with no battle to declare: Break World alone puts Battle on the menu.
+    const closed = withHammer(base(), 'red')
+    expect(altsFor(closed, 'red', 'Battle')).toEqual([])
+    expect(canTake(closed, 'red', 'Battle', THEN)).toBe(false)
+    expect(canTake(held, 'red', 'Battle', THEN)).toBe(true)
+  })
+
+  it("each Refugees card's Resettle is a Build for its holder, closed with its holder's Guild actions", () => {
+    for (const id of REFUGEES) expect(guildAlt(`resettle-${id}`)).toMatchObject({ card: id, on: 'Build' })
+    const open = all(base())
+    expect(altsFor(open, 'red', 'Build').map((a) => a.id).filter((id) => id.startsWith('resettle-'))).toEqual([])
+    const held = holding(open, 'red', REFUGEES[0]!)
+    expect(altsFor(held, 'red', 'Build').map((a) => a.id)).toContain(`resettle-${REFUGEES[0]}`)
+    expect(altsFor(held, 'red', 'Build').map((a) => a.id)).not.toContain(`resettle-${REFUGEES[1]}`)
+    const overseen = { ...held, hooks: { ...held.hooks, mayUseGuildActions: () => false } }
+    expect(altsFor(overseen, 'red', 'Build').map((a) => a.id)).not.toContain(`resettle-${REFUGEES[0]}`)
+  })
+
+  it('a planet a mode closes has no building slots (`slotsClosed`), and every other keeps its own', () => {
+    const state = base()
+    const planet = state.board.systems.find((s) => freeSlots(state, s) > 0)!
+    const others = state.board.systems.filter((s) => s !== planet).map((s) => freeSlots(state, s))
+    const closed = { ...state, hooks: { ...state.hooks, slotsClosed: (_s: GameState, s: string) => s === planet } }
+    expect(freeSlots(closed, planet)).toBe(0)
+    expect(state.board.systems.filter((s) => s !== planet).map((s) => freeSlots(closed, s))).toEqual(others)
+  })
+
+  it('mayBattle: something to roll there and a rival it may harm', () => {
+    const state = base()
+    const [a, b] = state.board.systems.filter((s) => !s.endsWith('Gate'))
+    let figures = state.figures
+    const ship = (f: FactionId) => contentsOf(figures, Location.reserve(f)).find((id) => parseFigureId(id).piece === 'Ship')!
+    figures = move(figures, ship('red'), Location.system(a!))
+    figures = move(figures, ship('yellow'), Location.system(a!))
+    figures = move(figures, ship('blue'), Location.system(b!))
+    const set = { ...state, figures }
+    expect(mayBattle(set, 'red', a!, 'yellow')).toBe(true)
+    expect(mayBattle(set, 'red', a!, 'blue')).toBe(false)
+    expect(mayBattle(set, 'blue', a!, 'red')).toBe(false)
+    const truce = { ...set, hooks: { ...set.hooks, mayHarm: () => false } }
+    expect(mayBattle(truce, 'red', a!, 'yellow')).toBe(false)
   })
 })

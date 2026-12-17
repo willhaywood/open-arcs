@@ -18,7 +18,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  CourtPile,
   GUILD_OVERSEERS,
+  Location,
+  PLANET_HAMMER,
+  REFUGEES,
   PIRATE_FLEET,
   PIRATE_HOARD,
   SONG_OF_THE_BANNER,
@@ -29,11 +33,17 @@ import {
   battleFleet,
   canCatapult,
   contentsOf,
+  courtCard,
+  freeSlots,
   hasGuild,
+  hasLore,
   loadGame,
+  locationOf,
   parseFigureId,
+  planetResource,
   replayGame,
   rules,
+  slotsInCourt,
   system,
 } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
@@ -46,6 +56,7 @@ import {
   bannersInSupply,
   bannersOnMap,
   boardPieces,
+  brokenWorlds,
   FRAGMENTS,
   fragmentsOnMap,
   campaignRegistry,
@@ -54,6 +65,7 @@ import {
   flagshipSites,
   flagshipSystem,
   freshBoardStarports,
+  hammerToken,
   hoardTokens,
   leagueTokens,
   objectiveOf,
@@ -61,6 +73,7 @@ import {
   playerToTheRight,
   planetBreakerOf,
   portalSearch,
+  UNDER_BREAKING_WORLDS,
   slipstreamReady,
   slotLabel,
   spawnSystems,
@@ -513,6 +526,78 @@ describe('the Magnate\'s saves', () => {
     const offer = result.continue.actions.find((a) => a.type === 'turn/prelude-guild' && a['card'] === SYCOPHANTS)
     expect(offer).toBeDefined()
     expect(offer!['ability']).toBe('ships')
+  })
+
+  it('Prepare: the Planet Breaker holding the Planet Hammer at a Build with it on offer; taken, the Hammer token is placed', () => {
+    const { result } = load('planet-breaker-prepare.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const breaker = result.continue.faction
+    expect(planetBreakerOf(result.state)).toBe(breaker)
+    expect(hasLore(result.state, breaker, PLANET_HAMMER)).toBe(true)
+    expect(fragmentsOnMap(result.state)).toEqual([])
+    const prepare = result.continue.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'prepare')
+    expect(prepare).toBeDefined()
+    const asked = applyExternal(result, prepare!, registry)
+    const picks = asked.continue.kind === 'ask' ? asked.continue.actions.filter((a) => a.type === 'campaign/planet-breaker-prepare') : []
+    expect(picks.length).toBeGreaterThan(0)
+    for (const pick of picks) expect(rules(result.state, breaker, pick['system'] as SystemId)).toBe(true)
+    const after = applyExternal(asked, picks[0]!, registry)
+    expect(hammerToken(after.state)).toBe(picks[0]!['system'])
+  })
+
+  it('Break World: on offer at a Battle on a later turn, at the Hammer token the Planet Breaker controls', () => {
+    const { result } = load('planet-breaker-break.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const breaker = result.continue.faction
+    expect(planetBreakerOf(result.state)).toBe(breaker)
+    const token = hammerToken(result.state)
+    expect(token).toBeDefined()
+    expect(rules(result.state, breaker, token!)).toBe(true)
+    expect(result.continue.actions.some((a) => a.type === 'action/guild-alt' && a['alt'] === 'break')).toBe(true)
+  })
+
+  it("Breaking Worlds' battles: a rival with ships there asked to battle the Planet Breaker first, or Decline", () => {
+    const { result } = load('planet-breaker-rivals.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const rival = result.continue.faction
+    const breaker = planetBreakerOf(result.state)!
+    expect(rival).not.toBe(breaker)
+    const token = hammerToken(result.state)!
+    const targets = result.continue.actions.filter((a) => a.type === 'battle/target')
+    expect(targets.length).toBeGreaterThan(0)
+    for (const t of targets) expect([t['faction'], t['system'], t['enemy']]).toEqual([rival, token, breaker])
+    expect(result.continue.actions.filter((a) => a.type === 'campaign/planet-breaker-hold')).toHaveLength(1)
+  })
+
+  it('a planet broken: its Broken World with no slots, and the Refugees card of its type out of the box', () => {
+    const { result } = load('planet-breaker-broken.json')
+    const [broken] = brokenWorlds(result.state)
+    expect(broken).toBeDefined()
+    expect(freeSlots(result.state, broken!)).toBe(0)
+    expect(hammerToken(result.state)).toBeUndefined()
+    const card = REFUGEES.find((c) => courtCard(c).suit === planetResource(result.state, broken!))!
+    const inCourt = slotsInCourt(result.state).some((n) => contentsOf(result.state.courtCards, CourtPile.slot(n)).includes(card))
+    expect(inCourt || contentsOf(result.state.courtCards, CourtPile.deck())[0] === card).toBe(true)
+  })
+
+  it('Resettle: a rival holding a Refugees card at a Build with it on offer; taken, a Free city and the card tucked back', () => {
+    const { result } = load('planet-breaker-resettle.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const holder = result.continue.faction
+    const offer = result.continue.actions.find((a) => a.type === 'action/guild-alt' && String(a['alt']).startsWith('resettle-'))
+    expect(offer).toBeDefined()
+    const card = String(offer!['alt']).slice('resettle-'.length)
+    expect(hasGuild(result.state, holder, card)).toBe(true)
+    const asked = applyExternal(result, offer!, registry)
+    const picks = asked.continue.kind === 'ask' ? asked.continue.actions.filter((a) => a.type === 'campaign/planet-breaker-resettle') : []
+    expect(picks.length).toBeGreaterThan(0)
+    for (const pick of picks) expect(planetResource(result.state, pick['system'] as SystemId)).toBe(courtCard(card).suit)
+    const at = picks[0]!['system'] as SystemId
+    const free = (r: RuleResult): number =>
+      contentsOf(r.state.figures, Location.system(at)).filter((id) => parseFigureId(id).color === 'free' && parseFigureId(id).piece === 'City').length
+    const after = applyExternal(asked, picks[0]!, registry)
+    expect(free(after)).toBe(free(result) + 1)
+    expect(locationOf(after.state.courtCards, card)).toBe(UNDER_BREAKING_WORLDS)
   })
 
   it("a Flagship's system: red asked as setup ends, before the first chapter, with nothing gained yet", () => {

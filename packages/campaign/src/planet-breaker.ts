@@ -14,6 +14,18 @@
  *   - **Sycophants** (a Guild card, Weapon, protected): when its holder Provokes Outrage they keep
  *     it, and once a turn may place 2 fresh ships at a planet of that type. Its Prelude: discard it
  *     to place 3 ships in a system they control.
+ *   - **Planet Hammer** (lore): Prepare, on a Build, places the Hammer token at a planet the
+ *     Planet Breaker controls. Break World, on a Battle in a turn with no Prepare, resolves
+ *     Breaking Worlds at the token's planet.
+ *   - **Breaking Worlds**: each rival in turn order may battle the Planet Breaker there first.
+ *     Then, if the Planet Breaker controls it, the planet breaks: the token turns to a Broken
+ *     World, with no building slots; every player Provokes Outrage of its type; its buildings go
+ *     onto the card; the Refugees card of the type goes on top of the Court deck; and the Court's
+ *     Guild cards of the type are scrapped. The objective advances 6.
+ *   - **Refugees** (five Guild cards, one a type): Resettle, on a Build, builds a Free city at a
+ *     planet of the type its holder controls, clears that Outrage, fills their empty slots with the
+ *     resource and tucks the card back under Breaking Worlds. The Planet Breaker, holding the
+ *     Planet Hammer, scraps one gained.
  *
  * Where the cards leave a choice, this file reads them as follows (docs/26 section 5):
  *
@@ -26,10 +38,21 @@
  *     decline does not use it. It places what the supply holds, up to 2 ships, and is not offered
  *     with none. Its Prelude is the base game's ship placers' (`prelude.ts`), with its discard.
  *   - **The warning** at the sixth Fragment is a line in the log.
+ *   - **One Hammer token** (ruling 2). Prepare is not offered at its own planet or at a Broken
+ *     World, and every planet broken stays broken.
+ *   - **Break World needs the token**, and every building at its planet harmable (rulings 3 and
+ *     4): the Imperial Truce closes it beside a rival regent's building. With control lost after
+ *     the battles, nothing breaks and the token stays.
+ *   - **A rival's battle** (ruling 5) is offered to each rival `mayBattle` lets battle the Planet
+ *     Breaker there, in turn order after them, with Decline. It is a battle of their own, with no
+ *     action spent, and a regent chooses whether the Imperial ships come as on a Battle.
+ *   - **A Refugees card already out**, held, discarded or in the Court, stays where it is
+ *     (ruling 7).
+ *   - **Every building** is every color's, Free and Imperial too, and the Banners (ruling 8). A
+ *     Flagship board's buildings are not on the planet.
  *
- * The Planet Hammer's Prepare and Break World, Breaking Worlds and the Refugees are PR H5's. The
- * Resolution card is `PLANET_BREAKER_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * The Resolution card is `PLANET_BREAKER_ACT_TWO.resolve`. The cards it names are Act III's, so
+ * neither side of it is applied yet (`effects.ts`). Nor is Empathy for All, an Act III card.
  *
  * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it.
  */
@@ -39,22 +62,41 @@ import {
   CourtPile,
   Location,
   PLANET_HAMMER,
+  REFUGEES,
   SYCOPHANTS,
+  attachedTo,
+  clearOutrage,
+  colorWord,
   contentsOf,
+  courtCard,
+  freeSlots,
+  gain,
+  has,
   hasGuild,
+  hasLore,
+  locationOf,
+  mayBattle,
   move,
+  openSlots,
   parseFigureId,
   pick,
   place,
   planetResource,
+  provokeOutrage,
+  register,
   rules,
+  sideName,
+  slotsInCourt,
+  slotsOf,
   system as systemInfo,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId, Tracker } from '@arcs/engine'
 
+import { COURT_SCRAP } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { gainFlagship } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
+import { aloneAsk } from './regent-battle.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts: 12 at any table. */
@@ -284,6 +326,438 @@ function performDecline(state: GameState, action: Action): RuleResult {
   }
 }
 
+// --- The Planet Hammer --------------------------------------------------------------------------
+
+/** The mark Prepare leaves in `usedThisTurn`: Break World waits for a turn without one. */
+const PREPARED = `${PLANET_HAMMER}/prepared`
+
+/** The figures on the Breaking Worlds card: every building of a planet broken, not in Trophies. */
+export const ON_BREAKING_WORLDS = 'campaign:breaking-worlds'
+
+/**
+ * The Refugees cards tucked back under Breaking Worlds by a Resettle. A card never yet in play is
+ * under it too, and in no pile at all (`refugeesUnder`).
+ */
+export const UNDER_BREAKING_WORLDS = 'campaign:under-breaking-worlds'
+
+/** The objective's advance for a planet broken. */
+export const FOR_A_BREAK = 6
+
+/**
+ * The rules version the Planet Hammer works from (`RULES_VERSION`). Under the older rules it was
+ * gained and did nothing, so a Construction pip with nothing else to build was lost, and an
+ * Aggression pip with no battle. Prepare and Break World offer an action there: a question the
+ * older games' journals have no answer to. A game begun under them keeps the Hammer inert, and
+ * with no Prepare nothing breaks, no Refugees come and no slot closes.
+ */
+export const BREAKING_WORLDS_FROM = 6
+
+/** What a break destroys: every building, and the Banners (FAQ). A Flagship board's are not on the planet. */
+const BREAKS = ['City', 'Starport', 'Banner']
+
+/** The planet the Hammer token stands at, if Prepared. */
+export function hammerToken(state: Pick<GameState, 'ext'>): SystemId | undefined {
+  return campaignState(state).hammer?.token
+}
+
+/** The planets broken, in the order they broke. */
+export function brokenWorlds(state: Pick<GameState, 'ext'>): readonly SystemId[] {
+  return campaignState(state).hammer?.broken ?? []
+}
+
+/** "Broken World planets have no building slots" (`RuleHooks.slotsClosed`). */
+export function isBrokenWorld(state: Pick<GameState, 'ext'>, s: SystemId): boolean {
+  return brokenWorlds(state).includes(s)
+}
+
+const isPlanet = (s: SystemId): boolean => !systemInfo(s).isGate
+
+/** Whether `faction` is the Planet Breaker and holds the Planet Hammer. */
+function holdsHammer(state: GameState, faction: FactionId): boolean {
+  return planetBreakerOf(state) === faction && hasLore(state, faction, PLANET_HAMMER)
+}
+
+/**
+ * The planets Prepare may place the Hammer token at: those the Planet Breaker controls, less the one
+ * it stands at, where Prepare would change nothing, and the Broken Worlds, which are broken already.
+ */
+export function preparePlanets(state: GameState, faction: FactionId): SystemId[] {
+  if (!holdsHammer(state, faction)) return []
+  const token = hammerToken(state)
+  return state.board.systems.filter((s) => isPlanet(s) && s !== token && !isBrokenWorld(state, s) && rules(state, faction, s))
+}
+
+/** The pieces a break of `s` destroys, every color's. */
+function breakable(state: GameState, s: SystemId): FigureId[] {
+  return contentsOf(state.figures, Location.system(s)).filter((id) => BREAKS.includes(parseFigureId(id).piece))
+}
+
+/**
+ * "This action harms all buildings on the planet", read as a test (ruling 4): Break World is closed
+ * where one of them belongs to a player the Planet Breaker may not harm, as the Imperial Truce
+ * protects a rival regent beside Imperial ships.
+ */
+function breakBlocked(state: GameState, faction: FactionId, s: SystemId): boolean {
+  return breakable(state, s).some((id) => {
+    const color = parseFigureId(id).color
+    return color !== faction && state.hooks.mayHarm?.(state, faction, color, s) === false
+  })
+}
+
+/** Whether Break World is open: the Hammer token on the map, no Prepare this turn, and every building there harmable. */
+export function breakReady(state: GameState, faction: FactionId): boolean {
+  const token = hammerToken(state)
+  return (
+    holdsHammer(state, faction) &&
+    token !== undefined &&
+    !state.usedThisTurn.includes(PREPARED) &&
+    !breakBlocked(state, faction, token)
+  )
+}
+
+/** The Refugees card that `alt` resettles with, or undefined for any other alt. */
+const resettleCard = (alt: string): string | undefined =>
+  alt.startsWith('resettle-') ? alt.slice('resettle-'.length) : undefined
+
+const freeCityInSupply = (state: GameState): FigureId | undefined =>
+  contentsOf(state.figures, Location.reserve('free')).find((id) => parseFigureId(id).piece === 'City')
+
+/** The planets a Refugees card's holder may Resettle at: of its type, theirs to control, with a slot open. */
+export function resettlePlanets(state: GameState, faction: FactionId, card: string): SystemId[] {
+  if (!hasGuild(state, faction, card) || freeCityInSupply(state) === undefined) return []
+  const type = courtCard(card).suit
+  return state.board.systems.filter(
+    (s) => isPlanet(s) && planetResource(state, s) === type && rules(state, faction, s) && freeSlots(state, s) > 0,
+  )
+}
+
+/** Whether Prepare, Break World or a Resettle is open. Undefined for any other alt. */
+export function worldsReady(state: GameState, faction: FactionId, alt: string): boolean | undefined {
+  const card = resettleCard(alt)
+  if (alt !== 'prepare' && alt !== 'break' && card === undefined) return undefined
+  if (state.rulesVersion < BREAKING_WORLDS_FROM) return false
+  if (alt === 'prepare') return preparePlanets(state, faction).length > 0
+  if (alt === 'break') return breakReady(state, faction)
+  return resettlePlanets(state, faction, card!).length > 0
+}
+
+const altIs = (action: Action, test: (alt: string) => boolean): boolean =>
+  action.type === 'action/guild-alt' && test(action['alt'] as string)
+
+/** Whether a card's alternative is the Planet Hammer's Prepare. */
+export const takesPrepare = (action: Action): boolean => altIs(action, (alt) => alt === 'prepare')
+
+/** Whether a card's alternative is the Planet Hammer's Break World. */
+export const takesBreak = (action: Action): boolean => altIs(action, (alt) => alt === 'break')
+
+/** Whether a card's alternative is a Refugees card's Resettle. */
+export const takesResettle = (action: Action): boolean => altIs(action, (alt) => resettleCard(alt) !== undefined)
+
+/** Where Prepare places the Hammer token, picked on the map, or Cancel. */
+export function prepareAsk(state: GameState, action: Action): Continue {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const token = hammerToken(state)
+  const options: Action[] = preparePlanets(state, faction).map((system) => ({
+    type: 'campaign/planet-breaker-prepare',
+    faction,
+    system,
+    then,
+    label: `Prepare the Planet Hammer at ${system}` + (token === undefined ? '' : `, taking the Hammer token back from ${token}`),
+  }))
+  const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
+  return C.ask(faction, [...options, cancel], 'Prepare: place the Hammer token at a planet you control')
+}
+
+function performPrepare(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const system = action['system'] as SystemId
+  const hammer = campaignState(state).hammer
+  if (hammer === undefined || !preparePlanets(state, faction).includes(system)) {
+    throw new Error(`${faction} cannot Prepare the Planet Hammer at ${system} now`)
+  }
+  const from = hammer.token
+  const next = said(
+    withCampaignState({ ...state, usedThisTurn: [...state.usedThisTurn, PREPARED] }, { hammer: { ...hammer, token: system } }),
+    (from === undefined ? '' : `${faction} took the Hammer token back from ${from}. `) +
+      `${faction} prepared the Planet Hammer at ${system}: it may break the planet on a later turn`,
+  )
+  return { state: next, continue: C.then(action['then'] as Action) }
+}
+
+/** The rivals of `faction` in turn order after them. */
+function rivalsAfter(state: GameState, faction: FactionId): FactionId[] {
+  const order = state.initiativeOrder
+  const at = order.indexOf(faction)
+  return [...order.slice(at + 1), ...order.slice(0, at)]
+}
+
+/** Breaking Worlds' next step: the next rival's battle, or the break once none is left. */
+const RivalsStep = (faction: FactionId, system: SystemId, rivals: readonly FactionId[], then: Action): Action => ({
+  type: 'campaign/planet-breaker-rivals',
+  faction,
+  system,
+  rivals,
+  then,
+})
+
+/** Break World taken: each rival in turn order may battle the Planet Breaker at the Hammer token first. */
+export function startBreak(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const system = hammerToken(state)
+  if (system === undefined || !breakReady(state, faction)) throw new Error(`${faction} cannot Break World now`)
+  return {
+    state: said(state, `${faction} used Break World on ${system}: each rival in turn order may battle them there first`),
+    continue: C.then(RivalsStep(faction, system, rivalsAfter(state, faction), action['then'] as Action)),
+  }
+}
+
+/**
+ * The next rival who may battle the Planet Breaker at the planet, asked: battle them there, or
+ * Decline (ruling 5). It is a battle of their own, with no action spent. A regent beside Imperial
+ * ships chooses as on a Battle whether they come (`regent-battle.ts`). With none left, the break.
+ */
+function performRivals(state: GameState, action: Action, advance: Advance): RuleResult {
+  const breaker = action['faction'] as FactionId
+  const system = action['system'] as SystemId
+  const rivals = action['rivals'] as readonly FactionId[]
+  const then = action['then'] as Action
+  for (let i = 0; i < rivals.length; i++) {
+    const rival = rivals[i]!
+    if (!mayBattle(state, rival, system, breaker)) continue
+    const next = RivalsStep(breaker, system, rivals.slice(i + 1), then)
+    const regent = aloneAsk(state, { type: 'battle/system', faction: rival, system, then: next })
+    const battles: Action[] =
+      regent?.kind === 'ask'
+        ? regent.actions.filter((a) => a.type === 'battle/target' && a['enemy'] === breaker)
+        : []
+    const options: Action[] =
+      battles.length > 0
+        ? battles
+        : [{ type: 'battle/target', faction: rival, system, enemy: breaker, then: next, label: `Battle ${sideName(breaker)} at ${system}` }]
+    const decline: Action = { type: 'campaign/planet-breaker-hold', faction: rival, system, then: next, label: 'Decline' }
+    return {
+      state,
+      continue: C.ask(
+        rival,
+        [...options, decline],
+        `Breaking Worlds: ${breaker} means to break ${system}. Battle them there first, or Decline`,
+      ),
+    }
+  }
+  return breakWorld(state, breaker, system, then, advance)
+}
+
+function performHold(state: GameState, action: Action): RuleResult {
+  return {
+    state: said(state, `${action['faction'] as FactionId} did not battle at ${action['system'] as SystemId}`),
+    continue: C.then(action['then'] as Action),
+  }
+}
+
+/**
+ * After the rivals' battles: if the Planet Breaker controls the planet, the Hammer token turns to a
+ * Broken World and the card's four steps follow, in the errata's order. Otherwise the token stays
+ * and nothing breaks (ruling 3). Either way the turn goes on.
+ */
+function breakWorld(state: GameState, faction: FactionId, system: SystemId, then: Action, advance: Advance): RuleResult {
+  const hammer = campaignState(state).hammer
+  const type = planetResource(state, system)
+  if (hammer === undefined || type === undefined) throw new Error(`${system} cannot be broken`)
+  if (!rules(state, faction, system)) {
+    return {
+      state: said(state, `${faction} does not control ${system} after the battles: it does not break, and the Hammer token stays`),
+      continue: C.then(then),
+    }
+  }
+  const { token: _token, ...rest } = hammer
+  let next = said(
+    withCampaignState(state, { hammer: { ...rest, broken: [...(hammer.broken ?? []), system] } }),
+    `The Planet Hammer breaks ${system}: its Hammer token turns to a Broken World`,
+  )
+  // 1. "All players Provoke Outrage of this planet's type", from the Planet Breaker in turn order.
+  for (const f of [faction, ...rivalsAfter(next, faction)]) next = provokeOutrage(next, f, type)
+  next = buildingsOntoCard(next, system)
+  next = refugeesToCourt(next, type)
+  next = scrapGuilds(next, type)
+  next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
+  return { state: next, continue: C.then(then) }
+}
+
+/** 2. "Destroy all buildings on the planet and place them on this card, not in Trophies." No Ransack. */
+function buildingsOntoCard(state: GameState, system: SystemId): GameState {
+  const gone = breakable(state, system)
+  if (gone.length === 0) return said(state, `No building stood on ${system}`)
+  let figures = has(state.figures, ON_BREAKING_WORLDS) ? state.figures : register(state.figures, ON_BREAKING_WORLDS)
+  for (const id of gone) figures = move(figures, id, ON_BREAKING_WORLDS)
+  const names = gone.map((id) => {
+    const f = parseFigureId(id)
+    return `${colorWord(f.color)} ${f.piece.toLowerCase()}`
+  })
+  return said(
+    {
+      ...state,
+      figures,
+      damaged: state.damaged.filter((id) => !gone.includes(id)),
+      unslotted: state.unslotted.filter((id) => !gone.includes(id)),
+    },
+    `Destroyed at ${system} and placed on Breaking Worlds, not as Trophies: ${names.join(', ')}`,
+  )
+}
+
+/** Whether a Refugees card is under Breaking Worlds: never yet in play, or tucked back by a Resettle. */
+function refugeesUnder(state: GameState, card: string): boolean {
+  const at = locationOf(state.courtCards, card)
+  return at === undefined || at === UNDER_BREAKING_WORLDS
+}
+
+/** `card` placed on top of a pile, wherever it was or wasn't. */
+function onTop(tracker: Tracker, card: string, pile: string): Tracker {
+  const there = locationOf(tracker, card) === undefined ? place(tracker, [card], pile) : move(tracker, card, pile)
+  const contents = new Map(there.contents)
+  contents.set(pile, [card, ...contentsOf(there, pile).filter((c) => c !== card)])
+  return { ...there, contents }
+}
+
+/** 3. "Untuck the Refugee card of this planet's type and put it on top of the Court deck." Not if it is out (ruling 7). */
+function refugeesToCourt(state: GameState, type: Resource): GameState {
+  const card = REFUGEES.find((c) => courtCard(c).suit === type)
+  if (card === undefined) throw new Error(`no Refugees card is of ${type}`)
+  const name = courtCard(card).name
+  if (!refugeesUnder(state, card)) return said(state, `${name} is not under Breaking Worlds, so no card goes on the Court deck`)
+  return said({ ...state, courtCards: onTop(state.courtCards, card, CourtPile.deck()) }, `${name} went on top of the Court deck`)
+}
+
+const isGuildOf = (card: string, type: Resource): boolean => {
+  const c = courtCard(card)
+  return c.kind === 'guild' && c.suit === type
+}
+
+/**
+ * 4. "Scrap all Guild cards in the Court of the planet's type, returning all agents from them." A
+ * slot's agents stand on its card, so they go home where that card is scrapped; an attached card
+ * of the type goes alone. Each slot emptied is then refilled, so a Refugees card just put on the
+ * deck may come straight into the Court.
+ */
+function scrapGuilds(state: GameState, type: Resource): GameState {
+  let courtCards = has(state.courtCards, COURT_SCRAP) ? state.courtCards : register(state.courtCards, COURT_SCRAP)
+  let figures = state.figures
+  const scrapped: string[] = []
+  const emptied: number[] = []
+  for (const n of slotsInCourt(state)) {
+    const attached = attachedTo({ courtCards }, n)
+    if (attached !== undefined && isGuildOf(attached, type)) {
+      courtCards = move(courtCards, attached, COURT_SCRAP)
+      scrapped.push(attached)
+    }
+    const top = contentsOf(courtCards, CourtPile.slot(n))[0]
+    if (top === undefined || !isGuildOf(top, type)) continue
+    courtCards = move(courtCards, top, COURT_SCRAP)
+    scrapped.push(top)
+    emptied.push(n)
+    for (const agent of contentsOf(figures, Location.court(n))) figures = move(figures, agent, Location.reserve(parseFigureId(agent).color))
+  }
+  let next = said(
+    { ...state, courtCards, figures },
+    scrapped.length === 0
+      ? `No ${type} Guild card was in the Court to scrap`
+      : `Scrapped from the Court, their agents returned: ${scrapped.map((c) => courtCard(c).name).join(', ')}`,
+  )
+  for (const n of emptied) next = refillSlot(next, n)
+  return next
+}
+
+/** An emptied slot refilled as `court.ts` refills one: its attached card slides down, or the deck's top comes in. */
+function refillSlot(state: GameState, slot: number): GameState {
+  if (contentsOf(state.courtCards, CourtPile.slot(slot)).length > 0) return state
+  const attached = attachedTo(state, slot)
+  if (attached !== undefined) {
+    return {
+      ...said(state, `${courtCard(attached).name}, attached to the card that left, slid down in its place`),
+      courtCards: move(state.courtCards, attached, CourtPile.slot(slot)),
+    }
+  }
+  const top = contentsOf(state.courtCards, CourtPile.deck())[0]
+  if (top === undefined) return said(state, 'No cards left to refill the court')
+  return said({ ...state, courtCards: move(state.courtCards, top, CourtPile.slot(slot)) }, `${courtCard(top).name} came into the Court`)
+}
+
+// --- The Refugees --------------------------------------------------------------------------------
+
+/** Where Resettle builds its Free city, picked on the map, or Cancel. */
+export function resettleAsk(state: GameState, action: Action): Continue {
+  const faction = action['faction'] as FactionId
+  const then = action['then'] as Action
+  const card = resettleCard(action['alt'] as string)!
+  const type = courtCard(card).suit as Resource
+  const options: Action[] = resettlePlanets(state, faction, card).map((system) => ({
+    type: 'campaign/planet-breaker-resettle',
+    faction,
+    card,
+    system,
+    then,
+    label: `Resettle at ${system}: build a Free city, clear your ${type} Outrage and fill your empty slots with ${type}`,
+  }))
+  const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
+  return C.ask(faction, [...options, cancel], `Resettle: build a Free city on a ${type} planet you control`)
+}
+
+/**
+ * "Build a Free city on a planet of the type you control; if you do, clear your Outrage of the type,
+ * gain that resource up to your number of empty resource slots, and tuck this card under Breaking
+ * Worlds" (the errata's wording).
+ */
+function performResettle(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const card = action['card'] as string
+  const system = action['system'] as SystemId
+  const city = freeCityInSupply(state)
+  if (city === undefined || !resettlePlanets(state, faction, card).includes(system)) {
+    throw new Error(`${faction} cannot Resettle at ${system} now`)
+  }
+  const type = courtCard(card).suit as Resource
+  let next = said(
+    { ...state, figures: move(state.figures, city, Location.system(system)) },
+    `${faction} resettled the ${courtCard(card).name} at ${system}: a Free city built there`,
+  )
+  next = clearOutrage(next, faction, [type])
+  let resources = next.resources
+  let gained = 0
+  for (let empty = openSlots(resources, slotsOf(next, faction)).length; empty > 0; empty--) {
+    const r = gain(resources, slotsOf(next, faction), type)
+    if (!r.gained) break
+    resources = r.tracker
+    gained++
+  }
+  let courtCards = has(next.courtCards, UNDER_BREAKING_WORLDS) ? next.courtCards : register(next.courtCards, UNDER_BREAKING_WORLDS)
+  courtCards = move(courtCards, card, UNDER_BREAKING_WORLDS)
+  next = said(
+    { ...next, resources, courtCards },
+    `${faction} gained ${count(gained, type, type)} for their empty slots, and tucked ${courtCard(card).name} back under Breaking Worlds`,
+  )
+  return { state: next, continue: C.then(action['then'] as Action) }
+}
+
+/**
+ * Before play goes on: "Scrap this if you have the Planet Hammer." A Refugees card the Planet
+ * Breaker gains, by any route, is scrapped once the step that gave it is done.
+ */
+export function scrapRefugees(state: GameState, next: Continue): RuleResult | undefined {
+  const breaker = planetBreakerOf(state)
+  if (breaker === undefined || !hasLore(state, breaker, PLANET_HAMMER)) return undefined
+  const held = REFUGEES.filter((card) => hasGuild(state, breaker, card))
+  if (held.length === 0) return undefined
+  let courtCards = has(state.courtCards, COURT_SCRAP) ? state.courtCards : register(state.courtCards, COURT_SCRAP)
+  for (const card of held) courtCards = move(courtCards, card, COURT_SCRAP)
+  return {
+    state: said(
+      { ...state, courtCards },
+      `${breaker} has the Planet Hammer and scrapped ${held.map((c) => courtCard(c).name).join(' and ')}`,
+    ),
+    continue: next,
+  }
+}
+
 // --- The fate ------------------------------------------------------------------------------------
 
 /** The Planet Breaker in Act II: its setup and its Resolution card (`f11-10`). */
@@ -324,6 +798,14 @@ export function perform(state: GameState, action: Action, advance: Advance): Rul
       return performSycophants(state, action)
     case 'campaign/planet-breaker-decline':
       return performDecline(state, action)
+    case 'campaign/planet-breaker-prepare':
+      return performPrepare(state, action)
+    case 'campaign/planet-breaker-rivals':
+      return performRivals(state, action, advance)
+    case 'campaign/planet-breaker-hold':
+      return performHold(state, action)
+    case 'campaign/planet-breaker-resettle':
+      return performResettle(state, action)
     default:
       return undefined
   }

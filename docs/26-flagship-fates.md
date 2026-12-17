@@ -2,7 +2,8 @@
 
 Status: **proposed 2026-12-16.** A design for the implementation sessions. The Pirate is built
 (PR H1, section 3.1), the Pathfinder (PR H2, section 2.1) and the Hegemon (PR H3, section 4.1).
-The Planet Breaker's Fragments are built (PR H4, section 5.1); its Breaking Worlds is not.
+The Planet Breaker is built: its Fragments in PR H4 (section 5.1), its Breaking Worlds in PR H5
+(section 5.2).
 It follows [24](24-act-two-frame.md) (the act frame, and the Blight Speaker as the first Act II
 fate) and [25](25-flagships.md) (the Flagship, built in G1 to G5), whose decisions stand.
 
@@ -380,10 +381,10 @@ under Breaking Worlds. A holder with the Planet Hammer scraps it on gaining it.
 4. *"Harms all buildings" is a test*: Break World is not offered where a building on the planet
    belongs to a player the Planet Breaker may not harm (`mayHarm`, so the Imperial Truce and
    Armistice block it, as the FAQ says). Whether taking it triggers Empathy for All, as the FAQ
-   also says, is left to the Planet Breaker's PR to find.
+   also says, is left to the Planet Breaker's PR to find. (Not yet: an Act III card, section 5.2.)
 5. *A rival's battle* is offered to each rival with a ship or Flagship there, or Imperial ships
    as a regent, in turn order after the Planet Breaker. It is a battle of their own, in the
-   Planet Breaker's turn, with no action spent.
+   Planet Breaker's turn, with no action spent. (Narrowed by the Presence Law, section 5.2.)
 6. *Sycophants once a turn* is once whatever the number of Outrages (FAQ).
 7. *Refugees out of the Court already* (held, or under a card): nothing goes on the Court deck.
 8. *Every building* is every color's, Bunkers and Banners included (FAQ), Free and Imperial too.
@@ -434,6 +435,70 @@ Verified in the source of PR H4. Rulings 1 and 6 stand as written; the others ar
   Sycophants among the Prelude's ship placers, and Repair Hammer in `FATE_ALTS`. A fate's own card
   action is named on the action tray by the fate table (`abilityName`), as it is no Court card.
 
+### 5.2 As built (PR H5)
+
+Verified in the source of PR H5. Rulings 2, 3, 4, 7 and 8 stand as written; ruling 5 is narrowed
+by the Presence Law, below.
+
+- **Rules version 6.** Under version 5 the Planet Hammer was gained and did nothing, so a Planet
+  Breaker holding it lost a Construction pip with nothing to build, and an Aggression pip with
+  nothing to battle. Prepare and Break World open an action there: a question a version 5
+  journal has no answer to, so the game stopped replaying. The Planet Hammer works only in a game
+  begun under version 6 (`BREAKING_WORLDS_FROM`). In an older game it stays inert: with no
+  Prepare nothing breaks, no Refugees come and no slot closes. Checked by replaying 99 saves made
+  before it, twelve games played by hand among them, on main and on this branch: the same final
+  state and the same question in each, and seven older ones failing alike on both. The same
+  holds for a version 5 game in which the Planet Breaker holds the Planet Hammer; the same
+  journal recorded under version 6 asks for Prepare.
+- **Prepare** is a fate card action of the Planet Hammer (lore) in the engine's `FATE_ALTS`,
+  offered with Build. The planet is picked on the map, with Cancel on the hint bar: one the
+  Planet Breaker controls, not the token's own planet and not a Broken World. It moves the one
+  Hammer token (ruling 2), and marks the turn, so Break World waits for a later one.
+- **Break World**, offered with Battle, needs the token on the map, no Prepare this turn, and
+  every building on the planet one the Planet Breaker may harm (`mayHarm`, ruling 4). Beside
+  Imperial ships, the Imperial Truce closes it on a rival regent's building.
+- **The rivals' battles** (ruling 5). Each rival the base rules let battle the Planet Breaker
+  there (`mayBattle`, exported from the engine for this) is asked in turn order after them, on
+  the battle window: battle them, or Decline. A regent with a ship there chooses with or without
+  the Imperial ships, as on a Battle. Narrowed from ruling 5: a regent with only Imperial ships
+  there commands none of them (the Presence Law) and is not asked; and a system with fresh
+  Imperial ships is the Empire's, so an outlaw Planet Breaker breaks nothing there. The battle is
+  the rival's own, with no action spent, and the next rival is asked after it.
+- **The break.** With control lost after the battles, nothing breaks and the token stays (ruling
+  3). Otherwise the token turns to a Broken World and the card's steps follow, in the errata's
+  order. Every player Provokes Outrage of the planet's type, from the Planet Breaker in turn
+  order. Every building there, every color's, Free cities and Banners too (ruling 8), goes onto
+  the card (`ON_BREAKING_WORLDS`), with no Trophy and no Ransack; a Flagship board's buildings
+  are not on the planet. The Refugees card of the type goes on top of the Court deck if it is
+  under the card, and stays where it is if held, discarded or in the Court (ruling 7). The
+  Court's Guild cards of the type are scrapped with their agents returned; a card attached to
+  another goes alone. Each emptied slot is refilled at once, so the Refugees card may come
+  straight into the Court. The objective advances 6.
+- **A Broken World** has no building slots: the engine's `freeSlots` reads a new hook,
+  `slotsClosed`. A planet broken stays broken, and the token is used again (ruling 2).
+- **The Refugees** are five Guild cards in the engine's `FATE_GUILD`, 2 keys each and not
+  protected, so a raid may take one and an Outrage of its type takes it. Resettle is a fate card
+  action of each, offered with Build at a planet of its type the holder controls, with a slot
+  open. It builds a Free city there, clears the holder's Outrage of the type, gains the resource
+  up to their empty slots, and tucks the card back under Breaking Worlds
+  (`UNDER_BREAKING_WORLDS`); the next break of its type puts it on the Court deck again. The
+  Planet Breaker holding the Planet Hammer scraps a Refugees card it gains, by any route, once
+  the step that gave it is done.
+- **Empathy for All** (ruling 4's open question) is an Act III card, so Break World does not
+  touch it yet.
+- **On screen.** Prepare and Resettle pick their planet on the map, the hint naming Resettle's
+  type. The rivals' question is the battle window's target list, with the Breaking Worlds prompt
+  and Decline in place of Cancel. The Hammer token and the Broken Worlds are drawn on their
+  planets above the building row, as the Fragments are since #154. The fate reader shows the five
+  Refugees cards with when each comes into the Court (`FateInfo.toCourt`), and the deploy keeps
+  their art.
+- **The saves.** Five from one seeded game of three, recorded under version 6: Prepare on offer,
+  Break World on offer, a rival asked, a Broken World, and a Resettle on offer
+  (`saves/campaigns/README.md`).
+- **The engine** changes in four places: Prepare, Break World and the five Resettles in
+  `FATE_ALTS`; the Refugees in `FATE_GUILD`; the `slotsClosed` hook; and `mayBattle` exported.
+  Same-seed against main: the 2,850 base and Leaders & Lore games at every level, none changed.
+
 ## 6. The PRs
 
 Serial, each on updated main. Each is end to end: the fate's `FateAct`, its cards, its asks on the
@@ -447,8 +512,8 @@ Old games replay as before and gain the new feature, and need no new rules versi
 takes the next version only when it alters what a recorded game replays into: a fate built for
 an act (it grows the deal's pool), a new question where none was asked, or a random draw from
 something different. If H5 only adds Prepare and Break World as choices in the Planet Breaker's
-existing questions, it needs none. Each PR checks by replaying saves made before it on the new
-engine, beside the rebuilt ones.
+existing questions, it needs none. It did not, and took version 6 (section 5.2). Each PR checks
+by replaying saves made before it on the new engine, beside the rebuilt ones.
 
 | # | PR | Checks |
 | --- | --- | --- |
@@ -466,7 +531,8 @@ engine, beside the rebuilt ones.
 - **The Banner's place in the engine** (section 4): a piece kind of its own, or a mode's piece
   the way the Flagship is. The Hegemon's PR decides, with same-seed as the guard. Settled in H3:
   a mode's piece (section 4.1).
-- **Empathy for All and Break World** (section 5, ruling 4).
+- **Empathy for All and Break World** (section 5, ruling 4). Settled in H5: Empathy for All is
+  an Act III card, so not yet (section 5.2).
 - **What Resolutions do at Act III.** Not needed while the game stops after Act II.
 
 ## 8. Not covered

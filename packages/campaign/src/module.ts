@@ -144,7 +144,17 @@ import { performLeague, performLeagueGain } from './magnate.js'
 import { perform as performHegemon, songAsk, takesSong } from './hegemon.js'
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
-import { hammerAsk, perform as performPlanetBreaker, takesHammer } from './planet-breaker.js'
+import {
+  hammerAsk,
+  perform as performPlanetBreaker,
+  prepareAsk,
+  resettleAsk,
+  startBreak,
+  takesBreak,
+  takesHammer,
+  takesPrepare,
+  takesResettle,
+} from './planet-breaker.js'
 import {
   afterInitiative,
   partisan,
@@ -464,8 +474,8 @@ export const CampaignModule: RuleModule = {
       }
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
-      // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner and the Planet Breaker's
-      // Hammer Fragments.
+      // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, and the Planet Breaker's
+      // Hammer Fragments, Planet Hammer and Refugees.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
@@ -475,6 +485,9 @@ export const CampaignModule: RuleModule = {
         if (takesSpawn(action)) return { state, continue: spawnAsk(state, action) }
         if (takesSong(action)) return { state, continue: songAsk(state, action) }
         if (takesHammer(action)) return { state, continue: hammerAsk(state, action) }
+        if (takesPrepare(action)) return { state, continue: prepareAsk(state, action) }
+        if (takesBreak(action)) return startBreak(state, action)
+        if (takesResettle(action)) return { state, continue: resettleAsk(state, action) }
         return unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':

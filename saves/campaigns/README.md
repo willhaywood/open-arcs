@@ -66,6 +66,17 @@ Outrage: click a planet of that type for 2 fresh ships, or Decline. In
 `planet-breaker-prelude.json` it is at a Prelude with Sycophants' 3 ships among the Guild
 abilities.
 
+The other `planet-breaker-` saves are one game of three that reached the Planet Hammer. They
+record rules version 6, as a new game does: a game begun under the older rules keeps the Planet
+Hammer inert (docs/11 section 7). In `planet-breaker-prepare.json` the Planet Breaker is at a
+Build with Prepare among the card actions: click it, then a planet it controls for the Hammer
+token. In `planet-breaker-break.json` it is at a Battle with Break World among the card actions,
+on a later turn. `planet-breaker-rivals.json` is the question each rival with ships there is
+asked next: battle the Planet Breaker first, or Decline. `planet-breaker-broken.json` is the
+first question after the break, with the Broken World on the map, its buildings on the card and
+the Refugees card of its type in the Court. In `planet-breaker-resettle.json` a rival holding a
+Refugees card is at a Build with Resettle on offer: click it, then a planet of its type.
+
 The `flagship-` games are set up with the development option that gives red a Flagship when
 setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question
 that asks: click a system with red's pieces. `flagship-board.json` is the same game in the first
@@ -135,6 +146,11 @@ where the Hull is open once its Armor is gone.
 | `planet-breaker-repair.json` | red Steward, yellow Founder, blue Magnate | red, the Planet Breaker, is at a Repair with Repair Hammer on offer at 2-Crescent (4 of 6 Fragments taken) | 31 | 788 |
 | `planet-breaker-sycophants.json` | red Steward, yellow Founder, blue Magnate | red, the Planet Breaker, has provoked Outrage: Sycophants' 2 fresh ships at a planet of that type, or Decline | 2 | 600 |
 | `planet-breaker-prelude.json` | red Steward, yellow Founder, blue Magnate | blue, the Planet Breaker, is at a Prelude with Sycophants' 3 ships on offer | 1 | 445 |
+| `planet-breaker-prepare.json` | red Steward, yellow Founder, blue Magnate | red, the Planet Breaker, holds the Planet Hammer, at a Build with Prepare on offer | 884 | 617 |
+| `planet-breaker-break.json` | red Steward, yellow Founder, blue Magnate | red, the Planet Breaker, is at a Battle with Break World on offer at 4-Crescent | 884 | 667 |
+| `planet-breaker-rivals.json` | red Steward, yellow Founder, blue Magnate | yellow is asked to battle the Planet Breaker at 4-Crescent before it breaks, or Decline | 884 | 668 |
+| `planet-breaker-broken.json` | red Steward, yellow Founder, blue Magnate | 4-Crescent is broken: its Broken World on the map | 884 | 670 |
+| `planet-breaker-resettle.json` | red Steward, yellow Founder, blue Magnate | yellow holds Blazeworld Refugees, at a Build with Resettle on offer | 884 | 941 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red is gaining a Flagship as setup ends: a system with their pieces to place it in (2 offered) | 1 | 8 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the first chapter, red's first question: red's Flagship in 6-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 1 | 9 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 6-Arrow, a Material planet: the Ship Crane and the Hull Armor open on its board, a ship at the Flagship and one at the Free starport there | 1 | 13 |
