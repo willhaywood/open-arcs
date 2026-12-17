@@ -814,7 +814,10 @@ describe('following: Copy is offered on every card', () => {
     const played = copy!['card'] as string
     const after = advance(step.state, copy!, registry)
     expect(contentsOf(after.state.cards, CardLocation.played(step.continue.faction))).toContain(played)
-    expect(after.state.log.some((l) => l.includes(`copied with ${played}`))).toBe(true)
+    // Logged, but face down (rulebook 5.2.2): the line is drawn for every seat, so it names no card.
+    const added = after.state.log.slice(step.state.log.length)
+    expect(added).toContain(`${step.continue.faction} copied, face down`)
+    expect(added.filter((l) => l.includes(played))).toEqual([])
   })
 })
 

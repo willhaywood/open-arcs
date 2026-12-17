@@ -12,15 +12,19 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CardLocation,
+  advance,
   botToAct,
+  rng,
   contentsOf,
   defaultRegistry,
+  move,
   moveAll,
   observe,
+  playoutChoice,
   standardBot,
   startGame,
 } from '../src/index.js'
-import { NO_ASKS, stepBot } from '../src/ai/play.js'
+import { NO_ASKS, dealRivals, stepBot } from '../src/ai/play.js'
 import type { AskedThisTurn } from '../src/ai/play.js'
 import type { Action, Bot, FactionId, Foresee, GameState, RuleResult } from '../src/index.js'
 
@@ -173,5 +177,108 @@ describe('foresee', () => {
         expect(before.includes(id), `card ${id} appeared from nowhere`).toBe(true)
       }
     }
+  })
+})
+
+/**
+ * A rival's face-down Copy is part of the pool (rulebook 5.2.2).
+ *
+ * The position is the last follow of a round in which an earlier follower copied: the follower
+ * asked holds their own hand, and the copier's card lies face down. The second world trades that
+ * card for one in the third player's hand, in the pile and in `roundPlays` alike, which no seat but
+ * the copier's can tell apart. Left out of the pool, the copied card is the one card no sampled
+ * hand can hold, and the trade changes every deal.
+ */
+describe('foresee, after a rival’s Copy', () => {
+  /*
+   * Every follower copies, so the position comes in the first round, with hands full. Load-bearing:
+   * found later by the playout policy alone, it fell at a chapter's end with a card or two in hand,
+   * the next round was a fresh deal from a full shuffle, and the replies agreed even with the copied
+   * card left out of the pool. On this seed they do not (checked by that mutation).
+   */
+  function lastFollowAfterACopy(): { result: RuleResult; faction: FactionId; copier: FactionId; card: string } {
+    let cur = startGame({ board: 'Board3MixUp', factions: [...THREE], seed: 2 }, registry)
+    for (let i = 0; i < 200; i++) {
+      const c = cur.continue
+      if (c.kind !== 'ask') break
+      const copied = cur.state.roundPlays.find((p) => p.kind === 'copy' && p.faction !== c.faction)
+      const copy = c.actions.find((a) => a.type === 'turn/copy')
+      if (copied !== undefined && copy !== undefined) {
+        return { result: cur, faction: c.faction, copier: copied.faction, card: copied.cardId }
+      }
+      cur = advance(cur.state, copy ?? playoutChoice(c.actions), registry)
+    }
+    throw new Error('no follow after a copy was reached: the fixture broke')
+  }
+
+  /** Trade the copied card for `other`'s first card, wherever each lies. */
+  function tradeCopied(state: GameState, copier: FactionId, card: string, other: FactionId): GameState {
+    const swap = contentsOf(state.cards, CardLocation.hand(other))[0]!
+    let cards = move(state.cards, card, CardLocation.hand(other))
+    cards = move(cards, swap, CardLocation.played(copier))
+    const roundPlays = state.roundPlays.map((p) => (p.cardId === card ? { ...p, cardId: swap } : p))
+    return { ...state, cards, roundPlays }
+  }
+
+  /** The follower's first Copy: the same card in both worlds, since their own hand is untouched. */
+  function followPath(result: RuleResult): [Action] {
+    const c = result.continue
+    if (c.kind !== 'ask') throw new Error('expected an ask')
+    return [c.actions.find((a) => a.type === 'turn/copy')!]
+  }
+
+  it('deals each face-down Copy a pooled card, the same in its pile and its play', () => {
+    const { result, faction, copier, card } = lastFollowAfterACopy()
+    const hidden = (s: GameState): string[] =>
+      [
+        ...THREE.filter((f) => f !== faction).flatMap((f) => [
+          ...contentsOf(s.cards, CardLocation.hand(f)),
+          ...contentsOf(s.cards, CardLocation.played(f)),
+        ]),
+        ...contentsOf(s.cards, CardLocation.deck()),
+        ...contentsOf(s.cards, CardLocation.discard()),
+      ].sort()
+
+    const lying: string[] = []
+    for (let seed = 1; seed <= 6; seed++) {
+      const dealt = dealRivals({ ...result.state, rng: rng(seed) }, faction)
+      const play = dealt.roundPlays.find((p) => p.faction === copier && p.kind === 'copy')!
+      expect(contentsOf(dealt.cards, CardLocation.played(copier))).toEqual([play.cardId])
+      // Nothing hidden is lost or made, and nothing this faction holds or sees moves.
+      expect(hidden(dealt)).toEqual(hidden(result.state))
+      expect(contentsOf(dealt.cards, CardLocation.hand(faction))).toEqual(contentsOf(result.state.cards, CardLocation.hand(faction)))
+      expect(dealt.roundPlays.filter((p) => p.kind !== 'copy')).toEqual(result.state.roundPlays.filter((p) => p.kind !== 'copy'))
+      lying.push(play.cardId)
+    }
+    // Really dealt: the slot does not keep the true card in every world.
+    expect(lying.filter((c) => c !== card).length).toBeGreaterThan(0)
+  })
+
+  it('leaves your own face-down Copy where you laid it', () => {
+    const { result, copier, card } = lastFollowAfterACopy()
+    // Several worlds, since one deal can put the same card back in the slot by chance.
+    for (let seed = 1; seed <= 6; seed++) {
+      const dealt = dealRivals({ ...result.state, rng: rng(seed) }, copier)
+      expect(contentsOf(dealt.cards, CardLocation.played(copier))).toEqual([card])
+      expect(dealt.roundPlays).toEqual(result.state.roundPlays)
+    }
+  })
+
+  it('replies identically when only the copied card differs', () => {
+    const { result, faction, copier, card } = lastFollowAfterACopy()
+    const other = THREE.find((f) => f !== faction && f !== copier)!
+    const altered: RuleResult = { ...result, state: tradeCopied(result.state, copier, card, other) }
+
+    // The two worlds really are one world to this faction, or the comparison below proves nothing.
+    expect(JSON.stringify(observe(altered.state, faction))).toBe(JSON.stringify(observe(result.state, faction)))
+    expect(contentsOf(altered.state.cards, CardLocation.played(copier))).not.toContain(card)
+
+    const options = { deals: 2, rounds: 2 }
+    const seen = captureForesee(result).foresee(followPath(result), options)
+    const seenAltered = captureForesee(altered).foresee(followPath(altered), options)
+
+    // Every deal played through: a pile and a play left disagreeing would throw and drop a deal.
+    expect(seen.length).toBe(2)
+    expect(JSON.stringify(seen)).toBe(JSON.stringify(seenAltered))
   })
 })

@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { advance, defaultRegistry, playoutChoice, startGame } from '@arcs/engine'
 import type { Action } from '@arcs/engine'
 
 import {
@@ -88,6 +89,32 @@ describe('caption', () => {
   it('falls back to the action label, owned by the faction', () => {
     const e = event({ type: 'turn/lead', faction: 'red', label: 'Play Aggression-3' } as Action)
     expect(caption(e)).toBe('red: Play Aggression-3')
+  })
+
+  /*
+   * A Copy is played face down (rulebook 5.2.2), so a bot's copy must not be captioned with its card.
+   * The lines come from the engine itself rather than a literal, so the test reads what a real copy
+   * logs: a hand-written line would pass however the engine names the card.
+   */
+  it('names no card for a bot’s copy', () => {
+    const registry = defaultRegistry()
+    let cur = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry)
+    for (let i = 0; i < 500; i++) {
+      const c = cur.continue
+      if (c.kind !== 'ask') break
+      const copy = c.actions.find((a) => a.type === 'turn/copy')
+      if (copy !== undefined) {
+        const card = copy['card'] as string
+        const after = advance(cur.state, copy, registry)
+        const lines = after.state.log.slice(cur.state.log.length)
+        const text = caption({ id: 1, faction: c.faction, action: copy, lines, at: 0 })
+        expect(text).toBe(`${c.faction} copied, face down`)
+        expect(text).not.toContain(card)
+        return
+      }
+      cur = advance(cur.state, playoutChoice(c.actions), registry)
+    }
+    throw new Error('no copy was offered: the fixture broke')
   })
 })
 
