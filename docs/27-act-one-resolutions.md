@@ -54,7 +54,7 @@ fate's section says where the campaign's text differs from the base card's and w
 ### 2.1 A Resolution applies from the rules version that built it
 
 Verified, and the reason for the rest of the section. A game keeps the rules it began under
-(`GameState.rulesVersion`, `RULES_VERSION` in the engine's `index.ts`, now 6). Every game past an
+(`GameState.rulesVersion`, `RULES_VERSION` in the engine's `index.ts`, now 7). Every game past an
 Intermission today recorded its Resolutions as not applied, and its journal answered Act II's
 questions on that table. If a side were applied on replay, the Court deck would hold other cards,
 the shuffle at Act II's setup would deal another row, and the journal would stop replaying.
@@ -65,7 +65,7 @@ as `BUILT_FROM` already gates a fate's act (`fate-acts.ts`):
 ```ts
 /** The rules version each fate's Resolution card for an act is applied from. */
 const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
-  partisan: { 1: 7 },
+  partisan: { 1: 8 },
 }
 
 export function resolutionApplies(fate: FateId, act: Act, rulesVersion: number): boolean
@@ -477,14 +477,14 @@ in the stack to the Court deck. Verified against `believer.ts`.
 
 Serial, each on updated main. R0 changes no game; each later PR bumps `RULES_VERSION` and adds
 its fate to `RESOLVED_FROM`. Smallest first after the frame, so the frame is proved on printings
-before it carries new mechanics. R0 follows the Galactic Bards fix (section 13), which changes the
-same check. Checks are in addition to the full test run, the typecheck, the saves of section 2.6
-and the replay of every older save.
+before it carries new mechanics. R0 landed before the Galactic Bards fix (section 13), which took
+rules version 7, so R1's is 8. Checks are in addition to the full test run, the typecheck, the
+saves of section 2.6 and the replay of every older save.
 
 | PR | Scope | Check |
 | --- | --- | --- |
 | R0 | **The frame, changing no game.** Section 2 but the version bump: the gate with no fate in it, the effects, `printingOf` and `rulesOf` through every call site with no printing yet, the `done` card id, the screen between acts. As built: section 11.1. | Same-seed against main for every base and Leaders & Lore game, none changed. Every save replays to the same final state and question as on main. |
-| R1 | **The Partisan** (section 3), the first rules version: its ten cards, `CARRIED_VOX` and `discardFromRow`, Outrage Spreads' Crisis, the art lists, and the test that each fate's sides apply. | A game of the version before applies nothing. Each Loyal card, the Bards and both Unions work under their new ids. Outrage Spreads' Crisis on a rolled planet. |
+| R1 | **The Partisan** (section 3), the first rules version after the Bards fix (8): its ten cards, `CARRIED_VOX` and `discardFromRow`, Outrage Spreads' Crisis, the art lists, and the test that each fate's sides apply. | A game of the version before applies nothing. Each Loyal card, the Bards and both Unions work under their new ids. Outrage Spreads' Crisis on a rolled planet. |
 | R2 | **The Magnate** (section 4). | The Cartel table: each of the five, its ambition, its steal and the after-scoring discard. The completed side's set-aside scrapped at Choose Fate. |
 | R3 | **The Founder** (section 5). | Book of Liberation's Free build, its Outrage, its harm. Political Intrigue on each symbol and at two players. |
 | R4 | **The Caretaker** (section 6). | Each Unstable Crisis, its self-scrap, its secure with and without room. The lore cards drawn from what is left of the deck. |
@@ -546,8 +546,8 @@ Each was settled by the project owner on 2026-12-18 as its default.
 ## 13. Found on the way, for separate issues
 
 - **Galactic Bards is offered after a Copy.** The card says Surpass or Pivot, and the check at the
-  seize (`performCheckSeize`, engine `turn.ts`) does not read the play's kind. Verified. A base
-  game rule, so its own PR with same-seed.
+  seize (`performCheckSeize`, engine `turn.ts`) did not read the play's kind. Fixed from rules
+  version 7 (`BARDS_SURPASS_OR_PIVOT_FROM`); a game begun before keeps the old offer.
 - The surveys also reported, not checked: the base Guild Struggle's "Steal nothing" skips the
   recycle of the discard's Guild cards (engine `vox.ts`), and its steal does not check Keeper's
   Solidarity as Silver Tongues' does.

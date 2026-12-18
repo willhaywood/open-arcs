@@ -40,9 +40,12 @@ import {
   weaponReach,
   startGame,
   supplyOf,
+  BARDS_SURPASS_OR_PIVOT_FROM,
+  RULES_VERSION,
+  moveAll,
 } from '../src/index.js'
 import { system as systemInfo } from '../src/index.js'
-import type { Continue, FactionId, GameState, Resource } from '../src/index.js'
+import type { Action, Continue, FactionId, GameState, Resource, RuleResult } from '../src/index.js'
 
 const THREE = ['red', 'yellow', 'blue'] as const
 const registry = defaultRegistry()
@@ -836,7 +839,7 @@ describe('Lattice Spies (bc16) — seize by burning the card', () => {
 })
 
 describe('Galactic Bards (bc25) — a free declaration before the seize', () => {
-  const played = { faction: 'red' as const, cardId: 'Aggression-4', kind: 'lead' as const }
+  const played = { faction: 'red' as const, cardId: 'Aggression-4', kind: 'surpass' as const }
 
   it('offers only ambitions matching the played card’s strength', () => {
     const state = {
@@ -929,6 +932,61 @@ describe('Galactic Bards (bc25) — a free declaration before the seize', () => 
     ).continue
     const offered = labels(c).filter((l) => l.includes('Galactic Bards') && l.startsWith('Declare'))
     expect(offered.length).toBe(5)
+  })
+})
+
+describe('Galactic Bards follows a Surpass or a Pivot, not a Copy (bc25)', () => {
+  /*
+   * "When you Surpass or Pivot, before taking any actions, you may declare the ambition on your
+   * played card if an ambition has not been declared yet this round. Do not place the zero
+   * marker."
+   *
+   * The offer read the played card and never how it was played, so a Copy was offered it too,
+   * though a Copy is played face down and the card does not name it. A game begun before
+   * `BARDS_SURPASS_OR_PIVOT_FROM` keeps the old offer, so a journal that answered it replays.
+   */
+
+  /** Red leads Construction-3; yellow holds Galactic Bards and plays `play` off its hand. */
+  function followed(play: Action, rulesVersion = RULES_VERSION): RuleResult {
+    let state = startGame({ board: 'Board3MixUp', factions: [...THREE], seed: 1, rulesVersion }, registry).state
+    // Yellow's hand: the card it plays, and a spare it could discard to seize.
+    let cards = moveAll(state.cards, [...contentsOf(state.cards, CardLocation.hand('yellow'))], CardLocation.discard())
+    cards = move(cards, 'Construction-3', CardLocation.hand('red'))
+    for (const id of [play['card'] as string, 'Administration-2']) cards = move(cards, id, CardLocation.hand('yellow'))
+    state = withCard2({ ...state, cards, initiativeOrder: [...THREE], current: 'red' }, 'yellow', 'bc25')
+    const led = advance(state, { type: 'turn/lead', faction: 'red', card: 'Construction-3', suit: 'Construction' }, registry)
+    return advance(led.state, play, registry)
+  }
+
+  const bards = (r: RuleResult): string[] =>
+    labels(r.continue).filter((l) => l.includes('Galactic Bards') && l.startsWith('Declare'))
+
+  it('a Surpass is offered the ambition on its card, and declaring places no zero marker', () => {
+    const out = followed({ type: 'turn/surpass', faction: 'yellow', card: 'Construction-5' })
+    expect(out.state.rulesVersion).toBeGreaterThanOrEqual(BARDS_SURPASS_OR_PIVOT_FROM)
+    expect(bards(out)).toEqual(['Declare Keeper with Galactic Bards'])
+
+    if (out.continue.kind !== 'ask') throw new Error('expected an ask')
+    const declare = out.continue.actions.find((a) => a.type === 'turn/bards-declare')!
+    const after = advance(out.state, declare, registry).state
+    expect(after.declared.map((d) => d.ambition)).toEqual(['Keeper'])
+    expect(after.lead?.zeroed).toBe(false)
+  })
+
+  it('a Pivot is offered the ambition on its card', () => {
+    const out = followed({ type: 'turn/pivot', faction: 'yellow', card: 'Aggression-4', suit: 'Aggression' })
+    expect(bards(out)).toEqual(['Declare Warlord with Galactic Bards'])
+  })
+
+  it('a Copy is not, and goes on to the seize', () => {
+    const out = followed({ type: 'turn/copy', faction: 'yellow', card: 'Aggression-4' })
+    expect(bards(out)).toEqual([])
+    expect(labels(out.continue)).toContain('Seize by discarding Administration-2')
+  })
+
+  it('a game begun under the rules before is still offered it after a Copy', () => {
+    const out = followed({ type: 'turn/copy', faction: 'yellow', card: 'Aggression-4' }, BARDS_SURPASS_OR_PIVOT_FROM - 1)
+    expect(bards(out)).toEqual(['Declare Warlord with Galactic Bards'])
   })
 })
 

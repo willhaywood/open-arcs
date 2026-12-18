@@ -81,16 +81,17 @@ function table(engine: Engine): Game[] {
 function playOne(engine: Engine, registry: unknown, game: Game, g: number): Played {
   const factions = SEATS.slice(0, game.players)
   const bot = game.level === 'easyBot' ? engine.easyBot : engine.botForLevel(game.level)
-  let current = engine.startGame(
-    {
-      board: game.board,
-      factions,
-      seed: game.seed,
-      bots: factions,
-      ...(game.set === 'lore' ? { leadersAndLore: { expansion: true, lorePerPlayer: 1 } } : {}),
-    },
-    registry,
-  )
+  const options = {
+    board: game.board,
+    factions,
+    seed: game.seed,
+    bots: factions,
+    ...(game.set === 'lore' ? { leadersAndLore: { expansion: true, lorePerPlayer: 1 } } : {}),
+  }
+  // Under the newest rules, as a new game records them (`recordRulesVersion`): a game that records
+  // none plays `UNRECORDED_RULES_VERSION`, so a fix gated on a later version would never show
+  // here. A tree from before versions were recorded has no such export and plays as it did.
+  let current = engine.startGame(engine.recordRulesVersion?.(options) ?? options, registry)
   let asked = engine.NO_ASKS
   let turn = ''
   let inTurn = 0
