@@ -20,7 +20,7 @@ import type { Continue } from '../continue.js'
 import { cartelSupply, citiesInReserve, slotsOf } from '../control.js'
 import type { Resource } from '../resources.js'
 import type { SlotView } from '../control.js'
-import { CourtPile, FARSEERS, FUEL_CARTEL, MATERIAL_CARTEL, SECRET_ORDER, courtCard, hasGuild, securedCards } from '../court.js'
+import { CARTELS, CourtPile, FARSEERS, SECRET_ORDER, courtCard, hasGuild, securedCards } from '../court.js'
 import { Prelude } from '../prelude.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
@@ -124,6 +124,10 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
    * (`countableResources`) as campaign-only because HRF names the Weapon Cartel there — but the
    * base Material and Fuel Cartels carry the same mechanic in print, and the printed card is the
    * authority (the docs/09 p14 trophy fix, again). `cartelSupply` reads it, for Keeper's cards too.
+   *
+   * The Magnate's Psionic and Relic Cartels count toward Empath and Keeper. Its Weapon Cartel
+   * counts toward Warlord only while War Profiteering is in force (its errata), which no game
+   * has yet, so toward nothing here.
    */
   switch (ambition) {
     case 'Tycoon':
@@ -134,9 +138,9 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
         cartelSupply(state, faction, 'Fuel')
       )
     case 'Keeper':
-      return held('Relic')
+      return held('Relic') + cartelSupply(state, faction, 'Relic')
     case 'Empath':
-      return held('Psionic')
+      return held('Psionic') + cartelSupply(state, faction, 'Psionic')
     case 'Tyrant':
       return contentsOf(state.figures, Location.captives(faction)).length
     case 'Warlord':
@@ -522,7 +526,7 @@ function applyLavish(state: GameState): GameState {
 }
 
 /**
- * The Cartels' scoring clause: "After **scoring**, Rivals discard all <Fuel/Material>."
+ * The Cartels' scoring clause: "After **scoring**, Rivals discard all <resource>" (`CARTELS`).
  *
  * **Unconditional** — the sentence carries no Tycoon gate, and the timing decision (docs/13) is
  * the verbatim reading: every chapter scoring while the card is held, whether or not Tycoon was
@@ -537,10 +541,7 @@ function applyLavish(state: GameState): GameState {
 function applyCartels(state: GameState): GameState {
   let resources = state.resources
   const log = [...state.log]
-  for (const [card, resource] of [
-    [MATERIAL_CARTEL, 'Material'],
-    [FUEL_CARTEL, 'Fuel'],
-  ] as const) {
+  for (const [card, resource] of CARTELS) {
     const holder = state.factions.find((f) => hasGuild(state, f, card))
     if (holder === undefined) continue
     for (const faction of state.factions) {

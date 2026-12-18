@@ -85,6 +85,14 @@ Court, and blue's Outrage is cleared. `partisan-resolution-crisis.json` is a fai
 II, stopped on the Court Crisis of an Outrage Spreads: every player provoked Outrage of the
 rolled planet's type, and the card was discarded.
 
+The `magnate-resolution-` games are games of three with blue the Magnate, recorded under the
+rules a new game is. `magnate-resolution-completed.json` is Act II's first question after blue
+completed the objective: Elder Broker, Relic Fence and Prison Wardens are in the Court, row or
+deck, the 5 Cartels are scrapped with the rest of the Magnate's Fate Set, and an Interest is
+back from the Court discard pile. `magnate-resolution-failed.json` is the same question after
+blue failed it: the 5 Cartels are in the Court. In `magnate-resolution-steal.json` a player
+holding the Weapon, Psionic or Relic Cartel is at a Prelude with its steal on offer.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -163,6 +171,9 @@ where the Hull is open once its Armor is gone.
 | `partisan-resolution-completed.json` | red Steward, yellow Founder, blue Partisan | Act II's first chapter, blue's first question, with red the Pathfinder, yellow the Planet Breaker, blue the Blight Speaker. blue completed the Partisan's objective: blue holds Galactic Bards and the 5 Loyal cards are in the Court | 79 | 457 |
 | `partisan-resolution-failed.json` | red Steward, yellow Founder, blue Partisan | Act II's first chapter, yellow's first question, with red the Blight Speaker, yellow the Pirate, blue the Pathfinder. blue failed the Partisan's objective: the Unions, Galactic Bards and the 2 Outrage Spreads are in the Court, and blue's Outrage was cleared | 1 | 410 |
 | `partisan-resolution-crisis.json` | red Steward, yellow Founder, blue Partisan | the Court Crisis of Outrage Spreads in Act II, chapter 2 | 1 | 609 |
+| `magnate-resolution-completed.json` | red Steward, yellow Founder, blue Magnate | Act II's first chapter, red's first question, with red the Blight Speaker, yellow the Hegemon, blue the Planet Breaker. blue completed the Magnate's objective: Elder Broker, Relic Fence and Prison Wardens are in the Court, and an Interest is back from the Court discard pile | 14 | 672 |
+| `magnate-resolution-failed.json` | red Steward, yellow Founder, blue Magnate | Act II's first chapter, red's first question, with red the Hegemon, yellow the Blight Speaker, blue the Pathfinder. blue failed the Magnate's objective: the 5 Cartels are in the Court | 1 | 482 |
+| `magnate-resolution-steal.json` | red Steward, yellow Founder, blue Magnate | blue holds the Relic Cartel, at a Prelude with its steal on offer | 36 | 791 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

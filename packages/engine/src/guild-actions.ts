@@ -19,6 +19,7 @@ import type { StandardAction } from './cards.js'
 import {
   alsoBuildings,
   alsoShips,
+  cartelSupply,
   citiesInReserve,
   connectedSystems,
   hasFreshStarport,
@@ -77,14 +78,14 @@ const held = (state: GameState, faction: FactionId, r: Resource): number =>
  * counts both in its `countableResources` and `countableResourceIcons` (`game.scala:998-1020`,
  * 1142-1150).
  *
- * HRF's `countableResources` also folds in the Weapon Cartel's supply. No Weapon Cartel is in
- * this game yet. The base Material/Fuel Cartels print the same supply-claim mechanic for Tycoon,
- * implemented in `metric` (rules/ambitions.ts).
+ * HRF's `countableResources` also folds in the Weapon Cartel's supply, and so does this: the
+ * Magnate's Weapon Cartel (docs/27 section 4) keeps the Weapon supply for its holder, who has
+ * those Weapons though they count toward no ambition (`cartelSupply`).
  */
 export function weaponReach(state: GameState, faction: FactionId): number {
   const cards = securedCards(state, faction).filter((id) => courtCard(id).suit === 'Weapon').length
   const elsewhere = state.hooks?.alsoHolds?.(state, faction, 'Weapon') ?? 0
-  return held(state, faction, 'Weapon') + cards + elsewhere
+  return held(state, faction, 'Weapon') + cards + elsewhere + cartelSupply(state, faction, 'Weapon')
 }
 
 /** Rival agents standing on court slot `n`. */

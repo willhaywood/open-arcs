@@ -28,8 +28,10 @@ import {
   CourtPile,
   GOLEM_HEARTH,
   MERCHANT_LEAGUE,
+  MINING_INTEREST,
   RESOURCES,
   ResourceSlot,
+  SHIPPING_INTEREST,
   contentsOf,
   courtCard,
   hasGuild,
@@ -97,9 +99,9 @@ export const MAGNATE_ACT_ONE: FateAct = {
       ]
     }
     // Mining Interest and Shipping Interest come back only from the discard pile; a step with
-    // nothing to move is left out.
+    // nothing to move is left out. Resolve Fate runs before Clear Court scraps the discard.
     const discard = contentsOf(state.courtCards, CourtPile.discard())
-    const back = ['bc02', 'bc09'].filter((id) => discard.includes(id))
+    const back = [MINING_INTEREST, SHIPPING_INTEREST].filter((id) => discard.includes(id))
     return [
       { kind: 'to-court-deck', cards: ['f03-04', 'f03-05', 'f03-06'], named: 'Elder Broker, Relic Fence and Prison Wardens' },
       { kind: 'set-aside', cards: ['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'], named: 'the 5 Cartels', forAct: 2 },
@@ -110,6 +112,10 @@ export const MAGNATE_ACT_ONE: FateAct = {
               kind: 'custom' as const,
               text: `return ${list(back.map((id) => courtCard(id).name))} from the Court discard pile to the Court deck`,
               cards: back,
+              apply: (s: GameState): GameState => ({
+                ...s,
+                courtCards: back.reduce((cards, id) => move(cards, id, CourtPile.deck()), s.courtCards),
+              }),
             },
           ]),
     ]

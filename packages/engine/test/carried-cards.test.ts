@@ -1,40 +1,53 @@
 /**
- * The cards an Act I Resolution card carries into Act II that print a base card (docs/27 section
- * 2.3). Each keeps its own id, for its art, and plays by the card it prints. These are the
- * Partisan's (f06-04): the five Loyal cards, Galactic Bards, the two Unions and the two Outrage
- * Spreads. Each test runs a base card's own check on its printing.
+ * The cards an Act I Resolution card carries into Act II (docs/27 section 2.3). A printing of a
+ * base card keeps its own id, for its art, and plays by the card it prints; each test runs a base
+ * card's own check on its printing. These are the Partisan's (f06-04): the five Loyal cards,
+ * Galactic Bards, the two Unions and the two Outrage Spreads; and the Magnate's (f03-03): Elder
+ * Broker, Relic Fence, Prison Wardens, the Material and Fuel Cartels, and three new Cartels.
  */
 
 import { describe, expect, it } from 'vitest'
 
 import {
+  AMBITIONS,
   BASE_COURT,
   CARRIED_GUILD,
   CARRIED_VOX,
+  CARTELS,
   CardLocation,
   Continue as C,
   CourtPile,
+  Location,
   UNION_SUITS,
   advance,
+  altsFor,
+  cartelSupply,
   contentsOf,
+  countResource,
   courtCard,
   defaultRegistry,
   gain,
   guildPreludes,
   hasGuild,
+  hasResource,
   isOutraged,
   loyalSuits,
+  metric,
   move,
   parseCardId,
+  parseFigureId,
   preludeOffers,
   provokeOutrage,
   rulesOf,
   securedCards,
   slotsOf,
   startGame,
+  supplyOf,
+  system as boardSystem,
   unhandled,
+  weaponReach,
 } from '../src/index.js'
-import type { Continue, FactionId, GameState, Resource } from '../src/index.js'
+import type { Ambition, Continue, FactionId, GameState, Resource } from '../src/index.js'
 
 const THREE: readonly FactionId[] = ['red', 'yellow', 'blue']
 const registry = defaultRegistry()
@@ -94,18 +107,41 @@ const BARDS = 'f06-10'
 const SPACING_UNION = 'f06-11'
 const ARMS_UNION = 'f06-12'
 const OUTRAGE_SPREADS = ['f06-13', 'f06-14']
+const ELDER_BROKER = 'f03-04'
+const RELIC_FENCE = 'f03-05'
+const PRISON_WARDENS = 'f03-06'
+/** The Magnate's five Cartels, as held, and the resource each keeps. */
+const MAGNATE_CARTELS: readonly (readonly [string, Resource])[] = [
+  ['f03-07', 'Material'],
+  ['f03-08', 'Fuel'],
+  ['f03-09', 'Weapon'],
+  ['f03-10', 'Psionic'],
+  ['f03-11', 'Relic'],
+]
 
 describe('the printings, as cards', () => {
   it('each is the card it prints, under its own id', () => {
-    for (const card of [...CARRIED_GUILD, ...CARRIED_VOX]) {
+    for (const card of [...CARRIED_GUILD, ...CARRIED_VOX].filter((c) => c.printingOf !== undefined)) {
       const printed = BASE_COURT.find((c) => c.id === card.printingOf)!
       expect(printed).toBeDefined()
       expect({ ...card, id: printed.id, printingOf: undefined }).toEqual({ ...printed, printingOf: undefined })
       expect(rulesOf(card.id)).toBe(printed.id)
       expect(courtCard(card.id).name).toBe(printed.name)
     }
-    expect(CARRIED_GUILD.map((c) => c.printingOf)).toEqual(['bc01', 'bc07', 'bc15', 'bc19', 'bc21', 'bc25', 'bc10', 'bc11'])
+    expect(CARRIED_GUILD.map((c) => c.printingOf ?? c.id)).toEqual([
+      ...['bc01', 'bc07', 'bc15', 'bc19', 'bc21', 'bc25', 'bc10', 'bc11'],
+      ...['bc23', 'bc24', 'bc12', 'bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'],
+    ])
     expect(CARRIED_VOX.map((c) => c.printingOf)).toEqual(['bc28', 'bc28'])
+  })
+
+  /** The Weapon, Psionic and Relic Cartels print no base card: each is a Guild card of its own. */
+  it('the three new Cartels are Guild cards of their resource, with 2 keys', () => {
+    for (const [card, r] of MAGNATE_CARTELS.slice(2)) {
+      expect(courtCard(card)).toMatchObject({ kind: 'guild', name: `${r} Cartel`, suit: r, keys: 2 })
+      expect(rulesOf(card)).toBe(card)
+    }
+    expect(CARTELS.map(([card]) => card)).toEqual(['bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'])
   })
 })
 
@@ -192,6 +228,160 @@ describe('Outrage Spreads (f06-13, f06-14), secured', () => {
       const step = advance(state, { type: 'vox/outrage', faction: 'red', resource: 'Relic', card, then: STOP }, terminal)
       for (const f of THREE) expect(isOutraged(step.state, f, 'Relic')).toBe(true)
       expect(step.state.log).toContain('Outrage Spreads discarded')
+    }
+  })
+})
+
+/** `n` of `from`'s agents taken as `faction`'s captives. */
+function withCaptives(state: GameState, faction: FactionId, from: FactionId, n: number): GameState {
+  const agents = contentsOf(state.figures, Location.reserve(from)).filter((id) => parseFigureId(id).piece === 'Agent')
+  const figures = agents.slice(0, n).reduce((f, id) => move(f, id, Location.captives(faction)), state.figures)
+  return { ...state, figures }
+}
+
+/**
+ * A system red rules, with one of yellow's cities in it; yellow holds that planet's resource and
+ * red one that yellow does not: a table where Trade has a target.
+ */
+function tradeTable(state: GameState): GameState {
+  const system = state.board.systems.find((s) => boardSystem(s).resource !== null && boardSystem(s).buildingSlots !== null)!
+  const resource = boardSystem(system).resource as Resource
+  let figures = state.figures
+  for (const id of contentsOf(figures, Location.system(system))) figures = move(figures, id, Location.reserve(parseFigureId(id).color))
+  const pick = (who: FactionId, piece: string, n: number): string[] =>
+    contentsOf(figures, Location.reserve(who)).filter((id) => parseFigureId(id).piece === piece).slice(0, n)
+  for (const id of [...pick('red', 'Ship', 4), ...pick('yellow', 'City', 1)]) figures = move(figures, id, Location.system(system))
+  const given: Resource = resource === 'Relic' ? 'Psionic' : 'Relic'
+  return onlyHolding(onlyHolding({ ...state, figures }, 'yellow', resource), 'red', given)
+}
+
+describe('Elder Broker (f03-04)', () => {
+  /** "Prelude: You may discard this to gain 1 Material, 1 Fuel and 1 Weapon." */
+  it('is discarded for its three resources', () => {
+    const state = holding(fresh(), 'red', ELDER_BROKER)
+    expect(guildPreludes(state, 'red')).toContainEqual({ kind: 'gain-three', card: ELDER_BROKER })
+  })
+
+  /**
+   * "Trade (Tax): Choose a Rival's city you control. Swap 1 resource with that Rival." The campaign
+   * deals the base card too, so a player may hold both: Trade is one option, and each card is
+   * discarded for its own three resources.
+   */
+  it('offers Trade, once for a player holding both printings', () => {
+    const table = tradeTable(fresh())
+    const trades = (s: GameState): number => altsFor(s, 'red', 'Tax').filter((a) => a.id === 'trade').length
+    expect(trades(table)).toBe(0)
+    expect(trades(holding(table, 'red', ELDER_BROKER))).toBe(1)
+    const both = holding(holding(table, 'red', 'bc23'), 'red', ELDER_BROKER)
+    expect(trades(both)).toBe(1)
+    expect(guildPreludes(both, 'red').filter((g) => g.kind === 'gain-three')).toHaveLength(1)
+    const spent = put(both, 'bc23', CourtPile.discard())
+    expect(guildPreludes(spent, 'red')).toContainEqual({ kind: 'gain-three', card: ELDER_BROKER })
+  })
+})
+
+describe('Relic Fence (f03-05)', () => {
+  /** "Prelude: Once per turn, you may discard 1 resource to gain 1 Relic." */
+  it('trades a resource for a Relic, once a turn by the printed card\'s mark', () => {
+    const state = holding(onlyHolding(fresh(), 'red', 'Material'), 'red', RELIC_FENCE)
+    const fences = (s: GameState) => guildPreludes(s, 'red').filter((g) => g.kind === 'relic-fence')
+    expect(fences(state).map((g) => g.card)).toEqual([RELIC_FENCE])
+    expect(fences({ ...state, usedThisTurn: ['bc24'] })).toEqual([])
+  })
+})
+
+describe('Prison Wardens (f03-06)', () => {
+  /**
+   * "Pressgang (Build): Return any number of your Captives to gain any 1 resource for each.
+   * Execute (Influence): Move any number of your Captives to your Trophies. Prelude: You may
+   * discard this to place 3 ships in a system you control."
+   */
+  it('offers Pressgang and Execute with captives, and places its 3 ships', () => {
+    const state = holding(fresh(), 'red', PRISON_WARDENS)
+    expect(altsFor(state, 'red', 'Build').map((a) => a.id)).not.toContain('pressgang')
+    const armed = withCaptives(state, 'red', 'yellow', 2)
+    expect(altsFor(armed, 'red', 'Build').map((a) => a.id)).toContain('pressgang')
+    expect(altsFor(armed, 'red', 'Influence').map((a) => a.id)).toContain('execute')
+    expect(guildPreludes(state, 'red')).toContainEqual({ kind: 'ships', card: PRISON_WARDENS })
+  })
+})
+
+describe('the Cartels (f03-07 to f03-11)', () => {
+  /** The ambition each Cartel's supply counts toward. The Weapon Cartel's counts toward none. */
+  const COUNTS: Readonly<Partial<Record<Resource, Ambition>>> = {
+    Material: 'Tycoon',
+    Fuel: 'Tycoon',
+    Psionic: 'Empath',
+    Relic: 'Keeper',
+  }
+
+  /**
+   * "You keep the <resource> supply on here. (You add it to <ambition> but can't spend it.)" By
+   * the official FAQ the holder has those resources, for Keeper's cards too. The Weapon Cartel's
+   * errata cuts its note to "you can't spend it": it counts toward Warlord only while War
+   * Profiteering is in force, which no game has yet. Its holder still has those Weapons.
+   */
+  it('keep their supply for their holder, counted toward their ambition', () => {
+    for (const [card, r] of MAGNATE_CARTELS) {
+      const bare = onlyHolding(onlyHolding(fresh(), 'red', r, 0), 'yellow', r, 0)
+      const state = holding(bare, 'red', card)
+      const supply = supplyOf(state.resources, r).length
+      expect(supply).toBeGreaterThan(0)
+      expect(cartelSupply(state, 'red', r)).toBe(supply)
+      expect(cartelSupply(state, 'yellow', r)).toBe(0)
+      expect(hasResource(bare, 'red', r)).toBe(false)
+      expect(hasResource(state, 'red', r)).toBe(true)
+      for (const a of AMBITIONS) {
+        // The card's own suit icon counts where its resource does, and the supply with it.
+        const added = COUNTS[r] === a ? 1 + supply : 0
+        expect(metric(state, 'red', a), `${card} on ${a}`).toBe(metric(bare, 'red', a) + added)
+      }
+      // Weapons held: the Weapon Cartel's suit icon, and the supply it keeps.
+      const reach = weaponReach(state, 'red') - weaponReach(bare, 'red')
+      expect(reach).toBe(r === 'Weapon' ? 1 + supply : 0)
+    }
+  })
+
+  /**
+   * "Prelude: You may discard this to steal 1 <resource>." By the FAQ it may be discarded with
+   * nothing to steal.
+   */
+  it('steal 1 of their resource from a rival, or are discarded for nothing', () => {
+    for (const [card, r] of MAGNATE_CARTELS) {
+      const nobody = holding(onlyHolding(onlyHolding(onlyHolding(fresh(), 'red', r, 0), 'yellow', r, 0), 'blue', r, 0), 'red', card)
+      expect(guildPreludes(nobody, 'red').filter((g) => g.kind === 'cartel')).toEqual([])
+      expect(guildPreludes(nobody, 'red')).toContainEqual({ kind: 'discard-card', card })
+
+      const state = onlyHolding(nobody, 'yellow', r)
+      expect(guildPreludes(state, 'red').filter((g) => g.kind === 'cartel')).toEqual([
+        { kind: 'cartel', card, rival: 'yellow', resource: r },
+      ])
+      const prelude = { type: 'turn/prelude-guild', faction: 'red', suit: 'Aggression', pips: 1 }
+      const step = advance(stoppable(state), { ...prelude, ability: 'cartel', card, rival: 'yellow', resource: r }, terminal)
+      expect(countResource(step.state.resources, slotsOf(step.state, 'red'), r)).toBe(1)
+      expect(countResource(step.state.resources, slotsOf(step.state, 'yellow'), r)).toBe(0)
+      expect(contentsOf(step.state.courtCards, CourtPile.discard())).toContain(card)
+    }
+  })
+
+  /**
+   * "After scoring, Rivals discard all <resource>." Every scoring while the card is held, the
+   * ambition scored or not (the FAQ), from the rivals' slots only.
+   */
+  it('make rivals discard all of their resource after scoring', () => {
+    for (const [card, r] of MAGNATE_CARTELS) {
+      let state = holding(fresh(), 'red', card)
+      for (const f of THREE) state = onlyHolding(state, f, r)
+      const staged: GameState = {
+        ...state,
+        power: { red: 0, yellow: 0, blue: 0 },
+        ambitions: ['Tyrant'],
+        declared: [{ ambition: 'Tyrant', marker: { high: 6, low: 3 }, round: 0 }],
+      }
+      const after = advance(staged, { type: 'ambition/score' }, registry).state
+      const held = (f: FactionId) => countResource(after.resources, slotsOf(after, f), r)
+      expect([held('red'), held('yellow'), held('blue')], card).toEqual([1, 0, 0])
+      expect(after.log.filter((l) => l.endsWith(`discarded 1 ${r} (${r} Cartel)`))).toHaveLength(2)
     }
   })
 })

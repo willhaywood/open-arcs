@@ -177,8 +177,10 @@ export interface NewGameOptions {
  *    (`BARDS_SURPASS_OR_PIVOT_FROM`, PR #162). Under 6 it was offered after a Copy too.
  * 8. The Partisan's Act I Resolution card is applied (`RESOLVED_FROM`, PR #164, R1 of docs/27).
  *    Under 7 it was logged and moved nothing.
+ * 9. The Magnate's Act I Resolution card is applied (PR #165, R2 of docs/27). Under 8 it was
+ *    logged and moved nothing.
  */
-export const RULES_VERSION = 8
+export const RULES_VERSION = 9
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

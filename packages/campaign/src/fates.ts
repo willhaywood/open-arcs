@@ -138,6 +138,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 3,
     actTwo: 12,
     cards: [MERCHANT_LEAGUE],
+    // What its Act I Resolution card carries into Act II (`magnate.ts`).
+    toCourt: [
+      ...['f03-04', 'f03-05', 'f03-06'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete',
+      })),
+      ...['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective failed',
+      })),
+    ],
     advances: ['2 for each Favor or resource a rival gives', '2 for each export of 3 resources'],
     when: 'in a Summit\'s Negotiations',
   },

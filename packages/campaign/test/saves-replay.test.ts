@@ -79,6 +79,8 @@ import {
   spawnSystems,
 } from '../src/index.js'
 
+import { COURT_SCRAP } from '../src/effects.js'
+
 import { chooseOn } from './read-on.js'
 import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
 
@@ -171,7 +173,7 @@ describe('the Magnate\'s saves', () => {
   }
 
   it('there are four, and the Magnate is blue in each', () => {
-    const magnate = readdirSync(DIR).filter((f) => f.startsWith('magnate-')).sort()
+    const magnate = readdirSync(DIR).filter((f) => f.startsWith('magnate-') && !f.startsWith('magnate-resolution-')).sort()
     expect(magnate).toEqual([
       'magnate-fate-crisis.json',
       'magnate-league-gain.json',
@@ -274,6 +276,40 @@ describe('the Magnate\'s saves', () => {
     expect(step?.kind === 'court' && ['f06-13', 'f06-14'].includes(step.card)).toBe(true)
     expect(result.continue.kind === 'ask' && result.continue.actions[0]!.type).toBe(EVENT_CONTINUE)
     expect(result.state.log.some((l) => l.startsWith('Outrage Spreads: every player provokes'))).toBe(true)
+  })
+
+  /** The Magnate's Act I Resolution card, applied from rules version 9 (docs/27 section 4). */
+  it("three of the Magnate's Resolution in Act II: completed, failed, and a new Cartel's steal", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('magnate-resolution-')).sort()).toEqual([
+      'magnate-resolution-completed.json',
+      'magnate-resolution-failed.json',
+      'magnate-resolution-steal.json',
+    ])
+    const THREE = ['f03-04', 'f03-05', 'f03-06']
+    const CARTELS = ['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11']
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['magnate-resolution-completed.json', 'magnate-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(9)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['blue']?.at(-1)?.fate, file).toBe('magnate')
+    }
+    // Completed: the three in the Court, and the Cartels set aside, then scrapped at Choose Fate.
+    const completed = load('magnate-resolution-completed.json').result.state
+    for (const card of THREE) expect(inCourt(completed, card), card).toBe(true)
+    for (const card of CARTELS) expect(locationOf(completed.courtCards, card), card).toBe(COURT_SCRAP)
+    const failed = load('magnate-resolution-failed.json').result.state
+    for (const card of CARTELS) expect(inCourt(failed, card), card).toBe(true)
+    for (const card of THREE) expect(locationOf(failed.courtCards, card), card).toBe(COURT_SCRAP)
+
+    const { result } = load('magnate-resolution-steal.json')
+    const offered = result.continue.kind === 'ask' ? result.continue.actions : []
+    expect(
+      offered.some((a) => a.type === 'turn/prelude-guild' && a['ability'] === 'cartel' && CARTELS.slice(2).includes(String(a['card']))),
+    ).toBe(true)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

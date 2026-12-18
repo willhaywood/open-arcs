@@ -495,7 +495,17 @@ describe('the fate reader', () => {
     })
     const html = renderToStaticMarkup(createElement(FateOutcome, { state, faction: 'red', open: true }))
     expect(html).toContain('Scrap Elder Broker, Relic Fence and Prison Wardens')
-    expect(html).toContain('Not applied yet, as its cards are not built')
+    // The Magnate's cards are built (rules version 9), and this game records no version.
+    expect(html).toContain('Not applied, as this game began before its cards were built')
+    // The Admiral's cards are not built yet (R8 of docs/27).
+    const unbuilt = withCampaignState(state, {
+      resolutions: {
+        red: [{ ...campaignState(state).resolutions['red']![0]!, fate: 'admiral', steps: ['scrap Honor Guard'] }],
+      },
+    })
+    expect(renderToStaticMarkup(createElement(FateOutcome, { state: unbuilt, faction: 'red', open: true }))).toContain(
+      'Not applied yet, as its cards are not built',
+    )
     const applied = withCampaignState(state, {
       resolutions: { red: [{ ...campaignState(state).resolutions['red']![0]!, applied: true }] },
     })
