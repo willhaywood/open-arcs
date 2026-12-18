@@ -30,6 +30,7 @@ import { Continue as C, Location, contentsOf, move, parseFigureId, shuffle } fro
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { Favors } from './edicts.js'
+import { scrapSetAside } from './effects.js'
 import { actOf, isBuilt } from './fate-acts.js'
 import { FATE } from './fates.js'
 import { ActOver, nextAct } from './next-act.js'
@@ -157,7 +158,7 @@ function reveal(state: GameState): GameState {
         (resolutionOf(state, faction, actOf(state))?.completed === true ? ` and returns the ${nameOf(held)} to the box` : ''),
       `Intermission: ${faction} scraps the rest of the ${nameOf(held)}'s Fate Set not in play, and takes the ${nameOf(fate)}'s`,
     )
-    next = returnFavors(next, faction)
+    next = returnFavors(scrapSetAside(next, held), faction)
   }
   return withCampaignState(next, { nextFates, nextFateDraw: {} })
 }

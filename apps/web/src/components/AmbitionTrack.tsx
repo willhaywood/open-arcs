@@ -14,7 +14,7 @@
  * If the artwork is missing the panel falls back to a plain readable list.
  */
 
-import { AMBITIONS, FUEL_CARTEL, MATERIAL_CARTEL, RESOURCES, ResourceSlot, contentsOf, courtCard, phantomHolding, securedCards, supplyOf } from '@arcs/engine'
+import { AMBITIONS, FUEL_CARTEL, MATERIAL_CARTEL, RESOURCES, ResourceSlot, contentsOf, courtCard, hasGuild, phantomHolding, supplyOf } from '@arcs/engine'
 import type { Action, Ambition, AmbitionMarker, Continue, GameState } from '@arcs/engine'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -269,7 +269,7 @@ export function AmbitionTrack({
           [MATERIAL_CARTEL, 'Material'],
           [FUEL_CARTEL, 'Fuel'],
         ] as const).map(([card, resource], i) => {
-          const holder = state.factions.find((f) => securedCards(state, f).includes(card))
+          const holder = state.factions.find((f) => hasGuild(state, f, card))
           if (holder === undefined) return null
           const n = supplyOf(state.resources, resource).length
           return (

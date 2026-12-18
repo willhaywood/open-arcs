@@ -14,7 +14,7 @@ import { connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
 import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from './ids.js'
-import { FUEL_CARTEL, MATERIAL_CARTEL, courtCard, securedCards } from './court.js'
+import { FUEL_CARTEL, MATERIAL_CARTEL, courtCard, hasGuild } from './court.js'
 import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_SOLIDARITY, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
 import { RESOURCES, ResourceSlot, countResource, slotCapacity, supplyOf, usableSlots } from './resources.js'
 import type { Resource } from './resources.js'
@@ -213,7 +213,7 @@ export function cartelSupply(
   r: Resource,
 ): number {
   const cartel = r === 'Material' ? MATERIAL_CARTEL : r === 'Fuel' ? FUEL_CARTEL : undefined
-  return cartel !== undefined && securedCards(state, faction).includes(cartel) ? supplyOf(state.resources, r).length : 0
+  return cartel !== undefined && hasGuild(state, faction, cartel) ? supplyOf(state.resources, r).length : 0
 }
 
 /**

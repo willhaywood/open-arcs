@@ -541,7 +541,7 @@ function applyCartels(state: GameState): GameState {
     [MATERIAL_CARTEL, 'Material'],
     [FUEL_CARTEL, 'Fuel'],
   ] as const) {
-    const holder = state.factions.find((f) => securedCards(state, f).includes(card))
+    const holder = state.factions.find((f) => hasGuild(state, f, card))
     if (holder === undefined) continue
     for (const faction of state.factions) {
       if (faction === holder) continue

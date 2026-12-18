@@ -22,7 +22,7 @@ import type { Continue } from '../continue.js'
 import { rules } from '../control.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
-import { CourtPile, FARSEERS, SWORN_GUARDIANS, courtCard, hasGuild, isProtected } from '../court.js'
+import { CourtPile, FARSEERS, SWORN_GUARDIANS, courtCard, hasGuild, isProtected, rulesOf } from '../court.js'
 import { CardLocation, Location, isFaction, parseFigureId } from '../ids.js'
 import type { ColorId, FactionId, SystemId } from '../ids.js'
 import { provokeOutrage } from '../outrage.js'
@@ -218,10 +218,11 @@ function guildStruggle(state: GameState, faction: FactionId, card: string, then:
   for (const rival of state.factions) {
     if (rival === faction) continue
     const held = contentsOf(state.courtCards, CourtPile.secured(rival))
+    const guarded = hasGuild(state, rival, SWORN_GUARDIANS)
     for (const c of held) {
       // Sworn Guardians shields the holder's *other* cards — it can itself be taken
       // (`game-guilds.scala:100` excludes the card being stolen from the check).
-      if (c !== SWORN_GUARDIANS && held.includes(SWORN_GUARDIANS)) continue
+      if (guarded && rulesOf(c) !== SWORN_GUARDIANS) continue
       if (isProtected(c)) continue
       options.push({
         type: 'vox/steal-guild',
@@ -338,7 +339,8 @@ export const VoxModule: RuleModule = {
 
     switch (action.type) {
       case 'vox/trigger': {
-        switch (card) {
+        // A printing plays as the card it prints (docs/27 section 2.3).
+        switch (rulesOf(card)) {
           case 'bc26':
             return { state, continue: massUprising(state, faction, card, then) }
           case 'bc27':

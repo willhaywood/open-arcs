@@ -57,6 +57,8 @@ function moves(effect: Effect): unknown {
       return { kind: effect.kind, cards: [effect.id], on: effect.on }
     case 'set-aside':
       return { kind: 'set-aside', cards: effect.cards, forAct: effect.forAct }
+    case 'record':
+      return { kind: 'record', cards: [] }
     default:
       return { kind: effect.kind, cards: effect.cards }
   }

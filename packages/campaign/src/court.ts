@@ -53,6 +53,7 @@ import {
   register,
   roll,
   rules,
+  rulesOf,
   securedCards,
   settleSlots,
   shuffle,
@@ -101,7 +102,7 @@ const BOX = 'court:box'
  * Where a lore card goes once it is taken from the Court. Who holds it is `state.lores`, which
  * is where every lore rule looks; this pile only keeps the card out of the deck and the discard.
  */
-const LORE_TAKEN = 'court:lore'
+export const LORE_TAKEN = 'court:lore'
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
@@ -541,7 +542,8 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
   const opened = openCourtStep(state, card, slot)
   const report: Action = { type: 'campaign/court-report', from: state.log.length, then: next }
 
-  switch (card) {
+  // A printing plays as the card it prints (docs/27 section 2.3).
+  switch (rulesOf(card)) {
     case POPULIST_DEMANDS:
       return { state: populistCrisis(opened), continue: C.then(report) }
     case COUNCIL_INTRIGUE:
@@ -875,7 +877,7 @@ const done = (faction: FactionId, card: string, then: unknown, label?: string): 
 
 /** True for a card whose disposal is this module's: buried, where the base rules would discard. */
 export function buriesWhenDone(action: Action): boolean {
-  const card = action['card']
+  const card = rulesOf(action['card'] as string)
   return card === POPULIST_DEMANDS || card === COUNCIL_INTRIGUE || card === DIPLOMATIC_FIASCO || card === BLIGHT_LOOMS
 }
 
@@ -887,20 +889,21 @@ export function performVoxDone(state: GameState, action: Action): RuleResult {
 /** The campaign's Vox cards as they are secured. Populist Demands is the base card's own effect. */
 export function performVoxTrigger(state: GameState, action: Action): RuleResult | undefined {
   const faction = action['faction'] as FactionId
+  const card = action['card'] as string
   const then = action['then']
-  switch (action['card']) {
+  switch (rulesOf(card)) {
     case COUNCIL_INTRIGUE: {
       // Reached only when the card is taken some other way than a secure (a ransack): there are
       // no agents of the taker's to move, and the Council still comes back into session.
       const next = withCampaignState(said(state, 'Council Intrigue: the Imperial Council is in session'), {
         council: 'in session',
       })
-      return { state: next, continue: C.then(done(faction, COUNCIL_INTRIGUE, then)) }
+      return { state: next, continue: C.then(done(faction, card, then)) }
     }
     case DIPLOMATIC_FIASCO: {
       // "When Secured: Rivals resolve the Crisis."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)
-      return { state, continue: C.then(Fiasco(rivals, done(faction, DIPLOMATIC_FIASCO, then))) }
+      return { state, continue: C.then(Fiasco(rivals, done(faction, card, then))) }
     }
     case SONG_OF_FREEDOM:
       return songSecured(state, faction, then)
@@ -977,7 +980,8 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
 
 /** True when `action` secures Council Intrigue, whose secured effect has to see the agents first. */
 export function securesIntrigue(state: GameState, action: Action): boolean {
-  return cardIn(state, action['slot'] as number) === COUNCIL_INTRIGUE
+  const card = cardIn(state, action['slot'] as number)
+  return card !== undefined && rulesOf(card) === COUNCIL_INTRIGUE
 }
 
 /**
@@ -991,6 +995,7 @@ export function securesIntrigue(state: GameState, action: Action): boolean {
 export function performSecureIntrigue(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const from = action['slot'] as number
+  const card = cardIn(state, from) ?? COUNCIL_INTRIGUE
   const mine = agentsOn(state, from).filter((id) => parseFigureId(id).color === faction).length
   const secured = StandardActionsModule.perform(state, action)
   const next = withCampaignState(said(secured.state, 'Council Intrigue: the Imperial Council is in session'), {
@@ -998,7 +1003,7 @@ export function performSecureIntrigue(state: GameState, action: Action): RuleRes
   })
   return {
     state: next,
-    continue: C.then({ type: 'campaign/intrigue', faction, agents: mine, from, then: action['then'] }),
+    continue: C.then({ type: 'campaign/intrigue', faction, agents: mine, from, card, then: action['then'] }),
   }
 }
 
@@ -1011,7 +1016,10 @@ export function performIntrigue(state: GameState, action: Action): RuleResult {
   const agents = action['agents'] as number
   const from = action['from'] as number | undefined
   const then = action['then']
-  const finish = done(faction, COUNCIL_INTRIGUE, then, 'Move no more')
+  // The card secured, which is buried when the moves are done. A save from before it was
+  // recorded secured the campaign's own.
+  const card = (action['card'] as string | undefined) ?? COUNCIL_INTRIGUE
+  const finish = done(faction, card, then, 'Move no more')
   if (agents <= 0 || agentInReserve(state, faction) === undefined) return { state, continue: C.then(finish) }
   const options: Action[] = slotsInCourt(state)
     .filter((slot) => slot !== from && cardIn(state, slot) !== undefined)
@@ -1021,6 +1029,7 @@ export function performIntrigue(state: GameState, action: Action): RuleResult {
       slot,
       agents,
       ...(from === undefined ? {} : { from }),
+      card,
       then,
       label: `Move an agent to ${courtCard(cardIn(state, slot)!).name}`,
     }))
@@ -1037,10 +1046,11 @@ export function performIntriguePlace(state: GameState, action: Action): RuleResu
   if (slot === from) throw new Error('Council Intrigue moves agents to other Court cards')
   const agent = agentInReserve(state, faction)
   if (agent === undefined) throw new Error(`${faction} has no agent to move`)
-  const card = cardIn(state, slot)
+  const target = cardIn(state, slot)
+  const card = action['card'] as string | undefined
   return {
     state: {
-      ...said(state, `${faction} moved an agent to ${card === undefined ? `slot ${slot}` : courtCard(card).name}`),
+      ...said(state, `${faction} moved an agent to ${target === undefined ? `slot ${slot}` : courtCard(target).name}`),
       figures: move(state.figures, agent, Location.court(slot)),
     },
     continue: C.then({
@@ -1048,6 +1058,7 @@ export function performIntriguePlace(state: GameState, action: Action): RuleResu
       faction,
       agents: (action['agents'] as number) - 1,
       ...(from === undefined ? {} : { from }),
+      ...(card === undefined ? {} : { card }),
       then: action['then'],
     }),
   }

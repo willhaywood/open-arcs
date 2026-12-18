@@ -7241,6 +7241,10 @@ button {
   flex-direction: column;
   gap: 2px;
 }
+.gos-resolution-note {
+  margin: 4px 0 0;
+  font-style: italic;
+}
 .gos-runner .gos-resolution {
   font-size: 11px;
   align-self: stretch;

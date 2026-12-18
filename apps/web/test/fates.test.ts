@@ -47,7 +47,7 @@ import { actTwoArt, fateArt } from '../src/campaign-art.js'
 import { buildChapterReport } from '../src/chapter-report.js'
 import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
 import { FateReaderBody, fateFaces, readInFull } from '../src/components/FateReader.js'
-import { ActTwoCards } from '../src/components/GameOverScreen.js'
+import { ActTwoCards, FateOutcome } from '../src/components/GameOverScreen.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
 import { PlayerBoards } from '../src/components/PlayerBoards.js'
 import { abilityName, fateSheet, fateSheets, giveFate, objectiveMoves, objectiveProgress, seatedFates } from '../src/fates.js'
@@ -475,6 +475,31 @@ describe('the fate reader', () => {
     const html = renderToStaticMarkup(createElement(ActTwoCards, { fate: 'magnate' }))
     expect(html).toContain('Act II setup')
     expect(html).toContain('Act II objective')
+  })
+
+  it("lists a player's Resolution steps at the act's end, and says why they changed nothing", () => {
+    const state = withCampaignState(startedWith(['red', 'yellow', 'blue'], { red: 'magnate' }), {
+      resolutions: {
+        red: [
+          {
+            act: 1,
+            fate: 'magnate',
+            completed: false,
+            short: 2,
+            powerLost: 2,
+            steps: ['scrap Elder Broker, Relic Fence and Prison Wardens'],
+            applied: false,
+          },
+        ],
+      },
+    })
+    const html = renderToStaticMarkup(createElement(FateOutcome, { state, faction: 'red', open: true }))
+    expect(html).toContain('Scrap Elder Broker, Relic Fence and Prison Wardens')
+    expect(html).toContain('Not applied yet, as its cards are not built')
+    const applied = withCampaignState(state, {
+      resolutions: { red: [{ ...campaignState(state).resolutions['red']![0]!, applied: true }] },
+    })
+    expect(renderToStaticMarkup(createElement(FateOutcome, { state: applied, faction: 'red' }))).not.toContain('applied')
   })
 
   it('before any game, shows the cards and no marker', () => {

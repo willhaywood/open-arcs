@@ -19,7 +19,7 @@
 
 import { ACT_NAME, POLICY_NAME, campaignState } from '@arcs/campaign'
 import type { BlightStrike, EventRoll, EventStep, Policy } from '@arcs/campaign'
-import { courtCard } from '@arcs/engine'
+import { courtCard, rulesOf } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment } from 'react'
 
@@ -259,7 +259,8 @@ function CourtStep({
   step: Extract<EventStep, { kind: 'court' | 'fate' }>
 }): JSX.Element {
   const name = courtCard(step.card).name
-  const rule = CRISIS_RULE[step.card]
+  // A printing's Crisis is the card it prints, unless it is written for the printing itself.
+  const rule = CRISIS_RULE[step.card] ?? CRISIS_RULE[rulesOf(step.card)]
   return (
     <div className="es-court">
       <img

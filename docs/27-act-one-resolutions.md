@@ -133,8 +133,9 @@ export function rulesOf(id: string): string
 ```
 
 - **Every test for a card by its id goes through `rulesOf`.** `hasGuild(state, f, 'bc25')` is
-  true for a holder of f06-10. A rule that marks or moves the card itself (Galactic Bards'
-  `usedThisTurn`, the Union taken to the discard) needs the held id: a second helper returns it.
+  true for a holder of f06-10. A rule that moves the card itself (the Union taken to the discard)
+  needs the held id: a second helper, `heldCard`, returns it. A once-per-turn mark stays on the
+  rules id (section 11.1).
 - **The call sites** are listed in each fate's section. The surveys found them by the constants
   (`ELDER_BROKER`, `RELIC_FENCE`, `GALACTIC_BARDS`, `SECRET_ORDER`, `UNION_SUITS`, `SHIP_PLACERS`),
   the Guild action table's single `card` per alternative (Trade, Pressgang, Execute, Abduct), the
@@ -482,8 +483,8 @@ and the replay of every older save.
 
 | PR | Scope | Check |
 | --- | --- | --- |
-| R0 | **The frame, changing no game.** Section 2 but the version bump: the gate with no fate in it, the effects, `printingOf` and `rulesOf` through every call site with no printing yet, `CARRIED_VOX` empty, `discardFromRow`, the `done` card id, the screen between acts. | Same-seed against main for every base and Leaders & Lore game, none changed. Every save replays to the same final state and question as on main. |
-| R1 | **The Partisan** (section 3), the first rules version: its ten cards, Outrage Spreads' Crisis, the art lists. | A game of the version before applies nothing. Each Loyal card, the Bards and both Unions work under their new ids. Outrage Spreads' Crisis on a rolled planet. |
+| R0 | **The frame, changing no game.** Section 2 but the version bump: the gate with no fate in it, the effects, `printingOf` and `rulesOf` through every call site with no printing yet, the `done` card id, the screen between acts. As built: section 11.1. | Same-seed against main for every base and Leaders & Lore game, none changed. Every save replays to the same final state and question as on main. |
+| R1 | **The Partisan** (section 3), the first rules version: its ten cards, `CARRIED_VOX` and `discardFromRow`, Outrage Spreads' Crisis, the art lists, and the test that each fate's sides apply. | A game of the version before applies nothing. Each Loyal card, the Bards and both Unions work under their new ids. Outrage Spreads' Crisis on a rolled planet. |
 | R2 | **The Magnate** (section 4). | The Cartel table: each of the five, its ambition, its steal and the after-scoring discard. The completed side's set-aside scrapped at Choose Fate. |
 | R3 | **The Founder** (section 5). | Book of Liberation's Free build, its Outrage, its harm. Political Intrigue on each symbol and at two players. |
 | R4 | **The Caretaker** (section 6). | Each Unstable Crisis, its self-scrap, its secure with and without room. The lore cards drawn from what is left of the deck. |
@@ -494,6 +495,36 @@ and the replay of every older save.
 
 After R8 every Act I Resolution is applied in a new game. The kept fates' Act II entries, and the
 Pacifist, the Peacekeeper and the Warden, are their own designs.
+
+### 11.1 As built (PR R0)
+
+- **The gate** is `RESOLVED_FROM` and `resolutionApplies` in `fate-acts.ts`, with no fate in it.
+  `resolveFate` applies a side only where it applies, and otherwise logs why (`notApplied`): "not
+  applied yet, as its cards are not built", the line every game logs today, or "not applied, as
+  this game began before its cards were built". `ready` is gone. No side was ready in any game:
+  each names a card with no entry or a step with nothing to apply it by, checked for all thirteen
+  fates built.
+- **The effects** (`effects.ts`) apply every kind: a lore card gained is held as lore, a lore card
+  scrapped leaves its holder, a set-aside goes to `SET_ASIDE(fate)` and Choose Fate scraps it with
+  the Fate Set (`scrapSetAside`), `custom` takes an optional `apply`, and `record` is new. A law,
+  an edict or a `custom` with no `apply` throws, so a fate cannot be put in `RESOLVED_FROM` before
+  every step of it is written.
+- **Printings.** `CourtCard.printingOf`, `rulesOf`, and `heldCard` for the card held under another
+  card's rules. `hasGuild` reads `rulesOf`, which covers the Guild action table and most of the
+  call sites. The Prelude offers, Lattice Spies' seize, the Sworn Guardians checks, the Cartels'
+  supply, Guild Struggle, the base Vox switch, the campaign Court's Crisis and secured switches and
+  the Crisis text on the screen read it too. Council Intrigue's moves carry the card secured, with
+  the campaign's own for a save from before.
+- **Marks stay on the rules id.** Galactic Bards' and Relic Fence's once-per-turn marks are the
+  base ids, as a player holds one copy of either at most. Only a rule that moves a card names the
+  held one.
+- **Left to R1:** `CARRIED_VOX` and `discardFromRow`, as nothing reads them before the first
+  carried Crisis, and the test that each fate's sides apply on a table, as there is no fate to run
+  it on. The modal titles need no change: each printing has its card's name.
+- **Checks.** Same-seed against main, and the 106 saves on file (the campaign, Leaders and Lore
+  and Vox saves, the old saves, the dev server's and the games downloaded from production)
+  replayed on main and on the branch to the same state, log and question; the six that fail on
+  main fail the same way.
 
 ## 12. Rulings for the project owner
 

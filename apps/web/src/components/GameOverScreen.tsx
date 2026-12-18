@@ -21,7 +21,7 @@
 
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CHAPTERS_IN_ACT, FATE, actPowerOf, nextFateOf, resolutionOf } from '@arcs/campaign'
+import { CHAPTERS_IN_ACT, FATE, actPowerOf, nextFateOf, notApplied, resolutionOf } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
@@ -236,14 +236,16 @@ export function ActTwoCards({ fate }: { fate: FateId }): JSX.Element {
   )
 }
 
+const upperFirst = (text: string): string => text[0]!.toUpperCase() + text.slice(1)
+
 /**
  * Campaign: how the act left a fate player's objective, and their Resolution card as the
  * Intermission resolved it (`resolution.ts`). A failure's Power is already off the total shown
- * beside it, which can be below 0. The card's other steps are for Act II, which is not built, so
- * they are listed for the table to read and change nothing yet. The winner's list is open, the
- * runners-up's folded.
+ * beside it, which can be below 0. The card's steps are listed, and below them why they changed
+ * nothing where they did not: the fate's carried cards are not built, or the game began before
+ * they were (docs/27 section 2.5). The winner's list is open, the runners-up's folded.
  */
-function FateOutcome({
+export function FateOutcome({
   state,
   faction,
   open = false,
@@ -277,9 +279,12 @@ function FateOutcome({
           <summary>Resolution card</summary>
           <ul>
             {resolution.steps.map((step, i) => (
-              <li key={i}>{step[0]!.toUpperCase() + step.slice(1)}</li>
+              <li key={i}>{upperFirst(step)}</li>
             ))}
           </ul>
+          {resolution.applied ? null : (
+            <p className="gos-resolution-note">{upperFirst(notApplied(resolution.fate, resolution.act))}</p>
+          )}
         </details>
       )}
     </>

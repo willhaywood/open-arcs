@@ -42,6 +42,8 @@ import {
   SYCOPHANTS,
   UNION_SUITS,
   courtCard,
+  hasGuild,
+  heldCard,
   isProtected,
   loyalSuits,
   securedCards,
@@ -277,7 +279,9 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
   // A mode may close a faction's Guild cards' actions (`RuleHooks.mayUseGuildActions`).
   if (state.hooks.mayUseGuildActions?.(state, faction) === false) return []
   const out: GuildPrelude[] = []
-  const cards = securedCards(state, faction)
+  // The card held for each card's rules: the card itself or a printing of it (docs/27 section
+  // 2.3). An offer names the held card, as it is the one spent.
+  const held = (card: string): string | undefined => heldCard(state, faction, card)
   const mine = spendable(state, faction)
 
   // Relic Fence — trade any resource for a Relic, if one is left in the supply.
@@ -286,12 +290,9 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * other Prelude abilities the card itself is NOT the cost — it stays secured and works every
    * turn, limited by `usedThisTurn` (docs/20 A4; the audit found it wrongly burning itself).
    */
-  if (
-    cards.includes(RELIC_FENCE) &&
-    !state.usedThisTurn.includes(RELIC_FENCE) &&
-    supplyOf(state.resources, 'Relic').length > 0
-  ) {
-    for (const spend of mine) out.push({ kind: 'relic-fence', card: RELIC_FENCE, spend })
+  const fence = held(RELIC_FENCE)
+  if (fence !== undefined && !state.usedThisTurn.includes(RELIC_FENCE) && supplyOf(state.resources, 'Relic').length > 0) {
+    for (const spend of mine) out.push({ kind: 'relic-fence', card: fence, spend })
   }
 
   /*
@@ -303,18 +304,20 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * and their Keeper's Solidarity the cards of a suit they have, as on a raid
    * (`game-guilds.scala:89,101`).
    */
-  if (cards.includes(SILVER_TONGUES)) {
+  const tongues = held(SILVER_TONGUES)
+  if (tongues !== undefined) {
     for (const rival of state.factions) {
       if (rival === faction) continue
-      if (securedCards(state, rival).includes(SWORN_GUARDIANS)) {
-        if (!keepersSolidarityBars(state, rival, SWORN_GUARDIANS)) {
-          out.push({ kind: 'silver-tongues-card', card: SILVER_TONGUES, rival, stolen: SWORN_GUARDIANS })
+      const guardians = heldCard(state, rival, SWORN_GUARDIANS)
+      if (guardians !== undefined) {
+        if (!keepersSolidarityBars(state, rival, guardians)) {
+          out.push({ kind: 'silver-tongues-card', card: tongues, rival, stolen: guardians })
         }
         continue
       }
       for (const resource of spendable(state, rival)) {
         if (keepersTrustBars(state, rival, faction, resource)) continue
-        out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource })
+        out.push({ kind: 'silver-tongues-resource', card: tongues, rival, resource })
       }
       // One offer per type in each place a mode keeps resources outside the slots.
       const seen = new Set<string>()
@@ -322,24 +325,26 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
         const resource = parseResourceToken(token).resource
         if (seen.has(`${from}|${resource}`) || keepersTrustBars(state, rival, faction, resource)) continue
         seen.add(`${from}|${resource}`)
-        out.push({ kind: 'silver-tongues-resource', card: SILVER_TONGUES, rival, resource, token, from })
+        out.push({ kind: 'silver-tongues-resource', card: tongues, rival, resource, token, from })
       }
       for (const stolen of securedCards(state, rival)) {
         if (isProtected(stolen) || keepersSolidarityBars(state, rival, stolen)) continue
-        out.push({ kind: 'silver-tongues-card', card: SILVER_TONGUES, rival, stolen })
+        out.push({ kind: 'silver-tongues-card', card: tongues, rival, stolen })
       }
     }
   }
 
   // Farseers — throw your hand back and draw as many again.
-  if (cards.includes(FARSEERS)) out.push({ kind: 'farseers', card: FARSEERS })
+  const farseers = held(FARSEERS)
+  if (farseers !== undefined) out.push({ kind: 'farseers', card: farseers })
 
   // Mining / Shipping Interest — top every open slot up with one resource.
-  for (const [card, resource] of [
+  for (const [interest, resource] of [
     [MINING_INTEREST, 'Material'],
     [SHIPPING_INTEREST, 'Fuel'],
   ] as const) {
-    if (cards.includes(card) && openSlots(state.resources, slotsOf(state, faction)).length > 0) {
+    const card = held(interest)
+    if (card !== undefined && openSlots(state.resources, slotsOf(state, faction)).length > 0) {
       out.push({ kind: 'fill-slots', card, resource })
     }
   }
@@ -350,14 +355,15 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * supply on the Cartel (the official FAQ, `hasResource`), so Keeper's Trust bars a Cartel's steal
    * until that supply is empty and the holder has none of it in their slots.
    */
-  for (const [card, resource] of [
+  for (const [cartel, resource] of [
     [MATERIAL_CARTEL, 'Material'],
     [FUEL_CARTEL, 'Fuel'],
   ] as const) {
-    if (!cards.includes(card)) continue
+    const card = held(cartel)
+    if (card === undefined) continue
     for (const rival of state.factions) {
       if (rival === faction) continue
-      if (securedCards(state, rival).includes(SWORN_GUARDIANS)) continue
+      if (hasGuild(state, rival, SWORN_GUARDIANS)) continue
       if (keepersTrustBars(state, rival, faction, resource)) continue
       if (spendable(state, rival).includes(resource)) {
         out.push({ kind: 'cartel', card, rival, resource })
@@ -372,8 +378,9 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * the offer reads `roundPlays` rather than the played pile alone (docs/22). The pile itself
    * now holds only this round's cards, since 5.4.1 discards it every round end.
    */
-  for (const [card, suit] of Object.entries(UNION_SUITS)) {
-    if (!cards.includes(card)) continue
+  for (const [union, suit] of Object.entries(UNION_SUITS)) {
+    const card = held(union)
+    if (card === undefined) continue
     for (const from of state.factions) {
       for (const played of contentsOf(state.cards, CardLocation.played(from))) {
         if (!isSuitCard(played) || parseCardId(played).suit !== suit) continue
@@ -385,8 +392,9 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
   }
 
   // Gatekeepers — a ship at every gate.
-  if (cards.includes(GATEKEEPERS) && shipsInReserve(state, faction) > 0) {
-    out.push({ kind: 'gates', card: GATEKEEPERS })
+  const gatekeepers = held(GATEKEEPERS)
+  if (gatekeepers !== undefined && shipsInReserve(state, faction) > 0) {
+    out.push({ kind: 'gates', card: gatekeepers })
   }
 
   /*
@@ -394,17 +402,20 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * system is a spot on the map, so it is asked there once the ability is chosen (the docs/20 B3
    * pattern), and the pane list no longer multiplies by however many systems you rule.
    */
-  for (const card of PLACES_SHIPS) {
-    if (!cards.includes(card) || shipsInReserve(state, faction) === 0) continue
+  for (const placer of PLACES_SHIPS) {
+    const card = held(placer)
+    if (card === undefined || shipsInReserve(state, faction) === 0) continue
     if (state.board.systems.some((s) => rules(state, faction, s))) out.push({ kind: 'ships', card })
   }
 
   // Elder Broker — one each of Material, Fuel and Weapon.
-  if (cards.includes(ELDER_BROKER)) out.push({ kind: 'gain-three', card: ELDER_BROKER })
+  const broker = held(ELDER_BROKER)
+  if (broker !== undefined) out.push({ kind: 'gain-three', card: broker })
 
   // A card that discards itself to act may be discarded for nothing (`DISCARD_TO_ACT`).
-  for (const card of DISCARD_TO_ACT) {
-    if (cards.includes(card) && !out.some((o) => o.card === card)) out.push({ kind: 'discard-card', card })
+  for (const discards of DISCARD_TO_ACT) {
+    const card = held(discards)
+    if (card !== undefined && !out.some((o) => o.card === card)) out.push({ kind: 'discard-card', card })
   }
 
   return out
