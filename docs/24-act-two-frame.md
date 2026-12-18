@@ -354,15 +354,14 @@ export function applyEffects(state: GameState, faction: FactionId, effects: read
   Faithful stack. Those are `custom`, with the branch logic `steps()` already has.
 - **`Resolution.steps` stays**, filled from the effects' own descriptions, so the screen between
   acts keeps working and now reports what was done.
-- **A card side is applied whole or not at all.** The 17 carried card designs are built after
-  the Flagship fates. Until every card that one side of a Resolution card names has rules, that
-  side is logged as "not applied yet" and moves nothing, as today. Applying part of a side would
-  leave a table the rules never produce (the Caretaker's Golems on the map with neither Beacon nor
-  Hearth), and the Court would offer cards that do nothing. Each fate's carried cards and the two
-  sides of its Resolution card then land together, with no change to the frame. Readiness is
-  data: every card id an effect names is in the campaign's card table, and a `custom` effect
-  names the cards it needs. *Inference:* how fate cards are registered was not read for this
-  design.
+- **A card side is applied whole or not at all.** Until every card that one side of a Resolution
+  card names has rules, that side is logged as "not applied yet" and moves nothing, as today.
+  Applying part of a side would leave a table the rules never produce (the Caretaker's Golems on
+  the map with neither Beacon nor Hearth), and the Court would offer cards that do nothing. Each
+  fate's carried cards and the two sides of its Resolution card then land together. The carried
+  cards are built after the Flagship fates: 55 cards in 46 designs, not 17, by
+  [27](27-act-one-resolutions.md), which gates each side by the rules version that built it in
+  place of the card table.
 - **A Resolution that asks** (none of the eight does) takes a `custom` effect that returns a
   state today. If an Act II card needs a choice, `resolve` grows a `then` as `setUp` has. Not
   built until a card needs it.
@@ -489,7 +488,7 @@ Not done:
 ## 9. Not covered
 
 - Each fate's own rules. The card notes are in `docs/act2-digests/`, which stays out of commits.
-- The 17 carried cards' rules.
+- The carried cards' rules: [27](27-act-one-resolutions.md).
 - Act III beyond what section 5 says the chain allows.
 - Campaign bots (docs/23 decision 4).
 - Hiding one seat's state from another (section 3.4).
