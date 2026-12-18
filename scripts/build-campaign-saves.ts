@@ -121,6 +121,9 @@ const PARTISAN_SEEDS = 600
 /** Games tried for the Magnate's Resolution saves (`magnateResolution`). */
 const MAGNATE_SEEDS = 600
 
+/** Games tried for the Founder's Resolution saves (`founderResolution`). */
+const FOUNDER_SEEDS = 600
+
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
 /** Games played on from a break for Resettle's save (`resettled`). */
@@ -1384,6 +1387,61 @@ function magnateResolution(): Parked[] {
 }
 
 /**
+ * The Founder's Act I Resolution card (docs/27 PR R3), in games of three with blue the Founder,
+ * recorded as a new game records them. Four saves: Act II's first question after a completed
+ * objective, with blue holding Book of Liberation and the 3 Political Intrigues in the Court; the
+ * same after a failed objective, with the 4 Unions in the Court; and, from a completed game, the
+ * Court Crisis of a Political Intrigue, and a Build of blue's with Free buildings on offer.
+ */
+function founderResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'founder' }
+  const intrigues = ['f02-05', 'f02-06', 'f02-07']
+  let completed: Parked | undefined
+  let failed: Parked | undefined
+  let crisis: Parked | undefined
+  let liberated: Parked | undefined
+  const found = (): boolean => completed !== undefined && failed !== undefined && crisis !== undefined && liberated !== undefined
+  for (let seed = 1; seed <= FOUNDER_SEEDS && !found(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'blue')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          const held = 'blue holds Book of Liberation and the 3 Political Intrigues are in the Court'
+          completed ??= { file: 'founder-resolution-completed.json', what: `${first}. blue completed the Founder's objective: ${held}`, seed, options, result: r }
+        } else {
+          const what = `${first}. blue failed the Founder's objective: the 2 Construction Unions and 2 Admin Unions are in the Court`
+          failed ??= { file: 'founder-resolution-failed.json', what, seed, options, result: r }
+          break
+        }
+      }
+      if (done === true) {
+        const step = campaignState(r.state).step
+        if (crisis === undefined && step?.kind === 'court' && intrigues.includes(step.card) && ask.actions[0]!.type === EVENT_CONTINUE) {
+          crisis = { file: 'founder-resolution-crisis.json', what: `the Court Crisis of Political Intrigue in Act II, chapter ${r.state.chapter}`, seed, options, result: r }
+        }
+        if (liberated === undefined && ask.faction === 'blue' && ask.actions.some((a) => a.type === 'campaign/free-build')) {
+          const what = `blue holds Book of Liberation, at a Build in Act II, chapter ${r.state.chapter}, with Free buildings on offer`
+          liberated = { file: 'founder-resolution-free-build.json', what, seed, options, result: r }
+        }
+        if (crisis !== undefined && liberated !== undefined) break
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  if (completed === undefined) throw new Error(`no Founder in ${FOUNDER_SEEDS} games of three completed their objective`)
+  if (failed === undefined) throw new Error('no Founder failed their objective')
+  if (crisis === undefined) throw new Error('no game reached the Crisis of a Political Intrigue')
+  if (liberated === undefined) throw new Error('no game reached a Build with a Free building on offer')
+  return [completed, failed, crisis, liberated]
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -1952,7 +2010,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2061,6 +2119,16 @@ const readme = [
   'back from the Court discard pile. `magnate-resolution-failed.json` is the same question after',
   'blue failed it: the 5 Cartels are in the Court. In `magnate-resolution-steal.json` a player',
   'holding the Weapon, Psionic or Relic Cartel is at a Prelude with its steal on offer.',
+  '',
+  'The `founder-resolution-` games are games of three with blue the Founder, recorded under the',
+  'rules a new game is. `founder-resolution-completed.json` is Act II\'s first question after blue',
+  'completed the objective: blue holds Book of Liberation, the 3 Political Intrigues are in the',
+  'Court, row or deck, and the 4 Unions are scrapped with the rest of the Founder\'s Fate Set.',
+  '`founder-resolution-failed.json` is the same question after blue failed it: the 4 Unions are in',
+  'the Court. `founder-resolution-crisis.json` is a completed game later in Act II, stopped on the',
+  'Court Crisis of a Political Intrigue: every player gave a Favor by the rolled symbol, and the',
+  'card was buried. In `founder-resolution-free-build.json` blue is at a Build with Free buildings',
+  'on offer: a ringed system\'s popover names each one Free.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

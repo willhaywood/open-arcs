@@ -122,7 +122,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|admiral|believer|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -310,6 +310,49 @@ describe('the Magnate\'s saves', () => {
     expect(
       offered.some((a) => a.type === 'turn/prelude-guild' && a['ability'] === 'cartel' && CARTELS.slice(2).includes(String(a['card']))),
     ).toBe(true)
+  })
+
+  /** The Founder's Act I Resolution card, applied from rules version 10 (docs/27 section 5). */
+  it("four of the Founder's Resolution in Act II: completed, failed, Political Intrigue's Crisis and a Free build", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('founder-resolution-')).sort()).toEqual([
+      'founder-resolution-completed.json',
+      'founder-resolution-crisis.json',
+      'founder-resolution-failed.json',
+      'founder-resolution-free-build.json',
+    ])
+    const BOOK = 'f02-04'
+    const INTRIGUES = ['f02-05', 'f02-06', 'f02-07']
+    const UNIONS = ['f02-08', 'f02-09', 'f02-10', 'f02-11']
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['founder-resolution-completed.json', 'founder-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(10)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['blue']?.at(-1)?.fate, file).toBe('founder')
+    }
+    // Completed: the Book with blue, the Intrigues in the Court, the Unions scrapped.
+    const completed = load('founder-resolution-completed.json').result.state
+    expect(completed.lores['blue']).toContain(BOOK)
+    for (const card of INTRIGUES) expect(inCourt(completed, card), card).toBe(true)
+    for (const card of UNIONS) expect(locationOf(completed.courtCards, card), card).toBe(COURT_SCRAP)
+    const failed = load('founder-resolution-failed.json').result.state
+    expect(failed.lores['blue'] ?? []).not.toContain(BOOK)
+    for (const card of UNIONS) expect(inCourt(failed, card), card).toBe(true)
+    for (const card of [BOOK, ...INTRIGUES]) expect(locationOf(failed.courtCards, card), card).toBe(COURT_SCRAP)
+
+    const crisis = load('founder-resolution-crisis.json').result
+    const step = campaignState(crisis.state).step
+    expect(step?.kind === 'court' && INTRIGUES.includes(step.card)).toBe(true)
+    expect(crisis.continue.kind === 'ask' && crisis.continue.actions[0]!.type).toBe(EVENT_CONTINUE)
+    expect(crisis.state.log.some((l) => /^Political Intrigue: (Arrow|Crescent|Hex) rolled/.test(l))).toBe(true)
+
+    const build = load('founder-resolution-free-build.json').result
+    expect(build.continue.kind === 'ask' && build.continue.faction).toBe('blue')
+    const offered = build.continue.kind === 'ask' ? build.continue.actions : []
+    expect(offered.some((a) => a.type === 'campaign/free-build')).toBe(true)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

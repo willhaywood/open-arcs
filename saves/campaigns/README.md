@@ -93,6 +93,16 @@ back from the Court discard pile. `magnate-resolution-failed.json` is the same q
 blue failed it: the 5 Cartels are in the Court. In `magnate-resolution-steal.json` a player
 holding the Weapon, Psionic or Relic Cartel is at a Prelude with its steal on offer.
 
+The `founder-resolution-` games are games of three with blue the Founder, recorded under the
+rules a new game is. `founder-resolution-completed.json` is Act II's first question after blue
+completed the objective: blue holds Book of Liberation, the 3 Political Intrigues are in the
+Court, row or deck, and the 4 Unions are scrapped with the rest of the Founder's Fate Set.
+`founder-resolution-failed.json` is the same question after blue failed it: the 4 Unions are in
+the Court. `founder-resolution-crisis.json` is a completed game later in Act II, stopped on the
+Court Crisis of a Political Intrigue: every player gave a Favor by the rolled symbol, and the
+card was buried. In `founder-resolution-free-build.json` blue is at a Build with Free buildings
+on offer: a ringed system's popover names each one Free.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -174,6 +184,10 @@ where the Hull is open once its Armor is gone.
 | `magnate-resolution-completed.json` | red Steward, yellow Founder, blue Magnate | Act II's first chapter, red's first question, with red the Blight Speaker, yellow the Hegemon, blue the Planet Breaker. blue completed the Magnate's objective: Elder Broker, Relic Fence and Prison Wardens are in the Court, and an Interest is back from the Court discard pile | 14 | 672 |
 | `magnate-resolution-failed.json` | red Steward, yellow Founder, blue Magnate | Act II's first chapter, red's first question, with red the Hegemon, yellow the Blight Speaker, blue the Pathfinder. blue failed the Magnate's objective: the 5 Cartels are in the Court | 1 | 482 |
 | `magnate-resolution-steal.json` | red Steward, yellow Founder, blue Magnate | blue holds the Relic Cartel, at a Prelude with its steal on offer | 36 | 791 |
+| `founder-resolution-completed.json` | red Steward, yellow Magnate, blue Founder | Act II's first chapter, blue's first question, with red the Blight Speaker, yellow the Hegemon, blue the Pathfinder. blue completed the Founder's objective: blue holds Book of Liberation and the 3 Political Intrigues are in the Court | 7 | 347 |
+| `founder-resolution-failed.json` | red Steward, yellow Magnate, blue Founder | Act II's first chapter, yellow's first question, with red the Pathfinder, yellow the Planet Breaker, blue the Blight Speaker. blue failed the Founder's objective: the 2 Construction Unions and 2 Admin Unions are in the Court | 1 | 460 |
+| `founder-resolution-crisis.json` | red Steward, yellow Magnate, blue Founder | the Court Crisis of Political Intrigue in Act II, chapter 1 | 7 | 416 |
+| `founder-resolution-free-build.json` | red Steward, yellow Magnate, blue Founder | blue holds Book of Liberation, at a Build in Act II, chapter 3, with Free buildings on offer | 7 | 682 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

@@ -49,6 +49,11 @@ export const FUEL_CARTEL = 'bc06'
 export const WEAPON_CARTEL = 'f03-09'
 export const PSIONIC_CARTEL = 'f03-10'
 export const RELIC_CARTEL = 'f03-11'
+/**
+ * The Founder's Political Intrigue (docs/27 section 5). It is printed three times, f02-05 to 07,
+ * and the other two play as this one.
+ */
+export const POLITICAL_INTRIGUE = 'f02-05'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -337,7 +342,14 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(WEAPON_CARTEL, 'Weapon Cartel', 'Weapon', 2),
   guild(PSIONIC_CARTEL, 'Psionic Cartel', 'Psionic', 2),
   guild(RELIC_CARTEL, 'Relic Cartel', 'Relic', 2),
+  // The Founder's (f02-03).
+  printing('f02-08', 'bc05'), // Construction Union
+  printing('f02-09', 'bc05'),
+  printing('f02-10', 'bc04'), // Admin Union
+  printing('f02-11', 'bc04'),
 ]
+
+const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
 
 /**
  * Vox cards an Act I Resolution card carries into Act II. Each has a Crisis, which the campaign
@@ -347,6 +359,10 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Partisan's (f06-04): the base card's When Secured, and a Crisis of their own.
   printing('f06-13', 'bc28'), // Outrage Spreads
   printing('f06-14', 'bc28'),
+  // The Founder's (f02-03): a card of its own, printed three times.
+  politicalIntrigue,
+  { ...politicalIntrigue, id: 'f02-06', printingOf: POLITICAL_INTRIGUE },
+  { ...politicalIntrigue, id: 'f02-07', printingOf: POLITICAL_INTRIGUE },
 ]
 
 const BY_ID = new Map(

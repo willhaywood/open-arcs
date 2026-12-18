@@ -134,6 +134,12 @@ const agentsOn = (state: GameState, slot: number, faction?: FactionId): number =
 const agentsLeft = (state: GameState, f: FactionId): number =>
   contentsOf(state.figures, Location.reserve(f)).filter((id) => parseFigureId(id).piece === 'Agent').length
 
+/** Whose agents `f` holds as Favors, in order of color. */
+const favorsFrom = (state: GameState, f: FactionId): string[] =>
+  favorsOf(state, f)
+    .map((id) => parseFigureId(id).color)
+    .sort()
+
 /** Leave `faction` with `n` agents in its supply; the rest are held captive by another seat. */
 function agentSupply(state: GameState, faction: FactionId, n: number): GameState {
   const jailer = SEATS.find((f) => f !== faction)!
@@ -958,9 +964,81 @@ describe('Court Crises', () => {
       expect(r.continue.kind === 'ask' && r.continue.actions.map((a) => a.type)).toContain('campaign/planet-breaker-sycophants')
     })
   })
+
+  /** Political Intrigue, carried into Act II by the Founder's Resolution card (f02-05 to 07). */
+  describe('Political Intrigue', () => {
+    const INTRIGUE = 'f02-06'
+
+    /** The row with Political Intrigue second, and the event die on `symbol`. */
+    function intrigue(symbol: 'Arrow' | 'Crescent' | 'Hex', state: GameState = quiet()): GameState {
+      const dealt = { ...state, courtCards: place(state.courtCards, [INTRIGUE], CourtPile.deck()) }
+      const row = ['bc02', INTRIGUE, 'bc05', 'bc08'].slice(0, courtSlots(state.factions.length).length)
+      return withCampaignState(withRow(dealt, row), {
+        lastEvent: { chapter: 1, round: 1, roller: 'red', outcome: 'crises', cluster: 1, symbol },
+      })
+    }
+
+    /**
+     * "Every player gives Favors by the symbol rolled. Arrow: 1 to the player on your left. Hex: 1
+     * to the player on your right. Crescent: 1 to each. Bury this card." Left is the next seat.
+     */
+    it('an Arrow: each player gives a Favor to the player on their left, from supply, and the card is buried', () => {
+      const state = intrigue('Arrow')
+      const supply = SEATS.map((f) => agentsLeft(state, f))
+      const out = courtCrises(state).state
+      expect(SEATS.map((f) => favorsFrom(out, f))).toEqual([['white'], ['red'], ['yellow'], ['blue']])
+      expect(SEATS.map((f) => agentsLeft(out, f))).toEqual(supply.map((n) => n - 1))
+      expect(out.log).toContain('Political Intrigue: Arrow rolled, so each player gives a Favor to the player on their left')
+      expect(out.log).toContain('Political Intrigue: red gave yellow a Favor')
+      expect(deckOf(out).at(-1)).toBe(INTRIGUE)
+      expect(rowOf(out)[1]).not.toBe(INTRIGUE)
+    })
+
+    it('a Hex: to the player on their right; a Crescent: to both', () => {
+      const hex = courtCrises(intrigue('Hex')).state
+      expect(SEATS.map((f) => favorsFrom(hex, f))).toEqual([['yellow'], ['blue'], ['white'], ['red']])
+      const crescent = courtCrises(intrigue('Crescent')).state
+      expect(SEATS.map((f) => favorsFrom(crescent, f))).toEqual([
+        ['white', 'yellow'],
+        ['blue', 'red'],
+        ['white', 'yellow'],
+        ['blue', 'red'],
+      ])
+    })
+
+    it('a player with no agent in supply gives none, and one with a single agent gives it to the left', () => {
+      const none = courtCrises(intrigue('Crescent', agentSupply(quiet(), 'blue', 0))).state
+      expect(favorsFrom(none, 'white')).toEqual(['red'])
+      expect(favorsFrom(none, 'yellow')).toEqual(['red'])
+      expect(none.log).toContain('Political Intrigue: blue has no agent in supply to give white')
+
+      const one = courtCrises(intrigue('Crescent', agentSupply(quiet(), 'blue', 1))).state
+      expect(favorsFrom(one, 'white')).toEqual(['blue', 'red'])
+      expect(favorsFrom(one, 'yellow')).toEqual(['red'])
+    })
+
+    it('at two players, a Crescent gives the one rival two Favors', () => {
+      const out = courtCrises(intrigue('Crescent', afterSetup(5, 2).state)).state
+      expect(favorsFrom(out, 'red')).toEqual(['yellow', 'yellow'])
+      expect(favorsFrom(out, 'yellow')).toEqual(['red', 'red'])
+    })
+  })
 })
 
 describe('the Vox cards, secured', () => {
+  /** Political Intrigue: "When secured: take 1 Favor from each Rival. Discard this card." */
+  it('Political Intrigue: the securer takes a Favor from each rival with an agent, and the card is discarded', () => {
+    const card = 'f02-05'
+    let state = quiet()
+    state = { ...state, courtCards: place(state.courtCards, [card], CourtPile.deck()) }
+    state = agentSupply(agentsTo(withRow(state, [card, 'bc02', 'bc05', 'bc08']), 'yellow', 1, 1), 'white', 0)
+    const out = finish(secure(state, 'yellow', 1)).state
+    expect(favorsFrom(out, 'yellow')).toEqual(['blue', 'red'])
+    expect(out.log).toContain('Political Intrigue: yellow took a Favor from red')
+    expect(out.log).toContain('Political Intrigue: white has no agent in supply to give')
+    expect(pileOf(out, card)).toBe(CourtPile.discard())
+  })
+
   it('Populist Demands: any ambition may be declared, and the card is buried', () => {
     const state = agentsTo(withRow(quiet(), ['cc11', 'bc02', 'bc05', 'bc08']), 'yellow', 1, 1)
     const asks = secure(state, 'yellow', 1)

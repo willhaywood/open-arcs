@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   BASE_COURT,
+  BOOK_OF_LIBERATION,
   CAMPAIGN_VOX,
   Continue as C,
   CourtPile,
@@ -276,6 +277,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       PIRATE_HOARD,
       SONG_OF_THE_BANNER,
       PLANET_HAMMER,
+      BOOK_OF_LIBERATION,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

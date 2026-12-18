@@ -19,7 +19,7 @@ import { officersHolder } from './admiral.js'
 import { isFirstRegent, isRegent } from './state.js'
 
 /** "The Empire controls all systems that have any number of fresh Imperial ships." */
-function empireControls(state: GameState, s: SystemId): boolean {
+export function empireControls(state: GameState, s: SystemId): boolean {
   return contentsOf(state.figures, Location.system(s)).some((id) => {
     const f = parseFigureId(id)
     return f.color === 'empire' && f.piece === 'Ship' && !state.damaged.includes(id)

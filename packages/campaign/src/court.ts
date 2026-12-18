@@ -32,6 +32,7 @@ import {
   CourtPile,
   IMPERIAL_COUNCIL,
   Location,
+  POLITICAL_INTRIGUE,
   SWORN_GUARDIANS,
   StandardActionsModule,
   attachedTo,
@@ -66,7 +67,7 @@ import {
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { blightToPlace } from './blight.js'
-import { trustTokens } from './edicts.js'
+import { Favors, trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
@@ -577,6 +578,8 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return { state: buryFromRow(bloom(opened), slot), continue: C.then(report) }
     case OUTRAGE_SPREADS:
       return { state: discardFromRow(outrageCrisis(opened), slot), continue: C.then(report) }
+    case POLITICAL_INTRIGUE:
+      return { state: buryFromRow(politicalCrisis(opened), slot), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -905,6 +908,45 @@ function outrageCrisis(state: GameState): GameState {
   return next
 }
 
+/** An agent in `faction`'s supply, to give as a Favor. */
+const agentInSupply = (figures: GameState['figures'], faction: FactionId): FigureId | undefined =>
+  contentsOf(figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')
+
+/**
+ * Political Intrigue (the Founder's, docs/27 section 5): every player gives Favors by the symbol
+ * rolled. An Arrow, one to the player on their left; a Hex, one to the player on their right; a
+ * Crescent, one to each. Then the card is buried.
+ *
+ * Left is the next seat in the seating order (`state.factions`), and right the seat before. A
+ * Favor is an agent from the giver's supply, placed with the receiver's Favors (`edicts.ts`). A
+ * player with no agent left gives none, and one with a single agent, on a Crescent, gives it to
+ * the left. At two players the left and the right are the one rival, given two on a Crescent.
+ */
+function politicalCrisis(state: GameState): GameState {
+  const rolled = campaignState(state).lastEvent
+  if (rolled === undefined) return said(state, 'Political Intrigue: no dice have been rolled')
+  const seats = state.factions
+  const sides = rolled.symbol === 'Arrow' ? 'left' : rolled.symbol === 'Hex' ? 'right' : 'left and right'
+  const lines = [`Political Intrigue: ${rolled.symbol} rolled, so each player gives a Favor to the player on their ${sides}`]
+  let figures = state.figures
+  for (const giver of state.initiativeOrder) {
+    const at = seats.indexOf(giver)
+    const left = seats[(at + 1) % seats.length]!
+    const right = seats[(at + seats.length - 1) % seats.length]!
+    const to = rolled.symbol === 'Arrow' ? [left] : rolled.symbol === 'Hex' ? [right] : [left, right]
+    for (const receiver of to) {
+      const agent = agentInSupply(figures, giver)
+      if (agent === undefined) {
+        lines.push(`Political Intrigue: ${giver} has no agent in supply to give ${receiver}`)
+        break
+      }
+      figures = move(figures, agent, Favors(receiver))
+      lines.push(`Political Intrigue: ${giver} gave ${receiver} a Favor`)
+    }
+  }
+  return { ...said(state, ...lines), figures }
+}
+
 // --- the Vox cards, secured ----------------------------------------------------------------
 
 const done = (faction: FactionId, card: string, then: unknown, label?: string): Action => ({
@@ -949,9 +991,31 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return songSecured(state, faction, then)
     case BLIGHT_LOOMS:
       return bloomSecured(state, faction, then)
+    case POLITICAL_INTRIGUE:
+      return { state: politicalSecured(state, faction), continue: C.then(done(faction, card, then)) }
     default:
       return undefined
   }
+}
+
+/**
+ * Political Intrigue, secured: "Take 1 Favor from each Rival", as the Imperial Demand takes one,
+ * an agent from their supply (`edicts.ts`). A rival with no agent left gives none. The card is
+ * then discarded, as the base rules discard a secured Vox card.
+ */
+function politicalSecured(state: GameState, faction: FactionId): GameState {
+  const lines: string[] = []
+  let figures = state.figures
+  for (const rival of state.initiativeOrder.filter((f) => f !== faction)) {
+    const agent = agentInSupply(figures, rival)
+    if (agent === undefined) {
+      lines.push(`Political Intrigue: ${rival} has no agent in supply to give`)
+      continue
+    }
+    figures = move(figures, agent, Favors(faction))
+    lines.push(`Political Intrigue: ${faction} took a Favor from ${rival}`)
+  }
+  return { ...said(state, ...lines), figures }
 }
 
 /**

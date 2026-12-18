@@ -257,6 +257,8 @@ const MAP = [
    * Prune ring the city or building itself, the way Repair rings the damaged piece.
    */
   'action/build',
+  // Campaign: Book of Liberation's Free building, offered in the same Build.
+  'campaign/free-build',
   'action/tax-city',
   'action/lore-prune',
   'vox/free-city',

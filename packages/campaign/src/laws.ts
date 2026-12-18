@@ -11,11 +11,13 @@
  */
 
 import {
+  BOOK_OF_LIBERATION,
   EMPATHS_BOND,
   Location,
   SPORE_SHIPS,
   contentsOf,
   hasGuild,
+  hasLore,
   isFaction,
   loreActive,
   parseFigureId,
@@ -47,7 +49,7 @@ import {
 } from './flagship.js'
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
-import { paradeOnDeclare } from './founder.js'
+import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { pathfinderPreludes } from './pathfinder.js'
@@ -250,7 +252,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   mayBuildInSlots: (state, faction) => (flagshipOf(state, faction) !== undefined ? false : undefined),
 
   // Instead they build on the Flagship's board, and a ship a turn at the Flagship (`flagship.ts`).
-  buildExtras: flagshipBuilds,
+  // And Book of Liberation's holder builds Free buildings (`founder.ts`).
+  buildExtras: (state, faction, then) => [...flagshipBuilds(state, faction, then), ...freeBuilds(state, faction, then)],
 
   // A building on a Flagship board is named by its slot, "Ship Crane Armor" (`flagship.ts`).
   pieceLabel: boardPieceLabel,
@@ -283,6 +286,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    */
   mayHarm(state, attacker, target, s) {
     if (target === 'empire') return !isRegent(state, attacker)
+    // Book of Liberation: "You cannot harm Free buildings." The Free States have no other pieces.
+    if (target === 'free' && hasLore(state, attacker, BOOK_OF_LIBERATION)) return false
     if (underTruce(state, attacker, target, s)) return false
     return undefined
   },
