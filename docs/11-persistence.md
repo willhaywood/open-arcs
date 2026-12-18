@@ -122,7 +122,7 @@ The versions so far, all named after the fact:
 | 4 | PR #146 | and the Hegemon |
 | 5 | PR #147 | and the Planet Breaker |
 | 6 | PR #155 | the same five, with the Planet Breaker's Planet Hammer working |
-| 7 | the Galactic Bards fix | the same five; Galactic Bards is offered after a Surpass or a Pivot only |
+| 7 | PR #162 | the same five; Galactic Bards is offered after a Surpass or a Pivot only |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an

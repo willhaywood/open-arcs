@@ -174,7 +174,7 @@ export interface NewGameOptions {
  * 6. The Planet Breaker's Planet Hammer does what it says: Prepare, Break World and the Refugees
  *    (PR #155). Under 5 it did nothing, and a Construction pip with nothing to build was lost.
  * 7. Galactic Bards is offered after a Surpass or a Pivot only, as the card says
- *    (`BARDS_SURPASS_OR_PIVOT_FROM`). Under 6 it was offered after a Copy too.
+ *    (`BARDS_SURPASS_OR_PIVOT_FROM`, PR #162). Under 6 it was offered after a Copy too.
  */
 export const RULES_VERSION = 7
 
