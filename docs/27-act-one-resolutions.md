@@ -1,0 +1,530 @@
+# 27. Act I's Resolution cards and the cards they carry into Act II
+
+Status: **proposed 2026-12-18**, with section 12's rulings settled by the project owner the same
+day. A design for the implementation sessions. It follows
+[24](24-act-two-frame.md) (the act frame and section 6, Resolution cards as effects),
+[25](25-flagships.md) and [26](26-flagship-fates.md), whose decisions stand. Decision 6 holds
+throughout: the publisher's errata wins over an older printed image.
+
+How to read it: **Verified** means read in the source at main `f470c40` on 2026-12-18.
+**Inference** means my conclusion, to be confirmed by the session that builds it. The cards are
+paraphrased from the card notes in `docs/act2-digests/digest-carry-f01-f04.md` and
+`digest-carry-f05-f08.md` (kept out of commits), with the official errata and FAQ they record, and
+checked against the reference implementation's notes for the same eight fates (`hrf-f01-f04.md`,
+`hrf-f05-f08.md`), which build every carried card.
+
+At the Intermission each player resolves their fate's Resolution card: one side for a completed
+objective, the other for a failed one. Each side moves cards into the Court deck, out of the game,
+into the player's hands, or aside for a later Resolution card, and turns a law or an edict on or
+off. Today every side is worked out and logged, and none is applied (`effects.ts`): the cards
+they name have no rules. Only the Power lost on a failure is taken. So the way Act I ended
+changes nothing in Act II but each player's Power. This document gives the cards their rules and
+turns the eight Resolution cards on, one fate at a time.
+
+## 1. What there is to build
+
+All verified.
+
+docs/24 section 6 counted 17 carried card designs. The cards themselves are more: **55 cards in
+46 designs**, named by the eight Act I Resolution cards, with copies counted once in the designs.
+Six more cards they move already have rules: Dealmakers, Guild Overseers (but for its When
+Secured, section 7), Stone-Speakers, Mining Interest, Shipping Interest and Golem Beacon.
+
+Most are printings of Court cards the engine already plays. The campaign already deals ten base
+Guild cards under their base ids, with their base rules (`CAMPAIGN_GUILDS`, campaign `court.ts`),
+and two of the campaign Court's own Vox cards are printed again in these sets.
+
+| Fate | Cards | Printings of a card with rules | With a Crisis added | New |
+| --- | --- | --- | --- | --- |
+| Steward | 7 | Council Intrigue (cc12) | | Tax Collectors, Hunter Squads, Imperial Protectors (a law), Empire Falls, 2 Lesser Regents |
+| Founder | 8 | 2 Construction Unions (bc05), 2 Admin Unions (bc04) | | Book of Liberation (lore), 3 Political Intrigues |
+| Magnate | 8 | Elder Broker (bc23), Relic Fence (bc24), Prison Wardens (bc12), Material and Fuel Cartels (bc03, bc06) | | Weapon, Psionic and Relic Cartels |
+| Advocate | 7 | Diplomatic Fiasco (cc13) | Guild Struggle (bc30) | 5 Liaisons |
+| Caretaker | 4 | | | 4 Unstable cards |
+| Partisan | 10 | 5 Loyal cards (bc01, bc07, bc15, bc19, bc21), Galactic Bards (bc25), Spacing and Arms Union (bc10, bc11) | 2 Outrage Spreads (bc28) | |
+| Admiral | 7 | 2 Court Enforcers (bc14) | | Honor Guard, 2 Rogue Admirals, 2 Imperial Defectors |
+| Believer | 4 | Secret Order (bc18) | | The Young Light, The Prodigal One, Plot to Kidnap |
+
+So 22 cards need only to be told whose rules they play by, 3 need a Crisis beside a When Secured
+that is built, and 30 cards in 25 designs are new. A printing is not always word for word: each
+fate's section says where the campaign's text differs from the base card's and what that changes.
+
+## 2. What all eight share
+
+### 2.1 A Resolution applies from the rules version that built it
+
+Verified, and the reason for the rest of the section. A game keeps the rules it began under
+(`GameState.rulesVersion`, `RULES_VERSION` in the engine's `index.ts`, now 6). Every game past an
+Intermission today recorded its Resolutions as not applied, and its journal answered Act II's
+questions on that table. If a side were applied on replay, the Court deck would hold other cards,
+the shuffle at Act II's setup would deal another row, and the journal would stop replaying.
+
+So each fate's Resolution card for an act is applied from the rules version its PR introduces,
+as `BUILT_FROM` already gates a fate's act (`fate-acts.ts`):
+
+```ts
+/** The rules version each fate's Resolution card for an act is applied from. */
+const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
+  partisan: { 1: 7 },
+}
+
+export function resolutionApplies(fate: FateId, act: Act, rulesVersion: number): boolean
+```
+
+- **Each PR bumps `RULES_VERSION`** and adds its fate. A game begun before the PR plays that fate's
+  Resolution as today, logged and not applied, to the end, whenever it reaches the Intermission.
+  *Default taken*, as with the fates built for Act II.
+- **`ready` goes.** It reads whether a card has an entry in the card table, which is not whether
+  its rules are written (Guild Overseers has an entry and no When Secured), and it would turn a
+  side on in an old game the day its cards are registered. The version is the gate. A test takes
+  its place: for each fate in `RESOLVED_FROM`, every card both sides put into play is in the card
+  table, on tables that reach each branch.
+- **The Act II Resolutions** (the Blight Speaker and the four Flagship fates) stay unapplied, as
+  their cards are Act III's. The gate is per act for that reason.
+
+### 2.2 The effects
+
+Verified against `effects.ts`, `court.ts` and the surveys. `applyEffects` applies a side in order;
+each kind needs these changes.
+
+- **`to-court-deck`** works: a card never dealt is placed, one held or in a pile is moved, and the
+  setup of Act II shuffles the deck (`dealActCourt`). The comment says a card goes on top; `move`
+  puts it at the bottom, which the shuffle makes harmless. Correct the comment.
+- **`scrap`** needs no rules: a card scrapped before it was ever in play is only recorded. One
+  that is held as lore (Golem Beacon, the Caretaker's) must also leave `state.lores`, or its holder
+  keeps Awaken.
+- **`gain`** of a Guild card goes to `CourtPile.secured`, as now. Of a lore card (Book of
+  Liberation) it goes to `state.lores` and the taken-lore pile, as `performTakeLore` does: a lore
+  card in the secured pile would be stealable and would not work.
+- **`set-aside`** goes to a pile per fate, `campaign:set-aside:<fate>`, as the Planet Breaker's
+  `UNDER_BREAKING_WORLDS` holds cards. Only the fate's next Resolution card reads it, and that is
+  reached only by a player who keeps the fate, which no Act I fate can be yet. When the player
+  takes another fate, Choose Fate scraps the pile with the rest of the Fate Set, which today it
+  only logs (`choose-fate.ts`). The Founder's Unions and the Magnate's Cartels.
+- **`law` and `edict`** have no state to change yet. The Steward's PR adds the laws a Resolution
+  brings into force (`CampaignState.laws`, empty by default) and the Admiral's adds the edicts one
+  takes out of the rules booklet, with a default so that old saves load.
+- **`custom`** gets `apply: (state: GameState) => GameState`, as docs/24 planned. The effects are
+  not stored in the state, only their descriptions (`Resolution.steps`), so a function is safe. A
+  custom step whose cards `resolve` already works out becomes plain effects: the Magnate's
+  Interests from the discard, the Advocate's Liaisons by suit, the Caretaker's Unstable cards by
+  Golem, the Believer's Faithful cards left in the stack.
+- **A new kind, `record`,** for a step that changes nothing the rules read, so that it needs no
+  card table entry: Spreading the Faith and Partisan Seizing are scrapped, and each ability
+  already ends with its fate (Teach closes once the stack is empty, and Partisan Seizing is the
+  Partisan's while they hold the fate).
+
+### 2.3 Printings: a carried card plays by another card's rules
+
+A copy cannot be dealt under the base id: the trackers hold each id once, the campaign already
+deals bc05, bc11 and bc23, and two copies of Outrage Spreads, Court Enforcers, Lesser Regent or
+Political Intrigue can be in one Court. Each carried card keeps its own id, which is also the art
+it is drawn with (`fateCardArt`). Verified.
+
+```ts
+interface CourtCard {
+  // ...
+  /** The card whose rules this printing plays by: a campaign copy of a base or campaign card. */
+  readonly printingOf?: string
+}
+
+/** The id a card's rules are written under: its own, or the card it is a printing of. */
+export function rulesOf(id: string): string
+```
+
+- **Every test for a card by its id goes through `rulesOf`.** `hasGuild(state, f, 'bc25')` is
+  true for a holder of f06-10. A rule that marks or moves the card itself (Galactic Bards'
+  `usedThisTurn`, the Union taken to the discard) needs the held id: a second helper returns it.
+- **The call sites** are listed in each fate's section. The surveys found them by the constants
+  (`ELDER_BROKER`, `RELIC_FENCE`, `GALACTIC_BARDS`, `SECRET_ORDER`, `UNION_SUITS`, `SHIP_PLACERS`),
+  the Guild action table's single `card` per alternative (Trade, Pressgang, Execute, Abduct), the
+  Cartel table in `control.ts`, and the campaign Court's switches on its Vox ids.
+- **A player may hold two copies** (two Court Enforcers): an alternative is offered once.
+- **The ids of alternatives stay** as they are (`trade`, `abduct`): journals store them.
+- **No base game changes.** `printingOf` is unset on every base card, so `rulesOf` is the
+  identity there. The first PR runs same-seed against main for every base and Leaders & Lore game.
+
+### 2.4 Carried Vox cards
+
+Verified in campaign `court.ts` and `steps.ts`. Sixteen carried Vox cards, in nine designs, have
+a Crisis: Council Intrigue, Empire Falls, 3 Political Intrigues, Diplomatic Fiasco, Guild
+Struggle, 4 Unstable cards, 2 Outrage Spreads, 2 Imperial Defectors and Plot to Kidnap.
+
+- **They are not added to `CAMPAIGN_VOX`,** which is Act I's deck. A list of their own,
+  `CARRIED_VOX`, holds their table entries, and `hasCrisis` reads both, so the dice's stop lists
+  them and `performCourtCrises` reaches them. It throws for a card it lists and has not written,
+  so each PR adds its cases. The switch reads `rulesOf(card)`.
+- **The card id travels with the action.** `done(faction, COUNCIL_INTRIGUE, then)` and
+  `done(faction, DIPLOMATIC_FIASCO, then)` name the campaign card, so securing f01-05 would bury
+  cc12. They take `action['card']`.
+- **Disposal.** `buryFromRow` buries a card from the row with its agents home and the slot refilled.
+  Outrage Spreads and Empire Falls discard instead: a twin, `discardFromRow`. Imperial Defectors
+  lets its securer choose (section 9).
+- **Where a Crisis reads the roll,** it reads `lastEvent`: the symbol (Empire Falls, Political
+  Intrigue), the cluster (Imperial Defectors), both (Unstable Seeker, Outrage Spreads, whose
+  planet is the one of that symbol in that cluster).
+- **The screen** names each Crisis in `CRISIS_RULE` (`apps/web/src/event-step.ts`), keyed by
+  `rulesOf`, and the Council Intrigue modal's title follows the card.
+
+### 2.5 The screen between acts, the fate reader and the art
+
+- **The screen between acts** lists each Resolution's steps (`GameOverScreen.tsx`, `FateOutcome`)
+  and says they change nothing yet. It reads `Resolution.applied` instead: applied, or "not
+  applied: this game began before its cards were built".
+- **The fate reader** lists, for each Act I fate, the cards its Resolution card gives or adds,
+  with when (`FateInfo.gained` and `toCourt`, as the Planet Breaker's Refugees are listed).
+- **The art.** Every carried card's image is in the repo (`assets/images/fNN/`). The deploy trims
+  the fate sets to the cards drawn (`.github/workflows/deploy.yml`, twice), and
+  `apps/web/test/campaign-art.test.ts` holds its list to `campaignArtFiles`, which reads `gained`
+  and `toCourt`. Each PR adds its cards to both.
+
+### 2.6 Saves and checks in each PR
+
+- **Saves.** For each fate, an Act II game in its first chapter after a completed and after a
+  failed objective, with the cards where the side put them, and a save at each new question a card
+  asks. The save script finds them by seed, as it does Breaking Worlds' (`build-campaign-saves.ts`).
+- **Every older save replays** with the same final state and the same question, under the version
+  it recorded (`saves-replay.test.ts`, and the games played by hand on file, on main and on the
+  branch), and a game recorded under the version before the PR applies nothing.
+- **Each card's text is its test's docstring**, as the Court audit's fixes were
+  (`docs/20-court-audit.md`).
+- **Same-seed** against main where an engine file changes.
+
+## 3. The Partisan (F6)
+
+Both sides, verified against `partisan.ts`. Completed: the 5 Loyal cards to the Court deck, gain
+Galactic Bards, scrap the Unions and Outrage Spreads. Failed: scrap the Loyal cards, the other five
+to the Court deck, Partisan Seizing scrapped and all their Outrage cleared.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Loyal Engineers, Pilots, Marines, Empaths, Keepers (f06-05 to 09) | bc01, bc07, bc15, bc19, bc21, the same clause by clause: kept on Outrage, any resource spent as theirs, Outrage ignored for their Prelude, the Marines' 3 ships | entries with `loyal: true`; f06-07 in `SHIP_PLACERS` |
+| Galactic Bards (f06-10) | bc25 | the `GALACTIC_BARDS` test and its `usedThisTurn` mark |
+| Spacing Union, Arms Union (f06-11, 12) | bc10, bc11 | `UNION_SUITS`. The errata's "no Union already placed by it" holds already: the taken card leaves the played pile |
+| Outrage Spreads x2 (f06-13, 14) | bc28's When Secured | the Crisis: every player Provokes Outrage of the rolled planet's type, in initiative order, then the card is discarded |
+
+- **The steps.** Clearing their Outrage is `clearOutrage` over every type, which also returns the
+  agents on the slots. Partisan Seizing is a `record`.
+- **Rulings.** The rolled planet is the one of the rolled symbol in the rolled cluster, its type
+  read by `planetResource`, so a changed type counts and a Broken World keeps its type. *Default.*
+  Sycophants' interrupt can fire during the Crisis, as it reads only `usedThisTurn`: confirm in
+  the PR that the card allows it. *Inference.*
+- **The screen.** Nothing new: the type pick of When Secured is drawn, and the Crisis asks nothing.
+- **Size: small to medium.** Eight printings and one Crisis. As the first PR it carries the frame
+  of section 2, and the printing table is proved on more cards here than anywhere.
+
+## 4. The Magnate (F3)
+
+Completed: Elder Broker, Relic Fence and Prison Wardens to the Court deck, the 5 Cartels set aside,
+Mining and Shipping Interest back from the Court discard. Failed: those three scrapped, the
+Cartels to the Court deck. Verified against `magnate.ts`.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Elder Broker (f03-04) | bc23: Trade with Tax, the Prelude gain | the Prelude's `ELDER_BROKER` test, Trade's `card`. The campaign deals bc23 too, so Act II can hold two |
+| Relic Fence (f03-05) | bc24 | its Prelude test and the `usedThisTurn` mark |
+| Prison Wardens (f03-06) | bc12: Pressgang, Execute, 3 ships | the two alternatives' `card`, `SHIP_PLACERS` |
+| Material, Fuel Cartels (f03-07, 08) | bc03, bc06, word for word | the Cartel table |
+| Weapon, Psionic, Relic Cartels (f03-09 to 11) | none | the three resources in the same table |
+
+- **The Cartels as one table** of card to resource, read by `cartelSupply` (`control.ts`), the
+  after-scoring discard (`applyCartels`), the Prelude steal, and the no-target discard.
+  - The Psionic supply counts toward Empath, and the Relic toward Keeper: a term each in
+    `metric` (`ambitions.ts`), and the ambition track draws the count on those rows as it does on
+    Tycoon's.
+  - **The Weapon Cartel** counts toward no ambition, by its errata: toward Warlord only while War
+    Profiteering is in force, which is the Magnate's Act II law, reached only on the completed
+    side, where the Cartels are set aside. So the two never meet in Act II. Its supply is still
+    the holder's Weapons wherever a rule counts Weapons held (`weaponReach`, whose comment
+    already expects it, and Keeper's Solidarity, Honor Guard and Hunter Squads through
+    `hasResource`). *Inference, from the Skirmishers FAQ.*
+  - The FAQ allows the card to be discarded with nothing to steal, for every Cartel.
+- **The Interests** become a plain `to-court-deck` of those in the discard, worked out as now.
+  Resolve Fate runs before Clear Court scraps the discard, so the timing holds.
+- **Rulings.** Rivals still gain that resource from the supply on the card, and discard only from
+  their slots after scoring, as the base Cartels do. Whether a rival's Pirate Hoard is discarded
+  too: *default*, no, as it is not in their slots.
+- **The screen.** Nothing new.
+- **Size: medium.** The completed side is three printings and the set-aside; the failed side is
+  the Cartel table across six call sites and the web's row.
+
+## 5. The Founder (F2)
+
+Completed: gain Book of Liberation, the 3 Political Intrigues to the Court deck, the 4 Unions set
+aside. Failed: those four scrapped, the Unions to the Court deck. Verified against `founder.ts`.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Construction Union x2, Admin Union x2 (f02-08 to 11) | bc05, bc04 | `UNION_SUITS`. The campaign deals bc05, so the failed side makes three Construction Unions |
+| Political Intrigue x3 (f02-05 to 07) | none | Crisis and When Secured |
+| Book of Liberation (f02-04) | none | a lore card with three rules |
+
+- **Political Intrigue.** Its Crisis reads the symbol: each player gives one Favor to the player
+  on their left (arrowhead), on their right (hexagon), or one to each (crescent), and the card is
+  buried. A Favor is an agent from the giver's supply to the receiver's Favors (`edicts.ts`,
+  `summit.ts`). Secured: take one Favor from each rival, as the Demand does, and discard it.
+  - *Default:* left is the next seat in `state.factions`, the seating order. At two players a
+    crescent gives two Favors to the one rival. A player with no agent in supply gives none.
+- **Book of Liberation** is registered with the fate lore (`FATE_LORE`).
+  - Its holder may build Free cities and starports through `buildExtras`, from the Free supply,
+    under the base build's conditions (a Loyal piece in the system, a slot open), and not in a
+    system with a fresh Imperial ship. Built on a planet, it clears their Outrage of the planet's
+    type (`clearOutrage`).
+  - `mayHarm` is false for its holder against Free pieces.
+  - *Default:* a Free building where a rival controls is placed damaged, by the base rule. It
+    cannot be taken, as lore is not.
+- **The screen.** The build popover (`Board.tsx`) carries the Free options, labeled Free.
+- **Size: medium.** The Unions are printings, Political Intrigue is small, the Book is a lore card
+  with a build of its own.
+
+## 6. The Caretaker (F5)
+
+Both sides scrap Golem Beacon. Completed: the Golems on the map onto the Golem Hearth, one lore
+card per player at random into the Court deck, the 4 Unstable cards into the Court deck. Failed:
+Stone-Speakers into the Court deck, the Golems on the map scrapped, the Unstable cards of the
+Golems still in play into the Court deck and the others scrapped. Verified against `caretaker.ts`.
+
+The four Unstable cards (f05-08 to 11) are new, one per Golem, and share a frame: scrap this card
+if its Golem is not in play; a Crisis that reads who has it; When Secured, flip the Golem Awake,
+take it, and discard the card.
+
+- **The Golems' rules are built** (`caretaker.ts`): the tokens, `golemsInPlay`, the Hearth pile,
+  who has one (`golemsHeld`, the Hearth's holder for those on it), and Awake (`setAwake`).
+  `UNSTABLE` already maps the cards to their Golems.
+- **The Crises.**
+  - Harvester: its holder discards every resource in their slots. Golems are not resources.
+  - Seeker: its holder's Loyal ships on planets of the rolled symbol are placed onto the gate of
+    the rolled cluster. Placed, not moved, by the errata: no move rule fires.
+  - Protector: every ship not its holder's is repaired, the Empire's included.
+  - Warrior: its holder's damaged Loyal ships are destroyed, back to their reserve.
+- **Self-scrap** is checked when the card would resolve, its Crisis or its secure: with its Golem
+  gone the card leaves the row to the scrap, agents home and the slot refilled.
+- **When Secured** takes the Golem where Stone-Speakers would: onto the Hearth for its holder,
+  else to an open slot. *Default:* with no room it is flipped Awake and not taken, as
+  Stone-Speakers does.
+- **The steps.** The Golems go to the Hearth by `move`, as they are Sleeping. The scrapped Golems
+  go to a scrap pile whose name does not begin `golem:` (which `golemGate` would read as a gate),
+  and `golemsInPlay` leaves it out.
+- **The random lore cards.** The lore deck is not modeled: it is the pool (`lorePool`) less every
+  card held (`state.lores`) or anywhere in the Court's piles. A lore card discarded in play leaves
+  no trace, so it counts as back in the deck. *Ruling to confirm,* section 12. Drawn with the
+  game's `rng` and placed on the deck, as setup J does.
+- **Rulings.** A Golem on the Hearth is its holder's (the FAQ, `golemsHeld`, HRF). The Seeker moves
+  a Flagship, a Loyal ship there; the Protector repairs one piece of each rival's Flagship, its
+  owner's choice, as the Protector action does; the Warrior leaves a Flagship, never damaged.
+- **The screen.** The Protector's Flagship pick is drawn on the Flagship panel already. The
+  Seeker's systems are marked on the Crisis step.
+- **Size: medium.**
+
+## 7. The Advocate (F4)
+
+Completed: Guild Overseers, the 5 Liaisons and Diplomatic Fiasco to the Court deck, Guild Struggle
+scrapped. Failed: Guild Overseers to the Court deck, the Liaison of each suit in which the
+Advocate holds more Guild cards than each rival to the Court deck and the rest scrapped,
+Diplomatic Fiasco scrapped, Guild Struggle to the Court deck. Verified against `advocate.ts`.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Guild Overseers (f04-03) | its limit, for any holder (`overseersAllow`) | When Secured |
+| Diplomatic Fiasco (f04-10) | cc13, the same card | the Crisis switch, `buriesWhenDone`, the `done` card id |
+| Guild Struggle (f04-11) | bc30's When Secured, but buried, not discarded | the Crisis |
+| Material, Fuel, Weapons, Relic, Psionic Liaisons (f04-05 to 09) | none | a Copy trigger, and a Prelude that attaches and declares |
+
+- **Guild Overseers, When Secured:** search the Court deck and discard for any one Guild card and
+  take it, shuffling the deck if it was searched. No Guild card has a When Secured yet: an
+  intercept on the secure, the ransack, and an attached card taken with its host, as Council
+  Intrigue's is. *Default:* shuffle whenever the deck was offered. The ask shows the deck, so it is
+  a private ask; online, the journal is replayed by every seat (docs/26 section 1).
+- **The Liaisons.**
+  - When their holder Copies and spends the pip on the named action (build, move, battle,
+    secure, influence), they may gain 1 of its resource. The Copy is the round's play kind
+    (`playKindThisRound`), not a Pivot, and the basic action only, not a card's New action.
+  - Prelude: attach the card to a Court card with no agents and no attached card, and declare
+    its ambition (Tycoon, Tycoon, Warlord, Keeper, Empath) without the zero marker, as the errata
+    says. Attaching is built (`takeAttached`, the Secure and Clear Court); the stale comment at the
+    top of campaign `court.ts` goes.
+  - *Default:* the attach is offered only while a marker is available. Overseers blocks it, as a
+    Prelude action, and not the gain, which is an ability.
+- **Guild Struggle's Crisis:** in turn order each player gives a Guild card to the player on their
+  left, not the one just given to them; then the card is buried. *Default:* the giver chooses,
+  protected cards cannot be given, and a player with nothing to give gives nothing. Giving is not
+  stealing, so Sworn Guardians and Keeper's Solidarity do not stop it.
+- **The Liaisons by suit** become plain effects: `to-court-deck` of those granted, `scrap` of the
+  rest, as `resolve` already counts (strictly more than each rival, Overseers left out).
+- **The screen.** The attach target is drawn on the card shelf, as Recover's is. The gain is a
+  resource tile. The Overseers search is a pick among cards from piles. Guild Struggle's gift is
+  the card-with-recipient modal.
+- **Size: medium to large.**
+
+## 8. The Steward (F1)
+
+Completed: Council Intrigue, Tax Collectors and Hunter Squads to the Court deck, Imperial
+Protectors into force, Empire Falls and the Lesser Regents scrapped. Failed: those four scrapped,
+Empire Falls, the Lesser Regents and the Steward's Dealmakers to the Court deck. Verified against
+`steward.ts`.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Council Intrigue (f01-05) | cc12, the same card | the ids, and the `done` card id |
+| Lesser Regent x2 (f01-10, 11) | none | Prelude: discard to declare any ambition, no zero marker |
+| Hunter Squads (f01-07) | none, shaped like Skirmishers | rerolls against an Outlaw; 3 ships |
+| Tax Collectors (f01-06) | none | taxing an Outlaw's city takes from their board; buried by an Outlaw |
+| Empire Falls (f01-09) | none | Crisis on the arrowhead; When Secured |
+| Imperial Protectors (f01-08) | none | the first law a Resolution brings into force |
+
+- **Lesser Regent.** `takeAmbitionMarker` and the after-declare hooks, the card discarded, with
+  no zero marker (errata). It is in `DISCARD_TO_ACT`: the FAQ lets it go with no marker left.
+- **Hunter Squads.** A source of assault rerolls up to the holder's Weapons (`weaponReach`), only
+  when the enemy is an Outlaw player: the reroll sources do not know the enemy, so a hook. Its
+  Prelude is a ship placer.
+- **Tax Collectors.** Taxing a city whose owner is an Outlaw, the holder may take the resource from
+  that player's slots in place of the supply. *Defaults:* from the supply if they have none of it;
+  barred where Sworn Guardians or Keeper's Trust bar a steal; and by the FAQ it holds however the
+  tax was allowed (Empath's Bond, the Control Array). Buried when its holder is an Outlaw, by the
+  interrupt that buries Imperial Officers. Asked as a yes or no after the city is picked: the map
+  merges options by city.
+- **Empire Falls.** On the arrowhead every Regent leaves the Empire (`leaveEmpire`), the others
+  before the First Regent, and every Imperial ship takes a hit, then the card is discarded. On the
+  other symbols nothing happens and it stays. Secured: the securer may move their Loyal agents
+  from it to other Court cards, as Council Intrigue's without the flip, and it is buried.
+- **Imperial Protectors.** `CampaignState.laws` holds it. While in force a system with a fresh
+  Imperial ship has no Blight Crisis (`blightGround`, which the dice's stop reads too), and the
+  Empire sheet shows it. *Default:* Blight Crises only, not Blight Looms or the Intermission's
+  destruction.
+- **Dealmakers.** The errata says the Steward's own: moved only if the Steward holds it.
+- **The screen.** The Lesser Regent's ambition is picked on the ambition track. Empire Falls'
+  secure reuses Council Intrigue's agent move. Tax Collectors' take is a yes or no.
+- **Size: large.** Six designs, two hooks in the engine, and the law.
+
+## 9. The Admiral (F7)
+
+Completed: gain Honor Guard, the Rogue Admirals and Court Enforcers to the Court deck, the Imperial
+Defectors scrapped. Failed: Use Imperial Foundries scrapped from the rules booklet, Honor Guard and
+the Rogue Admirals scrapped, the Court Enforcers and Imperial Defectors to the Court deck. Verified
+against `admiral.ts`.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Court Enforcers x2 (f07-08, 09) | bc14: Abduct, 3 ships | Abduct's `card` as any of the ids; `SHIP_PLACERS` |
+| Honor Guard (f07-05) | protected already (its X) | its Weapon Guild cards cannot be stolen while it has Weapons |
+| Imperial Defectors x2 (f07-10, 11) | none | Crisis and When Secured |
+| Rogue Admirals x2 (f07-06, 07) | none | the Empire's three laws lifted for its holder; 3 Imperial ships; buried by an Outlaw |
+
+- **Honor Guard** is checked where Keeper's Solidarity is: Silver Tongues, a raid's card offer,
+  Guild Struggle. A raid is a steal; a discard (Diplomatic Fiasco, Outrage) is not.
+- **Imperial Defectors.** Crisis: in the rolled cluster each Imperial ship is replaced by a ship
+  of the Outlaw first in turn order, a damaged one by a damaged one, and the card is buried.
+  Secured, by the errata: the securer may resolve the Crisis in a cluster they choose, then
+  buries or discards the card. *Defaults:* with no Outlaw nothing happens; with too few ships the
+  Outlaw chooses which to replace.
+- **Rogue Admirals.**
+  - Presence and Movement are lifted by widening Imperial Officers' predicates
+    (`commandsAnywhere`, `escortsAny`). The Truce is lifted for the holder's own harm, tax and
+    capture only (`mayHarm`, `mayTax`, `taxCaptures`), as Imperial Authority lifts it for its tax.
+  - The FAQ's two battles: attacking the Empire, the holder attacks alone and every Imperial ship
+    there defends; attacking another Regent, the holder brings any number of the Imperial ships
+    and the rest defend. Today a Regent's attack takes all or none of them (`regent-battle.ts`),
+    so the count is new, and docs/23 expected it.
+  - Prelude: discard to place 3 Imperial ships (as many as the reserve holds) in a system its
+    holder controls, as Requisition places them.
+  - Buried when its holder is an Outlaw, checked always, for both copies and two holders.
+- **Use Imperial Foundries** runs today while anyone holds the Admiral fate (`withFoundries`). It
+  follows the rules booklet instead: in force from the Admiral's setup until a failed Resolution
+  scraps it. Today a completed Admiral who takes another fate stops it, which the card does not
+  say; under the older rules that stays as it is.
+- **The screen.** The Imperial ships brought to a battle are a count, the closest drawn ask being
+  the move's escort count. The Defectors' cluster is the map's cluster pick, and bury or discard
+  are buttons.
+- **Size: large.** Rogue Admirals alone is the largest card in this document.
+
+## 10. The Believer (F8)
+
+Completed: gain The Young Light, Plot to Kidnap to the Court deck, Spreading the Faith, The Prodigal
+One and Secret Order scrapped. Failed: Spreading the Faith, The Young Light and Plot to Kidnap
+scrapped, The Prodigal One and Secret Order to the Court deck. Both: the Faithful action cards left
+in the stack to the Court deck. Verified against `believer.ts`.
+
+| Card | Rules today | To build |
+| --- | --- | --- |
+| Secret Order (f08-19) | bc18 | the `SECRET_ORDER` test, as any of the ids (the Act II set has another) |
+| Faithful cards in the Court | built: kind `action`, drawn into hand when secured | the stack as a plain `to-court-deck` |
+| The Young Light (f08-16), The Prodigal One (f08-18) | none | a Prelude that places it by a played Faithful card |
+| Plot to Kidnap (f08-17) | none | Crisis and When Secured |
+
+- **The Young Light and The Prodigal One.** Prelude: discard a non-Event action card to put the
+  card by a played Faithful card, face up or down; at the round's end its user draws that Faithful
+  card and takes the Guild card back. The Unions' take is the pattern, but the card is not
+  discarded: a placed pile, returned at round end, which comes before the Crises, as the Set
+  Doctrine FAQ needs. *Defaults:* any player's Faithful card, own included; while placed it is out
+  of its holder's play area.
+- **Hidden information.** A face-down Copy is hidden from the other seats (`observe.ts`), and
+  offering it as a Faithful card says that it is one. *Ruling to confirm,* section 12.
+- **Plot to Kidnap.** Crisis: attach The Young Light (or The Prophet) to this card from whoever
+  holds it, if nothing is attached yet, and each player discards their highest Faithful action
+  card. Secured: draw the highest Faithful card from the action discard, then shuffle that pile,
+  and discard the card; whoever secures it takes the attached card, which is built. *Default:* the
+  FAQ's "play area" is held by a player, since the round's end has returned the card before the
+  Crisis. The Prophet is an Act II card of the Believer's set, not built; until it is, only The
+  Young Light is taken.
+- **Spreading the Faith** is a `record`: Teach closes once the stack is empty, and the stack step
+  empties it.
+- **The screen.** The Prelude screen's note that the card is discarded is wrong for these two. The
+  action card to discard is a pick from the hand.
+- **Size: medium to large.**
+
+## 11. The PRs
+
+Serial, each on updated main. R0 changes no game; each later PR bumps `RULES_VERSION` and adds
+its fate to `RESOLVED_FROM`. Smallest first after the frame, so the frame is proved on printings
+before it carries new mechanics. R0 follows the Galactic Bards fix (section 13), which changes the
+same check. Checks are in addition to the full test run, the typecheck, the saves of section 2.6
+and the replay of every older save.
+
+| PR | Scope | Check |
+| --- | --- | --- |
+| R0 | **The frame, changing no game.** Section 2 but the version bump: the gate with no fate in it, the effects, `printingOf` and `rulesOf` through every call site with no printing yet, `CARRIED_VOX` empty, `discardFromRow`, the `done` card id, the screen between acts. | Same-seed against main for every base and Leaders & Lore game, none changed. Every save replays to the same final state and question as on main. |
+| R1 | **The Partisan** (section 3), the first rules version: its ten cards, Outrage Spreads' Crisis, the art lists. | A game of the version before applies nothing. Each Loyal card, the Bards and both Unions work under their new ids. Outrage Spreads' Crisis on a rolled planet. |
+| R2 | **The Magnate** (section 4). | The Cartel table: each of the five, its ambition, its steal and the after-scoring discard. The completed side's set-aside scrapped at Choose Fate. |
+| R3 | **The Founder** (section 5). | Book of Liberation's Free build, its Outrage, its harm. Political Intrigue on each symbol and at two players. |
+| R4 | **The Caretaker** (section 6). | Each Unstable Crisis, its self-scrap, its secure with and without room. The lore cards drawn from what is left of the deck. |
+| R5 | **The Believer** (section 10). | The Young Light placed and returned before the Crises. Plot to Kidnap's Crisis and secure. |
+| R6 | **The Advocate** (section 7). | A Liaison's gain on each Copy kind and not on a Pivot. The attach and its declaration. Overseers' search. Guild Struggle's Crisis at two to four players. |
+| R7 | **The Steward** (section 8). | Imperial Protectors spares a system with a fresh Imperial ship. Empire Falls on each symbol. Tax Collectors on an Outlaw's city. |
+| R8 | **The Admiral** (section 9). | The Rogue Admirals' two FAQ battles. Use Imperial Foundries by the booklet in an Act II game, and as today under the older rules. |
+
+After R8 every Act I Resolution is applied in a new game. The kept fates' Act II entries, and the
+Pacifist, the Peacekeeper and the Warden, are their own designs.
+
+## 12. Rulings for the project owner
+
+Each was settled by the project owner on 2026-12-18 as its default.
+
+1. **A game keeps the Resolutions of the rules it began under** (section 2.1). A game in progress
+   when a fate's PR lands plays that fate's Resolution unapplied, as a game begun before H1
+   played without the Pirate.
+2. **Set-aside cards** wait in a pile and are scrapped with the Fate Set when the fate is not kept
+   (section 2.2). While no Act I fate can be kept, they never come back in Act II.
+3. **The lore deck** for the Caretaker's random lore cards is the pool less every lore card held or
+   in the Court's piles; a lore card discarded in play counts as back in the deck (section 6).
+4. **The Young Light's target** may be a face-down Copy, which tells the table it is a Faithful
+   card (section 10). The alternative is to offer face-up Faithful cards only, against the card's
+   words.
+5. **Guild Overseers' search** shows the Court deck to its securer only on screen; online, every
+   seat replays the journal (section 7).
+
+## 13. Found on the way, for separate issues
+
+- **Galactic Bards is offered after a Copy.** The card says Surpass or Pivot, and the check at the
+  seize (`performCheckSeize`, engine `turn.ts`) does not read the play's kind. Verified. A base
+  game rule, so its own PR with same-seed.
+- The surveys also reported, not checked: the base Guild Struggle's "Steal nothing" skips the
+  recycle of the discard's Guild cards (engine `vox.ts`), and its steal does not check Keeper's
+  Solidarity as Silver Tongues' does.
+
+## 14. Not covered
+
+- The kept fates' Act II entries, and the cards their Act II Resolution cards name, the
+  set-aside piles among them.
+- The Pacifist, the Peacekeeper and the Warden.
+- Act III, and the Act II Resolutions, whose cards are Act III's.
+- Campaign bots.
