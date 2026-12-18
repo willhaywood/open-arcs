@@ -50,7 +50,6 @@ import type { Action, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
-  DEV_START,
   EVENT_CONTINUE,
   bannerSystems,
   bannersInSupply,
@@ -70,6 +69,7 @@ import {
   leagueTokens,
   objectiveOf,
   openSlots,
+  PATHFINDER_START,
   playerToTheRight,
   planetBreakerOf,
   portalSearch,
@@ -600,30 +600,33 @@ describe('the Magnate\'s saves', () => {
     expect(locationOf(after.state.courtCards, card)).toBe(UNDER_BREAKING_WORLDS)
   })
 
-  it("a Flagship's system: red asked as setup ends, before the first chapter, with nothing gained yet", () => {
+  it("a Flagship's system: red, the Pathfinder, asked at Act II's setup, before its first chapter, with nothing gained yet", () => {
     const { result } = load('flagship-place.json')
     if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
     expect(result.continue.faction).toBe('red')
-    expect(result.state.chapter).toBe(0)
+    expect([result.state.act, result.state.chapter]).toEqual([2, 0])
+    expect(campaignState(result.state).fates['red']).toBe('pathfinder')
     expect(result.continue.actions.every((a) => a.type === 'campaign/flagship-place')).toBe(true)
     expect(result.continue.actions.map((a) => a['system'])).toEqual(flagshipSites(result.state, 'red'))
     expect(flagshipOf(result.state, 'red')).toBeUndefined()
   })
 
-  it('a Flagship in play: the same game in the first chapter, the piece placed and its board set', () => {
+  it("a Flagship in play: the same game in Act II's first chapter, the piece placed and its board set", () => {
     const place = load('flagship-place.json').result
     const { result } = load('flagship-board.json')
     expect(result.state.journal.slice(0, place.state.journal.length)).toEqual(place.state.journal)
     expect(result.state.chapter).toBe(1)
     expect(flagshipSites(place.state, 'red')).toContain(flagshipSystem(result.state, 'red'))
     expect(boardPieces(result.state, 'red').map((p) => [p.slot, p.row, p.piece, p.damaged])).toEqual([
-      ['slipstream', 'upgrade', DEV_START.slipstream, false],
-      ['hull', 'upgrade', DEV_START.hull, false],
+      ['slipstream', 'upgrade', PATHFINDER_START.slipstream, false],
+      ['hull', 'upgrade', PATHFINDER_START.hull, false],
     ])
-    // Their buildings on the map are Free now, and no rival has a Flagship.
+    // Their buildings on the map are Free now, and each Flagship at the table came with its fate.
     const mine = [...result.state.figures.at].filter(([id, at]) => /^red\/(City|Starport)\//.test(id) && at.startsWith('system:'))
     expect(mine).toEqual([])
-    expect(result.state.factions.filter((f) => flagshipOf(result.state, f) !== undefined)).toEqual(['red'])
+    const fates = result.state.factions.filter((f) => flagshipOf(result.state, f) !== undefined).map((f) => campaignState(result.state).fates[f])
+    expect(fates).toContain('pathfinder')
+    expect(fates.every((fate) => ['pirate', 'pathfinder', 'hegemon', 'planet-breaker'].includes(fate!))).toBe(true)
   })
 
   it("a Flagship's Build: the same game at red's first Build, with slots of the board, a ship at the Flagship and one at a Free starport", () => {

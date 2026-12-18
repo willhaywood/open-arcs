@@ -116,19 +116,22 @@ const SEEDS = 60
 const STEPS = 3000
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
+/** Games played on from a break for Resettle's save (`resettled`). */
+const RESETTLE_TRIES = 40
+/** Games tried for the Flagship's saves: the six that must come from one game (`flagship`), and its battles. */
+const FLAGSHIP_SEEDS = 1000
 
 type Ask = Extract<Continue, { kind: 'ask' }>
 
 /**
  * Whether a walk is still in Act I, short of the stop between the acts. Every table goes on into
  * Act II now that four fates are built for it (docs/26 section 4.1), and there the Act I fates are
- * no longer held: the walks that look for their positions stop at the stop. So do the Flagship's
- * battles, under the development option, as a fate there may gain red a second Flagship.
+ * no longer held: the walks that look for their positions stop at the stop.
  */
 const actOne = (r: RuleResult): boolean =>
   r.state.act === 1 && !(r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type === 'campaign/act-setup'))
 
-const ESCAPEY = /skip|cancel|pass|turn\/end/
+const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
 /**
  * The player who walks the games. Hashed and not a stride: a Summit's questions come round in a
@@ -1267,27 +1270,28 @@ function breaking(ask: Ask, state: GameState, breaker: FactionId | undefined, se
 /**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
- * and sends a rival after the Refugees card the break brings into the Court. Five saves, from the
- * first game that reaches them all: a Build with Prepare on offer; a Battle with Break World on
+ * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
+ * the first game that reaches it (Resettle's played on from a break, `resettled`): a Build with Prepare on offer; a Battle with Break World on
  * offer; a rival asked whether to battle the Planet Breaker before the break; the first question
  * after a break, with the Broken World on the map and the Refugees card in the Court; and a rival
  * holding a Refugees card at a Build with Resettle on offer.
  *
  * Few games get there: the Fragments are on six planets, one in each cluster. The search runs
- * until one does, up to `BREAKING_SEEDS` games.
+ * until the games between them have reached all five, up to `BREAKING_SEEDS` games.
  */
 function breakingWorlds(): Parked[] {
   const trio: FactionId[] = ['red', 'yellow', 'blue']
   const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  let prepare: Parked | undefined
+  let strike: Parked | undefined
+  let rivals: Parked | undefined
+  let broken: Parked | undefined
+  let resettle: Parked | undefined
   for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
     // Recorded, as a new game records it: the Planet Hammer works from rules 6 (`BREAKING_WORLDS_FROM`).
     const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
     let r = startGame(options, registry)
-    let prepare: Parked | undefined
-    let strike: Parked | undefined
-    let rivals: Parked | undefined
-    let broken: Parked | undefined
-    let resettle: Parked | undefined
+    let brokeHere = false
     for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
       const breaker = planetBreakerOf(r.state)
@@ -1317,8 +1321,11 @@ function breakingWorlds(): Parked[] {
           result: r,
         }
       }
-      if (broken === undefined && brokenWorlds(r.state).length > 0) {
-        broken = { file: 'planet-breaker-broken.json', what: `${brokenWorlds(r.state)[0]!} is broken: its Broken World on the map`, seed, options, result: r }
+      if (!brokeHere && brokenWorlds(r.state).length > 0) {
+        brokeHere = true
+        const at: Parked = { file: 'planet-breaker-broken.json', what: `${brokenWorlds(r.state)[0]!} is broken: its Broken World on the map`, seed, options, result: r }
+        broken ??= at
+        resettle ??= resettled(at, i)
       }
       const resettling = offered(/^resettle-/)
       if (resettle === undefined && resettling !== undefined) {
@@ -1334,7 +1341,32 @@ function breakingWorlds(): Parked[] {
       r = applyExternal(r, hammering(ask, r.state, breaker, seed, i), registry)
     }
   }
-  throw new Error(`no game of three in ${BREAKING_SEEDS} reached each of Breaking Worlds' saves`)
+  throw new Error(`no ${BREAKING_SEEDS} games of three reached all of Breaking Worlds' saves between them`)
+}
+
+/**
+ * A rival holding a Refugees card at a Build with Resettle on offer, played on from a break. Few
+ * games go on from a break to a rival who takes the card and builds, so each game's first break
+ * is played on by walkers seeded afresh, up to `RESETTLE_TRIES` times, until one does.
+ */
+function resettled(broken: Parked, from: number): Parked | undefined {
+  for (let k = 0; k < RESETTLE_TRIES; k++) {
+    let r = broken.result
+    for (let i = from; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const resettling = ask.actions.find((a) => a.type === 'action/guild-alt' && /^resettle-/.test(String(a['alt'])))
+      if (resettling !== undefined) {
+        return {
+          ...broken,
+          file: 'planet-breaker-resettle.json',
+          what: `${ask.faction} holds ${courtCard(String(resettling['alt']).slice('resettle-'.length)).name}, at a Build with Resettle on offer`,
+          result: r,
+        }
+      }
+      r = applyExternal(r, hammering(ask, r.state, planetBreakerOf(r.state), broken.seed + 7919 * k, i), registry)
+    }
+  }
+  return undefined
 }
 
 /** Steps from `from` to the nearest of `goals`, over the board's links. */
@@ -1495,131 +1527,226 @@ function heralding(ask: Ask, hegemon: FactionId | undefined, seed: number, i: nu
 }
 
 /**
- * A Flagship (docs/25 PRs G1 to G3), under the development option that gives a player one when
- * Act I's setup ends, as no fate that grants one is built. One save is the question it asks, the
- * system to place it in. The second is the same game with the Flagship placed, in the first system
- * offered, on the first question of the first chapter: the piece on the map, the player's
- * buildings Free, and the starting pieces on its board.
+ * A Flagship (docs/25 PRs G1 to G3), as the Pathfinder gains one (docs/26 section 2), with a
+ * starport on the Slipstream Drive and a city on the Hull. Games of four reach Act II with no
+ * option, and red takes the Pathfinder whenever it is dealt one. All six saves are from one game,
+ * the first seed that reaches every one of them.
  *
- * The third plays that chapter on to its player's first Build: slots of the board open at the
- * Flagship's planet, a ship at the Flagship, and a ship at the Free starport their own became.
+ * One is the question the Pathfinder's setup asks, the system to place the Flagship in. The second
+ * is the same game with it placed, in the first system offered, on the first question of Act II's
+ * first chapter: the piece on the map, the player's buildings Free, and the starting pieces on its
+ * board.
  *
- * The fourth is for a Repair of a board piece, which needs one built damaged, and so a system
- * somebody else controls. The Flagship goes in the other system offered, where a rival has a
- * fleet. Its player's Prelude moves their own ships out, the Imperial ships with them, so that
- * the rival controls the system with the Flagship alone in it. What they then build on the board
- * arrives damaged, and their next action is the Repair.
+ * The third plays that game on to a Build of red's with slots of the board open at the Flagship's
+ * planet, a ship at the Flagship and a ship at a Free starport, red building whenever it can until
+ * then.
  *
- * The last two are for moving it. One is the second game at a Move its player's Prelude bought,
- * with their ships and a Free starport they control beside the Flagship: it may go with them,
- * stay, or go alone and run on through the gates. The other is that game a step earlier, in the
- * Prelude, with the Slipstream Drive it starts with on offer.
+ * Two are for moving it. One is red's first Prelude after that with the Slipstream Drive on offer.
+ * The other is a later Move, red moving whenever it can: its ships and an Imperial ship beside the
+ * Flagship, and a Free starport it controls, so the Flagship may go with the fleet, stay, or go
+ * alone and run on through the gates.
+ *
+ * The last is for a Repair of a board piece, which needs one built damaged, and so a system
+ * somebody else controls. In the same game from the first save, the Flagship goes in another
+ * system offered, where a rival has ships. Red moves its own ships out and leaves the Flagship
+ * there, builds on its board once the rival controls the system, and repairs what arrives damaged.
  */
 function flagship(): Parked[] {
-  const seed = 1
   const who: FactionId = 'red'
-  const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS), dev: { flagships: [who] } })
-  let r = startGame(options, registry)
-  for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions[0]!.type !== 'campaign/flagship-place'; i++) {
-    r = applyExternal(r, summiteer(r.continue, seed, i), registry)
-  }
-  if (r.continue.kind !== 'ask' || r.continue.actions[0]!.type !== 'campaign/flagship-place') {
-    throw new Error('setup did not ask where the Flagship goes')
-  }
-  const place: Parked = {
-    file: 'flagship-place.json',
-    what: `${who} is gaining a Flagship as setup ends: a system with their pieces to place it in (${r.continue.actions.length} offered)`,
-    seed,
-    options,
-    result: r,
-  }
-  let set = applyExternal(r, r.continue.actions[0]!, registry)
-  // Their cities are back in the supply, so a resource that no longer fits is settled first.
-  for (let i = 0; i < STEPS && set.continue.kind === 'ask' && set.state.chapter === 0; i++) {
-    set = applyExternal(set, summiteer(set.continue, seed, i), registry)
-  }
-  if (set.continue.kind !== 'ask' || set.state.chapter !== 1) throw new Error('the first chapter did not start after the Flagship')
-  const built = boardPieces(set.state, who).map((p) => `a ${p.piece.toLowerCase()} on the ${slotLabel(p.slot, p.row)}`)
-  const board: Parked = {
-    file: 'flagship-board.json',
-    what: `the first chapter, ${set.continue.faction}'s first question: ${who}'s Flagship in ${flagshipSystem(set.state, who)}, with ${built.join(' and ')} on its board`,
-    seed,
-    options,
-    result: set,
-  }
+  for (let seed = 1; seed <= FLAGSHIP_SEEDS; seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) })
+    let r = startGame(options, registry)
+    let i = 0
+    for (; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      if (r.continue.faction === who && r.continue.actions[0]!.type === 'campaign/flagship-place') break
+      r = applyExternal(r, pathfinding(r.continue, seed, i), registry)
+    }
+    if (r.continue.kind !== 'ask' || r.continue.actions[0]!.type !== 'campaign/flagship-place') continue
+    if (campaignState(r.state).fates[who] !== 'pathfinder') continue
+    const place = r
+    const offered = r.continue.actions
 
-  const led = ['Lead Construction-2', 'Do not declare'] as const
-  const atBuild = played(board, 'flagship-build.json', '', [...led, /^Begin actions/, 'Build'])
-  const home = flagshipSystem(atBuild.result.state, who)!
-  const open = openSlots(atBuild.result.state, who).map((o) => slotLabel(o.slot, o.row))
-  const kinds = atBuild.result.continue.kind === 'ask' ? atBuild.result.continue.actions.map((a) => a.type) : []
-  if (open.length === 0 || !kinds.includes('campaign/flagship-ship') || !kinds.includes('action/build')) {
-    throw new Error('the Build did not offer a slot of the board, a ship at the Flagship and a ship at a Free starport')
-  }
-  const build: Parked = {
-    ...atBuild,
-    what:
-      `${who} at a Build, their Flagship in ${home}, a ${planetResource(atBuild.result.state, home)} planet: ` +
-      `the ${open.join(' and the ')} open on its board, a ship at the Flagship and one at the Free starport there`,
-  }
+    let board: RuleResult | undefined
+    let build: RuleResult | undefined
+    let slipstream: RuleResult | undefined
+    let moving: RuleResult | undefined
+    let a = applyExternal(place, offered[0]!, registry)
+    for (let j = i + 1; j < 2 * STEPS && a.continue.kind === 'ask' && a.continue.actions.length > 0 && moving === undefined; j++) {
+      const ask = a.continue
+      if (board === undefined && a.state.act === 2 && a.state.chapter === 1) board = a
+      if (board !== undefined && ask.faction === who) {
+        if (build === undefined && buildReady(a, who)) build = a
+        if (build !== undefined && slipstream === undefined && slipstreamOffered(a, who)) slipstream = a
+        if (slipstream !== undefined && moveReady(a, who)) moving = a
+        const take = ask.actions.find((x) => x.type === 'action/take' && x['action'] === (build === undefined ? 'Build' : 'Move'))
+        if (take !== undefined) {
+          a = applyExternal(a, take, registry)
+          continue
+        }
+      }
+      a = applyExternal(a, pathfinding(ask, seed, j), registry)
+    }
+    if (board === undefined || build === undefined || slipstream === undefined || moving === undefined) continue
 
-  // The other system offered, where a rival's fleet stands.
-  const away = flagshipSites(r.state, who).find((s) => s !== flagshipSystem(set.state, who))
-  if (away === undefined) throw new Error('only one system was offered for the Flagship')
-  const atRepair = played(place, 'flagship-repair.json', '', [
-    `Place your Flagship in ${away}`,
-    ...led,
-    /^Fuel: Move/,
-    new RegExp(`^Move ${away} → `),
-    /^Move 3 ships to /,
-    'Leave your Flagship',
-    /^Bring \d+ Imperial ship/,
-    /^Begin actions/,
-    'Build',
-    'Build City as Hull Armor',
-    'Repair',
-  ])
-  const holder = atRepair.result.state.factions.find((f) => f !== who && rules(atRepair.result.state, f, away))
-  const worn = boardPieces(atRepair.result.state, who).filter((p) => p.damaged).map((p) => slotLabel(p.slot, p.row))
-  if (holder === undefined || worn.length !== 1 || atRepair.result.continue.kind !== 'ask' || atRepair.result.continue.prompt !== 'Repair') {
-    throw new Error('the game did not reach a Repair of one damaged board piece in a system a rival controls')
-  }
-  const repair: Parked = {
-    ...atRepair,
-    what: `${who} at a Repair: their ${worn[0]} was built damaged, as ${holder} controls ${away} with the Flagship alone there`,
-  }
+    // Another system offered, where a rival has ships if one does.
+    const sites = flagshipSites(place.state, who).filter((s) => s !== offered[0]!['system'])
+    const away = sites.find((s) => place.state.factions.some((f) => f !== who && shipsBeside(place.state, f, s) > 0)) ?? sites[0]
+    if (away === undefined) continue
+    let repair: RuleResult | undefined
+    let b = applyExternal(place, offered.find((x) => x['system'] === away)!, registry)
+    for (let j = i + 1; j < 2 * STEPS && b.continue.kind === 'ask' && b.continue.actions.length > 0; j++) {
+      const ask = b.continue
+      if (b.state.act === 2 && b.state.chapter >= 1 && ask.faction === who) {
+        if (repairReady(b, who)) {
+          repair = b
+          break
+        }
+        const pick = leaving(b, ask, who)
+        if (pick !== undefined) {
+          b = applyExternal(b, pick, registry)
+          continue
+        }
+      }
+      b = applyExternal(b, pathfinding(ask, seed, j), registry)
+    }
+    if (repair === undefined) continue
 
-  const atPrelude = played(board, 'flagship-slipstream.json', '', [...led])
-  const preludes = atPrelude.result.continue.kind === 'ask' ? atPrelude.result.continue.actions.map((a) => a.type) : []
-  if (!preludes.includes('campaign/slipstream') || !slipstreamReady(atPrelude.result.state, who)) {
-    throw new Error('the Prelude did not offer the Slipstream Drive')
+    const at = (result: RuleResult, file: string, what: string): Parked => ({ file, what, seed, options, result })
+    const home = flagshipSystem(build.state, who)!
+    const built = boardPieces(board.state, who).map((p) => `a ${p.piece.toLowerCase()} on the ${slotLabel(p.slot, p.row)}`)
+    const open = openSlots(build.state, who).map((o) => slotLabel(o.slot, o.row))
+    const worn = boardPieces(repair.state, who).filter((p) => p.damaged).map((p) => slotLabel(p.slot, p.row))
+    const there = flagshipSystem(repair.state, who)!
+    const held = repair.state.factions.find((f) => f !== who && rules(repair.state, f, there))
+    const moveHome = flagshipSystem(moving.state, who)!
+    return [
+      at(place, 'flagship-place.json', `${who}, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (${offered.length} offered)`),
+      at(
+        board,
+        'flagship-board.json',
+        `Act II's first chapter, ${String(board.continue.kind === 'ask' ? board.continue.faction : '')}'s first question: ${who}'s Flagship in ${flagshipSystem(board.state, who)}, with ${built.join(' and ')} on its board`,
+      ),
+      at(
+        build,
+        'flagship-build.json',
+        `${who} at a Build, their Flagship in ${home}, a ${planetResource(build.state, home)} planet: the ${open.join(' and the ')} open on its board, a ship at the Flagship and one at a Free starport`,
+      ),
+      at(repair, 'flagship-repair.json', `${who} at a Repair: their ${worn[0]} was built damaged, as ${held} controls ${there}, where red left the Flagship`),
+      at(
+        moving,
+        'flagship-move.json',
+        `${who} at a Move, their Flagship in ${moveHome} with ${shipsBeside(moving.state, who, moveHome)} of their ships and an Imperial ship, and a Free starport they control: it may go with a fleet, stay, or go alone, and a move to a gate runs on`,
+      ),
+      at(slipstream, 'flagship-slipstream.json', `${who}'s Prelude, their Flagship in ${flagshipSystem(slipstream.state, who)}: the Slipstream Drive on offer`),
+    ]
   }
-  const slipstream: Parked = {
-    ...atPrelude,
-    what: `${who}'s Prelude, their Flagship in ${home} with ${shipsBeside(atPrelude.result.state, who, home)} of their ships: the Slipstream Drive on offer`,
-  }
+  throw new Error(`no game of four in ${FLAGSHIP_SEEDS} seeds reached all six Flagship saves with red the Pathfinder`)
+}
 
-  const atMove = played(atPrelude, 'flagship-move.json', '', [/^Fuel: Move/])
-  const moves = atMove.result.continue.kind === 'ask' ? atMove.result.continue.actions : []
-  const gate = moves.find((a) => a.type === 'action/move-pick' && a['from'] === home && system(a['to'] as SystemId).isGate)?.['to'] as SystemId | undefined
-  if (gate === undefined || !canCatapult(atMove.result.state, who, home, gate)) {
-    throw new Error('the Move did not offer a fleet from the Flagship to a gate, with a starport to launch it')
-  }
-  const moving: Parked = {
-    ...atMove,
-    what:
-      `${who} at a Move, their Flagship in ${home} with ${shipsBeside(atMove.result.state, who, home)} of their ships ` +
-      `and a Free starport they control: it may go with a fleet, stay, or go alone, and a move to ${gate} runs on`,
-  }
-  return [place, board, build, repair, moving, slipstream]
+/** The seeded player, but red takes the Pathfinder whenever it is dealt one, and the others leave it. */
+function pathfinding(ask: Ask, seed: number, i: number): Action {
+  const fates = ask.actions.filter((a) => a.type === 'campaign/choose-fate')
+  const mine = (a: Action): boolean => a['fate'] === 'pathfinder'
+  const fate = ask.faction === 'red' ? fates.find(mine) : fates.find((a) => !mine(a))
+  if (fate !== undefined) return fate
+  const choices = ask.actions.filter((a) => a.type !== 'turn/prelude-discard')
+  return summiteer(choices.length > 0 ? { ...ask, actions: choices } : ask, seed, i)
+}
+
+const offeredIn = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' ? r.continue.actions : [])
+
+/** The Build `flagship-build.json` is for: each open slot of the board, a ship at the Flagship, and one at a Free starport. */
+function buildReady(r: RuleResult, who: FactionId): boolean {
+  if (r.continue.kind !== 'ask' || r.continue.faction !== who || r.continue.prompt !== 'Build') return false
+  const offered = r.continue.actions
+  const open = openSlots(r.state, who)
+  const board = offered.filter((a) => a.type === 'campaign/flagship-build').map((a) => `${String(a['slot'])} ${String(a['row'])} ${String(a['piece'])}`)
+  return (
+    open.length > 0 &&
+    board.join() === open.flatMap((o) => [`${o.slot} ${o.row} City`, `${o.slot} ${o.row} Starport`]).join() &&
+    offered.filter((a) => a.type === 'action/build').map((a) => a['piece']).join() === 'Ship' &&
+    offered.filter((a) => a.type === 'campaign/flagship-ship').map((a) => a['system']).join() === String(flagshipSystem(r.state, who))
+  )
+}
+
+/** A Prelude of the Flagship's player with the Slipstream Drive on offer. */
+function slipstreamOffered(r: RuleResult, who: FactionId): boolean {
+  const types = offeredIn(r).map((a) => a.type)
+  return types.includes('campaign/slipstream') && types.includes('turn/prelude-done') && slipstreamReady(r.state, who)
 }
 
 /**
- * The seeded player again, spoiling for a fight over red's Flagship: red builds on its board, a
- * starport where either will go, and anyone beside it battles there, with the most dice.
+ * The Move `flagship-move.json` is for, played out on copies: a fleet beside the Flagship, a run
+ * to a gate from a Free starport, the Flagship alone or with the fleet, and an Imperial escort.
+ */
+function moveReady(r: RuleResult, who: FactionId): boolean {
+  const home = flagshipSystem(r.state, who)
+  if (r.continue.kind !== 'ask' || r.continue.faction !== who || home === undefined) return false
+  const fromHome = r.continue.actions.filter((a) => a.type === 'action/move-pick' && a['from'] === home)
+  if (fromHome.length === 0 || r.continue.actions.some((a) => a.type === 'campaign/flagship-pick')) return false
+  const toGate = fromHome.find((a) => system(a['to'] as SystemId).isGate)
+  if (toGate === undefined || !canCatapult(r.state, who, home, toGate['to'] as SystemId)) return false
+  const size = applyExternal(r, toGate, registry)
+  const only = offeredIn(size).find((a) => a.type === 'campaign/flagship-move')
+  const ships = offeredIn(size).find((a) => a.type === 'action/move-ships')
+  if (only?.['label'] !== 'Only your Flagship' || ships === undefined) return false
+  const along = offeredIn(applyExternal(size, ships, registry)).map((a) => a.type)
+  if (along.join() !== 'campaign/flagship-along,campaign/flagship-along') return false
+  const escort = applyExternal(size, only, registry)
+  const escorts = offeredIn(escort).filter((a) => a.type === 'campaign/escort')
+  if (escorts.map((a) => a['imperial']).join() !== '1,0') return false
+  const alone = applyExternal(escort, escorts[1]!, registry)
+  return flagshipSystem(alone.state, who) === toGate['to'] && offeredIn(alone).some((a) => a.type === 'action/move-more')
+}
+
+/** The Repair `flagship-repair.json` is for: one board piece, built damaged where a rival controls. */
+function repairReady(r: RuleResult, who: FactionId): boolean {
+  if (r.continue.kind !== 'ask' || r.continue.faction !== who || r.continue.prompt !== 'Repair') return false
+  const worn = boardPieces(r.state, who).filter((p) => p.damaged)
+  if (worn.length !== 1) return false
+  const repairs = r.continue.actions.filter((a) => a.type === 'action/repair').map((a) => `${String(a['figure'])} ${String(a['label'])}`)
+  if (repairs.join() !== `${worn[0]!.id} Repair ${slotLabel(worn[0]!.slot, worn[0]!.row)}`) return false
+  const s = flagshipSystem(r.state, who)!
+  return (
+    !rules(r.state, who, s) &&
+    r.state.factions.some((f) => f !== who && rules(r.state, f, s)) &&
+    r.state.log.some((l) => l.includes('on their Flagship board, as the') && l.includes('(damaged: ')) &&
+    r.state.journal.some((entry) => entry.includes('campaign/flagship-along'))
+  )
+}
+
+/**
+ * Red in the Repair's game: its ships move out of the Flagship's system and leave the Flagship,
+ * and once a rival controls the system it builds on the board there and repairs. Undefined where
+ * none of that is on offer, for the seeded player to answer.
+ */
+function leaving(r: RuleResult, ask: Ask, who: FactionId): Action | undefined {
+  const home = flagshipSystem(r.state, who)
+  if (home === undefined) return undefined
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const take = (action: string): Action | undefined => of('action/take').find((a) => a['action'] === action)
+  const leave = of('campaign/flagship-along').find((a) => a['label'] === 'Leave your Flagship')
+  if (leave !== undefined) return leave
+  if (!rules(r.state, who, home) && r.state.factions.some((f) => f !== who && rules(r.state, f, home))) {
+    if (boardPieces(r.state, who).some((p) => p.damaged)) return take('Repair')
+    return of('campaign/flagship-build')[0] ?? (openSlots(r.state, who).length > 0 ? take('Build') : undefined)
+  }
+  const out = of('action/move-pick').find((a) => a['from'] === home && a['to'] !== home)
+  if (out !== undefined) return out
+  const count = (a: Action): number => Number(/\d+/.exec(String(a['label']))?.[0] ?? 0)
+  const sizes = of('action/move-ships')
+  if (sizes.length > 0) return [...sizes].sort((x, y) => count(y) - count(x))[0]
+  return take('Move')
+}
+
+/**
+ * The seeded player again, spoiling for a fight over red's Flagship: red takes the Pathfinder,
+ * builds on its board, a starport where either will go, and anyone beside it battles there, with
+ * the most dice.
  */
 function brawler(ask: Ask, state: GameState, seed: number, i: number): Action {
   const who: FactionId = 'red'
+  if (ask.actions.some((a) => a.type === 'campaign/choose-fate')) return pathfinding(ask, seed, i)
   const home = flagshipSystem(state, who)
   const takes = (action: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === action)
   if (ask.faction === who) {
@@ -1641,20 +1768,20 @@ function brawler(ask: Ask, state: GameState, seed: number, i: number): Action {
 }
 
 /**
- * A Flagship's battles (docs/25 PR G4), under the same option. In one red attacks a rival's ships
- * with a Flagship and ships, at the dice: a fresh starport or two on the board adds to them. In
- * the other a rival has rolled against a ship and the Flagship beside it, with everything a board
- * changes on the table: interception by the Defense Array, more hits than the ship can take, a
- * building hit, and an Upgrade under its Armor.
+ * A Flagship's battles (docs/25 PR G4), in Act II with red the Pathfinder, as for `flagship`. In
+ * one red attacks a rival's ships with a Flagship and ships, at the dice: a fresh starport or two
+ * on the board adds to them. In the other a rival has rolled against a ship and the Flagship
+ * beside it, with everything a board changes on the table: interception by the Defense Array,
+ * more hits than the ship can take, a building hit, and an Upgrade under its Armor.
  */
 function flagshipBattles(): Parked[] {
   const who: FactionId = 'red'
   let attack: Parked | undefined
   let defend: Parked | undefined
-  for (let seed = 1; seed <= SEEDS && (attack === undefined || defend === undefined); seed++) {
-    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS), dev: { flagships: [who] } })
+  for (let seed = 1; seed <= FLAGSHIP_SEEDS && (attack === undefined || defend === undefined); seed++) {
+    const options = campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) })
     let r = startGame(options, registry)
-    for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && actOne(r); i++) {
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
       const ask = r.continue
       const home = flagshipSystem(r.state, who)
       const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
@@ -1802,25 +1929,26 @@ const readme = [
   'Refugees card of its type in the Court. In `planet-breaker-resettle.json` a rival holding a',
   'Refugees card is at a Build with Resettle on offer: click it, then a planet of its type.',
   '',
-  'The `flagship-` games are set up with the development option that gives red a Flagship when',
-  'setup ends, as no fate that grants one is built yet. `flagship-place.json` is on the question',
-  'that asks: click a system with red\'s pieces. `flagship-board.json` is the same game in the first',
-  'chapter, with the Flagship on the map, red\'s buildings turned Free, and a starport and a city',
-  'on red\'s Flagship board. `flagship-build.json` is that game at red\'s first Build: click a lit',
-  'slot of the Flagship board for a city or a starport, or the Flagship\'s system for a ship.',
-  '`flagship-repair.json` has the Flagship in the other system, which a rival controls once red\'s',
-  'ships have left it: the Armor red built there arrived damaged, and a click on it repairs it.',
-  '`flagship-move.json` is the `flagship-board.json` game at a Move: click the Flagship\'s system',
-  'and then a destination, and the ship picker has a row for each number of ships and one for the',
-  'Flagship alone. Ships that leave are followed by a second question, whether the Flagship goes',
-  'with them, and then by the Imperial ship there, which red, a regent, may bring. Moved to the',
-  'gate, the Flagship runs on, as red controls the Free starport it leaves.',
-  '`flagship-slipstream.json` is that game a step earlier, in red\'s Prelude: the Slipstream Drive',
-  'is in the tray, and catapults the Flagship alone or other ships from its system, once a turn.',
-  '`flagship-attack.json` and `flagship-defend.json` are battles in other games, with the same',
-  'option. In the first red chooses dice: roll some assault dice, and a self-hit may go on a ship',
-  'or on the Flagship board in the battle window. In the second a rival has rolled against red:',
-  'place their own hits, then the ones on red\'s ship, and the rest go on red\'s Flagship board,',
+  'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
+  'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',
+  'with red\'s pieces. `flagship-board.json` is the same game at Act II\'s first chapter, with the',
+  'Flagship on the map, red\'s buildings turned Free, and a starport and a city on red\'s Flagship',
+  'board. `flagship-build.json` is that game at a Build of red\'s: click a lit slot of the Flagship',
+  'board for a city or a starport, or the Flagship\'s system for a ship.',
+  '`flagship-repair.json` is the same game with the Flagship placed in another system. Red\'s ships',
+  'leave it where a rival controls: what red built on the board there arrived damaged, and a click',
+  'on it repairs it.',
+  '`flagship-slipstream.json` is the `flagship-board.json` game later, in red\'s Prelude: the',
+  'Slipstream Drive is in the tray, and catapults the Flagship alone or other ships from its',
+  'system, once a turn. `flagship-move.json` is that game later still, at a Move: click the',
+  'Flagship\'s system and then a destination, and the ship picker has a row for each number of',
+  'ships and one for the Flagship alone. Ships that leave are followed by a second question,',
+  'whether the Flagship goes with them, and then by the Imperial ship there, which red, a regent,',
+  'may bring. Moved to the gate, the Flagship runs on, as red controls the Free starport it leaves.',
+  '`flagship-attack.json` and `flagship-defend.json` are battles in other games, red again the',
+  'Pathfinder. In the first red chooses dice: roll some assault dice, and a self-hit may go on a',
+  'ship or on the Flagship board in the battle window. In the second a rival has rolled against',
+  'red: place their own hits, then the ones on red\'s ship, and the rest go on red\'s Flagship board,',
   'where the Hull is open once its Armor is gone.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',

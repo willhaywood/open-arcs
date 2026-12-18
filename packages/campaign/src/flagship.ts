@@ -584,42 +584,10 @@ export function boardPieceLabel(state: Pick<GameState, 'figures'>, id: FigureId)
   return slotLabel(slot as Slot, row as Row)
 }
 
-// --- The development option ----------------------------------------------------------------------
-
-/**
- * What the development option's Flagship starts with: a starport on the Slipstream Drive and a
- * city on the Hull, which is one of each kind to see on the board.
- */
-export const DEV_START: StartingPieces = { slipstream: 'Starport', hull: 'City' }
-
-/** The players the development option gives a Flagship, each in turn, and then `then`. */
-export const DevFlagships = (left: readonly FactionId[], then: Action): Action => ({
-  type: 'campaign/dev-flagships',
-  left: [...left],
-  then,
-})
-
-/**
- * The players the development option names (`CampaignSetup.dev.flagships`), in turn order. No
- * fate grants a Flagship until the four that do are built, and this is the way in until then.
- */
-export function devFlagships(state: GameState): FactionId[] {
-  const named = campaignState(state).devFlagships
-  return state.initiativeOrder.filter((f) => named.includes(f))
-}
-
-function performDevFlagships(state: GameState, action: Action): RuleResult {
-  const [faction, ...left] = action['left'] as FactionId[]
-  const then = action['then'] as Action
-  if (faction === undefined) return { state, continue: C.then(then) }
-  return gainFlagship(state, faction, DEV_START, DevFlagships(left, then))
-}
-
 /** The Flagship's own actions. Undefined for any other. */
 export function perform(state: GameState, action: Action): RuleResult | undefined {
   if (action.type === 'campaign/flagship-place') return performPlace(state, action)
   if (action.type === 'campaign/flagship-build') return performBuildOnBoard(state, action)
   if (action.type === 'campaign/flagship-ship') return performBuildShip(state, action)
-  if (action.type === 'campaign/dev-flagships') return performDevFlagships(state, action)
   return undefined
 }
