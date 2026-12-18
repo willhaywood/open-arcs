@@ -132,6 +132,7 @@ import {
   performSettleSlots,
 } from './intermission.js'
 import { performFreeBuild, performParade, performParadeLeave, performParadePlace } from './founder.js'
+import { performUnstableRepair } from './unstable.js'
 import {
   chapterMarkers,
   performActAmbitions,
@@ -531,6 +532,9 @@ export const CampaignModule: RuleModule = {
       // The Founder's Book of Liberation, a Free building offered in a Build (`founder.ts`).
       case 'campaign/free-build':
         return performFreeBuild(state, action)
+      // The Caretaker's Unstable Protector: a rival's Flagship piece, in its Crisis.
+      case 'campaign/unstable-repair':
+        return performUnstableRepair(state, action)
       // The Caretaker's Stone-Speakers, which the declare hook leads to (`stone-speakers.ts`).
       // The Partisan's Informants and Partisan Seizing (`partisan.ts`).
       case 'campaign/spy-give':

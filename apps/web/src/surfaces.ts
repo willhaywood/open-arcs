@@ -280,6 +280,8 @@ const MAP = [
   'campaign/golem-warrior',
   'campaign/golem-repair',
   'campaign/golem-seek',
+  // Campaign: the Unstable Protector's Crisis, a piece of the player's own Flagship, rung as above.
+  'campaign/unstable-repair',
   /*
    * Campaign: Imperial Officers' holder moving Imperial ships alone. Chosen from and to as a move
    * is, or from a fleet's own question where the holder has ships; then how many, as an escort is.

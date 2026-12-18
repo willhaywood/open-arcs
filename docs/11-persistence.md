@@ -126,6 +126,7 @@ The versions so far, all named after the fact:
 | 8 | PR #164 | the same five; the Partisan's Act I Resolution card is applied |
 | 9 | PR #165 | the same five; the Magnate's Act I Resolution card is applied |
 | 10 | PR #166 | the same five; the Founder's Act I Resolution card is applied |
+| 11 | PR #167 | the same five; the Caretaker's Act I Resolution card is applied |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -139,8 +140,8 @@ may hold the answer to that offer, a question the newer rules do not ask
 Version 8 is the first that applies an Act I Resolution card, the Partisan's (docs/27 section 3).
 Under 7 the card is logged and moves nothing, so a game recorded under 7 plays Act II without the
 cards it carries (`RESOLVED_FROM`, `packages/campaign/src/fate-acts.ts`). Each later Act I fate
-takes a version of its own in the same way: the Magnate's is 9 (docs/27 section 4) and the
-Founder's 10 (section 5).
+takes a version of its own in the same way: the Magnate's is 9 (docs/27 section 4), the
+Founder's 10 (section 5) and the Caretaker's 11 (section 6).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

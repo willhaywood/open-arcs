@@ -64,6 +64,8 @@ import {
   flagshipSites,
   flagshipSystem,
   freshBoardStarports,
+  golemGate,
+  golemsInPlay,
   hammerToken,
   hoardTokens,
   leagueTokens,
@@ -79,6 +81,7 @@ import {
   spawnSystems,
 } from '../src/index.js'
 
+import { UNSTABLE as UNSTABLE_OF, golemKind } from '../src/caretaker.js'
 import { COURT_SCRAP } from '../src/effects.js'
 
 import { chooseOn } from './read-on.js'
@@ -226,7 +229,9 @@ describe('the Magnate\'s saves', () => {
   })
 
   it('there are four for the Caretaker, and the Caretaker is blue in each', () => {
-    const caretaker = readdirSync(DIR).filter((f) => f.startsWith('caretaker-')).sort()
+    const caretaker = readdirSync(DIR)
+      .filter((f) => f.startsWith('caretaker-') && !f.startsWith('caretaker-resolution-'))
+      .sort()
     expect(caretaker).toEqual(['caretaker-awaken.json', 'caretaker-place.json', 'caretaker-spend.json', 'caretaker-stone.json'])
     for (const file of caretaker) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('caretaker')
     const stone = load('caretaker-stone.json').result.continue
@@ -353,6 +358,42 @@ describe('the Magnate\'s saves', () => {
     expect(build.continue.kind === 'ask' && build.continue.faction).toBe('blue')
     const offered = build.continue.kind === 'ask' ? build.continue.actions : []
     expect(offered.some((a) => a.type === 'campaign/free-build')).toBe(true)
+  })
+
+  it("three of the Caretaker's Resolution in Act II: completed, failed and an Unstable card's Crisis", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('caretaker-resolution-')).sort()).toEqual([
+      'caretaker-resolution-completed.json',
+      'caretaker-resolution-crisis.json',
+      'caretaker-resolution-failed.json',
+    ])
+    const UNSTABLE = ['f05-08', 'f05-09', 'f05-10', 'f05-11']
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['caretaker-resolution-completed.json', 'caretaker-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(11)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['blue']?.at(-1)?.fate, file).toBe('caretaker')
+      // No Golem is left on the map: each went onto the Hearth, or was scrapped.
+      expect(golemsInPlay(state).filter((g) => golemGate(state, g) !== undefined), file).toEqual([])
+    }
+    // Completed: every Golem still in play, and the four Unstable cards in the Court.
+    const completed = load('caretaker-resolution-completed.json').result.state
+    expect(golemsInPlay(completed)).toHaveLength(4)
+    for (const card of UNSTABLE) expect(inCourt(completed, card), card).toBe(true)
+    // Failed: the Unstable cards of the Golems still in play in the Court, the others scrapped.
+    const failed = load('caretaker-resolution-failed.json').result.state
+    const kept = golemsInPlay(failed).map((g) => UNSTABLE_OF[golemKind(g)].id)
+    expect(kept.length).toBeGreaterThan(0)
+    for (const card of UNSTABLE) expect(inCourt(failed, card), card).toBe(kept.includes(card))
+
+    const crisis = load('caretaker-resolution-crisis.json').result
+    const step = campaignState(crisis.state).step
+    expect(step?.kind === 'court' && UNSTABLE.includes(step.card)).toBe(true)
+    expect(crisis.continue.kind === 'ask' && crisis.continue.actions[0]!.type).toBe(EVENT_CONTINUE)
+    expect(crisis.state.log.some((l) => /^Unstable (Harvester|Seeker|Protector|Warrior): /.test(l))).toBe(true)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

@@ -363,6 +363,18 @@ describe('the player boards', () => {
       expect(board).toContain('title="Repair the Hull"')
     })
 
+    it("makes a damaged piece the button of the Unstable Protector's repair, on its owner's board", () => {
+      const state = withFlagship()
+      const hull = contentsOf(state.figures, BoardSlot.upgrade('blue', 'hull'))[0]!
+      const then: Action = { type: 'chapter/start' }
+      const prompt = 'Unstable Protector: repair one piece of your Flagship'
+      const repair: Action = { type: 'campaign/unstable-repair', faction: 'blue', figure: hull, rest: [], then, label: 'Repair your Hull' }
+      const cont: Continue = { kind: 'ask', faction: 'blue', prompt, actions: [repair] }
+      const board = boardOf(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue', cont })), 'blue')
+      expect(board.match(/pb-flagship-pick/g)).toHaveLength(1)
+      expect(board).toContain('title="Repair the Hull"')
+    })
+
     it('takes no click with no ask to answer, nor for an ask that is not about it', () => {
       const { state } = asking(flagshipAt(withFlagship(), 'Material'), 'Build')
       const plain = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' }))

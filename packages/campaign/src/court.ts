@@ -35,6 +35,10 @@ import {
   POLITICAL_INTRIGUE,
   SWORN_GUARDIANS,
   StandardActionsModule,
+  UNSTABLE_HARVESTER,
+  UNSTABLE_PROTECTOR,
+  UNSTABLE_SEEKER,
+  UNSTABLE_WARRIOR,
   attachedTo,
   drawCourtCard,
   contentsOf,
@@ -71,6 +75,7 @@ import { Favors, trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
+import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 
 /** The campaign Court's ten Guild cards, by the base ids their rules are written under. */
 export const CAMPAIGN_GUILDS = [
@@ -580,6 +585,13 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return { state: discardFromRow(outrageCrisis(opened), slot), continue: C.then(report) }
     case POLITICAL_INTRIGUE:
       return { state: buryFromRow(politicalCrisis(opened), slot), continue: C.then(report) }
+    case UNSTABLE_HARVESTER:
+    case UNSTABLE_SEEKER:
+    case UNSTABLE_PROTECTOR:
+    case UNSTABLE_WARRIOR:
+      // "Scrap this card if the Golem is not in play" (`unstable.ts`).
+      if (golemGone(opened, card)) return { state: leaveRow(opened, slot, scrapUnstable), continue: C.then(report) }
+      return unstableCrisis(opened, card, report)
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -993,6 +1005,13 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return bloomSecured(state, faction, then)
     case POLITICAL_INTRIGUE:
       return { state: politicalSecured(state, faction), continue: C.then(done(faction, card, then)) }
+    case UNSTABLE_HARVESTER:
+    case UNSTABLE_SEEKER:
+    case UNSTABLE_PROTECTOR:
+    case UNSTABLE_WARRIOR:
+      // Its Golem gone, the card goes from the discard the secure left it in to the scrap.
+      if (golemGone(state, card)) return { state: scrapUnstable(state, card), continue: C.then(then as Action) }
+      return { state: unstableSecured(state, faction, card), continue: C.then(done(faction, card, then)) }
     default:
       return undefined
   }

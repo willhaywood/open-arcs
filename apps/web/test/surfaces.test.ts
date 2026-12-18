@@ -150,7 +150,7 @@ describe('the campaign\'s own asks', () => {
     // The Caretaker's Golems: spent in the Prelude, their actions on the map or in a modal, and
     // the rival a released one goes to. A sweep seldom reaches them; few Golems ever wake.
     expect(lone('campaign/golem-spend')).toBe('prelude')
-    for (const type of ['campaign/golem-warrior', 'campaign/golem-repair', 'campaign/golem-seek']) {
+    for (const type of ['campaign/golem-warrior', 'campaign/golem-repair', 'campaign/golem-seek', 'campaign/unstable-repair']) {
       expect(lone(type), type).toBe('map')
     }
     for (const type of ['campaign/golem-harvest', 'campaign/golem-place']) {
