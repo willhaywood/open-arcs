@@ -1,29 +1,35 @@
 /**
- * What a Resolution card does, as data (docs/24 section 6).
+ * What a Resolution card does, as data (docs/24 section 6, docs/27 section 2.2).
  *
  * A Resolution card is a short list of moves: cards into the Court deck, out of the game or into
  * the player's hands, cards set aside for a later Resolution card, and laws and edicts in or out
  * of the rules booklet. Each fate's `resolve` (`fate-acts.ts`) returns them, worked out from the
  * table as the act ends, and the Intermission logs what each says.
  *
- * `applyEffects` applies one side of a card whole or not at all. Most of the cards they name are
- * carried into the next act, and those are not built: until every card one side of a Resolution
- * card names has rules, that side moves nothing and is logged as not applied yet (docs/24 section
- * 6). No side of an Act I card is ready, so none moves anything yet.
+ * A side is applied whole, and only from the rules version that built the cards it names
+ * (`resolutionApplies`, `resolution.ts`). Until then it is logged and moves nothing.
  *
  * `named` is how the card names what it moves, in this project's words ("the 2 Lesser Regents"),
  * so the log reads as the card does. The card ids are what a rule would move. The cards' text
  * stays the rule.
  */
 
-import { CourtPile, courtCard, move, place, register } from '@arcs/engine'
+import { CourtPile, findLore, move, place, register } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
+import { LORE_TAKEN } from './court.js'
 import { ACT_NAME } from './state.js'
-import type { Act } from './state.js'
+import type { Act, FateId } from './state.js'
 
 /** The Court cards scrapped from the game, in the Court cards' tracker. */
 export const COURT_SCRAP = 'campaign:court-scrap'
+
+/**
+ * The cards a fate's Resolution card set aside for its next Resolution card, in the Court cards'
+ * tracker. Only that card reads them, and it is reached only by a player who keeps the fate: one
+ * who takes another scraps them with the rest of the Fate Set (`choose-fate.ts`).
+ */
+export const SET_ASIDE = (fate: FateId): string => `campaign:set-aside:${fate}`
 
 export type Effect =
   /** Cards into the Court deck. */
@@ -38,9 +44,20 @@ export type Effect =
   | { readonly kind: 'law' | 'edict'; readonly id: string; readonly on: boolean; readonly named: string }
   /**
    * A step that reads the table: which cards it moves depends on what is in play. `text` is what
-   * it says, worked out as the act ends, and `cards` the cards it needs rules for.
+   * it says, worked out as the act ends, `cards` the cards it can put into play, and `apply` what
+   * it does. A step whose `apply` is not written yet cannot be applied.
    */
-  | { readonly kind: 'custom'; readonly text: string; readonly cards: readonly string[] }
+  | {
+      readonly kind: 'custom'
+      readonly text: string
+      readonly cards: readonly string[]
+      readonly apply?: (state: GameState) => GameState
+    }
+  /**
+   * A step that changes nothing the rules read: a card scrapped whose ability already ends with
+   * its fate (Spreading the Faith, Partisan Seizing). It is logged, and needs no rules.
+   */
+  | { readonly kind: 'record'; readonly text: string }
 
 /** What an effect does, as the log and the screen between acts say it. `fate` is the fate's name. */
 export function describeEffect(effect: Effect, fate: string): string {
@@ -59,6 +76,7 @@ export function describeEffect(effect: Effect, fate: string): string {
         ? `add the ${effect.named} ${effect.kind} to the rules booklet`
         : `scrap the ${effect.named} ${effect.kind} from the rules booklet`
     case 'custom':
+    case 'record':
       return effect.text
   }
 }
@@ -69,38 +87,6 @@ export function list(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
-/** Whether a card has rules: it is in the campaign's card table, which every Court rule reads. */
-function hasRules(card: string): boolean {
-  try {
-    courtCard(card)
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
- * Whether a side of a Resolution card can be applied: every card it names has rules, and every
- * effect is a move of cards. A law, an edict, a set-aside or a step that reads the table has no
- * rule to apply it by yet, so a side with one is not ready, whatever cards it names.
- */
-export function ready(effects: readonly Effect[]): boolean {
-  return effects.every((e) => {
-    switch (e.kind) {
-      case 'to-court-deck':
-      case 'scrap':
-        return e.cards.every(hasRules)
-      case 'gain':
-        return hasRules(e.card)
-      case 'set-aside':
-      case 'law':
-      case 'edict':
-      case 'custom':
-        return false
-    }
-  })
-}
-
 /** A card moved to a Court pile, from wherever it is, or out of the box if it was never dealt. */
 function moveCard(courtCards: GameState['courtCards'], card: string, to: string): GameState['courtCards'] {
   const held = courtCards.contents.has(to) ? courtCards : register(courtCards, to)
@@ -108,23 +94,72 @@ function moveCard(courtCards: GameState['courtCards'], card: string, to: string)
 }
 
 /**
- * One side of a player's Resolution card, applied whole, or not at all if it is not `ready`. The
- * Intermission shuffles the Court deck when the next act is set up, so a card added to it goes on
- * top for now.
+ * A card scrapped: out of the game, and out of the hands of whoever holds it as lore (the
+ * Caretaker's Golem Beacon), or they would keep what it does.
  */
-export function applyEffects(
-  state: GameState,
-  faction: FactionId,
-  effects: readonly Effect[],
-): { state: GameState; applied: boolean } {
-  if (!ready(effects)) {
-    return { state: { ...state, log: [...state.log, `${faction}'s Resolution: not applied yet, as its cards are not built`] }, applied: false }
+function scrap(state: GameState, card: string): GameState {
+  const courtCards = moveCard(state.courtCards, card, COURT_SCRAP)
+  if (!Object.values(state.lores).some((held) => held?.includes(card))) return { ...state, courtCards }
+  const lores = Object.fromEntries(Object.entries(state.lores).map(([f, held]) => [f, held?.filter((c) => c !== card)]))
+  return { ...state, courtCards, lores }
+}
+
+/**
+ * A card gained. A Guild card is secured. A lore card is held as a lore card taken from the Court
+ * is (`performTakeLore`): a lore card in the secured pile would be stealable and would do nothing.
+ */
+function gain(state: GameState, faction: FactionId, card: string): GameState {
+  if (findLore(card) === undefined) return { ...state, courtCards: moveCard(state.courtCards, card, CourtPile.secured(faction)) }
+  return {
+    ...state,
+    courtCards: moveCard(state.courtCards, card, LORE_TAKEN),
+    lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), card] },
   }
-  let courtCards = state.courtCards
+}
+
+/**
+ * A fate's set-aside cards scrapped with the rest of its Fate Set, when its player takes another
+ * fate for the next act (`SET_ASIDE`).
+ */
+export function scrapSetAside(state: GameState, fate: FateId): GameState {
+  const aside = state.courtCards.contents.get(SET_ASIDE(fate)) ?? []
+  return aside.reduce((s, card) => scrap(s, card), state)
+}
+
+/**
+ * One side of a player's Resolution card, applied whole: the caller has checked that the game's
+ * rules apply it (`resolutionApplies`). A card added to the Court deck goes to its bottom, and the
+ * next act's setup shuffles the deck (`dealActCourt`).
+ *
+ * A law or an edict, or a step with no `apply`, has no rules to apply it by, and throws: a fate's
+ * Resolution is not applied until every step of it is built.
+ */
+export function applyEffects(state: GameState, faction: FactionId, fate: FateId, effects: readonly Effect[]): GameState {
+  let next = state
   for (const e of effects) {
-    if (e.kind === 'to-court-deck') for (const card of e.cards) courtCards = moveCard(courtCards, card, CourtPile.deck())
-    else if (e.kind === 'scrap') for (const card of e.cards) courtCards = moveCard(courtCards, card, COURT_SCRAP)
-    else if (e.kind === 'gain') courtCards = moveCard(courtCards, e.card, CourtPile.secured(faction))
+    switch (e.kind) {
+      case 'to-court-deck':
+        for (const card of e.cards) next = { ...next, courtCards: moveCard(next.courtCards, card, CourtPile.deck()) }
+        break
+      case 'scrap':
+        for (const card of e.cards) next = scrap(next, card)
+        break
+      case 'gain':
+        next = gain(next, faction, e.card)
+        break
+      case 'set-aside':
+        for (const card of e.cards) next = { ...next, courtCards: moveCard(next.courtCards, card, SET_ASIDE(fate)) }
+        break
+      case 'law':
+      case 'edict':
+        throw new Error(`the ${e.named} ${e.kind} has no rules to apply it by yet`)
+      case 'custom':
+        if (e.apply === undefined) throw new Error(`the step "${e.text}" has no rules to apply it by yet`)
+        next = e.apply(next)
+        break
+      case 'record':
+        break
+    }
   }
-  return { state: { ...state, courtCards }, applied: true }
+  return next
 }

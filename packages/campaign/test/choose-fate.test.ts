@@ -28,6 +28,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
+import { COURT_SCRAP, SET_ASIDE, applyEffects } from '../src/effects.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
 const registry = campaignRegistry()
@@ -220,6 +221,27 @@ describe('the Act II objective card', () => {
     })
     for (const fate of FATES) expect(FATE[fate].actTwo).toBeGreaterThan(1)
     for (const fate of ACT_TWO_FATES) expect(actTwoCard(fate)).toBe(1)
+  })
+})
+
+describe('the cards set aside for a fate', () => {
+  /**
+   * "Scrap the rest of your Fate Set not in play" (p29, step F): the cards a Resolution card set
+   * aside for the fate's next one are in no play, so a player who takes another fate scraps them,
+   * and one who keeps it keeps them for its next Resolution card (docs/27 section 12, ruling 2).
+   */
+  it('are scrapped by a player who takes another fate, and kept by one who keeps it', () => {
+    const r = endAct(afterSetup(), MIXED)
+    const aside = (state: GameState, faction: FactionId, fate: FateId, card: string): GameState =>
+      applyEffects(state, faction, fate, [{ kind: 'set-aside', cards: [card], named: card, forAct: 2 }])
+    const state = aside(aside(r.state, 'red', 'steward', 'f01-11'), 'blue', 'advocate', 'f04-11')
+    // Red completed and keeps the Steward; blue completed and takes the fate drawn.
+    const chosen = chooseAll({ ...r, state }, (o) => (o[0]!['faction'] === 'blue' ? o.at(-1)! : o[0]!))
+    expect(nextFateOf(chosen.state, 'red')).toBe('steward')
+    expect(nextFateOf(chosen.state, 'blue')).not.toBe('advocate')
+    expect(contentsOf(chosen.state.courtCards, SET_ASIDE('steward'))).toEqual(['f01-11'])
+    expect(contentsOf(chosen.state.courtCards, SET_ASIDE('advocate'))).toEqual([])
+    expect(contentsOf(chosen.state.courtCards, COURT_SCRAP)).toContain('f04-11')
   })
 })
 

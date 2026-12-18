@@ -34,6 +34,7 @@ import {
   contentsOf,
   courtCard,
   hasGuild,
+  heldCard,
   move,
   place,
   placesInDeclared,
@@ -145,8 +146,8 @@ export function overseersAllow(state: GameState, faction: FactionId): boolean | 
  * Lattice Spies for its seize, which discards the card in the Prelude where the base rules ask
  * about seizing. Undefined for any other action.
  */
-function preludeCard(action: Action): string | undefined {
-  if (action.type === 'turn/lattice-seize') return LATTICE_SPIES
+function preludeCard(state: GameState, action: Action): string | undefined {
+  if (action.type === 'turn/lattice-seize') return heldCard(state, action['faction'] as FactionId, LATTICE_SPIES)
   return action.type === 'turn/prelude-guild' ? (action['card'] as string) : undefined
 }
 
@@ -157,7 +158,7 @@ function preludeCard(action: Action): string | undefined {
  * (`rules/turn.ts`).
  */
 export function discardedItself(before: GameState, after: GameState, action: Action): boolean {
-  const card = preludeCard(action)
+  const card = preludeCard(before, action)
   if (card === undefined) return false
   const faction = action['faction'] as FactionId
   return (

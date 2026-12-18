@@ -117,6 +117,12 @@ export interface CourtCard {
    * this card").
    */
   readonly keptOnOutrage?: boolean
+  /**
+   * The card whose rules this one plays by: a campaign printing of a base or campaign card, with
+   * an id of its own for its art and so that two copies can be in one Court (docs/27 section
+   * 2.3). Unset on every base card.
+   */
+  readonly printingOf?: string
 }
 
 const guild = (
@@ -383,8 +389,26 @@ export function securedCards(state: GameStateLike, faction: FactionId): readonly
   return state.courtCards.contents.get(CourtPile.secured(faction)) ?? []
 }
 
+/**
+ * The id a card's rules are written under: its own, or the card it is a printing of
+ * (`CourtCard.printingOf`). Every test for a card by its id reads this, so a printing plays as
+ * the card it prints. A card with no entry is its own.
+ */
+export function rulesOf(id: string): string {
+  return BY_ID.get(id)?.printingOf ?? id
+}
+
+/** Whether `faction` holds `cardId`, or a printing of it. */
 export function hasGuild(state: GameStateLike, faction: FactionId, cardId: string): boolean {
-  return securedCards(state, faction).includes(cardId)
+  return heldCard(state, faction, cardId) !== undefined
+}
+
+/**
+ * The card `faction` holds that plays by `cardId`'s rules: the card itself or a printing of it.
+ * A rule that spends or moves the card moves this one. With two copies held, the first.
+ */
+export function heldCard(state: GameStateLike, faction: FactionId, cardId: string): string | undefined {
+  return securedCards(state, faction).find((id) => rulesOf(id) === cardId)
 }
 
 /**

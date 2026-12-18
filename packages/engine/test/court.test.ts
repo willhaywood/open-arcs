@@ -3,16 +3,22 @@ import { describe, expect, it } from 'vitest'
 import {
   AGENTS_PER_FACTION,
   BASE_COURT,
+  CAMPAIGN_VOX,
   COURT_SLOTS,
   CourtPile,
   Location,
   RESOURCES,
   advance,
   contentsOf,
+  FATE_GUILD,
   courtCard,
   courtSlots,
   defaultRegistry,
+  hasGuild,
+  heldCard,
   metric,
+  move,
+  rulesOf,
   startGame,
 } from '../src/index.js'
 import type { Action, Continue, FactionId, GameState, RuleResult } from '../src/index.js'
@@ -40,6 +46,31 @@ describe('the deck', () => {
   it('has no duplicate ids and every id resolves', () => {
     expect(new Set(BASE_COURT.map((c) => c.id)).size).toBe(31)
     for (const c of BASE_COURT) expect(courtCard(c.id)).toEqual(c)
+  })
+})
+
+describe('printings', () => {
+  /**
+   * A carried card keeps its own id and plays by another card's rules (docs/27 section 2.3). No
+   * base or campaign card is a printing, so each plays by its own.
+   */
+  it("every base and campaign card's rules are its own", () => {
+    for (const c of [...BASE_COURT, ...CAMPAIGN_VOX, ...FATE_GUILD]) {
+      expect(c.printingOf).toBeUndefined()
+      expect(rulesOf(c.id)).toBe(c.id)
+    }
+    // A card with no entry, such as a lore card, is its own too.
+    expect(rulesOf('lore01')).toBe('lore01')
+  })
+
+  it('a held card is found by the card whose rules it plays by', () => {
+    const state = fresh()
+    const bards = 'bc25'
+    const held = { ...state, courtCards: move(state.courtCards, bards, CourtPile.secured('red')) }
+    expect(hasGuild(held, 'red', bards)).toBe(true)
+    expect(heldCard(held, 'red', bards)).toBe(bards)
+    expect(hasGuild(held, 'blue', bards)).toBe(false)
+    expect(heldCard(held, 'blue', bards)).toBeUndefined()
   })
 })
 

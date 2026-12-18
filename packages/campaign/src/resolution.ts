@@ -7,9 +7,9 @@
  *
  * Act I's Resolution card is the first of the two in each Fate Set (`fNN-04` for the Admiral).
  * Each fate's `resolve` (`fate-acts.ts`) says what its card does as effects, worked out from the
- * table as it stands when the act ends. A side is applied only once every card it names is built
- * (`applyEffects`), and no Act I side is yet: what each says is kept in
- * `CampaignState.resolutions`, a card for each act, and logged, and only the Power is taken.
+ * table as it stands when the act ends. What each says is kept in `CampaignState.resolutions`, a
+ * card for each act, and logged. A side is applied only under rules that built its cards
+ * (`resolutionApplies`, docs/27 section 2.1); otherwise only the Power is taken.
  *
  * The steps are this project's words for each card's, and the cards' text stays the rule.
  */
@@ -17,10 +17,10 @@
 import type { FactionId, GameState } from '@arcs/engine'
 
 import { applyEffects, describeEffect } from './effects.js'
-import { actOf, fateActOf } from './fate-acts.js'
+import { actOf, fateActOf, resolutionApplies } from './fate-acts.js'
 import { FATE, fateHeld, objectiveOf } from './fates.js'
 import { campaignState, withCampaignState } from './state.js'
-import type { Act, Resolution } from './state.js'
+import type { Act, FateId, Resolution } from './state.js'
 
 /**
  * One player's Resolve Fate: they resolve their Resolution card, and if they failed they lose the
@@ -29,7 +29,8 @@ import type { Act, Resolution } from './state.js'
  * dealt inert for an act it is not built for has none (docs/24 section 7.1). The Intermission
  * resolves each player in turn order, a step each (`intermission.ts`).
  *
- * The card's side is applied whole or not at all (`applyEffects`), after the Power is taken.
+ * The card's side is applied whole, after the Power is taken, or not at all: a fate whose
+ * carried cards are not built, or a game begun before they were, logs it as not applied.
  */
 export function resolveFate(state: GameState, faction: FactionId): GameState {
   const fate = fateHeld(state, faction)
@@ -50,10 +51,24 @@ export function resolveFate(state: GameState, faction: FactionId): GameState {
       ...steps.map((s) => `${faction}'s Resolution: ${s}`),
     ],
   }
-  const { state: next, applied } = applyEffects(lost, faction, effects)
-  const resolution: Resolution = { act: actOf(state), fate, completed, short: left, powerLost: left, steps, applied }
+  const act = actOf(state)
+  const applied = resolutionApplies(fate, act, state.rulesVersion)
+  const next = applied
+    ? applyEffects(lost, faction, fate, effects)
+    : { ...lost, log: [...lost.log, `${faction}'s Resolution: ${notApplied(fate, act)}`] }
+  const resolution: Resolution = { act, fate, completed, short: left, powerLost: left, steps, applied }
   const resolutions = campaignState(state).resolutions
   return withCampaignState(next, { resolutions: { ...resolutions, [faction]: [...(resolutions[faction] ?? []), resolution] } })
+}
+
+/**
+ * Why a fate's Resolution card for an act was not applied in a game: its cards are not built, or
+ * the game began before they were.
+ */
+export function notApplied(fate: FateId, act: Act): string {
+  return resolutionApplies(fate, act)
+    ? 'not applied, as this game began before its cards were built'
+    : 'not applied yet, as its cards are not built'
 }
 
 /**

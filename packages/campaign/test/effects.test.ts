@@ -1,0 +1,102 @@
+/**
+ * What a Resolution card's steps do when its side is applied (docs/27 section 2.2), and the rules
+ * version that turns a fate's side on (section 2.1). No fate's side is applied yet, so the steps
+ * are applied here directly, on a campaign table.
+ */
+
+import { CourtPile, GOLEM_BEACON, applyExternal, contentsOf, locationOf, startGame } from '@arcs/engine'
+import type { FactionId, GameState, RuleResult } from '@arcs/engine'
+import { describe, expect, it } from 'vitest'
+
+import { FATES, campaignOptions, campaignRegistry, fatesForSeats, notApplied, resolutionApplies } from '../src/index.js'
+import type { FateId } from '../src/index.js'
+import { LORE_TAKEN } from '../src/court.js'
+import { COURT_SCRAP, SET_ASIDE, applyEffects, scrapSetAside } from '../src/effects.js'
+import type { Effect } from '../src/effects.js'
+import { FATE_ACTS } from '../src/fate-acts.js'
+
+const registry = campaignRegistry()
+const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue']
+
+function afterSetup(fates: Partial<Record<FactionId, FateId>>): GameState {
+  let r: RuleResult = startGame(campaignOptions({ factions: SEATS, seed: 5, fates: fatesForSeats(SEATS, fates) }), registry)
+  while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
+    r = applyExternal(r, r.continue.actions[0]!, registry)
+  }
+  return r.state
+}
+
+const TABLE = afterSetup({ red: 'caretaker', yellow: 'partisan', blue: 'founder' })
+const pile = (s: GameState, card: string): string | undefined => locationOf(s.courtCards, card)
+const apply = (effects: readonly Effect[], state: GameState = TABLE): GameState =>
+  applyEffects(state, 'blue', 'founder', effects)
+
+describe('the steps of a Resolution card', () => {
+  it('add cards to the Court deck, whether never dealt or held', () => {
+    const held = apply([{ kind: 'gain', card: 'bc25', named: 'Galactic Bards' }])
+    const next = apply([{ kind: 'to-court-deck', cards: ['bc25', 'f06-05'], named: 'x' }], held)
+    expect(pile(next, 'bc25')).toBe(CourtPile.deck())
+    expect(pile(next, 'f06-05')).toBe(CourtPile.deck())
+  })
+
+  it('gain a Guild card into the secured pile, and a lore card into the hand of lore', () => {
+    const next = apply([
+      { kind: 'gain', card: 'bc25', named: 'Galactic Bards' },
+      { kind: 'gain', card: 'lore01', named: 'Tool Priests' },
+    ])
+    expect(contentsOf(next.courtCards, CourtPile.secured('blue'))).toContain('bc25')
+    // A lore card held as one taken from the Court is: in `state.lores`, where every lore rule
+    // looks, and not in the secured pile, where it could be stolen.
+    expect(next.lores['blue']).toContain('lore01')
+    expect(pile(next, 'lore01')).toBe(LORE_TAKEN)
+  })
+
+  it('scrap a card, and a lore card leaves the hand that holds it', () => {
+    // The Caretaker holds Golem Beacon as lore from setup.
+    expect(TABLE.lores['red']).toContain(GOLEM_BEACON)
+    const next = apply([
+      { kind: 'scrap', cards: [GOLEM_BEACON, 'f06-13'], named: 'x' },
+    ])
+    expect(next.lores['red']).not.toContain(GOLEM_BEACON)
+    expect(pile(next, GOLEM_BEACON)).toBe(COURT_SCRAP)
+    expect(pile(next, 'f06-13')).toBe(COURT_SCRAP)
+  })
+
+  it("set cards aside for the fate's next Resolution card, scrapped if its player takes another fate", () => {
+    const next = apply([{ kind: 'set-aside', cards: ['f02-08', 'f02-09'], named: 'x', forAct: 2 }])
+    expect(contentsOf(next.courtCards, SET_ASIDE('founder'))).toEqual(['f02-08', 'f02-09'])
+    const scrapped = scrapSetAside(next, 'founder')
+    expect(contentsOf(scrapped.courtCards, SET_ASIDE('founder'))).toEqual([])
+    expect(pile(scrapped, 'f02-08')).toBe(COURT_SCRAP)
+    // A fate with nothing set aside scraps nothing.
+    expect(scrapSetAside(TABLE, 'magnate')).toBe(TABLE)
+  })
+
+  it('apply a step that reads the table by its own rule, and log a record with nothing to move', () => {
+    const marked: Effect = {
+      kind: 'custom',
+      text: 'mark',
+      cards: [],
+      apply: (s) => ({ ...s, log: [...s.log, 'marked'] }),
+    }
+    const next = apply([marked, { kind: 'record', text: 'scrap Partisan Seizing' }])
+    expect(next.log.at(-1)).toBe('marked')
+    expect(next.courtCards).toBe(TABLE.courtCards)
+  })
+
+  it('refuse a law, an edict or a step with no rule to apply it by', () => {
+    expect(() => apply([{ kind: 'law', id: 'f01-08', on: true, named: 'Imperial Protectors' }])).toThrow(/no rules/)
+    expect(() => apply([{ kind: 'edict', id: 'x', on: false, named: 'Use Imperial Foundries' }])).toThrow(/no rules/)
+    expect(() => apply([{ kind: 'custom', text: 'unwritten', cards: [] }])).toThrow(/no rules/)
+  })
+})
+
+describe('the rules version a Resolution card is applied from', () => {
+  it('applies no fate\'s card yet, in either act, and says so', () => {
+    for (const fate of Object.keys(FATE_ACTS) as FateId[]) {
+      expect(resolutionApplies(fate, 1)).toBe(false)
+      expect(resolutionApplies(fate, 2)).toBe(false)
+    }
+    for (const fate of FATES) expect(notApplied(fate, 1)).toBe('not applied yet, as its cards are not built')
+  })
+})

@@ -41,7 +41,8 @@ import {
   SWORN_GUARDIANS,
   courtCard,
   hasGuild,
-  securedCards,
+  heldCard,
+  rulesOf,
 } from '../court.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
@@ -662,7 +663,7 @@ function performLatticeSeize(
 ): RuleResult {
   const next: GameState = {
     ...state,
-    courtCards: move(state.courtCards, LATTICE_SPIES, CourtPile.discard()),
+    courtCards: move(state.courtCards, heldCard(state, faction, LATTICE_SPIES) ?? LATTICE_SPIES, CourtPile.discard()),
     seized: faction,
     log: [...state.log, `${faction} seized the initiative with Lattice Spies`],
   }
@@ -1087,7 +1088,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
        * buried card (bottom of the court deck), not a kept one (docs/20 B2). Every other guild
        * card is kept as before.
        */
-      const buried = stolen === SWORN_GUARDIANS
+      const buried = rulesOf(stolen) === SWORN_GUARDIANS
       const next: GameState = {
         ...state,
         courtCards: move(
@@ -1144,7 +1145,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
         const victim = next.factions.find(
           (e) =>
             e !== faction &&
-            !securedCards(next, e).includes(SWORN_GUARDIANS) &&
+            !hasGuild(next, e, SWORN_GUARDIANS) &&
             !keepersTrustBars(next, e, faction, r) &&
             tokenOf(next, e, r) !== undefined,
         )

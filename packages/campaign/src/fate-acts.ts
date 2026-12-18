@@ -101,6 +101,25 @@ export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VER
   return FATE_ACTS[fate]?.[act] !== undefined && (BUILT_FROM[fate]?.[act] ?? 1) <= rulesVersion
 }
 
+/**
+ * The rules version each fate's Resolution card for an act is applied from (docs/27 section 2.1).
+ * Every game that passed an Intermission before a fate's carried cards were built recorded that
+ * fate's Resolution as not applied, and answered the next act's questions on that table: applied
+ * on replay, it would change the Court and the journal would stop replaying. So a Resolution is
+ * applied from the version that built its cards, here, and a game begun before plays it as it
+ * did. None is yet. The Act II Resolutions name Act III's cards, so the gate is per act.
+ */
+const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {}
+
+/**
+ * Whether a fate's Resolution card for an act is applied, under a game's rules
+ * (`GameState.rulesVersion`); without them, the newest.
+ */
+export function resolutionApplies(fate: FateId, act: Act, rulesVersion: number = RULES_VERSION): boolean {
+  const from = RESOLVED_FROM[fate]?.[act]
+  return from !== undefined && from <= rulesVersion
+}
+
 /** A fate's record for an act it is built for. */
 export function fateAct(fate: FateId, act: Act): FateAct {
   const entry = FATE_ACTS[fate]?.[act]
