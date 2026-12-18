@@ -50,6 +50,8 @@ import {
   parseResourceToken,
   pick,
   place,
+  planetResource,
+  provokeOutrage,
   register,
   roll,
   rules,
@@ -88,6 +90,8 @@ const COUNCIL_INTRIGUE = 'cc12'
 const DIPLOMATIC_FIASCO = 'cc13'
 const SONG_OF_FREEDOM = 'cc14'
 const BLIGHT_LOOMS = 'cc15'
+/** The base card the Partisan's two Outrage Spreads print, which gives them a Crisis here only. */
+const OUTRAGE_SPREADS = 'bc28'
 
 /** The fifteen cards, in the order the deck is shuffled from. */
 export const CAMPAIGN_COURT: readonly string[] = [...CAMPAIGN_GUILDS, ...CAMPAIGN_VOX.map((c) => c.id)]
@@ -270,17 +274,31 @@ function agentsHome(state: GameState, slot: number): GameState {
   return { ...state, figures }
 }
 
+/** A card to the Court discard pile. */
+function discard(state: GameState, card: string): GameState {
+  return {
+    ...said(state, `${courtCard(card).name} was discarded`),
+    courtCards: move(state.courtCards, card, CourtPile.discard()),
+  }
+}
+
 /**
  * A Crisis takes a card out of the row: "return all agents on it and draw a card from the Court
- * deck to refill the Court" (p18).
+ * deck to refill the Court" (p18). `away` is where the card goes.
  */
-function buryFromRow(state: GameState, slot: number): GameState {
+function leaveRow(state: GameState, slot: number, away: (state: GameState, card: string) => GameState): GameState {
   const card = cardIn(state, slot)
   if (card === undefined) return state
-  const refilled = refill(bury(agentsHome(state, slot), card), slot)
+  const refilled = refill(away(agentsHome(state, slot), card), slot)
   const drawn = cardIn(refilled, slot)
   return drawn === undefined ? refilled : said(refilled, `${courtCard(drawn).name} was drawn into the Court in its place`)
 }
+
+/** A Crisis that buries its card. */
+const buryFromRow = (state: GameState, slot: number): GameState => leaveRow(state, slot, bury)
+
+/** A Crisis that discards its card: Outrage Spreads (docs/27 section 2.4). */
+const discardFromRow = (state: GameState, slot: number): GameState => leaveRow(state, slot, discard)
 
 // --- lore in the Court ---------------------------------------------------------------------
 
@@ -557,6 +575,8 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return songCrisis(opened, report)
     case BLIGHT_LOOMS:
       return { state: buryFromRow(bloom(opened), slot), continue: C.then(report) }
+    case OUTRAGE_SPREADS:
+      return { state: discardFromRow(outrageCrisis(opened), slot), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -863,6 +883,26 @@ function bloom(state: GameState): GameState {
     ...(short.length > 0 ? [`Blight Looms: no Blight was left to place in ${short.join(', ')}`] : []),
   )
   return markStep({ ...next, figures, damaged }, [...mended, ...placed])
+}
+
+/**
+ * Outrage Spreads, which the Partisan's Resolution card carries into Act II: "Crisis: every player
+ * Provokes Outrage of the rolled planet. Discard this card." The rolled planet is the one of the
+ * rolled symbol in the rolled cluster, of the type it is now (`planetResource`), so a changed type
+ * counts. Each player provokes it in initiative order (docs/27 section 3). A cluster out of play
+ * has no planet, and nobody provokes anything.
+ */
+function outrageCrisis(state: GameState): GameState {
+  const rolled = campaignState(state).lastEvent
+  if (rolled === undefined) return said(state, 'Outrage Spreads: no dice have been rolled')
+  const planet = state.board.systems.find((s) => system(s).cluster === rolled.cluster && system(s).symbol === rolled.symbol)
+  const type = planet === undefined ? undefined : planetResource(state, planet)
+  if (planet === undefined || type === undefined) {
+    return said(state, `Outrage Spreads: cluster ${rolled.cluster} has no ${rolled.symbol} planet in play`)
+  }
+  let next = markStep(said(state, `Outrage Spreads: every player provokes ${type} Outrage, the type of ${planet}`), [planet])
+  for (const faction of state.initiativeOrder) next = provokeOutrage(next, faction, type)
+  return next
 }
 
 // --- the Vox cards, secured ----------------------------------------------------------------

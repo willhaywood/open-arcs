@@ -1,7 +1,7 @@
 /**
  * What a Resolution card's steps do when its side is applied (docs/27 section 2.2), and the rules
- * version that turns a fate's side on (section 2.1). No fate's side is applied yet, so the steps
- * are applied here directly, on a campaign table.
+ * version that turns a fate's side on (section 2.1). The steps are applied here directly, on a
+ * campaign table.
  */
 
 import { CourtPile, GOLEM_BEACON, applyExternal, contentsOf, locationOf, startGame } from '@arcs/engine'
@@ -13,7 +13,7 @@ import type { FateId } from '../src/index.js'
 import { LORE_TAKEN } from '../src/court.js'
 import { COURT_SCRAP, SET_ASIDE, applyEffects, scrapSetAside } from '../src/effects.js'
 import type { Effect } from '../src/effects.js'
-import { FATE_ACTS } from '../src/fate-acts.js'
+import { FATE_ACTS, fateAct } from '../src/fate-acts.js'
 
 const registry = campaignRegistry()
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue']
@@ -92,11 +92,32 @@ describe('the steps of a Resolution card', () => {
 })
 
 describe('the rules version a Resolution card is applied from', () => {
-  it('applies no fate\'s card yet, in either act, and says so', () => {
+  /** The fates whose Act I card is applied under the newest rules, and the version each is from. */
+  const APPLIED: Partial<Record<FateId, number>> = { partisan: 8 }
+
+  it('applies the cards built, each from its version, and says why the others are not', () => {
     for (const fate of Object.keys(FATE_ACTS) as FateId[]) {
-      expect(resolutionApplies(fate, 1)).toBe(false)
+      const from = APPLIED[fate]
+      expect(resolutionApplies(fate, 1)).toBe(from !== undefined)
+      if (from !== undefined) {
+        expect(resolutionApplies(fate, 1, from)).toBe(true)
+        expect(resolutionApplies(fate, 1, from - 1)).toBe(false)
+      }
       expect(resolutionApplies(fate, 2)).toBe(false)
     }
-    for (const fate of FATES) expect(notApplied(fate, 1)).toBe('not applied yet, as its cards are not built')
+    for (const fate of FATES) {
+      if (APPLIED[fate] === undefined) expect(notApplied(fate, 1)).toBe('not applied yet, as its cards are not built')
+      else expect(notApplied(fate, 1)).toBe('not applied, as this game began before its cards were built')
+    }
+  })
+
+  it("applies both sides of each card that is applied, on a table where the fate is seated", () => {
+    for (const fate of (Object.keys(FATE_ACTS) as FateId[]).filter((f) => resolutionApplies(f, 1))) {
+      const table = afterSetup({ red: fate, yellow: fate === 'founder' ? 'steward' : 'founder' })
+      for (const completed of [true, false]) {
+        const effects = fateAct(fate, 1).resolve(table, 'red', completed)
+        expect(() => applyEffects(table, 'red', fate, effects)).not.toThrow()
+      }
+    }
   })
 })

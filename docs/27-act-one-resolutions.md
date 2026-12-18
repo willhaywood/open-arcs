@@ -526,6 +526,31 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   replayed on main and on the branch to the same state, log and question; the six that fail on
   main fail the same way.
 
+### 11.2 As built (PR R1)
+
+- **The version.** Rules version 8, and `RESOLVED_FROM` holds `partisan: { 1: 8 }`. A game
+  recorded under 7 logs "not applied, as this game began before its cards were built" and moves
+  nothing.
+- **The printings** are `CARRIED_GUILD` and `CARRIED_VOX` in the engine's `court.ts`, each entry a
+  copy of the printed card under its own id (`printing`). `hasCrisis` reads `CARRIED_VOX`.
+  `SHIP_PLACERS` and `UNION_SUITS` needed no change, against the table in section 3: both are keyed
+  by the rules id, and the Prelude finds the card held under it (`heldCard`).
+- **The Crisis** is `outrageCrisis` in the campaign's `court.ts`, and `discardFromRow` shares
+  `leaveRow` with `buryFromRow`. The rolled planet is marked on the step. A rolled cluster with no
+  planet of the symbol in play provokes nothing, and the card is still discarded.
+- **The steps.** The failed side's last step stays one `custom` with the text it had, which says
+  both parts, and its `apply` clears every Outrage the Partisan holds. Scrapping Partisan Seizing
+  moves nothing, as the fate holds it.
+- **Sycophants during the Crisis.** Its holder is offered the ships. The card names no turn or
+  step, and its FAQ has it trigger during a battle, so the default stands.
+- **The screen.** The fate reader lists the ten cards (`gained` and `toCourt` in `fates.ts`), and
+  the art lists and both deploy trims keep their art. The Crisis text is in `CRISIS_RULE`.
+- **Saves.** Three `partisan-resolution-` games of three: Act II's first question after a
+  completed and after a failed objective, and the Court Crisis of an Outrage Spreads in Act II.
+- **Checks.** Same-seed against main, none of the 2,850 games changed. The 106 saves on file
+  replayed on main and on the branch to the same state, log and question, the six that fail on
+  main failing the same way.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.

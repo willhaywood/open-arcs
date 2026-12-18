@@ -170,6 +170,26 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     actTwo: 15,
     cards: [INFORMANTS],
     abilities: [{ id: PARTISAN_SEIZING, name: 'Partisan Seizing' }],
+    // What its Act I Resolution card carries into Act II (`partisan.ts`).
+    gained: [
+      {
+        id: 'f06-10',
+        name: 'Galactic Bards',
+        when: 'at the end of Act I if the objective is complete, and into the Court deck if not',
+      },
+    ],
+    toCourt: [
+      ...['f06-05', 'f06-06', 'f06-07', 'f06-08', 'f06-09'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete',
+      })),
+      ...['f06-11', 'f06-12', 'f06-13', 'f06-14'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective failed',
+      })),
+    ],
     advances: ['1 each time they get the initiative', '2 for each ambition won without its Outrage'],
     when: 'at any time',
   },

@@ -34,6 +34,7 @@ import {
   Prelude,
   RESOURCES,
   TurnModule,
+  clearOutrage,
   contentsOf,
   courtCard,
   hasGuild,
@@ -141,6 +142,9 @@ export const PARTISAN_ACT_ONE: FateAct = {
         kind: 'custom',
         text: `scrap Partisan Seizing and clear their Outrage${outrage.length === 0 ? ', of which they had none' : ` (${list(outrage)})`}`,
         cards: [PARTISAN_SEIZING],
+        // Partisan Seizing is the fate's (`isPartisan`), and a player who failed takes another
+        // fate, so scrapping it moves nothing. Clearing returns the agents on the Outrage slots.
+        apply: (s) => clearOutrage(s, faction, s.outraged[faction] ?? []),
       },
     ]
   },
