@@ -220,10 +220,13 @@ describe('the end of Act I', () => {
     expect(r.state.act).toBe(1)
   })
 
-  it('applies no side of a Resolution card, as each names a card not yet built', () => {
+  it('applies no side of a Resolution card in a game that records no rules version', () => {
     const r = endActOne(afterSetup().state, { red: 3 })
     for (const f of SEATS) expect(resolutionOf(r.state, f, 1)).toMatchObject({ act: 1, applied: false })
-    expect(r.state.log.filter((l) => l.endsWith("Resolution: not applied yet, as its cards are not built"))).toHaveLength(4)
+    // Each says why: its cards are not built, or, for one built since (the Magnate's, blue's
+    // here), the game began before they were.
+    expect(r.state.log.filter((l) => /Resolution: not applied(?: yet)?, as /.test(l))).toHaveLength(4)
+    expect(r.state.log).toContain("blue's Resolution: not applied, as this game began before its cards were built")
   })
 })
 

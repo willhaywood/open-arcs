@@ -5,11 +5,13 @@
  * (docs/10 section 2ca). The column draws it only when given somewhere to send the click, which
  * the app does for a game with an Empire, so a base game has no panel.
  *
+ * And the Cartels' supply, drawn as a count on the row of the ambition it counts toward.
+ *
  * Rendered to markup, with no browser.
  */
 
 import { campaignOptions, fatesForSeats } from '@arcs/campaign'
-import { startGame } from '@arcs/engine'
+import { CourtPile, place, startGame } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -50,5 +52,26 @@ describe('the ambition column', () => {
     expect(hasEmpire(state)).toBe(false)
     const markup = renderToStaticMarkup(createElement(AmbitionTrack, { state }))
     expect(markup).not.toContain('empire-panel')
+  })
+})
+
+describe("the Cartels' supply on the ambition rows", () => {
+  /**
+   * The Magnate's Material, Psionic, Relic and Weapon Cartels held by red. Each count sits on the
+   * row its supply counts toward: Tycoon, Empath and Keeper. The Weapon Cartel's counts toward
+   * none, by its errata, so it has no count.
+   */
+  it('draws each on the row of its ambition, and the Weapon Cartel on none', () => {
+    const base = startGame({ factions: ['red', 'yellow', 'blue'], seed: 3, board: 'Board3MixUp' }).state
+    const held = ['f03-07', 'f03-09', 'f03-10', 'f03-11']
+    const state = { ...base, courtCards: place(base.courtCards, held, CourtPile.secured('red')) }
+    const markup = renderToStaticMarkup(createElement(AmbitionTrack, { state })).replaceAll('&#x27;', "'")
+    const counts = [...markup.matchAll(/<span class="amb-cartel" style="top:([\d.]+%)[^"]*" data-tip="([^"]*)"/g)]
+    expect(counts.map((m) => [m[1], m[2]!.slice(0, m[2]!.indexOf(':'))])).toEqual([
+      ['27.5%', "red's Material Cartel"],
+      ['93.5%', "red's Psionic Cartel"],
+      ['77%', "red's Relic Cartel"],
+    ])
+    expect(counts[1]![2]).toContain("count toward red's Empath")
   })
 })

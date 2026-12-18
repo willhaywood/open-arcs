@@ -111,6 +111,7 @@ export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VER
  */
 const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
   partisan: { 1: 8 },
+  magnate: { 1: 9 },
 }
 
 /**

@@ -45,8 +45,26 @@ export const MINING_INTEREST = 'bc02'
 export const SHIPPING_INTEREST = 'bc09'
 export const MATERIAL_CARTEL = 'bc03'
 export const FUEL_CARTEL = 'bc06'
+/** The Magnate's three Cartels with no base card (docs/27 section 4). */
+export const WEAPON_CARTEL = 'f03-09'
+export const PSIONIC_CARTEL = 'f03-10'
+export const RELIC_CARTEL = 'f03-11'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
+
+/**
+ * The Cartels, by the card whose rules each plays by, and the resource whose supply it keeps: the
+ * base game's two and the three the Magnate's Resolution card adds. Each prints "You keep the
+ * <resource> supply on here", "After scoring, Rivals discard all <resource>" and "You may discard
+ * this to steal 1 <resource>". The supply's own rules are `cartelSupply`'s (`control.ts`).
+ */
+export const CARTELS: readonly (readonly [card: string, resource: Resource])[] = [
+  [MATERIAL_CARTEL, 'Material'],
+  [FUEL_CARTEL, 'Fuel'],
+  [WEAPON_CARTEL, 'Weapon'],
+  [PSIONIC_CARTEL, 'Psionic'],
+  [RELIC_CARTEL, 'Relic'],
+]
 
 /** Cards whose Prelude places three ships in a system you rule (`game-common.scala:1814`). */
 export const SHIP_PLACERS: readonly string[] = ['bc12', 'bc13', 'bc14', 'bc15']
@@ -296,8 +314,9 @@ function printing(id: string, of: string): CourtCard {
 }
 
 /**
- * Guild cards an Act I Resolution card carries into Act II that print a base card (docs/27
- * section 2.3). Each plays by the card it prints (`rulesOf`) and keeps its own id, for its art.
+ * Guild cards an Act I Resolution card carries into Act II (docs/27 section 2.3). A printing of a
+ * base card plays by the card it prints (`rulesOf`) and keeps its own id, for its art. The rest
+ * are new, with rules of their own.
  */
 export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Partisan's (f06-04).
@@ -309,6 +328,15 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   printing('f06-10', 'bc25'), // Galactic Bards
   printing('f06-11', 'bc10'), // Spacing Union
   printing('f06-12', 'bc11'), // Arms Union
+  // The Magnate's (f03-03).
+  printing('f03-04', 'bc23'), // Elder Broker
+  printing('f03-05', 'bc24'), // Relic Fence
+  printing('f03-06', 'bc12'), // Prison Wardens
+  printing('f03-07', 'bc03'), // Material Cartel
+  printing('f03-08', 'bc06'), // Fuel Cartel
+  guild(WEAPON_CARTEL, 'Weapon Cartel', 'Weapon', 2),
+  guild(PSIONIC_CARTEL, 'Psionic Cartel', 'Psionic', 2),
+  guild(RELIC_CARTEL, 'Relic Cartel', 'Relic', 2),
 ]
 
 /**

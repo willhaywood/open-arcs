@@ -14,7 +14,7 @@ import { connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
 import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from './ids.js'
-import { FUEL_CARTEL, MATERIAL_CARTEL, courtCard, hasGuild } from './court.js'
+import { CARTELS, courtCard, hasGuild } from './court.js'
 import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_SOLIDARITY, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
 import { RESOURCES, ResourceSlot, countResource, slotCapacity, supplyOf, usableSlots } from './resources.js'
 import type { Resource } from './resources.js'
@@ -203,17 +203,19 @@ export function slotsOf(state: SlotView, faction: FactionId): LocationId[] {
 
 /**
  * The supply a Cartel keeps for its holder: "You keep the <resource> supply on here. (You add it
- * to Tycoon but can't spend it.)" The whole supply of that kind, while `faction` holds its Cartel.
- * The official FAQ: a player has the resources on Cartel cards. They count for the ambitions and
- * for Keeper's cards, and cannot be spent or stolen.
+ * to Tycoon but can't spend it.)" The whole supply of that kind, while `faction` holds its Cartel
+ * (`CARTELS`). The official FAQ: a player has the resources on Cartel cards. They count for the
+ * ambitions and for Keeper's cards, and cannot be spent or stolen. Which ambition each counts
+ * toward is `metric`'s: the Weapon Cartel's counts toward none, by its errata, but its holder has
+ * those Weapons wherever a rule counts Weapons held (`weaponReach`).
  */
 export function cartelSupply(
   state: Pick<GameState, 'resources' | 'courtCards'>,
   faction: FactionId,
   r: Resource,
 ): number {
-  const cartel = r === 'Material' ? MATERIAL_CARTEL : r === 'Fuel' ? FUEL_CARTEL : undefined
-  return cartel !== undefined && hasGuild(state, faction, cartel) ? supplyOf(state.resources, r).length : 0
+  const held = CARTELS.some(([cartel, resource]) => resource === r && hasGuild(state, faction, cartel))
+  return held ? supplyOf(state.resources, r).length : 0
 }
 
 /**

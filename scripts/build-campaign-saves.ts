@@ -118,6 +118,9 @@ const STEPS = 3000
 /** Games tried for the Partisan's Resolution saves: about one in thirty completes the objective. */
 const PARTISAN_SEEDS = 600
 
+/** Games tried for the Magnate's Resolution saves (`magnateResolution`). */
+const MAGNATE_SEEDS = 600
+
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
 /** Games played on from a break for Resettle's save (`resettled`). */
@@ -1321,6 +1324,66 @@ function partisanResolution(): Parked[] {
 }
 
 /**
+ * The Magnate's Act I Resolution card (docs/27 PR R2), in games of three with blue the Magnate,
+ * recorded as a new game records them. Three saves: Act II's first question after a completed
+ * objective, from a game that returned an Interest from the Court discard pile if one does; the
+ * same after a failed objective, with the 5 Cartels in the Court; and a Prelude in Act II where a
+ * player holding the Weapon, Psionic or Relic Cartel may steal with it.
+ */
+function magnateResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  const newCartels = ['f03-09', 'f03-10', 'f03-11']
+  const returned = "blue's Resolution: return "
+  let completed: (Parked & { interest: boolean }) | undefined
+  let failed: Parked | undefined
+  let steal: Parked | undefined
+  const found = (): boolean => completed?.interest === true && failed !== undefined && steal !== undefined
+  for (let seed = 1; seed <= MAGNATE_SEEDS && !found(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'blue')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          const interest = r.state.log.some((l) => l.startsWith(returned))
+          if (completed === undefined || (interest && !completed.interest)) {
+            const back = interest ? ', and an Interest is back from the Court discard pile' : ''
+            const what = `${first}. blue completed the Magnate's objective: Elder Broker, Relic Fence and Prison Wardens are in the Court${back}`
+            completed = { file: 'magnate-resolution-completed.json', what, seed, options, result: r, interest }
+          }
+          break
+        }
+        failed ??= {
+          file: 'magnate-resolution-failed.json',
+          what: `${first}. blue failed the Magnate's objective: the 5 Cartels are in the Court`,
+          seed,
+          options,
+          result: r,
+        }
+        if (steal !== undefined) break
+      }
+      const stealing = ask.actions.find(
+        (a) => a.type === 'turn/prelude-guild' && a['ability'] === 'cartel' && newCartels.includes(String(a['card'])),
+      )
+      if (done === false && stealing !== undefined) {
+        const what = `${ask.faction} holds the ${courtCard(String(stealing['card'])).name}, at a Prelude with its steal on offer`
+        steal = { file: 'magnate-resolution-steal.json', what, seed, options, result: r }
+        break
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  if (completed === undefined) throw new Error(`no Magnate in ${MAGNATE_SEEDS} games of three completed their objective`)
+  if (failed === undefined) throw new Error('no Magnate failed their objective')
+  if (steal === undefined) throw new Error('no game reached a steal with a new Cartel')
+  return [completed, failed, steal]
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -1889,7 +1952,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1990,6 +2053,14 @@ const readme = [
   'Court, and blue\'s Outrage is cleared. `partisan-resolution-crisis.json` is a failed game later in Act',
   'II, stopped on the Court Crisis of an Outrage Spreads: every player provoked Outrage of the',
   'rolled planet\'s type, and the card was discarded.',
+  '',
+  'The `magnate-resolution-` games are games of three with blue the Magnate, recorded under the',
+  'rules a new game is. `magnate-resolution-completed.json` is Act II\'s first question after blue',
+  'completed the objective: Elder Broker, Relic Fence and Prison Wardens are in the Court, row or',
+  'deck, the 5 Cartels are scrapped with the rest of the Magnate\'s Fate Set, and an Interest is',
+  'back from the Court discard pile. `magnate-resolution-failed.json` is the same question after',
+  'blue failed it: the 5 Cartels are in the Court. In `magnate-resolution-steal.json` a player',
+  'holding the Weapon, Psionic or Relic Cartel is at a Prelude with its steal on offer.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

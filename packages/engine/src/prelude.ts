@@ -28,11 +28,10 @@ import type { StandardAction, Suit } from './cards.js'
 import { CardLocation, Location, parseFigureId } from './ids.js'
 import type { FactionId } from './ids.js'
 import {
+  CARTELS,
   ELDER_BROKER,
   FARSEERS,
-  FUEL_CARTEL,
   GATEKEEPERS,
-  MATERIAL_CARTEL,
   MINING_INTEREST,
   RELIC_FENCE,
   SHIPPING_INTEREST,
@@ -106,7 +105,7 @@ export type GuildPrelude =
   | { kind: 'farseers'; card: string }
   /** Mining / Shipping Interest: fill every open slot with one resource type. */
   | { kind: 'fill-slots'; card: string; resource: Resource }
-  /** Material / Fuel Cartel: steal that one resource from a rival. */
+  /** A Cartel: steal its one resource from a rival. */
   | { kind: 'cartel'; card: string; rival: FactionId; resource: Resource }
   /** The four Unions: take a card of their suit out of a played pile. */
   | { kind: 'take-played'; card: string; taken: string; from: FactionId }
@@ -141,8 +140,7 @@ const DISCARD_TO_ACT: readonly string[] = [
   SILVER_TONGUES,
   MINING_INTEREST,
   SHIPPING_INTEREST,
-  MATERIAL_CARTEL,
-  FUEL_CARTEL,
+  ...CARTELS.map(([cartel]) => cartel),
   GATEKEEPERS,
   ...PLACES_SHIPS,
 ]
@@ -350,15 +348,12 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
   }
 
   /*
-   * Material / Fuel Cartel — take that resource off a rival. Sworn Guardians blocks it, and so
+   * The Cartels (`CARTELS`) take that resource off a rival. Sworn Guardians blocks it, and so
    * does the rival's Keeper's Trust whenever the thief has that resource. The holder has the
    * supply on the Cartel (the official FAQ, `hasResource`), so Keeper's Trust bars a Cartel's steal
    * until that supply is empty and the holder has none of it in their slots.
    */
-  for (const [cartel, resource] of [
-    [MATERIAL_CARTEL, 'Material'],
-    [FUEL_CARTEL, 'Fuel'],
-  ] as const) {
+  for (const [cartel, resource] of CARTELS) {
     const card = held(cartel)
     if (card === undefined) continue
     for (const rival of state.factions) {

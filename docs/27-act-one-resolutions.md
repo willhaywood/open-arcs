@@ -551,6 +551,41 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   replayed on main and on the branch to the same state, log and question, the six that fail on
   main failing the same way.
 
+### 11.3 As built (PR R2)
+
+- **The version.** Rules version 9, and `RESOLVED_FROM` holds `magnate: { 1: 9 }`. A game
+  recorded under 8 logs "not applied, as this game began before its cards were built" and moves
+  nothing.
+- **The printings.** Elder Broker, Relic Fence, Prison Wardens and the Material and Fuel Cartels
+  are printings in `CARRIED_GUILD`. The Weapon, Psionic and Relic Cartels are new cards in the same
+  list, with no `printingOf`. As in R1, the table in section 4 lists call sites that needed no
+  change: Trade, Pressgang, Execute, the Prelude gain, Relic Fence's mark and `SHIP_PLACERS` read
+  the rules id since R0. A player holding both Elder Brokers is offered Trade once, and each card
+  is discarded for its own three resources.
+- **The Cartel table** is `CARTELS` in the engine's `court.ts`, card to resource, the base game's
+  two first. `cartelSupply`, the after-scoring discard (`applyCartels`), the Prelude steal and the
+  discard for nothing read it. `metric` adds the Psionic supply to Empath and the Relic supply to
+  Keeper, and `weaponReach` adds the Weapon supply. Keeper's cards (`hasResource`) already read
+  `cartelSupply`. No base game holds a new Cartel, so none of this changes one.
+- **The ambition track** draws the Psionic and Relic Cartels' counts on the Empath and Keeper rows,
+  as it draws the Material and Fuel ones on Tycoon's. The Weapon Cartel has none.
+- **The Interests.** The completed side's step stays one `custom` with the text it had, as R1's
+  did, and its `apply` moves each Interest in the Court discard pile to the Court deck.
+- **The rulings** stand as defaults. Rivals gain from the supply as before, and only their slots
+  are discarded after scoring, so a Pirate Hoard keeps its resources.
+- **The screen.** The fate reader lists the eight cards (`toCourt` in `fates.ts`), and the art
+  lists and both deploy trims keep their art. The Interests are base cards and are not listed.
+- **Saves.** Three `magnate-resolution-` games of three: Act II's first question after a
+  completed objective, with Mining Interest back from the discard pile, and after a failed one,
+  and a Prelude where blue holds the Relic Cartel with its steal on offer. The save script's
+  Planet Breaker games seat a Magnate, so under version 9 its search finds other games; the saves
+  on file, recorded under older versions, are kept as they are.
+- **Checks.** Same-seed against main, none of the 2,850 games changed. The 109 saves on file
+  replayed on main and on the branch to the same state and question, the six that fail on main
+  failing the same way. In 29 of them, games past the Intermission with a Magnate, one log line
+  differs: the Magnate's note now says the game began before its cards were built, where main
+  says they are not built.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.

@@ -14,8 +14,8 @@
  * If the artwork is missing the panel falls back to a plain readable list.
  */
 
-import { AMBITIONS, FUEL_CARTEL, MATERIAL_CARTEL, RESOURCES, ResourceSlot, contentsOf, courtCard, hasGuild, phantomHolding, supplyOf } from '@arcs/engine'
-import type { Action, Ambition, AmbitionMarker, Continue, GameState } from '@arcs/engine'
+import { AMBITIONS, CARTELS, RESOURCES, ResourceSlot, contentsOf, courtCard, hasGuild, phantomHolding, supplyOf } from '@arcs/engine'
+import type { Action, Ambition, AmbitionMarker, Continue, GameState, Resource } from '@arcs/engine'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -39,6 +39,17 @@ const ROW_FRAC: Record<Ambition, number> = {
   Warlord: 0.605,
   Keeper: 0.77,
   Empath: 0.935,
+}
+
+/**
+ * The ambition a Cartel's supply counts toward, as `metric` counts it. The Weapon Cartel's counts
+ * toward none, by its errata, so it has no row.
+ */
+const CARTEL_ROW: Readonly<Partial<Record<Resource, Ambition>>> = {
+  Material: 'Tycoon',
+  Fuel: 'Tycoon',
+  Psionic: 'Empath',
+  Relic: 'Keeper',
 }
 
 /** Centres of the three hex slots for undeclared markers. */
@@ -258,26 +269,27 @@ export function AmbitionTrack({
 
         {/*
           * The Cartels' supply claim (docs/13): while secured, the holder counts the entire token
-          * supply of that resource toward Tycoon. On a table the tokens sit on the card; here the
-          * claim would be invisible, so it gets the phantom's treatment — a count on the row.
+          * supply of that resource toward an ambition (`CARTEL_ROW`). On a table the tokens sit on
+          * the card; here the claim would be invisible, so it gets the phantom's treatment: a
+          * count on the row. Tycoon's two Cartels sit side by side.
           *
           * Shown whenever the card is held, **including at zero**, unlike the phantom: a phantom
           * at 0 is no phantom, but a held Cartel at 0 supply is still the standing claim that
           * rivals' scoring discards will land on.
           */}
-        {([
-          [MATERIAL_CARTEL, 'Material'],
-          [FUEL_CARTEL, 'Fuel'],
-        ] as const).map(([card, resource], i) => {
+        {CARTELS.map(([card, resource]) => {
+          const row = CARTEL_ROW[resource]
+          if (row === undefined) return null
           const holder = state.factions.find((f) => hasGuild(state, f, card))
           if (holder === undefined) return null
           const n = supplyOf(state.resources, resource).length
+          const i = CARTELS.filter(([, r]) => CARTEL_ROW[r] === row).findIndex(([c]) => c === card)
           return (
             <span
               key={`cartel-${card}`}
               className="amb-cartel"
               style={{
-                top: ROW_Y.Tycoon,
+                top: ROW_Y[row],
                 left: i === 0 ? '48%' : '62%',
                 borderColor: colorOf(holder),
                 // Same hover-vs-claim-click rule as the phantom chip below.
@@ -285,7 +297,7 @@ export function AmbitionTrack({
               }}
               onMouseEnter={showTip}
               onMouseLeave={hideTip}
-              data-tip={`${holder}'s ${courtCard(card).name}: the ${n} ${resource} in the supply count toward ${holder}'s Tycoon — held on the card, and ${holder} can't spend them`}
+              data-tip={`${holder}'s ${courtCard(card).name}: the ${n} ${resource} in the supply count toward ${holder}'s ${row} — held on the card, and ${holder} can't spend them`}
             >
               {n}
             </span>
