@@ -15,6 +15,7 @@
  */
 
 import {
+  BOOK_OF_LIBERATION,
   Continue as C,
   DEALMAKERS,
   FAITHFUL_DISCIPLES,
@@ -129,6 +130,20 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 2,
     actTwo: 12,
     cards: [PARADE_FLEETS],
+    // What its Act I Resolution card carries into Act II (`founder.ts`).
+    gained: [{ id: BOOK_OF_LIBERATION, name: 'Book of Liberation', when: 'at the end of Act I, with the objective complete' }],
+    toCourt: [
+      ...['f02-05', 'f02-06', 'f02-07'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete',
+      })),
+      ...['f02-08', 'f02-09', 'f02-10', 'f02-11'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective failed',
+      })),
+    ],
     advances: ['3 for each ambition won', '1 for each system controlled at a chapter\'s end'],
     when: 'while an Outlaw',
   },

@@ -189,6 +189,8 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/flagship-ship', 'campaign/flagship-build']) {
       expect(lone(type), type).toBe('map')
     }
+    // Book of Liberation's Free building, a ring on its system with the Build's other pieces.
+    expect(lone('campaign/free-build')).toBe('map')
     // A Flagship's moves: alone, with a fleet or left behind, and the Slipstream Drive's catapult,
     // which the Prelude offers and the map then asks from where to and with what.
     for (const type of ['campaign/flagship-pick', 'campaign/flagship-move', 'campaign/flagship-along']) {

@@ -586,6 +586,41 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   differs: the Magnate's note now says the game began before its cards were built, where main
   says they are not built.
 
+### 11.4 As built (PR R3)
+
+- **The version.** Rules version 10, and `RESOLVED_FROM` holds `founder: { 1: 10 }`. A game
+  recorded under 9 logs "not applied, as this game began before its cards were built" and moves
+  nothing. The Resolution's four steps were written in R0 and needed no change.
+- **The Unions** are printings in `CARRIED_GUILD`, two of Construction Union (bc05) and two of
+  Admin Union (bc04). The engine needed nothing: a Union is discarded as it takes its card, and
+  the card taken leaves the played pile, which is the errata's "without a Union placed by it". A
+  player holding two is offered the second once the first is gone.
+- **Political Intrigue** is a card of its own, `POLITICAL_INTRIGUE` (f02-05), in `CARRIED_VOX`;
+  f02-06 and f02-07 are printings of it, so the Crisis and the secure each name one card. The
+  Crisis gives Favors by the seating order (`state.factions`), each player in initiative order,
+  and buries the card. When Secured, the securer takes an agent from each rival's supply as a
+  Favor, and the card is discarded.
+- **Book of Liberation** is `BOOK_OF_LIBERATION` in `FATE_LORE`, and its rules are in
+  `founder.ts`. Its Free buildings join the Build through `buildExtras`, beside the Flagship's,
+  as the action `campaign/free-build`. The Empire controls a system with a fresh Imperial ship
+  (`empireControls`, now exported). `mayHarm` is false for its holder against any Free piece; the
+  Free States have only buildings.
+- **The rulings** stand as section 5's defaults. Two more: a player with one agent gives it to
+  the left on a Crescent; and a Flagship, which closes the building slots to its player's Loyal
+  buildings, does not close them to a Free one, as the Flagship's text says Loyal.
+- **The screen.** The build popover offers "Free City" and "Free Starport" with the rest, and the
+  map rings their systems (`buildPicks`, `surfaces.ts`). The Crisis panel has Political
+  Intrigue's text (`CRISIS_RULE`). The fate reader lists the eight cards, the Book as gained.
+- **Saves.** Four `founder-resolution-` games of three: Act II's first question after a
+  completed objective and after a failed one, the Crisis of a Political Intrigue, and blue at a
+  Build with Free buildings on offer. Saves recorded under older versions are kept as they are.
+- **Checks.** Same-seed against main, none of the 2,850 games changed. The 112 saves on file
+  replayed on main and on the branch to the same state and question, the six that fail on main
+  failing the same way. In 34 of them, games past the Intermission with a Founder, one log line
+  differs: the Founder's note now says the game began before its cards were built. On a dev
+  server from the branch, the Free build save's popover offered Free City and Free Starport, and
+  a click built the city.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.

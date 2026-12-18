@@ -179,8 +179,10 @@ export interface NewGameOptions {
  *    Under 7 it was logged and moved nothing.
  * 9. The Magnate's Act I Resolution card is applied (PR #165, R2 of docs/27). Under 8 it was
  *    logged and moved nothing.
+ * 10. The Founder's Act I Resolution card is applied (PR #166, R3 of docs/27). Under 9 it was
+ *    logged and moved nothing.
  */
-export const RULES_VERSION = 9
+export const RULES_VERSION = 10
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

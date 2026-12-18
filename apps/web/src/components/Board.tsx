@@ -319,8 +319,10 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
   const m = new Map<string, Action[]>()
   if (cont.kind !== 'ask') return m
   for (const a of cont.actions) {
-    // Campaign: the ship built at a Flagship is a build in its system like any other.
-    if (a.type !== 'action/build' && a.type !== 'campaign/place' && a.type !== 'campaign/flagship-ship') continue
+    // Campaign: the ship built at a Flagship is a build in its system like any other, and so is
+    // Book of Liberation's Free building.
+    const campaign = a.type === 'campaign/place' || a.type === 'campaign/flagship-ship' || a.type === 'campaign/free-build'
+    if (a.type !== 'action/build' && !campaign) continue
     const s = String(a['system'])
     m.set(s, [...(m.get(s) ?? []), a])
   }

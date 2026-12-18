@@ -2,8 +2,9 @@
  * The cards an Act I Resolution card carries into Act II (docs/27 section 2.3). A printing of a
  * base card keeps its own id, for its art, and plays by the card it prints; each test runs a base
  * card's own check on its printing. These are the Partisan's (f06-04): the five Loyal cards,
- * Galactic Bards, the two Unions and the two Outrage Spreads; and the Magnate's (f03-03): Elder
- * Broker, Relic Fence, Prison Wardens, the Material and Fuel Cartels, and three new Cartels.
+ * Galactic Bards, the two Unions and the two Outrage Spreads; the Magnate's (f03-03): Elder
+ * Broker, Relic Fence, Prison Wardens, the Material and Fuel Cartels, and three new Cartels; and
+ * the Founder's (f02-03): the two Construction Unions and the two Admin Unions.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -121,8 +122,9 @@ const MAGNATE_CARTELS: readonly (readonly [string, Resource])[] = [
 
 describe('the printings, as cards', () => {
   it('each is the card it prints, under its own id', () => {
+    const printable = [...BASE_COURT, ...CARRIED_VOX]
     for (const card of [...CARRIED_GUILD, ...CARRIED_VOX].filter((c) => c.printingOf !== undefined)) {
-      const printed = BASE_COURT.find((c) => c.id === card.printingOf)!
+      const printed = printable.find((c) => c.id === card.printingOf)!
       expect(printed).toBeDefined()
       expect({ ...card, id: printed.id, printingOf: undefined }).toEqual({ ...printed, printingOf: undefined })
       expect(rulesOf(card.id)).toBe(printed.id)
@@ -131,8 +133,10 @@ describe('the printings, as cards', () => {
     expect(CARRIED_GUILD.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc01', 'bc07', 'bc15', 'bc19', 'bc21', 'bc25', 'bc10', 'bc11'],
       ...['bc23', 'bc24', 'bc12', 'bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'],
+      ...['bc05', 'bc05', 'bc04', 'bc04'],
     ])
-    expect(CARRIED_VOX.map((c) => c.printingOf)).toEqual(['bc28', 'bc28'])
+    // The Founder's Political Intrigue is a card of its own, and its two copies print it.
+    expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual(['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'])
   })
 
   /** The Weapon, Psionic and Relic Cartels print no base card: each is a Guild card of its own. */
@@ -211,6 +215,47 @@ describe('the Unions (f06-11, f06-12)', () => {
         roundPlays: [{ faction: 'yellow' as const, cardId: card, kind: 'pivot' as const }],
       }
       expect(guildPreludes(state, 'red').some((g) => g.kind === 'take-played' && g.taken === card && g.card === union)).toBe(true)
+    }
+  })
+})
+
+describe("the Founder's Unions (f02-08 to f02-11)", () => {
+  /**
+   * "Prelude: You may place this card beside a face-up played Construction (Administration) card,
+   * without a Union placed by it" (errata). The campaign deals the base Construction Union too, so
+   * a player may hold more than one: each is discarded as it takes its card, and the card taken
+   * leaves the played pile, so no other Union takes it.
+   */
+  it('take a card of their suit, each card once', () => {
+    for (const [union, copy] of [
+      ['f02-08', 'f02-09'],
+      ['f02-10', 'f02-11'],
+    ] as const) {
+      const suit = UNION_SUITS[rulesOf(union)]!
+      const base = fresh()
+      const [first, second] = [`${suit}-3`, `${suit}-4`]
+      const state = {
+        ...holding(holding(base, 'red', union), 'red', copy),
+        cards: move(move(base.cards, first, CardLocation.played('yellow')), second, CardLocation.played('blue')),
+        roundPlays: [
+          { faction: 'yellow' as const, cardId: first, kind: 'pivot' as const },
+          { faction: 'blue' as const, cardId: second, kind: 'pivot' as const },
+        ],
+      }
+      const takes = (s: GameState) =>
+        guildPreludes(s, 'red').flatMap((g) => (g.kind === 'take-played' ? [[g.card, g.taken]] : []))
+      const offered = takes(state)
+      expect(offered.map(([, taken]) => taken)).toEqual([first, second])
+      const [user] = offered[0]!
+      expect([union, copy]).toContain(user)
+
+      // One Union took the first card: it is discarded, and the card is set aside for the round.
+      const used = {
+        ...put(state, user!, CourtPile.discard()),
+        cards: move(state.cards, first, CardLocation.pending('red')),
+      }
+      const other = user === union ? copy : union
+      expect(takes(used)).toEqual([[other, second]])
     }
   })
 })

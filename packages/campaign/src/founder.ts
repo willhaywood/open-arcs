@@ -16,25 +16,34 @@
  *
  * The other way out the objective names is calling a Summit (`summit.ts`). The Resolution card is
  * `FOUNDER_ACT_ONE.resolve`. It, and the Power a failure costs, are resolved when the act ends
- * (`resolution.ts`).
+ * (`resolution.ts`). With the objective complete it gives the Founder Book of Liberation, whose
+ * Free buildings are below.
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */
 
 import {
+  BOOK_OF_LIBERATION,
   Continue as C,
   CourtPile,
   Location,
   PARADE_FLEETS,
+  clearOutrage,
   contentsOf,
+  freeSlots,
   hasGuild,
+  hasLore,
   move,
+  outragedResources,
   parseFigureId,
   place,
+  planetResource,
+  present,
+  rules,
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
-import { controls } from './control.js'
+import { controls, empireControls } from './control.js'
 import { leavingMeans } from './edicts.js'
 import type { FateAct } from './fate-acts.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
@@ -193,4 +202,76 @@ export function performParadeLeave(state: GameState, action: Action): RuleResult
       `Parade Fleets: you may become an Outlaw${means === undefined ? '' : ` (${means})`}`,
     ),
   }
+}
+
+// --- Book of Liberation --------------------------------------------------------------------------
+
+/** The Free buildings Book of Liberation builds. */
+const FREE_BUILDINGS = ['City', 'Starport'] as const
+type FreeBuilding = (typeof FREE_BUILDINGS)[number]
+
+const FreeBuild = (faction: FactionId, piece: FreeBuilding, system: SystemId, then: Action): Action => ({
+  type: 'campaign/free-build',
+  faction,
+  piece,
+  system,
+  then,
+  label: `Build Free ${piece} in ${system}`,
+})
+
+/** A Free building of this kind in the Free supply. */
+const freeInSupply = (state: GameState, piece: FreeBuilding): FigureId | undefined =>
+  contentsOf(state.figures, Location.reserve('free')).find((id) => parseFigureId(id).piece === piece)
+
+/**
+ * Book of Liberation: "You may build Free buildings, but not in systems the Empire controls."
+ * Where a Loyal building could go up (rulebook 7.2.1): a system with a Loyal piece of the
+ * holder's, or one a mode opens to them (`mayBuildIn`), with a building slot open. The piece comes
+ * from the Free supply.
+ *
+ * A Flagship closes the slots to its player's Loyal buildings (`mayBuildInSlots`), and the card
+ * says Loyal, so it does not close them to a Free one.
+ */
+function mayBuildFree(state: GameState, faction: FactionId, s: SystemId): boolean {
+  const site = present(state, faction, s) || state.hooks.mayBuildIn?.(state, faction, s) === true
+  return site && !empireControls(state, s) && freeSlots(state, s) > 0
+}
+
+/** For the `buildExtras` hook: the Free buildings Book of Liberation's holder may build. */
+export function freeBuilds(state: GameState, faction: FactionId, then: Action): Action[] {
+  if (!hasLore(state, faction, BOOK_OF_LIBERATION)) return []
+  const kinds = FREE_BUILDINGS.filter((piece) => freeInSupply(state, piece) !== undefined)
+  if (kinds.length === 0) return []
+  return state.board.systems
+    .filter((s) => mayBuildFree(state, faction, s))
+    .flatMap((s) => kinds.map((piece) => FreeBuild(faction, piece, s, then)))
+}
+
+/**
+ * A Free building goes up. Built by the holder, it is placed damaged where anyone else controls
+ * the system, by the base rule (7.2.2), judged before it lands. "When you build a Free building
+ * on a planet, clear your Outrage of that planet's type": only a planet has building slots.
+ */
+export function performFreeBuild(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const piece = action['piece'] as FreeBuilding
+  const system = action['system'] as SystemId
+  const id = freeInSupply(state, piece)
+  if (!hasLore(state, faction, BOOK_OF_LIBERATION) || !mayBuildFree(state, faction, system) || id === undefined) {
+    throw new Error(`${faction} may not build a Free ${piece} in ${system} now`)
+  }
+  const contested = state.colors.some((c) => c !== faction && rules(state, c, system))
+  const built: GameState = {
+    ...said(
+      state,
+      `${faction} built a Free ${piece.toLowerCase()} in ${system} (Book of Liberation)` +
+        (contested ? ', damaged, as another controls the system' : ''),
+    ),
+    figures: move(state.figures, id, Location.system(system)),
+    damaged: contested ? [...state.damaged, id] : state.damaged,
+  }
+  const type = planetResource(state, system)
+  const clears = type !== undefined && outragedResources(built, faction).includes(type)
+  const next = clears ? said(clearOutrage(built, faction, [type]), `${faction} cleared their ${type} Outrage`) : built
+  return { state: next, continue: C.then(action['then'] as Action) }
 }

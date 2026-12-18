@@ -100,6 +100,12 @@ export const SONG_OF_THE_BANNER = 'f10-04'
 export const PLANET_HAMMER = 'f11-04'
 
 /**
+ * Book of Liberation, the Founder's lore, gained at the end of Act I with the objective complete.
+ * Its Free buildings and the harm it forbids are the campaign's to resolve (docs/27 section 5).
+ */
+export const BOOK_OF_LIBERATION = 'f02-04'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -110,6 +116,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(PIRATE_HOARD, 'Pirate Hoard', 'fate'),
   lore(SONG_OF_THE_BANNER, 'Song of the Banner', 'fate'),
   lore(PLANET_HAMMER, 'Planet Hammer', 'fate'),
+  lore(BOOK_OF_LIBERATION, 'Book of Liberation', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

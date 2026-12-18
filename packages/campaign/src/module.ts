@@ -131,7 +131,7 @@ import {
   performResolveFate,
   performSettleSlots,
 } from './intermission.js'
-import { performParade, performParadeLeave, performParadePlace } from './founder.js'
+import { performFreeBuild, performParade, performParadeLeave, performParadePlace } from './founder.js'
 import {
   chapterMarkers,
   performActAmbitions,
@@ -528,6 +528,9 @@ export const CampaignModule: RuleModule = {
         return performParadePlace(state, action)
       case 'campaign/parade-leave':
         return performParadeLeave(state, action)
+      // The Founder's Book of Liberation, a Free building offered in a Build (`founder.ts`).
+      case 'campaign/free-build':
+        return performFreeBuild(state, action)
       // The Caretaker's Stone-Speakers, which the declare hook leads to (`stone-speakers.ts`).
       // The Partisan's Informants and Partisan Seizing (`partisan.ts`).
       case 'campaign/spy-give':
