@@ -438,7 +438,8 @@ describe('only the lead player declares an ambition', () => {
  * Two in the base game, and both are exceptions to "only the lead declares" — which is why they
  * are tested here, beside that rule, rather than only with their own decks.
  *
- *   Galactic Bards (bc25, guild) — declare from *any* play, before anyone else has declared.
+ *   Galactic Bards (bc25, guild) — declare after a Surpass or a Pivot, before anyone has declared
+ *   this round.
  *   Populist Demands (bc27, vox) — declare on securing it, free.
  */
 describe('cards that let a non-lead declare', () => {
@@ -461,8 +462,8 @@ describe('cards that let a non-lead declare', () => {
     return { ...state, courtCards: { ...state.courtCards, contents, at } }
   }
 
-  /** red has copied yellow's lead — red is emphatically not the lead player. */
-  function redCopied(state: GameState): GameState {
+  /** red has followed yellow's lead — red is emphatically not the lead player. */
+  function redFollowed(state: GameState, kind: 'copy' | 'pivot'): GameState {
     return {
       ...state,
       lead: {
@@ -475,13 +476,17 @@ describe('cards that let a non-lead declare', () => {
       },
       roundPlays: [
         { faction: 'yellow' as const, cardId: 'Administration-4', kind: 'lead' as const },
-        { faction: 'red' as const, cardId: 'Aggression-2', kind: 'copy' as const },
+        { faction: 'red' as const, cardId: 'Aggression-2', kind },
       ],
     }
   }
 
-  it('Galactic Bards offers a declare to a player who only copied', () => {
-    const s = redCopied(secured(fresh2(), 'bc25'))
+  /*
+   * A Pivot, not a Copy: the card answers a Surpass or a Pivot, and these were written against a
+   * Copy until it was found offering one (rules version 7, `BARDS_SURPASS_OR_PIVOT_FROM`).
+   */
+  it('Galactic Bards offers a declare to a player who only pivoted', () => {
+    const s = redFollowed(secured(fresh2(), 'bc25'), 'pivot')
     expect(s.lead?.faction).not.toBe('red')
     const out = advance(
       s,
@@ -495,7 +500,7 @@ describe('cards that let a non-lead declare', () => {
   })
 
   it('and taking it really declares, without zeroing the lead card', () => {
-    const s = redCopied(secured(fresh2(), 'bc25'))
+    const s = redFollowed(secured(fresh2(), 'bc25'), 'pivot')
     const out = advance(
       s,
       { type: 'turn/check-seize', faction: 'red', pips: 1, suit: 'Aggression' },
@@ -510,7 +515,7 @@ describe('cards that let a non-lead declare', () => {
   })
 
   it('Galactic Bards is spent once per turn', () => {
-    const s = redCopied(secured(fresh2(), 'bc25'))
+    const s = redFollowed(secured(fresh2(), 'bc25'), 'pivot')
     const out = advance(
       s,
       { type: 'turn/check-seize', faction: 'red', pips: 1, suit: 'Aggression' },
@@ -523,7 +528,7 @@ describe('cards that let a non-lead declare', () => {
   })
 
   it('Populist Demands declares on securing, for a player who is not the lead', () => {
-    const s = redCopied(secured(fresh2(), 'bc27'))
+    const s = redFollowed(secured(fresh2(), 'bc27'), 'copy')
     const out = advance(
       s,
       { type: 'vox/trigger', faction: 'red', card: 'bc27', then: { type: 'turn/lead-main', faction: 'red' } },

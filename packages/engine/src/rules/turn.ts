@@ -577,11 +577,20 @@ function performPivot(state: GameState, faction: FactionId, cardIdStr: string, s
 
 // --- seize -----------------------------------------------------------------
 
+/**
+ * The rules version from which Galactic Bards (bc25) is offered only after a Surpass or a Pivot,
+ * as the card says. Before it the offer followed every play that reaches the seize, a Copy too,
+ * and a journal of that time may hold the answer to it (`RULES_VERSION`).
+ */
+export const BARDS_SURPASS_OR_PIVOT_FROM = 7
+
 function performCheckSeize(state: GameState, faction: FactionId, pips: number, suit: Suit): RuleResult {
   /**
    * Galactic Bards (bc25) gets first refusal, ahead of the seize itself
-   * (`game-common.scala:1550`): declare an ambition matching your played card's strength — or
-   * any ambition if you played a 7. Once per turn.
+   * (`game-common.scala:1550`): after a Surpass or a Pivot, declare an ambition matching your
+   * played card's strength — or any ambition if you played a 7. Once per turn. A Copy is played
+   * face down and is not one of them; a game begun before `BARDS_SURPASS_OR_PIVOT_FROM` was
+   * offered it after a Copy too, and keeps that.
    *
    * The window is "if an ambition has not been declared yet **this round**" (printed text) —
    * not this chapter. The gate used to be `declared.length === 0`, which killed the card for
@@ -595,6 +604,7 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
     !state.declared.some((d) => d.round === state.round) &&
     state.ambitionable.length > 0 &&
     played !== undefined &&
+    (state.rulesVersion < BARDS_SURPASS_OR_PIVOT_FROM || played.kind === 'surpass' || played.kind === 'pivot') &&
     // The card names the ambition by its strength, and only a suit card has one.
     isSuitCard(played.cardId)
   ) {

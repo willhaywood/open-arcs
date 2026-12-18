@@ -57,7 +57,7 @@ export {
   SetupModule,
   StartSetup,
 } from './rules/setup.js'
-export { CheckSeize, StartChapter, StartRound, TurnModule, goBack } from './rules/turn.js'
+export { BARDS_SURPASS_OR_PIVOT_FROM, CheckSeize, StartChapter, StartRound, TurnModule, goBack } from './rules/turn.js'
 export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,
@@ -173,8 +173,10 @@ export interface NewGameOptions {
  * 5. The Planet Breaker is built for Act II (PR #147).
  * 6. The Planet Breaker's Planet Hammer does what it says: Prepare, Break World and the Refugees
  *    (PR #155). Under 5 it did nothing, and a Construction pip with nothing to build was lost.
+ * 7. Galactic Bards is offered after a Surpass or a Pivot only, as the card says
+ *    (`BARDS_SURPASS_OR_PIVOT_FROM`). Under 6 it was offered after a Copy too.
  */
-export const RULES_VERSION = 6
+export const RULES_VERSION = 7
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

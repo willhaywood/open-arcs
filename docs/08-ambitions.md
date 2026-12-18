@@ -151,15 +151,15 @@ weighs the phantom exactly as it weighs a human holding the same pile.
 
   | Card | When | Implemented in |
   | --- | --- | --- |
-  | **Galactic Bards** (bc25, guild) | from any play, before anyone has declared **this round**, once a turn | `performBardsDeclare`, in the seize path |
+  | **Galactic Bards** (bc25, guild) | after a Surpass or a Pivot, before anyone has declared **this round**, once a turn. Under rules version 6 and older a Copy was offered it too (`BARDS_SURPASS_OR_PIVOT_FROM`) | `performBardsDeclare`, in the seize path |
   | **Populist Demands** (bc27, vox) | on securing it, free | `populistDemands` in `rules/vox.ts` |
 
   Neither zeroes a played card. Zeroing is a consequence of declaring *off your action card*, not
   of declaring as such, so a free declaration leaves the lead's strength intact — which matters,
   because it means these cards do not cost their holder the initiative.
 
-  Both are tested from a **non-lead** position specifically (red having copied yellow's lead), so
-  the exception is pinned rather than incidental.
+  Both are tested from a **non-lead** position specifically (red having pivoted from, or copied,
+  yellow's lead), so the exception is pinned rather than incidental.
 
   The expansion's ambition-paired lore (Tycoon's Ambition, Empath's Bond and the rest of that set)
   also touches declaring and scoring; none of lore 15-28 is implemented yet.

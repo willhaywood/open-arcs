@@ -122,10 +122,16 @@ The versions so far, all named after the fact:
 | 4 | PR #146 | and the Hegemon |
 | 5 | PR #147 | and the Planet Breaker |
 | 6 | PR #155 | the same five, with the Planet Breaker's Planet Hammer working |
+| 7 | the Galactic Bards fix | the same five; Galactic Bards is offered after a Surpass or a Pivot only |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
 older journal has no answer to (docs/26 section 5.2).
+
+Version 7 is the first that changes the base game. Under 6 Galactic Bards (bc25) was offered
+after a Copy as well as a Surpass or a Pivot, and the card names only the two; an older journal
+may hold the answer to that offer, a question the newer rules do not ask
+(`BARDS_SURPASS_OR_PIVOT_FROM`, docs/20).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

@@ -185,7 +185,7 @@ describe('what the base rules do with a card that has no suit', () => {
     // The same seat with a suit card played is offered the declare, so the guard is what stops it.
     const suited = {
       ...state,
-      roundPlays: [...state.roundPlays.slice(0, -1), { faction: 'yellow' as const, cardId: 'Aggression-2', kind: 'copy' as const }],
+      roundPlays: [...state.roundPlays.slice(0, -1), { faction: 'yellow' as const, cardId: 'Aggression-2', kind: 'pivot' as const }],
     }
     const offered = advance(suited, { type: 'turn/check-seize', faction: 'yellow', pips: 1, suit: 'Construction' }, registry)
     expect(asked(offered).some((a) => a.type === 'turn/bards-declare')).toBe(true)
