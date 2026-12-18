@@ -23,7 +23,7 @@ All verified unless marked.
 
   | Fate | Starting pieces |
   | --- | --- |
-  | Pathfinder | a starport on the Slipstream Drive, a city on the Hull (as `DEV_START`) |
+  | Pathfinder | a starport on the Slipstream Drive, a city on the Hull |
   | Hegemon | a fresh starport on the Defense Array and one on the Slipstream Drive |
   | Planet Breaker | a fresh starport on the Slipstream Drive |
   | Pirate | a fresh starport on the Tractor Beam and one on the Defense Array |
@@ -523,6 +523,42 @@ by replaying saves made before it on the new engine, beside the rebuilt ones.
 | H4 | **The Planet Breaker: Fragments** (section 5 to the Planet Hammer). Setup, Repair Hammer, Sycophants, the objective's first six. | The roll's six Fragments, the controlled pickup, the sixth's gain and warning, Sycophants once a turn. |
 | H5 | **The Planet Breaker: Breaking Worlds.** Prepare, Break World, the rivals' battles, the Refugees in the Court. | A break with and without control kept, the Outrage for all, the buildings on the card, the Court's Guild cards scrapped, a Resettle, no slots on a Broken World. Same-seed if the engine changes. |
 | H6 | **The sweep.** The development Flagship option goes, and its tests and saves start from fates. Act II reached without the development option. The preview note's new words, from the project owner. | A seeded game at two, three and four players through Act II's end with the four fates dealt. Docs/25's invariant over those games. |
+
+### 6.1 As built (PR H6)
+
+Verified in the source of PR H6.
+
+- **The development Flagship option is gone:** `CampaignSetup.dev.flagships`, the campaign
+  state's `devFlagships`, the `campaign/dev-flagships` action and `DEV_START`. Act I's setup
+  hands over to the first chapter directly again, without `campaign/setup-complete`, which only
+  the option needed. No game a player began could set it, as the new-game screen offered it in
+  development builds alone, until G5. A save made with it no longer replays: its Flagship
+  question is never asked.
+- **The tests start from fates.** The twelve whole games in `flagship.test.ts` play on through
+  Act II's end, at two, three and four players, with the lore dealt at Act II's first chapter.
+  Each player takes a fate that grants a Flagship when dealt one, so every player had a Flagship
+  in all four games of two, in two of the four games of three, and in two of the four games of
+  four, which hold all four fates. The watch (docs/25's invariant) checks every step, and each
+  player's Flagship is checked to have come with their fate. The games do not replay their
+  journals: the lore is dealt into the state, which a journal does not record. The option's own
+  tests are gone, and the check that Act I's setup gives no Flagship stays.
+- **The saves start from fates.** The eight `flagship-` saves are from games of four that reach
+  Act II with no option, red taking the Pathfinder, whose starting pieces were the option's. The
+  six of G1 to G3 are found by a search (`flagship` in the save script) and not by labels played
+  in one known game: each where the replay test's own conditions for it hold, all six from one
+  game. Rivals now hold Flagships of their own, so the test of `flagship-board.json` checks that
+  each Flagship came with its fate, where it checked that red's was the only one.
+  `rules-version.test.ts` reads `advocate-prelude.json` for a game in Act I under the unrecorded
+  rules, as `flagship-move.json` is now in Act II.
+- **The save script after #157.** The Back that #157 offers on an action's first question sent
+  the script's walker round Build, Back, Build without end. `summiteer` now counts Back as a way
+  out, as it does Skip and Cancel. That changes every walk, so every save was rebuilt. Breaking
+  Worlds' five saves no longer came from one game in 1,500, and are now each from the first game
+  that reaches it. A game's first break is played on by freshly seeded walkers until a rival
+  resettles (`resettled`), as few games go on from a break to a Resettle.
+- **No engine file changed**, so same-seed was not run.
+- **Not done: the preview note** on the new-game screen keeps its words, by the project owner's
+  choice (section 2.1), until every Act II fate is built.
 
 ## 7. Not known
 

@@ -332,12 +332,6 @@ export interface CampaignState {
    */
   readonly dealUnbuiltFates: boolean
   /**
-   * A development option: the players given a Flagship when Act I's setup ends, before any fate
-   * that grants one is built (docs/25 section 6). It arrives in the game's options and is never
-   * changed.
-   */
-  readonly devFlagships: readonly FactionId[]
-  /**
    * The Fate cards each player holds while the fates are drawn (`fates.ts`): the two dealt, then
    * the one kept. Empty before the deal and once the fates are revealed.
    */
@@ -480,7 +474,6 @@ const NOT_STARTED: CampaignState = {
   randomInitiative: false,
   tableFirst: false,
   dealUnbuiltFates: false,
-  devFlagships: [],
   fateDraw: {},
   objectives: {},
   summit: undefined,

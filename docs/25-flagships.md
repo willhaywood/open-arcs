@@ -217,6 +217,7 @@ browser needs another way in. A development option the project owner accepted,
 named players a Flagship at the end of Act I's setup, with starting pieces. It sits beside the
 frame's development option, and is removed when the fourth Flagship fate lands. The new-game
 screen offered it in development builds until G5, when the project owner took it off the screen. Tests call `gainFlagship` on a state and do not need it.
+It went with the four Flagship fates, in PR H6 of [26](26-flagship-fates.md) (section 6.1).
 
 | # | PR | Checks |
 | --- | --- | --- |
@@ -619,7 +620,8 @@ is not damaged, and each slot of its board holds at most one piece, a city or st
 player's own. Every game in `flagship.test.ts` runs with it, and the results each test reads are
 checked too. `saves-replay.test.ts` replays each `flagship-*` save with it. A new test in
 `flagship.test.ts` plays twelve whole games at two to four players, each player with a Flagship
-under the development option and every official lore card but Ancient Holdings dealt among them,
+under the development option (in Act II from a fate since docs/26 PR H6) and every official
+lore card but Ancient Holdings dealt among them,
 answering at random with a lean to the options that name a piece or come off a card. Each game ends, the watch is never tripped, and the
 games together meet a sprint of the Flagship, a guide of one, a fleet the Flagship goes with, a
 board piece pruned and a volley of rifles.

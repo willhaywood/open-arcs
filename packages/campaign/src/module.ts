@@ -199,7 +199,6 @@ import {
   performConvene,
   performEmpire,
   performFillFreeCities,
-  performSetupComplete,
   performFreeCities,
   performGovern,
   performNextPlacement,
@@ -301,8 +300,6 @@ export const CampaignModule: RuleModule = {
         )
       case 'campaign/fill-free':
         return performFillFreeCities(state)
-      case 'campaign/setup-complete':
-        return performSetupComplete(state)
       case 'ambition/check-win':
         return performCheckAct(state)
       // The Intermission's steps, in the order they run (`intermission.ts`).

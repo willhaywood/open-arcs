@@ -62,7 +62,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   BoardSlot,
-  DEV_START,
   ROWS,
   SLOTS,
   boardPieceLabel,
@@ -86,9 +85,8 @@ import {
   slotLabel,
   withCampaignState,
 } from '../src/index.js'
-import type { Row, Slot, StartingPieces } from '../src/index.js'
+import type { FateId, Row, Slot, StartingPieces } from '../src/index.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
-import { actOneOver, atActTwo } from './act-one.js'
 import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -115,10 +113,9 @@ const applyExternal = (r: RuleResult, action: Action, by: RuleRegistry): RuleRes
 const PLACE = 'campaign/flagship-place'
 
 /** A game through Act I's setup, each player taking the first building offered. */
-function afterSetup(players = 4, flagships: readonly FactionId[] = []): RuleResult {
+function afterSetup(players = 4): RuleResult {
   const seats = SEATS.slice(0, players)
-  const dev = flagships.length > 0 ? { dev: { flagships } } : {}
-  const options = campaignOptions({ factions: seats, seed: 5, fates: fatesForSeats(seats), ...dev })
+  const options = campaignOptions({ factions: seats, seed: 5, fates: fatesForSeats(seats) })
   let r: RuleResult = startGame({ ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }, registry)
   while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') {
     r = applyExternal(r, r.continue.actions[0]!, registry)
@@ -2701,12 +2698,27 @@ describe('the Summit and the Edicts with a Flagship', () => {
 
 // --- whole games -------------------------------------------------------------------------------
 
-describe('whole games with a Flagship for every player and the lore between them', () => {
+describe('whole games: Act II with the four Flagship fates and the lore between them', () => {
+  const FLAGSHIP_FATES: readonly FateId[] = ['pirate', 'pathfinder', 'hegemon', 'planet-breaker']
   const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
-  /** A player who answers at random, and takes what names a Flagship or comes off a card more often than not. */
-  function player(ask: { readonly actions: readonly Action[] }, random: () => number): Action {
+  /**
+   * A player who answers at random, and takes what names a Flagship or comes off a card more often
+   * than not. At the draw for Act II they take a fate that grants a Flagship over one that does
+   * not, and the first of those in `FLAGSHIP_FATES` from their seat on, so that a table of four
+   * can hold all four.
+   */
+  function player(ask: { readonly faction?: FactionId; readonly actions: readonly Action[] }, seats: readonly FactionId[], random: () => number): Action {
     const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+    const fates = of('campaign/choose-fate')
+    if (fates.length > 0) {
+      const from = Math.max(0, seats.indexOf(ask.faction!))
+      const order = [...FLAGSHIP_FATES.slice(from), ...FLAGSHIP_FATES.slice(0, from)]
+      for (const fate of order) {
+        const pick = fates.find((a) => a['fate'] === fate)
+        if (pick !== undefined) return pick
+      }
+    }
     const call = of('campaign/summit-call')[0]
     if (call !== undefined) return of('action/skip')[0] ?? call
     const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
@@ -2727,19 +2739,19 @@ describe('whole games with a Flagship for every player and the lore between them
     }
   }
 
-  it('each ends, and no step of any takes a Flagship off the map or damages it', () => {
+  it('each plays through Act II, and no step of any takes a Flagship off the map or damages it', () => {
     const seen = { alongside: 0, sprinted: 0, guided: 0, pruned: 0, rifles: 0 }
+    const held: Record<number, number[]> = { 2: [], 3: [], 4: [] }
     for (let seed = 1; seed <= 12; seed++) {
       const seats = SEATS.slice(0, 2 + (seed % 3))
-      const options = campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats), dev: { flagships: seats } })
+      const options = campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) })
+      const o = { ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }
       const random = randomOf(seed)
-      let r: RuleResult = startGame({ ...options, modules: [FLAGSHIP_WATCH, ...(options.modules ?? [])] }, registry)
+      let r: RuleResult = startGame(o, registry)
       let dealt = false
-      for (let i = 0; i < 12000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
-        // Two players go on into Act II, where a fate gains a Flagship: these games are Act I's.
-        if (atActTwo(r)) break
-        const answer = player(r.continue, random)
-        if (!dealt && r.state.chapter === 1) {
+      for (let i = 0; i < 30000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const answer = player(r.continue, seats, random)
+        if (!dealt && r.state.act === 2 && r.state.chapter === 1) {
           dealt = true
           // Every official card but Ancient Holdings, whose slots this deal would not open.
           const lores: Partial<Record<FactionId, string[]>> = {}
@@ -2752,7 +2764,12 @@ describe('whole games with a Flagship for every player and the lore between them
         }
         r = applyExternal(r, answer, registry)
       }
-      expect(actOneOver(r), `seed ${seed}`).toBe(true)
+      expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(r.state.act, `seed ${seed}`).toBe(2)
+      // The Flagships came from the fates: each player with one holds a fate that grants it.
+      const flagships = seats.filter((f) => flagshipOf(r.state, f) !== undefined)
+      expect(flagships.map((f) => campaignState(r.state).fates[f]).every((fate) => FLAGSHIP_FATES.includes(fate!)), `seed ${seed}`).toBe(true)
+      held[seats.length]!.push(flagships.length)
       for (const line of r.state.log) {
         if (/Flagship went with/.test(line)) seen.alongside += 1
         if (/sprinted .*the Flagship/.test(line)) seen.sprinted += 1
@@ -2762,44 +2779,16 @@ describe('whole games with a Flagship for every player and the lore between them
       }
     }
     for (const [what, times] of Object.entries(seen)) expect(times, what).toBeGreaterThan(0)
+    // At each size of table, a game in which every player had a Flagship.
+    expect(held).toEqual({ 2: expect.arrayContaining([2]), 3: expect.arrayContaining([3]), 4: expect.arrayContaining([4]) })
   })
 })
 
-describe('the development option', () => {
-  it('names only players at the table', () => {
-    const seats = SEATS.slice(0, 3)
-    expect(() => campaignOptions({ factions: seats, seed: 1, fates: fatesForSeats(seats), dev: { flagships: ['white'] } })).toThrow(
-      /white is given a Flagship and is not playing/,
-    )
-  })
-
-  it('leaves a game without it as it was: no question and no Flagship', () => {
+describe("Act I's setup", () => {
+  it('asks no Flagship question and gives no player a Flagship', () => {
     const r = afterSetup()
     expect(offered(r)).not.toContain(PLACE)
     expect(SEATS.some((f) => flagshipOf(r.state, f) !== undefined)).toBe(false)
     expect(r.state.chapter).toBe(1)
-  })
-
-  it('gives each player named a Flagship when setup ends, in turn order, and then the chapter starts', () => {
-    let r = afterSetup(4, ['blue', 'red'])
-    const order = r.state.initiativeOrder.filter((f) => f === 'blue' || f === 'red')
-    for (const faction of order) {
-      if (r.continue.kind !== 'ask') throw new Error('not asked')
-      expect(offered(r).every((t) => t === PLACE)).toBe(true)
-      expect(r.continue.faction).toBe(faction)
-      expect(r.state.chapter).toBe(0)
-      r = placed(r)
-    }
-    expect(r.state.chapter).toBe(1)
-    expect(offered(r)).not.toContain(PLACE)
-    for (const faction of order) {
-      expect(flagshipOf(r.state, faction)).toBeDefined()
-      expect(buildings(r.state, faction)).toEqual([])
-      expect(boardPieces(r.state, faction).map((p) => `${p.slot} ${p.piece}`)).toEqual(
-        SLOTS.filter((slot) => DEV_START[slot] !== undefined).map((slot) => `${slot} ${DEV_START[slot]}`),
-      )
-    }
-    expect(flagshipOf(r.state, 'yellow')).toBeUndefined()
-    expect(flagshipOf(r.state, 'white')).toBeUndefined()
   })
 })

@@ -84,7 +84,7 @@ describe('the rules a campaign is played under', () => {
   })
 
   it('loads a game still in Act I under the unrecorded rules', () => {
-    const save = readFileSync(join(here, '../../../saves/campaigns/flagship-move.json'), 'utf8')
+    const save = readFileSync(join(here, '../../../saves/campaigns/advocate-prelude.json'), 'utf8')
     const { options, result } = loadGame(save, registry)
     expect(options.rulesVersion).toBe(UNRECORDED_RULES_VERSION)
     expect(result.state.act).toBe(1)
