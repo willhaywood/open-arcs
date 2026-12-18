@@ -18,6 +18,7 @@ import {
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
   RESOURCES,
+  SYCOPHANTS,
   advance,
   applyExternal,
   contentsOf,
@@ -26,8 +27,11 @@ import {
   heldTokens,
   metric,
   move,
+  outragedResources,
   parseFigureId,
   parseResourceToken,
+  place,
+  planetResource,
   register,
   replayGame,
   rules,
@@ -884,6 +888,75 @@ describe('Court Crises', () => {
     const log = out.log.slice(state.log.length)
     expect(log[0]).toMatch(/^Blight cris/)
     expect(log.at(-1)).toMatch(/^Populist Demands:/)
+  })
+
+  /** Outrage Spreads, carried into Act II by the Partisan's Resolution card (f06-13, f06-14). */
+  describe('Outrage Spreads', () => {
+    const SPREADS = 'f06-13'
+
+    /** The row with Outrage Spreads second, and the dice rolled on `planet`. */
+    function spreading(planet: SystemId, state: GameState = quiet()): GameState {
+      const dealt = { ...state, courtCards: place(state.courtCards, [SPREADS], CourtPile.deck()) }
+      const { cluster, symbol } = system(planet)
+      return withCampaignState(withRow(dealt, ['bc02', SPREADS, 'bc05', 'bc08']), {
+        // A planet, so not a gate's symbol.
+        lastEvent: { chapter: 1, round: 1, roller: 'red', outcome: 'crises', cluster, symbol: symbol as 'Arrow' | 'Crescent' | 'Hex' },
+      })
+    }
+    const planetOf = (state: GameState): SystemId =>
+      state.board.systems.find((s) => system(s).symbol !== 'Gate' && planetResource(state, s) !== undefined)!
+
+    /** "Crisis: every player Provokes Outrage of the rolled planet. Discard this card." */
+    it('every player provokes Outrage of the rolled planet, in initiative order, and the card is discarded', () => {
+      let state = spreading(planetOf(quiet()))
+      const planet = planetOf(state)
+      const type = planetResource(state, planet)!
+      state = agentsTo(state, 'yellow', 2, 2)
+      const yellow = agentsLeft(state, 'yellow')
+
+      const out = courtCrises(state).state
+      for (const f of SEATS) expect(outragedResources(out, f)).toContain(type)
+      const log = out.log.slice(state.log.length)
+      const provoked = log.filter((l) => l.includes(`provoked ${type} outrage`)).map((l) => l.split(' ')[0])
+      expect(provoked).toEqual(state.initiativeOrder)
+      expect(log).toContain(`Outrage Spreads: every player provokes ${type} Outrage, the type of ${planet}`)
+      expect(pileOf(out, SPREADS)).toBe(CourtPile.discard())
+      expect(rowOf(out)[1]).not.toBe(SPREADS)
+      // The Outrage took an agent for its slot, then the card's two went home with it discarded.
+      expect(agentsLeft(out, 'yellow')).toBe(yellow + 2 - 1)
+    })
+
+    it('reads the planet as it is now: a changed type counts', () => {
+      const base = quiet()
+      const planet = planetOf(base)
+      const other = RESOURCES.find((r) => r !== planetResource(base, planet))!
+      const state = spreading(planet, { ...base, planetTypes: { ...base.planetTypes, [planet]: other } })
+      const out = courtCrises(state).state
+      for (const f of SEATS) expect(outragedResources(out, f)).toEqual([other])
+    })
+
+    it('provokes nothing when the rolled cluster is out of play', () => {
+      const base = quiet()
+      const state = withCampaignState(spreading(planetOf(base), base), {
+        lastEvent: { chapter: 1, round: 1, roller: 'red', outcome: 'crises', cluster: 9, symbol: 'Arrow' },
+      })
+      const out = courtCrises(state).state
+      for (const f of SEATS) expect(outragedResources(out, f)).toEqual([])
+      expect(out.log).toContain('Outrage Spreads: cluster 9 has no Arrow planet in play')
+      expect(pileOf(out, SPREADS)).toBe(CourtPile.discard())
+    })
+
+    /**
+     * Sycophants: "When you Provoke Outrage, ... once per turn you may place 2 fresh ships at a
+     * planet of the Outrage type." The Crisis makes its holder provoke, so the offer is made.
+     */
+    it("offers Sycophants' ships to its holder", () => {
+      const base = quiet()
+      const held = { ...base, courtCards: place(base.courtCards, [SYCOPHANTS], CourtPile.secured('blue')) }
+      const r = courtCrises(spreading(planetOf(held), held))
+      expect(r.continue.kind === 'ask' && r.continue.faction).toBe('blue')
+      expect(r.continue.kind === 'ask' && r.continue.actions.map((a) => a.type)).toContain('campaign/planet-breaker-sycophants')
+    })
   })
 })
 

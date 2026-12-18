@@ -46,7 +46,7 @@ import {
   slotsInCourt,
   system,
 } from '@arcs/engine'
-import type { Action, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -232,7 +232,7 @@ describe('the Magnate\'s saves', () => {
   })
 
   it('there are three for the Partisan, the Partisan is blue in each, and each is parked on its ask', () => {
-    const partisan = readdirSync(DIR).filter((f) => f.startsWith('partisan-')).sort()
+    const partisan = readdirSync(DIR).filter((f) => f.startsWith('partisan-') && !f.startsWith('partisan-resolution-')).sort()
     expect(partisan).toEqual(['partisan-return.json', 'partisan-seize.json', 'partisan-spy.json'])
     for (const file of partisan) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('partisan')
     const parked = (file: string, test: (a: { type: string; [k: string]: unknown }) => boolean): boolean => {
@@ -242,6 +242,38 @@ describe('the Magnate\'s saves', () => {
     expect(parked('partisan-spy.json', (a) => a.type === 'action/guild-alt' && a['alt'] === 'spy')).toBe(true)
     expect(parked('partisan-return.json', (a) => a.type === 'campaign/spy-return')).toBe(true)
     expect(parked('partisan-seize.json', (a) => a.type === 'campaign/partisan-seize')).toBe(true)
+  })
+
+  /** The Partisan's Act I Resolution card, applied from rules version 8 (docs/27 section 3). */
+  it("three of the Partisan's Resolution in Act II: completed, failed, and Outrage Spreads' Crisis", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('partisan-resolution-')).sort()).toEqual([
+      'partisan-resolution-completed.json',
+      'partisan-resolution-crisis.json',
+      'partisan-resolution-failed.json',
+    ])
+    const LOYAL = ['f06-05', 'f06-06', 'f06-07', 'f06-08', 'f06-09']
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['partisan-resolution-completed.json', 'partisan-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(8)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['blue']?.at(-1)?.fate, file).toBe('partisan')
+    }
+    const completed = load('partisan-resolution-completed.json').result.state
+    for (const card of LOYAL) expect(inCourt(completed, card), card).toBe(true)
+    expect(locationOf(completed.courtCards, 'f06-10')).toBe(CourtPile.secured('blue'))
+    const failed = load('partisan-resolution-failed.json').result.state
+    for (const card of ['f06-10', 'f06-11', 'f06-12', 'f06-13', 'f06-14']) expect(inCourt(failed, card), card).toBe(true)
+    expect(failed.outraged['blue'] ?? []).toEqual([])
+
+    const { result } = load('partisan-resolution-crisis.json')
+    const step = campaignState(result.state).step
+    expect(step?.kind === 'court' && ['f06-13', 'f06-14'].includes(step.card)).toBe(true)
+    expect(result.continue.kind === 'ask' && result.continue.actions[0]!.type).toBe(EVENT_CONTINUE)
+    expect(result.state.log.some((l) => l.startsWith('Outrage Spreads: every player provokes'))).toBe(true)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

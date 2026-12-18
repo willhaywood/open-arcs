@@ -76,6 +76,15 @@ question after the break, with the Broken World on the map, its buildings on the
 Refugees card of its type in the Court. In `planet-breaker-resettle.json` a rival holding a
 Refugees card is at a Build with Resettle on offer: click it, then a planet of its type.
 
+The `partisan-resolution-` games are games of three with blue the Partisan, recorded under the
+rules a new game is, so its Act I Resolution card is applied. `partisan-resolution-completed.json`
+is Act II's first question after blue completed the objective: blue holds Galactic Bards and
+the 5 Loyal cards are in the Court, row or deck. `partisan-resolution-failed.json` is the same
+question after blue failed it: the Unions, Galactic Bards and the 2 Outrage Spreads are in the
+Court, and blue's Outrage is cleared. `partisan-resolution-crisis.json` is a failed game later in Act
+II, stopped on the Court Crisis of an Outrage Spreads: every player provoked Outrage of the
+rolled planet's type, and the card was discarded.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -151,6 +160,9 @@ where the Hull is open once its Armor is gone.
 | `planet-breaker-rivals.json` | red Steward, yellow Founder, blue Magnate | blue is asked to battle the Planet Breaker at 2-Hex before it breaks, or Decline | 135 | 974 |
 | `planet-breaker-broken.json` | red Steward, yellow Founder, blue Magnate | 5-Hex is broken: its Broken World on the map | 63 | 1066 |
 | `planet-breaker-resettle.json` | red Steward, yellow Founder, blue Magnate | red holds Blazeworld Refugees, at a Build with Resettle on offer | 344 | 913 |
+| `partisan-resolution-completed.json` | red Steward, yellow Founder, blue Partisan | Act II's first chapter, blue's first question, with red the Pathfinder, yellow the Planet Breaker, blue the Blight Speaker. blue completed the Partisan's objective: blue holds Galactic Bards and the 5 Loyal cards are in the Court | 79 | 457 |
+| `partisan-resolution-failed.json` | red Steward, yellow Founder, blue Partisan | Act II's first chapter, yellow's first question, with red the Blight Speaker, yellow the Pirate, blue the Pathfinder. blue failed the Partisan's objective: the Unions, Galactic Bards and the 2 Outrage Spreads are in the Court, and blue's Outrage was cleared | 1 | 410 |
+| `partisan-resolution-crisis.json` | red Steward, yellow Founder, blue Partisan | the Court Crisis of Outrage Spreads in Act II, chapter 2 | 1 | 609 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

@@ -14,7 +14,7 @@
  * Court's are `court.ts`, and the Edicts' are `edicts.ts`.
  */
 
-import { CAMPAIGN_VOX, Continue as C, CourtPile, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
+import { CAMPAIGN_VOX, CARRIED_VOX, Continue as C, CourtPile, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { fateCrises } from './magnate.js'
@@ -65,9 +65,12 @@ export function blightGround(state: GameState): { struck: SystemId[]; quiet: Sys
   return { struck, quiet }
 }
 
-/** Whether a Court card is one of the campaign's Vox cards, each of which has a Crisis. */
+/**
+ * Whether a Court card is one of the campaign's Vox cards, each of which has a Crisis: Act I's,
+ * and those an Act I Resolution card carries into Act II.
+ */
 export function hasCrisis(card: string): boolean {
-  return CAMPAIGN_VOX.some((c) => c.id === card)
+  return CAMPAIGN_VOX.some((c) => c.id === card) || CARRIED_VOX.some((c) => c.id === card)
 }
 
 /** The Vox cards in the Court, left to right. */

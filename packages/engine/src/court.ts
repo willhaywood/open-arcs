@@ -288,8 +288,41 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(HEARTWORLD_REFUGEES, 'Heartworld Refugees', 'Psionic', 2),
 ]
 
+/** A campaign printing of a base card: its own id, and the printed card's name, kind and costs. */
+function printing(id: string, of: string): CourtCard {
+  const card = BASE_COURT.find((c) => c.id === of)
+  if (card === undefined) throw new Error(`no card ${of} to print`)
+  return { ...card, id, printingOf: of }
+}
+
+/**
+ * Guild cards an Act I Resolution card carries into Act II that print a base card (docs/27
+ * section 2.3). Each plays by the card it prints (`rulesOf`) and keeps its own id, for its art.
+ */
+export const CARRIED_GUILD: readonly CourtCard[] = [
+  // The Partisan's (f06-04).
+  printing('f06-05', 'bc01'), // Loyal Engineers
+  printing('f06-06', 'bc07'), // Loyal Pilots
+  printing('f06-07', 'bc15'), // Loyal Marines
+  printing('f06-08', 'bc19'), // Loyal Empaths
+  printing('f06-09', 'bc21'), // Loyal Keepers
+  printing('f06-10', 'bc25'), // Galactic Bards
+  printing('f06-11', 'bc10'), // Spacing Union
+  printing('f06-12', 'bc11'), // Arms Union
+]
+
+/**
+ * Vox cards an Act I Resolution card carries into Act II. Each has a Crisis, which the campaign
+ * resolves; one that prints a base card is secured by its rules.
+ */
+export const CARRIED_VOX: readonly CourtCard[] = [
+  // The Partisan's (f06-04): the base card's When Secured, and a Crisis of their own.
+  printing('f06-13', 'bc28'), // Outrage Spreads
+  printing('f06-14', 'bc28'),
+]
+
 const BY_ID = new Map(
-  [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD].map((c) => [c.id, c]),
+  [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD, ...CARRIED_GUILD, ...CARRIED_VOX].map((c) => [c.id, c]),
 )
 
 export function courtCard(id: string): CourtCard {

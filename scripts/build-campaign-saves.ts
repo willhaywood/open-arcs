@@ -74,6 +74,7 @@ import {
   planetBreakerOf,
   portalSearch,
   resettlePlanets,
+  resolutionOf,
   slipstreamReady,
   slotLabel,
   spawnSystems,
@@ -114,6 +115,9 @@ const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 const SEEDS = 60
 const STEPS = 3000
+/** Games tried for the Partisan's Resolution saves: about one in thirty completes the objective. */
+const PARTISAN_SEEDS = 600
+
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
 /** Games played on from a break for Resettle's save (`resettled`). */
@@ -1268,6 +1272,55 @@ function breaking(ask: Ask, state: GameState, breaker: FactionId | undefined, se
 }
 
 /**
+ * The Partisan's Act I Resolution card, applied from rules version 8 (docs/27 section 3), in games
+ * of three recorded as a new game is: Act II's first question after the Partisan completed their
+ * objective, and after they failed it, with Outrage cleared where a game had some; and, in a
+ * failed game, the Court Crisis of an Outrage Spreads the card put into the Court deck.
+ */
+function partisanResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'partisan' }
+  const spreads = ['f06-13', 'f06-14']
+  const cleared = "blue's Resolution: scrap Partisan Seizing and clear their Outrage ("
+  let completed: Parked | undefined
+  let failed: (Parked & { outrage: boolean }) | undefined
+  let crisis: Parked | undefined
+  const found = (): boolean => completed !== undefined && failed?.outrage === true && crisis !== undefined
+  for (let seed = 1; seed <= PARTISAN_SEEDS && !found(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'blue')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done && completed === undefined) {
+          const held = `blue holds Galactic Bards and the 5 Loyal cards are in the Court`
+          completed = { file: 'partisan-resolution-completed.json', what: `${first}. blue completed the Partisan's objective: ${held}`, seed, options, result: r }
+        }
+        const outrage = r.state.log.some((l) => l.startsWith(cleared))
+        if (!done && (failed === undefined || (outrage && !failed.outrage))) {
+          const what = `${first}. blue failed the Partisan's objective: the Unions, Galactic Bards and the 2 Outrage Spreads are in the Court${outrage ? ", and blue's Outrage was cleared" : ''}`
+          failed = { file: 'partisan-resolution-failed.json', what, seed, options, result: r, outrage }
+        }
+        if (done || crisis !== undefined) break
+      }
+      const step = campaignState(r.state).step
+      if (done === false && step?.kind === 'court' && spreads.includes(step.card) && ask.actions[0]!.type === EVENT_CONTINUE) {
+        crisis = { file: 'partisan-resolution-crisis.json', what: `the Court Crisis of Outrage Spreads in Act II, chapter ${r.state.chapter}`, seed, options, result: r }
+        break
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  if (completed === undefined) throw new Error(`no Partisan in ${PARTISAN_SEEDS} games of three completed their objective`)
+  if (failed === undefined) throw new Error('no Partisan failed their objective')
+  if (crisis === undefined) throw new Error('no game reached the Crisis of an Outrage Spreads')
+  return [completed, failed, crisis]
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -1836,7 +1889,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -1928,6 +1981,15 @@ const readme = [
   'question after the break, with the Broken World on the map, its buildings on the card and the',
   'Refugees card of its type in the Court. In `planet-breaker-resettle.json` a rival holding a',
   'Refugees card is at a Build with Resettle on offer: click it, then a planet of its type.',
+  '',
+  'The `partisan-resolution-` games are games of three with blue the Partisan, recorded under the',
+  'rules a new game is, so its Act I Resolution card is applied. `partisan-resolution-completed.json`',
+  'is Act II\'s first question after blue completed the objective: blue holds Galactic Bards and',
+  'the 5 Loyal cards are in the Court, row or deck. `partisan-resolution-failed.json` is the same',
+  'question after blue failed it: the Unions, Galactic Bards and the 2 Outrage Spreads are in the',
+  'Court, and blue\'s Outrage is cleared. `partisan-resolution-crisis.json` is a failed game later in Act',
+  'II, stopped on the Court Crisis of an Outrage Spreads: every player provoked Outrage of the',
+  'rolled planet\'s type, and the card was discarded.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

@@ -107,9 +107,11 @@ export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VER
  * fate's Resolution as not applied, and answered the next act's questions on that table: applied
  * on replay, it would change the Court and the journal would stop replaying. So a Resolution is
  * applied from the version that built its cards, here, and a game begun before plays it as it
- * did. None is yet. The Act II Resolutions name Act III's cards, so the gate is per act.
+ * did. The Act II Resolutions name Act III's cards, so the gate is per act.
  */
-const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {}
+const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
+  partisan: { 1: 8 },
+}
 
 /**
  * Whether a fate's Resolution card for an act is applied, under a game's rules
