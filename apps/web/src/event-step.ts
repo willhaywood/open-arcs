@@ -132,6 +132,10 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
       'Every player gives a Favor to the player on their left (Arrow), their right (Hex), or both (Crescent). Then the card is buried.',
     ]),
   ),
+  'f05-08': 'Whoever has the Harvester Golem discards every resource in their slots.',
+  'f05-09': "Whoever has the Seeker Golem places their ships from planets of the rolled symbol at the rolled cluster's gate.",
+  'f05-10': "Every ship not of whoever has the Protector Golem is repaired, and each other player repairs one piece of their Flagship.",
+  'f05-11': 'Whoever has the Warrior Golem loses every damaged ship of theirs.',
 }
 
 /**

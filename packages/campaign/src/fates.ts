@@ -188,6 +188,12 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       { id: 'f05-05', name: 'Golems' },
       { id: 'f05-06', name: 'Golem Actions' },
     ],
+    // What its Act I Resolution card carries into Act II (`caretaker.ts`).
+    toCourt: ['f05-08', 'f05-09', 'f05-10', 'f05-11'].map((id) => ({
+      id,
+      name: courtCard(id).name,
+      when: 'at the end of Act I, with the objective complete, or failed while its Golem is in play',
+    })),
     advances: ['2 for each Golem held, on each ambition won', '2 each time any player spends a Golem in their Prelude'],
     when: 'at any time',
   },

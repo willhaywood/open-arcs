@@ -54,6 +54,11 @@ export const RELIC_CARTEL = 'f03-11'
  * and the other two play as this one.
  */
 export const POLITICAL_INTRIGUE = 'f02-05'
+/** The Caretaker's four Unstable cards, one for each Golem (docs/27 section 6). */
+export const UNSTABLE_HARVESTER = 'f05-08'
+export const UNSTABLE_SEEKER = 'f05-09'
+export const UNSTABLE_PROTECTOR = 'f05-10'
+export const UNSTABLE_WARRIOR = 'f05-11'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -363,6 +368,11 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   politicalIntrigue,
   { ...politicalIntrigue, id: 'f02-06', printingOf: POLITICAL_INTRIGUE },
   { ...politicalIntrigue, id: 'f02-07', printingOf: POLITICAL_INTRIGUE },
+  // The Caretaker's (f05-07): one for each Golem, each a card of its own.
+  vox(UNSTABLE_HARVESTER, 'Unstable Harvester'),
+  vox(UNSTABLE_SEEKER, 'Unstable Seeker'),
+  vox(UNSTABLE_PROTECTOR, 'Unstable Protector'),
+  vox(UNSTABLE_WARRIOR, 'Unstable Warrior'),
 ]
 
 const BY_ID = new Map(

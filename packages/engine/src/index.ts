@@ -181,8 +181,10 @@ export interface NewGameOptions {
  *    logged and moved nothing.
  * 10. The Founder's Act I Resolution card is applied (PR #166, R3 of docs/27). Under 9 it was
  *    logged and moved nothing.
+ * 11. The Caretaker's Act I Resolution card is applied (PR #167, R4 of docs/27). Under 10 it was
+ *    logged and moved nothing.
  */
-export const RULES_VERSION = 10
+export const RULES_VERSION = 11
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

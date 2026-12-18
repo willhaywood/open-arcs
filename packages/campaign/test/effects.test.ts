@@ -93,7 +93,7 @@ describe('the steps of a Resolution card', () => {
 
 describe('the rules version a Resolution card is applied from', () => {
   /** The fates whose Act I card is applied under the newest rules, and the version each is from. */
-  const APPLIED: Partial<Record<FateId, number>> = { partisan: 8, magnate: 9, founder: 10 }
+  const APPLIED: Partial<Record<FateId, number>> = { partisan: 8, magnate: 9, founder: 10, caretaker: 11 }
 
   it('applies the cards built, each from its version, and says why the others are not', () => {
     for (const fate of Object.keys(FATE_ACTS) as FateId[]) {

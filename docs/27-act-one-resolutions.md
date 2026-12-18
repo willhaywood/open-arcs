@@ -621,6 +621,40 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   server from the branch, the Free build save's popover offered Free City and Free Starport, and
   a click built the city.
 
+### 11.5 As built (PR R4)
+
+- **The version.** Rules version 11, and `RESOLVED_FROM` holds `caretaker: { 1: 11 }`. A game
+  recorded under 10 logs "not applied, as this game began before its cards were built" and moves
+  nothing. The steps' words are R0's; each step that reads the table now has its `apply`.
+- **The steps.** The Golems on the map go onto the Golem Hearth by `move`, Sleeping as they
+  stood. The failed side's go to `GOLEM_SCRAP`, a pile `golemsInPlay` leaves out, and the
+  Unstable cards of the Golems left go to the Court deck through `applyEffects`, the rest to the
+  scrap. The Golem Hearth is the Caretaker's lore and stays with them into Act II, with the
+  Golems on it.
+- **The lore cards** are drawn by `loreToCourt` with the game's `rng`, from the base pool (and the
+  Leaders & Lore Pack's when the game has it) less every card held or in any Court pile, and put
+  under the Court deck unnamed, as setup J does. A short deck gives what it has, and says so.
+- **The Unstable cards** are cards of their own in `CARRIED_VOX`, `UNSTABLE_HARVESTER` to
+  `UNSTABLE_WARRIOR`, and their rules are `unstable.ts`. `court.ts` checks the self-scrap first,
+  at the Crisis (off the row by `leaveRow`) and at the secure (from the discard), then resolves.
+  Each Crisis leaves the card in the Court. The Protector asks a rival only when their Flagship
+  has two or more damaged pieces, with `campaign/unstable-repair`.
+- **The rulings** stand as section 6's defaults. The Resolution leaves no Golem on the map, so in
+  Act II every Golem in play has a player who has it. Were one to have none, its card's Crisis
+  would do nothing, and the secure would take it from where it stands.
+- **The screen.** The Crisis panel has each card's text (`CRISIS_RULE`), and the Seeker's,
+  Protector's and Warrior's systems are marked on the step. The Protector's Flagship pick is the
+  Flagship panel's repair ring, and the hint names the card. The fate reader lists the four
+  Unstable cards.
+- **Saves.** Three `caretaker-resolution-` games of three: Act II's first question after a
+  completed objective and after a failed one with Golems still in play, and the Crisis of an
+  Unstable Protector, in which red repairs a piece of their Flagship. The older `caretaker-`
+  saves are kept as they are.
+- **Checks.** Same-seed against main, none of the 2,850 games changed. The 116 saves on file
+  replayed on main and on the branch to the same state and question, the six that fail on main
+  failing the same way; none has a Caretaker past Act I. On a dev server from the branch, the
+  Crisis save showed the Unstable Protector's card, text and lines.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.

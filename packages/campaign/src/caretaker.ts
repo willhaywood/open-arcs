@@ -19,6 +19,8 @@
  *     ships. Seeker: a Catapult move from one system. Harvester: gain any resource.
  *
  * Stone-Speakers' ability, which ends its holder's turn on a declaration, is `stone-speakers.ts`.
+ * The Resolution card is `CARETAKER_ACT_ONE.resolve`, below, and the four Unstable cards it adds to
+ * the Court deck are `unstable.ts`.
  *
  * A Golem is a token in the resource tracker, `Golem#warrior` and so on, which is how it fills a
  * slot and moves with the arrange board. On the map it stands on a pile of its own at its gate,
@@ -61,6 +63,7 @@ import {
   contentsOf,
   gain,
   hasLore,
+  lorePool,
   metric,
   move,
   openSlots,
@@ -80,7 +83,7 @@ import {
 import type { Action, ColorId, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { escortsAny } from './admiral.js'
-import { list } from './effects.js'
+import { applyEffects, list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { boardPieces, flagshipOf, flagshipSystem, slotLabel } from './flagship.js'
 import { campaignState, withCampaignState } from './state.js'
@@ -136,9 +139,18 @@ export function golemGate(state: GameState, token: string): SystemId | undefined
   return at?.startsWith(PILE_PREFIX) === true ? (at.slice(PILE_PREFIX.length) as SystemId) : undefined
 }
 
-/** Every Golem in the game: the four, if the Caretaker is playing, and none otherwise. */
+/**
+ * Where the Golems the Caretaker's failed Resolution card scraps go, out of play. Not a `golem:`
+ * pile, which `golemGate` would read as a gate.
+ */
+export const GOLEM_SCRAP = 'campaign:golem-scrap'
+
+/** Every Golem in the game: the four, if the Caretaker is playing, less any scrapped. */
 export function golemsInPlay(state: GameState): readonly string[] {
-  return GOLEMS.map(golemToken).filter((g) => state.resources.at.has(g))
+  return GOLEMS.map(golemToken).filter((g) => {
+    const at = state.resources.at.get(g)
+    return at !== undefined && at !== GOLEM_SCRAP
+  })
 }
 
 export function isAwake(state: GameState, token: string): boolean {
@@ -147,7 +159,7 @@ export function isAwake(state: GameState, token: string): boolean {
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
-function setAwake(state: GameState, token: string, awake: boolean): GameState {
+export function setAwake(state: GameState, token: string, awake: boolean): GameState {
   const was = campaignState(state).awakeGolems
   if (was.includes(token) === awake) return state
   return withCampaignState(state, {
@@ -305,8 +317,8 @@ export function caretakerAdvance(state: GameState, faction: FactionId): number {
   return FOR_A_GOLEM_HELD * golemsHeld(state, faction).length
 }
 
-/** The Unstable cards, by the Golem each matches. */
-const UNSTABLE: Readonly<Record<GolemKind, { readonly id: string; readonly name: string }>> = {
+/** The Unstable cards, by the Golem each matches (`unstable.ts`). */
+export const UNSTABLE: Readonly<Record<GolemKind, { readonly id: string; readonly name: string }>> = {
   warrior: { id: 'f05-11', name: 'Unstable Warrior' },
   protector: { id: 'f05-10', name: 'Unstable Protector' },
   seeker: { id: 'f05-09', name: 'Unstable Seeker' },
@@ -316,6 +328,43 @@ const UNSTABLE: Readonly<Record<GolemKind, { readonly id: string; readonly name:
 /** The four Unstable cards, as they are numbered. */
 const UNSTABLE_CARDS = ['f05-08', 'f05-09', 'f05-10', 'f05-11']
 
+const onTheMap = (state: GameState): readonly string[] => golemsInPlay(state).filter((g) => golemGate(state, g) !== undefined)
+
+/** "Put every Golem token on the map onto your Golem Hearth." They are Sleeping, and stay so. */
+function golemsToHearth(state: GameState): GameState {
+  let resources = state.resources
+  for (const g of onTheMap(state)) resources = move(resources, g, HEARTH)
+  return { ...state, resources }
+}
+
+/** "Scrap every Golem token on the map": out of play (`GOLEM_SCRAP`). */
+function scrapGolems(state: GameState): GameState {
+  const doomed = onTheMap(state)
+  let resources = state.resources.contents.has(GOLEM_SCRAP) ? state.resources : register(state.resources, GOLEM_SCRAP)
+  for (const g of doomed) resources = move(resources, g, GOLEM_SCRAP)
+  return doomed.reduce((s, g) => setAwake(s, g, false), { ...state, resources })
+}
+
+/**
+ * "Add 1 lore card per player, taken at random from the lore deck, to the Court deck." The lore
+ * deck is not kept as a pile: it is the lore setup J drew from (`dealCampaignCourt`), less every
+ * card a player holds or the Court has in any of its piles. A lore card discarded in play leaves
+ * no trace, so it counts as back in the deck (docs/27 ruling 3). Drawn with the game's dice, and
+ * not named, as at setup.
+ */
+function loreToCourt(state: GameState): GameState {
+  const held = new Set(Object.values(state.lores).flatMap((cards) => cards ?? []))
+  const deck = lorePool(campaignState(state).expansionLore)
+    .map((c) => c.id)
+    .filter((id) => !held.has(id) && !state.courtCards.at.has(id))
+  const [order, rng] = shuffle(state.rng, deck)
+  const drawn = order.slice(0, state.factions.length)
+  const next: GameState = { ...state, rng, courtCards: place(state.courtCards, drawn, CourtPile.deck()) }
+  return drawn.length === state.factions.length
+    ? next
+    : said(next, `The lore deck had ${drawn.length} card${drawn.length === 1 ? '' : 's'} left, and all went to the Court deck`)
+}
+
 /** The Caretaker in Act I: its setup, its objective, and its Resolution card (`f05-07`). */
 export const CARETAKER_ACT_ONE: FateAct = {
   setUp: (state, faction, then) => ({ state: setUpCaretaker(state, faction), continue: C.then(then) }),
@@ -323,8 +372,8 @@ export const CARETAKER_ACT_ONE: FateAct = {
     by: caretakerAdvance(state, faction),
     why: `winning ${win.ambition} with their Golems`,
   }),
-  resolve: (state, _faction, completed) => {
-    const onMap = golemsInPlay(state).filter((g) => golemGate(state, g) !== undefined)
+  resolve: (state, faction, completed) => {
+    const onMap = onTheMap(state)
     const named = onMap.length === 0 ? undefined : list(onMap.map(golemName))
     if (completed) {
       return [
@@ -334,11 +383,13 @@ export const CARETAKER_ACT_ONE: FateAct = {
           text:
             named === undefined ? 'no Golem was on the map for the Golem Hearth' : `place ${named} from the map onto the Golem Hearth`,
           cards: [GOLEM_HEARTH],
+          apply: golemsToHearth,
         },
         {
           kind: 'custom',
           text: `add ${state.factions.length} lore cards, 1 per player, at random from the lore deck to the Court deck`,
           cards: [],
+          apply: loreToCourt,
         },
         { kind: 'to-court-deck', cards: UNSTABLE_CARDS, named: 'the 4 Unstable cards' },
       ]
@@ -346,10 +397,21 @@ export const CARETAKER_ACT_ONE: FateAct = {
     // The Golems on the map are scrapped first; the ones left are those still in play.
     const kept = golemsInPlay(state).filter((g) => golemGate(state, g) === undefined)
     const added = kept.map((g) => UNSTABLE[golemKind(g)].name)
+    const keptCards = kept.map((g) => UNSTABLE[golemKind(g)].id)
+    const unstable = (s: GameState): GameState =>
+      applyEffects(s, faction, 'caretaker', [
+        { kind: 'to-court-deck', cards: keptCards, named: list(added) },
+        { kind: 'scrap', cards: UNSTABLE_CARDS.filter((id) => !keptCards.includes(id)), named: 'the other Unstable cards' },
+      ])
     return [
       { kind: 'scrap', cards: [GOLEM_BEACON], named: 'Golem Beacon' },
       { kind: 'to-court-deck', cards: [STONE_SPEAKERS], named: 'Stone-Speakers' },
-      { kind: 'custom', text: named === undefined ? 'no Golem was on the map to scrap' : `scrap ${named} from the map`, cards: [] },
+      {
+        kind: 'custom',
+        text: named === undefined ? 'no Golem was on the map to scrap' : `scrap ${named} from the map`,
+        cards: [],
+        apply: scrapGolems,
+      },
       {
         kind: 'custom',
         text:
@@ -357,6 +419,7 @@ export const CARETAKER_ACT_ONE: FateAct = {
             ? 'scrap the 4 Unstable cards, with no Golem still in play'
             : `add ${list(added)} to the Court deck${added.length === 4 ? '' : ' and scrap the other Unstable cards'}`,
         cards: UNSTABLE_CARDS,
+        apply: unstable,
       },
     ]
   },

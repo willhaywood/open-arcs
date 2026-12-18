@@ -755,6 +755,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   // Campaign: the Golem actions that borrow the move and the repair gestures name themselves.
   const seeking = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-seek')
   const protecting = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-repair')
+  const unstable = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/unstable-repair')
   /*
    * Campaign: a Flagship player's board is not on the map. Its slots and its damaged pieces are
    * lit on their player board (`PlayerBoards`), and the hint bar here still names the ask and
@@ -766,7 +767,8 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.actions.some(
       (a) => types.includes(a.type) && state.figures.at.get(String(a['figure']))?.startsWith('flagship:') === true,
     )
-  const boardRepairs = onFlagshipBoard('action/repair', 'campaign/golem-repair')
+  // And the Unstable Protector's Crisis, in which each rival repairs a piece of their own.
+  const boardRepairs = onFlagshipBoard('action/repair', 'campaign/golem-repair', 'campaign/unstable-repair')
   const boardPrunes = onFlagshipBoard('action/lore-prune')
   /** Repair Drones asks its attacker by the Repair gesture, and goes back into the battle. */
   const droning =
@@ -1238,7 +1240,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               : repairs.length > 0
                 ? 'Protector Golem — click a damaged ship, or a damaged piece on a Flagship board, to repair it'
                 : 'Protector Golem — click a damaged piece on a Flagship board to repair it'
-            : `${droning ? 'Repair Drones' : 'Repair'} — ${
+            : `${droning ? 'Repair Drones' : unstable ? 'Unstable Protector' : 'Repair'} — ${
                 !boardRepairs
                   ? 'click the damaged piece to fix it'
                   : repairs.length > 0

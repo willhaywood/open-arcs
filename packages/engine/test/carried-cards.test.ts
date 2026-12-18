@@ -4,7 +4,8 @@
  * card's own check on its printing. These are the Partisan's (f06-04): the five Loyal cards,
  * Galactic Bards, the two Unions and the two Outrage Spreads; the Magnate's (f03-03): Elder
  * Broker, Relic Fence, Prison Wardens, the Material and Fuel Cartels, and three new Cartels; and
- * the Founder's (f02-03): the two Construction Unions and the two Admin Unions.
+ * the Founder's (f02-03): the two Construction Unions and the two Admin Unions. The Caretaker's
+ * (f05-07) four Unstable cards are Vox cards of their own, with rules in the campaign package.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -135,8 +136,12 @@ describe('the printings, as cards', () => {
       ...['bc23', 'bc24', 'bc12', 'bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'],
       ...['bc05', 'bc05', 'bc04', 'bc04'],
     ])
-    // The Founder's Political Intrigue is a card of its own, and its two copies print it.
-    expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual(['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'])
+    // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
+    // Caretaker's four Unstable cards are each a card of its own.
+    expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual([
+      ...['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'],
+      ...['f05-08', 'f05-09', 'f05-10', 'f05-11'],
+    ])
   })
 
   /** The Weapon, Psionic and Relic Cartels print no base card: each is a Guild card of its own. */

@@ -71,8 +71,8 @@ export function flagshipPicks(cont: Continue | undefined, faction: FactionId): F
       builds.set(key, [...(builds.get(key) ?? []), a])
       continue
     }
-    const into =
-      a.type === 'action/repair' || a.type === 'campaign/golem-repair' ? repairs : a.type === 'action/lore-prune' ? prunes : undefined
+    const repair = a.type === 'action/repair' || a.type === 'campaign/golem-repair' || a.type === 'campaign/unstable-repair'
+    const into = repair ? repairs : a.type === 'action/lore-prune' ? prunes : undefined
     const figure = String(a['figure'])
     if (into !== undefined && parseFigureId(figure).color === faction) into.set(figure, a)
   }

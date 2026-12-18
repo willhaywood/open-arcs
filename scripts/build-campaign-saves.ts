@@ -87,6 +87,10 @@ import {
   Location,
   PLANET_HAMMER,
   REFUGEES,
+  UNSTABLE_HARVESTER,
+  UNSTABLE_PROTECTOR,
+  UNSTABLE_SEEKER,
+  UNSTABLE_WARRIOR,
   applyExternal,
   attachedTo,
   canCatapult,
@@ -123,6 +127,9 @@ const MAGNATE_SEEDS = 600
 
 /** Games tried for the Founder's Resolution saves (`founderResolution`). */
 const FOUNDER_SEEDS = 600
+
+/** Games tried for the Caretaker's Resolution saves (`caretakerResolution`). */
+const CARETAKER_SEEDS = 600
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
@@ -1442,6 +1449,59 @@ function founderResolution(): Parked[] {
 }
 
 /**
+ * The Caretaker's Act I Resolution card (docs/27 PR R4), in games of three with blue the
+ * Caretaker, recorded as a new game records them. Three saves: Act II's first question after a
+ * completed objective, with the Golems from the map on blue's Golem Hearth and the 4 Unstable
+ * cards in the Court; the same after a failed objective, with the Golems from the map scrapped
+ * and the Unstable cards of those still in play, at least one, in the Court; and, from either,
+ * the Court Crisis of an Unstable card.
+ */
+function caretakerResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'caretaker' }
+  const unstable = [UNSTABLE_HARVESTER, UNSTABLE_SEEKER, UNSTABLE_PROTECTOR, UNSTABLE_WARRIOR]
+  let completed: Parked | undefined
+  let failed: Parked | undefined
+  let crisis: Parked | undefined
+  const found = (): boolean => completed !== undefined && failed !== undefined && crisis !== undefined
+  for (let seed = 1; seed <= CARETAKER_SEEDS && !found(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'blue')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          const held = "the Golems from the map are on blue's Golem Hearth, and the 4 Unstable cards are in the Court"
+          completed ??= { file: 'caretaker-resolution-completed.json', what: `${first}. blue completed the Caretaker's objective: ${held}`, seed, options, result: r }
+        } else {
+          // A Golem still in play, so an Unstable card is in the Court.
+          const kept = golemsInPlay(r.state).length
+          const what =
+            `${first}. blue failed the Caretaker's objective: the Golems on the map were scrapped, and the Unstable ` +
+            `cards of the ${kept} still in play are in the Court`
+          if (kept > 0) failed ??= { file: 'caretaker-resolution-failed.json', what, seed, options, result: r }
+        }
+        if (crisis !== undefined) break
+      }
+      const step = campaignState(r.state).step
+      if (done !== undefined && crisis === undefined && step?.kind === 'court' && unstable.includes(step.card) && ask.actions[0]!.type === EVENT_CONTINUE) {
+        const what = `the Court Crisis of ${courtCard(step.card).name} in Act II, chapter ${r.state.chapter}`
+        crisis = { file: 'caretaker-resolution-crisis.json', what, seed, options, result: r }
+        break
+      }
+      r = applyExternal(r, summiteer(ask, seed, i), registry)
+    }
+  }
+  if (completed === undefined) throw new Error(`no Caretaker in ${CARETAKER_SEEDS} games of three completed their objective`)
+  if (failed === undefined) throw new Error('no Caretaker failed their objective')
+  if (crisis === undefined) throw new Error('no game reached the Crisis of an Unstable card')
+  return [completed, failed, crisis]
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -2010,7 +2070,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2129,6 +2189,15 @@ const readme = [
   'Court Crisis of a Political Intrigue: every player gave a Favor by the rolled symbol, and the',
   'card was buried. In `founder-resolution-free-build.json` blue is at a Build with Free buildings',
   'on offer: a ringed system\'s popover names each one Free.',
+  '',
+  'The `caretaker-resolution-` games are games of three with blue the Caretaker, recorded under the',
+  'rules a new game is. `caretaker-resolution-completed.json` is Act II\'s first question after blue',
+  'completed the objective: the Golems from the map are on blue\'s Golem Hearth, and the 4 Unstable',
+  'cards and a lore card per player are in the Court, row or deck.',
+  '`caretaker-resolution-failed.json` is the same question after blue failed it: the Golems on the',
+  'map were scrapped, Stone-Speakers is in the Court, and so are the Unstable cards of the Golems',
+  'still in play. `caretaker-resolution-crisis.json` is a game later in Act II, stopped on the Court',
+  'Crisis of an Unstable card: the player with its Golem met it, and the card stays in the Court.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',
