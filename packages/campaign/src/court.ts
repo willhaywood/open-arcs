@@ -22,8 +22,8 @@
  *     base game's lore deck, or from the expansion's as well when the game was set up so. A lore
  *     card in the row is influenced and secured like any other, and whoever takes it holds that
  *     lore from then on, as if it had been drafted.
- *
- * Not built: cards attached to other cards.
+ *   - **Attached cards** go with the card they are attached to, to whoever secures it, and slide
+ *     down in its place when a Crisis buries it (`takeAttached`, `buryFromRow`).
  */
 
 import {
@@ -37,6 +37,7 @@ import {
   StandardActionsModule,
   PLOT_TO_KIDNAP,
   UNSTABLE_HARVESTER,
+  GUILD_STRUGGLE,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
@@ -75,6 +76,7 @@ import { blightToPlace } from './blight.js'
 import { Favors, trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
+import { Struggle, recycleGuilds } from './liaisons.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
@@ -597,6 +599,12 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
     case PLOT_TO_KIDNAP:
       // It stays in the Court: the card does not dispose of itself (`young-light.ts`).
       return { state: kidnapCrisis(opened, slot), continue: C.then(report) }
+    case GUILD_STRUGGLE:
+      // The Advocate's printing: each player in turn order gives a Guild card on (`liaisons.ts`).
+      return {
+        state: said(opened, 'Guild Struggle: a crisis'),
+        continue: C.then(Struggle(state.initiativeOrder, [], { type: 'campaign/bury-slot', slot, then: report })),
+      }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -974,15 +982,30 @@ const done = (faction: FactionId, card: string, then: unknown, label?: string): 
   ...(label === undefined ? {} : { label }),
 })
 
-/** True for a card whose disposal is this module's: buried, where the base rules would discard. */
+/**
+ * True for a card whose disposal is this module's: buried, where the base rules would discard.
+ * Guild Struggle is the Advocate's printing, as the campaign deals no base Guild Struggle.
+ */
 export function buriesWhenDone(action: Action): boolean {
   const card = rulesOf(action['card'] as string)
-  return card === POPULIST_DEMANDS || card === COUNCIL_INTRIGUE || card === DIPLOMATIC_FIASCO || card === BLIGHT_LOOMS
+  return (
+    card === POPULIST_DEMANDS ||
+    card === COUNCIL_INTRIGUE ||
+    card === DIPLOMATIC_FIASCO ||
+    card === BLIGHT_LOOMS ||
+    card === GUILD_STRUGGLE
+  )
 }
 
-/** "Bury this card": out of the discard a secure leaves it in, to the bottom of the deck. */
+/**
+ * "Bury this card": out of the discard a secure leaves it in, to the bottom of the deck. Guild
+ * Struggle first puts the discard's Guild cards back into the deck, which the base card skips
+ * after "Steal nothing" (`liaisons.ts`).
+ */
 export function performVoxDone(state: GameState, action: Action): RuleResult {
-  return { state: bury(state, action['card'] as string), continue: C.then(action['then'] as Action) }
+  const card = action['card'] as string
+  const before = rulesOf(card) === GUILD_STRUGGLE ? recycleGuilds(state) : state
+  return { state: bury(before, card), continue: C.then(action['then'] as Action) }
 }
 
 /** The campaign's Vox cards as they are secured. Populist Demands is the base card's own effect. */

@@ -152,6 +152,8 @@ const PRELUDE = [
   'campaign/hegemon-plant',
   // Campaign: The Young Light or The Prodigal One, placed by a Faithful card (`young-light.ts`).
   'campaign/place-by',
+  // Campaign: a Liaison, attached to a Court card to declare its ambition (`liaisons.ts`).
+  'campaign/liaison',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -186,6 +188,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
  *
  * `campaign/teach` (the Believer's Spreading the Faith) picks a Guild card to attach the top
  * Faithful card to. Same `slot` field; the cards offered match a planet with the Believer's city.
+ *
+ * `campaign/liaison-attach` (the Advocate's Liaisons) picks a court card to attach the Liaison to,
+ * as Recover does. Same `slot` field; the cards offered are the ones with no agents.
  */
 export const SHELF = [
   'action/influence',
@@ -194,6 +199,7 @@ export const SHELF = [
   'action/abduct',
   'campaign/bargain',
   'campaign/recover',
+  'campaign/liaison-attach',
   'campaign/teach',
 ]
 
@@ -417,6 +423,14 @@ const MODAL = [
    */
   'campaign/golem-harvest',
   'campaign/golem-place',
+  /*
+   * Campaign: the Advocate's cards carried into Act II (`liaisons.ts`). A Liaison's gain, drawn as
+   * the token; Guild Overseers' search, drawn as the cards of both piles; and Guild Struggle's
+   * gift, drawn as the cards with the player on the giver's left.
+   */
+  'campaign/liaison-take',
+  'campaign/overseers-take',
+  'campaign/struggle-give',
   // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
   'campaign/pirate-stash',
   // Campaign: Stone-Speakers, whether to end the turn on a declaration and which Golems to take.

@@ -136,6 +136,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   'f05-09': "Whoever has the Seeker Golem places their ships from planets of the rolled symbol at the rolled cluster's gate.",
   'f05-10': "Every ship not of whoever has the Protector Golem is repaired, and each other player repairs one piece of their Flagship.",
   'f05-11': 'Whoever has the Warrior Golem loses every damaged ship of theirs.',
+  'f04-11':
+    "In turn order, each player gives a Guild card to the player on their left, not the one just given to them. The card is buried.",
   'f08-17':
     'The Young Light is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
 }

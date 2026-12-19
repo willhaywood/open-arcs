@@ -210,7 +210,7 @@ describe('the Magnate\'s saves', () => {
   })
 
   it('there are three for the Advocate, and the Advocate is blue in each', () => {
-    const advocate = readdirSync(DIR).filter((f) => f.startsWith('advocate-')).sort()
+    const advocate = readdirSync(DIR).filter((f) => f.startsWith('advocate-') && !f.startsWith('advocate-resolution-')).sort()
     expect(advocate).toEqual(['advocate-attached.json', 'advocate-prelude.json', 'advocate-recover.json'])
     for (const file of advocate) expect(campaignState(load(file).result.state).fates['blue'], file).toBe('advocate')
   })
@@ -431,6 +431,40 @@ describe('the Magnate\'s saves', () => {
     const placing = load('believer-resolution-placing.json').result
     expect(placing.continue.kind === 'ask' && placing.continue.faction).toBe('blue')
     expect(types('believer-resolution-placing.json')).toContain('campaign/place-by')
+  })
+
+  it("six of the Advocate's Resolution in Act II: completed, failed, an attach, a gain, Overseers' search and a gift", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('advocate-resolution-')).sort()).toEqual([
+      'advocate-resolution-attach.json',
+      'advocate-resolution-completed.json',
+      'advocate-resolution-failed.json',
+      'advocate-resolution-gain.json',
+      'advocate-resolution-overseers.json',
+      'advocate-resolution-struggle.json',
+    ])
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['advocate-resolution-completed.json', 'advocate-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(13)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['blue']?.at(-1)?.fate, file).toBe('advocate')
+      expect(inCourt(state, GUILD_OVERSEERS), file).toBe(true)
+    }
+    // Completed: the 5 Liaisons and Diplomatic Fiasco are in the Court.
+    const completed = load('advocate-resolution-completed.json').result.state
+    for (const card of ['f04-05', 'f04-06', 'f04-07', 'f04-08', 'f04-09', 'f04-10']) expect(inCourt(completed, card), card).toBe(true)
+    // Failed: Guild Struggle and at least one Liaison are in the Court.
+    const failed = load('advocate-resolution-failed.json').result.state
+    expect(inCourt(failed, 'f04-11')).toBe(true)
+    expect(['f04-05', 'f04-06', 'f04-07', 'f04-08', 'f04-09'].some((card) => inCourt(failed, card))).toBe(true)
+
+    expect(types('advocate-resolution-attach.json')).toContain('campaign/liaison')
+    expect(types('advocate-resolution-gain.json')).toContain('campaign/liaison-take')
+    expect(types('advocate-resolution-overseers.json')).toContain('campaign/overseers-take')
+    expect(types('advocate-resolution-struggle.json').filter((t) => t === 'campaign/struggle-give').length).toBeGreaterThan(1)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

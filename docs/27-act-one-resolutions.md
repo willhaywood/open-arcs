@@ -699,6 +699,66 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   Discard on a hand card placed The Prodigal One; the Crisis save showed Plot to Kidnap's card,
   text and lines.
 
+### 11.7 As built (PR R6)
+
+- **The version.** Rules version 13, and `RESOLVED_FROM` holds `advocate: { 1: 13 }`. A game
+  recorded under 12 logs "not applied, as this game began before its cards were built" and moves
+  nothing. The steps' words are R0's. The failed side's Liaison step has its `apply`: the Liaisons
+  of the suits the Advocate held the most of go to the Court deck, and the rest are scrapped.
+- **The cards.** The five Liaisons are cards of their own, `MATERIAL_LIAISONS` to
+  `PSIONIC_LIAISONS` in the engine's `court.ts`, in `CARRIED_GUILD`. The card names Weapon's
+  Liaisons "Weapons". Diplomatic Fiasco (f04-10) is a printing of the campaign Court's cc13, so the
+  printings test reads `CAMPAIGN_VOX` as well. Guild Struggle (f04-11) is a printing of bc30, with
+  a Crisis in the campaign Court. Their rules are `liaisons.ts` in the campaign.
+- **The gain.** A Liaison's holder is asked when the first pip of a Copy turn is spent on its
+  basic action from the pip menu (`action/take`), after the action: gain 1 of the resource, or
+  gain nothing. Not on a Pivot or a Surpass, a later pip, or a card's New action. A Cancel before
+  the action does anything still gives the pip back.
+- **The attach.** Each held Liaison is a Prelude choice (`preludeExtras`) while Guild Overseers
+  allows its holder their Guild cards' actions, an ambition marker is available, and a Court card
+  has no agents and nothing attached, the Council included, as for Recover. It asks which card,
+  with a Cancel back to the Prelude. The declaration takes the highest marker and places no zero
+  marker, then runs what follows a declaration: the Farseers' peek and the fates' own steps. Whoever
+  secures that card takes the Liaison with it, by the rule already built.
+- **Guild Overseers, secured.** Act II's rule only (docs/23 section 21), and only in a game
+  recorded under 13 or later (`overseersSearch`): a secure or a ransack that gives its taker Guild
+  Overseers, an attached one included, asks for any Guild card of the Court deck or discard pile.
+  The search cannot be declined. With no Guild card in either pile it is logged and play goes on.
+  The deck is shuffled whenever it holds a card, lifted through the discard and put back as the
+  engine's own shuffle does, since a move within one pile changes nothing. A joined game will not
+  let the secure be taken back, as the search shows the deck (`takeBackLock` in `laws.ts`); most
+  such secures were locked already by the new Court card drawn into the row.
+- **Guild Struggle's Crisis.** In initiative order each player gives a card to the next seat. They
+  choose among their Guild cards less protected ones and any given in this Crisis; one card is
+  given with no question, and a player with none gives nothing and it is logged. Then the card is
+  buried.
+- **Guild Struggle, secured.** The base steal, then the Guild cards in the Court discard go into
+  the Court deck and it is shuffled, after "Steal nothing" as well, then the card is buried. This
+  is the carried card's only: the base card keeps its skip (section 13).
+- **The rulings** stand as section 7's defaults and section 12's ruling 5. Two readings from
+  another implementation are not taken, as the cards do not say them: Material, Fuel and Psionic
+  Liaisons declare only the ambition they name, not Edenguard or Blightkin, and the gain makes no
+  exception for a leader's ability, as the campaign deals no leaders.
+- **The screen.** The Prelude screen has a section for the Liaisons, and the shelf draws the cards
+  to attach to, as Recover's are. The gain is a resource tile titled with the Liaison. The
+  Overseers search is a pick among cards, each button naming its pile. Guild Struggle's gift is
+  the card-with-recipient modal. The Crisis panel has Guild Struggle's text; Diplomatic Fiasco's is
+  the campaign card's. The fate reader lists the seven cards, and both deploy trims keep their art.
+- **Saves.** Six `advocate-resolution-` games of three: Act II's first question after a completed
+  objective and after a failed one, a Prelude with Psionic Liaisons' attach on offer, its gain
+  after a Copy to influence, red's search after securing Guild Overseers, and a gift in Guild
+  Struggle's Crisis. Random play almost never completes the objective, so blue plays Act I to
+  Recover, use its Guild cards and declare where it can (`advocating` in the generator), which
+  completes it in about 1 game in 150; in Act II everyone attaches and secures where they can
+  (`liaising`). The older `advocate-` saves are kept as they are.
+- **Checks.** Same-seed against main, none of the 2,850 games changed. The 123 saves on file
+  replayed on main and on the branch to the same state and question, the six that fail on main
+  failing the same way; the only change is the Advocate's note taking its second wording, as in R1
+  to R5. On a dev server from the branch, the attach save's Prelude showed the section, its Cancel
+  went back, and attaching to Merchant League declared Empath with the 6 marker; the gain save took
+  1 Psionic from the tile; the Overseers save listed 8 Guild cards and took one from the discard;
+  and the struggle save gave Weapon Cartel and showed the Crisis panel with each gift.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.
@@ -723,7 +783,12 @@ Each was settled by the project owner on 2026-12-18 as its default.
   version 7 (`BARDS_SURPASS_OR_PIVOT_FROM`); a game begun before keeps the old offer.
 - The surveys also reported, not checked: the base Guild Struggle's "Steal nothing" skips the
   recycle of the discard's Guild cards (engine `vox.ts`), and its steal does not check Keeper's
-  Solidarity as Silver Tongues' does.
+  Solidarity as Silver Tongues' does. The first is confirmed: R6's carried card recycles after
+  "Steal nothing", and the base card still skips it.
+- **Plot to Kidnap's shuffle does not reorder** (R5, `kidnapSecured` in `young-light.ts`). It moves
+  the action discard onto itself in the shuffled order, and a move within one pile changes nothing,
+  so only the `rng` advances. A fix changes the pile's order in games recorded under 12, so it needs
+  a version of its own.
 
 ## 14. Not covered
 

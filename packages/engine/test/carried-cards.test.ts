@@ -5,9 +5,10 @@
  * Galactic Bards, the two Unions and the two Outrage Spreads; the Magnate's (f03-03): Elder
  * Broker, Relic Fence, Prison Wardens, the Material and Fuel Cartels, and three new Cartels; and
  * the Founder's (f02-03): the two Construction Unions and the two Admin Unions; and the
- * Believer's (f08-15): Secret Order. The Caretaker's (f05-07) four Unstable cards, and the
- * Believer's The Young Light, The Prodigal One and Plot to Kidnap, are cards of their own, with
- * rules in the campaign package.
+ * Believer's (f08-15): Secret Order. The Caretaker's (f05-07) four Unstable cards, the
+ * Believer's The Young Light, The Prodigal One and Plot to Kidnap, and the Advocate's (f04-04)
+ * five Liaisons are cards of their own, with rules in the campaign package. So are the Advocate's
+ * printings of Diplomatic Fiasco, a campaign card, and of Guild Struggle, with a Crisis there.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -15,6 +16,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AMBITIONS,
   BASE_COURT,
+  CAMPAIGN_VOX,
   CARRIED_GUILD,
   CARRIED_VOX,
   CARTELS,
@@ -125,7 +127,8 @@ const MAGNATE_CARTELS: readonly (readonly [string, Resource])[] = [
 
 describe('the printings, as cards', () => {
   it('each is the card it prints, under its own id', () => {
-    const printable = [...BASE_COURT, ...CARRIED_VOX]
+    // The Advocate's Diplomatic Fiasco prints a campaign Court card.
+    const printable = [...BASE_COURT, ...CAMPAIGN_VOX, ...CARRIED_VOX]
     for (const card of [...CARRIED_GUILD, ...CARRIED_VOX].filter((c) => c.printingOf !== undefined)) {
       const printed = printable.find((c) => c.id === card.printingOf)!
       expect(printed).toBeDefined()
@@ -138,12 +141,16 @@ describe('the printings, as cards', () => {
       ...['bc23', 'bc24', 'bc12', 'bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'],
       ...['bc05', 'bc05', 'bc04', 'bc04'],
       ...['f08-16', 'f08-18', 'bc18'],
+      ...['f04-05', 'f04-06', 'f04-07', 'f04-08', 'f04-09'],
     ])
     // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
     // Caretaker's four Unstable cards and the Believer's Plot to Kidnap are each a card of its own.
+    // The Advocate's Diplomatic Fiasco prints the campaign Court's, and its Guild Struggle the
+    // base card.
     expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'],
       ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f08-17'],
+      ...['cc13', 'bc30'],
     ])
   })
 

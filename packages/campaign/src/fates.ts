@@ -178,6 +178,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 4,
     actTwo: 12,
     cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
+    // What its Act I Resolution card carries into Act II (`advocate.ts`, `liaisons.ts`). Guild
+    // Overseers goes to the Court deck too, whichever the outcome.
+    toCourt: [
+      ...['f04-05', 'f04-06', 'f04-07', 'f04-08', 'f04-09'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete, or failed while holding the most Guild cards of its suit',
+      })),
+      { id: 'f04-10', name: 'Diplomatic Fiasco', when: 'at the end of Act I, with the objective complete' },
+      { id: 'f04-11', name: 'Guild Struggle', when: 'at the end of Act I, with the objective failed' },
+    ],
     advances: ['3 for each Guild card Prelude that discards the card', '2 for each Recover'],
     when: 'while holding Guild Overseers',
   },

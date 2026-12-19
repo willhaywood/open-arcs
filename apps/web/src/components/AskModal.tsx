@@ -5,9 +5,11 @@
  *   - **Tiles** — Outrage Spreads (which resource everyone provokes), Press Gang (which
  *     resource per returned captive, looping), Mythic's reshaping (which held token remakes
  *     the planet), and in a campaign the Merchant League's gain (which resource goes on it). The choice is a token, so the tokens are the buttons, exactly as the
- *     Prelude draws them.
+ *     Prelude draws them. And a Liaison's gain: the one resource, or none.
  *   - **Cards** — Guild Struggle's steal (whose card to take) and Generous' gift (which card,
- *     to which poorest rival): the card art with the act on it, the shelf's shape.
+ *     to which poorest rival): the card art with the act on it, the shelf's shape. In a campaign,
+ *     the Advocate's Guild Overseers' search (which card, from which pile) and Guild Struggle's
+ *     Crisis (which card goes to the player on the left).
  *   - **Trade** — Elder Broker's take/give swap, one row per combination with the tokens drawn.
  *
  *   - **Fates** — in a campaign's setup, which of two drawn Fate cards to keep: the two Fate cards
@@ -34,8 +36,15 @@ import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
 import { FateReader } from './FateReader.js'
 
-const TILE_TYPES = ['vox/outrage', 'action/pressgang', 'leaders/mythic-place', 'campaign/league-gain', 'campaign/golem-harvest']
-const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give']
+const TILE_TYPES = [
+  'vox/outrage',
+  'action/pressgang',
+  'leaders/mythic-place',
+  'campaign/league-gain',
+  'campaign/golem-harvest',
+  'campaign/liaison-take',
+]
+const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give', 'campaign/overseers-take', 'campaign/struggle-give']
 /** Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. */
 const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-switch']
 
@@ -65,7 +74,13 @@ const TITLES: Record<string, string> = {
   'campaign/spy-give': 'Informants',
   'campaign/spy-return': 'Informants',
   'campaign/pirate-stash': 'Pirate Hoard',
+  'campaign/overseers-take': 'Guild Overseers',
+  'campaign/struggle-give': 'Guild Struggle',
 }
+
+/** The Liaison a gain is for, which titles its tile. */
+const liaisonTitle = (a: Action): string | undefined =>
+  a.type === 'campaign/liaison-take' ? courtCard(String(a['card'])).name : undefined
 
 /** The resource a tile option turns on. */
 function tileResource(a: Action): string {
@@ -122,7 +137,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
 
   // An ask with none of the drawn families is titled by its first plain option.
   const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? others[0]
-  const title = first !== undefined ? (TITLES[first.type] ?? 'Choose') : 'Choose'
+  const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
@@ -242,13 +257,17 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     title={String(a['label'] ?? '')}
                     onClick={() => store.apply(a)}
                   >
-                    {a.type === 'vox/steal-guild' ? 'Steal from ' : 'Give to '}
-                    <span
-                      className="am-who"
-                      style={{ background: colorOf(to), color: textOn(to) }}
-                    >
-                      {to}
-                    </span>
+                    {/* Guild Overseers takes from a pile, not a player, so it names the pile. */}
+                    {a.type === 'campaign/overseers-take' ? (
+                      `Take from the ${a['from'] === 'deck' ? 'deck' : 'discard'}`
+                    ) : (
+                      <>
+                        {a.type === 'vox/steal-guild' ? 'Steal from ' : 'Give to '}
+                        <span className="am-who" style={{ background: colorOf(to), color: textOn(to) }}>
+                          {to}
+                        </span>
+                      </>
+                    )}
                   </button>
                 </div>
               )

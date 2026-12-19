@@ -1654,7 +1654,8 @@ same-seed census was not run.
 
 **Not built, or open.**
 
-- **Guild Overseers' When Secured,** which is Act II's.
+- **Guild Overseers' When Secured,** which is Act II's. Built for Act II from rules version 13
+  (docs/27 section 11.7).
 - **Acts II and III**, and what the objective earns or costs at the Intermission (section 13).
 
 **Checks.**

@@ -121,6 +121,7 @@ export function PreludeScreen({
   const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')
   const plant = asked.find((a) => a.type === 'campaign/hegemon-plant')
   const placings = asked.filter((a) => a.type === 'campaign/place-by')
+  const liaisons = asked.filter((a) => a.type === 'campaign/liaison')
   const spends = asked.filter(
     (a) =>
       a.type === 'turn/prelude-spend' ||
@@ -290,6 +291,38 @@ export function PreludeScreen({
                       className="pr-card"
                       onClick={() => store.apply(a)}
                       title={`${String(a['label'])}, for a non-Event card from your hand`}
+                    >
+                      <img src={courtArt(id, state)} alt={name} />
+                      <span>
+                        <span className="pr-card-name">{name}</span>
+                        <br />
+                        <span className="pr-card-what">{String(a['label']).replace(`${name}: `, '')}</span>
+                      </span>
+                    </button>
+                    <button type="button" className="raid-read" title={`Read ${name}`} onClick={() => setReading(id)}>
+                      ⌕
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Campaign: the Advocate's Liaisons, attached to a Court card to declare (`liaisons.ts`). */}
+        {liaisons.length > 0 ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Guild cards — attached to a Court card to declare an ambition</h3>
+            <div className="pr-cards">
+              {liaisons.map((a, i) => {
+                const id = String(a['card'])
+                const name = courtCard(id).name
+                return (
+                  <div key={i} className="pr-card-slot">
+                    <button
+                      className="pr-card"
+                      onClick={() => store.apply(a)}
+                      title={`${String(a['label'])}, with the highest marker available`}
                     >
                       <img src={courtArt(id, state)} alt={name} />
                       <span>

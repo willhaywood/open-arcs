@@ -78,6 +78,14 @@ const COPY: Record<string, { title: string; note: string }> = {
       'Guild Investigators: the top Guild card of the Court discard pile is attached to the ' +
       'card you choose. Whoever secures that card takes both.',
   },
+  // Campaign: the Advocate's Liaisons, carried into Act II. The prompt names the card and its
+  // ambition.
+  'campaign/liaison-attach': {
+    title: 'Attach',
+    note:
+      'The Liaison is attached to the card you choose, and you declare its ambition with the ' +
+      'highest marker available. Whoever secures that card takes both.',
+  },
   // Campaign: the Believer's Spreading the Faith. The prompt names the Faithful card taught.
   'campaign/teach': {
     title: 'Teach',
@@ -160,6 +168,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                     // Recover's or a Teach's names the card it attaches.
                     action.type === 'campaign/bargain' ||
                     action.type === 'campaign/recover' ||
+                    action.type === 'campaign/liaison-attach' ||
                     action.type === 'campaign/teach'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
