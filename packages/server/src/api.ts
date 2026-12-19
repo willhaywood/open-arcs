@@ -1,9 +1,12 @@
 /**
- * The three endpoints, as one handler over a `GameStore`.
+ * The four endpoints, as one handler over a `GameStore`.
  *
  *   POST /games                  -> { gameId, seats: [{ faction, seatToken }] }
- *   GET  /games/:id?since=N      -> { options, entries, length }
- *   POST /games/:id/actions      -> { ok, length }        body: { seatToken, expectedLength, action }
+ *   GET  /games/:id?since=N      -> { options, entries, length, takeBacks, record? }
+ *   POST /games/:id/actions      -> { ok, length }
+ *        body: { seatToken, expectedLength, action, takeBacks? }
+ *   POST /games/:id/undo         -> { ok, length, takeBacks }
+ *        body: { seatToken, expectedLength, takeBacks }
  *
  * docs/17 section 4 is the specification and section 4b rule 2 is why this file is the contract:
  * **both platforms serve exactly these routes with exactly these semantics, so the client cannot
@@ -52,12 +55,22 @@ interface CreateBody {
   factions?: unknown
 }
 
-/** Body of `POST /games/:id/actions`. */
+/** Body of `POST /games/:id/actions`. `takeBacks` is absent from pages older than undo. */
 interface AppendBody {
   seatToken?: unknown
   expectedLength?: unknown
   action?: unknown
+  takeBacks?: unknown
 }
+
+/** Body of `POST /games/:id/undo`. */
+interface UndoBody {
+  seatToken?: unknown
+  expectedLength?: unknown
+  takeBacks?: unknown
+}
+
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
 
 const isStringArray = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === 'string')
@@ -102,6 +115,7 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
 
   const game = /^\/games\/([^/]+)$/.exec(path)
   const actions = /^\/games\/([^/]+)\/actions$/.exec(path)
+  const undo = /^\/games\/([^/]+)\/undo$/.exec(path)
 
   // --- GET /games/:id?since=N ---------------------------------------------
   if (game !== null && request.method === 'GET') {
@@ -132,12 +146,16 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
     if (!Number.isInteger(body.expectedLength) || (body.expectedLength as number) < 0) {
       return bad(400, 'expectedLength must be a non-negative integer')
     }
+    if (body.takeBacks !== undefined && !isCount(body.takeBacks)) {
+      return bad(400, 'takeBacks must be a non-negative integer')
+    }
 
     const result = await store.append(
       decodeURIComponent(actions[1]!),
       body.seatToken,
       body.expectedLength as number,
       body.action,
+      body.takeBacks,
     )
 
     if (result.ok) return json(result)
@@ -149,6 +167,32 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
      * ordinary outcome of two clients racing or a stale tab retrying — the caller re-reads from
      * `length` and carries on, which is exactly what makes a double-tap a no-op.
      */
+    return json({ error: 'conflict', length: result.length }, 409)
+  }
+
+  // --- POST /games/:id/undo -----------------------------------------------
+  /*
+   * Take back the seat's own last action (docs/17 section 7a). Refused, as an append is, on a stale
+   * length or take-back count, and refused when the last entry is not the seat's. Whether the
+   * action used the dice or showed a hidden card is for the clients to judge from the record.
+   */
+  if (undo !== null && request.method === 'POST') {
+    let body: UndoBody
+    try {
+      body = (await request.json()) as UndoBody
+    } catch {
+      return bad(400, 'body must be JSON')
+    }
+    if (typeof body.seatToken !== 'string') return bad(400, 'seatToken is required')
+    if (!isCount(body.expectedLength)) return bad(400, 'expectedLength must be a non-negative integer')
+    if (!isCount(body.takeBacks)) return bad(400, 'takeBacks must be a non-negative integer')
+
+    const result = await store.undo(decodeURIComponent(undo[1]!), body.seatToken, body.expectedLength, body.takeBacks)
+
+    if (result.ok) return json(result)
+    if (result.reason === 'no-such-game') return bad(404, 'no such game')
+    if (result.reason === 'bad-seat') return bad(403, 'seat token does not belong to this game')
+    if (result.reason === 'not-yours') return bad(403, 'the last action is not yours to take back')
     return json({ error: 'conflict', length: result.length }, 409)
   }
 

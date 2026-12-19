@@ -32,6 +32,7 @@ import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 
 import { gameRegistry } from '../registry.js'
 import { ApiError, MultiplayerClient } from './client.js'
+import type { TakeBack } from './client.js'
 import type { GameLink } from './link.js'
 
 /** How often to ask for the tail. docs/17 section 4: adequate for a game where a turn takes a minute. */
@@ -49,8 +50,11 @@ export const RETRY_MS = 5000
 export interface SessionHost {
   /** The game as this client currently has it, or `null` before it has loaded. */
   current(): RuleResult | null
-  /** Replace the game wholesale — used by the initial load and by `resync`. */
-  adopt(options: NewGameOptions, result: RuleResult): void
+  /**
+   * Replace the game wholesale — used by the initial load and by `resync`. `record` is every
+   * take-back so far, oldest first (docs/17 section 7a).
+   */
+  adopt(options: NewGameOptions, result: RuleResult, record: readonly TakeBack[]): void
   /** Apply one action that arrived from elsewhere. Must not re-publish it. */
   applyRemote(action: Action): void
 }
@@ -81,6 +85,14 @@ export class Session {
    * bill against the very budget this file exists to protect.
    */
   private gone = false
+  /**
+   * How many actions the server says have been taken back, as of the last full read or undo.
+   *
+   * Sent with every append and undo, and compared on every read and push: an undo followed by a
+   * new action leaves the journal the length it was, so the length alone cannot tell this client
+   * its copy is stale (docs/17 section 7a).
+   */
+  private takeBacks = 0
 
   constructor(
     baseUrl: string,
@@ -180,10 +192,15 @@ export class Session {
    * are our own move coming back, since publishing is optimistic and applied locally first.
    */
   private applyPush(raw: string): void {
-    let push: { from?: unknown; entries?: unknown }
+    let push: { from?: unknown; entries?: unknown; takeBacks?: unknown }
     try {
-      push = JSON.parse(raw) as { from?: unknown; entries?: unknown }
+      push = JSON.parse(raw) as { from?: unknown; entries?: unknown; takeBacks?: unknown }
     } catch {
+      return
+    }
+    // A take-back, here or before a missed push: the journal was rewritten, so read it again.
+    if (typeof push.takeBacks === 'number' && push.takeBacks !== this.takeBacks) {
+      void this.resync()
       return
     }
     const from = push.from
@@ -227,7 +244,8 @@ export class Session {
     const { options, result } = replayCompatible(tail.options as NewGameOptions, [...tail.entries], gameRegistry())
     this.options = options
     this.seatFaction = tail.yourFaction ?? null
-    this.host.adopt(options, result)
+    this.takeBacks = tail.takeBacks ?? 0
+    this.host.adopt(options, result, tail.record ?? [])
   }
 
   /** Ask for anything new and apply it. Called on a timer; safe to call by hand. */
@@ -238,10 +256,11 @@ export class Session {
       const have = this.host.current()?.state.journal.length ?? 0
       const tail = await this.client.read(this.link.gameId, have)
       /*
-       * Shorter than we are is not possible on an append-only list, so it means we are looking at a
-       * different game than we think — a reset, or a bug. Replay rather than guess.
+       * Shorter than we are means an action was taken back; so does a new take-back count, which
+       * also covers a take-back followed by a new action at the same length. Either way the
+       * journal was rewritten under us, so replay it rather than guess.
        */
-      if (tail.length < have) {
+      if (tail.length < have || (tail.takeBacks ?? 0) !== this.takeBacks) {
         await this.resync()
         return
       }
@@ -283,7 +302,23 @@ export class Session {
       this.link.seatToken,
       expectedLength,
       encodeAction(action),
+      this.takeBacks,
     )
     if (!outcome.ok) await this.resync()
+  }
+
+  /**
+   * Take back this seat's last action, then read the game again (docs/17 section 7a).
+   *
+   * Server first, unlike `publish`: a take-back the server refuses must never show, because the
+   * other seats would never see it. The answer is replayed whether it was taken or refused,
+   * since a refusal means this copy was stale. The count is set before the read so the push that
+   * announces this take-back is recognized as already seen.
+   */
+  async takeBack(expectedLength: number): Promise<void> {
+    if (this.link.seatToken === undefined) return
+    const outcome = await this.client.undo(this.link.gameId, this.link.seatToken, expectedLength, this.takeBacks)
+    if (outcome.ok) this.takeBacks = outcome.takeBacks
+    await this.resync()
   }
 }

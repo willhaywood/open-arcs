@@ -21,6 +21,8 @@ import type {
   OnAppend,
   Seat,
   SeatToken,
+  TakeBack,
+  UndoResult,
   Unsubscribe,
 } from './store.js'
 
@@ -28,6 +30,8 @@ interface Game {
   readonly options: unknown
   readonly seats: readonly Seat[]
   readonly journal: string[]
+  /** What `undo` removed, oldest first. */
+  readonly record: TakeBack[]
   readonly watchers: Set<OnAppend>
 }
 
@@ -37,7 +41,7 @@ export class MemoryStore implements GameStore {
   async create(options: unknown, factions: readonly string[]): Promise<CreatedGame> {
     const gameId = randomId()
     const seats = factions.map((faction) => ({ faction, seatToken: randomId() }))
-    this.games.set(gameId, { options, seats, journal: [], watchers: new Set() })
+    this.games.set(gameId, { options, seats, journal: [], record: [], watchers: new Set() })
     return { gameId, seats }
   }
 
@@ -51,6 +55,9 @@ export class MemoryStore implements GameStore {
       options: game.options,
       entries: game.journal.slice(from),
       length: game.journal.length,
+      takeBacks: game.record.length,
+      // The record only from the start: see `GameTail.record`.
+      ...(from === 0 ? { record: [...game.record] } : {}),
       // Spread rather than assign: `exactOptionalPropertyTypes` makes an explicit `undefined`
       // different from an absent key, and the wire form should simply not carry it.
       ...(seat === undefined ? {} : { yourFaction: seat.faction }),
@@ -62,6 +69,7 @@ export class MemoryStore implements GameStore {
     seatToken: SeatToken,
     expectedLength: number,
     action: string,
+    takeBacks = 0,
   ): Promise<AppendResult> {
     const game = this.games.get(gameId)
     if (game === undefined) return { ok: false, reason: 'no-such-game' }
@@ -77,7 +85,7 @@ export class MemoryStore implements GameStore {
      * a Durable Object — which is why it is written out rather than assumed. On Postgres this same
      * line is a `WHERE array_length(journal, 1) = $expected` and a row-count check.
      */
-    if (expectedLength !== game.journal.length) {
+    if (expectedLength !== game.journal.length || takeBacks !== game.record.length) {
       return { ok: false, reason: 'conflict', length: game.journal.length }
     }
     game.journal.push(action)
@@ -85,6 +93,25 @@ export class MemoryStore implements GameStore {
     // Notified after the append, so a watcher that immediately reads sees the entry it was told of.
     for (const watcher of game.watchers) watcher(length)
     return { ok: true, length }
+  }
+
+  async undo(gameId: GameId, seatToken: SeatToken, expectedLength: number, takeBacks: number): Promise<UndoResult> {
+    const game = this.games.get(gameId)
+    if (game === undefined) return { ok: false, reason: 'no-such-game' }
+    const seat = game.seats.find((s) => s.seatToken === seatToken)
+    if (seat === undefined) return { ok: false, reason: 'bad-seat' }
+    // The same compare-and-set as `append`, so an undo cannot race an action.
+    if (expectedLength !== game.journal.length || takeBacks !== game.record.length) {
+      return { ok: false, reason: 'conflict', length: game.journal.length }
+    }
+    const last = game.journal[game.journal.length - 1]
+    // The identity check again, on the entry being removed. No actor is nobody's to take back.
+    if (last === undefined || actorOf(last) !== seat.faction) return { ok: false, reason: 'not-yours' }
+    game.journal.pop()
+    game.record.push({ at: game.journal.length, entry: last })
+    const length = game.journal.length
+    for (const watcher of game.watchers) watcher(length)
+    return { ok: true, length, takeBacks: game.record.length }
   }
 
   subscribe(gameId: GameId, onAppend: OnAppend): Unsubscribe {

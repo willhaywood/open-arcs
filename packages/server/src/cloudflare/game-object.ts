@@ -13,10 +13,12 @@
  *
  * ## Storage shape
  *
- * Three ordinary SQL tables, because they are three ordinary Postgres tables with a `game_id`
- * column added. This replaced a key-value layout whose journal keys were `j:` plus a zero-padded
- * index; `types.ts` has the full argument for why that was the harder thing to port, not the
- * easier one, and why it could not be read from the dashboard at all.
+ * Four ordinary SQL tables, because they are four ordinary Postgres tables with a `game_id` column
+ * added. This replaced a key-value layout whose journal keys were `j:` plus a zero-padded index;
+ * `types.ts` has the full argument for why that was the harder thing to port, not the easier one,
+ * and why it could not be read from the dashboard at all. The fourth table, `take_back`, came with
+ * undo (docs/17 section 7a). It is created as the others are, so a game started before it existed
+ * gains it, empty, the next time its object wakes, and an empty table is a game with no take-backs.
  *
  * Nothing is cached in memory. `sql.exec` is synchronous against a database local to the object, so
  * the `loaded`/`length`/`meta` fields the KV version needed are gone — and with them the class of
@@ -32,14 +34,19 @@
  */
 
 import { actorOf } from '../actor.js'
-import type { AppendResult, GameTail, Seat } from '../store.js'
+import type { AppendResult, GameTail, Seat, TakeBack, UndoResult } from '../store.js'
 import type { DurableObjectState, SqlStorage, WebSocketLike } from './types.js'
 
-/** What a client is told when the journal grows. See `session.ts` for the receiving half. */
-interface Push {
-  readonly from: number
-  readonly entries: readonly string[]
-}
+/**
+ * What a client is told when the journal changes. See `session.ts` for the receiving half.
+ *
+ * An append sends the entries from `from`. A take-back sends no entries, only the new count: a
+ * client whose count differs reads from the start. Pages loaded before take-backs existed ignore
+ * a push without `from`, and are kept honest by `append` refusing them instead.
+ */
+type Push =
+  | { readonly from: number; readonly entries: readonly string[]; readonly takeBacks: number }
+  | { readonly length: number; readonly takeBacks: number }
 
 export class GameObject {
   constructor(private readonly state: DurableObjectState) {
@@ -61,6 +68,12 @@ export class GameObject {
       )`)
       this.sql.exec(`CREATE TABLE IF NOT EXISTS journal (
         idx INTEGER PRIMARY KEY,
+        action TEXT NOT NULL
+      )`)
+      // `ord` keeps the take-backs in the order they happened; `idx` is where each entry stood.
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS take_back (
+        ord INTEGER PRIMARY KEY,
+        idx INTEGER NOT NULL,
         action TEXT NOT NULL
       )`)
     })
@@ -86,6 +99,17 @@ export class GameObject {
 
   private length(): number {
     return this.sql.exec<{ n: number }>('SELECT count(*) AS n FROM journal').one().n
+  }
+
+  private takeBacks(): number {
+    return this.sql.exec<{ n: number }>('SELECT count(*) AS n FROM take_back').one().n
+  }
+
+  private record(): TakeBack[] {
+    return this.sql
+      .exec<{ idx: number; action: string }>('SELECT idx, action FROM take_back ORDER BY ord')
+      .toArray()
+      .map((r) => ({ at: r.idx, entry: r.action }))
   }
 
   /**
@@ -167,6 +191,9 @@ export class GameObject {
           options,
           entries,
           length,
+          takeBacks: this.takeBacks(),
+          // The record only from the start: see `GameTail.record`.
+          ...(since === 0 ? { record: this.record() } : {}),
           ...(seat === undefined ? {} : { yourFaction: seat.faction }),
         }
         return json(tail)
@@ -178,6 +205,7 @@ export class GameObject {
           seatToken: string
           expectedLength: number
           action: string
+          takeBacks?: number
         }
         const seat = this.seats().find((s) => s.seatToken === body.seatToken)
         if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
@@ -186,16 +214,50 @@ export class GameObject {
         if (actor !== undefined && actor !== seat.faction) {
           return json({ ok: false, reason: 'wrong-faction' }, 403)
         }
-        // The compare-and-set. See the note at the top on why it is written out.
+        // The compare-and-set. See the note at the top on why it is written out. Absent counts as
+        // no take-backs seen (`GameStore.append`).
         const length = this.length()
-        if (body.expectedLength !== length) {
+        const takeBacks = this.takeBacks()
+        if (body.expectedLength !== length || (body.takeBacks ?? 0) !== takeBacks) {
           const conflict: AppendResult = { ok: false, reason: 'conflict', length }
           return json(conflict, 409)
         }
         this.sql.exec('INSERT INTO journal (idx, action) VALUES (?, ?)', length, body.action)
         // After the write, so a client told of an entry can always read it back.
-        this.broadcast({ from: length, entries: [body.action] })
+        this.broadcast({ from: length, entries: [body.action], takeBacks })
         const ok: AppendResult = { ok: true, length: length + 1 }
+        return json(ok)
+      }
+
+      /*
+       * Take back the last entry (docs/17 section 7a). The same checks as `/append`, in the same
+       * order, then the identity check on the entry being removed rather than the one being added.
+       */
+      case '/undo': {
+        if (this.options() === undefined) return json({ ok: false, reason: 'no-such-game' }, 404)
+        const body = (await request.json()) as {
+          seatToken: string
+          expectedLength: number
+          takeBacks: number
+        }
+        const seat = this.seats().find((s) => s.seatToken === body.seatToken)
+        if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
+        const length = this.length()
+        const takeBacks = this.takeBacks()
+        if (body.expectedLength !== length || body.takeBacks !== takeBacks) {
+          const conflict: UndoResult = { ok: false, reason: 'conflict', length }
+          return json(conflict, 409)
+        }
+        const last = this.sql
+          .exec<{ action: string }>('SELECT action FROM journal WHERE idx = ?', length - 1)
+          .toArray()[0]
+        if (last === undefined || actorOf(last.action) !== seat.faction) {
+          return json({ ok: false, reason: 'not-yours' }, 403)
+        }
+        this.sql.exec('DELETE FROM journal WHERE idx = ?', length - 1)
+        this.sql.exec('INSERT INTO take_back (ord, idx, action) VALUES (?, ?, ?)', takeBacks, length - 1, last.action)
+        this.broadcast({ length: length - 1, takeBacks: takeBacks + 1 })
+        const ok: UndoResult = { ok: true, length: length - 1, takeBacks: takeBacks + 1 }
         return json(ok)
       }
 

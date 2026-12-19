@@ -11,6 +11,7 @@
 import {
   applyExternal,
   botToAct,
+  decodeAction,
   loadGame,
   serializeGame,
   NO_ASKS,
@@ -18,6 +19,7 @@ import {
   startGame,
   botForLevel,
   stepBot,
+  takeBackLock,
   turnKey,
   undo as engineUndo,
 } from '@arcs/engine'
@@ -36,6 +38,8 @@ import { useSyncExternalStore } from 'react'
 import { Session } from './multiplayer/session.js'
 import type { SeatView } from './multiplayer/seat.js'
 import { remember } from './multiplayer/link.js'
+import { takeBackHistory } from './multiplayer/take-backs.js'
+import type { TakenBack } from './multiplayer/take-backs.js'
 import type { GameLink } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
@@ -109,6 +113,12 @@ export function stuckExit(result: RuleResult): Action | undefined {
   return undefined
 }
 
+/** A take-back to announce over the map, keyed so the notice can tell the new from the shown. */
+export interface TakeBackNotice {
+  readonly key: number
+  readonly taken: TakenBack
+}
+
 class GameStore {
   private result: RuleResult | null = null
   private options: NewGameOptions | null = null
@@ -124,6 +134,19 @@ class GameStore {
    * know it exists.
    */
   private session: Session | null = null
+
+  /** Every take-back in the joined game, rebuilt from the server's record (`take-backs.ts`). */
+  private takeBackList: readonly TakenBack[] = []
+  /** Take-backs by other seats that arrived while this client watched, for the notice. */
+  private noticeList: readonly TakeBackNotice[] = []
+  private noticeKey = 0
+  /**
+   * Set while this client's own take-back is with the server, so a double-click cannot send it
+   * twice. Not shown: the screen redraws when the game changes, and this clears after that.
+   */
+  private takingBack = false
+  /** The lock on the last action, worked out once per game state: it costs a replay. */
+  private lockOfLast: { readonly result: RuleResult; readonly lock: string | undefined } | null = null
 
   subscribe = (cb: Listener): (() => void) => {
     this.listeners.add(cb)
@@ -511,9 +534,18 @@ class GameStore {
   async joinSession(baseUrl: string, link: GameLink): Promise<void> {
     this.leaveSession()
     this.cancelBotStep()
+    // The first read is the join; take-backs it finds are history, not news.
+    let joined = false
     const session = new Session(baseUrl, link, {
       current: () => this.result,
-      adopt: (options, result) => {
+      adopt: (options, result, record) => {
+        const history = takeBackHistory(options, result.state.journal, record, this.registry)
+        if (joined) {
+          const fresh = history.slice(this.takeBackList.length).filter((t) => t.faction !== session.faction)
+          this.noticeList = [...this.noticeList, ...fresh.map((taken) => ({ key: this.noticeKey++, taken }))]
+        }
+        joined = true
+        this.takeBackList = history
         this.options = options
         this.result = result
         this.generation += 1
@@ -545,6 +577,18 @@ class GameStore {
   leaveSession(): void {
     this.session?.leave()
     this.session = null
+    this.takeBackList = []
+    this.noticeList = []
+  }
+
+  /** Every take-back in the joined game, oldest first. Empty when playing locally. */
+  takenBack(): readonly TakenBack[] {
+    return this.takeBackList
+  }
+
+  /** Other seats' take-backs that arrived while this client watched, oldest first. */
+  takeBackNotices(): readonly TakeBackNotice[] {
+    return this.noticeList
   }
 
   /** The joined game's link, or `null` when playing locally. */
@@ -677,7 +721,17 @@ class GameStore {
     return go !== undefined && this.mayAct(go) ? go : undefined
   }
 
-  undo(): void {
+  /**
+   * Take back the last action. Settled at once when playing locally; in a joined game, once the
+   * server has answered (`takeBack`), which is what "Start over" waits on between steps.
+   */
+  undo(): Promise<void> {
+    if (this.session !== null) return this.takeBack()
+    this.undoLocal()
+    return Promise.resolve()
+  }
+
+  private undoLocal(): void {
     if (this.result === null || this.options === null) return
     if (!this.canUndo()) return
     /*
@@ -697,16 +751,59 @@ class GameStore {
   }
 
   /**
-   * **False in a joined game.** The journal there is the server's: a local undo truncates only this
-   * client's copy, the server keeps the action, and the next poll reads from the shorter length and
-   * puts it back. A move made before that poll is worse off: it is published against a stale
-   * length, the server refuses it, and the resync drops it.
-   * docs/17 section 7 designs the real rule (undo your own action until the next player acts, with
-   * the server refusing any other truncation). Until that is built, Undo is off rather than broken.
+   * A take-back in a joined game (docs/17 section 7a). The server removes the entry and this
+   * client replays its answer; nothing is undone here first, because a take-back the server
+   * refused would show on this screen and no other.
+   */
+  private async takeBack(): Promise<void> {
+    const session = this.session
+    if (session === null || this.result === null || this.takingBack || !this.canUndo()) return
+    this.takingBack = true
+    try {
+      await session.takeBack(this.result.state.journal.length)
+    } catch {
+      // A dropped connection: the game is as it was, and the next read says so.
+    } finally {
+      this.takingBack = false
+    }
+  }
+
+  /**
+   * Whether Undo works. Always, with anything to undo, when playing locally. In a joined game
+   * only for the seat's own last action, and only when it neither left something to chance nor
+   * brought a hidden card out (docs/17 section 7a): `undoBlocked` says which.
    */
   canUndo(): boolean {
-    if (this.session !== null) return false
+    if (this.session !== null) return this.undoBlocked() === undefined
     return (this.result?.state.journal.length ?? 0) > 0
+  }
+
+  /**
+   * Why Undo is off in a joined game, for its tooltip; `undefined` when it is on, and always when
+   * playing locally, where there is nothing to explain.
+   */
+  undoBlocked(): string | undefined {
+    if (this.session === null) return undefined
+    const view = this.seatView()
+    if (view.kind !== 'seat') return 'Watching — only a seat can undo'
+    const result = this.result
+    const last = result?.state.journal[result.state.journal.length - 1]
+    if (result === null || last === undefined) return 'Nothing to undo yet'
+    // The server's check, made first so the button never offers what it would refuse.
+    const actor = decodeAction(last)['faction']
+    if (actor !== view.faction) {
+      return typeof actor === 'string' ? `Can't undo — ${actor} acted last` : "Can't undo — the game has moved on"
+    }
+    const lock = this.lastLock(result, view.faction)
+    return lock === undefined ? undefined : `Can't undo — ${lock}`
+  }
+
+  private lastLock(result: RuleResult, faction: FactionId): string | undefined {
+    if (this.lockOfLast?.result !== result) {
+      const before = this.options === null ? result : engineUndo(this.options, result, this.registry)
+      this.lockOfLast = { result, lock: takeBackLock(before.state, result.state, faction) }
+    }
+    return this.lockOfLast.lock
   }
 
   /**

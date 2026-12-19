@@ -309,6 +309,12 @@ export interface RuleHooks {
    * A rule that taxes, builds at or launches from a building does not ask. Base: none.
    */
   readonly alsoBuildings?: (state: GameState, color: ColorId, system: SystemId) => readonly FigureId[] | undefined
+  /**
+   * Why the action that turned `before` into `after` showed `actor` one of the mode's hidden zones,
+   * so a joined game will not let them take it back (`take-back.ts`): the campaign's Portal
+   * search. Not a rule: it is read only by the client, and changes no game. Base: nothing hidden.
+   */
+  readonly takeBackLock?: (before: GameState, after: GameState, actor: FactionId) => string | undefined
 }
 
 /** The card currently leading the round, with the suit it was declared as. */

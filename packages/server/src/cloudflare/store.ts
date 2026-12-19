@@ -13,6 +13,7 @@ import type {
   GameStore,
   GameTail,
   SeatToken,
+  UndoResult,
 } from '../store.js'
 import type { DurableObjectNamespace } from './types.js'
 
@@ -76,14 +77,25 @@ export class DurableObjectStore implements GameStore {
     seatToken: SeatToken,
     expectedLength: number,
     action: string,
+    takeBacks?: number,
   ): Promise<AppendResult> {
     const res = await this.object(gameId).fetch(
       new Request(`${DurableObjectStore.BASE}/append`, {
         method: 'POST',
-        body: JSON.stringify({ seatToken, expectedLength, action }),
+        body: JSON.stringify({ seatToken, expectedLength, action, takeBacks }),
       }),
     )
     return (await res.json()) as AppendResult
+  }
+
+  async undo(gameId: GameId, seatToken: SeatToken, expectedLength: number, takeBacks: number): Promise<UndoResult> {
+    const res = await this.object(gameId).fetch(
+      new Request(`${DurableObjectStore.BASE}/undo`, {
+        method: 'POST',
+        body: JSON.stringify({ seatToken, expectedLength, takeBacks }),
+      }),
+    )
+    return (await res.json()) as UndoResult
   }
 
   /*

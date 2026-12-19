@@ -203,6 +203,34 @@ describe('a joined session, against the real server', () => {
     expect((await store.read(created.gameId, 0))?.entries).toHaveLength(2)
   })
 
+  it('follows a take-back and a new action made between two of its polls', async () => {
+    /*
+     * The case the take-back count exists for (docs/17 section 7a). Red takes back its action and
+     * makes another, so the journal is the length it was: a client comparing lengths alone would
+     * keep the action that is gone, and build on it.
+     */
+    const store = new MemoryStore()
+    serve(store)
+    const created = await store.create(OPTIONS, ['red', 'yellow', 'blue'])
+    const offered = (startGame(OPTIONS, registry).continue as { actions: Action[] }).actions
+    const [first, second] = offered.filter((a) => a['faction'] === offered[0]!['faction'])
+    const taker = created.seats.find((s) => s.faction === first!['faction'])!
+    await store.append(created.gameId, taker.seatToken, 0, encodeAction(first!))
+
+    const other = created.seats.find((s) => s.faction !== taker.faction)!
+    const h = host()
+    const session = new Session(API, { gameId: created.gameId, seatToken: other.seatToken }, h)
+    await session.join()
+    expect(h.result?.state.journal).toEqual([encodeAction(first!)])
+
+    await store.undo(created.gameId, taker.seatToken, 1, 0)
+    await store.append(created.gameId, taker.seatToken, 0, encodeAction(second!), 1)
+    await session.poll()
+    session.leave()
+
+    expect(h.result?.state.journal).toEqual([encodeAction(second!)])
+  })
+
   it('publishes nothing as a spectator', async () => {
     const store = new MemoryStore()
     serve(store)

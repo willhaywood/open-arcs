@@ -27,7 +27,26 @@ export interface GameTail {
    * to "who am I", and everything that depends on knowing your own seat hangs off it.
    */
   readonly yourFaction?: string
+  /**
+   * How many actions have been taken back (docs/17 section 7a). A change means the journal was
+   * rewritten under this client, and it must read from the start. Absent from a server older than
+   * take-backs, which had none.
+   */
+  readonly takeBacks?: number
+  /** Every take-back, oldest first, on a read from the start. */
+  readonly record?: readonly TakeBack[]
 }
+
+/** One action taken back: its index in the journal, and the entry as it was. */
+export interface TakeBack {
+  readonly at: number
+  readonly entry: string
+}
+
+/** A refused undo needs no detail: the caller reads from the start either way. */
+export type UndoOutcome =
+  | { readonly ok: true; readonly length: number; readonly takeBacks: number }
+  | { readonly ok: false }
 
 /**
  * The outcome of an append, with `conflict` as an ordinary result rather than an exception.
@@ -110,11 +129,12 @@ export class MultiplayerClient {
     seatToken: string,
     expectedLength: number,
     action: string,
+    takeBacks: number,
   ): Promise<AppendOutcome> {
     const res = await fetch(`${this.baseUrl}/games/${encodeURIComponent(gameId)}/actions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ seatToken, expectedLength, action }),
+      body: JSON.stringify({ seatToken, expectedLength, action, takeBacks }),
     })
     if (res.status === 409) {
       const body = (await res.json()) as { length: number }
@@ -125,5 +145,26 @@ export class MultiplayerClient {
     }
     const body = (await res.json()) as { length: number }
     return { ok: true, length: body.length }
+  }
+
+  /**
+   * Take back this seat's last action (docs/17 section 7a).
+   *
+   * A 409 (the game moved on) and a 403 (the last action is not this seat's) are not thrown, for
+   * the reason a conflict on `append` is not: both mean this client's copy was stale, and the
+   * answer to both is to read the game again.
+   */
+  async undo(gameId: string, seatToken: string, expectedLength: number, takeBacks: number): Promise<UndoOutcome> {
+    const res = await fetch(`${this.baseUrl}/games/${encodeURIComponent(gameId)}/undo`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seatToken, expectedLength, takeBacks }),
+    })
+    if (res.status === 409 || res.status === 403) return { ok: false }
+    if (!res.ok) {
+      throw new ApiError(res.status, `undo -> ${res.status} ${await res.text().catch(() => '')}`)
+    }
+    const body = (await res.json()) as { length: number; takeBacks: number }
+    return { ok: true, length: body.length, takeBacks: body.takeBacks }
   }
 }
