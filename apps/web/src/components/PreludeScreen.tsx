@@ -115,7 +115,8 @@ export function PreludeScreen({
   const asked = cont.kind === 'ask' ? cont.actions : []
   const done = asked.find((a) => a.type === 'turn/prelude-done')
   const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
-  const guild = asked.filter((a) => a.type === 'turn/prelude-guild')
+  // The campaign's Lesser Regent is discarded to declare, as a Guild card's Prelude is (`steward-cards.ts`).
+  const guild = asked.filter((a) => a.type === 'turn/prelude-guild' || a.type === 'campaign/lesser-regent')
   const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
   const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
   const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')

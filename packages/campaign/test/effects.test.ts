@@ -8,7 +8,7 @@ import { CourtPile, GOLEM_BEACON, applyExternal, contentsOf, locationOf, startGa
 import type { FactionId, GameState, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { FATES, campaignOptions, campaignRegistry, fatesForSeats, notApplied, resolutionApplies } from '../src/index.js'
+import { FATES, campaignOptions, campaignRegistry, campaignState, fatesForSeats, notApplied, resolutionApplies } from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { LORE_TAKEN } from '../src/court.js'
 import { COURT_SCRAP, SET_ASIDE, applyEffects, scrapSetAside } from '../src/effects.js'
@@ -84,8 +84,13 @@ describe('the steps of a Resolution card', () => {
     expect(next.courtCards).toBe(TABLE.courtCards)
   })
 
-  it('refuse a law, an edict or a step with no rule to apply it by', () => {
-    expect(() => apply([{ kind: 'law', id: 'f01-08', on: true, named: 'Imperial Protectors' }])).toThrow(/no rules/)
+  it('bring a law into force, once', () => {
+    const law = { kind: 'law', id: 'f01-08', on: true, named: 'Imperial Protectors' } as const
+    expect(campaignState(apply([law, law])).laws).toEqual(['f01-08'])
+  })
+
+  it('refuse a law taken out of force, an edict or a step with no rule to apply it by', () => {
+    expect(() => apply([{ kind: 'law', id: 'f01-08', on: false, named: 'Imperial Protectors' }])).toThrow(/no rules/)
     expect(() => apply([{ kind: 'edict', id: 'x', on: false, named: 'Use Imperial Foundries' }])).toThrow(/no rules/)
     expect(() => apply([{ kind: 'custom', text: 'unwritten', cards: [] }])).toThrow(/no rules/)
   })
@@ -93,7 +98,15 @@ describe('the steps of a Resolution card', () => {
 
 describe('the rules version a Resolution card is applied from', () => {
   /** The fates whose Act I card is applied under the newest rules, and the version each is from. */
-  const APPLIED: Partial<Record<FateId, number>> = { partisan: 8, magnate: 9, founder: 10, caretaker: 11, believer: 12, advocate: 13 }
+  const APPLIED: Partial<Record<FateId, number>> = {
+    partisan: 8,
+    magnate: 9,
+    founder: 10,
+    caretaker: 11,
+    believer: 12,
+    advocate: 13,
+    steward: 14,
+  }
 
   it('applies the cards built, each from its version, and says why the others are not', () => {
     for (const fate of Object.keys(FATE_ACTS) as FateId[]) {

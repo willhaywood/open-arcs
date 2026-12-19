@@ -15,6 +15,7 @@
 
 import {
   CAMPAIGN_MODULE,
+  FATE,
   POLICIES,
   POLICY_NAME,
   campaignState,
@@ -36,6 +37,7 @@ import {
   POLICY_ART,
   TITLE_ART,
   empireArt,
+  fateCardArt,
 } from '../campaign-art.js'
 import { fateSheet, objectiveProgress } from '../fates.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -87,6 +89,11 @@ export function EmpireSheetBody({
   const twoPlayer = state.factions.length === 2
   const decided = held.council === 'decided'
   const roll = held.lastEvent
+  // The laws an Act I Resolution card brought into force, by the fate's card: Imperial Protectors.
+  const added = (held.laws ?? []).map((id) => ({
+    id,
+    name: Object.values(FATE).flatMap((f) => f.laws ?? []).find((l) => l.id === id)?.name ?? id,
+  }))
 
   const thumb = (card: ArtCard, extra = '', tag?: string): JSX.Element => (
     <button
@@ -203,10 +210,14 @@ export function EmpireSheetBody({
       <section className="es-sec">
         <h3 className="es-head">Laws</h3>
         <p className="es-say">
-          Every regent plays under all three. The title card says which side of them a player is on.
+          {added.length === 0
+            ? 'Every regent plays under all three.'
+            : 'Every regent plays under the first three, and every player under the rest, which an Act I Resolution card brought in.'}{' '}
+          The title card says which side of them a player is on.
         </p>
         <div className="es-cards">
           {LAW_CARDS.map((l) => thumb({ art: empireArt(l.id), name: l.name, kind: 'Law' }))}
+          {added.map((l) => thumb({ art: fateCardArt(l.id)!, name: l.name, kind: 'Law' }))}
           {thumb(titleCard('Regent'))}
           {thumb(titleCard('Outlaw'))}
         </div>

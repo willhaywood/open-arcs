@@ -109,6 +109,11 @@ export type EventStep =
       readonly struck: readonly SystemId[]
       /** For the Crises: the systems with Blight and no ship beside it, where nothing happens. */
       readonly quiet: readonly SystemId[]
+      /**
+       * For the Crises: the systems with ships and Blight that Imperial Protectors spares, as the
+       * Empire controls them. Absent when there are none.
+       */
+      readonly spared?: readonly SystemId[]
       /** For the Crises: the cards players hold whose Crisis resolves, in turn order, and whose they are. */
       readonly fate: readonly { readonly card: string; readonly holder: FactionId }[]
       /** For the Crises: the Vox cards in the Court whose Crisis resolves, left to right. */
@@ -392,6 +397,12 @@ export interface CampaignState {
    * when the offer was asked (`planet-breaker.ts`). Undefined at every other time.
    */
   readonly sycophants: SycophantsOffer | undefined
+  /**
+   * The laws a Resolution card brought into force, by card, beyond the three every campaign plays
+   * under (`effects.ts`): the Steward's Imperial Protectors. Undefined while there are none, as in
+   * every game begun before the first was built, so that their state is as it was.
+   */
+  readonly laws: readonly string[] | undefined
 }
 
 /** The Planet Breaker's Hammer Fragments (`planet-breaker.ts`). */
@@ -489,6 +500,7 @@ const NOT_STARTED: CampaignState = {
   portal: undefined,
   hammer: undefined,
   sycophants: undefined,
+  laws: undefined,
 }
 
 /**
@@ -511,6 +523,11 @@ export function withCampaignState(state: GameState, patch: Partial<CampaignState
 
 export function isRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boolean {
   return campaignState(state).regents.includes(faction)
+}
+
+/** Whether the law on card `id` is in force: one a Resolution card added to the rules booklet. */
+export function lawInForce(state: Pick<GameState, 'ext'>, id: string): boolean {
+  return campaignState(state).laws?.includes(id) === true
 }
 
 export function isFirstRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boolean {

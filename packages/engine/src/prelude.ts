@@ -32,6 +32,8 @@ import {
   ELDER_BROKER,
   FARSEERS,
   GATEKEEPERS,
+  HUNTER_SQUADS,
+  LESSER_REGENT,
   MINING_INTEREST,
   RELIC_FENCE,
   SHIPPING_INTEREST,
@@ -112,8 +114,8 @@ export type GuildPrelude =
   /** Gatekeepers: a ship at every gate. */
   | { kind: 'gates'; card: string }
   /**
-   * Prison Wardens / Skirmishers / Court Enforcers / Loyal Marines, and the campaign's Sycophants:
-   * 3 ships in a ruled system.
+   * Prison Wardens / Skirmishers / Court Enforcers / Loyal Marines, and the campaign's Sycophants
+   * and Hunter Squads: 3 ships in a ruled system.
    */
   | { kind: 'ships'; card: string }
   /** Elder Broker: one Material, one Fuel, one Weapon. */
@@ -123,9 +125,9 @@ export type GuildPrelude =
 
 /**
  * The cards whose Prelude places three ships in a system you rule: the base game's four, and the
- * campaign's Sycophants, whose Prelude reads the same.
+ * campaign's Sycophants and Hunter Squads, whose Preludes read the same.
  */
-const PLACES_SHIPS: readonly string[] = [...SHIP_PLACERS, SYCOPHANTS]
+const PLACES_SHIPS: readonly string[] = [...SHIP_PLACERS, SYCOPHANTS, HUNTER_SQUADS]
 
 /**
  * Guild cards whose Prelude reads "You may discard this to …". The official FAQ rules (on Silver
@@ -135,6 +137,10 @@ const PLACES_SHIPS: readonly string[] = [...SHIP_PLACERS, SYCOPHANTS]
  * Cartel with nobody to take from, a ship placer with no ship to place or nowhere to place it.
  * Farseers and Elder Broker are always on offer. The Unions "place this card", so they are not
  * among them, and Relic Fence pays with a resource and is never discarded.
+ *
+ * The campaign's Lesser Regent declares an ambition, which the mode offers (`preludeExtras`). Its
+ * plain discard is for when no marker is left, and the Prelude drops it while the mode offers the
+ * card (`turn.ts`).
  */
 const DISCARD_TO_ACT: readonly string[] = [
   SILVER_TONGUES,
@@ -143,6 +149,7 @@ const DISCARD_TO_ACT: readonly string[] = [
   ...CARTELS.map(([cartel]) => cartel),
   GATEKEEPERS,
   ...PLACES_SHIPS,
+  LESSER_REGENT,
 ]
 
 export type PreludeOffer =

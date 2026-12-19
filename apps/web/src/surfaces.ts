@@ -154,6 +154,8 @@ const PRELUDE = [
   'campaign/place-by',
   // Campaign: a Liaison, attached to a Court card to declare its ambition (`liaisons.ts`).
   'campaign/liaison',
+  // Campaign: a Lesser Regent, discarded to declare any ambition (`steward-cards.ts`).
+  'campaign/lesser-regent',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -364,6 +366,7 @@ const AMBITIONS_SURFACE = [
   'ambition/skip-declare',
   'turn/bards-declare',
   'turn/bards-skip',
+  'campaign/lesser-regent-declare',
 ]
 
 const TRAY = ['action/take', 'action/guild-alt']
@@ -433,6 +436,8 @@ const MODAL = [
   'campaign/struggle-give',
   // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
   'campaign/pirate-stash',
+  // Campaign: whether Tax Collectors takes the tax from an Outlaw's board. Two labels.
+  'campaign/tax-collectors',
   // Campaign: Stone-Speakers, whether to end the turn on a declaration and which Golems to take.
   'campaign/stone-end',
   'campaign/stone-take',

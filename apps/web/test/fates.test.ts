@@ -320,15 +320,22 @@ describe('the fate reader', () => {
   it('offers the objective first, then the Fate card, the setup and each of the fate\'s cards', () => {
     const sheet = fateSheet(campaign(FOUR, 'blue'), 'blue')!
     const faces = fateFaces('steward', sheet)
-    expect(faces.map((f) => f.label)).toEqual(['Objective', 'Fate card', 'Setup', 'Imperial Authority', 'Dealmakers'])
+    // Its setup's cards, then what its Act I Resolution card carries into Act II.
+    expect(faces.map((f) => f.label)).toEqual([
+      ...['Objective', 'Fate card', 'Setup', 'Imperial Authority', 'Dealmakers', 'Imperial Protectors'],
+      ...['Council Intrigue', 'Tax Collectors', 'Hunter Squads', 'Empire Falls', 'Lesser Regent', 'Lesser Regent'],
+    ])
     expect(faces.map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual([
       'f01/f01-01b.webp',
       'fate/fate01.webp',
       'f01/f01-01a.webp',
-      'f01/f01-02.webp',
-      'f01/f01-03.webp',
+      ...['02', '03', '08', '05', '06', '07', '09', '10', '11'].map((n) => `f01/f01-${n}.webp`),
     ])
-    expect(faces.map((f) => f.note)).toEqual([undefined, undefined, undefined, 'held by blue', 'held by blue'])
+    expect(faces.slice(0, 6).map((f) => f.note)).toEqual([
+      ...[undefined, undefined, undefined, 'held by blue', 'held by blue'],
+      'a law in force for every player from the end of Act I, with the objective complete',
+    ])
+    expect(faces.at(-1)!.note).toBe('into the Court at the end of Act I, with the objective failed')
   })
 
   it('draws the chosen card, the marker and whose fate it is', () => {

@@ -18,7 +18,7 @@ import { CourtPile, findLore, move, place, register } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 
 import { LORE_TAKEN } from './court.js'
-import { ACT_NAME } from './state.js'
+import { ACT_NAME, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 
 /** The Court cards scrapped from the game, in the Court cards' tracker. */
@@ -131,8 +131,9 @@ export function scrapSetAside(state: GameState, fate: FateId): GameState {
  * rules apply it (`resolutionApplies`). A card added to the Court deck goes to its bottom, and the
  * next act's setup shuffles the deck (`dealActCourt`).
  *
- * A law or an edict, or a step with no `apply`, has no rules to apply it by, and throws: a fate's
- * Resolution is not applied until every step of it is built.
+ * A law into the rules booklet is in force from here (`CampaignState.laws`). An edict, a law out
+ * of it, or a step with no `apply`, has no rules to apply it by, and throws: a fate's Resolution
+ * is not applied until every step of it is built.
  */
 export function applyEffects(state: GameState, faction: FactionId, fate: FateId, effects: readonly Effect[]): GameState {
   let next = state
@@ -150,9 +151,14 @@ export function applyEffects(state: GameState, faction: FactionId, fate: FateId,
       case 'set-aside':
         for (const card of e.cards) next = { ...next, courtCards: moveCard(next.courtCards, card, SET_ASIDE(fate)) }
         break
-      case 'law':
+      case 'law': {
+        if (!e.on) throw new Error(`the ${e.named} law has no rules to take it out of force yet`)
+        const laws = campaignState(next).laws ?? []
+        if (!laws.includes(e.id)) next = withCampaignState(next, { laws: [...laws, e.id] })
+        break
+      }
       case 'edict':
-        throw new Error(`the ${e.named} ${e.kind} has no rules to apply it by yet`)
+        throw new Error(`the ${e.named} edict has no rules to apply it by yet`)
       case 'custom':
         if (e.apply === undefined) throw new Error(`the step "${e.text}" has no rules to apply it by yet`)
         next = e.apply(next)

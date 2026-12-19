@@ -15,7 +15,9 @@
  *     secures once.
  *
  * Its Resolution card is `STEWARD_ACT_ONE.resolve`. It, and the Power a failure costs, are
- * resolved when the act ends (`resolution.ts`).
+ * resolved when the act ends (`resolution.ts`). The cards it carries into Act II are in
+ * `steward-cards.ts`. Failed, it adds "your" Dealmakers to the Court deck, as the errata reads it:
+ * only while the Steward holds the card.
  *
  * This file imports neither `laws.ts` nor `setup.ts`: both import it.
  */
@@ -31,6 +33,7 @@ import {
   cancelOr,
   contentsOf,
   courtCard,
+  hasGuild,
   hasLore,
   move,
   parseFigureId,
@@ -68,6 +71,13 @@ export function setUpSteward(state: GameState, faction: FactionId): GameState {
   })
 }
 
+/**
+ * The rules version the Steward's Act I Resolution card is applied from (`RESOLVED_FROM`). A game
+ * recorded before it applies nothing, and its card keeps the words it had then, Dealmakers' step
+ * among them, so the game replays to the same state.
+ */
+export const STEWARD_RESOLVED_FROM = 14
+
 /** What a win is worth to the Steward's objective: its Power, while the Steward is First Regent. */
 export function stewardAdvance(state: GameState, faction: FactionId, power: number): number {
   return isFirstRegent(state, faction) ? power : 0
@@ -77,7 +87,7 @@ export function stewardAdvance(state: GameState, faction: FactionId, power: numb
 export const STEWARD_ACT_ONE: FateAct = {
   setUp: (state, faction, then) => ({ state: setUpSteward(state, faction), continue: C.then(then) }),
   onWin: (state, faction, win) => ({ by: stewardAdvance(state, faction, win.power), why: `winning ${win.ambition}` }),
-  resolve: (_state, _faction, completed) =>
+  resolve: (state, faction, completed) =>
     completed
       ? [
           { kind: 'to-court-deck', cards: ['f01-05', 'f01-06', 'f01-07'], named: 'Council Intrigue, Tax Collectors and Hunter Squads' },
@@ -91,7 +101,9 @@ export const STEWARD_ACT_ONE: FateAct = {
             named: 'Council Intrigue, Tax Collectors, Hunter Squads and Imperial Protectors',
           },
           { kind: 'to-court-deck', cards: ['f01-09', 'f01-10', 'f01-11'], named: 'Empire Falls and the 2 Lesser Regents' },
-          { kind: 'to-court-deck', cards: [DEALMAKERS], named: 'Dealmakers' },
+          hasGuild(state, faction, DEALMAKERS) || state.rulesVersion < STEWARD_RESOLVED_FROM
+            ? { kind: 'to-court-deck', cards: [DEALMAKERS], named: 'Dealmakers' }
+            : { kind: 'record', text: 'leave Dealmakers where it is, as the Steward no longer holds it' },
         ],
 }
 

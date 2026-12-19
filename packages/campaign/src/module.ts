@@ -147,6 +147,7 @@ import {
   performStruggleGive,
   withLiaisonGain,
 } from './liaisons.js'
+import { performLesserRegent, performLesserRegentDeclare, performTaxCollectors, taxCollectorsAsk } from './steward-cards.js'
 import { performPlaceBy, performPlaceDiscard, returnPlaced } from './young-light.js'
 import {
   chapterMarkers,
@@ -532,6 +533,16 @@ export const CampaignModule: RuleModule = {
         return performStruggle(state, action)
       case 'campaign/struggle-give':
         return performStruggleGive(state, action)
+      // The Steward's Tax Collectors, asked once a city is picked, and the Lesser Regent's Prelude
+      // declare (`steward-cards.ts`).
+      case 'action/tax-city':
+        return taxCollectorsAsk(state, action) ?? unhandled(state)
+      case 'campaign/tax-collectors':
+        return performTaxCollectors(state, action)
+      case 'campaign/lesser-regent':
+        return performLesserRegent(state, action)
+      case 'campaign/lesser-regent-declare':
+        return performLesserRegentDeclare(state, action)
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
       // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, and the Planet Breaker's

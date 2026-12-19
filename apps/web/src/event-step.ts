@@ -140,6 +140,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
     "In turn order, each player gives a Guild card to the player on their left, not the one just given to them. The card is buried.",
   'f08-17':
     'The Young Light is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
+  'f01-09':
+    'On an Arrow, every Regent becomes an Outlaw and every Imperial ship takes a hit, and the card is discarded. On any other symbol nothing happens, and it stays.',
 }
 
 /**

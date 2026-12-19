@@ -30,6 +30,7 @@ import {
   CAMPAIGN_VOX,
   Continue as C,
   CourtPile,
+  EMPIRE_FALLS,
   IMPERIAL_COUNCIL,
   Location,
   POLITICAL_INTRIGUE,
@@ -78,6 +79,7 @@ import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './st
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
 import { Struggle, recycleGuilds } from './liaisons.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
+import { empireFalls } from './steward-cards.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
@@ -605,6 +607,11 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
         state: said(opened, 'Guild Struggle: a crisis'),
         continue: C.then(Struggle(state.initiativeOrder, [], { type: 'campaign/bury-slot', slot, then: report })),
       }
+    case EMPIRE_FALLS: {
+      // The Steward's: discarded on an Arrow, which is all it acts on (`steward-cards.ts`).
+      const { state: after, fell } = empireFalls(opened)
+      return { state: fell ? discardFromRow(after, slot) : after, continue: C.then(report) }
+    }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -993,7 +1000,8 @@ export function buriesWhenDone(action: Action): boolean {
     card === COUNCIL_INTRIGUE ||
     card === DIPLOMATIC_FIASCO ||
     card === BLIGHT_LOOMS ||
-    card === GUILD_STRUGGLE
+    card === GUILD_STRUGGLE ||
+    card === EMPIRE_FALLS
   )
 }
 
@@ -1022,6 +1030,9 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       })
       return { state: next, continue: C.then(done(faction, card, then)) }
     }
+    case EMPIRE_FALLS:
+      // As Council Intrigue, taken some other way than a secure: no agents of the taker's to move.
+      return { state, continue: C.then(done(faction, card, then)) }
     case DIPLOMATIC_FIASCO: {
       // "When Secured: Rivals resolve the Crisis."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)
@@ -1131,15 +1142,19 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
   }
 }
 
-/** True when `action` secures Council Intrigue, whose secured effect has to see the agents first. */
+/**
+ * True when `action` secures Council Intrigue, or the Steward's Empire Falls, whose secured effect
+ * has to see the agents first.
+ */
 export function securesIntrigue(state: GameState, action: Action): boolean {
   const card = cardIn(state, action['slot'] as number)
-  return card !== undefined && rulesOf(card) === COUNCIL_INTRIGUE
+  return card !== undefined && (rulesOf(card) === COUNCIL_INTRIGUE || card === EMPIRE_FALLS)
 }
 
 /**
  * Council Intrigue, secured: "Flip the Imperial Council to In Session. You may move any Loyal
- * agents from here to other Court cards (even the Council). Bury this card."
+ * agents from here to other Court cards (even the Council). Bury this card." Empire Falls,
+ * secured, moves them the same way, and leaves the Council as it is (`steward-cards.ts`).
  *
  * The base rules send the securer's agents home as they take the card, so they are counted
  * first, and that many may be put back out. The base secure has refilled the slot by then; the
@@ -1151,9 +1166,12 @@ export function performSecureIntrigue(state: GameState, action: Action): RuleRes
   const card = cardIn(state, from) ?? COUNCIL_INTRIGUE
   const mine = agentsOn(state, from).filter((id) => parseFigureId(id).color === faction).length
   const secured = StandardActionsModule.perform(state, action)
-  const next = withCampaignState(said(secured.state, 'Council Intrigue: the Imperial Council is in session'), {
-    council: 'in session',
-  })
+  const next =
+    card === EMPIRE_FALLS
+      ? secured.state
+      : withCampaignState(said(secured.state, 'Council Intrigue: the Imperial Council is in session'), {
+          council: 'in session',
+        })
   return {
     state: next,
     continue: C.then({ type: 'campaign/intrigue', faction, agents: mine, from, card, then: action['then'] }),
@@ -1162,7 +1180,8 @@ export function performSecureIntrigue(state: GameState, action: Action): RuleRes
 
 /**
  * Up to `agents` moves, one at a time, to any card in the Court but the one in `from`, the slot
- * Council Intrigue was secured from. A save from before `from` was recorded has none.
+ * Council Intrigue (or Empire Falls) was secured from. A save from before `from` was recorded has
+ * none.
  */
 export function performIntrigue(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
@@ -1188,7 +1207,7 @@ export function performIntrigue(state: GameState, action: Action): RuleResult {
     }))
   return {
     state,
-    continue: C.ask(faction, [...options, finish], `Council Intrigue: move up to ${agents} of your agents`),
+    continue: C.ask(faction, [...options, finish], `${courtCard(card).name}: move up to ${agents} of your agents`),
   }
 }
 
@@ -1196,11 +1215,11 @@ export function performIntriguePlace(state: GameState, action: Action): RuleResu
   const faction = action['faction'] as FactionId
   const slot = action['slot'] as number
   const from = action['from'] as number | undefined
-  if (slot === from) throw new Error('Council Intrigue moves agents to other Court cards')
+  const card = action['card'] as string | undefined
+  if (slot === from) throw new Error(`${courtCard(card ?? COUNCIL_INTRIGUE).name} moves agents to other Court cards`)
   const agent = agentInReserve(state, faction)
   if (agent === undefined) throw new Error(`${faction} has no agent to move`)
   const target = cardIn(state, slot)
-  const card = action['card'] as string | undefined
   return {
     state: {
       ...said(state, `${faction} moved an agent to ${target === undefined ? `slot ${slot}` : courtCard(target).name}`),

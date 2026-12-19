@@ -815,10 +815,16 @@ export function Board({ state, cont }: Props): JSX.Element {
    */
   const declareAsk =
     cont.kind === 'ask' &&
-    cont.actions.some((a) => a.type === 'ambition/declare' || a.type === 'turn/bards-declare')
+    cont.actions.some(
+      (a) =>
+        a.type === 'ambition/declare' ||
+        a.type === 'turn/bards-declare' ||
+        a.type === 'campaign/lesser-regent-declare',
+    )
+  // The Lesser Regent's way out is a Cancel, back to the Prelude.
   const declareOut =
     cont.kind === 'ask' && declareAsk
-      ? cont.actions.find((a) => a.type === 'ambition/skip-declare' || a.type === 'turn/bards-skip')
+      ? cont.actions.find((a) => a.type === 'ambition/skip-declare' || a.type === 'turn/bards-skip' || isWayOut(a))
       : undefined
   const pieceOut =
     cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes)

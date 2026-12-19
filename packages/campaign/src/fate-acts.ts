@@ -30,7 +30,7 @@ import { PIRATE_ACT_TWO } from './pirate.js'
 import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
-import { STEWARD_ACT_ONE } from './steward.js'
+import { STEWARD_ACT_ONE, STEWARD_RESOLVED_FROM } from './steward.js'
 
 /** A move of the objective marker: by how many spaces, and what for, as the log says it. */
 export interface Advance {
@@ -116,6 +116,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   caretaker: { 1: 11 },
   believer: { 1: 12 },
   advocate: { 1: 13 },
+  steward: { 1: STEWARD_RESOLVED_FROM },
 }
 
 /**

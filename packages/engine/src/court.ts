@@ -77,6 +77,15 @@ export const RELIC_LIAISONS = 'f04-08'
 export const PSIONIC_LIAISONS = 'f04-09'
 /** The Advocate's printing of Guild Struggle, which has a Crisis the base card does not. */
 export const GUILD_STRUGGLE = 'bc30'
+/**
+ * The Steward's carried cards (docs/27 section 8). Council Intrigue (f01-05) prints the campaign
+ * Court's, and the second Lesser Regent (f01-11) plays as the first. The rules of the rest are the
+ * mode's: each turns on who is an Outlaw, or on the ambition track.
+ */
+export const TAX_COLLECTORS = 'f01-06'
+export const HUNTER_SQUADS = 'f01-07'
+export const EMPIRE_FALLS = 'f01-09'
+export const LESSER_REGENT = 'f01-10'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -341,6 +350,8 @@ function printing(id: string, of: string): CourtCard {
   return { ...card, id, printingOf: of }
 }
 
+const lesserRegent = guild(LESSER_REGENT, 'Lesser Regent', 'Psionic', 2)
+
 /**
  * Guild cards an Act I Resolution card carries into Act II (docs/27 section 2.3). A printing of a
  * base card plays by the card it prints (`rulesOf`) and keeps its own id, for its art. The rest
@@ -380,6 +391,11 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(WEAPONS_LIAISONS, 'Weapons Liaisons', 'Weapon', 2),
   guild(RELIC_LIAISONS, 'Relic Liaisons', 'Relic', 2),
   guild(PSIONIC_LIAISONS, 'Psionic Liaisons', 'Psionic', 2),
+  // The Steward's (f01-04).
+  guild(TAX_COLLECTORS, 'Tax Collectors', 'Relic', 3),
+  guild(HUNTER_SQUADS, 'Hunter Squads', 'Weapon', 3),
+  lesserRegent,
+  { ...lesserRegent, id: 'f01-11', printingOf: LESSER_REGENT },
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -407,6 +423,10 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // base Guild Struggle, with the base card's When Secured and a Crisis of its own.
   { ...vox('f04-10', 'Diplomatic Fiasco'), printingOf: 'cc13' },
   printing('f04-11', GUILD_STRUGGLE),
+  // The Steward's (f01-04): a printing of the campaign Court's Council Intrigue, and a card of its
+  // own.
+  { ...vox('f01-05', 'Council Intrigue'), printingOf: 'cc12' },
+  vox(EMPIRE_FALLS, 'Empire Falls'),
 ]
 
 const BY_ID = new Map(

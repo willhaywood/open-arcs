@@ -125,7 +125,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -465,6 +465,41 @@ describe('the Magnate\'s saves', () => {
     expect(types('advocate-resolution-gain.json')).toContain('campaign/liaison-take')
     expect(types('advocate-resolution-overseers.json')).toContain('campaign/overseers-take')
     expect(types('advocate-resolution-struggle.json').filter((t) => t === 'campaign/struggle-give').length).toBeGreaterThan(1)
+  })
+
+  it("five of the Steward's Resolution in Act II: completed, failed, a spared system, Empire Falls' Crisis and a Lesser Regent", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('steward-resolution-')).sort()).toEqual([
+      'steward-resolution-completed.json',
+      'steward-resolution-failed.json',
+      'steward-resolution-falls.json',
+      'steward-resolution-lesser.json',
+      'steward-resolution-spared.json',
+    ])
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['steward-resolution-completed.json', 'steward-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(14)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['red']?.at(-1)?.fate, file).toBe('steward')
+    }
+    // Completed: Council Intrigue, Tax Collectors and Hunter Squads in the Court, the law in force.
+    const completed = load('steward-resolution-completed.json').result.state
+    for (const card of ['f01-05', 'f01-06', 'f01-07']) expect(inCourt(completed, card), card).toBe(true)
+    expect(campaignState(completed).laws).toEqual(['f01-08'])
+    // Failed: Empire Falls and the 2 Lesser Regents in the Court, and no law.
+    const failed = load('steward-resolution-failed.json').result.state
+    for (const card of ['f01-09', 'f01-10', 'f01-11']) expect(inCourt(failed, card), card).toBe(true)
+    expect(campaignState(failed).laws).toBeUndefined()
+
+    const spared = campaignState(load('steward-resolution-spared.json').result.state).step
+    expect(spared?.kind === 'roll' && (spared.spared?.length ?? 0) > 0).toBe(true)
+    const falls = load('steward-resolution-falls.json').result.state
+    expect(campaignState(falls).step).toMatchObject({ kind: 'court', card: 'f01-09' })
+    expect(campaignState(falls).regents).toEqual([])
+    expect(types('steward-resolution-lesser.json')).toContain('campaign/lesser-regent')
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

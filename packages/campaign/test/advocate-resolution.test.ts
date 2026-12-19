@@ -160,7 +160,9 @@ describe("the Advocate's Resolution card (f04-04)", () => {
   })
 
   it('failed, holding the most of no suit: all five Liaisons are scrapped', () => {
-    const out = endAct(afterSetup(), 3)
+    // Under 13: from 14 the Steward seated here resolves first, and failed, their Dealmakers goes
+    // to the Court deck, which leaves the Advocate the most Psionic (docs/27 section 8).
+    const out = endAct(afterSetup(13), 3)
     for (const card of LIAISON_IDS) expect(at(out, card), card).toBe(COURT_SCRAP)
     expect(out.log.some((l) => l.includes('scrap the 5 Liaisons, holding the most Guild cards of no suit'))).toBe(true)
   })

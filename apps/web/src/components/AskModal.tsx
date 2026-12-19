@@ -76,11 +76,17 @@ const TITLES: Record<string, string> = {
   'campaign/pirate-stash': 'Pirate Hoard',
   'campaign/overseers-take': 'Guild Overseers',
   'campaign/struggle-give': 'Guild Struggle',
+  'campaign/tax-collectors': 'Tax Collectors',
 }
 
-/** The Liaison a gain is for, which titles its tile. */
+/**
+ * The card an ask is for, where it titles the ask: the Liaison a gain is for, and the card whose
+ * agents move, Council Intrigue or the Steward's Empire Falls.
+ */
 const liaisonTitle = (a: Action): string | undefined =>
-  a.type === 'campaign/liaison-take' ? courtCard(String(a['card'])).name : undefined
+  a.type === 'campaign/liaison-take' || (a.type === 'campaign/intrigue-place' && a['card'] !== undefined)
+    ? courtCard(String(a['card'])).name
+    : undefined
 
 /** The resource a tile option turns on. */
 function tileResource(a: Action): string {

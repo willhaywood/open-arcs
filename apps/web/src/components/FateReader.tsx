@@ -77,12 +77,12 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
         | string
         | undefined,
     })),
-    // The laws it brings into force, which bind every player.
+    // The laws it brings into force, which bind every player: at its setup, or from its Resolution.
     ...(FATE[fate].laws ?? []).map((law) => ({
       key: law.id,
       label: law.name,
       art: fateCardArt(law.id)!,
-      note: 'a law in force for every player' as string | undefined,
+      note: `a law in force for every player${law.when === undefined ? '' : ` ${law.when}`}` as string | undefined,
     })),
     // The Believer's Faithful stack, by its top card: the next one Teach attaches. Before a game it
     // is all nine, the 9 on top; once empty there is nothing to show.

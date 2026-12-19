@@ -143,6 +143,12 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
             {step.quiet.length > 0 ? (
               <span className="es-quiet"> The Blight in {step.quiet.join(', ')} has no ship beside it.</span>
             ) : null}
+            {step.spared !== undefined ? (
+              <span className="es-quiet">
+                {' '}
+                Imperial Protectors spares {step.spared.join(', ')}, which the Empire controls.
+              </span>
+            ) : null}
           </li>
           {step.fate.length > 0 ? (
             <li>

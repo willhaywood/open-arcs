@@ -127,8 +127,9 @@ const MAGNATE_CARTELS: readonly (readonly [string, Resource])[] = [
 
 describe('the printings, as cards', () => {
   it('each is the card it prints, under its own id', () => {
-    // The Advocate's Diplomatic Fiasco prints a campaign Court card.
-    const printable = [...BASE_COURT, ...CAMPAIGN_VOX, ...CARRIED_VOX]
+    // The Advocate's Diplomatic Fiasco and the Steward's Council Intrigue print campaign Court
+    // cards, and the Steward's second Lesser Regent the first.
+    const printable = [...BASE_COURT, ...CAMPAIGN_VOX, ...CARRIED_GUILD, ...CARRIED_VOX]
     for (const card of [...CARRIED_GUILD, ...CARRIED_VOX].filter((c) => c.printingOf !== undefined)) {
       const printed = printable.find((c) => c.id === card.printingOf)!
       expect(printed).toBeDefined()
@@ -142,15 +143,18 @@ describe('the printings, as cards', () => {
       ...['bc05', 'bc05', 'bc04', 'bc04'],
       ...['f08-16', 'f08-18', 'bc18'],
       ...['f04-05', 'f04-06', 'f04-07', 'f04-08', 'f04-09'],
+      ...['f01-06', 'f01-07', 'f01-10', 'f01-10'],
     ])
     // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
     // Caretaker's four Unstable cards and the Believer's Plot to Kidnap are each a card of its own.
     // The Advocate's Diplomatic Fiasco prints the campaign Court's, and its Guild Struggle the
-    // base card.
+    // base card. The Steward's Council Intrigue prints the campaign Court's, and Empire Falls is a
+    // card of its own.
     expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'],
       ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f08-17'],
       ...['cc13', 'bc30'],
+      ...['cc12', 'f01-09'],
     ])
   })
 
