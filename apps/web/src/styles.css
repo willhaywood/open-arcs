@@ -2596,6 +2596,20 @@ button {
   text-align: center;
   line-height: 2.1;
 }
+/*
+ * The declare hint where an ambition flag could cover its way out (Board.tsx, `clearOfFlags`): it
+ * ends left of the flags, centered in the room that leaves, and wraps as `.wide` does if it must.
+ */
+.board-hint.clear-flags {
+  left: 12px;
+  right: var(--flags-clear);
+  width: fit-content;
+  margin-inline: auto;
+  transform: none;
+  white-space: normal;
+  text-align: center;
+  line-height: 2.1;
+}
 /* Battle speaks in the game's red, the same split the reticles make. */
 .board-hint.battle {
   border-color: rgba(224, 96, 78, 0.55);

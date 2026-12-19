@@ -34,7 +34,8 @@ import {
   hammerToken,
   portalSearch,
 } from '@arcs/campaign'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 
 import { store, useBotUi } from '../store.js'
 import { stepMarks } from '../event-step.js'
@@ -692,6 +693,39 @@ function BotEventMark({
   )
 }
 
+/** Room left between the declare hint and the nearest ambition flag, in CSS pixels. */
+const FLAG_GAP = 8
+
+/**
+ * How far in from the board's right edge the declare hint has to end so that no ambition flag can
+ * cover its way-out button, or null when none can where the hint normally sits.
+ *
+ * The flags are fixed-position portals that hang left of the ambition track, over the map's right
+ * edge (AmbitionTrack.tsx), so only their measured rects say where they are. On a short map, such
+ * as a campaign's tall player boards at 1024x768, the lower ones come down level with the hint.
+ * Scrolling the track only ever lifts them, so a flag that is level with the button or below it
+ * when the track is scrolled back to the top can cover the button at some scroll. A flag measured
+ * while it slides in sits up to 8px left of where it settles, which only errs toward moving.
+ */
+function clearOfFlags(hint: HTMLElement): number | null {
+  const out = hint.querySelector('.hint-out')
+  const board = hint.parentElement
+  const flags = [...document.querySelectorAll('.amb-flag')].map((f) => f.getBoundingClientRect())
+  if (out === null || board === null || flags.length === 0) return null
+  // The button is measured where the hint normally sits, however it is drawn right now.
+  const moved = hint.classList.contains('clear-flags')
+  hint.classList.remove('clear-flags')
+  const button = out.getBoundingClientRect()
+  if (moved) hint.classList.add('clear-flags')
+  const lift = document.querySelector('.ambition-track')?.scrollTop ?? 0
+  const reaches = flags.some(
+    (f) => f.left < button.right && f.right > button.left && f.bottom + lift > button.top,
+  )
+  if (!reaches) return null
+  const flagsLeft = Math.min(...flags.map((f) => f.left))
+  return Math.ceil(board.getBoundingClientRect().right - flagsLeft + FLAG_GAP)
+}
+
 export function Board({ state, cont }: Props): JSX.Element {
   const systems = state.board.systems.map(systemInfo)
   const { origins, onward } = moveGraph(cont)
@@ -826,6 +860,22 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && declareAsk
       ? cont.actions.find((a) => a.type === 'ambition/skip-declare' || a.type === 'turn/bards-skip' || isWayOut(a))
       : undefined
+  /*
+   * Where a flag could cover the declare hint's way out, the hint moves left of the flags
+   * (`clearOfFlags`); otherwise it stays centered under the map, as every other hint does. Checked
+   * again once this commit's flags have settled and whenever the board is resized.
+   */
+  const declareHintRef = useRef<HTMLDivElement>(null)
+  const [flagsInset, setFlagsInset] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const hint = declareHintRef.current
+    if (hint === null) return
+    const check = (): void => setFlagsInset(clearOfFlags(hint))
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(hint.parentElement ?? hint)
+    return () => ro.disconnect()
+  }, [cont])
   const pieceOut =
     cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes)
       ? cont.actions.find((a) => isWayOut(a) || a.type === 'vox/done')
@@ -1171,7 +1221,13 @@ export function Board({ state, cont }: Props): JSX.Element {
           ) : null}
         </div>
       ) : declareAsk ? (
-        <div className="board-hint">
+        <div
+          ref={declareHintRef}
+          className={flagsInset === null ? 'board-hint' : 'board-hint clear-flags'}
+          style={
+            flagsInset === null ? undefined : ({ '--flags-clear': `${flagsInset}px` } as CSSProperties)
+          }
+        >
           Declare an ambition — click its row on the track
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
