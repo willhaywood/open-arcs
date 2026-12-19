@@ -121,7 +121,7 @@ import {
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { performChooseFate } from './choose-fate.js'
-import { actOf } from './fate-acts.js'
+import { actOf, overseersSearch } from './fate-acts.js'
 import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import {
   beginIntermission,
@@ -133,6 +133,20 @@ import {
 } from './intermission.js'
 import { performFreeBuild, performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performUnstableRepair } from './unstable.js'
+import {
+  LIAISON_GAIN,
+  afterOverseers,
+  liaisonBack,
+  performLiaison,
+  performLiaisonAttach,
+  performLiaisonGain,
+  performLiaisonTake,
+  performOverseers,
+  performOverseersTake,
+  performStruggle,
+  performStruggleGive,
+  withLiaisonGain,
+} from './liaisons.js'
 import { performPlaceBy, performPlaceDiscard, returnPlaced } from './young-light.js'
 import {
   chapterMarkers,
@@ -246,6 +260,32 @@ function performStartChapter(state: GameState, action: Action): RuleResult {
 /** A campaign rule's result, or the base rules' when the campaign has nothing to add. */
 function orBase(state: GameState, action: Action, result: RuleResult): RuleResult {
   return result.continue === UNHANDLED ? TurnModule.perform(state, action) : result
+}
+
+/** A secure: the Imperial Council, Council Intrigue and a lore card are the campaign's to take. */
+function secure(state: GameState, action: Action): RuleResult {
+  if (securesCouncil(action)) return performSecureCouncil(state, action)
+  if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
+  if (takesLore(state, action)) return performTakeLore(state, action)
+  return StandardActionsModule.perform(state, action)
+}
+
+/**
+ * A ransack. The Council may be ransacked while In Session, as a secure, and a lore card out of
+ * the Court like any other, and is lore all the same. The agents ransacked are Trophies, which
+ * the Admiral's objective may count (`admiral.ts`).
+ */
+function ransack(state: GameState, action: Action): RuleResult {
+  if (securesCouncil(action)) return afterTrophies(state, action, performSecureCouncil(state, action), advance)
+  const lore = takesLore(state, action)
+  if (!lore && admiral(state) === undefined) return StandardActionsModule.perform(state, action)
+  const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
+  return afterTrophies(state, action, result, advance)
+}
+
+/** Guild Overseers' When Secured, in the games that have it (`overseersSearch`). */
+function overseen(state: GameState, action: Action, result: RuleResult): RuleResult {
+  return overseersSearch(state) ? afterOverseers(state, action, result) : result
 }
 
 /** The Advocate's objective, moved after the action that moves it, while they have Guild Overseers. */
@@ -375,8 +415,11 @@ export const CampaignModule: RuleModule = {
       case 'battle/finish':
         return afterVolley(state, action)
       case 'battle/cancel':
-      case BACK:
-        return endBattle(state, action)
+      case BACK: {
+        // A Cancel that would go on to a Liaison's gain goes back to its pip (`liaisons.ts`).
+        const back = liaisonBack(action)
+        return back === undefined ? endBattle(state, action) : { state, continue: C.then(back) }
+      }
       case 'battle/settle': {
         // Before a battle against the Free States settles, the raider may spend a key.
         const ask = freeRaidAsk(state, action)
@@ -462,23 +505,33 @@ export const CampaignModule: RuleModule = {
       case 'campaign/arm':
         return performArm(state, action)
       // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards (`court.ts`).
+      // Guild Overseers, taken by either in Act II, searches before play goes on (`liaisons.ts`).
       case 'action/secure':
-        if (securesCouncil(action)) return performSecureCouncil(state, action)
-        if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
-        if (takesLore(state, action)) return performTakeLore(state, action)
-        return unhandled(state)
-      case 'action/ransack': {
-        // The Council may be ransacked while In Session, as a secure, and a lore card out of the
-        // Court like any other, and is lore all the same. The agents ransacked are Trophies, which
-        // the Admiral's objective may count (`admiral.ts`).
-        if (securesCouncil(action)) {
-          return afterTrophies(state, action, performSecureCouncil(state, action), advance)
-        }
-        const lore = takesLore(state, action)
-        if (!lore && admiral(state) === undefined) return unhandled(state)
-        const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
-        return afterTrophies(state, action, result, advance)
+        return overseen(state, action, secure(state, action))
+      case 'action/ransack':
+        return overseen(state, action, ransack(state, action))
+      // The Advocate's Liaisons: the gain a Copy earns, and the Prelude's attach (`liaisons.ts`).
+      case 'action/take': {
+        const taken = withLiaisonGain(state, action)
+        return taken === undefined ? unhandled(state) : StandardActionsModule.perform(state, taken)
       }
+      case LIAISON_GAIN:
+        return performLiaisonGain(state, action)
+      case 'campaign/liaison-take':
+        return performLiaisonTake(state, action)
+      case 'campaign/liaison':
+        return performLiaison(state, action)
+      case 'campaign/liaison-attach':
+        return performLiaisonAttach(state, action)
+      case 'campaign/overseers':
+        return performOverseers(state, action)
+      case 'campaign/overseers-take':
+        return performOverseersTake(state, action)
+      // The Advocate's Guild Struggle: its Crisis, each giver in turn (`liaisons.ts`).
+      case 'campaign/struggle':
+        return performStruggle(state, action)
+      case 'campaign/struggle-give':
+        return performStruggleGive(state, action)
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
       // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, and the Planet Breaker's

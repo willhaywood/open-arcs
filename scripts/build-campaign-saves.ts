@@ -84,14 +84,19 @@ import {
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
   CourtPile,
+  FUEL_LIAISONS,
   Location,
+  MATERIAL_LIAISONS,
   PLANET_HAMMER,
   PLOT_TO_KIDNAP,
+  PSIONIC_LIAISONS,
   REFUGEES,
+  RELIC_LIAISONS,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
+  WEAPONS_LIAISONS,
   applyExternal,
   attachedTo,
   canCatapult,
@@ -137,6 +142,9 @@ const BELIEVER_SEEDS = 4000
 
 /** Failed games played on into Act II for The Prodigal One's placing (`believerResolution`). */
 const BELIEVER_PLAYED_ON = 60
+
+/** Games tried for the Advocate's Resolution saves (`advocateResolution`). */
+const ADVOCATE_SEEDS = 600
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
@@ -1586,6 +1594,96 @@ function believerResolution(): Parked[] {
 }
 
 /**
+ * Blue's play in Act I for the Advocate's Resolution saves: Recover and a Guild card's Prelude
+ * whenever they are offered, as `advocate` has it, and a declaration whenever one is. Random play
+ * seldom completes the objective, which moves only by those two.
+ */
+function advocating(ask: Ask, seed: number, i: number): Action {
+  return (
+    ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'recover') ??
+    ask.actions.find((a) => a.type === 'campaign/recover') ??
+    ask.actions.find((a) => a.type === 'turn/prelude-guild' && a['ability'] !== 'relic-fence') ??
+    ask.actions.find((a) => a.type === 'ambition/declare') ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * Everyone's play in Act II for the Advocate's Resolution saves: attach a Liaison whenever one may
+ * be, and secure whenever a card may be secured, which is what takes the Liaisons, Guild Overseers
+ * and Guild Struggle out of the Court.
+ */
+function liaising(ask: Ask, seed: number, i: number): Action {
+  return (
+    ask.actions.find((a) => a.type === 'campaign/liaison') ??
+    ask.actions.find((a) => a.type === 'action/secure') ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * The Advocate's Act I Resolution card (docs/27 PR R6), in games of three with blue the Advocate,
+ * recorded as a new game records them, blue playing Act I as `advocating` has it and everyone
+ * Act II as `liaising` has it. Six saves: Act II's first question after a completed objective,
+ * with Guild Overseers, the 5 Liaisons and Diplomatic Fiasco in the Court; the same after a failed
+ * objective, with Guild Overseers, Guild Struggle and the Liaison of at least one suit blue held
+ * the most of in the Court; and, from games played on into Act II, a Prelude with a Liaison's
+ * attach on offer, a Copy's Liaison gain, Guild Overseers' search, and a gift in Guild Struggle's
+ * Crisis with more than one card to choose from.
+ */
+function advocateResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate' }
+  const liaisons = [MATERIAL_LIAISONS, FUEL_LIAISONS, WEAPONS_LIAISONS, RELIC_LIAISONS, PSIONIC_LIAISONS]
+  const found: Partial<Record<'completed' | 'failed' | 'attach' | 'gain' | 'overseers' | 'struggle', Parked>> = {}
+  const all = (): boolean => Object.keys(found).length === 6
+  for (let seed = 1; seed <= ADVOCATE_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+      const ask = r.continue
+      if (r.state.act > 2) break
+      const chapter = `Act II, chapter ${r.state.chapter}`
+      const park = (key: keyof typeof found, what: string): void => {
+        found[key] ??= { file: `advocate-resolution-${key}.json`, what, seed, options, result: r }
+      }
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'blue')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          park('completed', `${first}. blue completed the Advocate's objective: Guild Overseers, the 5 Liaisons and Diplomatic Fiasco are in the Court`)
+        } else {
+          const kept = liaisons.filter((id) => contentsOf(r.state.courtCards, CourtPile.deck()).includes(id))
+          const named = kept.map((id) => courtCard(id).name).join(', ')
+          const what = `${first}. blue failed the Advocate's objective: Guild Overseers, Guild Struggle and ${named} are in the Court`
+          if (kept.length > 0) park('failed', what)
+        }
+      }
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      if (of('campaign/liaison').length > 0) {
+        park('attach', `${ask.faction}'s Prelude in ${chapter}: ${of('campaign/liaison').map((a) => String(a['label'])).join('; ')}`)
+      }
+      if (of('campaign/liaison-take').length > 0) park('gain', `${ask.faction} in ${chapter}: ${ask.prompt ?? ''}`)
+      if (of('campaign/overseers-take').length > 0) {
+        park('overseers', `${ask.faction} secured Guild Overseers in ${chapter}, and may take any of ${of('campaign/overseers-take').length} Guild cards`)
+      }
+      if (of('campaign/struggle-give').length > 1) {
+        park('struggle', `Guild Struggle's Crisis in ${chapter}: ${ask.faction} chooses which of ${of('campaign/struggle-give').length} Guild cards to give`)
+      }
+      const pick = r.state.act === 1 ? (ask.faction === 'blue' ? advocating(ask, seed, i) : summiteer(ask, seed, i)) : liaising(ask, seed, i)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  const keys = ['completed', 'failed', 'attach', 'gain', 'overseers', 'struggle'] as const
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Advocate game in ${ADVOCATE_SEEDS} of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -2154,7 +2252,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2293,6 +2391,20 @@ const readme = [
   'Crisis of Plot to Kidnap: The Young Light was taken from blue and attached to it, and the players',
   'with a Faithful card in hand discarded their highest. In `believer-resolution-placing.json` blue',
   'is at a Prelude holding The Prodigal One, which may be placed by red\'s Faithful 2.',
+  '',
+  'The `advocate-resolution-` games are games of three with blue the Advocate, recorded under the',
+  'rules a new game is, blue playing Act I to Recover, use its Guild cards and declare where it can,',
+  'and everyone playing Act II to attach a Liaison and secure where they can.',
+  '`advocate-resolution-completed.json` is Act II\'s first question after blue completed the',
+  'objective: Guild Overseers, the 5 Liaisons and Diplomatic Fiasco are in the Court.',
+  '`advocate-resolution-failed.json` is the same question after blue failed it: Guild Overseers,',
+  'Guild Struggle and the Liaisons of the suits blue held the most Guild cards of are in the Court.',
+  'The rest are later in Act II: in `advocate-resolution-attach.json` a player is at a Prelude with a',
+  'Liaison to attach to a Court card to declare its ambition; in `advocate-resolution-gain.json` a',
+  'player copied for their Liaison\'s action and may gain its resource; in',
+  '`advocate-resolution-overseers.json` a player secured Guild Overseers and searches the Court deck',
+  'and discard pile for a Guild card; and in `advocate-resolution-struggle.json` a player chooses',
+  'which Guild card to give to their left in Guild Struggle\'s Crisis.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

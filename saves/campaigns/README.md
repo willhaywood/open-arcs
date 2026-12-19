@@ -123,6 +123,20 @@ Crisis of Plot to Kidnap: The Young Light was taken from blue and attached to it
 with a Faithful card in hand discarded their highest. In `believer-resolution-placing.json` blue
 is at a Prelude holding The Prodigal One, which may be placed by red's Faithful 2.
 
+The `advocate-resolution-` games are games of three with blue the Advocate, recorded under the
+rules a new game is, blue playing Act I to Recover, use its Guild cards and declare where it can,
+and everyone playing Act II to attach a Liaison and secure where they can.
+`advocate-resolution-completed.json` is Act II's first question after blue completed the
+objective: Guild Overseers, the 5 Liaisons and Diplomatic Fiasco are in the Court.
+`advocate-resolution-failed.json` is the same question after blue failed it: Guild Overseers,
+Guild Struggle and the Liaisons of the suits blue held the most Guild cards of are in the Court.
+The rest are later in Act II: in `advocate-resolution-attach.json` a player is at a Prelude with a
+Liaison to attach to a Court card to declare its ambition; in `advocate-resolution-gain.json` a
+player copied for their Liaison's action and may gain its resource; in
+`advocate-resolution-overseers.json` a player secured Guild Overseers and searches the Court deck
+and discard pile for a Guild card; and in `advocate-resolution-struggle.json` a player chooses
+which Guild card to give to their left in Guild Struggle's Crisis.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -215,6 +229,12 @@ where the Hull is open once its Armor is gone.
 | `believer-resolution-failed.json` | red Steward, yellow Magnate, blue Believer | Act II's first chapter, yellow's first question, with red the Hegemon, yellow the Pathfinder, blue the Blight Speaker. blue failed the Believer's objective: The Prodigal One, Secret Order and the Faithful cards left in the stack are in the Court | 1 | 492 |
 | `believer-resolution-crisis.json` | red Steward, yellow Magnate, blue Believer | the Court Crisis of Plot to Kidnap in Act II, chapter 1 | 2478 | 476 |
 | `believer-resolution-placing.json` | red Steward, yellow Magnate, blue Believer | blue's Prelude in Act II, chapter 3: The Prodigal One: place it by red's Faithful 2 | 4 | 836 |
+| `advocate-resolution-completed.json` | red Steward, yellow Magnate, blue Advocate | Act II's first chapter, yellow's first question, with red the Hegemon, yellow the Blight Speaker, blue the Pirate. blue completed the Advocate's objective: Guild Overseers, the 5 Liaisons and Diplomatic Fiasco are in the Court | 56 | 499 |
+| `advocate-resolution-failed.json` | red Steward, yellow Magnate, blue Advocate | Act II's first chapter, yellow's first question, with red the Planet Breaker, yellow the Pirate, blue the Pathfinder. blue failed the Advocate's objective: Guild Overseers, Guild Struggle and Relic Liaisons are in the Court | 5 | 437 |
+| `advocate-resolution-attach.json` | red Steward, yellow Magnate, blue Advocate | yellow's Prelude in Act II, chapter 3: Psionic Liaisons: attach it to a Court card with no agents to declare Empath | 56 | 790 |
+| `advocate-resolution-gain.json` | red Steward, yellow Magnate, blue Advocate | yellow in Act II, chapter 2: Psionic Liaisons: you copied to influence, so you may gain 1 Psionic | 56 | 753 |
+| `advocate-resolution-overseers.json` | red Steward, yellow Magnate, blue Advocate | red secured Guild Overseers in Act II, chapter 1, and may take any of 8 Guild cards | 9 | 599 |
+| `advocate-resolution-struggle.json` | red Steward, yellow Magnate, blue Advocate | Guild Struggle's Crisis in Act II, chapter 2: yellow chooses which of 2 Guild cards to give | 6 | 752 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

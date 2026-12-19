@@ -115,6 +115,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   founder: { 1: 10 },
   caretaker: { 1: 11 },
   believer: { 1: 12 },
+  advocate: { 1: 13 },
 }
 
 /**
@@ -143,6 +144,15 @@ export function fateActOf(state: GameState, faction: FactionId): FateAct | undef
   if (fate === undefined) throw new Error(`${faction} has no fate`)
   const act = actOf(state)
   return isBuilt(fate, act, state.rulesVersion) ? FATE_ACTS[fate]?.[act] : undefined
+}
+
+/**
+ * Whether securing Guild Overseers searches the Court deck and discard pile (`liaisons.ts`): Act
+ * II's rule (docs/23 section 21), in a game whose Advocate's Resolution moves its cards. An older
+ * game took the card with no search.
+ */
+export function overseersSearch(state: Pick<GameState, 'act' | 'rulesVersion'>): boolean {
+  return actOf(state) === 2 && resolutionApplies('advocate', 1, state.rulesVersion)
 }
 
 /** The act a campaign game is in. */

@@ -66,6 +66,17 @@ export const UNSTABLE_WARRIOR = 'f05-11'
 export const THE_YOUNG_LIGHT = 'f08-16'
 export const PLOT_TO_KIDNAP = 'f08-17'
 export const THE_PRODIGAL_ONE = 'f08-18'
+/**
+ * The Advocate's five Liaisons (docs/27 section 7), each a card of its own: one for each suit, with
+ * the same Copy gain and Prelude on an action, a resource and an ambition of its own.
+ */
+export const MATERIAL_LIAISONS = 'f04-05'
+export const FUEL_LIAISONS = 'f04-06'
+export const WEAPONS_LIAISONS = 'f04-07'
+export const RELIC_LIAISONS = 'f04-08'
+export const PSIONIC_LIAISONS = 'f04-09'
+/** The Advocate's printing of Guild Struggle, which has a Crisis the base card does not. */
+export const GUILD_STRUGGLE = 'bc30'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -363,6 +374,12 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(THE_YOUNG_LIGHT, 'The Young Light', 'Psionic', 3),
   guild(THE_PRODIGAL_ONE, 'The Prodigal One', 'Psionic', 1),
   printing('f08-19', 'bc18'), // Secret Order
+  // The Advocate's (f04-04). The card names Weapon's Liaisons "Weapons".
+  guild(MATERIAL_LIAISONS, 'Material Liaisons', 'Material', 2),
+  guild(FUEL_LIAISONS, 'Fuel Liaisons', 'Fuel', 2),
+  guild(WEAPONS_LIAISONS, 'Weapons Liaisons', 'Weapon', 2),
+  guild(RELIC_LIAISONS, 'Relic Liaisons', 'Relic', 2),
+  guild(PSIONIC_LIAISONS, 'Psionic Liaisons', 'Psionic', 2),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -386,6 +403,10 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   vox(UNSTABLE_WARRIOR, 'Unstable Warrior'),
   // The Believer's (f08-15).
   vox(PLOT_TO_KIDNAP, 'Plot to Kidnap'),
+  // The Advocate's (f04-04): a printing of the campaign Court's Diplomatic Fiasco, and one of the
+  // base Guild Struggle, with the base card's When Secured and a Crisis of its own.
+  { ...vox('f04-10', 'Diplomatic Fiasco'), printingOf: 'cc13' },
+  printing('f04-11', GUILD_STRUGGLE),
 ]
 
 const BY_ID = new Map(

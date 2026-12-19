@@ -13,6 +13,7 @@
 import {
   BOOK_OF_LIBERATION,
   EMPATHS_BOND,
+  GUILD_OVERSEERS,
   Location,
   SPORE_SHIPS,
   contentsOf,
@@ -49,6 +50,7 @@ import {
 } from './flagship.js'
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
+import { overseersSearch } from './fate-acts.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
@@ -58,6 +60,7 @@ import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendabl
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
+import { liaisonPreludes } from './liaisons.js'
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
@@ -103,9 +106,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Not a law: a search for the Portal is answered at once from the planet only the chooser knows
    * (`pathfinder.ts`), so the Clue it places tells the table something. A joined game will not
    * let it be taken back (`takeBackLock` in the engine). Choosing the planet is the chooser's own
-   * secret, and stays open.
+   * secret, and stays open. Guild Overseers, secured, shows its securer the Court deck's Guild
+   * cards (`liaisons.ts`), so the secure that took it is not taken back either.
    */
-  takeBackLock(before, after) {
+  takeBackLock(before, after, actor) {
+    const overseers = (state: GameState): boolean => hasGuild(state, actor, GUILD_OVERSEERS)
+    if (overseersSearch(after) && !overseers(before) && overseers(after)) return 'the Court deck was searched'
     const was = portalSearch(before)
     const now = portalSearch(after)
     if (now === undefined || now === was) return undefined
@@ -198,14 +204,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
   // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
-  // (`hegemon.ts`). And not a law: The Young Light's and The Prodigal One's Prelude, a Guild card
-  // placed by a played Faithful card (`young-light.ts`).
+  // (`hegemon.ts`). And not laws: The Young Light's and The Prodigal One's Prelude, a Guild card
+  // placed by a played Faithful card (`young-light.ts`), and the Liaisons', a Guild card attached
+  // to declare (`liaisons.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
     ...pathfinderPreludes(state, faction, then),
     ...hegemonPreludes(state, faction, then),
     ...placingPreludes(state, faction, then),
+    ...liaisonPreludes(state, faction, then),
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
