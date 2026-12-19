@@ -114,6 +114,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   magnate: { 1: 9 },
   founder: { 1: 10 },
   caretaker: { 1: 11 },
+  believer: { 1: 12 },
 }
 
 /**

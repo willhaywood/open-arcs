@@ -396,6 +396,43 @@ describe('the Magnate\'s saves', () => {
     expect(crisis.state.log.some((l) => /^Unstable (Harvester|Seeker|Protector|Warrior): /.test(l))).toBe(true)
   })
 
+  it("four of the Believer's Resolution in Act II: completed, failed, Plot to Kidnap's Crisis and a placing", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('believer-resolution-')).sort()).toEqual([
+      'believer-resolution-completed.json',
+      'believer-resolution-crisis.json',
+      'believer-resolution-failed.json',
+      'believer-resolution-placing.json',
+    ])
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['believer-resolution-completed.json', 'believer-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(12)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['blue']?.at(-1)?.fate, file).toBe('believer')
+    }
+    // Completed: blue holds The Young Light, and Plot to Kidnap is in the Court.
+    const completed = load('believer-resolution-completed.json').result.state
+    expect(locationOf(completed.courtCards, 'f08-16')).toBe(CourtPile.secured('blue'))
+    expect(inCourt(completed, 'f08-17')).toBe(true)
+    // Failed: The Prodigal One and Secret Order are in the Court.
+    const failed = load('believer-resolution-failed.json').result.state
+    for (const card of ['f08-18', 'f08-19']) expect(inCourt(failed, card), card).toBe(true)
+
+    const crisis = load('believer-resolution-crisis.json').result
+    const step = campaignState(crisis.state).step
+    expect(step?.kind === 'court' && step.card).toBe('f08-17')
+    expect(crisis.continue.kind === 'ask' && crisis.continue.actions[0]!.type).toBe(EVENT_CONTINUE)
+    expect(step?.kind === 'court' && attachedTo(crisis.state, step.slot)).toBe('f08-16')
+    expect(crisis.state.log).toContain('Plot to Kidnap: The Young Light was taken from blue and attached to it')
+
+    const placing = load('believer-resolution-placing.json').result
+    expect(placing.continue.kind === 'ask' && placing.continue.faction).toBe('blue')
+    expect(types('believer-resolution-placing.json')).toContain('campaign/place-by')
+  })
+
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {
     expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-'))).toEqual(['admiral-alone.json', 'admiral-foundry.json'])
     const { result } = load('admiral-foundry.json')
@@ -410,7 +447,7 @@ describe('the Magnate\'s saves', () => {
   })
 
   it("three for the Believer, blue: Teach on offer, a lead with a Faithful card's two sides, and a declaration Faithful Disciples adds to", () => {
-    expect(readdirSync(DIR).filter((f) => f.startsWith('believer-'))).toEqual([
+    expect(readdirSync(DIR).filter((f) => f.startsWith('believer-') && !f.startsWith('believer-resolution-'))).toEqual([
       'believer-disciples.json',
       'believer-lead.json',
       'believer-teach.json',

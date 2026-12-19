@@ -133,6 +133,7 @@ import {
 } from './intermission.js'
 import { performFreeBuild, performParade, performParadeLeave, performParadePlace } from './founder.js'
 import { performUnstableRepair } from './unstable.js'
+import { performPlaceBy, performPlaceDiscard, returnPlaced } from './young-light.js'
 import {
   chapterMarkers,
   performActAmbitions,
@@ -399,10 +400,16 @@ export const CampaignModule: RuleModule = {
       case 'turn/mulligan':
         return performMulligan(state, action)
       // A round's end and a pass may move the initiative marker, which the Partisan's objective
-      // counts (`partisan.ts`). Without a Partisan, both are as they were.
-      case 'round/end':
-        if (partisan(state) === undefined) return performRoundEnd(state, action)
-        return afterInitiative(state, orBase(state, action, performRoundEnd(state, action)), advance)
+      // counts (`partisan.ts`). Without a Partisan, both are as they were. At a round's end The
+      // Young Light and The Prodigal One come back first, before the base rules end the round and
+      // so before its Crises (`young-light.ts`).
+      case 'round/end': {
+        const back = returnPlaced(state)
+        const ended =
+          back === state ? performRoundEnd(state, action) : orBase(back, action, performRoundEnd(back, action))
+        if (partisan(state) === undefined) return ended
+        return afterInitiative(back, orBase(back, action, ended), advance)
+      }
       case 'turn/pass':
         if (partisan(state) === undefined) return unhandled(state)
         return afterInitiative(state, TurnModule.perform(state, action), advance)
@@ -535,6 +542,12 @@ export const CampaignModule: RuleModule = {
       // The Caretaker's Unstable Protector: a rival's Flagship piece, in its Crisis.
       case 'campaign/unstable-repair':
         return performUnstableRepair(state, action)
+      // The Young Light and The Prodigal One: the target picked in the Prelude, then the card
+      // discarded for it (`young-light.ts`).
+      case 'campaign/place-by':
+        return performPlaceBy(state, action)
+      case 'campaign/place-discard':
+        return performPlaceDiscard(state, action)
       // The Caretaker's Stone-Speakers, which the declare hook leads to (`stone-speakers.ts`).
       // The Partisan's Informants and Partisan Seizing (`partisan.ts`).
       case 'campaign/spy-give':

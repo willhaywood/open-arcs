@@ -1216,6 +1216,15 @@ export function Board({ state, cont }: Props): JSX.Element {
             {String(handMode.done['label'] ?? 'Done')}
           </button>
         </div>
+      ) : handMode.kind === 'place' ? (
+        <div className="board-hint">
+          {handMode.name} — press Discard on a card below to place it
+          {handMode.back !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(handMode.back!)}>
+              {String(handMode.back['label'] ?? 'Cancel')}
+            </button>
+          ) : null}
+        </div>
       ) : handMode.kind === 'lead' ? (
         <div className="board-hint">
           Your lead — play a card from your hand, or pass the initiative

@@ -183,8 +183,10 @@ export interface NewGameOptions {
  *    logged and moved nothing.
  * 11. The Caretaker's Act I Resolution card is applied (PR #167, R4 of docs/27). Under 10 it was
  *    logged and moved nothing.
+ * 12. The Believer's Act I Resolution card is applied (PR #168, R5 of docs/27). Under 11 it was
+ *    logged and moved nothing.
  */
-export const RULES_VERSION = 11
+export const RULES_VERSION = 12
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

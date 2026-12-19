@@ -28,7 +28,7 @@
  * re-renders against whatever it is offered next, and closes when the menu is gone.
  */
 
-import { courtCard, heldTokens, outragedResources, parseResourceToken, slotsOf } from '@arcs/engine'
+import { THE_PRODIGAL_ONE, THE_YOUNG_LIGHT, courtCard, heldTokens, outragedResources, parseResourceToken, slotsOf } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
@@ -39,6 +39,9 @@ import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
 import { golemFace, tokenArt } from '../golems.js'
 import type { GolemFace } from '../golems.js'
+
+/** The Guild cards whose Prelude places them, not discards them (`young-light.ts`). */
+const PLACERS: readonly string[] = [THE_YOUNG_LIGHT, THE_PRODIGAL_ONE]
 
 /** What each Golem's action does, paraphrasing the Golem Actions law. Taking it is a may. */
 const GOLEM_DOES: Record<GolemFace['kind'], string> = {
@@ -117,6 +120,7 @@ export function PreludeScreen({
   const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
   const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')
   const plant = asked.find((a) => a.type === 'campaign/hegemon-plant')
+  const placings = asked.filter((a) => a.type === 'campaign/place-by')
   const spends = asked.filter(
     (a) =>
       a.type === 'turn/prelude-spend' ||
@@ -269,6 +273,41 @@ export function PreludeScreen({
           </section>
         ) : null}
 
+        {/*
+         * Campaign: The Young Light and The Prodigal One, each placed by a played Faithful card for
+         * a card from the hand, and back when the round ends (`young-light.ts`). Not discarded.
+         */}
+        {placings.length > 0 ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Guild cards — placed by a Faithful card until the round ends</h3>
+            <div className="pr-cards">
+              {placings.map((a, i) => {
+                const id = String(a['card'])
+                const name = courtCard(id).name
+                return (
+                  <div key={i} className="pr-card-slot">
+                    <button
+                      className="pr-card"
+                      onClick={() => store.apply(a)}
+                      title={`${String(a['label'])}, for a non-Event card from your hand`}
+                    >
+                      <img src={courtArt(id, state)} alt={name} />
+                      <span>
+                        <span className="pr-card-name">{name}</span>
+                        <br />
+                        <span className="pr-card-what">{String(a['label']).replace(`${name}: `, '')}</span>
+                      </span>
+                    </button>
+                    <button type="button" className="raid-read" title={`Read ${name}`} onClick={() => setReading(id)}>
+                      ⌕
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
         {/* Campaign: the Pathfinder's Uncovering Clues, a search of the Flagship's planet (`pathfinder.ts`). */}
         {searches.length > 0 ? (
           <section className="pr-guild">
@@ -350,7 +389,11 @@ export function PreludeScreen({
 
       {reading !== null ? (
         <CardZoom state={state} cardId={reading} onClose={() => setReading(null)}>
-          <div className="cm-note">Using its Prelude ability discards this card.</div>
+          <div className="cm-note">
+            {PLACERS.includes(reading)
+              ? 'Using its Prelude ability places this card until the round ends, when it comes back.'
+              : 'Using its Prelude ability discards this card.'}
+          </div>
         </CardZoom>
       ) : null}
     </div>

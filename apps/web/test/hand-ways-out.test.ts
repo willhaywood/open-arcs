@@ -11,20 +11,23 @@
  */
 
 import { campaignOptions, fatesForSeats } from '@arcs/campaign'
-import { applyExternal, startGame } from '@arcs/engine'
-import type { Action, Continue, NewGameOptions, RuleResult } from '@arcs/engine'
+import { CardLocation, applyExternal, contentsOf, startGame } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState, NewGameOptions, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { Board } from '../src/components/Board.js'
-import { modeOf } from '../src/components/Hand.js'
+import { Hand, modeOf } from '../src/components/Hand.js'
 import { gameRegistry } from '../src/registry.js'
 import { ESCAPES, surfaceFor } from '../src/surfaces.js'
 
 // The app's own registry, so the games play under the modules the app plays under.
 const registry = gameRegistry()
 type Ask = Extract<Continue, { kind: 'ask' }>
+
+const contentsOfHand = (state: GameState, faction: FactionId): readonly string[] =>
+  contentsOf(state.cards, CardLocation.hand(faction))
 
 /** The hint bar's buttons, by their text. */
 function hintButtons(html: string): string[] {
@@ -73,6 +76,32 @@ describe("the hand's ways out", () => {
       }
     })
   }
+
+  it("The Young Light's discard is a Discard button on each hand card, and its Cancel is on the hint bar", () => {
+    const r = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry)
+    const hand = contentsOfHand(r.state, 'red')
+    const then = { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 1 }
+    const discard = (card: string): Action => ({
+      type: 'campaign/place-discard',
+      faction: 'red',
+      card: 'f08-16',
+      taken: 'Faithful-5',
+      from: 'blue',
+      discard: card,
+      then,
+      label: `Discard ${card}`,
+    })
+    const cancel: Action = { type: 'action/skip', faction: 'red', then, label: 'Cancel' }
+    const ask: Ask = { kind: 'ask', faction: 'red', prompt: 'The Young Light', actions: [...hand.map(discard), cancel] }
+    expect(surfaceFor(ask)).toBe('hand')
+    expect(modeOf(ask)).toEqual({ kind: 'place', name: 'The Young Light', back: cancel })
+    const html = renderToStaticMarkup(createElement(Board, { state: r.state, cont: ask }))
+    expect(html).toContain('The Young Light — press Discard on a card below to place it')
+    expect(hintButtons(html)).toEqual(['Cancel'])
+    // Each card in the hand wears a Discard button, for that card and not the Guild card.
+    const fan = renderToStaticMarkup(createElement(Hand, { state: r.state, cont: ask }))
+    expect(fan.match(/<button class="play-btn">Discard<\/button>/g)).toHaveLength(hand.length)
+  })
 
   it('the lead, with cards to lead, reads as the lead and carries its Pass', () => {
     const r = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry)

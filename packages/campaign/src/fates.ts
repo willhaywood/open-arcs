@@ -36,6 +36,9 @@ import {
   SONG_OF_THE_BANNER,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
+  THE_PRODIGAL_ONE,
+  THE_YOUNG_LIGHT,
+  PLOT_TO_KIDNAP,
   STONE_SPEAKERS,
   SYCOPHANTS,
   courtCard,
@@ -250,6 +253,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     laws: [
       { id: 'f08-13', name: 'Faithful Cards' },
       { id: 'f08-14', name: 'Pluralistic Faith' },
+    ],
+    // What its Act I Resolution card carries into Act II (`believer.ts`, `young-light.ts`). The
+    // Faithful cards left in the stack go to the Court deck too, whichever the outcome.
+    gained: [{ id: THE_YOUNG_LIGHT, name: 'The Young Light', when: 'at the end of Act I, with the objective complete' }],
+    toCourt: [
+      { id: PLOT_TO_KIDNAP, name: 'Plot to Kidnap', when: 'at the end of Act I, with the objective complete' },
+      ...[THE_PRODIGAL_ONE, 'f08-19'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective failed',
+      })),
     ],
     advances: ["the action pips on the top Faithful card of the stack, for each ambition won (10 once it is empty)"],
     when: 'at any time',

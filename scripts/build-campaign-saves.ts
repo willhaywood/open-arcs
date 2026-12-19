@@ -86,6 +86,7 @@ import {
   CourtPile,
   Location,
   PLANET_HAMMER,
+  PLOT_TO_KIDNAP,
   REFUGEES,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
@@ -130,6 +131,12 @@ const FOUNDER_SEEDS = 600
 
 /** Games tried for the Caretaker's Resolution saves (`caretakerResolution`). */
 const CARETAKER_SEEDS = 600
+
+/** Games tried for the Believer's Resolution saves (`believerResolution`). */
+const BELIEVER_SEEDS = 4000
+
+/** Failed games played on into Act II for The Prodigal One's placing (`believerResolution`). */
+const BELIEVER_PLAYED_ON = 60
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
@@ -1502,6 +1509,83 @@ function caretakerResolution(): Parked[] {
 }
 
 /**
+ * Blue's play in Act I for the Believer's Resolution saves: teach when it can, declare when it can,
+ * influence, and lead a Faithful card it holds rather than follow with one. Random play rarely
+ * completes Spread the Good Word, as a win early in the act is worth 1 with the 9 on the stack.
+ */
+function spreading(ask: Ask, seed: number, i: number): Action {
+  const faithful = (a: Action): boolean => String(a['card']).startsWith('Faithful-')
+  return (
+    ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'teach') ??
+    ask.actions.find((a) => a.type === 'campaign/teach') ??
+    ask.actions.find((a) => a.type === 'ambition/declare') ??
+    ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Influence') ??
+    ask.actions.find((a) => a.type === 'turn/lead' && faithful(a)) ??
+    summiteer(keepingFaithful(ask), seed, i)
+  )
+}
+
+/**
+ * The Believer's Act I Resolution card (docs/27 PR R5), in games of three with blue the Believer,
+ * recorded as a new game records them, blue playing Act I as `spreading` has it. Four saves: Act
+ * II's first question after a completed objective, with blue holding The Young Light and Plot to
+ * Kidnap and the Faithful cards left in the stack in the Court; the same after a failed
+ * objective, with The Prodigal One and Secret Order in the Court; and, from games played on into
+ * Act II, the Court Crisis of Plot to Kidnap, and a Prelude with The Young Light's or The Prodigal
+ * One's placing on offer.
+ */
+function believerResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'believer' }
+  let completed: Parked | undefined
+  let failed: Parked | undefined
+  let crisis: Parked | undefined
+  let placing: Parked | undefined
+  let playedOn = 0
+  const found = (): boolean => completed !== undefined && failed !== undefined && crisis !== undefined && placing !== undefined
+  for (let seed = 1; seed <= BELIEVER_SEEDS && !found(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'blue')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          const held = 'blue holds The Young Light, and Plot to Kidnap and the Faithful cards left in the stack are in the Court'
+          completed ??= { file: 'believer-resolution-completed.json', what: `${first}. blue completed the Believer's objective: ${held}`, seed, options, result: r }
+        } else {
+          const what = `${first}. blue failed the Believer's objective: The Prodigal One, Secret Order and the Faithful cards left in the stack are in the Court`
+          failed ??= { file: 'believer-resolution-failed.json', what, seed, options, result: r }
+        }
+        // A completed game is played on for the Crisis; a few failed ones for The Prodigal One.
+        const more = (done && crisis === undefined) || (placing === undefined && playedOn < BELIEVER_PLAYED_ON)
+        if (!more) break
+        playedOn++
+      }
+      const step = campaignState(r.state).step
+      if (done === true && crisis === undefined && step?.kind === 'court' && step.card === PLOT_TO_KIDNAP && ask.actions[0]!.type === EVENT_CONTINUE) {
+        const what = `the Court Crisis of Plot to Kidnap in Act II, chapter ${r.state.chapter}`
+        crisis = { file: 'believer-resolution-crisis.json', what, seed, options, result: r }
+      }
+      const offered = ask.actions.filter((a) => a.type === 'campaign/place-by')
+      if (placing === undefined && offered.length > 0) {
+        const what = `${ask.faction}'s Prelude in Act II, chapter ${r.state.chapter}: ${offered.map((a) => String(a['label'])).join('; ')}`
+        placing = { file: 'believer-resolution-placing.json', what, seed, options, result: r }
+      }
+      if (done !== undefined && !((done && crisis === undefined) || placing === undefined)) break
+      r = applyExternal(r, r.state.act === 1 && ask.faction === 'blue' ? spreading(ask, seed, i) : summiteer(ask, seed, i), registry)
+    }
+  }
+  if (completed === undefined) throw new Error(`no Believer in ${BELIEVER_SEEDS} games of three completed their objective`)
+  if (failed === undefined) throw new Error('no Believer failed their objective')
+  if (crisis === undefined) throw new Error("no game reached Plot to Kidnap's Crisis")
+  if (placing === undefined) throw new Error("no game reached a Prelude with The Young Light's or The Prodigal One's placing")
+  return [completed, failed, crisis, placing]
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -2070,7 +2154,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2198,6 +2282,17 @@ const readme = [
   'map were scrapped, Stone-Speakers is in the Court, and so are the Unstable cards of the Golems',
   'still in play. `caretaker-resolution-crisis.json` is a game later in Act II, stopped on the Court',
   'Crisis of an Unstable card: the player with its Golem met it, and the card stays in the Court.',
+  '',
+  'The `believer-resolution-` games are games of three with blue the Believer, recorded under the',
+  'rules a new game is, blue playing Act I to teach, declare and influence where it can.',
+  '`believer-resolution-completed.json` is Act II\'s first question after blue completed the',
+  'objective: blue holds The Young Light, and Plot to Kidnap and the Faithful cards left in the',
+  'stack are in the Court. `believer-resolution-failed.json` is the same question after blue failed',
+  'it: The Prodigal One, Secret Order and the Faithful cards left in the stack are in the Court.',
+  '`believer-resolution-crisis.json` is the completed game later in Act II, stopped on the Court',
+  'Crisis of Plot to Kidnap: The Young Light was taken from blue and attached to it, and the players',
+  'with a Faithful card in hand discarded their highest. In `believer-resolution-placing.json` blue',
+  'is at a Prelude holding The Prodigal One, which may be placed by red\'s Faithful 2.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

@@ -59,6 +59,13 @@ export const UNSTABLE_HARVESTER = 'f05-08'
 export const UNSTABLE_SEEKER = 'f05-09'
 export const UNSTABLE_PROTECTOR = 'f05-10'
 export const UNSTABLE_WARRIOR = 'f05-11'
+/**
+ * The Believer's carried cards (docs/27 section 10). The Young Light and The Prodigal One print
+ * the same Prelude; Plot to Kidnap names The Young Light alone, so neither plays as the other.
+ */
+export const THE_YOUNG_LIGHT = 'f08-16'
+export const PLOT_TO_KIDNAP = 'f08-17'
+export const THE_PRODIGAL_ONE = 'f08-18'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -352,6 +359,10 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   printing('f02-09', 'bc05'),
   printing('f02-10', 'bc04'), // Admin Union
   printing('f02-11', 'bc04'),
+  // The Believer's (f08-15).
+  guild(THE_YOUNG_LIGHT, 'The Young Light', 'Psionic', 3),
+  guild(THE_PRODIGAL_ONE, 'The Prodigal One', 'Psionic', 1),
+  printing('f08-19', 'bc18'), // Secret Order
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -373,6 +384,8 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   vox(UNSTABLE_SEEKER, 'Unstable Seeker'),
   vox(UNSTABLE_PROTECTOR, 'Unstable Protector'),
   vox(UNSTABLE_WARRIOR, 'Unstable Warrior'),
+  // The Believer's (f08-15).
+  vox(PLOT_TO_KIDNAP, 'Plot to Kidnap'),
 ]
 
 const BY_ID = new Map(

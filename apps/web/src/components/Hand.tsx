@@ -17,7 +17,7 @@
  * raised card shows a button per option; a single-option card plays on click.
  */
 
-import { CardLocation, SUITS, contentsOf, isFaithfulCard, isSuitCard, parseCardId } from '@arcs/engine'
+import { CardLocation, SUITS, contentsOf, courtCard, isFaithfulCard, isSuitCard, parseCardId } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import type { CSSProperties } from 'react'
 
@@ -35,7 +35,14 @@ const PLAY_LABEL: Record<string, string> = {
   'turn/pivot': 'Pivot',
   'turn/seize': 'Seize',
   'turn/farseers-pick': 'Discard',
+  'campaign/place-discard': 'Discard',
 }
+
+/** The picks that cost a hand card: the raised card's button takes them, never the card body. */
+const PICK_TYPES = ['turn/seize', 'turn/farseers-pick', 'campaign/place-discard']
+
+/** The hand card an action plays or picks; The Young Light's discard keeps `card` for its own. */
+const handCardOf = (a: Action): string => (a.type === 'campaign/place-discard' ? a['discard'] : a['card']) as string
 
 /**
  * What the button on a raised card says. An Event says how many actions it will give, and a
@@ -63,6 +70,9 @@ export type HandMode =
     }
   | { kind: 'mulligan'; draw: Action; keep: Action }
   | { kind: 'farseers'; done: Action; picked: readonly string[] }
+  // Campaign: the card The Young Light or The Prodigal One is placed for, and the way back to the
+  // Prelude (`young-light.ts`).
+  | { kind: 'place'; name: string; back: Action | undefined }
   // The lead, while the player holds a card to lead: the cards are on the fan, and passing the
   // initiative instead is a button on the hint bar.
   | { kind: 'lead'; pass: Action }
@@ -80,6 +90,10 @@ export function modeOf(cont: Continue): HandMode {
   const done = find('turn/farseers-done')
   if (done !== undefined) {
     return { kind: 'farseers', done, picked: (done['picked'] as readonly string[]) ?? [] }
+  }
+  const placing = find('campaign/place-discard')
+  if (placing !== undefined) {
+    return { kind: 'place', name: courtCard(placing['card'] as string).name, back: find('action/skip') }
   }
   const pass = find('turn/pass')
   if (pass !== undefined) return { kind: 'lead', pass }
@@ -126,10 +140,8 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
   const playsByCard = new Map<string, Action[]>()
   if (yourTurn) {
     for (const a of cont.actions) {
-      if (!PLAY_TYPES.includes(a.type) && a.type !== 'turn/seize' && a.type !== 'turn/farseers-pick') {
-        continue
-      }
-      const id = a['card'] as string
+      if (!PLAY_TYPES.includes(a.type) && !PICK_TYPES.includes(a.type)) continue
+      const id = handCardOf(a)
       const list = playsByCard.get(id) ?? []
       list.push(a)
       playsByCard.set(id, list)
