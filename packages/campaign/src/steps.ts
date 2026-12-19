@@ -17,6 +17,7 @@
 import { CAMPAIGN_VOX, CARRIED_VOX, Continue as C, CourtPile, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { sparedBlightCrisis } from './control.js'
 import { fateCrises } from './magnate.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { EventStep } from './state.js'
@@ -52,17 +53,22 @@ const has = (state: GameState, s: SystemId, test: (piece: string, color: string)
  * The systems with Blight in them, in board order: those where a ship stands with it, which a
  * Blight Crisis hits, and those where none does. Only Imperial ships and the players' are hit, a
  * Flagship among them, which takes its hits on its board.
+ *
+ * While Imperial Protectors is in force, a system the Empire controls has no Blight Crisis: it is
+ * `spared`, which is there only when a system is, so that a game without the law keeps its state.
  */
-export function blightGround(state: GameState): { struck: SystemId[]; quiet: SystemId[] } {
+export function blightGround(state: GameState): { struck: SystemId[]; quiet: SystemId[]; spared?: SystemId[] } {
   const hit = ['empire', ...state.factions]
   const struck: SystemId[] = []
   const quiet: SystemId[] = []
+  const spared: SystemId[] = []
   for (const s of state.board.systems) {
     if (!has(state, s, (piece) => piece === 'Blight')) continue
     const ships = has(state, s, (piece, color) => (piece === 'Ship' || piece === 'Flagship') && hit.includes(color))
-    ;(ships ? struck : quiet).push(s)
+    if (ships && sparedBlightCrisis(state, s)) spared.push(s)
+    else (ships ? struck : quiet).push(s)
   }
-  return { struck, quiet }
+  return spared.length === 0 ? { struck, quiet } : { struck, quiet, spared }
 }
 
 /**

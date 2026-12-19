@@ -137,6 +137,19 @@ player copied for their Liaison's action and may gain its resource; in
 and discard pile for a Guild card; and in `advocate-resolution-struggle.json` a player chooses
 which Guild card to give to their left in Guild Struggle's Crisis.
 
+The `steward-resolution-` games are games of three with red the Steward, recorded under the rules
+a new game is, red playing Act I to declare where it can and never leave the Empire, and everyone
+playing Act II to use a Lesser Regent and secure where they can.
+`steward-resolution-completed.json` is Act II's first question after red completed the objective:
+Council Intrigue, Tax Collectors and Hunter Squads are in the Court and Imperial Protectors is in
+force. `steward-resolution-failed.json` is the same question after red failed it: Empire Falls
+and the 2 Lesser Regents are in the Court, and Dealmakers too if red still held it. The rest are
+later in Act II: `steward-resolution-spared.json` is the dice's stop, where Imperial Protectors
+spares a system the Empire controls from its Blight Crisis; `steward-resolution-falls.json` is the
+Court Crisis of Empire Falls on an Arrow, with every Regent an Outlaw and every Imperial ship hit;
+and in `steward-resolution-lesser.json` a player is at a Prelude with a Lesser Regent to discard
+to declare any ambition.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -235,6 +248,11 @@ where the Hull is open once its Armor is gone.
 | `advocate-resolution-gain.json` | red Steward, yellow Magnate, blue Advocate | yellow in Act II, chapter 2: Psionic Liaisons: you copied to influence, so you may gain 1 Psionic | 56 | 753 |
 | `advocate-resolution-overseers.json` | red Steward, yellow Magnate, blue Advocate | red secured Guild Overseers in Act II, chapter 1, and may take any of 8 Guild cards | 9 | 599 |
 | `advocate-resolution-struggle.json` | red Steward, yellow Magnate, blue Advocate | Guild Struggle's Crisis in Act II, chapter 2: yellow chooses which of 2 Guild cards to give | 6 | 752 |
+| `steward-resolution-completed.json` | red Steward, yellow Magnate, blue Advocate | Act II's first chapter, red's first question, with red the Planet Breaker, yellow the Pirate, blue the Hegemon. red completed the Steward's objective: Council Intrigue, Tax Collectors and Hunter Squads are in the Court, and Imperial Protectors is in force | 7 | 420 |
+| `steward-resolution-failed.json` | red Steward, yellow Magnate, blue Advocate | Act II's first chapter, yellow's first question, with red the Pathfinder, yellow the Pirate, blue the Hegemon. red failed the Steward's objective: Empire Falls and the 2 Lesser Regents are in the Court | 1 | 462 |
+| `steward-resolution-spared.json` | red Steward, yellow Magnate, blue Advocate | the dice's stop in Act II, chapter 1: Imperial Protectors spares 4-Hex from its Blight Crisis | 7 | 475 |
+| `steward-resolution-falls.json` | red Steward, yellow Magnate, blue Advocate | the Court Crisis of Empire Falls on an Arrow in Act II, chapter 1: every Regent is an Outlaw and every Imperial ship has taken a hit | 11 | 613 |
+| `steward-resolution-lesser.json` | red Steward, yellow Magnate, blue Advocate | blue's Prelude in Act II, chapter 2: Lesser Regent — declare any ambition | 12 | 596 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

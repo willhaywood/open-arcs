@@ -61,6 +61,7 @@ import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { liaisonPreludes } from './liaisons.js'
+import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
@@ -205,8 +206,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
   // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
   // (`hegemon.ts`). And not laws: The Young Light's and The Prodigal One's Prelude, a Guild card
-  // placed by a played Faithful card (`young-light.ts`), and the Liaisons', a Guild card attached
-  // to declare (`liaisons.ts`).
+  // placed by a played Faithful card (`young-light.ts`), the Liaisons', a Guild card attached to
+  // declare (`liaisons.ts`), and the Lesser Regent's, discarded to declare (`steward-cards.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
@@ -214,6 +215,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     ...hegemonPreludes(state, faction, then),
     ...placingPreludes(state, faction, then),
     ...liaisonPreludes(state, faction, then),
+    ...lesserRegentPreludes(state, faction, then),
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
@@ -232,8 +234,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
   // if you are an Outlaw" (`admiral.ts`). And Sycophants' ships, once its holder has provoked
   // Outrage, and the Refugees: "Scrap this if you have the Planet Hammer" (`planet-breaker.ts`).
+  // And Tax Collectors, buried by an Outlaw as Imperial Officers is (`steward-cards.ts`).
   interrupt: (state, next) =>
-    settleGolems(state, next) ?? buryOfficersOfOutlaws(state, next) ?? askSycophants(state, next) ?? scrapRefugees(state, next),
+    settleGolems(state, next) ??
+    buryOfficersOfOutlaws(state, next) ??
+    askSycophants(state, next) ??
+    scrapRefugees(state, next) ??
+    buryCollectorsOfOutlaws(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
@@ -294,6 +301,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   raidDice: (state, attacker, enemy, s) =>
     isFaction(enemy) ? fleetRaidDice(state, attacker, enemy, s, flagshipRaidLimit(state, enemy, s)) : undefined,
   raidCap: (state, _attacker, enemy, s) => (isFaction(enemy) ? fleetRaidCap(state, enemy, s) : undefined),
+  // Not a law: Hunter Squads rerolls assault dice against an Outlaw (`steward-cards.ts`).
+  rerolls: hunterRerolls,
   alsoHit: (state, color, s, role) =>
     isFaction(color) ? [...hittable(state, color, s), ...bannersHit(state, color, s, role)] : undefined,
 

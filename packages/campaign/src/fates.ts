@@ -47,6 +47,7 @@ import {
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
+import { IMPERIAL_PROTECTORS } from './control.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { PARTISAN_SEIZING } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
@@ -79,10 +80,11 @@ export interface FateInfo {
   /** The cards the fate's setup gives its player, for a table that wants to read them. None for a fate not built. */
   readonly cards: readonly string[]
   /**
-   * The laws the fate's setup brings into force, printed as cards of its set: `fNN-xx` and the
-   * law's name. Absent for a fate that adds none.
+   * The laws the fate brings into force, printed as cards of its set: `fNN-xx` and the law's name.
+   * `when` is for a law its Resolution card brings in, as the Steward's Imperial Protectors;
+   * absent for one its setup does. Absent for a fate that adds none.
    */
-  readonly laws?: readonly { readonly id: string; readonly name: string }[]
+  readonly laws?: readonly { readonly id: string; readonly name: string; readonly when?: string }[]
   /**
    * The edicts the fate's setup adds to the rules booklet, printed as cards of its set. Absent for
    * a fate that adds none.
@@ -124,6 +126,21 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 1,
     actTwo: 12,
     cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
+    // What its Act I Resolution card carries into Act II (`steward-cards.ts`). Dealmakers goes to
+    // the Court deck too, with the objective failed, while the Steward holds it.
+    laws: [{ id: IMPERIAL_PROTECTORS, name: 'Imperial Protectors', when: 'from the end of Act I, with the objective complete' }],
+    toCourt: [
+      ...['f01-05', 'f01-06', 'f01-07'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete',
+      })),
+      ...['f01-09', 'f01-10', 'f01-11'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective failed',
+      })),
+    ],
     advances: ['the Power of each ambition won'],
     when: 'while First Regent',
   },

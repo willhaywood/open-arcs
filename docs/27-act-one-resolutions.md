@@ -759,6 +759,80 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   1 Psionic from the tile; the Overseers save listed 8 Guild cards and took one from the discard;
   and the struggle save gave Weapon Cartel and showed the Crisis panel with each gift.
 
+### 11.8 As built (PR R7)
+
+- **The version.** Rules version 14, and `RESOLVED_FROM` holds `steward: { 1: 14 }`. A game
+  recorded under 13 logs "not applied, as this game began before its cards were built" and moves
+  nothing. The failed side moves Dealmakers only while the Steward holds it; otherwise its step
+  records that the card stays where it is. A game recorded before 14 keeps the step it had
+  (`STEWARD_RESOLVED_FROM`), since the steps are kept in the game's state: 5 of the saves on file
+  failed the Steward without the card, one of them a game played by hand.
+- **The cards.** Tax Collectors (f01-06), Hunter Squads (f01-07) and the Lesser Regent (f01-10,
+  with f01-11 a printing of it) are in `CARRIED_GUILD` in the engine's `court.ts`. Council
+  Intrigue (f01-05) is a printing of the campaign Court's cc12, and Empire Falls (f01-09) a card
+  of its own, in `CARRIED_VOX`. Imperial Protectors (f01-08) is a law and no Court card. Their
+  rules are `steward-cards.ts` in the campaign, and the law's is in `control.ts`.
+- **Imperial Protectors.** The `law` effect now brings a law into force: `CampaignState.laws`
+  holds its id, and stays undefined in a game with none. Taking a law out of force and the edicts
+  still refuse. While it is in force a system the Empire controls, one with a fresh Imperial ship,
+  has no Blight Crisis (`sparedBlightCrisis`, read by `blightGround`). The roll's step lists the
+  spared systems only when there are some, so a game without the law keeps its step as it was, and
+  the dice's stop names them. Blight Looms and the Intermission's destruction are as they were.
+- **Empire Falls' Crisis.** On an Arrow each Regent leaves the Empire (`leaveEmpire`), the First
+  Regent last, so no heir is asked and the Imperial Trust dissolves; the interrupts then bury
+  what an Outlaw may not hold, Imperial Authority among them. Each Imperial ship takes a hit: a
+  fresh one is damaged and a damaged one goes back to the Empire's reserve. Then the card is
+  discarded from the row. On another symbol it is logged and the card stays.
+- **Empire Falls, secured.** Council Intrigue's agent move without its flip of the Council, then
+  the card is buried. The question names the card.
+- **Tax Collectors.** Taxing the city of an Outlaw who has its resource on their board asks the
+  taxer, after the city is picked, to take it from that board or from the supply. Taken from the
+  board, that token goes back to the supply and the tax goes on as the base rules have it, so the
+  engine's tax needed no change. Not asked for a Regent's city or a free slot, or where Sworn
+  Guardians or the Keeper's Trust bar a steal. Buried when its holder is an Outlaw, by the
+  interrupt after Imperial Officers'.
+- **Hunter Squads.** The engine has a new hook, `rerolls`, read after the base game's reroll
+  sources and given the enemy: attacking an Outlaw, its holder may reroll assault dice up to their
+  Weapons (`weaponReach`), once. Its Prelude places 3 ships (`PLACES_SHIPS`).
+- **The Lesser Regent.** A Prelude choice (`preludeExtras`) while Guild Overseers allows its
+  holder their Guild cards' actions and an ambition marker is available. The ambition is picked on
+  the track, with a Cancel back to the Prelude. It takes the highest marker and places no zero
+  marker, then runs what follows a declaration, and the card is discarded. It is in
+  `DISCARD_TO_ACT`, so with no marker left it may still be discarded for nothing. While the
+  declaration is on offer that plain discard is not: the engine's Prelude drops a Guild card's
+  discard when a mode's own Prelude choice names the same card.
+- **The screen.** The Prelude screen lists the Lesser Regent with the Guild cards' actions, and its
+  ambition is picked on the track. Tax Collectors' question is a modal with the card's title. The
+  Crisis panel has Empire Falls' text, and the agent move is titled with the card it comes from.
+  The Empire sheet shows a law in force after the three laws of the Empire, and the fate reader
+  lists the law and the six cards, each with when it comes in. Both deploy trims keep their art.
+- **Not covered.** Where the supply is out of a city's resource and its tax takes no captive
+  (Empath's Bond, Imperial Authority), the engine leaves the city off the tax's map, though Tax
+  Collectors could take that resource from an Outlaw's board. Empire Falls with Regents and no
+  First Regent would leave the Trust standing, which no game reaches.
+- **Saves.** Five `steward-resolution-` games of three: Act II's first question after a completed
+  objective and after a failed one, the dice's stop with Imperial Protectors sparing a system,
+  Empire Falls' Crisis on an Arrow, and a Prelude with a Lesser Regent's declaration on offer.
+  Random play completes the objective in about 1 game in 300, as the Steward may leave the Empire
+  at a Summit; red plays Act I to declare and never leave (`stewarding` in the generator), which
+  completes it in about 1 in 150. No save shows Tax Collectors or Hunter Squads in use: in the
+  games that complete it the two seldom leave the Court deck, and none of 1,500 used either, so
+  the tests alone cover them. The Steward's cards also change Act II in the older walks that seat
+  the Steward. Breaking Worlds now plays on 200 times from a break for Resettle's save, not 40.
+  The one completed Believer game in 10,000 no longer reaches Plot to Kidnap's Crisis, as the deck
+  holds 4 more cards and is shuffled before any choice a walk makes, so that save is kept as it is
+  on file (`kidnapOnFile`). The older saves are kept as they are.
+- **Checks.** Same-seed against R6's run, none of the 2,850 games changed. The 129 saves on file
+  replayed on main and on the branch to the same state and question, the six that fail on main
+  failing the same way; the only change is the Steward's note taking its second wording, as in R1
+  to R6. The first replay found 5 saves changed by the failed side's Dealmakers step, which led to
+  its gate. On a dev server from the branch, the Lesser Regent save's Prelude listed the card; the
+  track offered each ambition with a Cancel that went back; and declaring Empath took the 5 marker
+  and discarded the card. The Empire Falls save showed the Crisis panel with blue, then red, the
+  First Regent, becoming Outlaws. The spared save's dice stop named 4-Hex, and its Empire sheet
+  showed Imperial Protectors after the three laws. Tax Collectors' question was not seen on
+  screen, as no save reaches it.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.
@@ -785,6 +859,10 @@ Each was settled by the project owner on 2026-12-18 as its default.
   recycle of the discard's Guild cards (engine `vox.ts`), and its steal does not check Keeper's
   Solidarity as Silver Tongues' does. The first is confirmed: R6's carried card recycles after
   "Steal nothing", and the base card still skips it.
+- **The declare banner's way out is covered on small screens.** At 1024 by 768 the ambition track's
+  Declare Empath flag lies over the banner's button, so it takes the click: seen with the Lesser
+  Regent's Cancel, and the same button carries the base game's "Do not declare". At 1440 by 900
+  it is clear.
 - **Plot to Kidnap's shuffle does not reorder** (R5, `kidnapSecured` in `young-light.ts`). It moves
   the action discard onto itself in the shuffled order, and a move within one pile changes nothing,
   so only the `rng` advances. A fix changes the pile's order in games recorded under 12, so it needs

@@ -767,7 +767,7 @@ function offerReroll(
   then: PipReturn,
   used: readonly string[] = [],
 ): RuleResult {
-  const source = rerollSources(state, faction, system, rolls).find((r) => !used.includes(r.id))
+  const source = rerollSources(state, faction, system, enemy, rolls).find((r) => !used.includes(r.id))
   if (source === undefined) return resolveRoll(state, faction, system, enemy, pool, rolls, then)
 
   // `die: undefined` means the source is not fussy — Empath's Vision rerolls any of them.
@@ -835,11 +835,14 @@ function offerReroll(
  *   resources and cards" — the same Weapon reach Court Enforcers counts.
  *
  *   **Seeker Torpedoes** (lore14): one assault die per fresh Loyal attacking ship.
+ *
+ * A mode's own follow them (`RuleHooks.rerolls`): the campaign's Hunter Squads, against an Outlaw.
  */
 function rerollSources(
   state: GameState,
   faction: FactionId,
   system: SystemId,
+  enemy: ColorId,
   rolls: readonly DieRoll[],
 ): { id: string; name: string; die: DieRoll['die'] | undefined; limit: number }[] {
   const out: { id: string; name: string; die: DieRoll['die'] | undefined; limit: number }[] = []
@@ -886,6 +889,9 @@ function rerollSources(
     if (limit > 0) {
       out.push({ id: SEEKER_TORPEDOES, name: 'Seeker Torpedoes', die: 'Assault', limit })
     }
+  }
+  for (const more of state.hooks.rerolls?.(state, faction, enemy, rolls) ?? []) {
+    if (more.limit > 0) out.push({ ...more })
   }
   return out
 }

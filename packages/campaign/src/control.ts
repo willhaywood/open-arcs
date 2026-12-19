@@ -16,7 +16,7 @@ import { Location, contentsOf, parseFigureId, present, rules } from '@arcs/engin
 import type { FactionId, GameState, SystemId } from '@arcs/engine'
 
 import { officersHolder } from './admiral.js'
-import { isFirstRegent, isRegent } from './state.js'
+import { isFirstRegent, isRegent, lawInForce } from './state.js'
 
 /** "The Empire controls all systems that have any number of fresh Imperial ships." */
 export function empireControls(state: GameState, s: SystemId): boolean {
@@ -24,6 +24,18 @@ export function empireControls(state: GameState, s: SystemId): boolean {
     const f = parseFigureId(id)
     return f.color === 'empire' && f.piece === 'Ship' && !state.damaged.includes(id)
   })
+}
+
+/** Imperial Protectors, a law the Steward's Act I Resolution card brings into force (docs/27 section 8). */
+export const IMPERIAL_PROTECTORS = 'f01-08'
+
+/**
+ * Imperial Protectors, while in force: "Blight Crises do not occur in systems the Empire controls",
+ * one with a fresh Imperial ship. The other things Blight does go on there: Blight Looms, and the
+ * Intermission's (docs/27 section 8).
+ */
+export function sparedBlightCrisis(state: GameState, s: SystemId): boolean {
+  return lawInForce(state, IMPERIAL_PROTECTORS) && empireControls(state, s)
 }
 
 /**

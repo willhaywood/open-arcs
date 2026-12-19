@@ -279,6 +279,17 @@ export interface RuleHooks {
    */
   readonly raidCap?: (state: GameState, attacker: FactionId, enemy: ColorId, system: SystemId) => number | undefined
   /**
+   * Rerolls `attacker` may take attacking `enemy`, after the base game's: the campaign's Hunter
+   * Squads, assault dice against an Outlaw. `die` is the die type taken, and `limit` how many at
+   * most; each is offered once a roll, as the base sources are (`battle.ts`). Base: none.
+   */
+  readonly rerolls?: (
+    state: GameState,
+    attacker: FactionId,
+    enemy: ColorId,
+    rolls: readonly DieRoll[],
+  ) => readonly { readonly id: string; readonly name: string; readonly die: DieRoll['die']; readonly limit: number }[] | undefined
+  /**
    * Hits an interception deals for `defender` in `system` beyond one for each fresh ship of its
    * fleet: the campaign's Defense Array. Base: none.
    */

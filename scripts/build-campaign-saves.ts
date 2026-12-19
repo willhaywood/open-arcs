@@ -44,7 +44,7 @@
  * `packages/campaign/test/saves-replay.test.ts` fails until this is run again.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -84,6 +84,8 @@ import {
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
   CourtPile,
+  DEALMAKERS,
+  EMPIRE_FALLS,
   FUEL_LIAISONS,
   Location,
   MATERIAL_LIAISONS,
@@ -107,6 +109,7 @@ import {
   hasGuild,
   hasLore,
   heldTokens,
+  loadGame,
   parseFigureId,
   planetResource,
   recordRulesVersion,
@@ -146,10 +149,16 @@ const BELIEVER_PLAYED_ON = 60
 /** Games tried for the Advocate's Resolution saves (`advocateResolution`). */
 const ADVOCATE_SEEDS = 600
 
+/** Games tried for the Steward's Resolution saves (`stewardResolution`). */
+const STEWARD_SEEDS = 600
+
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
-/** Games played on from a break for Resettle's save (`resettled`). */
-const RESETTLE_TRIES = 40
+/**
+ * Games played on from a break for Resettle's save (`resettled`). 200 since the Steward's
+ * Resolution was applied (docs/27 PR R7): its cards change Act II, and 40 found none in 1,500 games.
+ */
+const RESETTLE_TRIES = 200
 /** Games tried for the Flagship's saves: the six that must come from one game (`flagship`), and its battles. */
 const FLAGSHIP_SEEDS = 1000
 
@@ -1588,9 +1597,23 @@ function believerResolution(): Parked[] {
   }
   if (completed === undefined) throw new Error(`no Believer in ${BELIEVER_SEEDS} games of three completed their objective`)
   if (failed === undefined) throw new Error('no Believer failed their objective')
-  if (crisis === undefined) throw new Error("no game reached Plot to Kidnap's Crisis")
+  crisis ??= kidnapOnFile()
   if (placing === undefined) throw new Error("no game reached a Prelude with The Young Light's or The Prodigal One's placing")
   return [completed, failed, crisis, placing]
+}
+
+/**
+ * Plot to Kidnap's Crisis as the save on file has it, replayed, for when no game reaches it. The
+ * one completed Believer game in `BELIEVER_SEEDS` and the 6,000 after it reached it until the
+ * Steward's Resolution was applied (docs/27 PR R7): its cards in the Court deck put Plot to Kidnap
+ * too deep for Act II to draw, and the deck is shuffled before any choice a walk could make.
+ */
+function kidnapOnFile(): Parked {
+  const file = 'believer-resolution-crisis.json'
+  const { options, result } = loadGame(readFileSync(join(OUT, file), 'utf8'), registry)
+  const what = `the Court Crisis of Plot to Kidnap in Act II, chapter ${result.state.chapter}`
+  console.log(`${file}: no game reached it, so the save on file is kept as it is`)
+  return { file, what, seed: options.seed, options, result }
 }
 
 /**
@@ -1679,6 +1702,85 @@ function advocateResolution(): Parked[] {
   return keys.map((key) => {
     const parked = found[key]
     if (parked === undefined) throw new Error(`no Advocate game in ${ADVOCATE_SEEDS} of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
+ * Red's play in Act I for the Steward's Resolution saves: declare whenever it can, and never leave
+ * the Empire. The objective moves only while red is First Regent, and random play, which may leave
+ * the Empire at a Summit, completes it in about 1 game in 300; this completes it in about 1 in 150.
+ */
+function stewarding(ask: Ask, seed: number, i: number): Action {
+  const staying = ask.actions.filter((a) => a.type !== 'campaign/summit-leave' && a.type !== 'campaign/leave-empire')
+  return ask.actions.find((a) => a.type === 'ambition/declare') ?? summiteer(staying.length > 0 ? { ...ask, actions: staying } : ask, seed, i)
+}
+
+/** Everyone's play in Act II for the Steward's Resolution saves: use a Lesser Regent, and secure. */
+function regenting(ask: Ask, seed: number, i: number): Action {
+  return (
+    ask.actions.find((a) => a.type === 'campaign/lesser-regent') ??
+    ask.actions.find((a) => a.type === 'action/secure') ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * The Steward's Act I Resolution card (docs/27 PR R7), in games of three with red the Steward,
+ * recorded as a new game records them, red playing Act I as `stewarding` has it and everyone Act
+ * II as `regenting` has it. Five saves: Act II's first question after a completed objective, with
+ * Council Intrigue, Tax Collectors and Hunter Squads in the Court and Imperial Protectors in
+ * force; the same after a failed objective, with Empire Falls and the Lesser Regents in the Court;
+ * and, from games played on into Act II, the dice's stop with Imperial Protectors sparing a
+ * system, the Court Crisis of Empire Falls on an Arrow, and a Prelude with a Lesser Regent's
+ * declaration on offer. None is made for Tax Collectors or Hunter Squads: few games complete the
+ * objective, and in those that do the two seldom leave the Court deck, so no game in 1,500 used
+ * either.
+ */
+function stewardResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate' }
+  const keys = ['completed', 'failed', 'spared', 'falls', 'lesser'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  for (let seed = 1; seed <= STEWARD_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+      const ask = r.continue
+      if (r.state.act > 2) break
+      const chapter = `Act II, chapter ${r.state.chapter}`
+      const park = (key: (typeof keys)[number], what: string): void => {
+        found[key] ??= { file: `steward-resolution-${key}.json`, what, seed, options, result: r }
+      }
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'red')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          park('completed', `${first}. red completed the Steward's objective: Council Intrigue, Tax Collectors and Hunter Squads are in the Court, and Imperial Protectors is in force`)
+        } else {
+          const dealmakers = contentsOf(r.state.courtCards, CourtPile.deck()).includes(DEALMAKERS) ? ', with Dealmakers,' : ''
+          park('failed', `${first}. red failed the Steward's objective: Empire Falls and the 2 Lesser Regents${dealmakers} are in the Court`)
+        }
+      }
+      const step = campaignState(r.state).step
+      const stopped = ask.actions[0]!.type === EVENT_CONTINUE
+      if (stopped && step?.kind === 'roll' && step.spared !== undefined) {
+        park('spared', `the dice's stop in ${chapter}: Imperial Protectors spares ${step.spared.join(', ')} from its Blight Crisis`)
+      }
+      if (stopped && step?.kind === 'court' && step.card === EMPIRE_FALLS && step.lines.some((l) => l.includes('Arrow rolled'))) {
+        park('falls', `the Court Crisis of Empire Falls on an Arrow in ${chapter}: every Regent is an Outlaw and every Imperial ship has taken a hit`)
+      }
+      const offered = ask.actions.filter((a) => a.type === 'campaign/lesser-regent')
+      if (offered.length > 0) park('lesser', `${ask.faction}'s Prelude in ${chapter}: ${offered.map((a) => String(a['label'])).join('; ')}`)
+      const pick = r.state.act === 1 ? (ask.faction === 'red' ? stewarding(ask, seed, i) : summiteer(ask, seed, i)) : regenting(ask, seed, i)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Steward game in ${STEWARD_SEEDS} of three reached the ${key} save`)
     return parked
   })
 }
@@ -2252,7 +2354,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2405,6 +2507,19 @@ const readme = [
   '`advocate-resolution-overseers.json` a player secured Guild Overseers and searches the Court deck',
   'and discard pile for a Guild card; and in `advocate-resolution-struggle.json` a player chooses',
   'which Guild card to give to their left in Guild Struggle\'s Crisis.',
+  '',
+  'The `steward-resolution-` games are games of three with red the Steward, recorded under the rules',
+  'a new game is, red playing Act I to declare where it can and never leave the Empire, and everyone',
+  'playing Act II to use a Lesser Regent and secure where they can.',
+  '`steward-resolution-completed.json` is Act II\'s first question after red completed the objective:',
+  'Council Intrigue, Tax Collectors and Hunter Squads are in the Court and Imperial Protectors is in',
+  'force. `steward-resolution-failed.json` is the same question after red failed it: Empire Falls',
+  'and the 2 Lesser Regents are in the Court, and Dealmakers too if red still held it. The rest are',
+  'later in Act II: `steward-resolution-spared.json` is the dice\'s stop, where Imperial Protectors',
+  'spares a system the Empire controls from its Blight Crisis; `steward-resolution-falls.json` is the',
+  'Court Crisis of Empire Falls on an Arrow, with every Regent an Outlaw and every Imperial ship hit;',
+  'and in `steward-resolution-lesser.json` a player is at a Prelude with a Lesser Regent to discard',
+  'to declare any ambition.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

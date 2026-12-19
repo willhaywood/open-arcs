@@ -793,16 +793,22 @@ function performPrelude(
    * Guild card Prelude abilities. The offer object carries everything the performer needs, so
    * this spreads it into the action rather than switching per kind — a new card is then a
    * `guildPreludes` entry plus a label plus a performer case.
+   *
+   * A card the mode's own Prelude acts with is not also offered as a plain discard: the campaign's
+   * Lesser Regent declares an ambition, and is discarded for nothing only when it cannot.
    */
-  const guild: Action[] = guildPreludes(state, faction).map((g) => ({
-    ...g,
-    type: 'turn/prelude-guild',
-    ability: g.kind,
-    faction,
-    suit,
-    pips,
-    label: guildPreludeLabel(g),
-  }))
+  const modeCards = new Set(extras.map((a) => a['card']))
+  const guild: Action[] = guildPreludes(state, faction)
+    .filter((g) => g.kind !== 'discard-card' || !modeCards.has(g.card))
+    .map((g) => ({
+      ...g,
+      type: 'turn/prelude-guild',
+      ability: g.kind,
+      faction,
+      suit,
+      pips,
+      label: guildPreludeLabel(g),
+    }))
 
   /*
    * Lore Prelude abilities. Like the guild ones these **discard the card** as their cost, so none

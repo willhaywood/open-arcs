@@ -188,10 +188,12 @@ export interface NewGameOptions {
  *    logged and moved nothing.
  * 12. The Believer's Act I Resolution card is applied (PR #168, R5 of docs/27). Under 11 it was
  *    logged and moved nothing.
- * 13. The Advocate's Act I Resolution card is applied (R6 of docs/27). Under 12 it was logged and
+ * 13. The Advocate's Act I Resolution card is applied (PR #170, R6 of docs/27). Under 12 it was
+ *    logged and moved nothing.
+ * 14. The Steward's Act I Resolution card is applied (R7 of docs/27). Under 13 it was logged and
  *    moved nothing.
  */
-export const RULES_VERSION = 13
+export const RULES_VERSION = 14
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

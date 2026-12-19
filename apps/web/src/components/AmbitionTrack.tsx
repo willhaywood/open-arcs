@@ -111,13 +111,15 @@ export function AmbitionTrack({
     for (const a of cont.actions) {
       /*
        * Every way an ambition gets declared claims its row here: Populist Demands' free one,
-       * the standard declare off the led card, and Galactic Bards'. Same gesture, same surface
-       * (Phase 4); the "do not declare" way out rides in the board's hint bar.
+       * the standard declare off the led card, Galactic Bards', and the campaign's Lesser
+       * Regent's. Same gesture, same surface (Phase 4); the "do not declare" way out rides in the
+       * board's hint bar.
        */
       if (
         a.type === 'vox/populist' ||
         a.type === 'ambition/declare' ||
-        a.type === 'turn/bards-declare'
+        a.type === 'turn/bards-declare' ||
+        a.type === 'campaign/lesser-regent-declare'
       ) {
         declarable.set(a['ambition'] as Ambition, a)
       }
