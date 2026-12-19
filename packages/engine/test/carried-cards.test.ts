@@ -4,8 +4,10 @@
  * card's own check on its printing. These are the Partisan's (f06-04): the five Loyal cards,
  * Galactic Bards, the two Unions and the two Outrage Spreads; the Magnate's (f03-03): Elder
  * Broker, Relic Fence, Prison Wardens, the Material and Fuel Cartels, and three new Cartels; and
- * the Founder's (f02-03): the two Construction Unions and the two Admin Unions. The Caretaker's
- * (f05-07) four Unstable cards are Vox cards of their own, with rules in the campaign package.
+ * the Founder's (f02-03): the two Construction Unions and the two Admin Unions; and the
+ * Believer's (f08-15): Secret Order. The Caretaker's (f05-07) four Unstable cards, and the
+ * Believer's The Young Light, The Prodigal One and Plot to Kidnap, are cards of their own, with
+ * rules in the campaign package.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -135,12 +137,13 @@ describe('the printings, as cards', () => {
       ...['bc01', 'bc07', 'bc15', 'bc19', 'bc21', 'bc25', 'bc10', 'bc11'],
       ...['bc23', 'bc24', 'bc12', 'bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'],
       ...['bc05', 'bc05', 'bc04', 'bc04'],
+      ...['f08-16', 'f08-18', 'bc18'],
     ])
     // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
-    // Caretaker's four Unstable cards are each a card of its own.
+    // Caretaker's four Unstable cards and the Believer's Plot to Kidnap are each a card of its own.
     expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'],
-      ...['f05-08', 'f05-09', 'f05-10', 'f05-11'],
+      ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f08-17'],
     ])
   })
 
@@ -433,5 +436,27 @@ describe('the Cartels (f03-07 to f03-11)', () => {
       expect([held('red'), held('yellow'), held('blue')], card).toEqual([1, 0, 0])
       expect(after.log.filter((l) => l.endsWith(`discarded 1 ${r} (${r} Cartel)`))).toHaveLength(2)
     }
+  })
+})
+
+describe('Secret Order (f08-19)', () => {
+  /** "When you declare Keeper or Empath, the zero marker is not placed." Red declares. */
+  const declaring = (state: GameState, ambition: Ambition): GameState =>
+    advance(
+      stoppable({
+        ...state,
+        ambitionable: [{ high: 5, low: 3 }],
+        lead: { faction: 'red', cardId: 'Aggression-4', suit: 'Aggression', strength: 4, pips: 2, zeroed: false },
+      }),
+      { type: 'ambition/declare', faction: 'red', ambition, suit: 'Aggression', pips: 2 },
+      terminal,
+    ).state
+
+  it('leaves the lead card unzeroed for Keeper and Empath only, as the base card does', () => {
+    const held = holding(fresh(), 'red', 'f08-19')
+    expect(declaring(held, 'Keeper').lead?.zeroed).toBe(false)
+    expect(declaring(held, 'Empath').lead?.zeroed).toBe(false)
+    expect(declaring(held, 'Tycoon').lead?.zeroed).toBe(true)
+    expect(declaring(fresh(), 'Keeper').lead?.zeroed).toBe(true)
   })
 })

@@ -122,6 +122,8 @@ const HAND = [
   'turn/keep-hand',
   'turn/farseers-pick',
   'turn/farseers-done',
+  // Campaign: the card The Young Light's or The Prodigal One's Prelude discards (`young-light.ts`).
+  'campaign/place-discard',
 ]
 
 /** The Leaders and Lore draft, and the Archivist's post-setup draw, each have their own screen. */
@@ -148,6 +150,8 @@ const PRELUDE = [
   'campaign/pathfinder-search',
   // Campaign: the Hegemon's Planting Banners, a Banner at the Flagship's planet (`hegemon.ts`).
   'campaign/hegemon-plant',
+  // Campaign: The Young Light or The Prodigal One, placed by a Faithful card (`young-light.ts`).
+  'campaign/place-by',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */

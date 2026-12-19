@@ -35,6 +35,7 @@ import {
   POLITICAL_INTRIGUE,
   SWORN_GUARDIANS,
   StandardActionsModule,
+  PLOT_TO_KIDNAP,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
@@ -76,6 +77,7 @@ import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './st
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
+import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
 /** The campaign Court's ten Guild cards, by the base ids their rules are written under. */
 export const CAMPAIGN_GUILDS = [
@@ -592,6 +594,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       // "Scrap this card if the Golem is not in play" (`unstable.ts`).
       if (golemGone(opened, card)) return { state: leaveRow(opened, slot, scrapUnstable), continue: C.then(report) }
       return unstableCrisis(opened, card, report)
+    case PLOT_TO_KIDNAP:
+      // It stays in the Court: the card does not dispose of itself (`young-light.ts`).
+      return { state: kidnapCrisis(opened, slot), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1012,6 +1017,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       // Its Golem gone, the card goes from the discard the secure left it in to the scrap.
       if (golemGone(state, card)) return { state: scrapUnstable(state, card), continue: C.then(then as Action) }
       return { state: unstableSecured(state, faction, card), continue: C.then(done(faction, card, then)) }
+    case PLOT_TO_KIDNAP:
+      return { state: kidnapSecured(state, faction), continue: C.then(done(faction, card, then)) }
     default:
       return undefined
   }

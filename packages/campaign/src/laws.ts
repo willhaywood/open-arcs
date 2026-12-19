@@ -58,6 +58,7 @@ import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendabl
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
+import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
 
@@ -181,13 +182,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
-  // Pathfinder's Uncovering Clues (`pathfinder.ts`). And the Hegemon's Planting Banners
-  // (`hegemon.ts`).
+  // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
+  // (`hegemon.ts`). And not a law: The Young Light's and The Prodigal One's Prelude, a Guild card
+  // placed by a played Faithful card (`young-light.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
     ...pathfinderPreludes(state, faction, then),
     ...hegemonPreludes(state, faction, then),
+    ...placingPreludes(state, faction, then),
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside

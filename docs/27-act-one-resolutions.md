@@ -655,6 +655,50 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   failing the same way; none has a Caretaker past Act I. On a dev server from the branch, the
   Crisis save showed the Unstable Protector's card, text and lines.
 
+### 11.6 As built (PR R5)
+
+- **The version.** Rules version 12, and `RESOLVED_FROM` holds `believer: { 1: 12 }`. A game
+  recorded under 11 logs "not applied, as this game began before its cards were built" and moves
+  nothing. The steps' words are R0's. The stack step has its `apply`, which moves the Faithful
+  cards left in the stack to the bottom of the Court deck.
+- **The cards.** The Young Light, Plot to Kidnap and The Prodigal One are cards of their own,
+  `THE_YOUNG_LIGHT`, `PLOT_TO_KIDNAP` and `THE_PRODIGAL_ONE` in the engine's `court.ts`, two in
+  `CARRIED_GUILD` and one in `CARRIED_VOX`. Their rules are `young-light.ts` in the campaign.
+  Secret Order is a printing of bc18, and its check is the base card's.
+- **The Prelude.** Each held card offers, through `preludeExtras`, one choice for each played
+  Faithful card of any player, a face-down Copy included, when its holder has a non-Event card in
+  hand. The choice asks for the card to discard, with a Cancel that goes back to the Prelude. The
+  Guild card waits in a pile of its own (`PLACED`), and the Faithful card leaves the played pile
+  for a pile of the same name in the action cards. The log names the target as the played pile
+  shows it, a face-down card as "face-down", and never names the card discarded.
+- **The round's end.** `round/end` returns every placed card first (`returnPlaced`): the
+  Faithful card to its user's hand and the Guild card to their secured pile. The base end of the
+  round, the Summit, the event dice and the Crises follow, so a Plot to Kidnap Crisis finds The
+  Young Light held, as the Set Doctrine FAQ needs.
+- **Plot to Kidnap.** Its Crisis attaches The Young Light from whoever holds it, if nothing is
+  attached yet, then each player in initiative order discards their highest Faithful card in
+  hand. The card stays in the Court. Its secure draws the highest Faithful card in the action
+  discard, shuffles that pile with the game's `rng`, and discards the card; the securer takes
+  The Young Light with it by the base secure.
+- **The rulings** stand as section 10's defaults and section 12's ruling 4.
+- **The screen.** The Prelude screen has a section of its own for these two, headed as placed
+  until the round ends, not discarded, and its card note says so. The card to discard is a pick
+  on the hand, a Discard button on each card, with the hint naming the Guild card and its Cancel.
+  The Crisis panel has Plot to Kidnap's text. The fate reader lists the four cards.
+- **Saves.** Four `believer-resolution-` games of three: Act II's first question after a
+  completed objective and after a failed one, Plot to Kidnap's Crisis taking The Young Light from
+  blue, and a Prelude of blue's with The Prodigal One's placing on offer. Random play almost never
+  completes Spread the Good Word, as a win early in the act is worth 1 with the 9 on top of the
+  stack, so blue plays Act I to teach, declare and influence where it can (`spreading` in the
+  generator); one game in about 2,500 completes it. The older `believer-` saves are kept as
+  they are.
+- **Checks.** Same-seed against main, none of the 2,850 games changed. The 119 saves on file
+  replayed on main and on the branch to the same state and question, the six that fail on main
+  failing the same way; none has a Believer past Act I under rules version 12. On a dev server
+  from the branch, the placing save's Prelude showed the section, its Cancel went back, and the
+  Discard on a hand card placed The Prodigal One; the Crisis save showed Plot to Kidnap's card,
+  text and lines.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.

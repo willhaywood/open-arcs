@@ -112,6 +112,17 @@ map were scrapped, Stone-Speakers is in the Court, and so are the Unstable cards
 still in play. `caretaker-resolution-crisis.json` is a game later in Act II, stopped on the Court
 Crisis of an Unstable card: the player with its Golem met it, and the card stays in the Court.
 
+The `believer-resolution-` games are games of three with blue the Believer, recorded under the
+rules a new game is, blue playing Act I to teach, declare and influence where it can.
+`believer-resolution-completed.json` is Act II's first question after blue completed the
+objective: blue holds The Young Light, and Plot to Kidnap and the Faithful cards left in the
+stack are in the Court. `believer-resolution-failed.json` is the same question after blue failed
+it: The Prodigal One, Secret Order and the Faithful cards left in the stack are in the Court.
+`believer-resolution-crisis.json` is the completed game later in Act II, stopped on the Court
+Crisis of Plot to Kidnap: The Young Light was taken from blue and attached to it, and the players
+with a Faithful card in hand discarded their highest. In `believer-resolution-placing.json` blue
+is at a Prelude holding The Prodigal One, which may be placed by red's Faithful 2.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -200,6 +211,10 @@ where the Hull is open once its Armor is gone.
 | `caretaker-resolution-completed.json` | red Steward, yellow Magnate, blue Caretaker | Act II's first chapter, blue's first question, with red the Hegemon, yellow the Planet Breaker, blue the Pirate. blue completed the Caretaker's objective: the Golems from the map are on blue's Golem Hearth, and the 4 Unstable cards are in the Court | 22 | 611 |
 | `caretaker-resolution-failed.json` | red Steward, yellow Magnate, blue Caretaker | Act II's first chapter, red's first question, with red the Hegemon, yellow the Blight Speaker, blue the Pirate. blue failed the Caretaker's objective: the Golems on the map were scrapped, and the Unstable cards of the 3 still in play are in the Court | 6 | 477 |
 | `caretaker-resolution-crisis.json` | red Steward, yellow Magnate, blue Caretaker | the Court Crisis of Unstable Protector in Act II, chapter 1 | 22 | 725 |
+| `believer-resolution-completed.json` | red Steward, yellow Magnate, blue Believer | Act II's first chapter, blue's first question, with red the Hegemon, yellow the Pirate, blue the Pathfinder. blue completed the Believer's objective: blue holds The Young Light, and Plot to Kidnap and the Faithful cards left in the stack are in the Court | 2478 | 429 |
+| `believer-resolution-failed.json` | red Steward, yellow Magnate, blue Believer | Act II's first chapter, yellow's first question, with red the Hegemon, yellow the Pathfinder, blue the Blight Speaker. blue failed the Believer's objective: The Prodigal One, Secret Order and the Faithful cards left in the stack are in the Court | 1 | 492 |
+| `believer-resolution-crisis.json` | red Steward, yellow Magnate, blue Believer | the Court Crisis of Plot to Kidnap in Act II, chapter 1 | 2478 | 476 |
+| `believer-resolution-placing.json` | red Steward, yellow Magnate, blue Believer | blue's Prelude in Act II, chapter 3: The Prodigal One: place it by red's Faithful 2 | 4 | 836 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

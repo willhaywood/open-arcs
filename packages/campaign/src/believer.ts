@@ -15,6 +15,9 @@
  *   - **Faithful Cards** (law): a new suit, played on its Zeal side or its Wisdom side. Securing
  *     one from the Court draws it into your hand (`drawCourtCard` in the engine).
  *   - **Pluralistic Faith** (law): leading a Faithful card may declare any ambition, as a 7 does.
+ *   - **The Resolution card** (f08-15), applied from rules version 12: `BELIEVER_ACT_ONE.resolve`.
+ *     The cards it carries into Act II are `young-light.ts`'s, but Secret Order, a printing of
+ *     the base card.
  *
  * Rulings and readings, each in docs/23 section 27:
  *   - Teach attaches first and scraps only if it attached (the official errata). A Court card
@@ -53,6 +56,7 @@ import {
   courtCard,
   isFaithfulCard,
   move,
+  moveAll,
   parseCardId,
   parseFigureId,
   place,
@@ -167,7 +171,8 @@ export const BELIEVER_ACT_ONE: FateAct = {
     return { by, why: `winning ${win.ambition} ${why}` }
   },
   resolve: (state, _faction, completed) => {
-    // The Faithful cards still in the stack go to the Court deck, whichever the outcome.
+    // The Faithful cards still in the stack go to the Court deck, whichever the outcome. A card
+    // in the Court deck is an action card in the Court, drawn into a hand when secured.
     const left = faithfulStack(state)
     const stack: Effect = {
       kind: 'custom',
@@ -176,6 +181,7 @@ export const BELIEVER_ACT_ONE: FateAct = {
           ? 'no Faithful card was left in the stack to add to the Court deck'
           : `add the Faithful card${left.length === 1 ? '' : 's'} left in the stack (${list(left.map((id) => courtCard(id).name))}) to the Court deck`,
       cards: left,
+      apply: (s) => ({ ...s, courtCards: moveAll(s.courtCards, [...faithfulStack(s)], CourtPile.deck()) }),
     }
     return completed
       ? [
