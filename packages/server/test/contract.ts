@@ -303,6 +303,130 @@ describe(label, () => {
     })
   })
 
+  /*
+   * docs/17 section 7a. The server's part is small on purpose: the seat's own last entry, at the
+   * length and take-back count the caller states. Whether the action was fair to take back is the
+   * clients' call, from the record.
+   */
+  describe('POST /games/:id/undo — taking back your own last action', () => {
+    const RED = 'turn/lead(card="Aggression-4",faction="red",suit="Aggression")'
+    const BLUE = 'turn/lead(card="Construction-3",faction="blue",suit="Construction")'
+
+    type Tail = { entries: string[]; length: number; takeBacks: number; record?: { at: number; entry: string }[] }
+    const tailOf = async (store: GameStore, gameId: string, since = 0): Promise<Tail> =>
+      (await (await handle(get(`/games/${gameId}?since=${since}`), store)).json()) as Tail
+
+    /** A game where red has made the one entry. */
+    async function redActed(): Promise<{ store: GameStore; game: CreatedGame; red: string; blue: string }> {
+      const { store, game } = await seeded()
+      const red = game.seats[0]!.seatToken
+      const blue = game.seats[2]!.seatToken
+      const res = await handle(post(`/games/${game.gameId}/actions`, { seatToken: red, expectedLength: 0, action: RED }), store)
+      expect(res.status).toBe(200)
+      return { store, game, red, blue }
+    }
+
+    it('reads no take-backs on a game that has had none', async () => {
+      const { store, game } = await seeded()
+      const tail = await tailOf(store, game.gameId)
+      expect(tail.takeBacks).toBe(0)
+      expect(tail.record).toEqual([])
+    })
+
+    it("removes the seat's own last entry and records it", async () => {
+      const { store, game, red } = await redActed()
+      const res = await handle(post(`/games/${game.gameId}/undo`, { seatToken: red, expectedLength: 1, takeBacks: 0 }), store)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ ok: true, length: 0, takeBacks: 1 })
+
+      const tail = await tailOf(store, game.gameId)
+      expect(tail.entries).toEqual([])
+      expect(tail.takeBacks).toBe(1)
+      expect(tail.record).toEqual([{ at: 0, entry: RED }])
+    })
+
+    it('counts on every read, and sends the record only from the start', async () => {
+      const { store, game, red } = await redActed()
+      await handle(post(`/games/${game.gameId}/actions`, { seatToken: red, expectedLength: 1, action: RED }), store)
+      await handle(post(`/games/${game.gameId}/undo`, { seatToken: red, expectedLength: 2, takeBacks: 0 }), store)
+      const poll = await tailOf(store, game.gameId, 1)
+      expect(poll.takeBacks).toBe(1)
+      expect(poll.record).toBeUndefined()
+      expect((await tailOf(store, game.gameId)).record).toEqual([{ at: 1, entry: RED }])
+    })
+
+    it("refuses another seat's entry, one with no actor, and an empty journal", async () => {
+      const { store, game, blue } = await redActed()
+      const theirs = await handle(post(`/games/${game.gameId}/undo`, { seatToken: blue, expectedLength: 1, takeBacks: 0 }), store)
+      expect(theirs.status).toBe(403)
+
+      const anon = await seeded()
+      const seat = anon.game.seats[0]!.seatToken
+      await handle(post(`/games/${anon.game.gameId}/actions`, { seatToken: seat, expectedLength: 0, action: 'x' }), anon.store)
+      const nobody = await handle(post(`/games/${anon.game.gameId}/undo`, { seatToken: seat, expectedLength: 1, takeBacks: 0 }), anon.store)
+      expect(nobody.status).toBe(403)
+
+      const empty = await seeded()
+      const none = await handle(
+        post(`/games/${empty.game.gameId}/undo`, { seatToken: empty.game.seats[0]!.seatToken, expectedLength: 0, takeBacks: 0 }),
+        empty.store,
+      )
+      expect(none.status).toBe(403)
+
+      // Nothing was removed and nothing recorded.
+      expect((await tailOf(store, game.gameId)).entries).toEqual([RED])
+      expect((await tailOf(store, game.gameId)).takeBacks).toBe(0)
+    })
+
+    it('refuses a stale length or a stale take-back count, as an append is refused', async () => {
+      const { store, game, red } = await redActed()
+      const stale = await handle(post(`/games/${game.gameId}/undo`, { seatToken: red, expectedLength: 0, takeBacks: 0 }), store)
+      expect(stale.status).toBe(409)
+      expect(await stale.json()).toEqual({ error: 'conflict', length: 1 })
+      const missed = await handle(post(`/games/${game.gameId}/undo`, { seatToken: red, expectedLength: 1, takeBacks: 3 }), store)
+      expect(missed.status).toBe(409)
+      expect((await tailOf(store, game.gameId)).entries).toEqual([RED])
+    })
+
+    it('refuses an append that missed a take-back, and one from a page older than take-backs', async () => {
+      /*
+       * The case the count exists for: an undo and a new action leave the length where it was, so
+       * a client that missed the undo would append to a journal it has wrong. A page loaded before
+       * take-backs sends no count at all, which reads as none seen.
+       */
+      const { store, game, red, blue } = await redActed()
+      await handle(post(`/games/${game.gameId}/undo`, { seatToken: red, expectedLength: 1, takeBacks: 0 }), store)
+      await handle(post(`/games/${game.gameId}/actions`, { seatToken: red, expectedLength: 0, action: RED, takeBacks: 1 }), store)
+
+      const old = await handle(post(`/games/${game.gameId}/actions`, { seatToken: blue, expectedLength: 1, action: BLUE }), store)
+      expect(old.status).toBe(409)
+      const missed = await handle(
+        post(`/games/${game.gameId}/actions`, { seatToken: blue, expectedLength: 1, action: BLUE, takeBacks: 0 }),
+        store,
+      )
+      expect(missed.status).toBe(409)
+      const current = await handle(
+        post(`/games/${game.gameId}/actions`, { seatToken: blue, expectedLength: 1, action: BLUE, takeBacks: 1 }),
+        store,
+      )
+      expect(current.status).toBe(200)
+      expect((await tailOf(store, game.gameId)).entries).toEqual([RED, BLUE])
+    })
+
+    it('rejects a malformed body, a bad seat and an unknown game', async () => {
+      const { store, game, red } = await redActed()
+      for (const body of [{}, { seatToken: red, expectedLength: 1 }, { seatToken: red, expectedLength: -1, takeBacks: 0 }]) {
+        expect((await handle(post(`/games/${game.gameId}/undo`, body), store)).status).toBe(400)
+      }
+      const forged = { seatToken: 'nope', expectedLength: 1, takeBacks: 0 }
+      expect((await handle(post(`/games/${game.gameId}/undo`, forged), store)).status).toBe(403)
+      const lost = { seatToken: red, expectedLength: 0, takeBacks: 0 }
+      expect((await handle(post('/games/nope/undo', lost), store)).status).toBe(404)
+      const badCount = { seatToken: red, expectedLength: 1, action: RED, takeBacks: 'one' }
+      expect((await handle(post(`/games/${game.gameId}/actions`, badCount), store)).status).toBe(400)
+    })
+  })
+
   describe('cross-origin, because the client is served from elsewhere', () => {
     it('answers the preflight and allows the request', async () => {
       const store = makeStore()

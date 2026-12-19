@@ -52,7 +52,7 @@ import { campaignDeck } from './events.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
-import { pathfinderPreludes } from './pathfinder.js'
+import { pathfinderPreludes, portalSearch } from './pathfinder.js'
 import { askSycophants, hammerReady, isBrokenWorld, noteSycophants, scrapRefugees, worldsReady } from './planet-breaker.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
@@ -98,6 +98,21 @@ function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): bo
 export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: the action deck carries the Event cards (`events.ts`).
   actionDeck: campaignDeck,
+
+  /*
+   * Not a law: a search for the Portal is answered at once from the planet only the chooser knows
+   * (`pathfinder.ts`), so the Clue it places tells the table something. A joined game will not
+   * let it be taken back (`takeBackLock` in the engine). Choosing the planet is the chooser's own
+   * secret, and stays open.
+   */
+  takeBackLock(before, after) {
+    const was = portalSearch(before)
+    const now = portalSearch(after)
+    if (now === undefined || now === was) return undefined
+    if (now.found && was?.found !== true) return 'the Portal was found'
+    if (now.clues.length > (was?.clues.length ?? 0)) return 'a Clue was placed'
+    return undefined
+  },
 
   /*
    * Not a law: Parade Fleets, Merchant League and Stone-Speakers act when their holder declares an

@@ -22,7 +22,8 @@ import { SummitModal } from './components/SummitModal.js'
 import { CardShelf } from './components/CardShelf.js'
 import { RaidModal } from './components/RaidModal.js'
 import { Hand } from './components/Hand.js'
-import { LogPanel } from './components/LogPanel.js'
+import { LogPanel, TakeBackTally } from './components/LogPanel.js'
+import { TakeBackCallout } from './components/TakeBackCallout.js'
 import { NewGame } from './components/NewGame.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
@@ -179,7 +180,7 @@ export function App(): JSX.Element {
             className="ghost"
             onClick={() => store.undo()}
             disabled={!store.canUndo()}
-            title={store.sessionLink() !== null ? 'Undo is off in online games' : undefined}
+            title={store.undoBlocked()}
           >
             Undo
           </button>
@@ -225,6 +226,8 @@ export function App(): JSX.Element {
             </Watching>
             {/* Campaign: a banner over the map as an objective marker moves. Every seat sees it. */}
             <FateCallout state={state} />
+            {/* Joined games: a banner when another seat takes an action back (docs/17 7a). */}
+            <TakeBackCallout notices={store.takeBackNotices()} />
           </div>
           <AmbitionTrack
             state={state}
@@ -265,11 +268,12 @@ export function App(): JSX.Element {
           <div className="log-drawer" role="complementary" aria-label="Game log">
             <div className="log-drawer-head">
               <span>Log</span>
+              <TakeBackTally takenBack={store.takenBack()} />
               <button className="ghost" onClick={() => setLogOpen(false)}>
                 ✕
               </button>
             </div>
-            <LogPanel log={state.log} />
+            <LogPanel log={state.log} takenBack={store.takenBack()} />
           </div>
         ) : null}
       </main>

@@ -28,6 +28,15 @@
  * such property; it needs `WHERE array_length(journal, 1) = $expected` and a row-count check. Making
  * the caller state the length it expects is what lets both honour the same rule, and it is why a
  * double-tap or a stale tab is a no-op rather than a duplicated action.
+ *
+ * ## Take-backs
+ *
+ * The journal grows by `append` and, since docs/17 section 7a, shrinks by `undo`: a seat may remove
+ * the last entry when it is its own. The removed entries are kept, oldest first, as the take-back
+ * record. That is the one thing besides the journal that is stored, and it does not break rule 1:
+ * the record holds the strings the clients sent, not anything worked out from them, so it moves to
+ * Postgres as a second plain table. Whether an action was fair to take back is the client's call,
+ * made from the record, because only the engine can tell (the server never runs it).
  */
 
 /** Which game. Unlisted rather than secret — anyone with it may watch. */
@@ -71,6 +80,25 @@ export interface GameTail {
    * the identity together keeps this to one round trip, and on Postgres it stays one query.
    */
   readonly yourFaction?: string
+  /**
+   * How many actions have been taken back in this game. On every read, because an undo followed
+   * by a new action leaves the length where it was: a client that compared lengths alone would
+   * keep the entry that was removed. A client that sees the count change reads from the start.
+   */
+  readonly takeBacks: number
+  /**
+   * Every take-back, oldest first. Only on a read from the start (`since` 0), which is the read a
+   * client makes on joining and after a take-back, so a poll stays the size it was.
+   */
+  readonly record?: readonly TakeBack[]
+}
+
+/** One action taken back: where it stood and what it was. */
+export interface TakeBack {
+  /** Its index in the journal, which is the journal's length once it was removed. */
+  readonly at: number
+  /** The entry as it was sent, so a client can replay to it and say what was taken back. */
+  readonly entry: string
 }
 
 /**
@@ -87,7 +115,19 @@ export type AppendResult =
   /** A real seat, but the action says it was taken by a different faction. */
   | { readonly ok: false; readonly reason: 'wrong-faction' }
 
-/** Called when a game gains entries. The payload is deliberately tiny — see `subscribe`. */
+/** Why an undo was refused. `conflict` covers a stale take-back count as well as a stale length. */
+export type UndoResult =
+  | { readonly ok: true; readonly length: number; readonly takeBacks: number }
+  | { readonly ok: false; readonly reason: 'conflict'; readonly length: number }
+  | { readonly ok: false; readonly reason: 'no-such-game' }
+  | { readonly ok: false; readonly reason: 'bad-seat' }
+  /** The last entry is not the seat's: another seat's, one with no actor, or there is none. */
+  | { readonly ok: false; readonly reason: 'not-yours' }
+
+/**
+ * Called when a game gains an entry or has one taken back. The payload is deliberately tiny — see
+ * `subscribe`.
+ */
 export type OnAppend = (length: number) => void
 
 export type Unsubscribe = () => void
@@ -127,13 +167,29 @@ export interface GameStore {
    *
    * An action carrying no readable faction is stored, not refused. The server holds opaque strings
    * by design, and one with no actor does not replay as a legal move for anybody — see `actor.ts`.
+   *
+   * `takeBacks` is the count the caller last read, checked as `expectedLength` is: a client that
+   * missed a take-back is refused, and reads from the start. Absent counts as none, so a page
+   * loaded before take-backs existed is refused once a game has one, rather than appending to a
+   * journal it has wrong.
    */
   append(
     gameId: GameId,
     seatToken: SeatToken,
     expectedLength: number,
     action: string,
+    takeBacks?: number,
   ): Promise<AppendResult>
+
+  /**
+   * Take back the last entry, if it is the seat's own and `expectedLength` and `takeBacks` still
+   * match (docs/17 section 7a). The entry joins the take-back record.
+   *
+   * Only the last entry, and only the seat's: the same identity check `append` makes, on the entry
+   * being removed. Whether it used the dice or showed a hidden card is not checked, because that
+   * needs the engine; every client checks it from the record instead.
+   */
+  undo(gameId: GameId, seatToken: SeatToken, expectedLength: number, takeBacks: number): Promise<UndoResult>
 
   /**
    * Watch a game for appends. Returns a function that stops watching.

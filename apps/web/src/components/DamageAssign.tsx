@@ -225,10 +225,13 @@ export function DamageAssign({
    * roll a dead end: nothing to undo here, and the modal's own backdrop covers the toolbar's
    * Undo. With nothing placed the previous entry is the roll itself, so undoing walks back out
    * of the battle to the dice — which is what "keep going back" has to mean.
+   *
+   * In a joined game the dice lock the roll (docs/17 section 7a), so the walk stops at the first
+   * hit placed, and each step waits for the server before the next is sent.
    */
-  const undoLast = (): void => store.undo()
-  const startOver = (): void => {
-    for (let i = 0; i < assigned; i++) store.undo()
+  const undoLast = (): void => void store.undo()
+  const startOver = async (): Promise<void> => {
+    for (let i = 0; i < assigned; i++) await store.undo()
   }
 
   const prompt =
@@ -290,10 +293,15 @@ export function DamageAssign({
           </Force>
 
           <div className="da-actions">
-            <button className="da-ghost" onClick={undoLast} disabled={!store.canUndo()}>
+            <button className="da-ghost" onClick={undoLast} disabled={!store.canUndo()} title={store.undoBlocked()}>
               {assigned > 0 ? 'Undo last' : 'Undo roll'}
             </button>
-            <button className="da-ghost" onClick={startOver} disabled={assigned === 0 || !store.canUndo()}>
+            <button
+              className="da-ghost"
+              onClick={() => void startOver()}
+              disabled={assigned === 0 || !store.canUndo()}
+              title={store.undoBlocked()}
+            >
               Start over
             </button>
             <span className="da-spacer" />

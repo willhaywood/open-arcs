@@ -43,6 +43,7 @@ import type {
   SqlStorage,
   WebSocketLike,
 } from '../src/cloudflare/types.js'
+import type { GameTail } from '../src/store.js'
 import { describeStoreContract } from './contract.js'
 
 /*
@@ -157,5 +158,50 @@ describe('GameObject storage layout', () => {
 
     const tail = await store.read(created.gameId, 12)
     expect(tail?.entries).toEqual(['a12', 'a13', 'a14'])
+  })
+})
+
+/**
+ * Take-backs on a Durable Object (docs/17 section 7a). The `take_back` table arrived after games
+ * were live, so the case that matters most is an object whose storage was written before it.
+ */
+describe('GameObject take-backs', () => {
+  const RED = 'turn/lead(card="Aggression-4",faction="red",suit="Aggression")'
+  const post = (path: string, body: unknown): Request =>
+    new Request(`https://do${path}`, { method: 'POST', body: JSON.stringify(body) })
+
+  it('gives a game stored before take-backs existed the table, empty, and takes back from it', async () => {
+    const state = new FakeState()
+    // The storage of a game already in play: the three tables as they were, red's one entry in it.
+    state.storage.sql.exec('CREATE TABLE game (id INTEGER PRIMARY KEY CHECK (id = 1), options TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE seat (ord INTEGER PRIMARY KEY, faction TEXT NOT NULL, token TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE journal (idx INTEGER PRIMARY KEY, action TEXT NOT NULL)')
+    state.storage.sql.exec('INSERT INTO game (id, options) VALUES (1, ?)', '{"seed":7}')
+    state.storage.sql.exec('INSERT INTO seat (ord, faction, token) VALUES (0, ?, ?)', 'red', 'red-token')
+    state.storage.sql.exec('INSERT INTO journal (idx, action) VALUES (0, ?)', RED)
+
+    const object = new GameObject(state)
+    const before = (await (await object.fetch(new Request('https://do/read?since=0'))).json()) as GameTail
+    expect(before).toMatchObject({ entries: [RED], length: 1, takeBacks: 0, record: [] })
+
+    const res = await object.fetch(post('/undo', { seatToken: 'red-token', expectedLength: 1, takeBacks: 0 }))
+    expect(await res.json()).toEqual({ ok: true, length: 0, takeBacks: 1 })
+    const after = (await (await object.fetch(new Request('https://do/read?since=0'))).json()) as GameTail
+    expect(after).toMatchObject({ entries: [], length: 0, takeBacks: 1, record: [{ at: 0, entry: RED }] })
+  })
+
+  it('pushes the count with each append, and a take-back as the count alone', async () => {
+    const state = new FakeState()
+    const object = new GameObject(state)
+    await object.fetch(post('/create', { options: {}, seats: [{ faction: 'red', seatToken: 'red-token' }] }))
+    const sent: string[] = []
+    state.acceptWebSocket({ send: (m: string) => sent.push(m), close: () => {} })
+
+    await object.fetch(post('/append', { seatToken: 'red-token', expectedLength: 0, action: RED }))
+    await object.fetch(post('/undo', { seatToken: 'red-token', expectedLength: 1, takeBacks: 0 }))
+    expect(sent.map((m) => JSON.parse(m) as unknown)).toEqual([
+      { from: 0, entries: [RED], takeBacks: 0 },
+      { length: 0, takeBacks: 1 },
+    ])
   })
 })

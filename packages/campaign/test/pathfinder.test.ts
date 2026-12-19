@@ -21,6 +21,7 @@ import {
   slotsOf,
   startGame,
   supplyOf,
+  takeBackLock,
   unhandled,
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleRegistry, RuleResult, SystemId } from '@arcs/engine'
@@ -328,6 +329,32 @@ describe('the three answers to a search', () => {
     const r = search(holding(pathfinder(), 'red', 'Weapon', 'Weapon'), NEITHER, 'Weapon')
     expect(offered(r)).toContain('turn/prelude-discard')
     expect(offered(r)).not.toContain(SEARCH)
+  })
+})
+
+/*
+ * A search is answered at once from the planet only the chooser knows, so in a joined game it may
+ * not be taken back (docs/17 section 7a): the Clue has told the table something.
+ */
+describe('a search, taken back in a joined game', () => {
+  it('locks once a Clue is placed', () => {
+    const asked = prelude(flown(holding(pathfinder(), 'red', 'Weapon'), NEITHER))
+    const r = answered(asked, ofType(SEARCH))
+    expect(takeBackLock(asked.state, r.state, 'red')).toBe('a Clue was placed')
+  })
+
+  it('locks once the Portal is found', () => {
+    const clues: Clue[] = [{ system: NEITHER, kind: 'x' }]
+    const asked = prelude(flown(holding(searched(pathfinder(), clues), 'red', 'Material'), PORTAL))
+    const r = answered(asked, ofType(SEARCH))
+    expect(portalSearch(r.state)!.found).toBe(true)
+    expect(takeBackLock(asked.state, r.state, 'red')).toBe('the Portal was found')
+  })
+
+  it('leaves the chooser free to take back choosing the planet, their own secret', () => {
+    const chosen = pathfinder()
+    const unchosen = withCampaignState(chosen, { portal: { ...portalSearch(chosen)!, planet: undefined } })
+    expect(takeBackLock(unchosen, chosen, 'white')).toBeUndefined()
   })
 })
 

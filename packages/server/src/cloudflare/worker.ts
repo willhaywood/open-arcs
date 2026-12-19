@@ -8,7 +8,7 @@
  * One route now goes around it. A WebSocket upgrade cannot: completing one means returning a `101`
  * whose body is a Cloudflare `webSocket`, and `api.ts` is written against web standards that have no
  * such thing (rule 4). So the upgrade is forwarded straight to the Durable Object, and `handle`
- * stays platform-neutral and still serves the three endpoints that *are* the portable contract.
+ * stays platform-neutral and still serves the four endpoints that *are* the portable contract.
  *
  * That split is deliberate rather than a workaround. The **client-facing** protocol — a socket at
  * `/games/:id/live` that pushes journal entries — is portable, and a Node server would serve it with

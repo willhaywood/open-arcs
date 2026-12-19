@@ -166,6 +166,51 @@ describe('the live socket', () => {
   })
 
   /*
+   * A take-back is pushed as the new count alone (docs/17 section 7a). The journal was rewritten,
+   * so the only honest answer is to read it again; a push of a take-back this client made itself
+   * is already counted, and costs nothing.
+   */
+  it('reads the game again when a push says another seat took an action back', async () => {
+    install()
+    const store = new MemoryStore()
+    serve(store)
+    const created = await store.create(OPTIONS, ['red', 'yellow', 'blue'])
+    const red = created.seats[0]!.seatToken
+    await store.append(created.gameId, red, 0, encodeAction(firstAction()))
+    const h = host()
+    const session = new Session(API, { gameId: created.gameId }, h)
+    await session.join()
+    expect(h.result?.state.journal).toHaveLength(1)
+    const adoptedAfterJoin = h.adopted
+
+    await store.undo(created.gameId, red, 1, 0)
+    FakeSocket.last!.onmessage?.({ data: JSON.stringify({ length: 0, takeBacks: 1 }) })
+    await vi.waitFor(() => expect(h.adopted).toBe(adoptedAfterJoin + 1))
+    expect(h.result?.state.journal).toEqual([])
+    session.leave()
+  })
+
+  it('ignores the push of its own take-back, already read', async () => {
+    install()
+    const store = new MemoryStore()
+    const count = serve(store)
+    const created = await store.create(OPTIONS, ['red', 'yellow', 'blue'])
+    const h = host()
+    const session = new Session(API, { gameId: created.gameId, seatToken: created.seats[0]!.seatToken }, h)
+    await session.join()
+    h.result = applyExternal(h.result!, firstAction(), registry)
+    await session.publish(firstAction(), 0)
+
+    await session.takeBack(1)
+    expect(h.result?.state.journal).toEqual([])
+    const reads = count.reads
+    FakeSocket.last!.onmessage?.({ data: JSON.stringify({ length: 0, takeBacks: 1 }) })
+    await Promise.resolve()
+    expect(count.reads).toBe(reads)
+    session.leave()
+  })
+
+  /*
    * The whole point of the change, stated as a test.
    *
    * Polling a three-hour game costs ~13,000 requests; if the timer keeps running behind a healthy

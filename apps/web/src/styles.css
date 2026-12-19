@@ -2713,6 +2713,25 @@ button {
 .log-emph {
   color: var(--text);
 }
+.log-takeback {
+  color: var(--text);
+  font-style: italic;
+}
+.log-takeback.flagged {
+  color: #ff9a8f;
+}
+.log-takeback-undone {
+  padding-left: 1.2em;
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.log-tally {
+  margin-left: auto;
+  margin-right: 10px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
 
 /* --- narrower screens ---------------------------------------------------- */
 /*
@@ -7572,6 +7591,49 @@ button {
 .pb-fband.mini .pb-fband-obj {
   font-size: 9.5px;
 }
+/* Joined games: another seat took an action back. Low on the map, clear of the fate banners. */
+.takeback-callouts {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.takeback-callout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--gold-dim);
+  border-left: 4px solid var(--seat-color);
+  border-radius: 3px;
+  background: linear-gradient(rgba(14, 17, 24, 0.94), rgba(10, 12, 18, 0.96));
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: 12px;
+  animation: fate-callout-in 0.35s ease-out;
+}
+.takeback-callout.flagged {
+  border-color: #ff9a8f;
+  border-left-color: var(--seat-color);
+}
+.takeback-callout-who {
+  color: var(--seat-color);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.takeback-callout-flag {
+  color: #ff9a8f;
+}
+
 .fate-callouts {
   position: absolute;
   top: 10px;

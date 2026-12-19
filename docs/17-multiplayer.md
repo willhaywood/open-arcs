@@ -393,20 +393,153 @@ Fully in **docs/03 section 9a**, written after this document. The short version:
 ## 7. Things to decide that aren't the transport
 
 - **Undo becomes a negotiation.** Today undo replays the journal minus its last entry. In
-  multiplayer that could rewind someone else's turn. Simplest rule: you may undo only your own
-  actions, and only until the next player acts. The server enforces it by refusing to truncate
-  past another seat's entry.
-
-  **Not built yet, so Undo is off in a joined game** (`canUndo` in `apps/web/src/store.ts`, and
-  the toolbar button says why). Without the rule, a local undo truncates only this client's copy of
-  the journal: the next poll reads from the shorter length and puts the action back, and a move
-  made before that poll is refused for its stale `expectedLength` and dropped by the resync. The
-  battle panel's "Undo last" and "Start over" read the same check. Hotseat undo is unchanged.
+  multiplayer that could rewind someone else's turn, or take back a choice made after seeing
+  dice or a new card. Section 7a is the rule: your own actions, back to the first that another
+  seat made or that revealed something, with every take-back shown to the table. Hotseat undo is
+  unchanged.
 - **Disconnects just block.** With sequential turns, an absent player stalls the game rather than
   corrupting it. Show whose turn it is and how long it has been; add a nudge later.
 - **The hotseat mode should stay.** It is how the game is tested and the fastest way to try a rule.
   Multiplayer is a second mode, not a replacement.
 - **Spectators are free.** A game link without a seat token already gives a read-only replay.
+
+## 7a. Undo in a joined game
+
+Players asked for it in the community channel in December 2026: a misclicked card in an online
+game could not be taken back. The worry raised there was that a free undo could be exploited,
+dice rolls above all. The project owner chose this design on 2026-12-19, and it is built.
+
+### The rule
+
+You may take back your own last action, then the one before it, one at a time, back to the
+first action that is **locked**. An action is locked when:
+
+1. **another seat made it**, or it carries no readable actor (`actorOf` in the server);
+2. **it left something to chance**: a Battle's dice, a shuffle, the campaign's event dice; or
+3. **it brought a hidden card out**: a card left the Court deck, the action deck, the action
+   discard, the lore pool or a rival's hand.
+
+Re-rolling is not the risk it looks like. The random state is part of the game state (section
+2), so a Battle taken back and fought again rolls the same dice. What a take-back could still
+buy is acting on what was seen: the dice, then not battling; the card a Secure brings into the
+row, then doing something else. Rules 2 and 3 close that.
+
+In practice a Battle locks at its roll, and a Secure locks when the Court draws a new card. The
+hits placed after a roll stay open, so the battle panel's "Undo last" and "Start over" still move
+them. A Move, a Build, an Influence, a Repair, a Prelude spend, a card played and an ended turn
+stay open until the next player acts, unless the action ended the chapter, which shuffles the
+action cards.
+
+### What decides a lock
+
+`takeBackLock` in `packages/engine/src/take-back.ts`, beside `observe.ts`, since both draw the
+hidden-information boundary. It takes the state before and after an action and the actor, and
+returns why the action is locked, or nothing. The checks, in order:
+
+- `lastRoll` changed: "the dice were rolled";
+- a card left the action deck or discard while the random state moved: "the action cards were
+  shuffled", which is the end of a chapter; without a shuffle, "an action card was drawn" or "a
+  card came out of the discard" (Farseers, and a Secure that draws from the discard);
+- a card left a rival's hand, a card left the Court deck, or a card left `unusedLore`;
+- the mode's hook, `RuleHooks.takeBackLock`;
+- any other move of the random state: "a die or a shuffle decided something".
+
+Each reason is a clause that follows both "Can't undo" on the button and "taken back after" in the
+log. A zone made hidden later belongs in that list as well as in `observe.ts`. The campaign's hook
+covers the Pathfinder: a search is answered at once from the planet only the chooser knows, so a
+Clue placed or the Portal found locks it, while choosing the planet stays open to the chooser. The
+Informants exchange needs nothing of its own: the card that comes back is a card out of a rival's
+hand, or the rival's own choice.
+
+The function is read-only and the rules never call it, so it changes no game and no save. Every
+client can run it, because every client replays the journal.
+
+### The server
+
+Still no engine. The lock is the client's word, as the actor check is an identity check and not
+a rules check (section 4).
+
+- `POST /games/:id/undo` with `{ seatToken, expectedLength, takeBacks }` removes the last entry.
+  It refuses with a 409 unless `expectedLength` and `takeBacks` match, and with a 403 unless the
+  entry's actor is the seat's faction. Nothing older than the last entry can be removed, so a
+  take-back of three actions is three calls.
+- A **take-back count** on every read and every push. It is needed because an undo followed by a
+  new action leaves the journal the same length: a client that reads `since=N` would keep the
+  removed action. A client that sees the count change reads the whole journal again (`resync` in
+  `session.ts`). An append carries the count it was made against, checked as `expectedLength` is.
+  An append with no count counts as none seen, so a page loaded before take-backs existed is
+  refused once a game has one, rather than appending to a journal it has wrong.
+- A **record of each take-back**: where the entry stood and the entry itself, oldest first. It is
+  returned only by a read from the start, which is the read a client makes on joining and after
+  a take-back, so a poll stays the size it was. A push for a take-back carries only the new
+  count and length; older pages ignore a push without `from`, and their next append is refused.
+- On Durable Objects the record is a fourth table, `take_back`, created with the others when an
+  object wakes. A game stored before it existed gains it empty, which is a game with no
+  take-backs. On Postgres it is a second plain table. Rule 1 still holds: the record is the
+  strings the clients sent, not anything worked out from them.
+
+A modified client could take back a locked action, and the server could not tell. That is the
+same trust the table already extends (section 2), and every other client checks each take-back
+from the record, below.
+
+### What the table sees
+
+Every take-back is public, to every seat and spectator.
+
+- **On the board, live.** The other seats get a notice low on the map, such as "red took back:
+  Move". The taker does not, since they pressed the button.
+- **In the log, for the rest of the game.** A line where it happened, "↶ red took back: Move",
+  then the lines the action had written, struck through. It is not in `state.log`: the state stays
+  a function of the journal alone, and `LogPanel` merges the lines in. A player who joins or
+  reloads later sees the same lines.
+- **A count per player** in the log's heading, such as "Taken back: red 2 · blue 1".
+- **A check on the lock.** If the removed action was locked by rule 2 or 3, the notice and the log
+  say so: "⚠ Taken back after the dice were rolled". That is the table calling out a take-back
+  an honest client would not have sent.
+
+The words come from replay. `takeBackHistory` in `apps/web/src/multiplayer/take-backs.ts` rebuilds
+the journal as it stood at each take-back: position `p` held the entry of the first later
+take-back at `p`, or else what the journal holds now. One forward replay of the whole history then
+gives each take-back the label of the option it was chosen from (the journal drops labels), the
+log lines it wrote, its place in today's log and its lock. Replay is deterministic, so every seat
+writes the same words.
+
+### The client
+
+- `canUndo` is true in a joined game when the last entry is the seat's and not locked. When it
+  is false the button's tooltip gives the reason (`undoBlocked`): the dice were rolled, yellow
+  acted last, or this client is watching and holds no seat. The battle panel's buttons read the
+  same check.
+- Undo asks the server first and replays its answer, taken or refused. A take-back the server
+  refused never shows, unlike an append, which is applied locally first. "Start over" waits for
+  each step before sending the next.
+- A take-back can remove the question another seat was looking at, when it took back an ended
+  turn. Their notice says why their question changed.
+- Hotseat is unchanged: undo stays free there, and writes no take-back lines.
+
+### What does not change
+
+- The journal's format and its replay, so every save keeps loading (docs/11). A downloaded save is
+  the journal; the take-back record is not in it.
+- The `expectedLength` check on appends, which an undo honors too, so an undo cannot race an
+  action.
+
+### Tests
+
+- `packages/engine/test/take-back.test.ts`: the lock over whole games, both ways. Every action
+  that left something to chance or brought a hidden card out is locked, nothing else is, a Battle
+  locks at its roll and not at its hits, and a Move, a Build and a card played stay open.
+- `packages/campaign/test/pathfinder.test.ts`: a search locks; choosing the planet does not.
+- `packages/server/test/contract.ts`, on both stores: an undo of another seat's entry, of one with
+  no actor and of an empty journal is refused; so is a stale length or count; the count rises and
+  the record holds the entry; an append that missed a take-back, or sent no count, is refused.
+- `packages/server/test/cloudflare.test.ts`: an object stored before the table existed, and the
+  pushes.
+- `apps/web/test/take-backs.test.ts`: the record rebuilt against the true game, overlapping
+  take-backs included, and a rolled Battle taken back flagged.
+- `apps/web/test/online-undo.test.ts`, `multiplayer.test.ts` and `push.test.ts`: the store's undo
+  and its reasons, another seat told on the board and in the log, and a take-back and a new action
+  between two polls.
 
 ## 8. Suggested path
 
