@@ -2116,10 +2116,10 @@ button {
   border-radius: 50%;
   display: block;
 }
-/* Outraged reads as the flipped token it is at the table, plus a red ring so it is obvious
-   at a glance which type is blocked. */
-.pb-res.outraged {
-  box-shadow: 0 0 0 2px #d94b3f;
+/* A type that is not outraged is faded, so the strip reads as empty until something is
+   blocked. Outraged reads as the flipped token it is at the table, at full strength. */
+.pb-outrage .pb-res:not(.outraged) {
+  opacity: 0.3;
 }
 .pb-res.mini {
   width: 15px;
@@ -2172,6 +2172,11 @@ button {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
+}
+.pb-mini-outrage {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 .pb-mini-tally em {
   font-family: var(--font-display);
