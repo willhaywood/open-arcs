@@ -575,5 +575,6 @@ Verified in the source of PR H6.
 
 - Act III of these four fates.
 - The other new fates (Pacifist, Peacekeeper, Warden), the carried cards, and the kept fates'
-  Act II entries, which come after these in the scope review's order.
+  Act II entries, which come after these in the scope review's order. The carried cards are
+  [27](27-act-one-resolutions.md), and the three fates [28](28-pacifist-peacekeeper-warden.md).
 - Campaign bots.
