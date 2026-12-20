@@ -66,18 +66,6 @@ import { CardPill, LeaderCardReader, cardArt, cardName } from './LeaderCardReade
 import type { DraftKind, OnCard } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
 
-/**
- * The Prelude action each resource buys, as printed on the board. Reference text for the
- * player — the rules read the suit/action map in `cards.ts`, not this.
- */
-const PRELUDE: Record<Resource, string> = {
-  Material: 'Build or repair.',
-  Fuel: 'Move.',
-  Weapon: 'This turn, your action card lets you battle.',
-  Relic: 'Secure.',
-  Psionic: 'Take an action of the lead card.',
-}
-
 const iconFor = (r: Resource, outraged: boolean): string =>
   asset(`game-assets/icon/${r.toLowerCase()}${outraged ? '-outrage' : ''}.webp`)
 
@@ -307,7 +295,7 @@ function FullBoard({
                 className={`pb-res${out ? ' outraged' : ''}`}
                 src={iconFor(r, out)}
                 alt={r}
-                title={out ? `${r} — OUTRAGED, cannot be spent; one of your agents covers the slot` : `${r}: ${PRELUDE[r]}`}
+                title={`${r} — ${out ? 'outraged' : 'not outraged'}`}
               />
             )
           })}
@@ -383,16 +371,21 @@ function MiniBoard({
             <b>{board.favors}</b>
           </span>
         ) : null}
-        {/* Rivals show outrage only when there is some, so a clean board stays clean. */}
-        {board.outraged.map((r) => (
-          <img
-            key={r}
-            className="pb-res outraged mini"
-            src={iconFor(r, true)}
-            alt={`${r} outraged`}
-            title={`${r} — OUTRAGED`}
-          />
-        ))}
+        {/* Rivals show outrage only when there is some, so a clean board stays clean. Grouped, so
+            the icons sit as close as the full board's and not at the tallies' spacing. */}
+        {board.outraged.length > 0 ? (
+          <span className="pb-mini-outrage">
+            {board.outraged.map((r) => (
+              <img
+                key={r}
+                className="pb-res outraged mini"
+                src={iconFor(r, true)}
+                alt={`${r} outraged`}
+                title={`${r} — outraged`}
+              />
+            ))}
+          </span>
+        ) : null}
       </div>
 
       <Drafted board={board} mini />
