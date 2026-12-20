@@ -156,6 +156,8 @@ const PRELUDE = [
   'campaign/liaison',
   // Campaign: a Lesser Regent, discarded to declare any ambition (`steward-cards.ts`).
   'campaign/lesser-regent',
+  // Campaign: Rogue Admirals, discarded to place Imperial ships (`admiral-cards.ts`).
+  'campaign/rogue-admirals',
 ]
 
 /** The resource slots are a board you push tokens around on, not a list of moves. */
@@ -283,6 +285,8 @@ const MAP = [
   'campaign/escort',
   // Campaign: where the Policy of Escalation's two Imperial ships go. A system pick, like the rest.
   'campaign/requisition',
+  // Campaign: where Rogue Admirals' three Imperial ships go. The same gesture.
+  'campaign/rogue-admirals-place',
   // Campaign: the Free city the Founder's Parade Fleets places its ships at. The same gesture.
   'campaign/parade-place',
   /*
@@ -438,6 +442,12 @@ const MODAL = [
   'campaign/pirate-stash',
   // Campaign: whether Tax Collectors takes the tax from an Outlaw's board. Two labels.
   'campaign/tax-collectors',
+  /*
+   * Campaign: Imperial Defectors, which Imperial ships an Outlaw short of ships replaces, a label
+   * for each system and whether fresh or damaged; and its securer's bury or discard. Labels.
+   */
+  'campaign/defectors-replace',
+  'campaign/defectors-dispose',
   // Campaign: Stone-Speakers, whether to end the turn on a declaration and which Golems to take.
   'campaign/stone-end',
   'campaign/stone-take',

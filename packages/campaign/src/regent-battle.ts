@@ -28,11 +28,33 @@
  *
  * The answer is cleared where the battle ends: when it settles, when it is cancelled, and when the
  * railgun volley leaves the regent no ship to roll for.
+ *
+ * Rogue Admirals' holder ignores the Truce (`admiral-cards.ts`), and the official FAQ gives them
+ * two battles of their own. Attacking the Empire, they attack alone, and every Imperial ship there
+ * defends. Attacking another Regent, they bring any number of the Imperial ships there, and the
+ * rest defend with that Regent: asked as a count, and as how many of them are damaged where some
+ * are, as an escort is (`movement.ts`), and kept with the answer (`imperial`). Against anyone else
+ * they are asked as any regent is. Their question is asked wherever Imperial ships stand, with
+ * ships of their own there or not, and goes straight on where it has one answer.
  */
 
-import { BACK, BattleModule, Continue as C, Location, cancelOr, contentsOf, goBack, parseFigureId, sideName, targetsAt, unhandled } from '@arcs/engine'
-import type { Action, ColorId, Continue, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
+import {
+  BACK,
+  BattleModule,
+  Continue as C,
+  Location,
+  battleTargetsAt,
+  cancelOr,
+  contentsOf,
+  goBack,
+  isFaction,
+  parseFigureId,
+  sideName,
+  unhandled,
+} from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { ignoresTruce } from './admiral-cards.js'
 import { flagshipDice } from './flagship.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 
@@ -52,20 +74,111 @@ export function regentAttack(state: GameState, faction: FactionId, s: SystemId):
   return attack.alone ? 'alone' : 'with'
 }
 
+/** The Imperial ships in `s`, fresh ones first, as a fleet is ordered. */
+function imperialShips(state: GameState, s: SystemId): FigureId[] {
+  const ships = contentsOf(state.figures, Location.system(s)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.color === 'empire' && f.piece === 'Ship'
+  })
+  return [...ships.filter((id) => !state.damaged.includes(id)), ...ships.filter((id) => state.damaged.includes(id))]
+}
+
+/**
+ * The Imperial ships that fight for regent `color` in `s`, of those its fleet may have: those
+ * brought by Rogue Admirals' holder attacking another Regent fight for the holder, and the rest
+ * for whoever they attack. Every one, in any other battle.
+ */
+export function imperialFighting(state: GameState, color: FactionId, s: SystemId): FigureId[] {
+  const all = imperialShips(state, s)
+  const brought = campaignState(state).regentAttack
+  if (brought?.imperial === undefined || brought.system !== s) return all
+  const theirs = brought.imperial
+  return all.filter((id) => theirs.includes(id) === (brought.faction === color))
+}
+
+/**
+ * The ways to bring `n` of `ships`, as how many of them are damaged, fewest first; `undefined`
+ * where none of them is damaged, so there is nothing to choose.
+ */
+function damagedChoices(state: GameState, ships: readonly FigureId[], n: number): number[] | undefined {
+  const hurt = ships.filter((id) => state.damaged.includes(id)).length
+  if (hurt === 0) return undefined
+  const out: number[] = []
+  for (let d = Math.max(0, n - (ships.length - hurt)); d <= Math.min(n, hurt); d++) out.push(d)
+  return out
+}
+
+/** `n` of `ships`, `damaged` of them damaged ones; without `damaged`, fresh ones first. */
+function bring(state: GameState, ships: readonly FigureId[], n: number, damaged: number | undefined): FigureId[] {
+  const fresh = ships.filter((id) => !state.damaged.includes(id))
+  const hurt = ships.filter((id) => state.damaged.includes(id))
+  const d = damaged ?? Math.max(0, n - fresh.length)
+  return [...fresh.slice(0, n - d), ...hurt.slice(0, d)]
+}
+
+/**
+ * Rogue Admirals' holder's target question where Imperial ships stand (see above). Goes straight
+ * on where there is one answer, as the base rules do with a single target.
+ */
+function rogueAsk(state: GameState, faction: FactionId, system: SystemId, then: unknown): Continue {
+  const own = shipsOf(state, faction, system) + (flagshipDice(state, faction, system) ?? 0)
+  const imperial = imperialShips(state, system)
+  const target = (enemy: ColorId, label: string, answer: Record<string, unknown>): Action => ({
+    type: 'battle/target',
+    faction,
+    system,
+    enemy,
+    then,
+    ...answer,
+    label,
+  })
+  const options: Action[] = battleTargetsAt(state, system, faction).flatMap((enemy): Action[] => {
+    const name = sideName(enemy)
+    if (enemy === 'empire') return [target(enemy, `Attack ${name} alone`, { alone: true })]
+    if (!isFaction(enemy) || !isRegent(state, enemy)) {
+      const all = target(enemy, `Attack ${name} with the Imperial ships`, { alone: false })
+      return own > 0 ? [all, target(enemy, `Attack ${name} alone`, { alone: true })] : [all]
+    }
+    const out: Action[] = []
+    for (let n = imperial.length; n >= (own > 0 ? 0 : 1); n--) {
+      const ships = `${n} Imperial ship${n === 1 ? '' : 's'}`
+      const ways = n === 0 ? undefined : damagedChoices(state, imperial, n)
+      if (n === 0) out.push(target(enemy, `Attack ${name} alone`, { alone: true, imperial: 0 }))
+      else if (ways === undefined) out.push(target(enemy, `Attack ${name} with ${ships}`, { alone: false, imperial: n }))
+      else {
+        for (const d of ways) {
+          out.push(target(enemy, `Attack ${name} with ${ships}, ${d} damaged`, { alone: false, imperial: n, damaged: d }))
+        }
+      }
+    }
+    return out
+  })
+  if (options.length === 1) return C.then(options[0]!)
+  return C.ask(
+    faction,
+    [...options, cancelOr(faction, then as Action, { type: 'battle/cancel', faction, then, label: 'Cancel' })],
+    `Battle in ${system} — which Imperial ships attack with you?`,
+  )
+}
+
 /**
  * In place of the base rules' target question, for a regent with ships of its own beside Imperial
  * ships: each target twice, with the Imperial ships first, as every battle was fought before.
  * Undefined where there is no choice, and the base rules ask, or skip asking of a single target.
+ * Rogue Admirals' holder is asked their own question (`rogueAsk`).
  */
 export function aloneAsk(state: GameState, action: Action): Continue | undefined {
   const faction = action['faction'] as FactionId
   const system = action['system'] as SystemId
   if (!isRegent(state, faction)) return undefined
+  if (shipsOf(state, 'empire', system) > 0 && ignoresTruce(state, faction)) {
+    return rogueAsk(state, faction, system, action['then'])
+  }
   const alone = shipsOf(state, faction, system) + (flagshipDice(state, faction, system) ?? 0)
   if (alone === 0 || shipsOf(state, 'empire', system) === 0) return undefined
 
   const then = action['then']
-  const options: Action[] = targetsAt(state, system, faction).flatMap((enemy) => [
+  const options: Action[] = battleTargetsAt(state, system, faction).flatMap((enemy) => [
     {
       type: 'battle/target',
       faction,
@@ -90,15 +203,21 @@ const clearAttack = (state: GameState): GameState =>
 
 /**
  * The target chosen, and the answer kept for the battle. A target chosen with no answer, as the
- * base rules ask it or as a save from before the question has it, keeps none.
+ * base rules ask it or as a save from before the question has it, keeps none. A count of Imperial
+ * ships, Rogue Admirals' against another Regent, is kept as the ships it names.
  */
 export function performTarget(state: GameState, action: Action): RuleResult {
   const alone = action['alone']
+  const faction = action['faction'] as FactionId
+  const system = action['system'] as SystemId
+  const n = action['imperial']
+  const brought =
+    typeof n === 'number'
+      ? { imperial: bring(state, imperialShips(state, system), n, action['damaged'] as number | undefined) }
+      : {}
   const marked =
     typeof alone === 'boolean'
-      ? withCampaignState(state, {
-          regentAttack: { faction: action['faction'] as FactionId, system: action['system'] as SystemId, alone },
-        })
+      ? withCampaignState(state, { regentAttack: { faction, system, alone, ...brought } })
       : clearAttack(state)
   return BattleModule.perform(marked, action)
 }

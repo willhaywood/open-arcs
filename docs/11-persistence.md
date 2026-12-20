@@ -130,6 +130,7 @@ The versions so far, all named after the fact:
 | 12 | PR #168 | the same five; the Believer's Act I Resolution card is applied |
 | 13 | PR #170 | the same five; the Advocate's Act I Resolution card is applied |
 | 14 | PR #171 | the same five; the Steward's Act I Resolution card is applied |
+| 15 | PR #173 | the same five; the Admiral's Act I Resolution card is applied, and Use Imperial Foundries follows the rules booklet |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an

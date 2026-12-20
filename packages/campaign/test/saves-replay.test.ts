@@ -502,8 +502,52 @@ describe('the Magnate\'s saves', () => {
     expect(types('steward-resolution-lesser.json')).toContain('campaign/lesser-regent')
   })
 
+  it("six of the Admiral's Resolution in Act II: completed, failed, the Defectors' Crisis, the Foundries, and Rogue Admirals' Prelude and battle", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-resolution-')).sort()).toEqual([
+      'admiral-resolution-completed.json',
+      'admiral-resolution-defectors.json',
+      'admiral-resolution-failed.json',
+      'admiral-resolution-foundries.json',
+      'admiral-resolution-rogue-battle.json',
+      'admiral-resolution-rogue-prelude.json',
+    ])
+    const inCourt = (state: GameState, card: string): boolean => {
+      const at = locationOf(state.courtCards, card)
+      return at === CourtPile.deck() || slotsInCourt(state).some((n) => at === CourtPile.slot(n))
+    }
+    for (const file of ['admiral-resolution-completed.json', 'admiral-resolution-failed.json']) {
+      const { state } = load(file).result
+      expect(state.rulesVersion, file).toBeGreaterThanOrEqual(15)
+      expect([state.act, state.chapter], file).toEqual([2, 1])
+      expect(campaignState(state).resolutions['red']?.at(-1)?.fate, file).toBe('admiral')
+    }
+    // Completed: Honor Guard red's, the Rogue Admirals and Court Enforcers in the Court, and the
+    // Foundries in force.
+    const completed = load('admiral-resolution-completed.json').result.state
+    expect(locationOf(completed.courtCards, 'f07-05')).toBe(CourtPile.secured('red'))
+    for (const card of ['f07-06', 'f07-07', 'f07-08', 'f07-09']) expect(inCourt(completed, card), card).toBe(true)
+    expect(campaignState(completed).scrappedEdicts).toBeUndefined()
+    // Failed: the Foundries scrapped, the Court Enforcers and Defectors in the Court.
+    const failed = load('admiral-resolution-failed.json').result.state
+    for (const card of ['f07-08', 'f07-09', 'f07-10', 'f07-11']) expect(inCourt(failed, card), card).toBe(true)
+    expect(campaignState(failed).scrappedEdicts).toEqual(['f07-03'])
+
+    const defectors = load('admiral-resolution-defectors.json').result.state
+    expect(campaignState(defectors).step).toMatchObject({ kind: 'court' })
+    expect(['f07-10', 'f07-11']).toContain((campaignState(defectors).step as { card: string }).card)
+    expect(types('admiral-resolution-foundries.json')).toContain('campaign/foundry')
+    expect(campaignState(load('admiral-resolution-foundries.json').result.state).fates['red']).not.toBe('admiral')
+    expect(types('admiral-resolution-rogue-prelude.json')).toContain('campaign/rogue-admirals')
+    const battle = load('admiral-resolution-rogue-battle.json').result
+    const offered = battle.continue.kind === 'ask' ? battle.continue.actions : []
+    expect(offered.some((a) => a.type === 'battle/target' && typeof a['imperial'] === 'number')).toBe(true)
+  })
+
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {
-    expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-'))).toEqual(['admiral-alone.json', 'admiral-foundry.json'])
+    expect(readdirSync(DIR).filter((f) => f.startsWith('admiral-') && !f.startsWith('admiral-resolution-'))).toEqual([
+      'admiral-alone.json',
+      'admiral-foundry.json',
+    ])
     const { result } = load('admiral-foundry.json')
     expect(campaignState(result.state).fates['blue']).toBe('admiral')
     const offered = result.continue.kind === 'ask' ? result.continue.actions : []

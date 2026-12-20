@@ -70,7 +70,17 @@ export interface RuleHooks {
    * When the defender is not a player: who takes the attacker's destroyed pieces as trophies.
    * Base: nobody, and they return to their reserve.
    */
-  readonly takesLosses?: (state: GameState, defender: ColorId) => FactionId | undefined
+  readonly takesLosses?: (state: GameState, defender: ColorId, attacker: FactionId) => FactionId | undefined
+  /**
+   * Whether `attacker` may declare a battle on `enemy` in `system`, which `mayHarm` already allows.
+   * Base: yes. Galactic Rifles is not a battle and does not ask.
+   */
+  readonly mayAttack?: (
+    state: GameState,
+    attacker: FactionId,
+    enemy: ColorId,
+    system: SystemId,
+  ) => boolean | undefined
   /** Whether `faction` may repair a damaged piece that is not its own. Base: no. */
   readonly mayRepair?: (state: GameState, faction: FactionId, piece: FigureId) => boolean | undefined
   /**

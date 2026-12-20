@@ -180,7 +180,9 @@ describe('the Admiral\'s setup', () => {
     expect(FATES).toContain('admiral')
     expect(FATE.admiral).toMatchObject({ name: 'Admiral', objective: 'Prove Yourself as a New Admiral', set: 7 })
     expect(FATE.admiral.cards).toEqual([IMPERIAL_OFFICERS])
-    expect(FATE.admiral.edicts).toEqual([{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries' }])
+    expect(FATE.admiral.edicts).toEqual([
+      { id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries', until: 'the end of Act I, with the objective failed' },
+    ])
   })
 
   it('gains Imperial Officers, which cannot be raided', () => {

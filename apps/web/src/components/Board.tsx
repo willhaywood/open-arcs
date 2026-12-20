@@ -13,6 +13,7 @@
  */
 
 import {
+  IMPERIAL_DEFECTORS,
   Location,
   MAP_SIZE,
   colorWord,
@@ -20,6 +21,7 @@ import {
   courtCard,
   freeSlots,
   parseFigureId,
+  rulesOf,
   system as systemInfo,
   withArticle,
 } from '@arcs/engine'
@@ -133,6 +135,8 @@ function uprisingSystems(
       // Campaign: the Policy of Escalation's two Imperial ships, and Parade Fleets' two Loyal ones.
       a.type === 'campaign/requisition' ||
       a.type === 'campaign/parade-place' ||
+      // Rogue Admirals' three Imperial ships.
+      a.type === 'campaign/rogue-admirals-place' ||
       // And the Warrior Golem's system, where every damaged ship is destroyed.
       a.type === 'campaign/golem-warrior' ||
       // The Blight Speaker's replenishing ship, and the system whose Blight Spore Ships spawns.
@@ -1376,7 +1380,9 @@ export function Board({ state, cont }: Props): JSX.Element {
           {uprising.kind === 'cluster'
             ? [...uprising.map.values()][0]?.['card'] === 'cc15'
               ? 'Blight Looms — click a cluster to destroy the damaged Blight in it'
-              : 'Mass Uprising — click any system in the cluster you want'
+              : rulesOf(String([...uprising.map.values()][0]?.['card'])) === IMPERIAL_DEFECTORS
+                ? 'Imperial Defectors — click a cluster to resolve its Crisis there'
+                : 'Mass Uprising — click any system in the cluster you want'
             : placeType === 'turn/gates-place'
               ? 'Gatekeepers — click a gate to place a ship'
               : placeType === 'turn/reinforce' || placeType === 'campaign/intermission-fleet-place'
@@ -1411,6 +1417,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                             ? 'Prepare — click a planet you control to place the Hammer token: Break World may break it on a later turn'
                                             : placeType === 'campaign/planet-breaker-resettle'
                                               ? `Resettle — click a ${courtCard(String([...uprising.map.values()][0]?.['card'])).suit ?? ''} planet you control to build a Free city there`
+                                              : placeType === 'campaign/rogue-admirals-place'
+                                                ? `Rogue Admirals — click a system you control to place ${imperialPlacing(state)} Imperial ship${imperialPlacing(state) === 1 ? '' : 's'}`
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -2027,6 +2035,12 @@ function artFor(group: PieceGroup): string | null {
   const art = PIECE_ART[group.piece]
   if (art === undefined) return null
   return figureArt(group.color, art, group.damaged)
+}
+
+/** How many Imperial ships Rogue Admirals places: 3, or as many as the Empire's reserve holds. */
+function imperialPlacing(state: GameState): number {
+  const reserve = contentsOf(state.figures, Location.reserve('empire')).filter((id) => parseFigureId(id).piece === 'Ship')
+  return Math.min(3, reserve.length)
 }
 
 /** Group by colour + piece + damage, so fresh and damaged draw their own art. */

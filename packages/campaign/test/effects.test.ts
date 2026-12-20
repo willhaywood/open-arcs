@@ -89,9 +89,15 @@ describe('the steps of a Resolution card', () => {
     expect(campaignState(apply([law, law])).laws).toEqual(['f01-08'])
   })
 
-  it('refuse a law taken out of force, an edict or a step with no rule to apply it by', () => {
+  it('scrap an edict from the rules booklet, once', () => {
+    const edict = { kind: 'edict', id: 'f07-03', on: false, named: 'Use Imperial Foundries' } as const
+    expect(campaignState(apply([edict, edict])).scrappedEdicts).toEqual(['f07-03'])
+    expect(campaignState(TABLE).scrappedEdicts).toBeUndefined()
+  })
+
+  it('refuse a law taken out of force, an edict brought in, or a step with no rule to apply it by', () => {
     expect(() => apply([{ kind: 'law', id: 'f01-08', on: false, named: 'Imperial Protectors' }])).toThrow(/no rules/)
-    expect(() => apply([{ kind: 'edict', id: 'x', on: false, named: 'Use Imperial Foundries' }])).toThrow(/no rules/)
+    expect(() => apply([{ kind: 'edict', id: 'x', on: true, named: 'Use Imperial Foundries' }])).toThrow(/no rules/)
     expect(() => apply([{ kind: 'custom', text: 'unwritten', cards: [] }])).toThrow(/no rules/)
   })
 })
@@ -106,6 +112,7 @@ describe('the rules version a Resolution card is applied from', () => {
     believer: 12,
     advocate: 13,
     steward: 14,
+    admiral: 15,
   }
 
   it('applies the cards built, each from its version, and says why the others are not', () => {

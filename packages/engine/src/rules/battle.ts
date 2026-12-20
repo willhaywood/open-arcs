@@ -74,8 +74,8 @@ import {
   citiesInReserve,
   connectedSystems,
   gateCityTypes,
+  guildCardKept,
   hasFreshStarport,
-  keepersSolidarityBars,
   keepersTrustBars,
   planetResource,
   rules,
@@ -251,6 +251,17 @@ export function targetsAt(state: Battlefield, s: SystemId, self: FactionId): Col
   return enemies.filter((e) => mayHarm(state as GameState, self, e, s) ?? true)
 }
 
+/**
+ * The colors `self` may declare a battle on in `s`: those it may harm (`targetsAt`), less any a
+ * mode keeps it from attacking there (`RuleHooks.mayAttack`).
+ */
+export function battleTargetsAt(state: Battlefield, s: SystemId, self: FactionId): ColorId[] {
+  const targets = targetsAt(state, s, self)
+  const mayAttack = hooksOf(state)?.mayAttack
+  if (mayAttack === undefined) return targets
+  return targets.filter((e) => mayAttack(state as GameState, self, e, s) ?? true)
+}
+
 // --- declare / target / gather ---------------------------------------------
 
 /**
@@ -259,7 +270,7 @@ export function targetsAt(state: Battlefield, s: SystemId, self: FactionId): Col
  */
 export function canBattle(state: Battlefield, faction: FactionId): boolean {
   return state.board.systems.some(
-    (s) => attackDice(state, s, faction) > 0 && targetsAt(state, s, faction).length > 0,
+    (s) => attackDice(state, s, faction) > 0 && battleTargetsAt(state, s, faction).length > 0,
   )
 }
 
@@ -269,7 +280,7 @@ export function canBattle(state: Battlefield, faction: FactionId): boolean {
  * rival one against the Planet Breaker.
  */
 export function mayBattle(state: GameState, faction: FactionId, system: SystemId, enemy: ColorId): boolean {
-  return attackDice(state, system, faction) > 0 && targetsAt(state, system, faction).includes(enemy)
+  return attackDice(state, system, faction) > 0 && battleTargetsAt(state, system, faction).includes(enemy)
 }
 
 /** How many fresh ships `color` has in `system`, for a card that counts them (`RuleHooks.alsoShips`). */
@@ -282,7 +293,7 @@ function offerDeclare(state: GameState, faction: FactionId, then: PipReturn): Co
   const options: Action[] = []
   for (const s of state.board.systems) {
     if (attackDice(state, s, faction) === 0) continue
-    if (targetsAt(state, s, faction).length === 0) continue
+    if (battleTargetsAt(state, s, faction).length === 0) continue
     options.push({ type: 'battle/system', faction, system: s, then, label: `Battle in ${s}` })
   }
   if (options.length === 0) return C.then(then as Action)
@@ -290,7 +301,7 @@ function offerDeclare(state: GameState, faction: FactionId, then: PipReturn): Co
 }
 
 function offerTarget(state: GameState, faction: FactionId, system: SystemId, then: PipReturn): Continue {
-  const enemies = targetsAt(state, system, faction)
+  const enemies = battleTargetsAt(state, system, faction)
   if (enemies.length === 1) {
     return openBattle(state, faction, system, enemies[0]!, then)
   }
@@ -1207,7 +1218,7 @@ function performHit(
     damaged = damaged.filter((id) => id !== target)
     const taker =
       phase === 'self'
-        ? (defendingFaction(state, ctx.enemy) ?? state.hooks.takesLosses?.(state, ctx.enemy))
+        ? (defendingFaction(state, ctx.enemy) ?? state.hooks.takesLosses?.(state, ctx.enemy, ctx.faction))
         : ctx.faction
     // Home is the piece's own reserve: in a base game the attacker's, since only its own ships
     // take self-hits there.
@@ -1386,7 +1397,8 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
    *   **Keeper's Solidarity** (lore22) — "Rivals cannot steal Guild cards from you while you have
    *   any resources of the same type", where the type is the card's own suit. The card's own
    *   example — Relics plus Sworn Guardians and neither can be stolen — is the two working
-   *   together (`keepersSolidarityBars`).
+   *   together (`keepersSolidarityBars`). The campaign's Honor Guard keeps back its holder's Weapon
+   *   cards the same way (`guildCardKept`).
    *
    * What a player has is "everything in your play area, including resources on cards, even if
    * frozen" (the official FAQ), and the supply on a Cartel they hold (`hasResource`).
@@ -1431,7 +1443,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
     const card = courtCard(id)
     const cost = card.keys ?? 0
     if (cost === 0 || cost > ctx.keys) continue
-    if (keepersSolidarityBars(state, victim, id)) continue
+    if (guildCardKept(state, victim, id)) continue
     options.push({
       type: 'battle/raid-take',
       ctx,

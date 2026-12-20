@@ -25,6 +25,7 @@ import {
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
   IMPERIAL_AUTHORITY,
+  HONOR_GUARD,
   IMPERIAL_OFFICERS,
   INFORMANTS,
   MERCHANT_LEAGUE,
@@ -86,10 +87,10 @@ export interface FateInfo {
    */
   readonly laws?: readonly { readonly id: string; readonly name: string; readonly when?: string }[]
   /**
-   * The edicts the fate's setup adds to the rules booklet, printed as cards of its set. Absent for
-   * a fate that adds none.
+   * The edicts the fate's setup adds to the rules booklet, printed as cards of its set, and until
+   * when, where a Resolution card scraps one. Absent for a fate that adds none.
    */
-  readonly edicts?: readonly { readonly id: string; readonly name: string }[]
+  readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string }[]
   /**
    * The fate's own ability cards, which are not Court cards: the fate holds them, so nothing can
    * take them. Printed as cards of its set. Absent for a fate with none.
@@ -264,7 +265,27 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 7,
     actTwo: 12,
     cards: [IMPERIAL_OFFICERS],
-    edicts: [{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries' }],
+    edicts: [{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries', until: 'the end of Act I, with the objective failed' }],
+    // What its Act I Resolution card carries into Act II (`admiral-cards.ts`). The Court Enforcers
+    // go to the Court deck whichever the outcome.
+    gained: [{ id: HONOR_GUARD, name: 'Honor Guard', when: 'at the end of Act I, with the objective complete' }],
+    toCourt: [
+      ...['f07-06', 'f07-07'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete',
+      })),
+      ...['f07-08', 'f07-09'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective complete or failed',
+      })),
+      ...['f07-10', 'f07-11'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act I, with the objective failed',
+      })),
+    ],
     advances: [
       '1 for each Imperial ship placed while winning an ambition',
       '1 for each Trophy taken attacking with Imperial ships',

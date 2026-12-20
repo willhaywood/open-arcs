@@ -19,7 +19,7 @@ import type { Action } from '../action.js'
 import { system as systemInfo } from '../board.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
-import { rules } from '../control.js'
+import { honorGuardBars, rules } from '../control.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
 import { CourtPile, FARSEERS, SWORN_GUARDIANS, courtCard, hasGuild, isProtected, rulesOf } from '../court.js'
@@ -211,7 +211,8 @@ function uprisingPlacement(
 /**
  * Guild Struggle (bc30): steal a Guild card from a rival, then shuffle the court discard's
  * **guild cards** back into the deck (`game-common.scala:347` — Vox cards stay discarded). A
- * protected card cannot be stolen (`isProtected`).
+ * protected card cannot be stolen (`isProtected`), nor a Weapon card the campaign's Honor Guard
+ * keeps (`honorGuardBars`). Keeper's Solidarity is not checked here (docs/27 section 13).
  */
 function guildStruggle(state: GameState, faction: FactionId, card: string, then: unknown): Continue {
   const options: Action[] = []
@@ -223,7 +224,7 @@ function guildStruggle(state: GameState, faction: FactionId, card: string, then:
       // Sworn Guardians shields the holder's *other* cards — it can itself be taken
       // (`game-guilds.scala:100` excludes the card being stolen from the check).
       if (guarded && rulesOf(c) !== SWORN_GUARDIANS) continue
-      if (isProtected(c)) continue
+      if (isProtected(c) || honorGuardBars(state, rival, c)) continue
       options.push({
         type: 'vox/steal-guild',
         faction,

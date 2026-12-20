@@ -5,7 +5,7 @@
  * base rule except through a hook (`laws.ts`).
  */
 
-import type { ColorId, Continue, FactionId, GameState, Resource, SystemId } from '@arcs/engine'
+import type { ColorId, Continue, FactionId, FigureId, GameState, Resource, SystemId } from '@arcs/engine'
 
 export const CAMPAIGN_MODULE = 'campaign'
 
@@ -366,9 +366,17 @@ export interface CampaignState {
    * A regent's answer, in the battle it is attacking in, to whether the Imperial ships beside it
    * join the attack, and where (`regent-battle.ts`). Kept for the length of that one battle;
    * undefined at every other time, and in a battle where it was not asked.
+   *
+   * `imperial` is given where Rogue Admirals' holder attacks another Regent: the Imperial ships
+   * they bring, the rest defending (`regent-battle.ts`). Absent in every other battle.
    */
   readonly regentAttack:
-    | { readonly faction: FactionId; readonly system: SystemId; readonly alone: boolean }
+    | {
+        readonly faction: FactionId
+        readonly system: SystemId
+        readonly alone: boolean
+        readonly imperial?: readonly FigureId[]
+      }
     | undefined
   /**
    * Each player's Resolution cards, one for each act they resolved one in, in act order
@@ -403,6 +411,12 @@ export interface CampaignState {
    * every game begun before the first was built, so that their state is as it was.
    */
   readonly laws: readonly string[] | undefined
+  /**
+   * The edicts a Resolution card scrapped from the rules booklet, by card (`effects.ts`): the
+   * Admiral's Use Imperial Foundries. Undefined while there are none, as in every game begun
+   * before the first was built, so that their state is as it was.
+   */
+  readonly scrappedEdicts: readonly string[] | undefined
 }
 
 /** The Planet Breaker's Hammer Fragments (`planet-breaker.ts`). */
@@ -501,6 +515,7 @@ const NOT_STARTED: CampaignState = {
   hammer: undefined,
   sycophants: undefined,
   laws: undefined,
+  scrappedEdicts: undefined,
 }
 
 /**

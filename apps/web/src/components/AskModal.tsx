@@ -77,6 +77,8 @@ const TITLES: Record<string, string> = {
   'campaign/overseers-take': 'Guild Overseers',
   'campaign/struggle-give': 'Guild Struggle',
   'campaign/tax-collectors': 'Tax Collectors',
+  'campaign/defectors-replace': 'Imperial Defectors',
+  'campaign/defectors-dispose': 'Imperial Defectors',
 }
 
 /**
