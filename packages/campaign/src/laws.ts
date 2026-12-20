@@ -28,6 +28,7 @@ import {
 import type { ColorId, FactionId, FigureId, GameState, RuleHooks, SystemId } from '@arcs/engine'
 
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
+import { buryRogueAdmiralsOfOutlaws, ignoresTruce, rogueAdmiralsPreludes } from './admiral-cards.js'
 import { overseersAllow } from './advocate.js'
 import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.js'
 import { spawnReady } from './blight-speaker.js'
@@ -58,7 +59,7 @@ import { pathfinderPreludes, portalSearch } from './pathfinder.js'
 import { askSycophants, hammerReady, isBrokenWorld, noteSycophants, scrapRefugees, worldsReady } from './planet-breaker.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
-import { regentAttack } from './regent-battle.js'
+import { imperialFighting, regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { liaisonPreludes } from './liaisons.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
@@ -94,9 +95,14 @@ function systemOf(state: GameState, piece: FigureId): SystemId | undefined {
   return at?.startsWith('system:') === true ? at.slice('system:'.length) : undefined
 }
 
-/** Both are regents and Imperial ships stand in the system: the Imperial Truce is between them. */
+/**
+ * Both are regents and Imperial ships stand in the system: the Imperial Truce keeps `a` from
+ * harming or taxing `b`. Rogue Admirals' holder ignores it for their own harm and tax
+ * (`admiral-cards.ts`).
+ */
 function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): boolean {
-  return isFaction(b) && isRegent(state, a) && isRegent(state, b) && present(state, 'empire', s)
+  if (!isFaction(b) || !isRegent(state, a) || !isRegent(state, b)) return false
+  return present(state, 'empire', s) && !ignoresTruce(state, a)
 }
 
 export const CAMPAIGN_HOOKS: RuleHooks = {
@@ -207,7 +213,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
   // (`hegemon.ts`). And not laws: The Young Light's and The Prodigal One's Prelude, a Guild card
   // placed by a played Faithful card (`young-light.ts`), the Liaisons', a Guild card attached to
-  // declare (`liaisons.ts`), and the Lesser Regent's, discarded to declare (`steward-cards.ts`).
+  // declare (`liaisons.ts`), the Lesser Regent's, discarded to declare (`steward-cards.ts`), and
+  // Rogue Admirals', discarded to place Imperial ships (`admiral-cards.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
@@ -216,6 +223,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     ...placingPreludes(state, faction, then),
     ...liaisonPreludes(state, faction, then),
     ...lesserRegentPreludes(state, faction, then),
+    ...rogueAdmiralsPreludes(state, faction, then),
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
@@ -234,13 +242,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
   // if you are an Outlaw" (`admiral.ts`). And Sycophants' ships, once its holder has provoked
   // Outrage, and the Refugees: "Scrap this if you have the Planet Hammer" (`planet-breaker.ts`).
-  // And Tax Collectors, buried by an Outlaw as Imperial Officers is (`steward-cards.ts`).
+  // And Tax Collectors and Rogue Admirals, buried by an Outlaw as Imperial Officers is
+  // (`steward-cards.ts`, `admiral-cards.ts`).
   interrupt: (state, next) =>
     settleGolems(state, next) ??
     buryOfficersOfOutlaws(state, next) ??
     askSycophants(state, next) ??
     scrapRefugees(state, next) ??
-    buryCollectorsOfOutlaws(state, next),
+    buryCollectorsOfOutlaws(state, next) ??
+    buryRogueAdmiralsOfOutlaws(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
@@ -318,9 +328,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * The exception the card makes — "hits they take as attacking ships in battle" — is the
    * Imperial ships in a regent's own attacking fleet (`battleFleet`, below), which its self-hits
    * may land on.
+   *
+   * Rogue Admirals' holder ignores the Truce (`admiral-cards.ts`): they may harm Imperial ships,
+   * and Rival Regents where Imperial ships stand (`underTruce`).
    */
   mayHarm(state, attacker, target, s) {
-    if (target === 'empire') return !isRegent(state, attacker)
+    if (target === 'empire') return !isRegent(state, attacker) || ignoresTruce(state, attacker)
     // Book of Liberation: "You cannot harm Free buildings." The Free States have no other pieces.
     if (target === 'free' && hasLore(state, attacker, BOOK_OF_LIBERATION)) return false
     if (underTruce(state, attacker, target, s)) return false
@@ -338,7 +351,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * when it brings none. Those self-hits are the one harm a regent may do an Imperial ship.
    *
    * Imperial ships a regent chose to attack with stay in its fleet until the battle ends, with or
-   * without a piece of its own left there.
+   * without a piece of its own left there. Rogue Admirals' holder attacking another Regent brings
+   * the Imperial ships they chose, and the rest defend with that Regent (`imperialFighting`).
    *
    * Imperial Officers' holder, on their turn, battles with the Imperial ships anywhere, with or
    * without ships of their own there (`admiral.ts`).
@@ -348,17 +362,27 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const answer = regentAttack(state, color, s)
     if (answer === 'alone') return undefined
     if (answer === undefined && !present(state, color, s) && !commandsAnywhere(state, color)) return undefined
-    const imperial = shipsOf(state, 'empire', s)
+    const imperial = imperialFighting(state, color, s)
     return imperial.length === 0 ? undefined : [...shipsOf(state, color, s), ...imperial]
+  },
+
+  /*
+   * Not a law: Rogue Admirals' holder "may attack the Empire alone" (the official FAQ), so not
+   * where they have nothing of their own to attack with (`regent-battle.ts`). Galactic Rifles is
+   * not a battle, and fires at Imperial ships from a system beside them.
+   */
+  mayAttack(state, attacker, enemy, s) {
+    if (enemy !== 'empire' || !isRegent(state, attacker)) return undefined
+    return shipsOf(state, attacker, s).length > 0 || (flagshipDice(state, attacker, s) ?? 0) > 0
   },
 
   /*
    * "If the Empire is defending, the First Regent takes any destroyed Outlaw pieces as
    * Trophies." With no First Regent they go home, which is the base rule for a defender who is
-   * not a player.
+   * not a player. So do a Regent's, which Rogue Admirals' holder attacking the Empire loses.
    */
-  takesLosses(state, defender) {
-    return defender === 'empire' ? campaignState(state).firstRegent : undefined
+  takesLosses(state, defender, attacker) {
+    return defender === 'empire' && !isRegent(state, attacker) ? campaignState(state).firstRegent : undefined
   },
 
   /*

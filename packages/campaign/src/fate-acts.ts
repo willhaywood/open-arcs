@@ -15,7 +15,7 @@
 import { RULES_VERSION } from '@arcs/engine'
 import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
 
-import { ADMIRAL_ACT_ONE } from './admiral.js'
+import { ADMIRAL_ACT_ONE, ADMIRAL_RESOLVED_FROM } from './admiral.js'
 import { ADVOCATE_ACT_ONE } from './advocate.js'
 import { BELIEVER_ACT_ONE } from './believer.js'
 import { BLIGHT_SPEAKER_ACT_TWO } from './blight-speaker.js'
@@ -117,6 +117,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   believer: { 1: 12 },
   advocate: { 1: 13 },
   steward: { 1: STEWARD_RESOLVED_FROM },
+  admiral: { 1: ADMIRAL_RESOLVED_FROM },
 }
 
 /**

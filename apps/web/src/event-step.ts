@@ -142,6 +142,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
     'The Young Light is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
   'f01-09':
     'On an Arrow, every Regent becomes an Outlaw and every Imperial ship takes a hit, and the card is discarded. On any other symbol nothing happens, and it stays.',
+  'f07-10':
+    'In the rolled cluster, every Imperial ship is replaced with a ship of the Outlaw first in turn order, a damaged one with a damaged one. Then the card is buried.',
 }
 
 /**

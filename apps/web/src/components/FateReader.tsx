@@ -103,7 +103,7 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
       key: edict.id,
       label: edict.name,
       art: fateCardArt(edict.id)!,
-      note: 'an edict in the rules booklet' as string | undefined,
+      note: `an edict in the rules booklet${edict.until === undefined ? '' : ` until ${edict.until}`}` as string | undefined,
     })),
     // The cards it gains in play, not at its setup.
     ...(FATE[fate].gained ?? []).map((card) => ({

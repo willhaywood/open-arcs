@@ -443,6 +443,15 @@ function DiceGather({
  */
 const ALONE_NOTE: Record<string, string> = { false: 'with the Imperial ships', true: 'alone' }
 
+/** Rogue Admirals' holder attacking a rival Regent says how many Imperial ships, and how many damaged. */
+function imperialNote(a: Action): string | undefined {
+  const n = a['imperial']
+  if (typeof n !== 'number') return typeof a['alone'] === 'boolean' ? ALONE_NOTE[String(a['alone'])] : undefined
+  if (n === 0) return 'alone'
+  const damaged = typeof a['damaged'] === 'number' ? `, ${a['damaged']} damaged` : ''
+  return `with ${n} Imperial ship${n === 1 ? '' : 's'}${damaged}`
+}
+
 /**
  * Which enemy to attack, or for a regent whether to bring the Imperial ships. A `prompt` given
  * says why the battle is asked instead, as Break World's does, and a way out other than
@@ -458,16 +467,21 @@ function TargetChooser({
   prompt?: string | undefined
 }): JSX.Element {
   const regent = targets.some((a) => typeof a['alone'] === 'boolean')
+  const rogue = targets.some((a) => typeof a['imperial'] === 'number')
   return (
     <>
       <div className="da-prompt">
         {prompt ??
-          (regent ? 'Attack with the Imperial ships beside you, or alone?' : 'More than one enemy is here — choose who to attack')}
+          (rogue
+            ? 'Which Imperial ships attack with you?'
+            : regent
+              ? 'Attack with the Imperial ships beside you, or alone?'
+              : 'More than one enemy is here — choose who to attack')}
       </div>
       <div className="dg-targets">
         {targets.map((a, i) => {
           const enemy = String(a['enemy'])
-          const note = typeof a['alone'] === 'boolean' ? ALONE_NOTE[String(a['alone'])] : undefined
+          const note = imperialNote(a)
           return (
             <button
               key={`${enemy}-${i}`}

@@ -87,7 +87,17 @@ export {
   takeAmbitionMarker,
   wouldPlace,
 } from './rules/ambitions.js'
-export { BattleModule, battleFleet, canBattle, interceptionRisk, mayBattle, riflesSources, stillAttacking, targetsAt } from './rules/battle.js'
+export {
+  BattleModule,
+  battleFleet,
+  battleTargetsAt,
+  canBattle,
+  interceptionRisk,
+  mayBattle,
+  riflesSources,
+  stillAttacking,
+  targetsAt,
+} from './rules/battle.js'
 export { BACK, cancelOr, isCancelable, underWay } from './rules/cancel.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule, settleSlots } from './rules/vox.js'
@@ -190,10 +200,13 @@ export interface NewGameOptions {
  *    logged and moved nothing.
  * 13. The Advocate's Act I Resolution card is applied (PR #170, R6 of docs/27). Under 12 it was
  *    logged and moved nothing.
- * 14. The Steward's Act I Resolution card is applied (R7 of docs/27). Under 13 it was logged and
- *    moved nothing.
+ * 14. The Steward's Act I Resolution card is applied (PR #171, R7 of docs/27). Under 13 it was
+ *    logged and moved nothing.
+ * 15. The Admiral's Act I Resolution card is applied (R8 of docs/27), and Use Imperial Foundries
+ *    is in force by the rules booklet. Under 14 the card was logged and moved nothing, and the
+ *    edict was resolved while anyone held the Admiral fate.
  */
-export const RULES_VERSION = 14
+export const RULES_VERSION = 15
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

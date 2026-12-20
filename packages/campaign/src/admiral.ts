@@ -32,7 +32,12 @@
  *     the reference implementation has it.
  *
  * The Resolution card is `ADMIRAL_ACT_ONE.resolve`. It, and the Power a failure costs, are
- * resolved when the act ends (`resolution.ts`).
+ * resolved when the act ends (`resolution.ts`), and its cards' rules are `admiral-cards.ts`. Rogue
+ * Admirals lifts the Presence and Movement Laws as Imperial Officers does (`ignoresPresence`).
+ *
+ * From rules version 15 (`ADMIRAL_RESOLVED_FROM`) Use Imperial Foundries follows the rules
+ * booklet: in force from the Admiral's setup until a failed Resolution card scraps it, whoever
+ * holds the fate. A game begun before resolves it while anyone holds the Admiral fate, as it did.
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `movement.ts` or `module.ts`: they
  * import it. The objective's `advance` is passed in.
@@ -43,6 +48,7 @@ import {
   CourtPile,
   IMPERIAL_OFFICERS,
   Location,
+  ROGUE_ADMIRALS,
   alsoBuildings,
   battleFleet,
   contentsOf,
@@ -69,6 +75,12 @@ export const FOR_A_TROPHY = 1
 
 /** Use Imperial Foundries, the edict the Admiral's setup adds to the rules booklet. */
 export const IMPERIAL_FOUNDRIES = 'f07-03'
+
+/**
+ * The rules version the Admiral's Resolution card is applied from (`fate-acts.ts`), and Use
+ * Imperial Foundries follows the rules booklet from.
+ */
+export const ADMIRAL_RESOLVED_FROM = 15
 
 type Advance = (state: GameState, faction: FactionId, by: number, why: string) => GameState
 
@@ -138,16 +150,25 @@ export function officersHolder(state: GameState): FactionId | undefined {
 }
 
 /**
- * Whether `faction` ignores the Presence Law right now: they hold Imperial Officers, are a regent,
- * and it is their turn ("on your turn, you can take actions with any Imperial ships").
+ * Whether `faction` holds a card that has them ignore the Empire's Presence and Movement Laws:
+ * Imperial Officers, or a Rogue Admirals (`admiral-cards.ts`). Each is buried by an Outlaw.
+ */
+export function ignoresPresence(state: GameState, faction: FactionId): boolean {
+  return hasGuild(state, faction, IMPERIAL_OFFICERS) || hasGuild(state, faction, ROGUE_ADMIRALS)
+}
+
+/**
+ * Whether `faction` ignores the Presence Law right now: they hold Imperial Officers or a Rogue
+ * Admirals, are a regent, and it is their turn ("on your turn, you can take actions with any
+ * Imperial ships").
  */
 export function commandsAnywhere(state: GameState, faction: FactionId): boolean {
-  return state.current === faction && isRegent(state, faction) && hasGuild(state, faction, IMPERIAL_OFFICERS)
+  return state.current === faction && isRegent(state, faction) && ignoresPresence(state, faction)
 }
 
 /** Whether `faction` ignores the Movement Law's limit of one Imperial ship for each Loyal ship. */
 export function escortsAny(state: GameState, faction: FactionId): boolean {
-  return isRegent(state, faction) && hasGuild(state, faction, IMPERIAL_OFFICERS)
+  return isRegent(state, faction) && ignoresPresence(state, faction)
 }
 
 /**
@@ -238,9 +259,22 @@ export function afterTrophies(before: GameState, action: Action, result: RuleRes
 
 // --- Use Imperial Foundries ----------------------------------------------------------------------
 
+/**
+ * Whether Use Imperial Foundries is in the rules booklet. From `ADMIRAL_RESOLVED_FROM`, from the
+ * Admiral's setup, so while anyone holds the fate or once its Resolution card is recorded, until a
+ * failed one scraps it. Before, while anyone holds the fate.
+ */
+export function foundriesInForce(state: GameState): boolean {
+  const scrapped = (campaignState(state).scrappedEdicts ?? []).includes(IMPERIAL_FOUNDRIES)
+  if (admiral(state) !== undefined) return !scrapped
+  if (state.rulesVersion < ADMIRAL_RESOLVED_FROM) return false
+  const resolutions = Object.values(campaignState(state).resolutions)
+  return !scrapped && resolutions.some((cards) => cards?.some((r) => r.fate === 'admiral'))
+}
+
 /** The Edicts in number order: Use Imperial Foundries (55) comes after Govern the Imperial Reach (03). */
 export function withFoundries(state: GameState, then: Action): Action {
-  return admiral(state) === undefined ? then : { type: 'campaign/foundries', then }
+  return foundriesInForce(state) ? { type: 'campaign/foundries', then } : then
 }
 
 const imperialReserve = (state: GameState): FigureId[] =>

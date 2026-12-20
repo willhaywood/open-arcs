@@ -36,6 +36,7 @@ import {
   LESSER_REGENT,
   MINING_INTEREST,
   RELIC_FENCE,
+  ROGUE_ADMIRALS,
   SHIPPING_INTEREST,
   SHIP_PLACERS,
   SILVER_TONGUES,
@@ -51,7 +52,7 @@ import {
 } from './court.js'
 import { LORE_CLEARS_OUTRAGE, hasLore, loreCard } from './lore.js'
 import { canSpendForPrelude, isOutraged } from './outrage.js'
-import { citiesInReserve, keepersSolidarityBars, keepersTrustBars, rules, slotsOf } from './control.js'
+import { citiesInReserve, guildCardKept, keepersTrustBars, rules, slotsOf } from './control.js'
 import { heldTokens, openSlots, parseResourceToken, slotCapacity, supplyOf } from './resources.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
@@ -138,9 +139,9 @@ const PLACES_SHIPS: readonly string[] = [...SHIP_PLACERS, SYCOPHANTS, HUNTER_SQU
  * Farseers and Elder Broker are always on offer. The Unions "place this card", so they are not
  * among them, and Relic Fence pays with a resource and is never discarded.
  *
- * The campaign's Lesser Regent declares an ambition, which the mode offers (`preludeExtras`). Its
- * plain discard is for when no marker is left, and the Prelude drops it while the mode offers the
- * card (`turn.ts`).
+ * The campaign's Lesser Regent declares an ambition, and Rogue Admirals places Imperial ships,
+ * which the mode offers (`preludeExtras`). Their plain discard is for when that is not on offer,
+ * and the Prelude drops it while the mode offers the card (`turn.ts`).
  */
 const DISCARD_TO_ACT: readonly string[] = [
   SILVER_TONGUES,
@@ -150,6 +151,7 @@ const DISCARD_TO_ACT: readonly string[] = [
   GATEKEEPERS,
   ...PLACES_SHIPS,
   LESSER_REGENT,
+  ROGUE_ADMIRALS,
 ]
 
 export type PreludeOffer =
@@ -307,7 +309,8 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
    * the thief gets a buried card, not a kept one (docs/20 B2). A protected card is never offered
    * (`isProtected`). The rival's Keeper's Trust keeps back the resources of a type the thief has,
    * and their Keeper's Solidarity the cards of a suit they have, as on a raid
-   * (`game-guilds.scala:89,101`).
+   * (`game-guilds.scala:89,101`). So does the campaign's Honor Guard their Weapon cards
+   * (`guildCardKept`).
    */
   const tongues = held(SILVER_TONGUES)
   if (tongues !== undefined) {
@@ -315,7 +318,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
       if (rival === faction) continue
       const guardians = heldCard(state, rival, SWORN_GUARDIANS)
       if (guardians !== undefined) {
-        if (!keepersSolidarityBars(state, rival, guardians)) {
+        if (!guildCardKept(state, rival, guardians)) {
           out.push({ kind: 'silver-tongues-card', card: tongues, rival, stolen: guardians })
         }
         continue
@@ -333,7 +336,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
         out.push({ kind: 'silver-tongues-resource', card: tongues, rival, resource, token, from })
       }
       for (const stolen of securedCards(state, rival)) {
-        if (isProtected(stolen) || keepersSolidarityBars(state, rival, stolen)) continue
+        if (isProtected(stolen) || guildCardKept(state, rival, stolen)) continue
         out.push({ kind: 'silver-tongues-card', card: tongues, rival, stolen })
       }
     }

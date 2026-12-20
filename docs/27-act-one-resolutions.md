@@ -833,6 +833,92 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   showed Imperial Protectors after the three laws. Tax Collectors' question was not seen on
   screen, as no save reaches it.
 
+### 11.9 As built (PR R8)
+
+- **The version.** Rules version 15, and `RESOLVED_FROM` holds `admiral: { 1: 15 }`
+  (`ADMIRAL_RESOLVED_FROM`). A game recorded under 14 logs "not applied" and moves nothing. The
+  steps are the same under both, so none is gated.
+- **The cards.** Honor Guard (f07-05), Rogue Admirals (f07-06, with f07-07 a printing of it) and
+  the two Court Enforcers (f07-08, f07-09, printings of bc14) are in `CARRIED_GUILD` in the
+  engine's `court.ts`. Imperial Defectors (f07-10, with f07-11 a printing) is a card of its own in
+  `CARRIED_VOX`. Their rules are `admiral-cards.ts` in the campaign, and Honor Guard's is the
+  engine's `honorGuardBars`.
+- **Use Imperial Foundries by the booklet.** The `edict` effect now takes an edict out of the
+  booklet: `CampaignState.scrappedEdicts` holds its id, and stays undefined in a game with none.
+  Bringing one in still refuses. `foundriesInForce` reads the booklet from version 15: while
+  anyone holds the Admiral fate, or once its Resolution card is recorded, until a failed one scraps
+  it. Under 14 it is in force while anyone holds the fate, as before, so a completed Admiral who
+  takes another fate stops it there. Officers stays with its holder into Act II, as Choose Fate
+  leaves fate cards in play, so the edict has someone to resolve it.
+- **Honor Guard.** Checked by a raid's card offer and Silver Tongues (`guildCardKept`, with
+  Keeper's Solidarity) and by the base Guild Struggle's steal (`honorGuardBars`). Solidarity is
+  still not checked there (section 13), as adding it would change base games. Honor Guard itself
+  has an X for its raid cost, so it is protected, as Imperial Officers is.
+- **Rogue Admirals: the laws.** `ignoresPresence` (Officers or Rogue Admirals) widens
+  `commandsAnywhere`, `escortsAny` and `commandersOf`. `ignoresTruce` lifts the Truce for the
+  holder's own harm and tax: `underTruce` no longer stops them, and `mayHarm` lets them harm
+  Imperial ships. A tax of a rival Regent's city is then an ordinary one and takes its captive. A
+  rival Regent still may not harm or tax the holder. Buried when its holder is an Outlaw, for each
+  copy, by the interrupt after Tax Collectors'.
+- **Rogue Admirals: the FAQ's battles.** The engine has a new hook, `mayAttack`, read by
+  `battleTargetsAt` where a battle is declared and its target chosen; Galactic Rifles, which is not
+  a battle, still reads `targetsAt`. The campaign's refuses the Empire as a Regent's target where
+  they have no ship or Flagship die of their own there, so the holder attacks the Empire alone. The
+  holder's target question (`rogueAsk`) asks of the Empire "alone" only, of a rival Regent a count
+  of Imperial ships from all of them down to none (one, with no ship of their own), with how many
+  are damaged where some are, and of anyone else with or alone, as before. It goes straight on
+  where there is one answer. The ships brought are kept with the answer (`regentAttack.imperial`):
+  they fight for the holder, and the rest for the rival (`imperialFighting`). `takesLosses` is
+  given the attacker, and a Regent's pieces lost attacking the Empire go home: the First Regent
+  takes an Outlaw's only.
+- **Rogue Admirals' Prelude.** A Prelude choice (`preludeExtras`) while Guild Overseers allows its
+  holder their Guild cards' actions, the Empire's reserve has a ship and the holder controls a
+  system. The system is picked on the map, with a Cancel back to the Prelude. It places as many
+  Imperial ships as the reserve holds, up to 3, and its label and the map's banner say how many.
+  The card is discarded. It is in
+  `DISCARD_TO_ACT`, so it may still be discarded for nothing when its placing is not on offer.
+- **Imperial Defectors.** The Crisis runs in the rolled cluster (`lastEvent.cluster`): each
+  Imperial ship goes back to the Empire's reserve and a ship of the Outlaw first in turn order
+  takes its place, damaged for damaged. With no Outlaw nothing is replaced, and the card is still
+  buried. An Outlaw with too few ships in reserve picks which to replace, one at a time. Secured,
+  by the errata: a cluster with Imperial ships picked on the map (none is offered with no Outlaw),
+  or "Resolve no Crisis", then the securer buries or discards the card.
+- **The screen.** The Prelude screen lists Rogue Admirals with the Guild cards' actions, and its
+  system is picked on the map. In the battle window each count is a target button of its own,
+  with how many Imperial ships attack, and how many damaged, under the rival's name. The Defectors'
+  cluster is the map's cluster pick, with "Resolve no
+  Crisis" as its way out, and a short reserve's pick and the bury or discard are modals with the
+  card's title. The Crisis panel has the Defectors' text, and the fate reader lists the edict with
+  when it is scrapped, Honor Guard and the six cards. Both deploy trims keep their art.
+- **Not covered.** No save shows the Defectors' short reserve, their secured Crisis, or Rogue
+  Admirals buried by an Outlaw: the tests alone cover them. Keeper's Solidarity is still not checked
+  by the base Guild Struggle's steal (section 13).
+- **Saves.** Six `admiral-resolution-` games of three, red the Admiral, yellow the Magnate and
+  blue the Advocate: Act II's first question after a completed objective and after a failed one,
+  the Court Crisis of Imperial Defectors replacing Imperial ships with an Outlaw's, a Prelude with
+  Rogue Admirals' placing on offer, its holder's battle question against a rival Regent, and Use
+  Imperial Foundries resolved in Act II with nobody the Admiral. Red played as `stewarding` plays
+  completed none of 600 games; `admiralling` (stay in the Empire, keep the Policy of Escalation,
+  declare Warlord, battle with the Imperial ships) completes about 1 in 85. In random Act II play
+  an Outlaw who secures Rogue Admirals buries it at once and a Regent spends it at the first
+  Prelude, so none of 3,000 games reached its battle. In a completed game nobody leaves the Empire,
+  only a Regent goes after the card, and once the Prelude's save is found its holder keeps it and
+  battles where a rival Regent stands beside Imperial ships (`rogueing`): all six are found in 594
+  games. The Defectors come to the Court only after a failed objective, and that game's Act II is
+  played as `summiteer`, so someone may be an Outlaw. The older saves are kept as they are; apart
+  from the Admiral's lines the generated README is the same as R7's, so no older walk changed.
+- **Checks.** Same-seed against R7's run, none of the 2,850 games changed. The 134 saves on file
+  replayed on main and on the branch to the same output, the six that fail on main failing the
+  same way. On a dev server from the branch, the Prelude save listed Rogue Admirals with the Guild
+  cards; its Cancel went back, and placing in 3-Gate discarded the card. The battle save's window
+  offered red and yellow each with 1 Imperial ship, and the Free States with the Imperial ships;
+  attacking red brought the one Imperial ship as blue's force. The Defectors save's Crisis panel
+  listed 5 Imperial ships in cluster 5 replaced with yellow's, marked on the map. The Foundries save
+  asked red in Act II and logged the replacement. The check found three faults, fixed here: the
+  Prelude's label said 3 ships with 2 in the reserve; the battle window showed every count as
+  "with the Imperial ships"; and the first Defectors save replaced nothing, as its walk took "no
+  Imperial ship is replaced" for a replacement.
+
 ## 12. Rulings for the project owner
 
 Each was settled by the project owner on 2026-12-18 as its default.
@@ -862,7 +948,7 @@ Each was settled by the project owner on 2026-12-18 as its default.
 - **The declare banner's way out is covered on small screens.** At 1024 by 768 the ambition track's
   Declare Empath flag lies over the banner's button, so it takes the click: seen with the Lesser
   Regent's Cancel, and the same button carries the base game's "Do not declare". At 1440 by 900
-  it is clear.
+  it is clear. Fixed by PR #172.
 - **Plot to Kidnap's shuffle does not reorder** (R5, `kidnapSecured` in `young-light.ts`). It moves
   the action discard onto itself in the shuffled order, and a move within one pile changes nothing,
   so only the `rng` advances. A fix changes the pile's order in games recorded under 12, so it needs

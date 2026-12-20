@@ -32,6 +32,7 @@ import {
   CourtPile,
   EMPIRE_FALLS,
   IMPERIAL_COUNCIL,
+  IMPERIAL_DEFECTORS,
   Location,
   POLITICAL_INTRIGUE,
   SWORN_GUARDIANS,
@@ -80,6 +81,7 @@ import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.
 import { Struggle, recycleGuilds } from './liaisons.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 import { empireFalls } from './steward-cards.js'
+import { defectorsCrisis, defectorsSecured } from './admiral-cards.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
@@ -612,6 +614,12 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       const { state: after, fell } = empireFalls(opened)
       return { state: fell ? discardFromRow(after, slot) : after, continue: C.then(report) }
     }
+    case IMPERIAL_DEFECTORS: {
+      // The Admiral's: in the rolled cluster, then buried (`admiral-cards.ts`).
+      const cluster = campaignState(opened).lastEvent?.cluster
+      if (cluster === undefined) throw new Error('Imperial Defectors has no rolled cluster')
+      return defectorsCrisis(opened, cluster, { type: 'campaign/bury-slot', slot, then: report })
+    }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1053,6 +1061,9 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return { state: unstableSecured(state, faction, card), continue: C.then(done(faction, card, then)) }
     case PLOT_TO_KIDNAP:
       return { state: kidnapSecured(state, faction), continue: C.then(done(faction, card, then)) }
+    case IMPERIAL_DEFECTORS:
+      // By the errata: its Crisis in a cluster of the securer's choice, then buried or discarded.
+      return defectorsSecured(state, faction, card, then)
     default:
       return undefined
   }

@@ -115,8 +115,11 @@ export function PreludeScreen({
   const asked = cont.kind === 'ask' ? cont.actions : []
   const done = asked.find((a) => a.type === 'turn/prelude-done')
   const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
-  // The campaign's Lesser Regent is discarded to declare, as a Guild card's Prelude is (`steward-cards.ts`).
-  const guild = asked.filter((a) => a.type === 'turn/prelude-guild' || a.type === 'campaign/lesser-regent')
+  // The campaign's Lesser Regent is discarded to declare, and Rogue Admirals to place Imperial
+  // ships, as a Guild card's Prelude is (`steward-cards.ts`, `admiral-cards.ts`).
+  const guild = asked.filter(
+    (a) => a.type === 'turn/prelude-guild' || a.type === 'campaign/lesser-regent' || a.type === 'campaign/rogue-admirals',
+  )
   const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
   const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
   const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')

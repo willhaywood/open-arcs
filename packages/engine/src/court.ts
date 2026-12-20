@@ -86,6 +86,15 @@ export const TAX_COLLECTORS = 'f01-06'
 export const HUNTER_SQUADS = 'f01-07'
 export const EMPIRE_FALLS = 'f01-09'
 export const LESSER_REGENT = 'f01-10'
+/**
+ * The Admiral's carried cards (docs/27 section 9). The two Court Enforcers (f07-08, f07-09) print
+ * the base game's, the second Rogue Admirals (f07-07) and Imperial Defectors (f07-11) play as the
+ * first, and Honor Guard is checked wherever Keeper's Solidarity is (`honorGuardBars`). The rest
+ * of their rules are the mode's: each turns on the Empire's laws, or on who is an Outlaw.
+ */
+export const HONOR_GUARD = 'f07-05'
+export const ROGUE_ADMIRALS = 'f07-06'
+export const IMPERIAL_DEFECTORS = 'f07-10'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -351,6 +360,7 @@ function printing(id: string, of: string): CourtCard {
 }
 
 const lesserRegent = guild(LESSER_REGENT, 'Lesser Regent', 'Psionic', 2)
+const rogueAdmirals = guild(ROGUE_ADMIRALS, 'Rogue Admirals', 'Weapon', 2)
 
 /**
  * Guild cards an Act I Resolution card carries into Act II (docs/27 section 2.3). A printing of a
@@ -396,9 +406,16 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(HUNTER_SQUADS, 'Hunter Squads', 'Weapon', 3),
   lesserRegent,
   { ...lesserRegent, id: 'f01-11', printingOf: LESSER_REGENT },
+  // The Admiral's (f07-04). Honor Guard has an X where its raid cost would be.
+  guild(HONOR_GUARD, 'Honor Guard', 'Weapon', 0),
+  rogueAdmirals,
+  { ...rogueAdmirals, id: 'f07-07', printingOf: ROGUE_ADMIRALS },
+  printing('f07-08', 'bc14'), // Court Enforcers
+  printing('f07-09', 'bc14'),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
+const imperialDefectors = vox(IMPERIAL_DEFECTORS, 'Imperial Defectors')
 
 /**
  * Vox cards an Act I Resolution card carries into Act II. Each has a Crisis, which the campaign
@@ -427,6 +444,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // own.
   { ...vox('f01-05', 'Council Intrigue'), printingOf: 'cc12' },
   vox(EMPIRE_FALLS, 'Empire Falls'),
+  // The Admiral's (f07-04): a card of its own, printed twice.
+  imperialDefectors,
+  { ...imperialDefectors, id: 'f07-11', printingOf: IMPERIAL_DEFECTORS },
 ]
 
 const BY_ID = new Map(

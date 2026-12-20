@@ -148,6 +148,14 @@ import {
   withLiaisonGain,
 } from './liaisons.js'
 import { performLesserRegent, performLesserRegentDeclare, performTaxCollectors, taxCollectorsAsk } from './steward-cards.js'
+import {
+  isDefectorsCluster,
+  performDefectorsCluster,
+  performDefectorsDispose,
+  performDefectorsReplace,
+  performRogueAdmirals,
+  performRogueAdmiralsPlace,
+} from './admiral-cards.js'
 import { performPlaceBy, performPlaceDiscard, returnPlaced } from './young-light.js'
 import {
   chapterMarkers,
@@ -543,6 +551,14 @@ export const CampaignModule: RuleModule = {
         return performLesserRegent(state, action)
       case 'campaign/lesser-regent-declare':
         return performLesserRegentDeclare(state, action)
+      case 'campaign/rogue-admirals':
+        return performRogueAdmirals(state, action)
+      case 'campaign/rogue-admirals-place':
+        return performRogueAdmiralsPlace(state, action)
+      case 'campaign/defectors-replace':
+        return performDefectorsReplace(state, action)
+      case 'campaign/defectors-dispose':
+        return performDefectorsDispose(state, action)
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
       // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, and the Planet Breaker's
@@ -706,6 +722,7 @@ export const CampaignModule: RuleModule = {
       case 'vox/free-city':
         return isCampaignSong(action) ? performFreeCity(state, action) : unhandled(state)
       case 'vox/uprising':
+        if (isDefectorsCluster(action)) return performDefectorsCluster(state, action)
         return isBlightLooms(action) ? performBloomDestroy(state, action) : unhandled(state)
       case 'vox/done':
         return buriesWhenDone(action) ? performVoxDone(state, action) : unhandled(state)

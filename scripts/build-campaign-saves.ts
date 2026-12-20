@@ -87,6 +87,7 @@ import {
   DEALMAKERS,
   EMPIRE_FALLS,
   FUEL_LIAISONS,
+  IMPERIAL_DEFECTORS,
   Location,
   MATERIAL_LIAISONS,
   PLANET_HAMMER,
@@ -115,6 +116,7 @@ import {
   recordRulesVersion,
   recoverSlots,
   rules,
+  rulesOf,
   serializeGame,
   slotsInCourt,
   slotsOf,
@@ -151,6 +153,9 @@ const ADVOCATE_SEEDS = 600
 
 /** Games tried for the Steward's Resolution saves (`stewardResolution`). */
 const STEWARD_SEEDS = 600
+
+/** Games tried for the Admiral's Resolution saves (`admiralResolution`): about 600 reach them all. */
+const ADMIRAL_SEEDS = 1000
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
@@ -1786,6 +1791,156 @@ function stewardResolution(): Parked[] {
 }
 
 /**
+ * Red's play in Act I for the Admiral's Resolution saves: never leave the Empire, keep the Policy
+ * of Escalation, declare Warlord first, replace ships at the Foundries, and battle with the
+ * Imperial ships, rolling the most dice. The objective moves only while red is a regent, for
+ * Imperial ships placed while red wins an ambition and Trophies taken in battles with Imperial
+ * ships. As `stewarding` plays it no game in 600 completed it; this completes about 1 in 85.
+ */
+function admiralling(ask: Ask, seed: number, i: number): Action {
+  const staying = ask.actions.filter((a) => a.type !== 'campaign/summit-leave' && a.type !== 'campaign/leave-empire')
+  const pool = staying.length > 0 ? staying : ask.actions
+  const weight = (a: Action): number => Number(a['assault'] ?? 0) * 3 + Number(a['raid'] ?? 0) * 2 + Number(a['skirmish'] ?? 0)
+  const rolls = pool.filter((a) => a.type === 'battle/roll').sort((x, y) => weight(y) - weight(x))
+  return (
+    pool.find((a) => a.type === 'campaign/policy-switch' && a['to'] === 'escalation') ??
+    pool.find((a) => a.type === 'campaign/policy-enforce' && a['policy'] === 'escalation') ??
+    pool.find((a) => a.type === 'ambition/declare' && a['ambition'] === 'Warlord') ??
+    pool.find((a) => a.type === 'ambition/declare') ??
+    pool.find((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined) ??
+    rolls[0] ??
+    pool.find((a) => a.type === 'battle/target' && a['alone'] === false) ??
+    pool.find((a) => a.type === 'battle/system') ??
+    pool.find((a) => a.type === 'action/take' && a['action'] === 'Battle') ??
+    summiteer({ ...ask, actions: pool }, seed, i)
+  )
+}
+
+/**
+ * Everyone's play in Act II for the Admiral's Resolution saves: nobody leaves the Empire, a Regent
+ * goes after a Rogue Admirals in the Court and an Outlaw, who would bury it, leaves it, and its
+ * holder battles where a rival Regent stands beside Imperial ships. With `keep`, the holder keeps
+ * it rather than discarding it at the Prelude. Otherwise everyone secures where they can.
+ */
+function rogueing(ask: Ask, state: GameState, seed: number, i: number, keep: boolean): Action {
+  const regents = campaignState(state).regents
+  const regent = regents.includes(ask.faction)
+  const rogue = ['f07-06', 'f07-07'].some((card) => hasGuild(state, ask.faction, card))
+  const rogueSlot = slotsInCourt(state).find((n) =>
+    contentsOf(state.courtCards, CourtPile.slot(n)).some((c) => c === 'f07-06' || c === 'f07-07'),
+  )
+  const rivalBeside = (s: SystemId): boolean => {
+    const here = contentsOf(state.figures, Location.system(s)).map((id) => parseFigureId(id).color)
+    return here.includes('empire') && regents.some((f) => f !== ask.faction && here.includes(f))
+  }
+  const left = ask.actions.filter(
+    (a) =>
+      a.type !== 'campaign/summit-leave' &&
+      a.type !== 'campaign/leave-empire' &&
+      !(keep && a.type === 'campaign/rogue-admirals') &&
+      !(!regent && a.type === 'action/secure' && a['slot'] === rogueSlot),
+  )
+  const pool: Ask = left.length > 0 ? { ...ask, actions: left } : ask
+  const find = (test: (a: Action) => boolean): Action | undefined => pool.actions.find(test)
+  const battle = rogue
+    ? (find((a) => a.type === 'battle/target' && typeof a['imperial'] === 'number' && a['imperial'] > 0) ??
+      find((a) => a.type === 'battle/system' && rivalBeside(a['system'] as SystemId)) ??
+      find((a) => a.type === 'action/take' && a['action'] === 'Battle'))
+    : undefined
+  const chase =
+    rogueSlot === undefined || !regent
+      ? undefined
+      : (find((a) => a.type === 'action/secure' && a['slot'] === rogueSlot) ??
+        find((a) => a.type === 'action/influence' && a['slot'] === rogueSlot) ??
+        find((a) => a.type === 'action/take' && (a['action'] === 'Secure' || a['action'] === 'Influence')))
+  return (
+    battle ??
+    find((a) => a.type === 'campaign/rogue-admirals') ??
+    chase ??
+    find((a) => a.type === 'action/secure') ??
+    summiteer(pool, seed, i)
+  )
+}
+
+/** The Admiral's Resolution saves from games played on into Act II (`admiralResolution`). */
+const ADMIRAL_LATER = ['defectors', 'rogue-prelude', 'rogue-battle', 'foundries'] as const
+
+/**
+ * The Admiral's Act I Resolution card (docs/27 PR R8), in games of three with red the Admiral and
+ * no Steward, recorded as a new game records them, red playing Act I as `admiralling` has it and
+ * everyone Act II as `rogueing` has it. Six saves: Act II's first
+ * question after a completed objective, with Honor Guard red's and the Rogue Admirals and Court
+ * Enforcers in the Court deck; the same after a failed objective, with Use Imperial Foundries
+ * scrapped and the Court Enforcers and Imperial Defectors in the Court deck; and, from games
+ * played on into Act II, the Court Crisis of Imperial Defectors replacing Imperial ships, a
+ * Prelude with Rogue Admirals' placing on offer, its holder's battle question against a rival
+ * Regent, and Use Imperial Foundries resolved in Act II with nobody the Admiral.
+ *
+ * Only a failed game has the Imperial Defectors in its Court, and its Act II is played as
+ * `summiteer` has it, so that someone may be an Outlaw when they come out. Once the failed side's
+ * saves are found, a failed game stops at Act II; once the Prelude's is, the holder keeps the card
+ * to battle with.
+ */
+function admiralResolution(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'admiral', yellow: 'magnate', blue: 'advocate' }
+  const keys = ['completed', 'failed', ...ADMIRAL_LATER] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  for (let seed = 1; seed <= ADMIRAL_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let done: boolean | undefined
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+      const ask = r.continue
+      if (r.state.act > 2) break
+      const chapter = `Act II, chapter ${r.state.chapter}`
+      const park = (key: (typeof keys)[number], what: string): void => {
+        found[key] ??= { file: `admiral-resolution-${key}.json`, what, seed, options, result: r }
+      }
+      if (done === undefined && r.state.act === 2 && r.state.chapter === 1) {
+        done = resolutionOf(r.state, 'red')?.completed === true
+        const first = `Act II's first chapter, ${ask.faction}'s first question, with ${actTwoFates(r.state, 'fates')}`
+        if (done) {
+          park('completed', `${first}. red completed the Admiral's objective: red holds Honor Guard, the 2 Rogue Admirals and 2 Court Enforcers are in the Court, and Use Imperial Foundries is in force`)
+        } else {
+          park('failed', `${first}. red failed the Admiral's objective: Use Imperial Foundries is scrapped, and the 2 Court Enforcers and 2 Imperial Defectors are in the Court`)
+        }
+      }
+      if (done === false && found.failed !== undefined && found.defectors !== undefined) break
+      const step = campaignState(r.state).step
+      const stopped = ask.actions[0]!.type === EVENT_CONTINUE
+      const replaced = (l: string): boolean => l.includes('replaced with')
+      if (stopped && step?.kind === 'court' && rulesOf(step.card) === IMPERIAL_DEFECTORS && step.lines.some(replaced)) {
+        park('defectors', `the Court Crisis of Imperial Defectors in ${chapter}: the Imperial ships in the rolled cluster are replaced with an Outlaw's`)
+      }
+      const offered = ask.actions.filter((a) => a.type === 'campaign/rogue-admirals')
+      if (offered.length > 0) park('rogue-prelude', `${ask.faction}'s Prelude in ${chapter}: ${offered.map((a) => String(a['label'])).join('; ')}`)
+      if (ask.actions.some((a) => a.type === 'battle/target' && typeof a['imperial'] === 'number')) {
+        park('rogue-battle', `${ask.faction}, holding Rogue Admirals, declares a battle in ${String(ask.actions[0]!['system'])} in ${chapter}: how many Imperial ships attack a rival Regent`)
+      }
+      if (r.state.act === 2 && ask.actions.some((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined)) {
+        park('foundries', `${ask.faction}, holding Imperial Officers, resolves Use Imperial Foundries in ${chapter}, with nobody the Admiral`)
+      }
+      const pick =
+        r.state.act === 1
+          ? ask.faction === 'red'
+            ? admiralling(ask, seed, i)
+            : summiteer(ask, seed, i)
+          : done === false
+            ? summiteer(ask, seed, i)
+            : rogueing(ask, r.state, seed, i, found['rogue-prelude'] !== undefined)
+      r = applyExternal(r, pick, registry)
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Admiral game in ${ADMIRAL_SEEDS} of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -2354,7 +2509,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2520,6 +2675,22 @@ const readme = [
   'Court Crisis of Empire Falls on an Arrow, with every Regent an Outlaw and every Imperial ship hit;',
   'and in `steward-resolution-lesser.json` a player is at a Prelude with a Lesser Regent to discard',
   'to declare any ambition.',
+  '',
+  'The `admiral-resolution-` games are games of three with red the Admiral and no Steward, recorded',
+  'under the rules a new game is. Red plays Act I to stay in the Empire, keep the Policy of',
+  'Escalation, declare Warlord and battle with the Imperial ships. In Act II after a completed',
+  'objective nobody leaves the Empire, and a Regent goes after a Rogue Admirals in the Court.',
+  '`admiral-resolution-completed.json` is Act II\'s first question after red completed the objective:',
+  'red holds Honor Guard, the Rogue Admirals and Court Enforcers are in the Court, and Use Imperial',
+  'Foundries is in force.',
+  '`admiral-resolution-failed.json` is the same question after red failed it: the edict is scrapped,',
+  'and the Court Enforcers and Imperial Defectors are in the Court. The rest are later in Act II:',
+  '`admiral-resolution-defectors.json` is the Court Crisis of Imperial Defectors, which replaced the',
+  'Imperial ships in the rolled cluster with an Outlaw\'s; in `admiral-resolution-rogue-prelude.json`',
+  'a player is at a Prelude with Rogue Admirals to discard to place Imperial ships; in',
+  '`admiral-resolution-rogue-battle.json` its holder chooses how many Imperial ships attack a rival',
+  'Regent with them; and in `admiral-resolution-foundries.json` the holder of Imperial Officers',
+  'resolves Use Imperial Foundries with nobody the Admiral.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

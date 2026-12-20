@@ -14,7 +14,7 @@ import { connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
 import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from './ids.js'
-import { CARTELS, courtCard, hasGuild } from './court.js'
+import { CARTELS, HONOR_GUARD, courtCard, hasGuild } from './court.js'
 import { ANCIENT_HOLDINGS, GATE_STATIONS, KEEPERS_SOLIDARITY, KEEPERS_TRUST, hasLore, loreActive } from './lore.js'
 import { RESOURCES, ResourceSlot, countResource, slotCapacity, supplyOf, usableSlots } from './resources.js'
 import type { Resource } from './resources.js'
@@ -252,4 +252,19 @@ export function keepersSolidarityBars(state: GameState, victim: FactionId, card:
   if (!loreActive(state, victim, KEEPERS_SOLIDARITY)) return false
   const suit = courtCard(card).suit
   return suit !== undefined && hasResource(state, victim, suit)
+}
+
+/**
+ * Honor Guard (f07-05), the campaign's: "Your Weapon Guild cards cannot be stolen while you have
+ * any Weapons." True when `victim`'s card keeps Guild card `card` from being stolen: by a raid, by
+ * Silver Tongues or by Guild Struggle. What a player has is read as for Keeper's Solidarity
+ * (`hasResource`).
+ */
+export function honorGuardBars(state: GameState, victim: FactionId, card: string): boolean {
+  return hasGuild(state, victim, HONOR_GUARD) && courtCard(card).suit === 'Weapon' && hasResource(state, victim, 'Weapon')
+}
+
+/** Whether a card of `victim`'s keeps Guild card `card` from being stolen: Keeper's Solidarity or Honor Guard. */
+export function guildCardKept(state: GameState, victim: FactionId, card: string): boolean {
+  return keepersSolidarityBars(state, victim, card) || honorGuardBars(state, victim, card)
 }

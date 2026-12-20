@@ -150,6 +150,22 @@ Court Crisis of Empire Falls on an Arrow, with every Regent an Outlaw and every 
 and in `steward-resolution-lesser.json` a player is at a Prelude with a Lesser Regent to discard
 to declare any ambition.
 
+The `admiral-resolution-` games are games of three with red the Admiral and no Steward, recorded
+under the rules a new game is. Red plays Act I to stay in the Empire, keep the Policy of
+Escalation, declare Warlord and battle with the Imperial ships. In Act II after a completed
+objective nobody leaves the Empire, and a Regent goes after a Rogue Admirals in the Court.
+`admiral-resolution-completed.json` is Act II's first question after red completed the objective:
+red holds Honor Guard, the Rogue Admirals and Court Enforcers are in the Court, and Use Imperial
+Foundries is in force.
+`admiral-resolution-failed.json` is the same question after red failed it: the edict is scrapped,
+and the Court Enforcers and Imperial Defectors are in the Court. The rest are later in Act II:
+`admiral-resolution-defectors.json` is the Court Crisis of Imperial Defectors, which replaced the
+Imperial ships in the rolled cluster with an Outlaw's; in `admiral-resolution-rogue-prelude.json`
+a player is at a Prelude with Rogue Admirals to discard to place Imperial ships; in
+`admiral-resolution-rogue-battle.json` its holder chooses how many Imperial ships attack a rival
+Regent with them; and in `admiral-resolution-foundries.json` the holder of Imperial Officers
+resolves Use Imperial Foundries with nobody the Admiral.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -253,6 +269,12 @@ where the Hull is open once its Armor is gone.
 | `steward-resolution-spared.json` | red Steward, yellow Magnate, blue Advocate | the dice's stop in Act II, chapter 1: Imperial Protectors spares 4-Hex from its Blight Crisis | 7 | 475 |
 | `steward-resolution-falls.json` | red Steward, yellow Magnate, blue Advocate | the Court Crisis of Empire Falls on an Arrow in Act II, chapter 1: every Regent is an Outlaw and every Imperial ship has taken a hit | 11 | 613 |
 | `steward-resolution-lesser.json` | red Steward, yellow Magnate, blue Advocate | blue's Prelude in Act II, chapter 2: Lesser Regent — declare any ambition | 12 | 596 |
+| `admiral-resolution-completed.json` | red Admiral, yellow Magnate, blue Advocate | Act II's first chapter, red's first question, with red the Pathfinder, yellow the Planet Breaker, blue the Blight Speaker. red completed the Admiral's objective: red holds Honor Guard, the 2 Rogue Admirals and 2 Court Enforcers are in the Court, and Use Imperial Foundries is in force | 180 | 508 |
+| `admiral-resolution-failed.json` | red Admiral, yellow Magnate, blue Advocate | Act II's first chapter, yellow's first question, with red the Pathfinder, yellow the Planet Breaker, blue the Blight Speaker. red failed the Admiral's objective: Use Imperial Foundries is scrapped, and the 2 Court Enforcers and 2 Imperial Defectors are in the Court | 1 | 482 |
+| `admiral-resolution-defectors.json` | red Admiral, yellow Magnate, blue Advocate | the Court Crisis of Imperial Defectors in Act II, chapter 2: the Imperial ships in the rolled cluster are replaced with an Outlaw's | 1 | 705 |
+| `admiral-resolution-rogue-prelude.json` | red Admiral, yellow Magnate, blue Advocate | blue's Prelude in Act II, chapter 2: Rogue Admirals — place 2 Imperial ships | 594 | 721 |
+| `admiral-resolution-rogue-battle.json` | red Admiral, yellow Magnate, blue Advocate | blue, holding Rogue Admirals, declares a battle in 3-Crescent in Act II, chapter 2: how many Imperial ships attack a rival Regent | 594 | 676 |
+| `admiral-resolution-foundries.json` | red Admiral, yellow Magnate, blue Advocate | red, holding Imperial Officers, resolves Use Imperial Foundries in Act II, chapter 1, with nobody the Admiral | 180 | 556 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |
