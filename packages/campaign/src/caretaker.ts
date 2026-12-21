@@ -13,7 +13,8 @@
  *     Each costs 2 keys to raid. Its Crisis flips every Sleeping Golem off the map Awake.
  *   - **Golems** (law): only the Caretaker takes them from the map. They fill resource slots and
  *     are discarded, arranged and spent like resources, though they are not resources. A Golem
- *     spent or discarded flips Sleeping and goes to a rival's empty slot.
+ *     spent or discarded flips Sleeping and goes to a rival's empty slot. At the setup of Act II
+ *     and of Act III every Golem flips Awake (`wakeAtSetup`), whoever plays on as the Caretaker.
  *   - **Golem Actions** (law): in their Prelude a player may spend an Awake Golem, and may then
  *     take its action. Warrior: destroy all damaged ships in one system. Protector: repair any
  *     ships. Seeker: a Catapult move from one system. Harvester: gain any resource.
@@ -86,7 +87,8 @@ import { escortsAny } from './admiral.js'
 import { applyEffects, list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { boardPieces, flagshipOf, flagshipSystem, slotLabel } from './flagship.js'
-import { campaignState, withCampaignState } from './state.js'
+import { ACT_NAME, campaignState, withCampaignState } from './state.js'
+import type { Act } from './state.js'
 
 /** Where the objective marker starts: the clock on the objective card, the same at any count. */
 export const CARETAKER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 18, 3: 18, 4: 18 }
@@ -303,6 +305,29 @@ export function hearthCrisis(state: GameState, holder: FactionId): { state: Game
       ? `Golem Hearth: a crisis, and no Sleeping Golem off the map to wake (${holder}'s card)`
       : `Golem Hearth: a crisis, and ${woken.map(golemName).join(', ')} woke (${holder}'s card)`
   return { state: said(next, line), line }
+}
+
+// --- the Golems law at an act's setup ---------------------------------------------------------------
+
+/**
+ * The rules version from which the Golems law wakes the Golems at an act's setup. Under the older
+ * rules they began Act II as Act I left them, and a game begun then keeps that so its journal
+ * replays (`RULES_VERSION`).
+ */
+export const GOLEMS_WAKE_AT_SETUP_FROM = 21
+
+/**
+ * "In Act II/III setup, Golems flip to Awake", the last line of the Golems law (f05-05). The law
+ * outlives its Caretaker, so this asks for the Golems and not for the fate: a game without them
+ * has none in play, and nothing happens.
+ */
+export function wakeAtSetup(state: GameState, act: Act): GameState {
+  if (state.rulesVersion < GOLEMS_WAKE_AT_SETUP_FROM) return state
+  const woken = golemsInPlay(state).filter((g) => !isAwake(state, g))
+  if (woken.length === 0) return state
+  let next = state
+  for (const g of woken) next = setAwake(next, g, true)
+  return said(next, `Act ${ACT_NAME[act]} setup: ${list(woken.map(golemName))} woke, by the Golems law`)
 }
 
 // --- the Golems a player has ------------------------------------------------------------------------

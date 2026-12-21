@@ -1752,7 +1752,8 @@ rival with room for a released Golem. What the cards leave open is a reading, li
   ambition counts it and no cost takes it. A Golem spent or discarded flips Sleeping and goes to a
   rival with room: onto the Golem Hearth if the rival holds it, or into an empty slot. The player
   who let it go chooses the rival when more than one has room; with one it goes there unasked.
-  The Caretaker's own Golem, with no rival's slot empty, goes back to the Hearth.
+  The Caretaker's own Golem, with no rival's slot empty, goes back to the Hearth. At the setup of
+  Act II and of Act III every Golem wakes, whoever plays on as the Caretaker (docs/29 section 1.7).
 - **The Golem Actions law.** In their Prelude a player may spend an Awake Golem, then may take
   its action.
   - **Warrior:** destroy every damaged ship in one system.
