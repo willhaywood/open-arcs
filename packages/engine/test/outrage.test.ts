@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   AGENTS_PER_FACTION,
+  ANCIENT_HOLDINGS,
   CourtPile,
   Location,
+  OUTRAGE_SWEEPS_HOLDINGS_FROM,
+  RULES_VERSION,
   ResourceSlot,
   advance,
   applyExternal,
@@ -126,6 +129,89 @@ describe('outrage state', () => {
     state = provokeOutrage(state, 'red', 'Relic')
     const after = clearOutrage(state, 'red', ['Fuel'])
     expect(outragedResources(after, 'red')).toEqual(['Relic'])
+  })
+})
+
+describe('outrage and the resource on Ancient Holdings (lore13)', () => {
+  const card = ResourceSlot.cardSlot('red', ANCIENT_HOLDINGS)
+
+  /**
+   * Red holds Ancient Holdings with a token of `r` on the card, in a game begun under
+   * `rulesVersion`. With no version, the game records none, as every game did at first.
+   */
+  function holding(r: 'Fuel' | 'Relic', rulesVersion: number | undefined): GameState {
+    const options = { board: 'Board3MixUp' as const, factions: [...THREE], seed: 1 }
+    const state = startGame(rulesVersion === undefined ? options : { ...options, rulesVersion }, registry).state
+    const got = gain(state.resources, [card], r)
+    expect(got.gained).toBe(true)
+    return {
+      ...state,
+      lores: { ...state.lores, red: [...(state.lores['red'] ?? []), ANCIENT_HOLDINGS] },
+      resources: got.tracker,
+    }
+  }
+
+  it('discards a matching resource on the card, as it does one in a city slot', () => {
+    // A second Fuel in a city slot, so the sweep is seen to take both.
+    const { state, placed } = give(holding('Fuel', RULES_VERSION), 'red', 'Fuel', 1)
+    expect(state.rulesVersion).toBeGreaterThanOrEqual(OUTRAGE_SWEEPS_HOLDINGS_FROM)
+    expect(placed).toBe(1)
+    const slots = slotsOf(state, 'red')
+    expect(slots).toContain(card)
+    const had = countResource(state.resources, slots, 'Fuel')
+    expect(had).toBeGreaterThanOrEqual(2)
+    const supplyBefore = supplyOf(state.resources, 'Fuel').length
+
+    const after = provokeOutrage(state, 'red', 'Fuel')
+
+    expect(contentsOf(after.resources, card)).toEqual([])
+    expect(countResource(after.resources, slots, 'Fuel')).toBe(0)
+    expect(supplyOf(after.resources, 'Fuel')).toHaveLength(supplyBefore + had)
+    expect(after.log.at(-1)).toContain(`discarding ${had} Fuel`)
+  })
+
+  it('leaves a resource of another type on the card', () => {
+    const state = holding('Relic', RULES_VERSION)
+    const onCard = contentsOf(state.resources, card)
+    expect(onCard).toHaveLength(1)
+
+    const after = provokeOutrage(state, 'red', 'Fuel')
+
+    expect(contentsOf(after.resources, card)).toEqual(onCard)
+  })
+
+  it("leaves a rival's card alone", () => {
+    const state = holding('Fuel', RULES_VERSION)
+    const onCard = contentsOf(state.resources, card)
+
+    const after = provokeOutrage(state, 'yellow', 'Fuel')
+
+    expect(contentsOf(after.resources, card)).toEqual(onCard)
+  })
+
+  const OLDER: [string, number | undefined][] = [
+    ['the version before the fix', OUTRAGE_SWEEPS_HOLDINGS_FROM - 1],
+    ['no recorded version', undefined],
+  ]
+
+  it.each(OLDER)('a game begun under %s keeps the resource on the card, so it replays', (_name, rulesVersion) => {
+    const { state, placed } = give(holding('Fuel', rulesVersion), 'red', 'Fuel', 1)
+    expect(state.rulesVersion).toBeLessThan(OUTRAGE_SWEEPS_HOLDINGS_FROM)
+    expect(placed).toBe(1)
+    const onCard = contentsOf(state.resources, card)
+    expect(onCard).toHaveLength(1)
+    const city = slotsOf(state, 'red').filter((slot) => slot !== card)
+    const inCity = countResource(state.resources, city, 'Fuel')
+    expect(inCity).toBeGreaterThanOrEqual(1)
+    const supplyBefore = supplyOf(state.resources, 'Fuel').length
+
+    const after = provokeOutrage(state, 'red', 'Fuel')
+
+    // The Outrage and the city slots are as ever. Only the card's slot is passed over.
+    expect(isOutraged(after, 'red', 'Fuel')).toBe(true)
+    expect(countResource(after.resources, city, 'Fuel')).toBe(0)
+    expect(contentsOf(after.resources, card)).toEqual(onCard)
+    expect(supplyOf(after.resources, 'Fuel')).toHaveLength(supplyBefore + inCity)
   })
 })
 

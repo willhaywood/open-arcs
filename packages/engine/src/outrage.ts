@@ -36,7 +36,7 @@
 import { CourtPile, courtCard, securedCards } from './court.js'
 import { Location, parseFigureId } from './ids.js'
 import type { FactionId } from './ids.js'
-import { GUILD_LOYALTY, hasLore } from './lore.js'
+import { ANCIENT_HOLDINGS, GUILD_LOYALTY, hasLore } from './lore.js'
 import { RESOURCES } from './resources.js'
 import type { Resource } from './resources.js'
 import { ResourceSlot, parseResourceToken } from './resources.js'
@@ -68,6 +68,16 @@ export function canSpendForPrelude(
 }
 
 /**
+ * The rules version from which provoking Outrage also discards the matching resource on Ancient
+ * Holdings (lore13). The rulebook (p16) has the player discard every resource of the type they
+ * have, and the card's slot holds one of theirs like any other: nothing on the card, in its FAQ
+ * or in the errata keeps it, and HRF sweeps it too (`spendable`, `game.scala:1008-1009`). Before
+ * this version the sweep read the six city slots only, so the card's token stayed, and a game
+ * begun then keeps that so its journal replays (`RULES_VERSION`).
+ */
+export const OUTRAGE_SWEEPS_HOLDINGS_FROM = 16
+
+/**
  * Provoke outrage in `faction` for `r`: mark the type, and return every token of it the
  * faction holds to the supply (`game-common.scala:545-551`).
  *
@@ -75,9 +85,12 @@ export function canSpendForPrelude(
  * still discards. That only matters if you gained tokens of the type since, which the
  * discard then takes. Kept faithful.
  *
- * Tokens are swept from **all six slots**, not just the usable ones: destroying a city
- * raises cities-in-reserve and so *lowers* slot capacity, which can strand a token in a slot
- * that is no longer usable. Sweeping the full row means outrage cannot leave one behind.
+ * Tokens are swept from **the full row**, not just the usable slots: all six city slots, and
+ * from `OUTRAGE_SWEEPS_HOLDINGS_FROM` the one on Ancient Holdings. Destroying a city raises
+ * cities-in-reserve and so *lowers* slot capacity, which can strand a token in a slot that is
+ * no longer usable. Sweeping the full row means outrage cannot leave one behind. The card slot
+ * is read whether or not the card is held, for the same reason: it is empty unless the faction
+ * holds the card, or lost the card with a token still on it (`strandedTokens`).
  */
 export function provokeOutrage(
   state: GameState,
@@ -87,10 +100,13 @@ export function provokeOutrage(
   const held = outragedResources(state, faction)
   const already = held.includes(r)
 
+  const row = Array.from({ length: CITY_SLOT_COUNT }, (_, i) => ResourceSlot.citySlot(faction, i))
+  if (state.rulesVersion >= OUTRAGE_SWEEPS_HOLDINGS_FROM) row.push(ResourceSlot.cardSlot(faction, ANCIENT_HOLDINGS))
+
   let resources = state.resources
   let discarded = 0
-  for (let i = 0; i < CITY_SLOT_COUNT; i++) {
-    for (const token of contentsOf(resources, ResourceSlot.citySlot(faction, i))) {
+  for (const slot of row) {
+    for (const token of contentsOf(resources, slot)) {
       if (parseResourceToken(token).resource !== r) continue
       resources = move(resources, token, ResourceSlot.supply(r))
       discarded++
