@@ -186,6 +186,25 @@ export {
   weaponsHeld,
   weaponsPlanets,
 } from './peacekeeper.js'
+export {
+  FOR_A_PSIONIC_SPENT,
+  FOR_NO_CAPTIVES,
+  FOR_NO_TROPHIES,
+  PACIFIST_ACT_TWO,
+  PACIFIST_OBJECTIVE,
+  WELL,
+  WELL_RAID_KEYS,
+  WITNESSES,
+  WITNESSES_ABILITY,
+  WITNESS_PSIONIC,
+  onlyWitnesses,
+  pacifistScore,
+  wellTokens,
+  witnessSystems,
+  witnessesAt,
+  witnessesOnMap,
+  witnessesToFlip,
+} from './pacifist.js'
 export { fleetOnMap } from './replenish.js'
 export {
   BREAKING_WORLDS,

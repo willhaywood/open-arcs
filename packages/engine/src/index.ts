@@ -62,6 +62,7 @@ export { BARDS_SURPASS_OR_PIVOT_FROM, CheckSeize, StartChapter, StartRound, Turn
 export {
   ARRANGE_MOVE_CAP,
   StandardActionsModule,
+  arrangePlaces,
   arrangeThen,
   canCatapult,
   canTake,
@@ -213,8 +214,9 @@ export interface NewGameOptions {
  *    supply, as the rulebook's placeholder does (`OUTRAGE_AGENT_OWED_FROM`, PR #177). Under 16
  *    the slot stayed empty and the player kept the agent.
  * 18. The Peacekeeper is built for Act II (B1 of docs/28, PR #178).
+ * 19. The Pacifist is built for Act II (B2 of docs/28, PR #179).
  */
-export const RULES_VERSION = 18
+export const RULES_VERSION = 19
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

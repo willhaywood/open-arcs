@@ -30,6 +30,7 @@ import {
   SONG_OF_THE_BANNER,
   SPORE_SHIPS,
   SYCOPHANTS,
+  WELL_OF_EMPATHY,
   applyExternal,
   attachedTo,
   battleFleet,
@@ -73,6 +74,7 @@ import {
   leagueTokens,
   objectiveOf,
   openSlots,
+  PACIFIST_OBJECTIVE,
   PATHFINDER_START,
   PEACEKEEPER_OBJECTIVE,
   arsenalOf,
@@ -83,6 +85,10 @@ import {
   slipstreamReady,
   slotLabel,
   spawnSystems,
+  wellTokens,
+  witnessSystems,
+  witnessesAt,
+  witnessesOnMap,
 } from '../src/index.js'
 
 import { UNSTABLE as UNSTABLE_OF, golemKind } from '../src/caretaker.js'
@@ -129,7 +135,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -941,6 +947,71 @@ describe('the Magnate\'s saves', () => {
     expect(campaignState(result.state).fates[keeper]).toBe('peacekeeper')
     expect(result.continue.actions.some((a) => a.type === 'campaign/policy-switch')).toBe(true)
     expect(result.continue.actions.every((a) => a['to'] !== 'war' && !/War/.test(String(a['label'])))).toBe(true)
+  })
+
+  it("the Pacifist's setup: a game of two in Act II, its player at a ship to place, a Witness at each Weapon planet", () => {
+    const { options, result } = load('pacifist-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pacifist = result.continue.faction
+    expect(options.factions).toHaveLength(2)
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[pacifist]).toBe('pacifist')
+    expect(result.continue.actions.every((a) => a.type === 'campaign/replenish')).toBe(true)
+    expect(result.continue.actions).toHaveLength(result.state.board.systems.length)
+    expect(result.state.lores[pacifist]).toContain(WELL_OF_EMPATHY)
+    expect(objectiveOf(result.state, pacifist)).toBe(PACIFIST_OBJECTIVE[2])
+    expect(witnessSystems(result.state, pacifist)).toEqual(
+      result.state.board.systems.filter((s) => planetResource(result.state, s) === 'Weapon'),
+    )
+  })
+
+  it("the Witnesses' move: how many of the 2 beside a fleet go with it, and the 2 named go", () => {
+    const { result } = load('pacifist-carry.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pacifist = result.continue.faction
+    expect(campaignState(result.state).fates[pacifist]).toBe('pacifist')
+    expect(result.continue.actions.map((a) => [a.type, a['carry']])).toEqual([
+      ['campaign/witness-along', 2],
+      ['campaign/witness-along', 1],
+      ['campaign/witness-along', 0],
+    ])
+    const to = result.continue.actions[0]!['to'] as SystemId
+    const before = witnessesAt(result.state, pacifist, to).length
+    let after = applyExternal(result, result.continue.actions[0]!, registry)
+    // They are a regent, so the Imperial ships there are asked about next, before anything moves.
+    if (after.continue.kind === 'ask' && after.continue.actions[0]!.type === 'campaign/escort') {
+      after = applyExternal(after, after.continue.actions[0]!, registry)
+    }
+    expect(witnessesAt(after.state, pacifist, to)).toHaveLength(before + 2)
+  })
+
+  it("a Witness's flip: taken as a Psionic in the Prelude, and Empath then declared with no zero marker", () => {
+    const { result } = load('pacifist-flip.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pacifist = result.continue.faction
+    const flip = result.continue.actions.find((a) => a.type === 'campaign/witness-flip')!
+    let r = applyExternal(result, flip, registry)
+    expect(witnessesOnMap(r.state)).toBe(witnessesOnMap(result.state) - 1)
+    while (r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type.startsWith('resources/arrange-'))) {
+      const settle = r.continue.actions.find((a) => a.type === 'resources/arrange-done') ?? r.continue.actions[0]!
+      r = applyExternal(r, settle, registry)
+    }
+    expect(r.continue.kind === 'ask' && r.continue.actions.map((a) => a.type)).toEqual(['campaign/witness-declare', 'action/skip'])
+    const declared = applyExternal(r, r.continue.kind === 'ask' ? r.continue.actions[0]! : flip, registry)
+    expect(declared.state.declared.at(-1)).toMatchObject({ ambition: 'Empath' })
+    expect(declared.state.lead?.zeroed).toBe(result.state.lead?.zeroed)
+    expect(campaignState(declared.state).fates[pacifist]).toBe('pacifist')
+  })
+
+  it('the Well of Empathy beside the slots: its Psionic taken off into an open slot', () => {
+    const { result } = load('pacifist-well.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const pacifist = result.continue.faction
+    const well = wellTokens(result.state, pacifist)
+    expect(well.length).toBeGreaterThan(0)
+    const off = result.continue.actions.find((a) => a.type === 'resources/arrange-move' && well.includes(a['token'] as string))!
+    const after = applyExternal(result, off, registry)
+    expect(wellTokens(after.state, pacifist)).toHaveLength(well.length - 1)
   })
 
   it("a Flagship's system: red, the Pathfinder, asked at Act II's setup, before its first chapter, with nothing gained yet", () => {

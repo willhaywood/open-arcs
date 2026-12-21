@@ -219,6 +219,13 @@ describe('the campaign\'s own asks', () => {
       expect(lone(type), type).toBe('map')
     }
     expect(lone('campaign/planet-breaker-hold')).toBe('battle')
+    // The Pacifist: a Witness turned to Psionic in the Prelude, its declaration on the ambition
+    // track, and the Witnesses' moves, alone or with a fleet, on the map.
+    expect(lone('campaign/witness-flip')).toBe('prelude')
+    expect(lone('campaign/witness-declare')).toBe('ambitions')
+    for (const type of ['campaign/witness-pick', 'campaign/witness-move', 'campaign/witness-along']) {
+      expect(lone(type), type).toBe('map')
+    }
   })
 })
 

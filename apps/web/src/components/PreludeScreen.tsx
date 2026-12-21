@@ -124,6 +124,7 @@ export function PreludeScreen({
   const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
   const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')
   const plant = asked.find((a) => a.type === 'campaign/hegemon-plant')
+  const flips = asked.filter((a) => a.type === 'campaign/witness-flip')
   const placings = asked.filter((a) => a.type === 'campaign/place-by')
   const liaisons = asked.filter((a) => a.type === 'campaign/liaison')
   const spends = asked.filter(
@@ -138,7 +139,10 @@ export function PreludeScreen({
   const faction = cont.faction
   const outraged = outragedResources(state, faction)
   const counts = new Map<Resource, number>()
-  for (const token of heldTokens(state.resources, slotsOf(state, faction))) {
+  // Campaign: what the Pirate Hoard or the Well of Empathy holds is spent as what a slot holds is,
+  // so a type held only there has its tile too.
+  const spendable = [...heldTokens(state.resources, slotsOf(state, faction)), ...(state.hooks.alsoSpendable?.(state, faction) ?? [])]
+  for (const token of spendable) {
     const r = parseResourceToken(token).resource
     counts.set(r, (counts.get(r) ?? 0) + 1)
   }
@@ -384,6 +388,27 @@ export function PreludeScreen({
                   </span>
                 </button>
               </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* Campaign: the Pacifist's Witnesses, each turned to Psionic at a planet they control (`pacifist.ts`). */}
+        {flips.length > 0 ? (
+          <section className="pr-guild">
+            <h3 className="pr-guild-head">Witnesses — turn one to Psionic</h3>
+            <div className="pr-cards">
+              {flips.map((a) => (
+                <div key={String(a['system'])} className="pr-card-slot">
+                  <button className="pr-card" onClick={() => store.apply(a)} title={String(a['label'])}>
+                    <img src={figureArt(faction, 'witness') ?? undefined} alt="" />
+                    <span>
+                      <span className="pr-card-name">At {String(a['system'])}</span>
+                      <br />
+                      <span className="pr-card-what">May declare Empath</span>
+                    </span>
+                  </button>
+                </div>
+              ))}
             </div>
           </section>
         ) : null}

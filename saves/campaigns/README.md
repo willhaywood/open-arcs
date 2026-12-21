@@ -48,6 +48,15 @@ for a ship, until 8 are on the map. In `peacekeeper-arsenal.json` the Peacekeepe
 Weapon, and is asked in a dialog: onto Arsenal Keepers, or kept. `peacekeeper-edicts.json` is the
 Edicts with the Peacekeeper the First Regent, no answer of War offered.
 
+The `pacifist-` games are games of two, which go on into Act II with no option, and a player
+dealt the Pacifist chose it. `pacifist-setup.json` is its setup's replenish: click a system for a
+ship, until 8 are on the map, a Witness already at each Weapon planet. In `pacifist-carry.json`
+the Pacifist is moving a fleet: click the row with the number of Witnesses to go with it. In
+`pacifist-flip.json` they are at a Prelude: take the Witness as a Psionic, then declare Empath on
+the ambition track or skip, and each Psionic spent after that advances the objective. In
+`pacifist-well.json` they are arranging their slots: drag a Psionic onto the Well of Empathy
+beside the row, or off it into an open slot.
+
 The `pathfinder-` games are games of three, which go on into Act II with no option, and a player
 dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup's secret question, asked of
 the player to its right: on one screen, pass it to them first, then click a planet for the
@@ -236,6 +245,10 @@ where the Hull is open once its Armor is gone.
 | `peacekeeper-setup.json` | red Steward, yellow Founder | yellow, the Peacekeeper, is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map | 10 | 301 |
 | `peacekeeper-arsenal.json` | red Steward, yellow Founder | yellow, the Peacekeeper, has taken a Weapon in Act II, chapter 1: onto Arsenal Keepers, or kept | 2 | 326 |
 | `peacekeeper-edicts.json` | red Steward, yellow Founder | red, the Peacekeeper, is the First Regent at the Edicts in Act II, chapter 1: Change to A Policy of Peace, Change to A Policy of Escalation | 7 | 274 |
+| `pacifist-setup.json` | red Steward, yellow Founder | red, the Pacifist, is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map | 16 | 305 |
+| `pacifist-carry.json` | red Steward, yellow Founder | red, the Pacifist, is moving a fleet to 1-Gate in Act II, chapter 1: how many of 2 Witnesses go with it | 56 | 347 |
+| `pacifist-flip.json` | red Steward, yellow Founder | red, the Pacifist, is at a Prelude in Act II, chapter 2 with a Witness to turn to Psionic at 2-Arrow | 56 | 433 |
+| `pacifist-well.json` | red Steward, yellow Founder | red, the Pacifist, is arranging their slots in Act II, chapter 2, with the Well of Empathy beside them (1 Psionic on it) | 7 | 443 |
 | `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | yellow, to the right of blue, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 439 |
 | `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | yellow, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 5-Arrow (3 Clue(s) on the map, 7 to go) | 51 | 862 |
 | `hegemon-setup.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship | 1 | 564 |

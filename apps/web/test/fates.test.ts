@@ -257,8 +257,8 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act II, as the development option deals it: the Pacifist and a kept Steward, neither built for it.
-    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'pacifist' }, objectives: {} })
+    // Act II, as the development option deals it: the Warden and a kept Steward, neither built for it.
+    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'warden' }, objectives: {} })
     for (const f of ['red', 'blue'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -370,16 +370,16 @@ describe('the fate reader', () => {
   })
 
   it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
-    expect(fateFaces('pacifist').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
-      ['Objective', 'f14/f14-01b.webp'],
-      ['Fate card', 'fate/fate14.webp'],
-      ['Setup', 'f14/f14-01a.webp'],
+    expect(fateFaces('warden').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
+      ['Objective', 'f16/f16-01b.webp'],
+      ['Fate card', 'fate/fate16.webp'],
+      ['Setup', 'f16/f16-01a.webp'],
     ])
     const html = renderToStaticMarkup(
-      createElement(FateReaderBody, { fate: 'pacifist', face: 'fate', onFace: noop, onClose: noop }),
+      createElement(FateReaderBody, { fate: 'warden', face: 'fate', onFace: noop, onClose: noop }),
     )
-    expect(html).toContain('fate/fate14.webp')
-    expect(html).toContain('Pacifist')
+    expect(html).toContain('fate/fate16.webp')
+    expect(html).toContain('Warden')
     expect(html).toContain('Fate for Act II')
     expect(html).toContain('Act II is not built yet')
   })
@@ -391,7 +391,18 @@ describe('the fate reader', () => {
     expect(readInFull('pathfinder', 2)).toBe(true)
     expect(readInFull('hegemon', 2)).toBe(true)
     expect(readInFull('planet-breaker', 2)).toBe(true)
-    expect(readInFull('pacifist', 2)).toBe(false)
+    expect(readInFull('pacifist', 2)).toBe(true)
+    expect(readInFull('warden', 2)).toBe(false)
+    // The Pacifist's lore and its ability.
+    expect(
+      fateFaces('pacifist', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
+    ).toEqual([
+      ['Objective', 'f14/f14-01b.webp', undefined],
+      ['Fate card', 'fate/fate14.webp', undefined],
+      ['Setup', 'f14/f14-01a.webp', undefined],
+      ['Well of Empathy', 'f14/f14-03.webp', undefined],
+      ['Witnesses', 'f14/f14-02.webp', "the Pacifist's own ability"],
+    ])
     // The Hegemon's lore, its ability and the law it brings into force.
     expect(
       fateFaces('hegemon', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),

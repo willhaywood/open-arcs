@@ -38,6 +38,7 @@ import {
   recordRulesVersion,
   register,
   replayGame,
+  resourceToken,
   slotsOf,
   startGame,
   supplyOf,
@@ -534,12 +535,16 @@ describe('whole games with a Peacekeeper', () => {
   it('two players play on into Act II; the Oath holds no Trophy but Blight, never declares Warlord, and every save replays', () => {
     const seen = { peacekeepers: 0, asked: 0, onto: 0, returned: 0, scored: 0 }
     const seats: readonly FactionId[] = ['red', 'yellow']
+    const witnessPsionic = [6, 7, 8, 9].map((n) => resourceToken('Psionic', n))
     for (let seed = 1; seed <= 24; seed++) {
       // A new game's, under these rules: the Peacekeeper is not built under older ones.
       const options = recordRulesVersion(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) }))
       const random = randomOf(seed)
       let r: RuleResult = startGame(options, registry)
-      const tokens = [...r.state.resources.at.keys()].sort().join(',')
+      // The rival may be the Pacifist, whose Witnesses' 4 Psionic are set aside at its setup.
+      const tokensIn = (state: GameState): string =>
+        [...state.resources.at.keys()].filter((t) => !witnessPsionic.includes(t)).sort().join(',')
+      const tokens = tokensIn(r.state)
       for (let i = 0; i < 20000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
         if (r.continue.actions.some((a) => a.type === 'campaign/arsenal')) seen.asked += 1
         const holder = r.state.factions.find((f) => hasLore(r.state, f, OATH_OF_PEACE))
@@ -548,7 +553,7 @@ describe('whole games with a Peacekeeper', () => {
         }
         r = applyExternal(r, player(r.continue, random), registry)
         const { state } = r
-        expect([...state.resources.at.keys()].sort().join(',')).toBe(tokens)
+        expect(tokensIn(state)).toBe(tokens)
         if (holder !== undefined) {
           const kept = contentsOf(state.figures, Location.trophies(holder)).filter((id) => parseFigureId(id).piece !== 'Blight')
           expect(kept, `seed ${seed}`).toEqual([])

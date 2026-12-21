@@ -7,9 +7,8 @@
  *
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
- * them. The eight "A" fates are built for Act I, and of the "B" fates the Blight Speaker, the
- * Pirate, the Pathfinder, the Hegemon and the Planet Breaker are built for Act II. Any other fate
- * dealt for Act II or Act III is inert (`fateActOf`).
+ * them. The eight "A" fates are built for Act I, and every "B" fate but the Warden for Act II. Any
+ * other fate dealt for Act II or Act III is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -24,6 +23,7 @@ import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
+import { PACIFIST_ACT_TWO } from './pacifist.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
 import { PATHFINDER_ACT_TWO } from './pathfinder.js'
 import { PEACEKEEPER_ACT_TWO } from './peacekeeper.js'
@@ -48,6 +48,11 @@ export interface FateAct {
   readonly setUp: (state: GameState, faction: FactionId, then: Action) => RuleResult
   /** What a first place is worth to the objective, or undefined for nothing. */
   readonly onWin?: (state: GameState, faction: FactionId, win: AmbitionWin) => Advance | undefined
+  /**
+   * What the table is worth to the objective as a chapter ends, before its ambitions are scored and
+   * the Trophies and Captives of a scored one go back.
+   */
+  readonly beforeScoring?: (state: GameState, faction: FactionId) => Advance | undefined
   /** What the map as it stands is worth to the objective at the end of a chapter. */
   readonly onChapterEnd?: (state: GameState, faction: FactionId) => Advance | undefined
   /** The Resolution card for a completed or a failed objective, as the table stands when the act ends. */
@@ -68,7 +73,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO },
   pirate: { 2: PIRATE_ACT_TWO },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
-  pacifist: {},
+  pacifist: { 2: PACIFIST_ACT_TWO },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
   warden: {},
   overlord: {},
@@ -93,6 +98,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   hegemon: { 2: 4 },
   'planet-breaker': { 2: 5 },
   peacekeeper: { 2: 18 },
+  pacifist: { 2: 19 },
 }
 
 /**

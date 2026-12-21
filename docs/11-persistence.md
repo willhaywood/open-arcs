@@ -134,6 +134,7 @@ The versions so far, all named after the fact:
 | 16 | PR #176 | the same five; provoking Outrage discards the matching resource on Ancient Holdings too |
 | 17 | PR #177 | the same five; an Outrage provoked with no agent in supply takes the next one back |
 | 18 | PR #178 | and the Peacekeeper |
+| 19 | PR #179 | and the Pacifist |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -169,7 +170,8 @@ It asks no new question, but it moves an agent, so a game recorded under 16 or o
 empty slot.
 
 Version 18 builds the Peacekeeper for Act II (docs/28 section 3). Its three engine hooks
-(`mayDeclare`, `scoresPower`, `beforeSettle`) answer nothing in a game without it.
+(`mayDeclare`, `scoresPower`, `beforeSettle`) answer nothing in a game without it. Version 19
+builds the Pacifist (section 2); its two (`arrangePlaces`, `takesNoTrophies`) do the same.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

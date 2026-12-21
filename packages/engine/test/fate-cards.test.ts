@@ -51,6 +51,7 @@ import {
   SONG_OF_THE_BANNER,
   SPREADING_THE_FAITH,
   SYCOPHANTS,
+  WELL_OF_EMPATHY,
   advance,
   altsFor,
   attachedTo,
@@ -262,6 +263,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(courtCard(OATH_OF_PEACE)).toEqual({ id: OATH_OF_PEACE, name: 'Oath of Peace', kind: 'lore' })
   })
 
+  it("the Pacifist's card: the Well of Empathy, lore", () => {
+    expect(loreCard(WELL_OF_EMPATHY)).toEqual({ id: 'f14-03', name: 'Well of Empathy', set: 'fate' })
+    expect(courtCard(WELL_OF_EMPATHY)).toEqual({ id: WELL_OF_EMPATHY, name: 'Well of Empathy', kind: 'lore' })
+  })
+
   it("the Hegemon's card: Song of the Banner, lore", () => {
     expect(loreCard(SONG_OF_THE_BANNER)).toEqual({ id: 'f10-04', name: 'Song of the Banner', set: 'fate' })
     expect(courtCard(SONG_OF_THE_BANNER)).toEqual({ id: SONG_OF_THE_BANNER, name: 'Song of the Banner', kind: 'lore' })
@@ -285,6 +291,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       GOLEM_BEACON,
       GOLEM_HEARTH,
       PIRATE_HOARD,
+      WELL_OF_EMPATHY,
       OATH_OF_PEACE,
       SONG_OF_THE_BANNER,
       PLANET_HAMMER,

@@ -128,8 +128,9 @@ function rosterFor(
   placed: readonly PlacedHit[],
 ): RosterPiece[] {
   const fleet = new Set(battleFleet(state, system, color as ColorId))
+  // The Pacifist's Witnesses cannot be harmed, so they take no part (`pacifist.ts`).
   const here = contentsOf(state.figures, Location.system(system)).filter(
-    (id) => parseFigureId(id).color === color || fleet.has(id),
+    (id) => (parseFigureId(id).color === color && parseFigureId(id).piece !== 'Witness') || fleet.has(id),
   )
   const hit = placed.filter((p) => p.self === attacking && !onFlagshipBoard(state, p.target)).map((p) => p.target)
   return [...new Set([...here, ...hit])]

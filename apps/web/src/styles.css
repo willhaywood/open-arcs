@@ -4926,6 +4926,33 @@ button {
   align-items: center;
   justify-content: center;
 }
+/* Campaign: the Well of Empathy, a card that holds any number beside the row, set off by a rule. */
+.sb-place {
+  margin-left: 4px;
+  padding-left: 16px;
+  border-left: 1px solid rgba(201, 169, 97, 0.35);
+  border-radius: 0 9px 9px 0;
+}
+.sb-modal.placed {
+  width: min(880px, 100%);
+}
+.sb-modal.placed .sb-bin-label {
+  white-space: nowrap;
+}
+/* How many tokens the stack is, over its corner. */
+.sb-count {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: rgba(11, 13, 19, 0.92);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
 /*
  * The city still standing on this group, drawn **once** across it — as on the player board, where
  * a single wide piece covers the 5th and 6th slots. Sized to the well so it reads as a piece

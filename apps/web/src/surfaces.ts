@@ -150,6 +150,8 @@ const PRELUDE = [
   'campaign/pathfinder-search',
   // Campaign: the Hegemon's Planting Banners, a Banner at the Flagship's planet (`hegemon.ts`).
   'campaign/hegemon-plant',
+  // Campaign: the Pacifist's Witnesses, one turned to Psionic at a planet they control (`pacifist.ts`).
+  'campaign/witness-flip',
   // Campaign: The Young Light or The Prodigal One, placed by a Faithful card (`young-light.ts`).
   'campaign/place-by',
   // Campaign: a Liaison, attached to a Court card to declare its ambition (`liaisons.ts`).
@@ -358,6 +360,14 @@ const MAP = [
   'campaign/flagship-along',
   'campaign/slipstream-pick',
   'campaign/slipstream-go',
+  /*
+   * Campaign: the Pacifist's Witnesses. Alone, they are chosen from and to as a move is, and then
+   * how many in the move's own ship picker, where a fleet's question offers them too. How many go
+   * with a fleet is a row of that picker for each number, and one for none.
+   */
+  'campaign/witness-pick',
+  'campaign/witness-move',
+  'campaign/witness-along',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */
@@ -374,6 +384,7 @@ const AMBITIONS_SURFACE = [
   'turn/bards-declare',
   'turn/bards-skip',
   'campaign/lesser-regent-declare',
+  'campaign/witness-declare',
 ]
 
 const TRAY = ['action/take', 'action/guild-alt']

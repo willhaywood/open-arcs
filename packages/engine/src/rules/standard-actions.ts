@@ -42,6 +42,7 @@ import {
   ResourceSlot,
   gain,
   heldTokens,
+  isResourceToken,
   parseResourceToken,
   slotTokens,
   tokenName,
@@ -52,7 +53,7 @@ import {
   supplyOf,
   spendToken,
 } from '../resources.js'
-import type { GameState } from '../state.js'
+import type { ArrangePlace, GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 import { CourtPile, attachedTo, courtCard, drawCourtCard, hasGuild, slotsInCourt } from '../court.js'
 import { prunable } from '../guild-actions.js'
@@ -2328,7 +2329,9 @@ export function arrangeThen(state: GameState, faction: FactionId, then: PipRetur
  *   - **land** an arriving token onto an occupied slot, which **ejects** the occupant to the
  *     supply. This is the old overflow discard, expressed as the thing you physically do;
  *   - **discard** a token outright, which is how an arriving token is refused and how a stranded
- *     one is shed.
+ *     one is shed;
+ *   - **keep** one in a place a mode gives this faction beside the slots, and take one back from
+ *     there into an open slot (`RuleHooks.arrangePlaces`).
  */
 /**
  * Repositioning moves allowed per arrange step, after which only settling moves and `Done` remain.
@@ -2352,6 +2355,7 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
   // Anything that is not already settled where it belongs may be picked up: the arrivals, the
   // stranded, and everything you are holding.
   const movable = [...waiting, ...stranded, ...held]
+  const places = arrangePlaces(state, faction)
 
   for (const token of movable) {
     const from = state.resources.at.get(token)
@@ -2398,6 +2402,19 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
         })
       }
     }
+    // Capped as a reposition is, and as freely open to an arriving token, which is settled there.
+    const inSlot = from !== undefined && usable.includes(from)
+    for (const place of places) {
+      if (!placeHolds(place, token) || (inSlot && repositioned >= ARRANGE_MOVE_CAP)) continue
+      options.push({
+        type: 'resources/arrange-move',
+        faction,
+        token,
+        to: place.at,
+        then,
+        label: `Put the ${r} on the ${place.name}`,
+      })
+    }
     options.push({
       type: 'resources/arrange-discard',
       faction,
@@ -2405,6 +2422,28 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
       then,
       label: `Discard the ${r}`,
     })
+  }
+
+  // And back: one of each kind in a place, since alike ones there are one choice, to an open slot.
+  if (repositioned < ARRANGE_MOVE_CAP) {
+    for (const place of places) {
+      const kinds = new Set<string>()
+      for (const token of contentsOf(state.resources, place.at)) {
+        const r = tokenName(token)
+        if (kinds.has(r)) continue
+        kinds.add(r)
+        for (const slot of openSlots(state.resources, usable)) {
+          options.push({
+            type: 'resources/arrange-move',
+            faction,
+            token,
+            to: slot,
+            then,
+            label: `Take the ${r} off the ${place.name}, into a ${slotKeys(slot)}-key slot`,
+          })
+        }
+      }
+    }
   }
 
   if (slotsSettled(state, faction)) {
@@ -2419,6 +2458,15 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
         : `${faction} — arrange your resource slots`
   return C.ask(faction, options, prompt)
 }
+
+/** The places a mode gives `faction` beside their slots (`RuleHooks.arrangePlaces`), set out in the tracker. */
+export function arrangePlaces(state: GameState, faction: FactionId): readonly ArrangePlace[] {
+  const places = state.hooks.arrangePlaces?.(state, faction) ?? []
+  return places.filter((p) => state.resources.contents.has(p.at))
+}
+
+const placeHolds = (place: ArrangePlace, token: string): boolean =>
+  isResourceToken(token) && place.accepts.includes(parseResourceToken(token).resource)
 
 function performArrangeMove(
   state: GameState,
@@ -2441,19 +2489,28 @@ function performArrangeMove(
     resources = move(resources, swap, from)
   }
   resources = move(resources, token, to)
-  log.push(
-    swap === undefined
-      ? `${faction} moved ${tokenName(token)} into a ${slotKeys(to)}-key slot`
-      : `${faction} swapped ${tokenName(token)} with ` +
-        `${tokenName(swap)} (${slotKeys(to)}-key slot)`,
-  )
+  const places = arrangePlaces(state, faction)
+  const onto = places.find((p) => p.at === to)
+  const off = places.find((p) => p.at === from)
+  if (onto !== undefined) log.push(`${faction} put ${tokenName(token)} on the ${onto.name}`)
+  else if (off !== undefined) {
+    log.push(`${faction} took ${tokenName(token)} off the ${off.name}, into a ${slotKeys(to)}-key slot`)
+  } else {
+    log.push(
+      swap === undefined
+        ? `${faction} moved ${tokenName(token)} into a ${slotKeys(to)}-key slot`
+        : `${faction} swapped ${tokenName(token)} with ` +
+          `${tokenName(swap)} (${slotKeys(to)}-key slot)`,
+    )
+  }
 
   /*
    * Only repositioning counts against the cap. A move that lands an arriving token, ejects or
    * discards consumes one, so those already terminate; counting them could exhaust the budget
    * before the row is legal and leave no way to settle it.
    */
-  const repositioning = eject === undefined && from !== undefined && slotsOf(state, faction).includes(from)
+  const repositioning =
+    eject === undefined && from !== undefined && (slotsOf(state, faction).includes(from) || off !== undefined)
   const next: GameState = {
     ...state,
     resources,

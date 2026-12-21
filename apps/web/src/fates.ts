@@ -17,6 +17,7 @@ import {
   FOUNDER_OBJECTIVE,
   HEGEMON_OBJECTIVE,
   MAGNATE_OBJECTIVE,
+  PACIFIST_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
   PEACEKEEPER_OBJECTIVE,
   PIRATE_OBJECTIVE,
@@ -79,6 +80,7 @@ const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>
   'planet-breaker': PLANET_BREAKER_OBJECTIVE,
   pirate: PIRATE_OBJECTIVE,
   'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
+  pacifist: PACIFIST_OBJECTIVE,
   peacekeeper: PEACEKEEPER_OBJECTIVE,
 }
 
