@@ -956,8 +956,8 @@ Each was settled by the project owner on 2026-12-18 as its default.
 
 ## 14. Not covered
 
-- The kept fates' Act II entries, and the cards their Act II Resolution cards name, the
-  set-aside piles among them.
+- The kept fates' Act II entries, designed in [29](29-kept-fates.md), and the cards their Act II
+  Resolution cards name, the set-aside piles among them.
 - The Pacifist, the Peacekeeper and the Warden: designed in
   [28](28-pacifist-peacekeeper-warden.md).
 - Act III, and the Act II Resolutions, whose cards are Act III's.
