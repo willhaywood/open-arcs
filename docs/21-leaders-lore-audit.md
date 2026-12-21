@@ -175,7 +175,7 @@ leftmost slots in printed order (`seatFaction`), setup traits per-seat in turn o
 | Living Structures (l10) | Nurture on Build, Prune on Repair, both LORE_ALTS |
 | Gate Stations (l11) | cities on gates; cluster typing on `control.ts`; razing provokes all cluster types; taxing offers each type (see B6 for zero types) |
 | Railgun Arrays (l12) | 1 hit before dice are collected, fresh Loyal defenders required |
-| Ancient Holdings (l13) | a card slot with raid cost 4, seat-time registration, counts in ambitions, spendable |
+| Ancient Holdings (l13) | a card slot with raid cost 4, seat-time registration, counts in ambitions, spendable. **Later correction:** provoking Outrage swept the city slots only and left a matching resource on the card. Fixed from rules version 16 (`OUTRAGE_SWEEPS_HOLDINGS_FROM`); older games keep the old sweep so their journals replay |
 | Seeker Torpedoes (l14) | assault rerolls ≤ fresh Loyal attacking ships |
 | Predictive Sensors (l15) | defender, pre-collection, fresh Loyal ships from adjacent systems, looped per neighbor (Disorganized caps each hop, per FAQ) |
 | Force Beams (l16) | Guide on Move; mixed groups by repeated picks; lane fixed; Disorganized ignored ("move modifiers in play areas") |

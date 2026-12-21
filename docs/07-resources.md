@@ -202,8 +202,12 @@ for ambitions and could be neither spent nor raided.
 
 `strandedTokens` is the second thing that makes the row illegal, alongside a token waiting to land,
 and it is what "you must discard resources you cannot hold" means when the board shrinks under you.
-The arrange step forces it before play continues. `provokeOutrage` independently sweeps all six
-slots rather than the usable ones, and says why.
+The arrange step forces it before play continues. `provokeOutrage` independently sweeps the whole
+row rather than the usable slots, and says why: all six city slots and, from rules version 16, the
+slot on Ancient Holdings (`OUTRAGE_SWEEPS_HOLDINGS_FROM`). The rulebook (p16) discards every
+resource of the type the player has, and nothing on the card, in its FAQ or in the errata keeps the
+one held there. A game begun under an older version keeps the six-slot sweep, which left a
+matching resource on the card, so its journal replays (docs/11 section 7).
 
 When trophy return lands it needs no new machinery — a returning city raises cities-in-reserve the
 same way, and the next gain settles the row.

@@ -131,6 +131,7 @@ The versions so far, all named after the fact:
 | 13 | PR #170 | the same five; the Advocate's Act I Resolution card is applied |
 | 14 | PR #171 | the same five; the Steward's Act I Resolution card is applied |
 | 15 | PR #173 | the same five; the Admiral's Act I Resolution card is applied, and Use Imperial Foundries follows the rules booklet |
+| 16 | PR #176 | the same five; provoking Outrage discards the matching resource on Ancient Holdings too |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -148,6 +149,13 @@ takes a version of its own in the same way: the Magnate's is 9 (docs/27 section 
 Founder's 10 (section 5), the Caretaker's 11 (section 6), the Believer's 12 (section 10), the
 Advocate's 13 (section 7) and the Steward's 14 (section 8). The Advocate's also gives Guild
 Overseers its When Secured in Act II; a game recorded under 12 takes the card with no search.
+
+Version 16 changes the base game again. Under 15 provoking Outrage swept the six city slots and
+passed over the slot on Ancient Holdings (lore13), so a matching resource there stayed with its
+holder. The rulebook (p16) discards every resource of the type the player has, and neither the
+card, its FAQ nor the errata keeps that one. It asks no new question, but it changes an outcome,
+so a game recorded under 15 or older keeps the old sweep (`OUTRAGE_SWEEPS_HOLDINGS_FROM`,
+docs/07).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

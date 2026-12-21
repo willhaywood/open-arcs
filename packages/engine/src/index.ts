@@ -205,8 +205,11 @@ export interface NewGameOptions {
  * 15. The Admiral's Act I Resolution card is applied (R8 of docs/27), and Use Imperial Foundries
  *    is in force by the rules booklet. Under 14 the card was logged and moved nothing, and the
  *    edict was resolved while anyone held the Admiral fate.
+ * 16. Provoking Outrage discards the matching resource on Ancient Holdings too, as the rulebook
+ *    says of every resource the player has (`OUTRAGE_SWEEPS_HOLDINGS_FROM`, PR #176). Under 15
+ *    the sweep read the city slots only and the card's resource stayed.
  */
-export const RULES_VERSION = 15
+export const RULES_VERSION = 16
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an
