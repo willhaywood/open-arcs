@@ -42,6 +42,12 @@ Flagship, and fresh ships go to the gates of the clusters with no ship of theirs
 slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid
 dice; the raid after takes resources only, one for each damaged defending ship.
 
+The `peacekeeper-` games are games of two, which go on into Act II with no option, and a player
+dealt the Peacekeeper chose it. `peacekeeper-setup.json` is its setup's replenish: click a system
+for a ship, until 8 are on the map. In `peacekeeper-arsenal.json` the Peacekeeper has taken a
+Weapon, and is asked in a dialog: onto Arsenal Keepers, or kept. `peacekeeper-edicts.json` is the
+Edicts with the Peacekeeper the First Regent, no answer of War offered.
+
 The `pathfinder-` games are games of three, which go on into Act II with no option, and a player
 dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup's secret question, asked of
 the player to its right: on one screen, pass it to them first, then click a planet for the
@@ -227,6 +233,9 @@ where the Hull is open once its Armor is gone.
 | `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (6 offered) | 1 | 294 |
 | `pirate-stash.json` | red Steward, yellow Founder | red, the Pirate, has stolen a resource and has a slot open: the Hoard or the slot | 1 | 542 |
 | `pirate-fleet.json` | red Steward, yellow Founder | red, the Pirate, choosing dice against yellow in 2-Crescent, where only the Pirate Fleet opens raid dice (up to 4): the raid after takes resources only, one for each damaged defending ship (0 on the Hoard now) | 8 | 462 |
+| `peacekeeper-setup.json` | red Steward, yellow Founder | yellow, the Peacekeeper, is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map | 10 | 301 |
+| `peacekeeper-arsenal.json` | red Steward, yellow Founder | yellow, the Peacekeeper, has taken a Weapon in Act II, chapter 1: onto Arsenal Keepers, or kept | 2 | 326 |
+| `peacekeeper-edicts.json` | red Steward, yellow Founder | red, the Peacekeeper, is the First Regent at the Edicts in Act II, chapter 1: Change to A Policy of Peace, Change to A Policy of Escalation | 7 | 274 |
 | `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | yellow, to the right of blue, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 439 |
 | `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | yellow, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 5-Arrow (3 Clue(s) on the map, 7 to go) | 51 | 862 |
 | `hegemon-setup.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship | 1 | 564 |

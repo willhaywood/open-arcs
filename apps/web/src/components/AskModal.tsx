@@ -56,6 +56,8 @@ const TITLES: Record<string, string> = {
   'leaders/generous-give': 'Generous',
   'action/trade': 'Trade',
   'campaign/policy-enforce': 'Govern the Imperial Reach',
+  // The same question when Oath of Peace leaves the War Policy no Enforce, a change its first answer.
+  'campaign/policy-switch': 'Govern the Imperial Reach',
   'campaign/collect': 'The Imperial Demand',
   'campaign/expel': 'The Imperial Demand',
   'campaign/arm': 'Distribute Arms',
@@ -74,6 +76,7 @@ const TITLES: Record<string, string> = {
   'campaign/spy-give': 'Informants',
   'campaign/spy-return': 'Informants',
   'campaign/pirate-stash': 'Pirate Hoard',
+  'campaign/arsenal': 'Arsenal Keepers',
   'campaign/overseers-take': 'Guild Overseers',
   'campaign/struggle-give': 'Guild Struggle',
   'campaign/tax-collectors': 'Tax Collectors',

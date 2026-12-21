@@ -18,6 +18,7 @@ import {
   HEGEMON_OBJECTIVE,
   MAGNATE_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
+  PEACEKEEPER_OBJECTIVE,
   PIRATE_OBJECTIVE,
   PLANET_BREAKER_OBJECTIVE,
   STEWARD_OBJECTIVE,
@@ -78,6 +79,7 @@ const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>
   'planet-breaker': PLANET_BREAKER_OBJECTIVE,
   pirate: PIRATE_OBJECTIVE,
   'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
+  peacekeeper: PEACEKEEPER_OBJECTIVE,
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {

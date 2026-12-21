@@ -50,6 +50,7 @@ import {
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { leagueHolder, leagueTokens } from './magnate.js'
+import { arsenalFrozen, asksOnCollect, collectOntoArsenal, oathForbidsWar } from './peacekeeper.js'
 import { POLICIES, campaignState, isRegent, withCampaignState } from './state.js'
 import type { Policy } from './state.js'
 import { markStep, pause } from './steps.js'
@@ -104,6 +105,7 @@ export function frozenOf(state: GameState, faction: FactionId): readonly { token
   return [
     ...trust.map((token) => ({ token, from: 'Imperial Trust' })),
     ...league.map((token) => ({ token, from: 'Merchant League' })),
+    ...arsenalFrozen(state, faction),
   ]
 }
 
@@ -140,16 +142,22 @@ export function performEdicts(state: GameState, action: Action): RuleResult {
     then,
     label: `Enforce ${POLICY_NAME[policy]}`,
   }
-  const changes: Action[] = POLICIES.filter((p) => p !== policy).map((to) => ({
+  // Oath of Peace: "You cannot change Imperial Policy to War, and you cannot enforce Imperial War
+  // Policy" (`peacekeeper.ts`). Two answers always remain.
+  const peace = oathForbidsWar(state, firstRegent)
+  const changes: Action[] = POLICIES.filter((p) => p !== policy && !(peace && p === 'war')).map((to) => ({
     type: 'campaign/policy-switch',
     faction: firstRegent,
     to,
     then,
     label: `Change to ${POLICY_NAME[to]}`,
   }))
+  const unenforced = peace && policy === 'war'
+  const answers = unenforced ? changes : [enforce, ...changes]
+  const prompt = unenforced ? 'Oath of Peace: change the Imperial Policy from War' : 'Enforce the Imperial Policy, or change it'
   return {
     state: said(state, `Edicts: ${firstRegent} governs the Imperial Reach under ${POLICY_NAME[policy]}`),
-    continue: C.ask(firstRegent, [enforce, ...changes], 'Enforce the Imperial Policy, or change it'),
+    continue: C.ask(firstRegent, answers, prompt),
   }
 }
 
@@ -402,12 +410,32 @@ export function performCollect(state: GameState, action: Action): RuleResult {
         .filter((id) => parseResourceToken(id).resource === resource)
         .at(-1)
     if (token === undefined) throw new Error(`${payer} holds no ${resource} to collect`)
+    // Arsenal Keepers: a Weapon taken "even when you are taking it for the Imperial Trust" may go
+    // on the card instead (`peacekeeper.ts`). The collection is asked again with the answer.
+    const arsenal = action['arsenal'] as boolean | undefined
+    if (arsenal === undefined && asksOnCollect(state, faction, payer, resource)) {
+      return {
+        state,
+        continue: C.ask(
+          faction,
+          [
+            { ...action, arsenal: true, label: 'Put the Weapon on Arsenal Keepers' },
+            { ...action, arsenal: false, label: 'Put the Weapon in the Imperial Trust' },
+          ],
+          'Arsenal Keepers: you are taking a Weapon for the Imperial Trust. Put it on the card instead?',
+        ),
+      }
+    }
+    if (arsenal !== undefined && !asksOnCollect(state, faction, payer, resource)) {
+      throw new Error(`${faction} may not put this ${resource} on Arsenal Keepers`)
+    }
     const line =
       payer === faction
         ? `${faction} added ${resource} to the Imperial Trust`
         : frozen !== undefined
           ? `${faction} collected ${resource} from ${payer}'s ${frozen.from} for the Imperial Trust`
           : `${faction} collected ${resource} from ${payer} for the Imperial Trust`
+    if (arsenal === true) return { state: collectOntoArsenal(said(state, line), faction, token), continue: C.then(then) }
     return {
       state: { ...said(state, line), resources: move(state.resources, token, TRUST) },
       continue: C.then(then),

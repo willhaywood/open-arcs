@@ -172,6 +172,22 @@ export {
   richerTypes,
 } from './pirate.js'
 export {
+  ARSENAL,
+  ARSENAL_RAID_KEYS,
+  FOR_A_WEAPON,
+  FOR_A_WEAPONS_PLANET,
+  PEACEKEEPER_ACT_TWO,
+  PEACEKEEPER_OBJECTIVE,
+  arsenalHolder,
+  arsenalOf,
+  arsenalTokens,
+  oathHolder,
+  peacekeeperScore,
+  weaponsHeld,
+  weaponsPlanets,
+} from './peacekeeper.js'
+export { fleetOnMap } from './replenish.js'
+export {
   BREAKING_WORLDS,
   BREAKING_WORLDS_FROM,
   FOR_A_BREAK,

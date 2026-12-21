@@ -417,6 +417,30 @@ export interface CampaignState {
    * before the first was built, so that their state is as it was.
    */
   readonly scrappedEdicts: readonly string[] | undefined
+  /**
+   * Arsenal Keepers' holder and the Weapons in their slots they did not take with the card on:
+   * those they held as they gained it, and those they chose to keep (`peacekeeper.ts`). A Weapon
+   * is asked about once. Undefined while nobody holds the card, as in every game without it.
+   */
+  readonly arsenal: ArsenalKept | undefined
+  /**
+   * The players whose cities the Oath of Peace sent home, to settle their slots, and what play was
+   * about to do when the first was asked (`peacekeeper.ts`). Undefined at every other time.
+   */
+  readonly oathSettles: OathSettles | undefined
+}
+
+/** The Weapons Arsenal Keepers' holder has and was not asked about (`peacekeeper.ts`). */
+export interface ArsenalKept {
+  readonly holder: FactionId
+  readonly kept: readonly string[]
+}
+
+/** Owners settling their slots after the Oath of Peace sent a city home (`peacekeeper.ts`). */
+export interface OathSettles {
+  readonly owners: readonly FactionId[]
+  /** What play was about to do when the first owner was asked. Undefined until they are. */
+  readonly resume: Continue | undefined
 }
 
 /** The Planet Breaker's Hammer Fragments (`planet-breaker.ts`). */
@@ -516,6 +540,8 @@ const NOT_STARTED: CampaignState = {
   sycophants: undefined,
   laws: undefined,
   scrappedEdicts: undefined,
+  arsenal: undefined,
+  oathSettles: undefined,
 }
 
 /**

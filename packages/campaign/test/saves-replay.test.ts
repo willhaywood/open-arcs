@@ -18,9 +18,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  ARSENAL_KEEPERS,
   CourtPile,
   GUILD_OVERSEERS,
   Location,
+  OATH_OF_PEACE,
   PLANET_HAMMER,
   REFUGEES,
   PIRATE_FLEET,
@@ -72,6 +74,8 @@ import {
   objectiveOf,
   openSlots,
   PATHFINDER_START,
+  PEACEKEEPER_OBJECTIVE,
+  arsenalOf,
   playerToTheRight,
   planetBreakerOf,
   portalSearch,
@@ -125,7 +129,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -900,6 +904,43 @@ describe('the Magnate\'s saves', () => {
     const after = applyExternal(asked, picks[0]!, registry)
     expect(free(after)).toBe(free(result) + 1)
     expect(locationOf(after.state.courtCards, card)).toBe(UNDER_BREAKING_WORLDS)
+  })
+
+  it("the Peacekeeper's setup: a game of two in Act II, its player at a ship to place, the cards and marker given", () => {
+    const { options, result } = load('peacekeeper-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const keeper = result.continue.faction
+    expect(options.factions).toHaveLength(2)
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[keeper]).toBe('peacekeeper')
+    expect(result.continue.actions.every((a) => a.type === 'campaign/replenish')).toBe(true)
+    expect(result.continue.actions).toHaveLength(result.state.board.systems.length)
+    expect(hasGuild(result.state, keeper, ARSENAL_KEEPERS)).toBe(true)
+    expect(result.state.lores[keeper]).toContain(OATH_OF_PEACE)
+    expect(objectiveOf(result.state, keeper)).toBe(PEACEKEEPER_OBJECTIVE[2])
+  })
+
+  it("Arsenal Keepers' question: the Peacekeeper took a Weapon; onto the card, it is there and not in a slot", () => {
+    const { result } = load('peacekeeper-arsenal.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const keeper = result.continue.faction
+    expect(campaignState(result.state).fates[keeper]).toBe('peacekeeper')
+    expect(result.continue.actions.map((a) => [a.type, a['onto']])).toEqual([
+      ['campaign/arsenal', true],
+      ['campaign/arsenal', false],
+    ])
+    const token = result.continue.actions[0]!['token'] as string
+    const onto = applyExternal(result, result.continue.actions[0]!, registry)
+    expect(arsenalOf(onto.state, keeper)).toContain(token)
+  })
+
+  it('the Edicts with the Peacekeeper the First Regent: no answer of War among them', () => {
+    const { result } = load('peacekeeper-edicts.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const keeper = result.continue.faction
+    expect(campaignState(result.state).fates[keeper]).toBe('peacekeeper')
+    expect(result.continue.actions.some((a) => a.type === 'campaign/policy-switch')).toBe(true)
+    expect(result.continue.actions.every((a) => a['to'] !== 'war' && !/War/.test(String(a['label'])))).toBe(true)
   })
 
   it("a Flagship's system: red, the Pathfinder, asked at Act II's setup, before its first chapter, with nothing gained yet", () => {

@@ -30,6 +30,8 @@ import {
   INFORMANTS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  ARSENAL_KEEPERS,
+  OATH_OF_PEACE,
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
@@ -388,7 +390,15 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     when: 'at any time',
   },
   pacifist: { name: 'Pacifist', set: 14, actTwo: 1, cards: [] },
-  peacekeeper: { name: 'Peacekeeper', set: 15, actTwo: 1, cards: [] },
+  peacekeeper: {
+    name: 'Peacekeeper',
+    objective: 'Restrict the Weapons Supply and Control the Arms Manufacturers',
+    set: 15,
+    actTwo: 1,
+    cards: [OATH_OF_PEACE, ARSENAL_KEEPERS],
+    advances: ['1 for each Weapon they have', '1 for each Weapons planet they control'],
+    when: 'at the end of each chapter',
+  },
   warden: { name: 'Warden', set: 16, actTwo: 1, cards: [] },
 
   // The "C" fates, drawn for Act III. None is built: a name and a set, read off the Fate cards.

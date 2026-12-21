@@ -312,6 +312,9 @@ const MAP = [
   'campaign/blight-speaker-scrap',
   'campaign/blight-speaker-replenish',
   'campaign/blight-speaker-spawn',
+  // Campaign: the replenish the Peacekeeper's setup shares with the fates drawn for Act II after it
+  // (`replenish.ts`). A system pick, as the Blight Speaker's is.
+  'campaign/replenish',
   // Campaign: the system a player's new Flagship is placed in. A system pick.
   'campaign/flagship-place',
   // Campaign: the Pirate's Act II setup, a ship to a gate when the supply is short. A system pick.
@@ -440,6 +443,8 @@ const MODAL = [
   'campaign/struggle-give',
   // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
   'campaign/pirate-stash',
+  // Campaign: whether a Weapon Arsenal Keepers' holder took goes onto the card. Two labels.
+  'campaign/arsenal',
   // Campaign: whether Tax Collectors takes the tax from an Outlaw's board. Two labels.
   'campaign/tax-collectors',
   /*

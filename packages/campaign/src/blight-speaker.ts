@@ -53,6 +53,7 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, Syst
 
 import { blightToPlace } from './blight.js'
 import type { FateAct } from './fate-acts.js'
+import { FLEET_REPLENISHED, performReplenish, replenishNext as replenish } from './replenish.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by the number of players: the clock on the objective card. */
@@ -61,8 +62,8 @@ export const BLIGHT_SPEAKER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 1
 /** "Scrap 2 Loyal ships from your supply or the map." */
 export const SHIPS_SCRAPPED = 2
 
-/** "Until you have 8 Loyal ships on the map." */
-export const FLEET_REPLENISHED = 8
+/** "Until you have 8 Loyal ships on the map" (`replenish.ts`). */
+export { FLEET_REPLENISHED }
 
 /** "Advance 1 each time you place Blight on the map using your Spore Ships card." */
 export const FOR_A_SPAWN = 1
@@ -103,14 +104,6 @@ const Scrap = (faction: FactionId, figure: FigureId, left: number, then: Action,
   label,
 })
 
-const Replenish = (faction: FactionId, system: SystemId, then: Action): Action => ({
-  type: 'campaign/blight-speaker-replenish',
-  faction,
-  system,
-  then,
-  label: `Place a ship in ${system}`,
-})
-
 /**
  * The ships a scrap may take: one from the supply, and one from each stack on the map. Ships
  * alike in one place are one choice, so a system with fresh and damaged ships offers one of each.
@@ -131,11 +124,11 @@ function scrapChoices(state: GameState, faction: FactionId, left: number, then: 
 
 /** The next ship to scrap is asked for, `left` of them still owed, and then the fleet is replenished. */
 function scrapNext(state: GameState, faction: FactionId, left: number, then: Action): RuleResult {
-  if (left <= 0) return replenishNext(state, faction, then, false)
+  if (left <= 0) return replenishNext(state, faction, then)
   const choices = scrapChoices(state, faction, left, then)
   if (choices.length === 0) {
     const short = said(state, `${faction} has no Loyal ship left in their supply or on the map to scrap`)
-    return replenishNext(short, faction, then, false)
+    return replenishNext(short, faction, then)
   }
   return {
     state,
@@ -144,30 +137,11 @@ function scrapNext(state: GameState, faction: FactionId, left: number, then: Act
 }
 
 /**
- * "Replenish your fleet": the next ship is asked for while fewer than 8 Loyal ships are on the
- * map and the supply has one, and then the setup goes on. `placed` is whether one has been.
+ * "Replenish your fleet" (`replenish.ts`), with the Blight Speaker's own action, which its journals
+ * hold.
  */
-function replenishNext(state: GameState, faction: FactionId, then: Action, placed: boolean): RuleResult {
-  const fleet = shipsOnMap(state, faction).length
-  if (fleet >= FLEET_REPLENISHED) {
-    const lines = placed ? [] : [`${faction} has ${count(fleet, 'Loyal ship')} on the map and places none`]
-    return { state: said(state, ...lines), continue: C.then(then) }
-  }
-  if (shipsInSupply(state, faction).length === 0) {
-    return {
-      state: said(state, `${faction} has no ship left in their supply to place, with ${fleet} on the map`),
-      continue: C.then(then),
-    }
-  }
-  return {
-    state,
-    continue: C.ask(
-      faction,
-      state.board.systems.map((s) => Replenish(faction, s, then)),
-      `Blight Speaker: replenish your fleet, a ship in any system (${fleet} of ${FLEET_REPLENISHED} on the map)`,
-    ),
-  }
-}
+const replenishNext = (state: GameState, faction: FactionId, then: Action): RuleResult =>
+  replenish(state, faction, 'campaign/blight-speaker-replenish', 'Blight Speaker', then)
 
 /** The setup side of the objective card. It stops to ask for each ship scrapped and each one placed. */
 function setUpBlightSpeaker(state: GameState, faction: FactionId, then: Action): RuleResult {
@@ -208,25 +182,6 @@ function performScrap(state: GameState, action: Action): RuleResult {
     damaged: state.damaged.filter((id) => id !== figure),
   }
   return scrapNext(next, faction, left - 1, action['then'] as Action)
-}
-
-function performReplenish(state: GameState, action: Action): RuleResult {
-  const faction = action['faction'] as FactionId
-  const system = action['system'] as SystemId
-  if (!state.board.systems.includes(system)) throw new Error(`${system} is not a system in play`)
-  if (shipsOnMap(state, faction).length >= FLEET_REPLENISHED) {
-    throw new Error(`${faction} has ${FLEET_REPLENISHED} Loyal ships on the map`)
-  }
-  const ship = shipsInSupply(state, faction)[0]
-  if (ship === undefined) throw new Error(`${faction} has no ship in their supply`)
-  const next: GameState = { ...state, figures: move(state.figures, ship, Location.system(system)) }
-  const fleet = shipsOnMap(next, faction).length
-  return replenishNext(
-    said(next, `${faction} placed a fresh ship in ${system}: ${fleet} of ${FLEET_REPLENISHED} on the map`),
-    faction,
-    action['then'] as Action,
-    true,
-  )
 }
 
 // --- The objective -------------------------------------------------------------------------------
@@ -348,7 +303,7 @@ export function perform(state: GameState, action: Action, advance: Advance): Rul
     case 'campaign/blight-speaker-scrap':
       return performScrap(state, action)
     case 'campaign/blight-speaker-replenish':
-      return performReplenish(state, action)
+      return performReplenish(state, action, 'Blight Speaker')
     case 'campaign/blight-speaker-spawn':
       return performSpawn(state, action, advance)
     default:

@@ -31,7 +31,7 @@ import type { Resource } from '../resources.js'
 import { shuffle } from '../rng.js'
 import type { Ambition, GameState } from '../state.js'
 import { contentsOf, move, moveAll } from '../tracker.js'
-import { afterDeclarePeek, takeAmbitionMarker } from './ambitions.js'
+import { afterDeclarePeek, mayDeclare, takeAmbitionMarker } from './ambitions.js'
 
 /** Entry point: fire the Vox card `card` just secured by `faction`, then continue to `then`. */
 export const VoxTrigger = (faction: FactionId, card: string, then: unknown): Action => ({
@@ -107,7 +107,7 @@ function populistDemands(state: GameState, faction: FactionId, card: string, the
   if (state.ambitionable.length === 0) {
     return C.then(Done(faction, card, then))
   }
-  const options: Action[] = state.ambitions.map((a) => ({
+  const options: Action[] = state.ambitions.filter((a) => mayDeclare(state, faction, a)).map((a) => ({
     type: 'vox/populist',
     faction,
     ambition: a,

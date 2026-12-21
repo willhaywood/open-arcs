@@ -61,6 +61,7 @@ import { COUNCIL_SLOT } from './court.js'
 import { TRUST } from './edicts.js'
 import { boardPieces, isShiplike, slotLabel } from './flagship.js'
 import { LEAGUE } from './magnate.js'
+import { ARSENAL } from './peacekeeper.js'
 import { COURT_SCRAP } from './effects.js'
 import { resolveFate } from './resolution.js'
 import { campaignState, withCampaignState } from './state.js'
@@ -202,7 +203,8 @@ function clearPieces(state: GameState): GameState {
 
   let resources = next.resources
   let frozen = 0
-  for (const pile of [TRUST, LEAGUE]) {
+  // Arsenal Keepers' pile is registered at the Peacekeeper's setup, so an older game has none.
+  for (const pile of [TRUST, LEAGUE, ARSENAL]) {
     if (!resources.contents.has(pile)) continue
     for (const token of contentsOf(resources, pile).filter(isResourceToken)) {
       resources = move(resources, token, ResourceSlot.supply(parseResourceToken(token).resource))

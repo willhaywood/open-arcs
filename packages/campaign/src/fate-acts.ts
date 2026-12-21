@@ -26,6 +26,7 @@ import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
 import { PATHFINDER_ACT_TWO } from './pathfinder.js'
+import { PEACEKEEPER_ACT_TWO } from './peacekeeper.js'
 import { PIRATE_ACT_TWO } from './pirate.js'
 import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
 import { campaignState } from './state.js'
@@ -68,7 +69,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   pirate: { 2: PIRATE_ACT_TWO },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
   pacifist: {},
-  peacekeeper: {},
+  peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
   warden: {},
   overlord: {},
   survivalist: {},
@@ -91,6 +92,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   pathfinder: { 2: 3 },
   hegemon: { 2: 4 },
   'planet-breaker': { 2: 5 },
+  peacekeeper: { 2: 18 },
 }
 
 /**
