@@ -48,6 +48,7 @@ import {
   heldCard,
   heldTokens,
   keepersTrustBars,
+  mayDeclare,
   move,
   parseFigureId,
   parseResourceToken,
@@ -199,7 +200,7 @@ export function performLesserRegent(state: GameState, action: Action): RuleResul
   const card = action['card'] as string
   const then = action['then'] as Action
   if (!securedCards(state, faction).includes(card)) throw new Error(`${faction} does not hold ${card}`)
-  const options: Action[] = state.ambitions.map((ambition) => ({
+  const options: Action[] = state.ambitions.filter((a) => mayDeclare(state, faction, a)).map((ambition) => ({
     type: 'campaign/lesser-regent-declare',
     faction,
     card,

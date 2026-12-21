@@ -88,6 +88,12 @@ export const GOLEM_HEARTH = 'f05-03'
 export const PIRATE_HOARD = 'f12-02'
 
 /**
+ * Oath of Peace, the Peacekeeper's lore. What it forbids and the Trophies it returns are the
+ * campaign's to resolve.
+ */
+export const OATH_OF_PEACE = 'f15-02'
+
+/**
  * Song of the Banner, the Hegemon's lore. Its two actions, Call Spirits and Call Bodies, are the
  * campaign's to resolve, and so is the adjacency it gives between the planets with Banners.
  */
@@ -114,6 +120,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(GOLEM_BEACON, 'Golem Beacon', 'fate'),
   lore(GOLEM_HEARTH, 'Golem Hearth', 'fate'),
   lore(PIRATE_HOARD, 'Pirate Hoard', 'fate'),
+  lore(OATH_OF_PEACE, 'Oath of Peace', 'fate'),
   lore(SONG_OF_THE_BANNER, 'Song of the Banner', 'fate'),
   lore(PLANET_HAMMER, 'Planet Hammer', 'fate'),
   lore(BOOK_OF_LIBERATION, 'Book of Liberation', 'fate'),

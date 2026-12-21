@@ -54,6 +54,7 @@ import {
   gain,
   hasGuild,
   isProtected,
+  mayDeclare,
   move,
   moveAll,
   overflowThen,
@@ -187,7 +188,9 @@ export function performLiaisonTake(state: GameState, action: Action): RuleResult
 export function liaisonPreludes(state: GameState, faction: FactionId, then: Action): readonly Action[] {
   if (state.hooks.mayUseGuildActions?.(state, faction) === false) return []
   if (state.ambitionable.length === 0 || recoverSlots(state).length === 0) return []
-  return LIAISONS.filter((l) => hasGuild(state, faction, l.id)).map((l) => ({
+  // A Liaison only declares its own ambition, so one whose ambition its holder may not declare is
+  // not offered (`RuleHooks.mayDeclare`).
+  return LIAISONS.filter((l) => hasGuild(state, faction, l.id) && mayDeclare(state, faction, l.ambition)).map((l) => ({
     type: 'campaign/liaison',
     faction,
     card: l.id,

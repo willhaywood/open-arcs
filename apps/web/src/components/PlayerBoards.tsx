@@ -14,6 +14,7 @@
 
 import {
   AGENTS_PER_FACTION,
+  ARSENAL_KEEPERS,
   CardLocation,
   Location,
   RESOURCES,
@@ -36,6 +37,7 @@ import type { SlotGroupInfo, SlotInfo } from '../slots.js'
 import {
   CLUES_TO_THE_PORTAL,
   FATE,
+  arsenalOf,
   HEARTH,
   POLICY_NAME,
   campaignState,
@@ -99,6 +101,11 @@ interface FactionBoard {
    * frozen and count toward this player's ambitions.
    */
   league: readonly Resource[]
+  /**
+   * Campaign only, and only for Arsenal Keepers' holder: the Weapons on the card. They are frozen,
+   * count toward this player's ambitions, and are raided at 2 keys each.
+   */
+  arsenal: readonly Resource[]
   /** Campaign only, and only for the Golem Hearth's holder: the Golems on it, by the face each shows. */
   hearth: readonly TokenArt[]
   /**
@@ -180,6 +187,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
           }
         : undefined,
     league: leagueHolder(state) === faction ? leagueTokens(state).map((id) => parseResourceToken(id).resource) : [],
+    arsenal: arsenalOf(state, faction).map((id) => parseResourceToken(id).resource),
     hearth:
       hasLore(state, faction, GOLEM_HEARTH) && state.resources.contents.has(HEARTH)
         ? contentsOf(state.resources, HEARTH).map((id) => tokenArt(state, id))
@@ -810,12 +818,14 @@ function Secured({
     <div className={`pb-guilds${mini ? ' mini' : ''}`}>
       {board.secured.map((cardId) => {
         const card = courtCard(cardId)
-        // The Magnate's Merchant League carries resources of its own, frozen and scoring.
-        const held = cardId === MERCHANT_LEAGUE ? board.league : []
+        // The Magnate's Merchant League carries resources of its own, frozen and scoring, and the
+        // Peacekeeper's Arsenal Keepers Weapons, frozen, scoring and raided at 2 keys each.
+        const held = cardId === MERCHANT_LEAGUE ? board.league : cardId === ARSENAL_KEEPERS ? board.arsenal : []
+        const raidWords = cardId === ARSENAL_KEEPERS ? ', each raided at 2 keys' : ''
         const heldWords =
           held.length === 0
             ? ''
-            : `. On it, frozen and counted toward your ambitions: ${[...new Set(held)].map((r) => `${held.filter((h) => h === r).length} ${r}`).join(', ')}`
+            : `. On it, frozen and counted toward your ambitions${raidWords}: ${[...new Set(held)].map((r) => `${held.filter((h) => h === r).length} ${r}`).join(', ')}`
         return (
           <button
             key={cardId}

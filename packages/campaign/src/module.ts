@@ -170,6 +170,8 @@ import { performLeague, performLeagueGain } from './magnate.js'
 import { perform as performHegemon, songAsk, takesSong } from './hegemon.js'
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
+import { perform as performPeacekeeper } from './peacekeeper.js'
+import { perform as performReplenish } from './replenish.js'
 import {
   hammerAsk,
   perform as performPlanetBreaker,
@@ -316,6 +318,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performHegemon,
   performPirate,
   performPlanetBreaker,
+  performPeacekeeper,
+  performReplenish,
   performFlagship,
   performFlagshipMoves,
 ]

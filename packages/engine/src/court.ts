@@ -291,6 +291,12 @@ export const SPORE_SHIPS = 'f13-02'
 export const PIRATE_FLEET = 'f12-03'
 
 /**
+ * Arsenal Keepers, the Peacekeeper's Guild card. The Weapons it holds, and the question of what
+ * goes on it, are the mode's.
+ */
+export const ARSENAL_KEEPERS = 'f15-03'
+
+/**
  * Sycophants, the Planet Breaker's Guild card. Its holder keeps it when they Provoke Outrage, and
  * the ships it places then are the mode's to offer. Its Prelude places 3 ships, as a ship
  * placer's does (`prelude.ts`).
@@ -344,6 +350,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(FAITHFUL_DISCIPLES, 'Faithful Disciples', 'Relic', 0),
   guild(SPORE_SHIPS, 'Spore Ships', 'Psionic', 0),
   guild(PIRATE_FLEET, 'Pirate Fleet', 'Weapon', 0),
+  guild(ARSENAL_KEEPERS, 'Arsenal Keepers', 'Weapon', 0),
   { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0), keptOnOutrage: true },
   guild(FORGEWORLD_REFUGEES, 'Forgeworld Refugees', 'Material', 2),
   guild(BLAZEWORLD_REFUGEES, 'Blazeworld Refugees', 'Fuel', 2),

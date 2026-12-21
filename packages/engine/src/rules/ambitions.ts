@@ -223,6 +223,19 @@ export function wouldPlace(state: GameState, faction: FactionId, ambition: Ambit
   return mine === Math.max(...values.filter((v) => v < max)) && at(mine) === 1
 }
 
+/**
+ * Whether `faction` may declare `ambition` (`RuleHooks.mayDeclare`). Every place that offers a
+ * declaration asks this of each ambition it would offer.
+ */
+export function mayDeclare(state: GameState, faction: FactionId, ambition: Ambition): boolean {
+  return state.hooks.mayDeclare?.(state, faction, ambition) !== false
+}
+
+/** Whether a place `faction` takes in `ambition` pays it Power (`RuleHooks.scoresPower`). */
+function scoresPower(state: GameState, faction: FactionId, ambition: Ambition): boolean {
+  return state.hooks.scoresPower?.(state, faction, ambition) !== false
+}
+
 /** Whether `faction` would take a place in any declared ambition if it scored now. */
 export function placesInDeclared(state: GameState, faction: FactionId): boolean {
   return state.declared.some((d) => wouldPlace(state, faction, d.ambition))
@@ -272,8 +285,9 @@ function performCheckDeclare(
 ): RuleResult {
   // The card just led, read from the lead: a mode may let it declare any ambition (`declaresAny`).
   const led = state.lead?.cardId
-  const eligible =
+  const eligible = (
     led !== undefined && state.hooks.declaresAny?.(state, led) === true ? AMBITIONS : ambitionsForStrength(strength)
+  ).filter((a) => mayDeclare(state, faction, a))
   // An ambition can only be declared while a marker is available this chapter.
   const canDeclare = eligible.length > 0 && state.ambitionable.length > 0
   if (!canDeclare) {
@@ -592,6 +606,8 @@ function payBonuses(
   const bonus = state.hooks.ambitionBonus
   if (bonus === undefined) return
   for (const f of state.factions) {
+    // A player the ambition pays nothing takes none of its bonus either.
+    if (!scoresPower(state, f, ambition)) continue
     const got = bonus(state, f, ambition)
     if (got === undefined || got.power === 0) continue
     power[f] = (power[f] ?? 0) + got.power
@@ -656,14 +672,18 @@ function performScore(state: GameState): RuleResult {
         // with the second-place value — HRF reassigns `p` wholesale (game-common.scala:2397), which
         // is what the card means by "don't get bonus city Power": the city bonus goes too.
         const demoted = demotesFirst(state, first, ambition)
-        const won = demoted ? low : high + bonus
+        // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`).
+        const unpaid = !scoresPower(state, first, ambition)
+        const won = unpaid ? 0 : demoted ? low : high + bonus
         power[first] = (power[first] ?? 0) + won
         winners.push(first)
         ambitionWins.push({ faction: first, ambition, power: won })
         log.push(
-          demoted
-            ? `${first} won ${ambition} but takes only ${won} power (their leader)`
-            : `${first} won ${ambition} for ${won} power`,
+          unpaid
+            ? `${first} won ${ambition} but takes no power`
+            : demoted
+              ? `${first} won ${ambition} but takes only ${won} power (their leader)`
+              : `${first} won ${ambition} for ${won} power`,
         )
       }
 
@@ -677,12 +697,15 @@ function performScore(state: GameState): RuleResult {
           // The same two traits zero a second place (game-common.scala:2483), and Proud zeroes
           // anything that is not an outright win.
           const zeroed = demotesFirst(state, second, ambition) || hasTrait(state, second, 'Proud')
-          const got = zeroed ? 0 : low
+          const unpaid = !scoresPower(state, second, ambition)
+          const got = zeroed || unpaid ? 0 : low
           power[second] = (power[second] ?? 0) + got
           log.push(
-            zeroed
-              ? `${second} placed second in ${ambition} but takes no power (their leader)`
-              : `${second} placed second in ${ambition} for ${got} power`,
+            unpaid
+              ? `${second} placed second in ${ambition} but takes no power`
+              : zeroed
+                ? `${second} placed second in ${ambition} but takes no power (their leader)`
+                : `${second} placed second in ${ambition} for ${got} power`,
           )
         }
       }
@@ -698,11 +721,14 @@ function performScore(state: GameState): RuleResult {
         // explicitly not first place, so a Proud faction takes nothing from one — the trait's
         // whole cost, since tying is the common outcome it now refuses.
         const proud = hasTrait(state, f, 'Proud')
-        power[f] = (power[f] ?? 0) + (proud ? 0 : low)
+        const unpaid = !scoresPower(state, f, ambition)
+        power[f] = (power[f] ?? 0) + (proud || unpaid ? 0 : low)
         log.push(
-          proud
-            ? `${f} tied ${ambition} but takes no power (their leader)`
-            : `${f} tied ${ambition} for ${low} power`,
+          unpaid
+            ? `${f} tied ${ambition} but takes no power`
+            : proud
+              ? `${f} tied ${ambition} but takes no power (their leader)`
+              : `${f} tied ${ambition} for ${low} power`,
         )
       }
     }

@@ -139,8 +139,10 @@ function uprisingSystems(
       a.type === 'campaign/rogue-admirals-place' ||
       // And the Warrior Golem's system, where every damaged ship is destroyed.
       a.type === 'campaign/golem-warrior' ||
-      // The Blight Speaker's replenishing ship, and the system whose Blight Spore Ships spawns.
+      // The Blight Speaker's replenishing ship, and the system whose Blight Spore Ships spawns. And
+      // the replenishing ship of the fates that share it (`replenish.ts`).
       a.type === 'campaign/blight-speaker-replenish' ||
+      a.type === 'campaign/replenish' ||
       a.type === 'campaign/blight-speaker-spawn' ||
       // A new Flagship's system.
       a.type === 'campaign/flagship-place' ||
@@ -252,7 +254,7 @@ const isWayOut = (a: Action): boolean => a.type === 'action/skip' || a.type === 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
 const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', ...Object.keys(SCRAPS)]
 
-/** Campaign: a player's ships on the map, which the Blight Speaker's replenishing counts up to 8. */
+/** Campaign: a player's ships on the map, which a replenishing fleet counts up to 8. */
 function fleetOnMap(state: GameState, faction: string): number {
   return state.board.systems.reduce((n, s) => {
     const ships = contentsOf(state.figures, Location.system(s)).filter((id) => {
@@ -1395,7 +1397,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
                       : placeType === 'campaign/golem-warrior'
                         ? 'Warrior Golem — click a system to destroy every damaged ship in it'
-                        : placeType === 'campaign/blight-speaker-replenish'
+                        : placeType === 'campaign/blight-speaker-replenish' || placeType === 'campaign/replenish'
                           ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                           : placeType === 'campaign/blight-speaker-spawn'
                             ? 'Spawn — click a system where you control a fresh Blight'

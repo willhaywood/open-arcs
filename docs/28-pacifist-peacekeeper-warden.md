@@ -306,6 +306,43 @@ missing.
 **Size: medium to large.** Small rules, but the Oath touches every declaration, the scoring and
 every Trophy, and Arsenal Keepers every gain. The reference's file is about 250 lines.
 
+### 3.1 As built (PR B1)
+
+Built as above, at rules version 18 (`BUILT_FROM`), in `packages/campaign/src/peacekeeper.ts`.
+What the build settled where the rulings left a choice:
+
+- *The shared replenish* is `replenish.ts`. The Blight Speaker keeps its own action,
+  `campaign/blight-speaker-replenish`, which its journals hold; the Peacekeeper's is
+  `campaign/replenish`, which names the fate for the question. B2 and B3 use it too.
+- *The engine hooks.* `mayDeclare` is read at the six places (ruling 5): a played card, Galactic
+  Bards, Tycoon's Ambition and Populist Demands in the engine, the Lesser Regent and the Liaisons
+  in the campaign. `scoresPower` zeroes a place and its `ambitionBonus` too, and logs "takes no
+  power". `beforeSettle` is read at the top of `overflowThen`.
+- *The Trophies* (ruling 7) go back from one `interrupt`, whatever their source. A city sends its
+  owner to settle their slots, the step it broke into kept and resumed after, as Sycophants'
+  offer is. The question to confirm: a city reaches the Oath's holder by battle or by a Summit's
+  deal. In battle the step resumed is the next hit or the Confirm, built from pieces, and the raid
+  is built after the owner settles. A deal goes on to a `then` that settles both players, so
+  nothing is resumed stale. *Verified for these two.*
+- *Taking a Weapon* (ruling 12). The question to confirm: not every gain reaches `overflowThen`.
+  The guild Preludes that fill slots, Ambitious, Resettle, the Pathfinder's search and the raid's
+  take into an open slot do not. So the campaign asks in two more places: on a steal as it is
+  placed (`stealInto`, which covers raids and Silver-Tongues), and between steps (`interrupt`)
+  for a Weapon still not asked about, before the next step that is not a question. A Weapon taken
+  just before a question is asked about after it.
+- *Weapons held as the card is gained* were not taken, so they are not asked about. The
+  `interrupt` notes them the first time it sees a new holder (campaign state `arsenal`).
+- *A Weapon collected for the Trust* is asked about as the collection is made, the collection
+  asked again with the answer (`arsenal: true` or `false`). Their own Weapon added to the Trust is
+  not taken.
+- *Arsenal Keepers' Weapons* are offered to a rival's Demand and steal as frozen resources, with
+  `from: 'Arsenal Keepers'`.
+- *Saves.* Three new ones, in games of two: the setup's replenish, Arsenal Keepers' question, and
+  the Edicts with the Peacekeeper the First Regent. A declaration without Warlord needs a 7, which
+  those games do not play; `peacekeeper.test.ts` shows it at every place.
+- *Same-seed.* 72 campaign games of two, three and four, recorded under no version and under 17,
+  played to the end on main's engine and on this one: the same log, line for line.
+
 ## 4. The Warden (F16)
 
 **Setup.** Take the 6 Seat tokens. Gain Claims of Nobility. Put the 6 Lord titles in the supply.

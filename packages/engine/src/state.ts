@@ -136,6 +136,25 @@ export interface RuleHooks {
     ambition: Ambition,
   ) => { readonly power: number; readonly why: string } | undefined
   /**
+   * Whether a place `faction` takes in `ambition` pays it Power. `false` ranks the player as ever,
+   * so they still keep a rival from a place, and pays them nothing for it: the campaign's Oath of
+   * Peace, on Warlord. With no answer, a place pays.
+   */
+  readonly scoresPower?: (state: GameState, faction: FactionId, ambition: Ambition) => boolean | undefined
+  /**
+   * Whether `faction` may declare `ambition`, wherever a declaration is offered: a played card,
+   * a card that declares, or a Prelude that does. `false` leaves it out. The campaign's Oath of
+   * Peace, on Warlord. With no answer, they may.
+   */
+  readonly mayDeclare?: (state: GameState, faction: FactionId, ambition: Ambition) => boolean | undefined
+  /**
+   * A question a mode asks `faction` about resources they have just taken, before their slots are
+   * settled (`overflowThen`): the campaign's Arsenal Keepers, which takes a Weapon instead of a
+   * slot. Its answers go back to `overflowThen` with `then`. With no answer, the slots are
+   * settled as ever.
+   */
+  readonly beforeSettle?: (state: GameState, faction: FactionId, then: Action) => Continue | undefined
+  /**
    * The cards of the action deck, in the canonical order a chapter shuffles from. Base: the suit
    * cards for the player count. A mode adds cards that are not suit cards (`isSuitCard`) and
    * gives them their play.

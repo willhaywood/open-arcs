@@ -2304,6 +2304,9 @@ function slotsSettled(state: GameState, faction: FactionId): boolean {
  * `C.then(then)`.
  */
 export function overflowThen(state: GameState, faction: FactionId, then: PipReturn): Continue {
+  // A mode's question about what was just taken comes first, and comes back here once answered.
+  const asked = state.hooks.beforeSettle?.(state, faction, then as Action)
+  if (asked !== undefined) return asked
   if (slotsSettled(state, faction)) return C.then(then as Action)
   return offerArrange(state, faction, then)
 }

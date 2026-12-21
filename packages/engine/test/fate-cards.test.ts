@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ARSENAL_KEEPERS,
   BASE_COURT,
   BOOK_OF_LIBERATION,
   CAMPAIGN_VOX,
@@ -42,6 +43,7 @@ import {
   INFORMANTS,
   FAITHFUL_DISCIPLES,
   SPORE_SHIPS,
+  OATH_OF_PEACE,
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
@@ -132,6 +134,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       FAITHFUL_DISCIPLES,
       SPORE_SHIPS,
       PIRATE_FLEET,
+      ARSENAL_KEEPERS,
       SYCOPHANTS,
       ...REFUGEES,
     ])
@@ -252,6 +255,13 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(courtCard(PIRATE_HOARD)).toEqual({ id: PIRATE_HOARD, name: 'Pirate Hoard', kind: 'lore' })
   })
 
+  it("the Peacekeeper's cards: Arsenal Keepers, a protected Weapon Guild card, and Oath of Peace, lore", () => {
+    expect(courtCard(ARSENAL_KEEPERS)).toMatchObject({ id: 'f15-03', name: 'Arsenal Keepers', kind: 'guild', suit: 'Weapon', keys: 0 })
+    expect(isProtected(ARSENAL_KEEPERS)).toBe(true)
+    expect(loreCard(OATH_OF_PEACE)).toEqual({ id: 'f15-02', name: 'Oath of Peace', set: 'fate' })
+    expect(courtCard(OATH_OF_PEACE)).toEqual({ id: OATH_OF_PEACE, name: 'Oath of Peace', kind: 'lore' })
+  })
+
   it("the Hegemon's card: Song of the Banner, lore", () => {
     expect(loreCard(SONG_OF_THE_BANNER)).toEqual({ id: 'f10-04', name: 'Song of the Banner', set: 'fate' })
     expect(courtCard(SONG_OF_THE_BANNER)).toEqual({ id: SONG_OF_THE_BANNER, name: 'Song of the Banner', kind: 'lore' })
@@ -275,6 +285,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       GOLEM_BEACON,
       GOLEM_HEARTH,
       PIRATE_HOARD,
+      OATH_OF_PEACE,
       SONG_OF_THE_BANNER,
       PLANET_HAMMER,
       BOOK_OF_LIBERATION,

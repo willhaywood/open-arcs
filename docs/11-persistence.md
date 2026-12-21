@@ -133,6 +133,7 @@ The versions so far, all named after the fact:
 | 15 | PR #173 | the same five; the Admiral's Act I Resolution card is applied, and Use Imperial Foundries follows the rules booklet |
 | 16 | PR #176 | the same five; provoking Outrage discards the matching resource on Ancient Holdings too |
 | 17 | PR #177 | the same five; an Outrage provoked with no agent in supply takes the next one back |
+| 18 | PR #178 | and the Peacekeeper |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -166,6 +167,9 @@ the errata and FAQ say nothing more. From 17 the next agent back in that player'
 the slot after the step that returned it (`OUTRAGE_AGENT_OWED_FROM`, `settleOwedAgents`, docs/09).
 It asks no new question, but it moves an agent, so a game recorded under 16 or older keeps the
 empty slot.
+
+Version 18 builds the Peacekeeper for Act II (docs/28 section 3). Its three engine hooks
+(`mayDeclare`, `scoresPower`, `beforeSettle`) answer nothing in a game without it.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

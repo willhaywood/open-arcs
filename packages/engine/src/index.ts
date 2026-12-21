@@ -80,6 +80,7 @@ export {
   afterDeclarePeek,
   chapterAmbitionable,
   ambitionsForStrength,
+  mayDeclare,
   metric,
   phantomHolding,
   placesInDeclared,
@@ -211,8 +212,9 @@ export interface NewGameOptions {
  * 17. An Outrage provoked with no agent in supply takes the next agent back in that player's
  *    supply, as the rulebook's placeholder does (`OUTRAGE_AGENT_OWED_FROM`, PR #177). Under 16
  *    the slot stayed empty and the player kept the agent.
+ * 18. The Peacekeeper is built for Act II (B1 of docs/28, PR #178).
  */
-export const RULES_VERSION = 17
+export const RULES_VERSION = 18
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

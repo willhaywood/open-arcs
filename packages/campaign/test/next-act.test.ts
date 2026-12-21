@@ -345,7 +345,7 @@ describe("Act II's setup", () => {
 })
 
 describe('the gated draw', () => {
-  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker']
+  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker', 'peacekeeper']
 
   it('deals only built fates once there are enough for the table, and a player may keep only a built fate', () => {
     expect(FATE_SETS.B.filter((fate) => isBuilt(fate, 2))).toEqual(BUILT)
@@ -426,7 +426,8 @@ describe('a game played through Act II under the development option', () => {
     expect(r.state.act).toBe(2)
     expect(r.continue.reason).toMatch(/^Act II ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
     const played = campaignState(begun!).fates
-    const built = SEATS.filter((f) => isBuilt(played[f]!, 2))
+    // Built under the game's rules: it records none, so it plays under the oldest (`startGame`).
+    const built = SEATS.filter((f) => isBuilt(played[f]!, 2, begun!.rulesVersion))
     expect(built.map((f) => played[f])).toEqual(['blight-speaker', 'hegemon', 'planet-breaker'])
     for (const f of SEATS) {
       const resolution = resolutionOf(r.state, f, 2)

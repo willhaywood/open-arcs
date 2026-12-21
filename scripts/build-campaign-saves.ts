@@ -1101,6 +1101,51 @@ function pirating(ask: Ask, state: GameState, pirate: FactionId | undefined, see
 }
 
 /**
+ * The Peacekeeper (docs/28 PR B1), in games of two recorded under the rules a new game is, which
+ * deal fates built for Act II and go on into it with no option. A player dealt the Peacekeeper
+ * chooses it. One save is its setup's question, a ship to place to replenish the fleet. One is
+ * Arsenal Keepers' question after its holder took a Weapon. One is the Edicts with the Peacekeeper
+ * the First Regent, the answers of War left out. Warlord left out of a declaration needs a 7, which
+ * these games do not play: the tests show it (`peacekeeper.test.ts`).
+ */
+function peacekeeper(): Parked[] {
+  const pair: FactionId[] = ['red', 'yellow']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
+  const keys = ['setup', 'arsenal', 'edicts'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  for (let seed = 1; seed <= SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair, fates) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+      const ask = r.continue
+      const holder = r.state.act === 2 ? r.state.factions.find((f) => campaignState(r.state).fates[f] === 'peacekeeper') : undefined
+      const who = `${ask.faction}, the Peacekeeper,`
+      const park = (key: (typeof keys)[number], what: string): void => {
+        found[key] ??= { file: `peacekeeper-${key}.json`, what, seed, options, result: r }
+      }
+      const chapter = `Act II, chapter ${r.state.chapter}`
+      if (ask.faction === holder) {
+        if (ask.actions[0]!.type === 'campaign/replenish') {
+          park('setup', `${who} is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map`)
+        }
+        if (ask.actions.some((a) => a.type === 'campaign/arsenal')) {
+          park('arsenal', `${who} has taken a Weapon in ${chapter}: onto Arsenal Keepers, or kept`)
+        }
+        if (ask.actions.some((a) => a.type === 'campaign/policy-switch')) {
+          park('edicts', `${who} is the First Regent at the Edicts in ${chapter}: ${ask.actions.map((a) => String(a['label'])).join(', ')}`)
+        }
+      }
+      const chosen = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'peacekeeper')
+      r = applyExternal(r, chosen ?? summiteer(ask, seed, i), registry)
+    }
+  }
+  const missing = keys.filter((key) => found[key] === undefined)
+  if (missing.length > 0) throw new Error(`no game of two reached the Peacekeeper's ${missing.join(', ')}`)
+  return keys.map((key) => found[key]!)
+}
+
+/**
  * The Pathfinder (docs/26 PR H2), in games of three, which reach Act II with no option now that
  * fates enough are built for it. A player dealt the Pathfinder chooses it, moves the Flagship when
  * they can, and searches whenever they can. One save is its setup's secret question, asked of the
@@ -1622,6 +1667,22 @@ function kidnapOnFile(): Parked {
 }
 
 /**
+ * A save as it is on file, replayed, for when no game reaches it, described as the README on file
+ * describes it. A rules version that builds a fate changes the fates Act II deals, and with them
+ * the game a seed plays: under 18, with the Peacekeeper built, no Advocate game in `ADVOCATE_SEEDS`
+ * reaches a Copy's Liaison gain.
+ */
+function onFile(file: string): Parked {
+  const { options, result } = loadGame(readFileSync(join(OUT, file), 'utf8'), registry)
+  const row = readFileSync(join(OUT, 'README.md'), 'utf8')
+    .split('\n')
+    .find((line) => line.startsWith(`| \`${file}\` |`))
+  if (row === undefined) throw new Error(`no game reached ${file}, and the README on file does not list it`)
+  console.log(`${file}: no game reached it, so the save on file is kept as it is`)
+  return { file, what: row.split(' | ')[2]!, seed: options.seed, options, result }
+}
+
+/**
  * Blue's play in Act I for the Advocate's Resolution saves: Recover and a Guild card's Prelude
  * whenever they are offered, as `advocate` has it, and a declaration whenever one is. Random play
  * seldom completes the objective, which moves only by those two.
@@ -1704,11 +1765,7 @@ function advocateResolution(): Parked[] {
     }
   }
   const keys = ['completed', 'failed', 'attach', 'gain', 'overseers', 'struggle'] as const
-  return keys.map((key) => {
-    const parked = found[key]
-    if (parked === undefined) throw new Error(`no Advocate game in ${ADVOCATE_SEEDS} of three reached the ${key} save`)
-    return parked
-  })
+  return keys.map((key) => found[key] ?? onFile(`advocate-resolution-${key}.json`))
 }
 
 /**
@@ -2509,7 +2566,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2567,6 +2624,12 @@ const readme = [
   '`pirate-stash.json` is the Pirate\'s question after a steal, in a dialog: the Hoard or the open',
   'slot. In `pirate-fleet.json` the Pirate chooses dice where only the Pirate Fleet opens raid',
   'dice; the raid after takes resources only, one for each damaged defending ship.',
+  '',
+  'The `peacekeeper-` games are games of two, which go on into Act II with no option, and a player',
+  'dealt the Peacekeeper chose it. `peacekeeper-setup.json` is its setup\'s replenish: click a system',
+  'for a ship, until 8 are on the map. In `peacekeeper-arsenal.json` the Peacekeeper has taken a',
+  'Weapon, and is asked in a dialog: onto Arsenal Keepers, or kept. `peacekeeper-edicts.json` is the',
+  'Edicts with the Peacekeeper the First Regent, no answer of War offered.',
   '',
   'The `pathfinder-` games are games of three, which go on into Act II with no option, and a player',
   'dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup\'s secret question, asked of',

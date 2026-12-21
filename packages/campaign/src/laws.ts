@@ -58,6 +58,17 @@ import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { pathfinderPreludes, portalSearch } from './pathfinder.js'
 import { askSycophants, hammerReady, isBrokenWorld, noteSycophants, scrapRefugees, worldsReady } from './planet-breaker.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
+import {
+  arsenalBeforeSettle,
+  arsenalHolding,
+  arsenalLost,
+  arsenalRaidable,
+  catchArsenal,
+  keepOath,
+  oathForbids,
+  settleOath,
+  stealIntoArsenal,
+} from './peacekeeper.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { imperialFighting, regentAttack } from './regent-battle.js'
 import { stoneOnDeclare } from './stone-speakers.js'
@@ -146,13 +157,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`), and the
    * Merchant League's resources are its holder's (`magnate.ts`). Both are frozen, and "frozen
    * resources still add to your ambitions" (p27). Not a law: the Pirate Hoard's resources count
-   * toward its holder's ambitions, as its card reminds (`pirate.ts`).
+   * toward its holder's ambitions, as its card reminds (`pirate.ts`), and the Weapons on Arsenal
+   * Keepers are frozen and its holder's (`peacekeeper.ts`).
    */
   alsoHolds(state, faction, resource) {
     const held = [
       trustHolding(state, faction, resource),
       leagueHolding(state, faction, resource),
       hoardHolding(state, faction, resource),
+      arsenalHolding(state, faction, resource),
     ].filter((n) => n !== undefined)
     return held.length === 0 ? undefined : held.reduce((a, b) => a + b, 0)
   },
@@ -180,28 +193,35 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
 
-  // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`), and the
-  // resources on the Pirate Hoard, 2 keys each (`pirate.ts`).
+  // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`), the
+  // resources on the Pirate Hoard, 2 keys each (`pirate.ts`), and the Weapons on Arsenal Keepers,
+  // 2 keys each (`peacekeeper.ts`).
   alsoRaidable: (state, faction) => {
-    const held = [...(hearthRaidable(state, faction) ?? []), ...hoardRaidable(state, faction)]
+    const held = [...(hearthRaidable(state, faction) ?? []), ...hoardRaidable(state, faction), ...arsenalRaidable(state, faction)]
     return held.length === 0 ? undefined : held
   },
 
   // Not a law: the Pirate Hoard's resources are its holder's to spend, and a resource its holder
-  // steals may go onto it (`pirate.ts`).
+  // steals may go onto it (`pirate.ts`). A Weapon Arsenal Keepers' holder steals may go on it
+  // (`peacekeeper.ts`).
   alsoSpendable: hoardSpendable,
-  stealInto: stealIntoHoard,
+  stealInto: (state, thief, token, then) => stealIntoHoard(state, thief, token, then) ?? stealIntoArsenal(state, thief, token, then),
 
-  // Frozen resources, on the Imperial Trust and the Merchant League: no raid cost, so a raid
-  // takes none, but "Rivals can steal and take frozen resources" (p21, p27; `edicts.ts`).
+  // Not a law: a Weapon Arsenal Keepers' holder takes is asked onto the card before their slots are
+  // settled, so that one with no slot to go to may be kept there (`peacekeeper.ts`).
+  beforeSettle: arsenalBeforeSettle,
+
+  // Frozen resources, on the Imperial Trust, the Merchant League and Arsenal Keepers: "Rivals can
+  // steal and take frozen resources" (p21, p27; `edicts.ts`). The first two have no raid cost, so
+  // a raid takes none of theirs.
   alsoStealable: (state, faction) => {
     const frozen = frozenOf(state, faction)
     return frozen.length === 0 ? undefined : frozen
   },
 
   // Not a law: Merchant League lost to a Fuel Outrage takes its resources back to the supply
-  // (`magnate.ts`).
-  cardLost: leagueLost,
+  // (`magnate.ts`), and Arsenal Keepers lost to a Weapon Outrage its Weapons (`peacekeeper.ts`).
+  cardLost: (state, faction, card) => leagueLost(state, faction, card) ?? arsenalLost(state, faction, card),
 
   // Sycophants: "When you Provoke Outrage, ... once per turn you may place 2 fresh ships at a
   // planet of the Outrage type". The offer is noted here and asked by `interrupt`
@@ -238,19 +258,29 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Trophies" (`hegemon.ts`).
   ambitionBonus: bannerPower,
 
+  // Not a law: Oath of Peace, "You cannot declare Warlord, and you gain no Power from scoring it"
+  // (`peacekeeper.ts`).
+  mayDeclare: oathForbids,
+  scoresPower: oathForbids,
+
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
   // if you are an Outlaw" (`admiral.ts`). And Sycophants' ships, once its holder has provoked
   // Outrage, and the Refugees: "Scrap this if you have the Planet Hammer" (`planet-breaker.ts`).
   // And Tax Collectors and Rogue Admirals, buried by an Outlaw as Imperial Officers is
-  // (`steward-cards.ts`, `admiral-cards.ts`).
+  // (`steward-cards.ts`, `admiral-cards.ts`). And not laws: Oath of Peace, "Return every Trophy you
+  // gain, except Blight", its owner settling a city sent home, and a Weapon Arsenal Keepers' holder
+  // takes without a question of slots, asked about before play goes on (`peacekeeper.ts`).
   interrupt: (state, next) =>
     settleGolems(state, next) ??
     buryOfficersOfOutlaws(state, next) ??
     askSycophants(state, next) ??
     scrapRefugees(state, next) ??
     buryCollectorsOfOutlaws(state, next) ??
-    buryRogueAdmiralsOfOutlaws(state, next),
+    buryRogueAdmiralsOfOutlaws(state, next) ??
+    keepOath(state, next) ??
+    settleOath(state, next) ??
+    catchArsenal(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,

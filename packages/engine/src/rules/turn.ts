@@ -72,6 +72,7 @@ import {
   chapterAmbitionable,
   afterDeclare,
   afterDeclarePeek,
+  mayDeclare,
   takeAmbitionMarker,
 } from './ambitions.js'
 import {
@@ -610,7 +611,9 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
   ) {
     const strength = parseCardId(played.cardId).strength
     const any = strength === 7 || state.hooks.declaresAny?.(state, played.cardId) === true
-    const eligible = any ? [...state.ambitions] : ambitionsForStrength(strength).filter((a) => state.ambitions.includes(a))
+    const eligible = (any ? [...state.ambitions] : ambitionsForStrength(strength).filter((a) => state.ambitions.includes(a))).filter(
+      (a) => mayDeclare(state, faction, a),
+    )
     const options: Action[] = eligible.map((a) => ({
       type: 'turn/bards-declare',
       faction,
@@ -905,7 +908,7 @@ function performPrelude(
      * stands whenever Tycoon is declared and an undeclared ambition remains.
      */
     for (const a of state.ambitions) {
-      if (state.declared.some((d) => d.ambition === a)) continue
+      if (state.declared.some((d) => d.ambition === a) || !mayDeclare(state, faction, a)) continue
       tycoon.push({
         type: 'turn/prelude-tycoon',
         faction,
