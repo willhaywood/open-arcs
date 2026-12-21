@@ -114,10 +114,15 @@ resource ambitions. Outrage blocks the Prelude action, not ownership.
 **The agent cost** (built 2026-12-07, Act I readiness): provoking Outrage moves one of the
 player's agents from their supply onto that resource's slot (`Location.outrage`), and clearing it
 moves the agent back. The agent is out of reach for Influence, for a Diplomatic Fiasco count and
-for anything else that reads the supply. Provoking the same Outrage again places nothing; a player
-with no agent in supply is outraged all the same and the slot stays empty, which is this project's
-reading where the reference counts a shortfall instead (`pooled(Agent) - outraged.num`). The
-Mystic's Cryptic and the Quartermaster's Greedy place theirs at setup, as their cards print.
+for anything else that reads the supply. Provoking the same Outrage again places nothing. A player
+with no agent in supply is outraged all the same and owes the slot its agent: the rulebook (p16)
+has them cover it with a placeholder until an agent becomes available, and the reference counts
+the shortfall against the supply (`pooled(Agent) - outraged.num`). So the next agent back in their
+supply goes onto the slot, settled after every step the rules take (`settleOwedAgents`, run by
+`advance`). Clearing an Outrage still owed its agent returns nothing and ends the debt. This is
+rules version 17 (`OUTRAGE_AGENT_OWED_FROM`, docs/11 section 7); a game begun under an older
+version keeps the old reading, where the slot stayed empty for good and the player kept the agent.
+The Mystic's Cryptic and the Quartermaster's Greedy place theirs at setup, as their cards print.
 
 **Ordering:** outrage resolves once the hits are dealt and *before* the raid (`razeOutrage`, run
 as `battle/finish` confirms the hits). So a resource the raid then takes is kept, even one of the

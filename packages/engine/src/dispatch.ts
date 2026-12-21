@@ -11,6 +11,7 @@ import type { Action } from './action.js'
 import { encodeAction } from './action.js'
 import type { Continue } from './continue.js'
 import { UNHANDLED, isWaiting } from './continue.js'
+import { settleOwedAgents } from './outrage.js'
 import type { GameState, RuleModuleId } from './state.js'
 
 export interface RuleResult {
@@ -88,6 +89,10 @@ export function advance(
     if (++steps > maxSteps) {
       throw new Error(`rule chain did not settle after ${maxSteps} steps`)
     }
+
+    // An Outrage slot left empty for want of an agent takes the next one back in supply.
+    const owed = settleOwedAgents(result.state)
+    if (owed !== result.state) result = { ...result, state: owed }
 
     // A mode may need something settled before the rules go on (`RuleHooks.interrupt`).
     if (result.continue.kind !== 'gameOver') {

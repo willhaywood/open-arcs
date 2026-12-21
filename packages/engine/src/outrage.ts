@@ -21,7 +21,10 @@
  *    (`Location.outrage`), as the Mystic's Cryptic and the Quartermaster's Greedy print it ("place
  *    an agent on your Material Outrage slot") and HRF counts it (`pooled(Agent) - outraged.num`).
  *    It stays there until the Outrage is cleared. A player with no agent in supply is outraged
- *    all the same, and nothing is placed: the slot is not filled later.
+ *    all the same and covers the slot with a placeholder until an agent becomes available
+ *    (rulebook p16), so the next agent back in their supply goes onto the slot
+ *    (`settleOwedAgents`, from `OUTRAGE_AGENT_OWED_FROM`). Under older rules the slot stayed
+ *    empty for good, and a game begun under them keeps that.
  * 4. **Nothing clears it in the base game.** Every `ClearOutrageAction` call site in HRF is
  *    campaign: building a *Free* city or starport (`game-common.scala:971`, `:1005`),
  *    discarding a lore card (`:1950`), fates, and Blighted Reach setup. Outrage you provoke
@@ -142,8 +145,9 @@ export function provokeOutrage(
   }
   if (lost.length > 0) log.push(`${faction} lost ${lost.map((id) => courtCard(id).name).join(', ')} to the outrage`)
 
-  // The slot's agent, once: provoking the same Outrage again covers nothing new.
-  const agent = already ? undefined : agentInSupply(state, faction)
+  // The slot's agent, once: provoking the same Outrage again covers nothing new. With none in
+  // supply the slot waits for one (`settleOwedAgents`).
+  const agent = already ? undefined : agentInSupply(state.figures, faction)
   let next: GameState = {
     ...state,
     resources,
@@ -160,8 +164,42 @@ export function provokeOutrage(
   return state.hooks.outrageProvoked?.(next, faction, r) ?? next
 }
 
-function agentInSupply(state: GameState, faction: FactionId): string | undefined {
-  return contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')
+function agentInSupply(figures: GameState['figures'], faction: FactionId): string | undefined {
+  return contentsOf(figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')
+}
+
+/**
+ * The rules version from which an Outrage provoked with no agent in supply takes the next agent
+ * that comes back to it. The rulebook (p16) has that player cover the slot with a placeholder
+ * until an agent becomes available, and HRF counts the shortfall against the supply
+ * (`pooled(Agent) - outraged.num`, `game.scala:953`). Before this version the slot stayed empty
+ * for good, so once agents came back the player had one more than the rules give them, and a
+ * game begun then keeps that so its journal replays (`RULES_VERSION`).
+ */
+export const OUTRAGE_AGENT_OWED_FROM = 17
+
+/**
+ * Cover each empty Outrage slot with an agent from its player's supply, while the supply has one:
+ * the placeholder's agent, owed since the Outrage was provoked (`OUTRAGE_AGENT_OWED_FROM`). The
+ * dispatcher runs this after every step the rules take (`advance`), so an agent that comes back
+ * to a player who owes one goes onto the slot before anything can use it. Slots are filled in the
+ * order their Outrage was provoked. Returns `state` itself when nothing is owed or can be paid.
+ */
+export function settleOwedAgents(state: GameState): GameState {
+  if (state.rulesVersion < OUTRAGE_AGENT_OWED_FROM) return state
+  let figures = state.figures
+  const log: string[] = []
+  for (const faction of state.factions) {
+    for (const r of outragedResources(state, faction)) {
+      const slot = Location.outrage(faction, r)
+      if (contentsOf(figures, slot).length > 0) continue
+      const agent = agentInSupply(figures, faction)
+      if (agent === undefined) break
+      figures = move(figures, agent, slot)
+      log.push(`${faction} covered their ${r} Outrage with an agent back in supply`)
+    }
+  }
+  return log.length === 0 ? state : { ...state, figures, log: [...state.log, ...log] }
 }
 
 /**
@@ -177,7 +215,8 @@ export function clearOutrage(
   const held = outragedResources(state, faction)
   const next = held.filter((r) => !types.includes(r))
   if (next.length === held.length) return state
-  // Each cleared slot's agent goes back to the supply.
+  // Each cleared slot's agent goes back to the supply. A slot still owed its agent holds none,
+  // and clearing it ends the debt; an agent back here pays a slot still owed (`settleOwedAgents`).
   let figures = state.figures
   for (const r of held.filter((t) => types.includes(t))) {
     for (const agent of contentsOf(figures, Location.outrage(faction, r))) {

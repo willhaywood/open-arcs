@@ -5,6 +5,7 @@ import {
   ANCIENT_HOLDINGS,
   CourtPile,
   Location,
+  OUTRAGE_AGENT_OWED_FROM,
   OUTRAGE_SWEEPS_HOLDINGS_FROM,
   RULES_VERSION,
   ResourceSlot,
@@ -24,6 +25,7 @@ import {
   outragedResources,
   provokeOutrage,
   serializeGame,
+  settleOwedAgents,
   slotCapacity,
   startGame,
   supplyOf,
@@ -245,7 +247,7 @@ describe('the agent on an Outrage slot', () => {
     expect(onSlot(two, 'red', 'Relic')).toHaveLength(1)
   })
 
-  it('with no agent in supply the player is outraged all the same, and the slot stays empty', () => {
+  it('with no agent in supply the player is outraged all the same, and nothing is placed then', () => {
     const state = fresh()
     let figures = state.figures
     for (const id of contentsOf(figures, Location.reserve('red'))) {
@@ -262,6 +264,104 @@ describe('the agent on an Outrage slot', () => {
     expect(onSlot(cleared, 'red', 'Fuel')).toEqual([])
     expect(onSlot(cleared, 'red', 'Relic')).toHaveLength(1)
     expect(agentsInSupply(cleared, 'red')).toBe(AGENTS_PER_FACTION - 1)
+  })
+})
+
+/**
+ * Rulebook p16: a player with no agent to place covers the slot with a placeholder until an agent
+ * becomes available. From `OUTRAGE_AGENT_OWED_FROM` the next agent back in their supply goes onto
+ * the slot, settled after every step `advance` takes; a game begun earlier keeps the empty slot.
+ */
+describe('an Outrage owed its agent', () => {
+  const THEN: Action = { type: 'turn/end', faction: 'red' }
+  const at = (rulesVersion: number): GameState =>
+    startGame({ board: 'Board3MixUp', factions: [...THREE], seed: 1, rulesVersion }, registry).state
+
+  /** Every agent in `faction`'s supply onto court slot 1, so none is left to place. */
+  function allToCourt(state: GameState, faction: FactionId): GameState {
+    let figures = state.figures
+    for (const id of contentsOf(figures, Location.reserve(faction))) {
+      if (id.startsWith(`${faction}/Agent/`)) figures = moveFigure(figures, id, Location.court(1))
+    }
+    return { ...state, figures }
+  }
+
+  /** `n` of `faction`'s agents from court slot 1 back to its supply, as a rule returns them. */
+  function back(state: GameState, faction: FactionId, n: number): GameState {
+    let figures = state.figures
+    const there = contentsOf(figures, Location.court(1)).filter((id) => id.startsWith(`${faction}/Agent/`))
+    for (const id of there.slice(0, n)) figures = moveFigure(figures, id, Location.reserve(faction))
+    return { ...state, figures }
+  }
+
+  /** Red, with every agent on court slot 1, provokes Fuel Outrage under `rulesVersion`. */
+  const owing = (rulesVersion = RULES_VERSION): GameState =>
+    provokeOutrage(allToCourt(at(rulesVersion), 'red'), 'red', 'Fuel')
+
+  const secure = (state: GameState): GameState =>
+    advance(state, { type: 'action/secure', faction: 'red', slot: 1, then: THEN }, registry).state
+
+  it('the next agent back in supply goes onto the slot', () => {
+    const state = owing()
+    expect(onSlot(state, 'red', 'Fuel')).toEqual([])
+    const settled = settleOwedAgents(back(state, 'red', 2))
+    expect(onSlot(settled, 'red', 'Fuel')).toHaveLength(1)
+    expect(onSlot(settled, 'red', 'Fuel')[0]).toMatch(/^red\/Agent\//)
+    expect(agentsInSupply(settled, 'red')).toBe(1)
+    expect(agentsInSupply(settled, 'yellow')).toBe(AGENTS_PER_FACTION)
+    expect(settled.log.at(-1)).toBe('red covered their Fuel Outrage with an agent back in supply')
+  })
+
+  it('securing a card brings the agents back, and the step that does it pays the slot', () => {
+    const out = secure(owing())
+    expect(out.log).toContain('red covered their Fuel Outrage with an agent back in supply')
+    expect(onSlot(out, 'red', 'Fuel')).toHaveLength(1)
+    expect(agentsInSupply(out, 'red')).toBe(AGENTS_PER_FACTION - 1)
+  })
+
+  it('a game begun under older rules keeps the slot empty and the agent', () => {
+    const out = secure(owing(OUTRAGE_AGENT_OWED_FROM - 1))
+    expect(isOutraged(out, 'red', 'Fuel')).toBe(true)
+    expect(onSlot(out, 'red', 'Fuel')).toEqual([])
+    expect(agentsInSupply(out, 'red')).toBe(AGENTS_PER_FACTION)
+    const returned = back(owing(OUTRAGE_AGENT_OWED_FROM - 1), 'red', 1)
+    expect(settleOwedAgents(returned)).toBe(returned)
+  })
+
+  it('pays each owed slot once, in the order provoked, while agents last', () => {
+    const state = provokeOutrage(provokeOutrage(allToCourt(at(RULES_VERSION), 'red'), 'red', 'Relic'), 'red', 'Fuel')
+    const one = settleOwedAgents(back(state, 'red', 1))
+    expect(onSlot(one, 'red', 'Relic')).toHaveLength(1)
+    expect(onSlot(one, 'red', 'Fuel')).toEqual([])
+    expect(agentsInSupply(one, 'red')).toBe(0)
+
+    const all = settleOwedAgents(back(one, 'red', 3))
+    expect(onSlot(all, 'red', 'Relic')).toHaveLength(1)
+    expect(onSlot(all, 'red', 'Fuel')).toHaveLength(1)
+    expect(agentsInSupply(all, 'red')).toBe(2)
+    // Nothing is owed any more.
+    expect(settleOwedAgents(all)).toBe(all)
+  })
+
+  it('clearing an Outrage still owed its agent returns nothing and ends the debt', () => {
+    const cleared = clearOutrage(owing(), 'red', ['Fuel'])
+    expect(agentsInSupply(cleared, 'red')).toBe(0)
+    const returned = back(cleared, 'red', 1)
+    expect(settleOwedAgents(returned)).toBe(returned)
+  })
+
+  it('a cleared slot\'s agent goes back to the supply, and from there to a slot still owed', () => {
+    // One agent in supply: Fuel takes it, and Relic is owed.
+    let state = back(allToCourt(at(RULES_VERSION), 'red'), 'red', 1)
+    state = provokeOutrage(provokeOutrage(state, 'red', 'Fuel'), 'red', 'Relic')
+    expect(onSlot(state, 'red', 'Fuel')).toHaveLength(1)
+    expect(onSlot(state, 'red', 'Relic')).toEqual([])
+
+    const cleared = clearOutrage(state, 'red', ['Fuel'])
+    expect(agentsInSupply(cleared, 'red')).toBe(1)
+    const settled = settleOwedAgents(cleared)
+    expect(onSlot(settled, 'red', 'Relic')).toHaveLength(1)
+    expect(agentsInSupply(settled, 'red')).toBe(0)
   })
 })
 

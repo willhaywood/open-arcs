@@ -208,8 +208,11 @@ export interface NewGameOptions {
  * 16. Provoking Outrage discards the matching resource on Ancient Holdings too, as the rulebook
  *    says of every resource the player has (`OUTRAGE_SWEEPS_HOLDINGS_FROM`, PR #176). Under 15
  *    the sweep read the city slots only and the card's resource stayed.
+ * 17. An Outrage provoked with no agent in supply takes the next agent back in that player's
+ *    supply, as the rulebook's placeholder does (`OUTRAGE_AGENT_OWED_FROM`). Under 16 the slot
+ *    stayed empty and the player kept the agent.
  */
-export const RULES_VERSION = 16
+export const RULES_VERSION = 17
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an
