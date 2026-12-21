@@ -79,7 +79,8 @@ describe('campaign art', () => {
     expect(new Set(asked).size).toBe(asked.length)
     for (const file of asked) expect(existsSync(join(ART, file)), file).toBe(true)
     // A fate drawn for Act II is on the list once it is built: the Pathfinder's, the Hegemon's, the
-    // Planet Breaker's, the Pirate's, the Blight Speaker's and the Peacekeeper's, and no other's.
+    // Planet Breaker's, the Pirate's, the Blight Speaker's, the Pacifist's and the Peacekeeper's,
+    // and no other's.
     expect(asked.filter((f) => /^(fate\/fate|f)(09|1[0-6])/.test(f))).toEqual([
       'fate/fate09.webp',
       'f09/f09-01a.webp',
@@ -113,6 +114,11 @@ describe('campaign art', () => {
       'f13/f13-01a.webp',
       'f13/f13-01b.webp',
       'f13/f13-02.webp',
+      'fate/fate14.webp',
+      'f14/f14-01a.webp',
+      'f14/f14-01b.webp',
+      'f14/f14-03.webp',
+      'f14/f14-02.webp',
       'fate/fate15.webp',
       'f15/f15-01a.webp',
       'f15/f15-01b.webp',

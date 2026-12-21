@@ -215,6 +215,42 @@ Psionic on the player board, as the Hoard's are, and the Well in the arrange scr
 resource pile that is a place to arrange, and the scoring case. The reference's file is about 250
 lines, plus about 50 in shared files; this is more, for the arrange place and the carry.
 
+### 2.1 As built (PR B2)
+
+Built as above, at rules version 19 (`BUILT_FROM`), in `packages/campaign/src/pacifist.ts` and
+`witness-move.ts`. What the build settled where the rulings left a choice:
+
+- *Moving with ships* (ruling 6). The question comes before the move is made, as the Flagship's
+  does, for a fleet's opening leg, each further leg of its run, a Seeker Golem's launch and
+  Sprinter Drives' further move. Control is read where the move begins. A further leg does not
+  read it again at each gate, as the reference does not: the Witnesses with the run stay with
+  it. A run that left them names none, so it takes none up at a gate.
+- *A regent* is asked how many Witnesses go, then how many Imperial ships. Neither changes the
+  other's limits: a Witness is not a Loyal ship, so it brings no Imperial ship along.
+- *Moving alone* pays no toll at a rival's Gate Ports, which takes a ship, and does not launch.
+  From a system with a fleet it is an answer to the fleet's count. A system without one can be
+  controlled only by a regent, through the Imperial ships there, and the Move offers it itself.
+- *The flip* takes a token from a pile set aside at setup (`witness-psionic`) by way of the
+  supply, so it settles the slots as any gain does. The declaration is asked after the slots are
+  settled, on the ambition track, with a Skip in the hint bar.
+- *Spread Empathy with Loyal Empaths* (ruling 8). A resource spent for an action counts where the
+  lead card would let a Psionic buy that action. So a Fuel spent to Move counts under a
+  Mobilization lead and not under a Construction one.
+- *The Well's Trophies* (ruling 10). `takesNoTrophies` is asked of the battle's defender. Where the
+  Empire defends and the Pacifist is the First Regent, the Pacifist takes the Trophies without
+  being the defender, so those stay. *Inference.*
+- *The Well in the arrange step.* `arrangePlaces` names the pile, what it takes and what a raid of
+  it costs, which the dialog draws above it as it does above a slot. A Psionic moved between the
+  Well and a slot counts toward the arrange step's cap of 6 moves; one arriving with no slot may
+  always go on the Well.
+- *The Prelude screen* drew a tile for each type in the slots alone, so a type held only on the
+  Well had none. It now reads the campaign's cards too. That mends the Pirate Hoard's as well: a
+  type held only on the Hoard could not be spent from the screen.
+- *Saves.* Four new ones, in games of two: the setup's replenish, two Witnesses beside a moving
+  fleet, a Prelude with a Witness to turn, and the slots being arranged with the Well beside them.
+- *Same-seed.* 108 campaign games of two, three and four, recorded under no version, under 17 and
+  under 18, played to the end on main's engine and on this one: the same log, line for line.
+
 ## 3. The Peacekeeper (F15)
 
 **Setup.** At two players, return the Weapons on the Warlord box to the supply. Clear all Outrage.

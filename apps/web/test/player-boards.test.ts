@@ -15,6 +15,7 @@ import {
   LEAGUE,
   MAGNATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
+  WELL,
   campaignOptions,
   campaignState,
   fatesForSeats,
@@ -27,6 +28,7 @@ import {
   CourtPile,
   LIVING_STRUCTURES,
   Location,
+  WELL_OF_EMPATHY,
   advance,
   applyExternal,
   contentsOf,
@@ -34,6 +36,7 @@ import {
   move,
   parseFigureId,
   planetResource,
+  register,
   startGame,
   supplyOf,
   system,
@@ -106,6 +109,19 @@ describe('the player boards', () => {
           expect(board).not.toContain(`>${escaped(guild[other]!)}<`)
         }
       }
+    }
+  })
+
+  it('the Psionic on the Well of Empathy rides on its card, for its holder alone', () => {
+    const base = afterSetup(5)
+    let resources = register(base.resources, WELL)
+    for (const token of supplyOf(resources, 'Psionic').slice(-2)) resources = move(resources, token, WELL)
+    const state: GameState = { ...base, resources, lores: { ...base.lores, red: [WELL_OF_EMPATHY] } }
+    for (const current of ['red', 'blue'] as const) {
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current }))
+      expect(boardOf(markup, 'red')).toContain('Psionic on the Well')
+      expect(boardOf(markup, 'red')).toContain('icon/keys-2-empathy.webp')
+      expect(boardOf(markup, 'yellow')).not.toContain('Psionic on the Well')
     }
   })
 

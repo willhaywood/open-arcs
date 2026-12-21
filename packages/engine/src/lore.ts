@@ -88,6 +88,12 @@ export const GOLEM_HEARTH = 'f05-03'
 export const PIRATE_HOARD = 'f12-02'
 
 /**
+ * Well of Empathy, the Pacifist's lore. The Trophies it returns and the Psionic on it are the
+ * campaign's to keep.
+ */
+export const WELL_OF_EMPATHY = 'f14-03'
+
+/**
  * Oath of Peace, the Peacekeeper's lore. What it forbids and the Trophies it returns are the
  * campaign's to resolve.
  */
@@ -120,6 +126,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(GOLEM_BEACON, 'Golem Beacon', 'fate'),
   lore(GOLEM_HEARTH, 'Golem Hearth', 'fate'),
   lore(PIRATE_HOARD, 'Pirate Hoard', 'fate'),
+  lore(WELL_OF_EMPATHY, 'Well of Empathy', 'fate'),
   lore(OATH_OF_PEACE, 'Oath of Peace', 'fate'),
   lore(SONG_OF_THE_BANNER, 'Song of the Banner', 'fate'),
   lore(PLANET_HAMMER, 'Planet Hammer', 'fate'),

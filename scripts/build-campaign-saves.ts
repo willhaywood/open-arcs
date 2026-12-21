@@ -80,6 +80,10 @@ import {
   spawnSystems,
   takeableFragments,
   teachSlots,
+  WELL,
+  wellTokens,
+  witnessSystems,
+  witnessesAt,
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
@@ -1143,6 +1147,87 @@ function peacekeeper(): Parked[] {
   const missing = keys.filter((key) => found[key] === undefined)
   if (missing.length > 0) throw new Error(`no game of two reached the Peacekeeper's ${missing.join(', ')}`)
   return keys.map((key) => found[key]!)
+}
+
+/**
+ * The Pacifist (docs/28 PR B2), in games of two recorded under the rules a new game is, as the
+ * Peacekeeper's are. A player dealt the Pacifist chooses it, brings their Witnesses to a Psionic
+ * planet and turns them. One save is its setup's question, a ship to place to replenish the fleet.
+ * One is how many Witnesses go with a fleet. One is a Prelude with a Witness to turn and a marker
+ * left to declare Empath with, the question after. One is the arranging of its slots with the Well
+ * of Empathy beside them and Psionic on it.
+ */
+function pacifist(): Parked[] {
+  const pair: FactionId[] = ['red', 'yellow']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
+  const keys = ['setup', 'carry', 'flip', 'well'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  for (let seed = 1; seed <= SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair, fates) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+      const ask = r.continue
+      const holder = r.state.act === 2 ? r.state.factions.find((f) => campaignState(r.state).fates[f] === 'pacifist') : undefined
+      const who = `${ask.faction}, the Pacifist,`
+      const park = (key: (typeof keys)[number], what: string): void => {
+        found[key] ??= { file: `pacifist-${key}.json`, what, seed, options, result: r }
+      }
+      const chapter = `Act II, chapter ${r.state.chapter}`
+      if (holder !== undefined && ask.faction === holder) {
+        if (ask.actions[0]!.type === 'campaign/replenish') {
+          park('setup', `${who} is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map`)
+        }
+        const along = ask.actions.filter((a) => a.type === 'campaign/witness-along')
+        if (along.length > 2) {
+          park('carry', `${who} is moving a fleet to ${String(along[0]!['to'])} in ${chapter}: how many of ${along.length - 1} Witnesses go with it`)
+        }
+        const flip = ask.actions.find((a) => a.type === 'campaign/witness-flip')
+        if (flip !== undefined && r.state.ambitionable.length > 0) {
+          park('flip', `${who} is at a Prelude in ${chapter} with a Witness to turn to Psionic at ${String(flip['system'])}`)
+        }
+        const well = wellTokens(r.state, holder)
+        if (ask.actions.some((a) => a.type === 'resources/arrange-move' && well.includes(String(a['token'])))) {
+          park('well', `${who} is arranging their slots in ${chapter}, with the Well of Empathy beside them (${well.length} Psionic on it)`)
+        }
+      }
+      const chosen = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'pacifist')
+      r = applyExternal(r, chosen ?? (ask.faction === holder ? witnessing(ask, r.state, seed, i) : summiteer(ask, seed, i)), registry)
+    }
+  }
+  const missing = keys.filter((key) => found[key] === undefined)
+  if (missing.length > 0) throw new Error(`no game of two reached the Pacifist's ${missing.join(', ')}`)
+  return keys.map((key) => found[key]!)
+}
+
+/** The seeded player, but the Pacifist turns Witnesses, brings two together to a Psionic planet, and fills the Well. */
+function witnessing(ask: Ask, state: GameState, seed: number, i: number): Action {
+  const flip = ask.actions.find((a) => a.type === 'campaign/witness-flip' || a.type === 'campaign/witness-along')
+  if (flip !== undefined) return flip
+  // The fleet is placed with the Witnesses, one ship each and then around again, so they may move.
+  const fleet = (s: SystemId): number => contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).color === ask.faction).length
+  const places = ask.actions.filter((a) => a.type === 'campaign/replenish' && witnessesAt(state, ask.faction, a['system'] as SystemId).length > 0)
+  if (places.length > 0) return [...places].sort((a, b) => fleet(a['system'] as SystemId) - fleet(b['system'] as SystemId))[0]!
+  const onto = ask.actions.find((a) => a['to'] === WELL)
+  if (onto !== undefined && wellTokens(state, ask.faction).length === 0) return onto
+  const holds = heldTokens(state.resources, slotsOf(state, ask.faction)).some((t) => t.startsWith('Psionic'))
+  const arrange = ask.actions.find((a) => a.type === 'turn/prelude-arrange')
+  if (arrange !== undefined && holds && wellTokens(state, ask.faction).length === 0) return arrange
+  // Two gather first, the others going to the first of them, and then they go on together.
+  const at = witnessSystems(state, ask.faction)
+  const pair = at.find((s) => witnessesAt(state, ask.faction, s).length > 1)
+  const goals = pair === undefined && at.length > 1 ? [at[0]!] : state.board.systems.filter((s) => planetResource(state, s) === 'Psionic')
+  const far = new Map(goals.map((s) => [s, 0]))
+  for (const [s, n] of far) for (const x of connectedSystems(state.board, s)) if (!far.has(x)) far.set(x, n + 1)
+  const nearer = ask.actions.find((a) => {
+    if (a.type !== 'action/move-pick' && a.type !== 'campaign/witness-pick') return false
+    const [from, to] = [a['from'] as SystemId, a['to'] as SystemId]
+    return witnessesAt(state, ask.faction, from).length > 0 && rules(state, ask.faction, from) && far.get(to)! < far.get(from)!
+  })
+  if (nearer !== undefined) return nearer
+  const move = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Move')
+  if (move !== undefined && (seed + i) % 3 !== 0) return move
+  return summiteer(ask, seed, i)
 }
 
 /**
@@ -2566,7 +2651,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2630,6 +2715,15 @@ const readme = [
   'for a ship, until 8 are on the map. In `peacekeeper-arsenal.json` the Peacekeeper has taken a',
   'Weapon, and is asked in a dialog: onto Arsenal Keepers, or kept. `peacekeeper-edicts.json` is the',
   'Edicts with the Peacekeeper the First Regent, no answer of War offered.',
+  '',
+  'The `pacifist-` games are games of two, which go on into Act II with no option, and a player',
+  'dealt the Pacifist chose it. `pacifist-setup.json` is its setup\'s replenish: click a system for a',
+  'ship, until 8 are on the map, a Witness already at each Weapon planet. In `pacifist-carry.json`',
+  'the Pacifist is moving a fleet: click the row with the number of Witnesses to go with it. In',
+  '`pacifist-flip.json` they are at a Prelude: take the Witness as a Psionic, then declare Empath on',
+  'the ambition track or skip, and each Psionic spent after that advances the objective. In',
+  '`pacifist-well.json` they are arranging their slots: drag a Psionic onto the Well of Empathy',
+  'beside the row, or off it into an open slot.',
   '',
   'The `pathfinder-` games are games of three, which go on into Act II with no option, and a player',
   'dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup\'s secret question, asked of',

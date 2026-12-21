@@ -372,10 +372,12 @@ function moveGraph(cont: Continue): {
   for (const a of cont.actions) {
     // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is, and so are
     // Imperial ships moved alone, except the one a fleet's own question offers (`only`). So are
-    // a Flagship's move with none of its player's ships, and its Slipstream Drive's catapult.
+    // a Flagship's move with none of its player's ships, its Slipstream Drive's catapult, and the
+    // Pacifist's Witnesses moved from where they have no ship.
     const imperial = a.type === 'campaign/imperial-pick' && a['only'] !== true
     const flagship = a.type === 'campaign/flagship-pick' || a.type === 'campaign/slipstream-pick'
-    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship) {
+    const witnesses = a.type === 'campaign/witness-pick'
+    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship || witnesses) {
       const from = a['from'] as string
       const to = a['to'] as string
       const dests = origins.get(from) ?? new Map<string, Action>()
@@ -401,6 +403,8 @@ interface FleetRow {
   damaged: number
   /** Campaign: the mover's Flagship is in the row, after the ships or by itself. */
   flagship: boolean
+  /** Campaign: how many of the Pacifist's Witnesses are in the row, after the ships or by themselves. */
+  witnesses: number
   /** What clicking the row does, in words. */
   title: string
   action: Action
@@ -452,6 +456,7 @@ function fleetChoice(cont: Continue): FleetChoice | null {
           count: (a['imperial'] ?? a['count']) as number,
           damaged: (a['damaged'] ?? 0) as number,
           flagship: false,
+          witnesses: 0,
           title: said(a),
           action: a,
         }))
@@ -475,39 +480,73 @@ function fleetChoice(cont: Continue): FleetChoice | null {
         count: (a['count'] ?? 0) as number,
         damaged: 0,
         flagship: a['bring'] === true || a['flagship'] === true,
+        witnesses: 0,
+        title: said(a),
+        action: a,
+      })),
+    }
+  }
+  /*
+   * Campaign: "how many Witnesses go with them?" is the same rows again, the fleet with each number
+   * of the Pacifist's Witnesses beside it, most first, and the fleet by itself.
+   */
+  const carried = cont.actions.filter((a) => a.type === 'campaign/witness-along')
+  if (carried.length > 0) {
+    return {
+      to: carried[0]!['to'] as string,
+      faction: carried[0]!['faction'] as string,
+      hint: prompt,
+      counted: false,
+      options: carried.map((a) => ({
+        count: a['count'] as number,
+        damaged: 0,
+        flagship: false,
+        witnesses: a['carry'] as number,
         title: said(a),
         action: a,
       })),
     }
   }
   const opts = cont.actions.filter(
-    (a) => a.type === 'action/move-ships' || a.type === 'action/move-more-go' || a.type === 'campaign/flagship-move',
+    (a) =>
+      a.type === 'action/move-ships' ||
+      a.type === 'action/move-more-go' ||
+      a.type === 'campaign/flagship-move' ||
+      a.type === 'campaign/witness-move',
   )
   if (opts.length === 0) return null
   const options = opts
     .map((a): FleetRow => {
       // Campaign: "Only your Flagship", in a fleet's question or as the whole of its own.
-      if (flagshipAlone(a)) return { count: 0, damaged: 0, flagship: true, title: said(a), action: a }
+      if (flagshipAlone(a)) return { count: 0, damaged: 0, flagship: true, witnesses: 0, title: said(a), action: a }
+      // Campaign: "Only 2 Witnesses", in the same two places.
+      if (a.type === 'campaign/witness-move') {
+        return { count: 0, damaged: 0, flagship: false, witnesses: a['count'] as number, title: said(a), action: a }
+      }
       const count = a['count'] as number
       return {
         count,
         damaged: 0,
         flagship: false,
+        witnesses: 0,
         title: `Continue with ${count} ship${count === 1 ? '' : 's'}`,
         action: a,
       }
     })
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || b.witnesses - a.witnesses)
   const to = opts[0]!['to'] as string
   return {
     to,
     // Drawn in the color of the ships going, not the mover's: a catapult leg may be Imperial ships
     // moved alone by Imperial Officers' holder.
     faction: shipColor(opts[0]!),
-    // Campaign: a picker holding the Flagship and no ships is its own move, to be confirmed.
+    // Campaign: a picker holding the Flagship and no ships is its own move, to be confirmed, and so
+    // is one holding Witnesses, which says how many.
     hint: options.some((o) => o.count > 0)
       ? `Click the ships that carry on to ${to} — the rest stay behind`
-      : `Click your Flagship to move it to ${to}`,
+      : options.some((o) => o.witnesses > 0)
+        ? `Click the Witnesses to move to ${to} — the rest stay behind`
+        : `Click your Flagship to move it to ${to}`,
     counted: true,
     options,
   }
@@ -859,9 +898,10 @@ export function Board({ state, cont }: Props): JSX.Element {
       (a) =>
         a.type === 'ambition/declare' ||
         a.type === 'turn/bards-declare' ||
-        a.type === 'campaign/lesser-regent-declare',
+        a.type === 'campaign/lesser-regent-declare' ||
+        a.type === 'campaign/witness-declare',
     )
-  // The Lesser Regent's way out is a Cancel, back to the Prelude.
+  // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip.
   const declareOut =
     cont.kind === 'ask' && declareAsk
       ? cont.actions.find((a) => a.type === 'ambition/skip-declare' || a.type === 'turn/bards-skip' || isWayOut(a))
@@ -1561,6 +1601,7 @@ function FleetPicker({
   const art = figureArt(choice.faction, 'ship')
   const hurtArt = figureArt(choice.faction, 'ship', true)
   const flagshipArt = figureArt(choice.faction, 'flagship')
+  const witnessArt = figureArt(choice.faction, 'witness')
   const target = centreOf(state, choice.to)
 
   // Sizes below are CSS pixels, converted to map units so they do not shrink with the board.
@@ -1572,14 +1613,17 @@ function FleetPicker({
   const anyFlagship = choice.options.some((o) => o.flagship)
   const FLAG_W = px(24)
   const FLAG_H = px(33)
-  const TALLEST = anyFlagship ? FLAG_H : ICON_H
+  // A Witness is a round token, taller than a ship lies too.
+  const anyWitness = choice.options.some((o) => o.witnesses > 0)
+  const TOKEN = px(26)
+  const TALLEST = anyFlagship ? FLAG_H : anyWitness ? TOKEN : ICON_H
   const ROW_H = TALLEST + px(12)
   const PAD = px(9)
 
-  /** How wide a row's pieces are: its ships, then its Flagship. */
+  /** How wide a row's pieces are: its ships, then its Flagship or its Witnesses. */
   const rowWidth = (o: FleetRow): number => {
-    const pieces = o.count + (o.flagship ? 1 : 0)
-    return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + Math.max(0, pieces - 1) * GAP
+    const pieces = o.count + (o.flagship ? 1 : 0) + o.witnesses
+    return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + o.witnesses * TOKEN + Math.max(0, pieces - 1) * GAP
   }
   const widestRow = Math.max(...choice.options.map(rowWidth))
   // The count sits in its own column. Leaving it out of the box width put the widest row's
@@ -1615,7 +1659,7 @@ function FleetPicker({
         const rowX = left + PAD
         return (
           <g
-            key={`${o.count}/${o.damaged}/${o.flagship ? 'flagship' : ''}`}
+            key={`${o.count}/${o.damaged}/${o.flagship ? 'flagship' : ''}/${o.witnesses}`}
             className="fp-row"
             onClick={() => store.apply(o.action)}
           >
@@ -1653,8 +1697,20 @@ function FleetPicker({
                 preserveAspectRatio="xMidYMid meet"
               />
             ) : null}
-            {/* The ships in the row, counted: 0 marks an empty one. A Flagship by itself needs no number. */}
-            {choice.counted && (o.count > 0 || !o.flagship) ? (
+            {Array.from({ length: o.witnesses }, (_, k) => (
+              <image
+                key={`w${k}`}
+                className="fp-ship fp-witness"
+                href={witnessArt ?? undefined}
+                x={rowX + o.count * (ICON_W + GAP) + k * (TOKEN + GAP)}
+                y={rowY + (TALLEST - TOKEN) / 2}
+                width={TOKEN}
+                height={TOKEN}
+                preserveAspectRatio="xMidYMid meet"
+              />
+            ))}
+            {/* The ships in the row, counted: 0 marks an empty one. A Flagship or Witnesses alone need no number. */}
+            {choice.counted && (o.count > 0 || (!o.flagship && o.witnesses === 0)) ? (
               <text
                 className="fp-n"
                 x={left + PAD + widestRow + NUM_GAP}
@@ -2015,6 +2071,7 @@ const PIECE_ART: Record<string, string> = {
   Blight: 'blight',
   Flagship: 'flagship',
   Banner: 'banner',
+  Witness: 'witness',
 }
 
 /** Native on-map size of each token, from the asset dimensions. */
@@ -2029,6 +2086,8 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   Flagship: { w: 131, h: 179 },
   // The Hegemon's Banner, a round token like the Blight's.
   Banner: { w: 116, h: 116 },
+  // The Pacifist's Witness, a round token of the same size.
+  Witness: { w: 116, h: 116 },
 }
 
 const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing

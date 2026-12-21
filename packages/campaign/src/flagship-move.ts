@@ -62,7 +62,7 @@ const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, l
 const ships = (n: number): string => `${n} ship${n === 1 ? '' : 's'}`
 
 /** The journal drops an action's own label, so a move carried inside an answer goes without it. */
-function unlabelled(action: Action): Action {
+export function unlabelled(action: Action): Action {
   const { label: _label, ...rest } = action
   return rest as Action
 }
@@ -71,7 +71,7 @@ const isFleetMove = (action: Action): boolean =>
   action.type === 'action/move-ships' || action.type === 'action/move-more-go'
 
 /** The system a piece stands in, or undefined when it is off the map. */
-function standsIn(state: GameState, id: FigureId | undefined): SystemId | undefined {
+export function standsIn(state: GameState, id: FigureId | undefined): SystemId | undefined {
   const at = id === undefined ? undefined : state.figures.at.get(id)
   return at?.startsWith('system:') === true ? at.slice('system:'.length) : undefined
 }
@@ -95,7 +95,7 @@ function isAloneLeg(moving: Action): boolean {
 }
 
 /** How many of the mover's ships a fleet's move will take. */
-function shipsGoing(state: GameState, moving: Action): number {
+export function shipsGoing(state: GameState, moving: Action): number {
   const asked = moving['count'] as number
   if (moving.type === 'action/move-ships') {
     return Math.min(asked, shipsAt(state, moving['faction'] as FactionId, moving['from'] as SystemId).length)
@@ -106,7 +106,7 @@ function shipsGoing(state: GameState, moving: Action): number {
 }
 
 /** `actions` with `added` set before the way out of the question, or last where it has none. */
-function beforeTheWayOut(actions: readonly Action[], added: Action): Action[] {
+export function beforeTheWayOut(actions: readonly Action[], added: Action): Action[] {
   const out = actions.findIndex((a) => a.type === 'action/skip' || a.type === BACK)
   const at = out === -1 ? actions.length : out
   return [...actions.slice(0, at), added, ...actions.slice(at)]
@@ -336,11 +336,6 @@ export function performFlagshipMove(state: GameState, moving: Action): RuleResul
   if (isAloneLeg(moving)) return performAloneLeg(state, faction, moving)
   if (isFleetMove(moving) && moving['flagship'] === true) return performAlongside(state, faction, flagship, moving)
   return undefined
-}
-
-/** A player's own pieces moved, the Flagship among them or not: what a regent's escort goes with. */
-export function performOwnMove(state: GameState, moving: Action): RuleResult {
-  return performFlagshipMove(state, moving) ?? StandardActionsModule.perform(state, moving)
 }
 
 // --- The Slipstream Drive ------------------------------------------------------------------------

@@ -7,6 +7,7 @@
  */
 
 import {
+  AmbitionsModule,
   BACK,
   BattleModule,
   Continue as C,
@@ -122,7 +123,7 @@ import {
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, overseersSearch } from './fate-acts.js'
-import { advance, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
+import { advance, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import {
   beginIntermission,
   performClear,
@@ -168,6 +169,7 @@ import {
 } from './next-act.js'
 import { performLeague, performLeagueGain } from './magnate.js'
 import { perform as performHegemon, songAsk, takesSong } from './hegemon.js'
+import { FOR_A_PSIONIC_SPENT, perform as performPacifist, spreadsEmpathy, wellGains, wellReturns } from './pacifist.js'
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
 import { perform as performPeacekeeper } from './peacekeeper.js'
@@ -222,6 +224,14 @@ import {
   performSummitLeave,
   performUnadd,
 } from './summit.js'
+import {
+  offerWitnessesAlone,
+  perform as performWitnessMoves,
+  performWithWitnesses,
+  runOnWithWitnesses,
+  withWitnessesOnly,
+  witnessAsk,
+} from './witness-move.js'
 import {
   performConvene,
   performEmpire,
@@ -319,6 +329,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performPirate,
   performPlanetBreaker,
   performPeacekeeper,
+  performPacifist,
+  performWitnessMoves,
   performReplenish,
   performFlagship,
   performFlagshipMoves,
@@ -355,6 +367,11 @@ export const CampaignModule: RuleModule = {
         )
       case 'campaign/fill-free':
         return performFillFreeCities(state)
+      // A chapter's ambitions are about to be scored, which an objective may read the table before.
+      case 'ambition/score': {
+        const before = advanceBeforeScoring(state)
+        return before === state ? unhandled(state) : AmbitionsModule.perform(before, action)
+      }
       case 'ambition/check-win':
         return performCheckAct(state)
       // The Intermission's steps, in the order they run (`intermission.ts`).
@@ -393,27 +410,50 @@ export const CampaignModule: RuleModule = {
         // A fleet leaving its player's Flagship is asked whether that goes too (`flagship-move.ts`).
         const along = alongAsk(state, action)
         if (along !== undefined) return { state, continue: along }
+        // So is a fleet leaving Witnesses its player controls, how many go (`witness-move.ts`).
+        const witnesses = witnessAsk(state, action)
+        if (witnesses !== undefined) return { state, continue: witnesses }
         // A regent leaving Imperial ships behind is asked whether they come; else the move is
-        // made, by the base rules or, where it takes a Flagship, with that set down beside it.
-        return performRegentMove(state, action) ?? performFlagshipMove(state, action) ?? unhandled(state)
+        // made, by the base rules or, where it takes a Flagship or Witnesses, with those set down
+        // beside it.
+        return (
+          performRegentMove(state, action) ??
+          performFlagshipMove(state, action) ??
+          performWithWitnesses(state, action) ??
+          unhandled(state)
+        )
+      }
+      // Sprinter Drives' further move of a fleet, which Witnesses may go with too.
+      case 'action/lore-sprint': {
+        const witnesses = witnessAsk(state, action)
+        if (witnesses !== undefined) return { state, continue: witnesses }
+        return performWithWitnesses(state, action) ?? unhandled(state)
       }
       // A Flagship moved alone is a Loyal ship moved: a regent's may bring an Imperial ship.
       case FLAGSHIP_MOVE:
         return performRegentMove(state, action) ?? performFlagshipMove(state, action) ?? unhandled(state)
       // A regent's catapult run names the Imperial ships still with it to each leg (`movement.ts`),
-      // and a run a Flagship is with may send it on alone.
+      // a run a Flagship is with may send it on alone, and the Pacifist's names their Witnesses.
       case 'action/move-more': {
-        if (action['withFlagship'] !== true) return performRunOn(state, action) ?? unhandled(state)
-        return withFlagshipOnly(state, action, performRunOn(state, action) ?? StandardActionsModule.perform(state, action))
+        const ran = performRunOn(state, action)
+        if (action['withFlagship'] === true) {
+          return withFlagshipOnly(state, action, ran ?? StandardActionsModule.perform(state, action))
+        }
+        return runOnWithWitnesses(state, action, ran) ?? ran ?? unhandled(state)
       }
       case 'campaign/escort':
         return performEscort(state, action)
-      // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`),
-      // and a Flagship's player their Flagship with none of their ships (`flagship-move.ts`).
-      case 'action/move-pick':
-        return withFlagshipOnly(state, action, withImperialOnly(state, action, StandardActionsModule.perform(state, action)))
+      // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`), a
+      // Flagship's player their Flagship with none of their ships (`flagship-move.ts`), and the
+      // Pacifist their Witnesses (`witness-move.ts`).
+      case 'action/move-pick': {
+        const base = withWitnessesOnly(state, action, StandardActionsModule.perform(state, action))
+        return withFlagshipOnly(state, action, withImperialOnly(state, action, base))
+      }
       case 'campaign/flagship-pick':
         return withImperialOnly(state, action, offerFlagshipAlone(state, action))
+      case 'campaign/witness-pick':
+        return withImperialOnly(state, action, offerWitnessesAlone(state, action))
       case 'campaign/imperial-pick':
         return offerImperialCount(state, action)
       case 'campaign/imperial-move':
@@ -445,9 +485,13 @@ export const CampaignModule: RuleModule = {
       case 'battle/roll':
         if (admiral(state) === undefined) return unhandled(state)
         return BattleModule.perform(noteImperialAttack(state, action), action)
-      case 'battle/hit':
-        if (admiral(state) === undefined) return unhandled(state)
-        return afterTrophies(state, action, BattleModule.perform(state, action), advance)
+      // The Well of Empathy counts the pieces it sends home as they are destroyed (`pacifist.ts`).
+      case 'battle/hit': {
+        const well = state.factions.some((f) => wellReturns(state, f) === true)
+        if (admiral(state) === undefined && !well) return unhandled(state)
+        const hit = wellGains(state, action, BattleModule.perform(state, action))
+        return admiral(state) === undefined ? hit : afterTrophies(state, action, hit, advance)
+      }
       // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
       case 'turn/follow-main':
         return performFollowMain(state, action)
@@ -594,6 +638,15 @@ export const CampaignModule: RuleModule = {
         const result = TurnModule.perform(state, action)
         if (!discardedItself(state, result.state, action)) return result
         return afterAdvocate(result, action, FOR_A_PRELUDE, 'a Guild card that discarded itself')
+      }
+      // A resource spent in a Prelude, which the Pacifist's objective counts where it is a Psionic
+      // and Empath is declared (`pacifist.ts`).
+      case 'turn/prelude-spend':
+      case 'turn/prelude-battle':
+      case 'turn/prelude-discard': {
+        if (!spreadsEmpathy(state, action)) return unhandled(state)
+        const spent = TurnModule.perform(state, action)
+        return { ...spent, state: advance(spent.state, action['faction'] as FactionId, FOR_A_PSIONIC_SPENT, 'a Psionic spent') }
       }
       // The Caretaker's Golems (`caretaker.ts`): spending one in a Prelude, its action, and where
       // a spent or discarded one goes.

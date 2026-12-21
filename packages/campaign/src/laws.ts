@@ -55,6 +55,16 @@ import { overseersSearch } from './fate-acts.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
+import {
+  onlyWitnesses,
+  wellHolding,
+  wellOutrage,
+  wellPlace,
+  wellRaidable,
+  wellReturns,
+  wellSpendable,
+  witnessPreludes,
+} from './pacifist.js'
 import { pathfinderPreludes, portalSearch } from './pathfinder.js'
 import { askSycophants, hammerReady, isBrokenWorld, noteSycophants, scrapRefugees, worldsReady } from './planet-breaker.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
@@ -77,6 +87,7 @@ import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
+import { witnessMoves } from './witness-move.js'
 
 /*
  * How much the Empire and a commanding regent are worth toward control. Only their order
@@ -157,14 +168,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * The Imperial Trust is on the First Regent's tile and counts as theirs (`edicts.ts`), and the
    * Merchant League's resources are its holder's (`magnate.ts`). Both are frozen, and "frozen
    * resources still add to your ambitions" (p27). Not a law: the Pirate Hoard's resources count
-   * toward its holder's ambitions, as its card reminds (`pirate.ts`), and the Weapons on Arsenal
-   * Keepers are frozen and its holder's (`peacekeeper.ts`).
+   * toward its holder's ambitions, as its card reminds (`pirate.ts`), so does the Psionic on the
+   * Well of Empathy, held as in a slot (`pacifist.ts`), and the Weapons on Arsenal Keepers are
+   * frozen and its holder's (`peacekeeper.ts`).
    */
   alsoHolds(state, faction, resource) {
     const held = [
       trustHolding(state, faction, resource),
       leagueHolding(state, faction, resource),
       hoardHolding(state, faction, resource),
+      wellHolding(state, faction, resource),
       arsenalHolding(state, faction, resource),
     ].filter((n) => n !== undefined)
     return held.length === 0 ? undefined : held.reduce((a, b) => a + b, 0)
@@ -194,22 +207,36 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
 
   // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`), the
-  // resources on the Pirate Hoard, 2 keys each (`pirate.ts`), and the Weapons on Arsenal Keepers,
-  // 2 keys each (`peacekeeper.ts`).
+  // resources on the Pirate Hoard, 2 keys each (`pirate.ts`), the Psionic on the Well of Empathy, 2
+  // keys each (`pacifist.ts`), and the Weapons on Arsenal Keepers, 2 keys each (`peacekeeper.ts`).
   alsoRaidable: (state, faction) => {
-    const held = [...(hearthRaidable(state, faction) ?? []), ...hoardRaidable(state, faction), ...arsenalRaidable(state, faction)]
+    const held = [
+      ...(hearthRaidable(state, faction) ?? []),
+      ...hoardRaidable(state, faction),
+      ...wellRaidable(state, faction),
+      ...arsenalRaidable(state, faction),
+    ]
     return held.length === 0 ? undefined : held
   },
 
   // Not a law: the Pirate Hoard's resources are its holder's to spend, and a resource its holder
-  // steals may go onto it (`pirate.ts`). A Weapon Arsenal Keepers' holder steals may go on it
-  // (`peacekeeper.ts`).
-  alsoSpendable: hoardSpendable,
+  // steals may go onto it (`pirate.ts`). The Well of Empathy's Psionic is its holder's to spend
+  // too (`pacifist.ts`). A Weapon Arsenal Keepers' holder steals may go on it (`peacekeeper.ts`).
+  alsoSpendable: (state, faction) => {
+    const held = [...(hoardSpendable(state, faction) ?? []), ...wellSpendable(state, faction)]
+    return held.length === 0 ? undefined : held
+  },
   stealInto: (state, thief, token, then) => stealIntoHoard(state, thief, token, then) ?? stealIntoArsenal(state, thief, token, then),
 
   // Not a law: a Weapon Arsenal Keepers' holder takes is asked onto the card before their slots are
   // settled, so that one with no slot to go to may be kept there (`peacekeeper.ts`).
   beforeSettle: arsenalBeforeSettle,
+
+  // Not a law: Well of Empathy, "You may hold any number of Psionic on this card", so it is a place
+  // to arrange them in. And "When defending in battle, if you take Trophies, return them", which
+  // the hit that destroys one counts (`pacifist.ts`, `module.ts`).
+  arrangePlaces: wellPlace,
+  takesNoTrophies: wellReturns,
 
   // Frozen resources, on the Imperial Trust, the Merchant League and Arsenal Keepers: "Rivals can
   // steal and take frozen resources" (p21, p27; `edicts.ts`). The first two have no raid cost, so
@@ -225,21 +252,27 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Sycophants: "When you Provoke Outrage, ... once per turn you may place 2 fresh ships at a
   // planet of the Outrage type". The offer is noted here and asked by `interrupt`
-  // (`planet-breaker.ts`).
-  outrageProvoked: noteSycophants,
+  // (`planet-breaker.ts`). And not a law: a Psionic Outrage discards the Well of Empathy's Psionic
+  // with the rest (`pacifist.ts`).
+  outrageProvoked: (state, faction, r) => {
+    const emptied = wellOutrage(state, faction, r)
+    return noteSycophants(emptied ?? state, faction, r) ?? emptied
+  },
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
   // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
-  // (`hegemon.ts`). And not laws: The Young Light's and The Prodigal One's Prelude, a Guild card
-  // placed by a played Faithful card (`young-light.ts`), the Liaisons', a Guild card attached to
-  // declare (`liaisons.ts`), the Lesser Regent's, discarded to declare (`steward-cards.ts`), and
-  // Rogue Admirals', discarded to place Imperial ships (`admiral-cards.ts`).
+  // (`hegemon.ts`). The Pacifist's Witnesses, turned to Psionic (`pacifist.ts`). And not laws: The
+  // Young Light's and The Prodigal One's Prelude, a Guild card placed by a played Faithful card
+  // (`young-light.ts`), the Liaisons', a Guild card attached to declare (`liaisons.ts`), the Lesser
+  // Regent's, discarded to declare (`steward-cards.ts`), and Rogue Admirals', discarded to place
+  // Imperial ships (`admiral-cards.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
     ...pathfinderPreludes(state, faction, then),
     ...hegemonPreludes(state, faction, then),
+    ...witnessPreludes(state, faction, then),
     ...placingPreludes(state, faction, then),
     ...liaisonPreludes(state, faction, then),
     ...lesserRegentPreludes(state, faction, then),
@@ -247,8 +280,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   ],
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
-  // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`).
-  moveExtras: (state, faction, then) => [...imperialMoves(state, faction, then), ...flagshipMoves(state, faction, then)],
+  // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`), and
+  // so do the Pacifist's Witnesses (`witness-move.ts`).
+  moveExtras: (state, faction, then) => [
+    ...imperialMoves(state, faction, then),
+    ...flagshipMoves(state, faction, then),
+    ...witnessMoves(state, faction, then),
+  ],
 
   // Not a law: Song of the Banner, "You may move between planets with Banners as if they were
   // adjacent" (`hegemon.ts`).
@@ -363,6 +401,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * and Rival Regents where Imperial ships stand (`underTruce`).
    */
   mayHarm(state, attacker, target, s) {
+    // Not a law: a Witness "cannot be harmed", and there is no battle where there is nothing else
+    // of the Pacifist's (`pacifist.ts`).
+    if (onlyWitnesses(state, target, s)) return false
     if (target === 'empire') return !isRegent(state, attacker) || ignoresTruce(state, attacker)
     // Book of Liberation: "You cannot harm Free buildings." The Free States have no other pieces.
     if (target === 'free' && hasLore(state, attacker, BOOK_OF_LIBERATION)) return false

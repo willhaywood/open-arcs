@@ -44,8 +44,9 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, Syst
 
 import { escortsAny } from './admiral.js'
 import { flagshipSystem } from './flagship.js'
-import { FLAGSHIP_MOVE, performOwnMove } from './flagship-move.js'
+import { FLAGSHIP_MOVE, performFlagshipMove } from './flagship-move.js'
 import { isRegent, withCampaignState } from './state.js'
+import { performWithWitnesses, witnessesAlone } from './witness-move.js'
 
 /**
  * A regent's answer: `imperial` ships go with the move it was about to make, `damaged` of them
@@ -199,6 +200,14 @@ export function escortAsk(state: GameState, moving: Action): Continue | undefine
 }
 
 /**
+ * A player's own pieces moved, a Flagship or the Pacifist's Witnesses among them or not: what a
+ * regent's escort goes with.
+ */
+function performOwnMove(state: GameState, moving: Action): RuleResult {
+  return performFlagshipMove(state, moving) ?? performWithWitnesses(state, moving) ?? StandardActionsModule.perform(state, moving)
+}
+
+/**
  * Make the move, with its escort. A catapult run's next leg is told which Imperial ships went.
  *
  * `escorting` is raised for the length of the base move and no longer. It is how the catapult
@@ -337,8 +346,8 @@ const ImperialPick = (faction: FactionId, from: SystemId, to: SystemId, then: Ac
  * For the `moveExtras` hook: the holder's moves of Imperial ships alone, from each system with
  * Imperial ships and none of the holder's own. Where the holder has ships, the same move is offered
  * in that fleet's "how many?" question instead (`withImperialOnly`), so the map has one move for
- * each system and destination. Where their Flagship stands alone, it is offered in the Flagship's
- * question, for the same reason (`flagship-move.ts`).
+ * each system and destination. Where their Flagship stands alone, or Witnesses they may move, it is
+ * offered in that piece's question, for the same reason (`flagship-move.ts`, `witness-move.ts`).
  */
 export function imperialMoves(state: GameState, faction: FactionId, then: Action): Action[] {
   if (!escortsAny(state, faction)) return []
@@ -346,6 +355,7 @@ export function imperialMoves(state: GameState, faction: FactionId, then: Action
   for (const from of state.board.systems) {
     const n = imperialShipsAt(state, from).length
     if (n === 0 || ownShipsAt(state, faction, from).length > 0 || flagshipSystem(state, faction) === from) continue
+    if (witnessesAlone(state, faction, from)) continue
     for (const to of connectedSystems(state.board, from)) {
       options.push({
         ...ImperialPick(faction, from, to, then),

@@ -19,6 +19,10 @@
  *     supply, which is what "you must discard resources you cannot hold" looks like when you do it
  *     with your hands.
  *
+ * And a fourth in the campaign: onto the Pacifist's Well of Empathy, a card that holds any number
+ * of Psionic beside the row, and from it back into an open slot (`RuleHooks.arrangePlaces`). Its
+ * tokens are alike, so they are one stack with a count, and the top one is what is lifted.
+ *
  * Dragging is pointer-based rather than HTML5 drag-and-drop, so it works under touch and so the
  * token can follow the cursor. **A press that does not move is a lift**, left in the air for a
  * second click to place — the accessible path, and the one the tests drive. Escape puts it down.
@@ -27,7 +31,7 @@
  * target only if an action exists for it.
  */
 
-import { citiesInReserve } from '@arcs/engine'
+import { arrangePlaces, citiesInReserve, contentsOf } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -160,7 +164,13 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
   const city = figureArt(faction, 'city')
   /** Tokens waiting to land: offered a move but sitting in no slot. */
   const inSlots = new Set(row.map((s) => s.token).filter((t): t is string => t !== undefined))
-  const arrivals = [...new Set(moves.map((m) => m.token))].filter((t) => !inSlots.has(t))
+  // Campaign: the cards that hold resources beside the row, and the token each offers to lift.
+  const places = arrangePlaces(state, faction).map((p) => {
+    const tokens = contentsOf(state.resources, p.at)
+    return { ...p, tokens, top: tokens.find((t) => moves.some((m) => m.token === t)) ?? tokens[0] }
+  })
+  const inPlaces = new Set(places.flatMap((p) => p.tokens))
+  const arrivals = [...new Set(moves.map((m) => m.token))].filter((t) => !inSlots.has(t) && !inPlaces.has(t))
 
   const legal = (slot: string): boolean => held !== null && moveFor(held, slot) !== undefined
 
@@ -172,7 +182,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
     >
       <div
         ref={drag.ref}
-        className="da-modal sb-modal"
+        className={`da-modal sb-modal${places.length > 0 ? ' placed' : ''}`}
         style={drag.style}
         onClick={(e) => e.stopPropagation()}
       >
@@ -224,6 +234,28 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
                 {group.locked && city !== null ? (
                   <img className="sb-city" src={city} alt={`${faction} city`} />
                 ) : null}
+              </div>
+            ))}
+
+            {/* Campaign: a card that holds resources beside the row, any number of them. */}
+            {places.map((p) => (
+              <div
+                key={p.at}
+                className={`sb-slot sb-place${legal(p.at) ? ' legal' : ''}`}
+                data-drop={p.at}
+                onClick={() => {
+                  if (held !== null) release(held, p.at)
+                }}
+                title={`${p.name} — holds any number of ${p.accepts.join(' and ')}, ${p.keys} keys each to raid`}
+              >
+                <img className="sb-keys" src={asset(`game-assets/icon/keys-${p.keys}.webp`)} alt={`${p.keys} keys`} />
+                <div className="sb-well">
+                  {p.top === undefined ? null : (
+                    <Token token={p.top} art={tokenArt(state, p.top)} held={held === p.top} onDown={() => put(p.top!)} />
+                  )}
+                  {p.tokens.length > 1 ? <span className="sb-count">×{p.tokens.length}</span> : null}
+                </div>
+                <span className="sb-bin-label">{p.name}</span>
               </div>
             ))}
 

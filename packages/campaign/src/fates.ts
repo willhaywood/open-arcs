@@ -44,6 +44,7 @@ import {
   PLOT_TO_KIDNAP,
   STONE_SPEAKERS,
   SYCOPHANTS,
+  WELL_OF_EMPATHY,
   courtCard,
   shuffle,
 } from '@arcs/engine'
@@ -52,6 +53,7 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { IMPERIAL_PROTECTORS } from './control.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
+import { WITNESSES_ABILITY } from './pacifist.js'
 import { PARTISAN_SEIZING } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
@@ -389,7 +391,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     when: 'at any time',
   },
-  pacifist: { name: 'Pacifist', set: 14, actTwo: 1, cards: [] },
+  pacifist: {
+    name: 'Pacifist',
+    objective: 'Commit to Pacifism and Spread Empathy',
+    set: 14,
+    actTwo: 1,
+    cards: [WELL_OF_EMPATHY],
+    abilities: [{ id: WITNESSES_ABILITY, name: 'Witnesses' }],
+    advances: [
+      "2 for no Trophies and 1 for no Captives, at each chapter's end",
+      '1 for each Psionic spent in their Prelude while Empath is declared',
+    ],
+    when: 'at any time',
+  },
   peacekeeper: {
     name: 'Peacekeeper',
     objective: 'Restrict the Weapons Supply and Control the Arms Manufacturers',
@@ -592,6 +606,16 @@ export function advanceForWins(state: GameState): GameState {
   for (const win of state.ambitionWins) {
     const by = fateActOf(next, win.faction)?.onWin?.(next, win.faction, win)
     if (by !== undefined) next = advance(next, win.faction, by.by, by.why)
+  }
+  return next
+}
+
+/** As a chapter ends, before its ambitions are scored: each objective that reads the table then. */
+export function advanceBeforeScoring(state: GameState): GameState {
+  let next = state
+  for (const faction of state.factions) {
+    const by = fateActOf(next, faction)?.beforeScoring?.(next, faction)
+    if (by !== undefined) next = advance(next, faction, by.by, by.why)
   }
   return next
 }

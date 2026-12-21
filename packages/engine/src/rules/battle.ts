@@ -1213,13 +1213,19 @@ function performHit(
      * carry the sentence verbatim.
      *
      * A defender that is not a seated player has no Trophies box, so those pieces do return to
-     * reserve — the only case where the old routing was right.
+     * reserve — the only case where the old routing was right. A mode's may take none
+     * (`RuleHooks.takesNoTrophies`), and those go home the same way.
      */
     damaged = damaged.filter((id) => id !== target)
+    const defender = defendingFaction(state, ctx.enemy)
     const taker =
-      phase === 'self'
-        ? (defendingFaction(state, ctx.enemy) ?? state.hooks.takesLosses?.(state, ctx.enemy, ctx.faction))
-        : ctx.faction
+      phase !== 'self'
+        ? ctx.faction
+        : defender === undefined
+          ? state.hooks.takesLosses?.(state, ctx.enemy, ctx.faction)
+          : state.hooks.takesNoTrophies?.(state, defender) === true
+            ? undefined
+            : defender
     // Home is the piece's own reserve: in a base game the attacker's, since only its own ships
     // take self-hits there.
     const home = taker === undefined ? Location.reserve(p.color) : Location.trophies(taker)

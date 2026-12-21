@@ -77,6 +77,7 @@ import {
 } from './ambitions.js'
 import {
   TakeAction,
+  arrangePlaces,
   arrangeThen,
   canMustBattleMove,
   canMustSecureInfluence,
@@ -938,11 +939,13 @@ function performPrelude(
    * Not offered after every gain instead, which was tried: it puts a modal between every tax and
    * everything downstream of it, and reorders every trait that hangs off taxing.
    *
-   * Offered only with something in the slots: a player may now reach this menu holding nothing,
-   * on a card's ability alone, and then there is nothing to arrange.
+   * Offered only with something in the slots, or in a place a mode keeps beside them: a player may
+   * now reach this menu holding nothing, on a card's ability alone, and then there is nothing to
+   * arrange.
    */
   const arrange: Action[] =
-    heldTokens(state.resources, slotsOf(state, faction)).length === 0
+    heldTokens(state.resources, slotsOf(state, faction)).length === 0 &&
+    arrangePlaces(state, faction).every((p) => contentsOf(state.resources, p.at).length === 0)
       ? []
       : [{ type: 'turn/prelude-arrange', faction, suit, pips, label: 'Arrange your resource slots' }]
 

@@ -26,6 +26,7 @@ import {
   hasLore,
   GOLEM_HEARTH,
   PIRATE_HOARD,
+  WELL_OF_EMPATHY,
   outragedResources,
   parseFigureId,
   parseResourceToken,
@@ -48,6 +49,7 @@ import {
   portalSearch,
   standing,
   trustTokens,
+  wellTokens,
 } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
 import type { Continue, FactionId, GameState, Resource } from '@arcs/engine'
@@ -113,6 +115,11 @@ interface FactionBoard {
    * holder's to spend and count toward their ambitions.
    */
   hoard: readonly TokenArt[]
+  /**
+   * Campaign only, and only for the Well of Empathy's holder: the Psionic on it. It is the holder's
+   * to spend and counts toward their ambitions.
+   */
+  well: readonly TokenArt[]
   /**
    * Campaign only, and only for the player to the Pathfinder's right while the Portal is unfound:
    * the Pathfinder whose Clues to the Portal they hold. The planet is secret, and not on any board
@@ -193,6 +200,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
         ? contentsOf(state.resources, HEARTH).map((id) => tokenArt(state, id))
         : [],
     hoard: hoardTokens(state, faction).map((id) => tokenArt(state, id)),
+    well: wellTokens(state, faction).map((id) => tokenArt(state, id)),
     clues: cluesHeld(state, faction),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
@@ -666,6 +674,24 @@ function hoardOnCard(resources: readonly TokenArt[]): OnCard {
   }
 }
 
+/** The Psionic on the Well of Empathy, as its card carries it. */
+function wellOnCard(psionic: readonly TokenArt[]): OnCard {
+  return {
+    tokens: psionic,
+    badge: asset('game-assets/icon/keys-2-empathy.webp'),
+    badgeLabel: '2 keys each to raid',
+    note: 'Psionic on the Well',
+  }
+}
+
+/** What a lore card carries, for the three that carry anything. */
+function onLoreCard(id: string, board: FactionBoard): OnCard | undefined {
+  if (id === GOLEM_HEARTH) return hearthOnCard(board.hearth)
+  if (id === PIRATE_HOARD) return hoardOnCard(board.hoard)
+  if (id === WELL_OF_EMPATHY) return wellOnCard(board.well)
+  return undefined
+}
+
 /** The Golems on the Golem Hearth, as its card carries them. */
 function hearthOnCard(golems: readonly TokenArt[]): OnCard {
   return {
@@ -703,10 +729,8 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
           kind={kind}
           owner={board.faction}
           // Campaign: the Golems on the Golem Hearth ride on its card, with the kit's Golem key art.
-          // And the Pirate Hoard's resources on its card, with the kit's Hoard key art.
-          onCard={
-            id === GOLEM_HEARTH ? hearthOnCard(board.hearth) : id === PIRATE_HOARD ? hoardOnCard(board.hoard) : undefined
-          }
+          // And the Pirate Hoard's resources and the Well of Empathy's Psionic, each with its own.
+          onCard={onLoreCard(id, board)}
         />
       ))}
       {/* Campaign: the Pathfinder's Clues to the Portal, held by the player to their right. */}

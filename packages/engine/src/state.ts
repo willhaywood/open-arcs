@@ -18,7 +18,7 @@ import type { RuleResult } from './dispatch.js'
 import type { DieRoll } from './dice.js'
 import type { LeadersAndLoreOptions } from './leaders.js'
 import type { Suit } from './cards.js'
-import type { ColorId, FactionId, FigureId, SystemId } from './ids.js'
+import type { ColorId, FactionId, FigureId, LocationId, SystemId } from './ids.js'
 import type { Resource } from './resources.js'
 import type { Rng } from './rng.js'
 import type { Tracker } from './tracker.js'
@@ -154,6 +154,18 @@ export interface RuleHooks {
    * settled as ever.
    */
   readonly beforeSettle?: (state: GameState, faction: FactionId, then: Action) => Continue | undefined
+  /**
+   * Places a mode gives `faction` to keep resources in beside their slots, which the arrange step
+   * offers with them (`offerArrange`): the campaign's Well of Empathy, for Psionic. Each holds any
+   * number of the kinds it `accepts`, and a token moves between it and an open slot either way.
+   * With no answer, the slots alone.
+   */
+  readonly arrangePlaces?: (state: GameState, faction: FactionId) => readonly ArrangePlace[] | undefined
+  /**
+   * Whether `defender`, a player, takes no Trophies for the attacking pieces a battle destroys.
+   * `true` sends each home to its owner: the campaign's Well of Empathy. With no answer, they do.
+   */
+  readonly takesNoTrophies?: (state: GameState, defender: FactionId) => boolean | undefined
   /**
    * The cards of the action deck, in the canonical order a chapter shuffles from. Base: the suit
    * cards for the player count. A mode adds cards that are not suit cards (`isSuitCard`) and
@@ -355,6 +367,18 @@ export interface RuleHooks {
    * search. Not a rule: it is read only by the client, and changes no game. Base: nothing hidden.
    */
   readonly takeBackLock?: (before: GameState, after: GameState, actor: FactionId) => string | undefined
+}
+
+/** A place a mode gives a player to keep resources in beside their slots (`RuleHooks.arrangePlaces`). */
+export interface ArrangePlace {
+  /** The pile it is, in the resource tracker. */
+  readonly at: LocationId
+  /** Its name, for the table. */
+  readonly name: string
+  /** The kinds of resource it holds, any number of each. */
+  readonly accepts: readonly Resource[]
+  /** What a raider pays, in keys, for each resource there. */
+  readonly keys: number
 }
 
 /** The card currently leading the round, with the suit it was declared as. */
