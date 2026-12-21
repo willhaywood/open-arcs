@@ -27,8 +27,9 @@
  * anticipated is just the shelf staying open.
  */
 
+import { seatCities } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
-import type { Action, Continue, GameState } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -94,6 +95,14 @@ const COPY: Record<string, { title: string; note: string }> = {
       'choose, and whoever secures that card draws it into their hand. Then the bottom card of ' +
       'the action discard pile that is not an Event is scrapped.',
   },
+  // Campaign: the Warden's Claims of Nobility, taken as a Tax or by its Crisis.
+  'campaign/claim-fief': {
+    title: 'Claim Fief',
+    note:
+      'Claims of Nobility is attached to the card you choose, and whoever secures that card takes ' +
+      'both. You then place a Seat above a city you control in a cluster with no Seat, and are ' +
+      'Lord there.',
+  },
 }
 
 /**
@@ -125,6 +134,16 @@ export function bargainInfluences(action: Action): number | undefined {
 function bargainNote(left: number | undefined): string {
   if (left === undefined) return ''
   return ` — Bargain: ${left} Influence${left === 1 ? '' : 's'} to place, then a Secure`
+}
+
+/**
+ * Claim Fief attaches Claims of Nobility whether or not a Seat can follow, and the card is then the
+ * Court's: so where no city can take one, the shelf says so before the card is given up.
+ */
+export function noSeatNote(state: GameState, action: Action): string {
+  if (action.type !== 'campaign/claim-fief') return ''
+  const open = seatCities(state, action['faction'] as FactionId, action['forced'] === true).length > 0
+  return open ? '' : ' You control no city now that can take a Seat, so none would be placed.'
 }
 
 export function CardShelf({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
@@ -169,7 +188,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                     action.type === 'campaign/bargain' ||
                     action.type === 'campaign/recover' ||
                     action.type === 'campaign/liaison-attach' ||
-                    action.type === 'campaign/teach'
+                    action.type === 'campaign/teach' ||
+                    action.type === 'campaign/claim-fief'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }
@@ -178,8 +198,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                   <img src={courtArt(id, state)} alt={slot.name} />
                   <span className="shelf-name">{slot.name}</span>
                   {/* A card recovered onto this one goes with it to whoever secures it. */}
-                  {slot.attached !== undefined ? (
-                    <span className="shelf-attached">+ {slot.attached.name}</span>
+                  {slot.attached.length > 0 ? (
+                    <span className="shelf-attached">+ {slot.attached.map((a) => a.name).join(', ')}</span>
                   ) : null}
                   <Agents slot={slot} />
                 </button>
@@ -229,7 +249,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
         )}
 
         <p className="da-note">
-          {copy.note} Use the magnifier to read a card without acting on it.
+          {copy.note}
+          {noSeatNote(state, items[0]!.action)} Use the magnifier to read a card without acting on it.
         </p>
       </div>
 

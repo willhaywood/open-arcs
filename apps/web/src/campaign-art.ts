@@ -134,6 +134,7 @@ export function campaignArtFiles(): string[] {
       ...FATE[fate].cards.map((id) => `f${set}/${id}.webp`),
       ...(FATE[fate].abilities ?? []).map((ability) => `f${set}/${ability.id}.webp`),
       ...(FATE[fate].laws ?? []).map((law) => `f${set}/${law.id}.webp`),
+      ...(FATE[fate].titles ?? []).map((title) => `f${set}/${title.id}.webp`),
       ...(FATE[fate].edicts ?? []).map((edict) => `f${set}/${edict.id}.webp`),
       ...(FATE[fate].gained ?? []).map((card) => `f${set}/${card.id}.webp`),
       ...(FATE[fate].toCourt ?? []).map((card) => `f${set}/${card.id}.webp`),

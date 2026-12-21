@@ -89,7 +89,8 @@ export function EmpireSheetBody({
   const twoPlayer = state.factions.length === 2
   const decided = held.council === 'decided'
   const roll = held.lastEvent
-  // The laws an Act I Resolution card brought into force, by the fate's card: Imperial Protectors.
+  // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
+  // Resolution card, and Seats & Fiefs and Feudal Law by the Warden's setup.
   const added = (held.laws ?? []).map((id) => ({
     id,
     name: Object.values(FATE).flatMap((f) => f.laws ?? []).find((l) => l.id === id)?.name ?? id,
@@ -212,7 +213,7 @@ export function EmpireSheetBody({
         <p className="es-say">
           {added.length === 0
             ? 'Every regent plays under all three.'
-            : 'Every regent plays under the first three, and every player under the rest, which an Act I Resolution card brought in.'}{' '}
+            : 'Every regent plays under the first three, and every player under the rest, which a fate brought in.'}{' '}
           The title card says which side of them a player is on.
         </p>
         <div className="es-cards">

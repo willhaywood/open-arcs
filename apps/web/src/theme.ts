@@ -72,5 +72,8 @@ export function figureArt(color: string, piece: string, damaged = false): string
   return asset(`game-assets/figure/${letter}-${piece}${damaged ? '-damaged' : ''}.webp`)
 }
 
+/** Campaign: a city with a Seat above it, one piece of art for each player's color (`warden.ts`). */
+export const SEAT_ART = 'city-seat'
+
 /* The resource abbreviation and color tables that lived here were only ever read by the
    status panel. The player boards use the real token art instead, so both are gone. */

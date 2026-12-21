@@ -50,6 +50,7 @@ import {
   GALACTIC_RIFLES,
   LIVING_STRUCTURES,
   SURVIVAL_OVERRIDES,
+  CLAIMS_OF_NOBILITY,
   GOLEM_BEACON,
   PLANET_HAMMER,
   SONG_OF_THE_BANNER,
@@ -495,6 +496,17 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Call Bodies — place 2 fresh ships at a Banner',
     on: 'Build',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'bodies') === true,
+  },
+  // Claims of Nobility — "Claim Fief (Tax)": attach the card to a Court card, then place a Seat
+  // above a Loyal city you control in a cluster with no Seat. Where a Court card is free to take it
+  // is the mode's to say.
+  {
+    id: 'claim',
+    card: CLAIMS_OF_NOBILITY,
+    source: 'lore',
+    label: 'Claim Fief — attach this card to a Court card, then place a Seat',
+    on: 'Tax',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'claim') === true,
   },
   // Hammer Fragments — "Repair Hammer (Repair)": take a Hammer Fragment you control and place a
   // fresh ship there. Where the Fragments are is the mode's to say.

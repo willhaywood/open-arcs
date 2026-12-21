@@ -1305,9 +1305,13 @@ function performFinish(state: GameState, ctx: Resolve): RuleResult {
  * Feudal Law and its kin) and for Ruthless ("you first provoke outrage, then gain the resource").
  * HRF does the same (game-battle.scala:657). So a resource the raid then takes is kept, even one
  * of the type just outraged.
+ *
+ * A mode may excuse the attacker (`RuleHooks.razeProvokes`). The city is razed all the same, so the
+ * ransack that follows stands.
  */
 function razeOutrage(state: GameState, ctx: Resolve): GameState {
   if (!ctx.razed) return state
+  if (state.hooks.razeProvokes?.(state, ctx.faction, ctx.system, ctx.enemy) === false) return state
   let next = state
   const r = planetResource(next, ctx.system)
   if (r !== undefined) next = provokeOutrage(next, ctx.faction, r)

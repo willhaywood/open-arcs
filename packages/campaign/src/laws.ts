@@ -87,6 +87,7 @@ import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
+import { claimReady, feudalRaze, inFiefOf, settleSeats } from './warden.js'
 import { witnessMoves } from './witness-move.js'
 
 /*
@@ -190,7 +191,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Blight to place (`blight-speaker.ts`), Song of the Banner's Call Spirits and Call Bodies once a
   // turn each (`hegemon.ts`), and Hammer Fragments' Repair Hammer while a Fragment stands in a
   // system its holder controls, the Planet Hammer's Prepare and Break World, and the Refugees'
-  // Resettle (`planet-breaker.ts`).
+  // Resettle (`planet-breaker.ts`), and Claims of Nobility's Claim Fief while a Court card has none
+  // attached to it (`warden.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
@@ -198,7 +200,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     spawnReady(state, faction, alt) ??
     songReady(state, faction, alt) ??
     hammerReady(state, faction, alt) ??
-    worldsReady(state, faction, alt),
+    worldsReady(state, faction, alt) ??
+    claimReady(state, faction, alt),
 
   // Not a law: "Broken World planets have no building slots" (`planet-breaker.ts`).
   slotsClosed: isBrokenWorld,
@@ -237,6 +240,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // the hit that destroys one counts (`pacifist.ts`, `module.ts`).
   arrangePlaces: wellPlace,
   takesNoTrophies: wellReturns,
+
+  // Feudal Law: "Vassals do not Provoke Outrage if they destroy a Rival Vassal's city in the Fief"
+  // (`warden.ts`).
+  razeProvokes: feudalRaze,
 
   // Frozen resources, on the Imperial Trust, the Merchant League and Arsenal Keepers: "Rivals can
   // steal and take frozen resources" (p21, p27; `edicts.ts`). The first two have no raid cost, so
@@ -308,8 +315,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // And Tax Collectors and Rogue Admirals, buried by an Outlaw as Imperial Officers is
   // (`steward-cards.ts`, `admiral-cards.ts`). And not laws: Oath of Peace, "Return every Trophy you
   // gain, except Blight", its owner settling a city sent home, and a Weapon Arsenal Keepers' holder
-  // takes without a question of slots, asked about before play goes on (`peacekeeper.ts`).
+  // takes without a question of slots, asked about before play goes on (`peacekeeper.ts`). And Seats
+  // & Fiefs: a Seat goes back with its city, however it left the map, before anything reads it
+  // (`warden.ts`).
   interrupt: (state, next) =>
+    settleSeats(state, next) ??
     settleGolems(state, next) ??
     buryOfficersOfOutlaws(state, next) ??
     askSycophants(state, next) ??
@@ -529,11 +539,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // they are Loyal" (p25; `flagship.ts`). It lifts no law, so the Truce below still bars a
     // rival regent's city (docs/25 ruling 8).
     const array = controlArrayReaches(state, faction, s)
+    // Feudal Law: "A Lord may tax any cities in their Fief, ignoring control" (`warden.ts`). The
+    // Truce binds a Regent Lord all the same (the titles' FAQ), so it is read after it.
+    const fief = inFiefOf(state, faction, s)
     // A Free city is taxed by whoever controls its system, and has no agent to give up. Empath's
     // Bond taxes "any cities like they are Loyal", and a Free city is one of any.
-    if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND) || array
+    if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND) || array || fief
     if (underTruce(state, faction, owner, s)) return false
-    return array ? true : undefined
+    return array || fief ? true : undefined
   },
 
   /*
@@ -542,10 +555,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * truce in the way, the tax is an ordinary one and takes its captive.
    *
    * The Control Array says the same of the tax it allows (p25), and is read the same way.
+   *
+   * Feudal Law is another way to have taxed it without the card, by its Lord, who "still takes
+   * Captives from Rival Vassals' cities". It does not lift the Truce, so a tax only Imperial
+   * Authority allows takes none.
    */
   taxCaptures(state, faction, city: FigureId, s) {
     if (!authorityReaches(state, faction, s) && !controlArrayReaches(state, faction, s)) return undefined
-    const ordinary = rules(state, faction, s) && !underTruce(state, faction, parseFigureId(city).color, s)
+    const allowed = rules(state, faction, s) || inFiefOf(state, faction, s)
+    const ordinary = allowed && !underTruce(state, faction, parseFigureId(city).color, s)
     return ordinary ? undefined : false
   },
 }

@@ -21,7 +21,7 @@
  * cosmetic and never decides a face.
  */
 
-import { flagshipSystem } from '@arcs/campaign'
+import { flagshipSystem, harmProvokes } from '@arcs/campaign'
 import { isFaction } from '@arcs/engine'
 import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@arcs/engine'
 import { useMemo, useState } from 'react'
@@ -116,6 +116,7 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
           rolls={rollOpts}
           cancel={cancel}
           flagship={isFaction(faction as ColorId) && flagshipSystem(state, faction as FactionId) === system}
+          feudal={harmProvokes(state, faction as FactionId, enemy as ColorId, system)}
         >
           <Forces state={state} system={system} faction={faction} enemy={enemy} />
         </DiceGather>
@@ -334,12 +335,15 @@ function DiceGather({
   rolls,
   cancel,
   flagship,
+  feudal,
   children,
 }: {
   rolls: readonly Action[]
   cancel: Action | undefined
   /** Campaign: the attacker's Flagship is here, and collects dice for its board's fresh starports. */
   flagship: boolean
+  /** Campaign: what Feudal Law makes this attack Provoke Outrage with, where it is between Lord and Vassal. */
+  feudal: readonly string[] | undefined
   /** The two fleets. Rendered just above the footer, where they also sit during assignment, so
       they hold the same place on screen as the window moves from gathering to resolving. */
   children: React.ReactNode
@@ -382,6 +386,12 @@ function DiceGather({
         <div className="da-note">
           Raid dice here are the Pirate Fleet's: the raid takes resources only, one for each damaged
           defending ship.
+        </div>
+      ) : null}
+      {feudal !== undefined ? (
+        <div className="da-note">
+          Feudal Law: a Lord and their Vassal. This attack provokes Outrage with the Fief&rsquo;s cities, hits or none:{' '}
+          {feudal.length === 0 ? 'it has none now' : feudal.join(', ')}.
         </div>
       ) : null}
       <div className="da-prompt">

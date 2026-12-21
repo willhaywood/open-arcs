@@ -55,7 +55,7 @@ import {
 } from '../resources.js'
 import type { ArrangePlace, GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
-import { CourtPile, attachedTo, courtCard, drawCourtCard, hasGuild, slotsInCourt } from '../court.js'
+import { CourtPile, courtCard, drawCourtCard, hasGuild, slotsInCourt, takeAttached } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
@@ -1825,8 +1825,9 @@ function performRuthlessHit(
       unslotted: next.unslotted.filter((id) => id !== building),
       log: [...next.log, `${faction} destroyed the ${pieceName(p.color, p.piece)} in ${system} (Ruthless)`],
     }
-    // Outrage is provoked by destroying a **city**, either side's; a starport provokes none.
-    if (p.piece === 'City') {
+    // Outrage is provoked by destroying a **city**, either side's; a starport provokes none. A mode
+    // may excuse it, asked of the table the city still stood on (`RuleHooks.razeProvokes`).
+    if (p.piece === 'City' && state.hooks.razeProvokes?.(state, faction, system, p.color) !== false) {
       const r = planetResource(next, system)
       if (r !== undefined) next = provokeOutrage(next, faction, r)
       for (const t of gateCityTypes(next, system)) next = provokeOutrage(next, faction, t)
@@ -2195,17 +2196,10 @@ function performSecure(
   ]
 
   // "When you secure a card, also secure its attached card" (campaign rulebook p27). Only a mode
-  // attaches cards, and only Guild cards so far, which are kept as any secured Guild card is.
-  // An attached action card is drawn into the hand instead.
-  const attached = attachedTo(state, slot)
-  if (attached !== undefined) {
-    if (courtCard(attached).kind === 'action') {
-      ;({ courtCards, cards } = drawCourtCard({ courtCards, cards }, attached, faction))
-    } else {
-      courtCards = move(courtCards, attached, CourtPile.secured(faction))
-    }
-    log.push(`${faction} also took ${courtCard(attached).name}, attached to it`)
-  }
+  // attaches cards.
+  const attached = takeAttached({ courtCards, cards, lores: state.lores }, slot, faction)
+  ;({ courtCards, cards } = attached)
+  log.push(...attached.lines)
   if (captured > 0) {
     log.push(
       asTrophies
@@ -2222,7 +2216,7 @@ function performSecure(
     log.push('No cards left to refill the court')
   }
 
-  const next: GameState = { ...state, figures, courtCards, cards, log }
+  const next: GameState = { ...state, figures, courtCards, cards, lores: attached.lores, log }
   // A Vox card fires as it is secured, then disposes of itself (rules/vox.ts). Guild cards
   // are simply kept.
   return {

@@ -40,15 +40,18 @@ import {
   FATE,
   arsenalOf,
   HEARTH,
+  LORD_TITLES,
   POLICY_NAME,
   campaignState,
   favorsOf,
+  fiefsOf,
   leagueHolder,
   hoardTokens,
   leagueTokens,
   portalSearch,
   standing,
   trustTokens,
+  vassalsIn,
   wellTokens,
 } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
@@ -126,6 +129,8 @@ interface FactionBoard {
    * (`PortalSecret`).
    */
   clues: FactionId | undefined
+  /** Campaign only: the clusters this player is Lord of, by their Seats, each with its Vassals. */
+  fiefs: readonly Fief[]
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -155,6 +160,12 @@ function inSupply(state: GameState, faction: FactionId, piece: string): number {
   return contentsOf(state.figures, Location.reserve(faction)).filter(
     (id) => parseFigureId(id).piece === piece,
   ).length
+}
+
+/** A cluster a player is Lord of (`warden.ts`). */
+interface Fief {
+  cluster: number
+  vassals: readonly FactionId[]
 }
 
 /** The Pathfinder whose Clues to the Portal `faction` holds, if they hold it and the Portal is unfound. */
@@ -202,6 +213,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     hoard: hoardTokens(state, faction).map((id) => tokenArt(state, id)),
     well: wellTokens(state, faction).map((id) => tokenArt(state, id)),
     clues: cluesHeld(state, faction),
+    fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     flagship: flagshipOn(state, faction),
@@ -711,7 +723,9 @@ function hearthOnCard(golems: readonly TokenArt[]): OnCard {
  * cannot be identified — and clicking opens the same reader the draft used.
  */
 function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element | null {
-  if (board.leader === undefined && board.lore.length === 0 && board.fate === undefined) return null
+  if (board.leader === undefined && board.lore.length === 0 && board.fate === undefined && board.fiefs.length === 0) {
+    return null
+  }
 
   const rows: { id: string; kind: DraftKind }[] = [
     ...(board.leader === undefined ? [] : [{ id: board.leader, kind: 'leader' as const }]),
@@ -735,7 +749,34 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
       ))}
       {/* Campaign: the Pathfinder's Clues to the Portal, held by the player to their right. */}
       {board.clues === undefined ? null : <CluesPill pathfinder={board.clues} holder={board.faction} />}
+      {/* Campaign: the titles of the clusters they are Lord of, by the Warden's Seats. */}
+      {board.fiefs.map((fief) => (
+        <TitlePill key={fief.cluster} fief={fief} lord={board.faction} />
+      ))}
     </div>
+  )
+}
+
+/**
+ * Campaign: a Lord title, on the board of the player whose city has the cluster's Seat. Who their
+ * Vassals are there is on hover, since Feudal Law reads it whenever either attacks the other.
+ */
+function TitlePill({ fief, lord }: { fief: Fief; lord: FactionId }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const title = LORD_TITLES[fief.cluster]!
+  const vassals = fief.vassals.length === 0 ? 'no Vassal there' : `their Vassals there: ${fief.vassals.join(', ')}`
+  return (
+    <>
+      <button
+        type="button"
+        className="pb-guild pb-drafted lore pb-title"
+        title={`${title.name} — ${lord} is Lord of Cluster ${fief.cluster}, ${vassals}. Click to read`}
+        onClick={() => setOpen(true)}
+      >
+        <span className="pb-guild-name">{title.name}</span>
+      </button>
+      {open ? <FateReader fate="warden" act={2} first={title.id} onClose={() => setOpen(false)} /> : null}
+    </>
   )
 }
 

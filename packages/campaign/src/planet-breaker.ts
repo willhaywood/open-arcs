@@ -64,6 +64,7 @@ import {
   PLANET_HAMMER,
   REFUGEES,
   SYCOPHANTS,
+  attachedCards,
   attachedTo,
   cancelOr,
   clearOutrage,
@@ -646,8 +647,8 @@ function scrapGuilds(state: GameState, type: Resource): GameState {
   const scrapped: string[] = []
   const emptied: number[] = []
   for (const n of slotsInCourt(state)) {
-    const attached = attachedTo({ courtCards }, n)
-    if (attached !== undefined && isGuildOf(attached, type)) {
+    for (const attached of attachedCards({ courtCards }, n)) {
+      if (!isGuildOf(attached, type)) continue
       courtCards = move(courtCards, attached, COURT_SCRAP)
       scrapped.push(attached)
     }

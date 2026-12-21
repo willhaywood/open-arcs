@@ -18,11 +18,12 @@
  * Imperial Council was secured in, the Council's decision replaces the event (`court.ts`).
  *
  * The dice, each Blight Crisis and each Fate Crisis are a stop, which the roller sends on
- * (`steps.ts`). The cards with a Fate Crisis are the Magnate's Merchant League (`magnate.ts`)
- * and the Caretaker's Golem Hearth (`caretaker.ts`).
+ * (`steps.ts`). The cards with a Fate Crisis are the Magnate's Merchant League (`magnate.ts`),
+ * the Caretaker's Golem Hearth (`caretaker.ts`) and the Warden's Claims of Nobility (`warden.ts`).
  */
 
 import {
+  CLAIMS_OF_NOBILITY,
   CardLocation,
   CheckSeize,
   GOLEM_HEARTH,
@@ -32,6 +33,7 @@ import {
   TurnModule,
   cardId,
   contentsOf,
+  courtCard,
   courtSlots,
   deckFor,
   move,
@@ -53,6 +55,7 @@ import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
 import { blightGround, pause, pauseOnRoll } from './steps.js'
+import { claimCrisis } from './warden.js'
 
 /** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
 export const EVENT_CARDS = ['Event-1', 'Event-2', 'Event-3'] as const
@@ -443,7 +446,10 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   const of = action['of'] as number
   if (s === undefined) {
     const court: Action = { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }
-    return { state, continue: C.then(FateCrises(1, fateCrises(state).length, court)) }
+    const crises = fateCrises(state)
+    // Claims of Nobility's Crisis takes the card from its holder, so its list is kept from the start.
+    const kept = crises.some((c) => c.card === CLAIMS_OF_NOBILITY) ? crises : undefined
+    return { state, continue: C.then(FateCrises(1, crises.length, court, kept)) }
   }
 
   const blight = piecesOf(state, 'blights', 'Blight', s)
@@ -495,29 +501,57 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   )
 }
 
-const FateCrises = (at: number, of: number, then: Action): Action => ({ type: 'campaign/fate-crises', at, of, then })
+type FateCrisis = ReturnType<typeof fateCrises>[number]
+
+const FateCrises = (at: number, of: number, then: Action, crises?: readonly FateCrisis[]): Action => ({
+  type: 'campaign/fate-crises',
+  at,
+  of,
+  then,
+  ...(crises === undefined ? {} : { crises }),
+})
 
 /**
  * One Fate Crisis, then a stop on what it did: "Some Fates add cards with Crisis text that are
  * held by players. Resolve all of these cards in turn order" (p18).
  *
- * The list is read again at each. A Crisis takes no card from anyone, so the one at `at` is the
- * one that was there when the Fate Crises began.
+ * Claims of Nobility leaves its holder in its own Crisis, so where one resolves the list is the one
+ * the Fate Crises began with, carried from each to the next. With only the others, which take no
+ * card from anyone, it is read again at each, as it was before that card was built.
  */
 export function performFateCrises(state: GameState, action: Action): RuleResult {
   const at = action['at'] as number
   const of = action['of'] as number
   const then = action['then'] as Action
-  const crisis = fateCrises(state)[at - 1]
+  const kept = action['crises'] as readonly FateCrisis[] | undefined
+  const crisis = (kept ?? fateCrises(state))[at - 1]
   if (at > of || crisis === undefined) return { state, continue: C.then(then) }
   const { card, holder } = crisis
+  const after = FateCrises(at + 1, of, then, kept)
+  if (card === CLAIMS_OF_NOBILITY) {
+    // Its Crisis asks its holder, so the step is opened here and shown when they have answered.
+    const opened = withCampaignState(state, { step: { kind: 'fate', card, holder, at, of, lines: [] } })
+    return claimCrisis(opened, holder, { type: 'campaign/fate-report', from: state.log.length, then: after })
+  }
   const hearth = card === GOLEM_HEARTH
   const done = hearth ? hearthCrisis(state, holder) : leagueCrisis(state, holder)
   return pause(
     done.state,
     { kind: 'fate', card, holder, at, of, lines: [done.line] },
-    FateCrises(at + 1, of, then),
+    after,
     `The Fate Crisis: ${hearth ? 'Golem Hearth' : 'Merchant League'}`,
+  )
+}
+
+/** A Fate Crisis that asked is done: stop on it, with what the log says it did. */
+export function performFateReport(state: GameState, action: Action): RuleResult {
+  const step = campaignState(state).step
+  if (step?.kind !== 'fate') throw new Error('a Fate Crisis is reported with none open')
+  return pause(
+    state,
+    { ...step, lines: state.log.slice(action['from'] as number) },
+    action['then'] as Action,
+    `The Fate Crisis: ${courtCard(step.card).name}`,
   )
 }
 

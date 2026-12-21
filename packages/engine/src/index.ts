@@ -215,8 +215,9 @@ export interface NewGameOptions {
  *    the slot stayed empty and the player kept the agent.
  * 18. The Peacekeeper is built for Act II (B1 of docs/28, PR #178).
  * 19. The Pacifist is built for Act II (B2 of docs/28, PR #179).
+ * 20. The Warden is built for Act II (B3 of docs/28, PR #180).
  */
-export const RULES_VERSION = 19
+export const RULES_VERSION = 20
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

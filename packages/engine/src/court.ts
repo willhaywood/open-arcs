@@ -500,6 +500,12 @@ export const CourtPile = {
    * in `GameState.cards`. A mode that puts action cards in the court registers the pile.
    */
   drawn: (): LocationId => 'court:drawn',
+  /**
+   * Lore cards taken from the court. Who holds one is `GameState.lores`, which is where every lore
+   * rule looks; the pile only keeps the card out of the deck and the discard. A mode that puts lore
+   * in the court registers it.
+   */
+  lore: (): LocationId => 'court:lore',
 } as const
 
 /**
@@ -518,9 +524,44 @@ export function drawCourtCard(
   return { courtCards, cards }
 }
 
-/** The card attached to the card in court slot `n`, if there is one. */
+/** The card attached to the card in court slot `n`, if there is one: the first, if there are more. */
 export function attachedTo(state: Pick<GameState, 'courtCards'>, n: number): string | undefined {
-  return state.courtCards.contents.get(CourtPile.attached(n))?.[0]
+  return attachedCards(state, n)[0]
+}
+
+/**
+ * Every card attached to the card in court slot `n`, the first attached first. There is one at most
+ * but where a card was forced to attach and no Court card was free of one (campaign rulebook p27).
+ */
+export function attachedCards(state: Pick<GameState, 'courtCards'>, n: number): readonly string[] {
+  return state.courtCards.contents.get(CourtPile.attached(n)) ?? []
+}
+
+/**
+ * "When you secure a card, also secure its attached card" (campaign rulebook p27): each goes where a
+ * secured card of its kind does. A Guild card is kept, an action card is drawn into the hand, and a
+ * lore card is `faction`'s lore from then on. `lines` says so, for the log.
+ */
+export function takeAttached(
+  state: Pick<GameState, 'courtCards' | 'cards' | 'lores'>,
+  slot: number,
+  faction: FactionId,
+): Pick<GameState, 'courtCards' | 'cards' | 'lores'> & { readonly lines: readonly string[] } {
+  let { courtCards, cards, lores } = state
+  const lines: string[] = []
+  for (const id of attachedCards(state, slot)) {
+    const { kind, name } = courtCard(id)
+    if (kind === 'action') {
+      ;({ courtCards, cards } = drawCourtCard({ courtCards, cards }, id, faction))
+    } else if (kind === 'lore') {
+      courtCards = move(courtCards, id, CourtPile.lore())
+      lores = { ...lores, [faction]: [...(lores[faction] ?? []), id] }
+    } else {
+      courtCards = move(courtCards, id, CourtPile.secured(faction))
+    }
+    lines.push(`${faction} also took ${name}, attached to it`)
+  }
+  return { courtCards, cards, lores, lines }
 }
 
 /** How many court slots this many players use. */

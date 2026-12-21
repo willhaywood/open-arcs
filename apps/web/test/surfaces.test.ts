@@ -226,6 +226,9 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/witness-pick', 'campaign/witness-move', 'campaign/witness-along']) {
       expect(lone(type), type).toBe('map')
     }
+    // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.
+    expect(lone('campaign/claim-fief')).toBe('shelf')
+    expect(lone('campaign/claim-seat')).toBe('map')
   })
 })
 

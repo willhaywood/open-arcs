@@ -7,8 +7,8 @@
  *
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
- * them. The eight "A" fates are built for Act I, and every "B" fate but the Warden for Act II. Any
- * other fate dealt for Act II or Act III is inert (`fateActOf`).
+ * them. The eight "A" fates are built for Act I and the eight "B" fates for Act II. Any other fate
+ * dealt for Act II or Act III is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -32,6 +32,7 @@ import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { STEWARD_ACT_ONE, STEWARD_RESOLVED_FROM } from './steward.js'
+import { WARDEN_ACT_TWO } from './warden.js'
 
 /** A move of the objective marker: by how many spaces, and what for, as the log says it. */
 export interface Advance {
@@ -75,7 +76,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
   pacifist: { 2: PACIFIST_ACT_TWO },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
-  warden: {},
+  warden: { 2: WARDEN_ACT_TWO },
   overlord: {},
   survivalist: {},
   redeemer: {},
@@ -99,6 +100,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   'planet-breaker': { 2: 5 },
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
+  warden: { 2: 20 },
 }
 
 /**

@@ -57,6 +57,15 @@ the ambition track or skip, and each Psionic spent after that advances the objec
 `pacifist-well.json` they are arranging their slots: drag a Psionic onto the Well of Empathy
 beside the row, or off it into an open slot.
 
+The `warden-` games are games of two, which go on into Act II with no option, and a player dealt
+the Warden chose it. `warden-setup.json` is its setup's replenish: click a system for a ship,
+until 8 are on the map. In `warden-claim.json` Claim Fief is being taken: click the Court card to
+attach Claims of Nobility to, then the city for the Seat on the map, as in `warden-seat.json`.
+`warden-crisis.json` is the first of those at the card's own Crisis, with no Cancel, where no city
+can take a Seat. In `warden-tax.json` a Lord is taxing, and a Vassal's city is lit as a Loyal one
+is. In `warden-harm.json` a player is choosing dice for an attack that Feudal Law says is harm:
+the window says what it provokes, and it is provoked with no hit rolled.
+
 The `pathfinder-` games are games of three, which go on into Act II with no option, and a player
 dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup's secret question, asked of
 the player to its right: on one screen, pass it to them first, then click a planet for the
@@ -249,6 +258,12 @@ where the Hull is open once its Armor is gone.
 | `pacifist-carry.json` | red Steward, yellow Founder | red, the Pacifist, is moving a fleet to 1-Gate in Act II, chapter 1: how many of 2 Witnesses go with it | 56 | 347 |
 | `pacifist-flip.json` | red Steward, yellow Founder | red, the Pacifist, is at a Prelude in Act II, chapter 2 with a Witness to turn to Psionic at 2-Arrow | 56 | 433 |
 | `pacifist-well.json` | red Steward, yellow Founder | red, the Pacifist, is arranging their slots in Act II, chapter 2, with the Well of Empathy beside them (1 Psionic on it) | 7 | 443 |
+| `warden-setup.json` | red Steward, yellow Founder | red, the Warden, is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map | 19 | 257 |
+| `warden-claim.json` | red Steward, yellow Founder | yellow, the Warden, is taking Claim Fief in Act II, chapter 1: the Court card to attach Claims of Nobility to (4 free) | 5 | 339 |
+| `warden-seat.json` | red Steward, yellow Founder | yellow, the Warden, is taking Claim Fief in Act II, chapter 1: the city for the Seat (4-Hex, 6-Arrow) | 39 | 348 |
+| `warden-crisis.json` | red Steward, yellow Founder | yellow, the Warden, must take Claim Fief at its Crisis in Act II, chapter 1: the Court card to attach Claims of Nobility to (4 free) | 1 | 248 |
+| `warden-tax.json` | red Steward, yellow Founder | yellow, the Warden, is taxing in Act II, chapter 3, and may tax a Vassal's city at 3-Hex | 24 | 556 |
+| `warden-harm.json` | red Steward, yellow Founder | red, the Warden, is choosing dice against yellow in 4-Crescent in Act II, chapter 3: harm to its Lord or a Vassal, which provokes Outrage | 15 | 506 |
 | `pathfinder-setup.json` | red Steward, yellow Founder, blue Magnate | yellow, to the right of blue, the Pathfinder, is choosing the Portal's planet in secret (18 planets) | 1 | 439 |
 | `pathfinder-search.json` | red Steward, yellow Founder, blue Magnate | yellow, the Pathfinder, is at a Prelude with Uncovering Clues on offer at 5-Arrow (3 Clue(s) on the map, 7 to go) | 51 | 862 |
 | `hegemon-setup.json` | red Steward, yellow Founder, blue Magnate, white Admiral | blue, the Hegemon, is at its Act II setup: 4 ships to scrap, the fleet replenished to 6 at its Flagship | 1 | 564 |

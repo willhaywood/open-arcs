@@ -25,11 +25,12 @@
  * pieces on it take hits too, and are clicked there.
  */
 
+import { seatsOnMap } from '@arcs/campaign'
 import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
 import { store } from '../store.js'
-import { colorOf, figureArt, piecesName } from '../theme.js'
+import { SEAT_ART, colorOf, figureArt, piecesName } from '../theme.js'
 import { useRoll } from './Dice3D.js'
 import { FlagshipPanel, flagshipOn } from './FlagshipPanel.js'
 import { CardPill } from './LeaderCardReader.js'
@@ -215,6 +216,7 @@ export function DamageAssign({
   const theirs = rosterFor(state, ctx.system, ctx.enemy, false, placed)
 
   const onBoard = new Set(contentsOf(state.figures, Location.system(ctx.system)))
+  const seats = seatsOnMap(state).map((seat) => seat.city)
   const byTarget = new Map(hits.map((a) => [a['target'] as string, a]))
   const phase = hits[0]?.['phase'] as 'self' | 'ships' | 'buildings' | undefined
 
@@ -276,6 +278,7 @@ export function DamageAssign({
             pieces={mine}
             onBoard={onBoard}
             damaged={state.damaged}
+            seats={seats}
             byTarget={byTarget}
             active={phase === 'self'}
           >
@@ -287,6 +290,7 @@ export function DamageAssign({
             pieces={theirs}
             onBoard={onBoard}
             damaged={state.damaged}
+            seats={seats}
             byTarget={byTarget}
             active={phase === 'ships' || phase === 'buildings'}
           >
@@ -340,6 +344,7 @@ export function Forces({
 }): JSX.Element {
   const onBoard = new Set(contentsOf(state.figures, Location.system(system)))
   const none = new Map<string, Action>()
+  const seats = seatsOnMap(state).map((seat) => seat.city)
   return (
     <>
       <Force
@@ -348,6 +353,7 @@ export function Forces({
         pieces={rosterFor(state, system, faction, true, [])}
         onBoard={onBoard}
         damaged={state.damaged}
+        seats={seats}
         byTarget={none}
         active
       >
@@ -359,6 +365,7 @@ export function Forces({
         pieces={rosterFor(state, system, enemy, false, [])}
         onBoard={onBoard}
         damaged={state.damaged}
+        seats={seats}
         byTarget={none}
         active
       >
@@ -385,6 +392,7 @@ function Force({
   damaged,
   byTarget,
   active,
+  seats = [],
   children,
 }: {
   label: string
@@ -395,6 +403,8 @@ function Force({
   byTarget: ReadonlyMap<string, Action>
   /** Whether this side is the one currently taking hits — dims the other. */
   active: boolean
+  /** Campaign: the cities with a Seat above them. */
+  seats?: readonly string[]
   /** Its Flagship board, under the pieces. */
   children?: React.ReactNode
 }): JSX.Element {
@@ -412,6 +422,7 @@ function Force({
               key={p.id}
               piece={p}
               status={!onBoard.has(p.id) ? 'destroyed' : damaged.includes(p.id) ? 'damaged' : 'fresh'}
+              seat={seats.includes(p.id)}
               action={byTarget.get(p.id)}
             />
           ))
@@ -425,21 +436,23 @@ function Force({
 function PieceCell({
   piece,
   status,
+  seat,
   action,
 }: {
   piece: RosterPiece
   status: 'fresh' | 'damaged' | 'destroyed'
+  /** Campaign: a city with a Seat above it. */
+  seat: boolean
   action: Action | undefined
 }): JSX.Element {
   const art =
     status === 'destroyed'
       ? asset(`game-assets/figure/${EMPTY_ART[piece.piece] ?? 'ship-empty'}.webp`)
-      : figureArt(piece.color, PIECE_ART[piece.piece] ?? 'ship', status === 'damaged')
+      : figureArt(piece.color, seat ? SEAT_ART : (PIECE_ART[piece.piece] ?? 'ship'), status === 'damaged')
 
   const selectable = action !== undefined
-  const title = selectable
-    ? `${status === 'damaged' ? 'Destroy' : 'Damage'} ${piece.color} ${piece.piece}`
-    : `${piece.color} ${piece.piece} — ${status}`
+  const name = `${piece.color} ${piece.piece}${seat ? ' with a Seat' : ''}`
+  const title = selectable ? `${status === 'damaged' ? 'Destroy' : 'Damage'} ${name}` : `${name} — ${status}`
 
   return (
     <button

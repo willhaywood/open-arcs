@@ -18,6 +18,7 @@ import {
   BASE_COURT,
   BOOK_OF_LIBERATION,
   CAMPAIGN_VOX,
+  CLAIMS_OF_NOBILITY,
   Continue as C,
   CourtPile,
   DEALMAKERS,
@@ -268,6 +269,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(courtCard(WELL_OF_EMPATHY)).toEqual({ id: WELL_OF_EMPATHY, name: 'Well of Empathy', kind: 'lore' })
   })
 
+  it("the Warden's card: Claims of Nobility, lore", () => {
+    expect(loreCard(CLAIMS_OF_NOBILITY)).toEqual({ id: 'f16-02', name: 'Claims of Nobility', set: 'fate' })
+    expect(courtCard(CLAIMS_OF_NOBILITY)).toEqual({ id: CLAIMS_OF_NOBILITY, name: 'Claims of Nobility', kind: 'lore' })
+  })
+
   it("the Hegemon's card: Song of the Banner, lore", () => {
     expect(loreCard(SONG_OF_THE_BANNER)).toEqual({ id: 'f10-04', name: 'Song of the Banner', set: 'fate' })
     expect(courtCard(SONG_OF_THE_BANNER)).toEqual({ id: SONG_OF_THE_BANNER, name: 'Song of the Banner', kind: 'lore' })
@@ -293,6 +299,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       PIRATE_HOARD,
       WELL_OF_EMPATHY,
       OATH_OF_PEACE,
+      CLAIMS_OF_NOBILITY,
       SONG_OF_THE_BANNER,
       PLANET_HAMMER,
       BOOK_OF_LIBERATION,

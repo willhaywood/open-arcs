@@ -12,7 +12,7 @@ import {
   CourtPile,
   IMPERIAL_COUNCIL,
   Location,
-  attachedTo,
+  attachedCards,
   contentsOf,
   courtCard,
   isFaithfulCard,
@@ -69,8 +69,11 @@ export interface CourtSlot {
   agents: { faction: FactionId; count: number }[]
   /** Ahead on agents by a **strict** majority, so genuinely able to secure. A tie leaves nobody. */
   leader: FactionId | undefined
-  /** A card attached above this one (campaign), which goes with it to whoever secures it. */
-  attached: { id: string; name: string } | undefined
+  /**
+   * The cards attached above this one (campaign), which go with it to whoever secures it. One at
+   * most, but for a second that a Crisis forces on where every card has one (`warden.ts`).
+   */
+  attached: readonly { id: string; name: string }[]
 }
 
 export function readSlot(state: GameState, n: number): CourtSlot {
@@ -88,8 +91,7 @@ export function readSlot(state: GameState, n: number): CourtSlot {
       : undefined
 
   const card = cardId === undefined ? undefined : courtCard(cardId)
-  const above = attachedTo(state, n)
-  const attached = above === undefined ? undefined : { id: above, name: courtCard(above).name }
+  const attached = attachedCards(state, n).map((id) => ({ id, name: courtCard(id).name }))
   return { n, cardId, name: card?.name ?? 'empty', kind: card?.kind, agents, leader, attached }
 }
 

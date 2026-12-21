@@ -13,6 +13,7 @@ import {
   BoardSlot,
   FOUNDER_OBJECTIVE,
   LEAGUE,
+  LORD_TITLES,
   MAGNATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
   WELL,
@@ -122,6 +123,23 @@ describe('the player boards', () => {
       expect(boardOf(markup, 'red')).toContain('Psionic on the Well')
       expect(boardOf(markup, 'red')).toContain('icon/keys-2-empathy.webp')
       expect(boardOf(markup, 'yellow')).not.toContain('Psionic on the Well')
+    }
+  })
+
+  it("a Lord's title is on their board, with their Vassals on hover, and on nobody else's", () => {
+    const base = afterSetup(5)
+    // The first cluster in which red has a city, and whoever else has one there.
+    const cityIn = (f: FactionId, s: string): string | undefined =>
+      contentsOf(base.figures, Location.system(s)).find((id) => parseFigureId(id).color === f && parseFigureId(id).piece === 'City')
+    const at = base.board.systems.find((s) => cityIn('red', s) !== undefined)!
+    const { cluster } = system(at)
+    const state = withCampaignState(base, { seats: { [cluster]: cityIn('red', at)! } })
+    const vassals = SEATS.filter((f) => f !== 'red' && base.board.systems.some((s) => system(s).cluster === cluster && cityIn(f, s) !== undefined))
+    for (const current of ['red', 'blue'] as const) {
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current }))
+      expect(boardOf(markup, 'red')).toContain(`<span class="pb-guild-name">${LORD_TITLES[cluster]!.name}</span>`)
+      expect(boardOf(markup, 'red')).toContain(vassals.length === 0 ? 'no Vassal there' : `their Vassals there: ${vassals.join(', ')}`)
+      expect(boardOf(markup, 'yellow')).not.toContain('Lord of the')
     }
   })
 

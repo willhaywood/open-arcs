@@ -207,6 +207,29 @@ export {
 } from './pacifist.js'
 export { fleetOnMap } from './replenish.js'
 export {
+  FEUDAL_LAW,
+  FOR_A_FIEF_CITY,
+  FOR_A_SEAT,
+  LORD_TITLES,
+  SEATS_AND_FIEFS,
+  WARDEN_ACT_TWO,
+  WARDEN_OBJECTIVE,
+  claimReady,
+  claimSlots,
+  fiefCities,
+  fiefsOf,
+  harmProvokes,
+  inFiefOf,
+  isVassal,
+  lordOf,
+  seatCities,
+  seatsControlled,
+  seatsOnMap,
+  vassalsIn,
+  wardenScore,
+} from './warden.js'
+export type { Seat } from './warden.js'
+export {
   BREAKING_WORLDS,
   BREAKING_WORLDS_FROM,
   FOR_A_BREAK,

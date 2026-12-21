@@ -536,7 +536,7 @@ describe('whole games with a Peacekeeper', () => {
     const seen = { peacekeepers: 0, asked: 0, onto: 0, returned: 0, scored: 0 }
     const seats: readonly FactionId[] = ['red', 'yellow']
     const witnessPsionic = [6, 7, 8, 9].map((n) => resourceToken('Psionic', n))
-    for (let seed = 1; seed <= 24; seed++) {
+    for (let seed = 1; seed <= 32; seed++) {
       // A new game's, under these rules: the Peacekeeper is not built under older ones.
       const options = recordRulesVersion(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) }))
       const random = randomOf(seed)

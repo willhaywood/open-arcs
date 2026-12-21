@@ -108,6 +108,19 @@ describe('a campaign', () => {
     const plain = r.state.board.systems.find((x) => !here(r.state, x).some((id) => parseFigureId(id).color === 'empire'))!
     expect(systemControl(table, plain)).toMatchObject({ commanders: undefined, imperial: false, scoring: undefined })
   })
+
+  it("in a cluster with one of the Warden's Seats, its Lord and their Vassals there; elsewhere neither", () => {
+    const cityIn = (f: FactionId, x: SystemId): string | undefined =>
+      here(r.state, x).find((id) => parseFigureId(id).color === f && parseFigureId(id).piece === 'City')
+    const at = r.state.board.systems.find((x) => cityIn('red', x) !== undefined)!
+    const { cluster } = system(at)
+    const cityAlso = (f: FactionId): boolean => r.state.board.systems.some((x) => system(x).cluster === cluster && cityIn(f, x) !== undefined)
+    const seated = withCampaignState(r.state, { seats: { [cluster]: cityIn('red', at)! } })
+    expect(systemControl(r.state, at).fief).toBeUndefined()
+    expect(systemControl(seated, at).fief).toEqual({ lord: 'red', vassals: r.state.factions.filter((f) => f !== 'red' && cityAlso(f)) })
+    const away = r.state.board.systems.find((x) => system(x).cluster !== cluster)!
+    expect(systemControl(seated, away).fief).toBeUndefined()
+  })
 })
 
 describe("a campaign Flagship", () => {

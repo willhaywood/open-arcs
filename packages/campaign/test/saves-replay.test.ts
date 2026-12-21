@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   ARSENAL_KEEPERS,
+  CLAIMS_OF_NOBILITY,
   CourtPile,
   GUILD_OVERSEERS,
   Location,
@@ -49,11 +50,14 @@ import {
   slotsInCourt,
   system,
 } from '@arcs/engine'
-import type { Action, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
   EVENT_CONTINUE,
+  FEUDAL_LAW,
+  SEATS_AND_FIEFS,
+  WARDEN_OBJECTIVE,
   bannerSystems,
   bannersInSupply,
   bannersOnMap,
@@ -70,8 +74,11 @@ import {
   golemGate,
   golemsInPlay,
   hammerToken,
+  harmProvokes,
   hoardTokens,
+  inFiefOf,
   leagueTokens,
+  lordOf,
   objectiveOf,
   openSlots,
   PACIFIST_OBJECTIVE,
@@ -81,6 +88,7 @@ import {
   playerToTheRight,
   planetBreakerOf,
   portalSearch,
+  seatsOnMap,
   UNDER_BREAKING_WORLDS,
   slipstreamReady,
   slotLabel,
@@ -135,7 +143,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1012,6 +1020,68 @@ describe('the Magnate\'s saves', () => {
     const off = result.continue.actions.find((a) => a.type === 'resources/arrange-move' && well.includes(a['token'] as string))!
     const after = applyExternal(result, off, registry)
     expect(wellTokens(after.state, pacifist)).toHaveLength(well.length - 1)
+  })
+
+  it("the Warden's setup: a game of two in Act II, its player at a ship to place, the card held and both laws in force", () => {
+    const { options, result } = load('warden-setup.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const warden = result.continue.faction
+    expect(options.factions).toHaveLength(2)
+    expect(result.state.act).toBe(2)
+    expect(campaignState(result.state).fates[warden]).toBe('warden')
+    expect(result.continue.actions.every((a) => a.type === 'campaign/replenish')).toBe(true)
+    expect(result.state.lores[warden]).toContain(CLAIMS_OF_NOBILITY)
+    expect(campaignState(result.state).laws).toEqual(expect.arrayContaining([SEATS_AND_FIEFS, FEUDAL_LAW]))
+    expect(objectiveOf(result.state, warden)).toBe(WARDEN_OBJECTIVE[2])
+    expect(seatsOnMap(result.state)).toEqual([])
+  })
+
+  it('Claim Fief: the Court card first, by the Tax or by the Crisis, which has no Cancel; then the city, and its Lord', () => {
+    for (const [file, forced] of [['warden-claim.json', false], ['warden-crisis.json', true]] as const) {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const holder = result.continue.faction
+      expect(result.state.lores[holder]).toContain(CLAIMS_OF_NOBILITY)
+      expect(result.continue.actions.some((a) => a.type !== 'campaign/claim-fief'), file).toBe(!forced)
+      const pick = result.continue.actions.find((a) => a.type === 'campaign/claim-fief')!
+      const after = applyExternal(result, pick, registry)
+      expect(attachedTo(after.state, pick['slot'] as number)).toBe(CLAIMS_OF_NOBILITY)
+      expect(after.state.lores[holder] ?? []).not.toContain(CLAIMS_OF_NOBILITY)
+    }
+    const { result } = load('warden-seat.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const { faction, actions } = result.continue
+    expect(actions.map((a) => a.type)).toEqual(['campaign/claim-seat', 'campaign/claim-seat'])
+    const after = applyExternal(result, actions[0]!, registry)
+    expect(lordOf(after.state, system(actions[0]!['system'] as SystemId).cluster)).toBe(faction)
+  })
+
+  it("a Lord's Tax: a Vassal's city taxed, and its Captive taken", () => {
+    const { result } = load('warden-tax.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const { faction, actions } = result.continue
+    const tax = actions.find(
+      (a) => a.type === 'action/tax-city' && parseFigureId(a['city'] as string).color !== faction && inFiefOf(result.state, faction, a['system'] as SystemId),
+    )!
+    const captives = (state: GameState): number => contentsOf(state.figures, Location.captives(faction)).length
+    const after = applyExternal(result, tax, registry)
+    expect(after.state.taxedThisTurn).toContain(tax['city'])
+    expect(captives(after.state)).toBe(captives(result.state) + 1)
+  })
+
+  it('an attack Feudal Law says is harm: its Outrages provoked whatever the dice roll', () => {
+    const { result } = load('warden-harm.json')
+    if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const { faction, actions } = result.continue
+    const roll = actions.find((a) => a.type === 'battle/roll')!
+    const types = harmProvokes(result.state, faction, roll['enemy'] as ColorId, roll['system'] as SystemId)!
+    expect(types.length).toBeGreaterThan(0)
+    let r = applyExternal(result, roll, registry)
+    for (let i = 0; i < 40 && !r.state.log.some((l) => l.startsWith('Feudal Law: ')) && r.continue.kind === 'ask'; i++) {
+      r = applyExternal(r, r.continue.actions[0]!, registry)
+    }
+    expect(r.state.log.some((l) => l.startsWith(`Feudal Law: ${faction} harmed`))).toBe(true)
+    expect(r.state.outraged[faction]).toEqual(expect.arrayContaining(types))
   })
 
   it("a Flagship's system: red, the Pathfinder, asked at Act II's setup, before its first chapter, with nothing gained yet", () => {
