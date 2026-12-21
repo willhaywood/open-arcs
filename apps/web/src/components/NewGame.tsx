@@ -23,6 +23,7 @@ import { FATE, FATES, campaignOptions } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { boardsFor, leaderPool, lorePool, maxLorePerPlayer, recordRulesVersion } from '@arcs/engine'
 import type { BotLevel, FactionId, NewGameOptions } from '@arcs/engine'
+import { NAME_MAX, cleanName, isTaken } from '@arcs/server'
 import { useState } from 'react'
 
 import { giveFate, seatedFates } from '../fates.js'
@@ -35,6 +36,8 @@ import { MultiplayerClient } from '../multiplayer/client.js'
 import type { CreatedGame } from '../multiplayer/client.js'
 import { MULTIPLAYER_URL, multiplayerEnabled } from '../multiplayer/config.js'
 import { hashFor } from '../multiplayer/link.js'
+import { cleanNames, withNames } from '../names.js'
+import type { PlayerNames } from '../names.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
 
@@ -73,12 +76,22 @@ function shuffled<T>(items: readonly T[]): T[] {
 
 /**
  * The options a shared game is created with. Bot seats are dropped (`createShared` says why), and
- * the rules it begins under are recorded: the server keeps the options as sent, and every client
- * replays the game under them.
+ * so are the names, which the server keeps apart from the options because players change them as
+ * they play. The rules it begins under are recorded: the server keeps the options as sent, and
+ * every client replays the game under them.
  */
 export function sharedOptions(options: NewGameOptions): NewGameOptions {
-  const { bots: _dropped, ...withoutBots } = options
-  return recordRulesVersion(withoutBots)
+  const { bots: _bots, names: _names, ...rest } = options
+  return recordRulesVersion(rest)
+}
+
+/** The first seat whose typed name another seat already has, or has as its color. */
+export function repeatedName(typed: PlayerNames, seats: readonly FactionId[]): FactionId | undefined {
+  const kept = Object.fromEntries(seats.map((f) => [f, cleanName(typed[f] ?? '')]))
+  return seats.find((f, i) => {
+    const before = Object.fromEntries(seats.slice(0, i).map((s) => [s, kept[s]!]))
+    return kept[f] !== '' && isTaken(kept[f]!, f, seats, before)
+  })
 }
 
 export function NewGame(): JSX.Element {
@@ -92,6 +105,8 @@ export function NewGame(): JSX.Element {
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [players, setPlayers] = useState(4)
+  /** The names as typed, by seat. A seat left blank goes by its color. */
+  const [typed, setTyped] = useState<PlayerNames>({})
   const [deck, setDeck] = useState<string[]>(() => shuffled(boardsFor(4).map((b) => b.name)))
   const [picked, setPicked] = useState<string | null>(null)
   /** Set by Start: the chosen card turns over and the screen waits before entering the game. */
@@ -135,9 +150,13 @@ export function NewGame(): JSX.Element {
   const [botLevel, setBotLevel] = useState<BotLevel>('normal')
 
   const byName = new Map(boardsFor(players).map((b) => [b.name, b]))
-  /** Campaign, fates handed out: the seats playing and the fate each plays. */
-  const fateSeats = ALL_FACTIONS.slice(0, players)
-  const seated = seatedFates(fates, fateSeats)
+  const seats = ALL_FACTIONS.slice(0, players)
+  const names = cleanNames(typed, seats)
+  const nameOf = (f: FactionId): string => names[f] ?? f
+  /** A seat whose name another has: no game starts until one of the two changes. */
+  const repeated = repeatedName(typed, seats)
+  /** Campaign, fates handed out: the fate each seat plays. */
+  const seated = seatedFates(fates, seats)
 
   /*
    * A base-only deck holds 14 lore, which cannot cover every setting — 3 players at x5 needs 16,
@@ -160,7 +179,6 @@ export function NewGame(): JSX.Element {
 
   /** The campaign this screen has assembled. Fates of seats nobody is playing are left behind. */
   function campaignGame(): NewGameOptions {
-    const seats = ALL_FACTIONS.slice(0, players)
     return campaignOptions({
       factions: seats,
       seed,
@@ -173,18 +191,20 @@ export function NewGame(): JSX.Element {
 
   /** The options this screen has assembled, shared by the local and multiplayer paths. */
   function chosenOptions(): NewGameOptions | null {
-    if (campaign) return campaignGame()
+    if (campaign) return withNames(campaignGame(), names)
     if (picked === null) return null
-    const seats = ALL_FACTIONS.slice(0, players)
-    return {
+    const options: NewGameOptions = {
       board: picked,
       factions: seats,
       seed,
+      // Omitted entirely for a base game, so the option's absence is what turns it off.
       ...(leaders ? { leadersAndLore: { expansion, lorePerPlayer } } : {}),
+      // Same: absent rather than empty, so a base game's options are unchanged by this existing.
       ...(bots.length > 0 ? { bots: seats.filter((f) => bots.includes(f)) } : {}),
       // Absent for 'normal', so a game without a chosen level is byte-identical to an old one.
       ...(bots.length > 0 && botLevel !== 'normal' ? { botLevel } : {}),
     }
+    return withNames(options, names)
   }
 
   /**
@@ -203,7 +223,7 @@ export function NewGame(): JSX.Element {
     setCreateError(null)
     try {
       const client = new MultiplayerClient(MULTIPLAYER_URL)
-      setCreated(await client.create(shared, shared.factions))
+      setCreated(await client.create(shared, shared.factions, { ...options.names }))
     } catch (e) {
       setCreateError((e as Error).message)
     } finally {
@@ -212,22 +232,8 @@ export function NewGame(): JSX.Element {
   }
 
   function enterGame(): void {
-    if (campaign) {
-      store.start(campaignGame())
-      return
-    }
-    if (picked === null) return
-    const seats = ALL_FACTIONS.slice(0, players)
-    store.start({
-      board: picked,
-      factions: seats,
-      seed,
-      // Omitted entirely for a base game, so the option's absence is what turns it off.
-      ...(leaders ? { leadersAndLore: { expansion, lorePerPlayer } } : {}),
-      // Same: absent rather than empty, so a base game's options are unchanged by this existing.
-      ...(bots.length > 0 ? { bots: seats.filter((f) => bots.includes(f)) } : {}),
-      ...(bots.length > 0 && botLevel !== 'normal' ? { botLevel } : {}),
-    })
+    const options = chosenOptions()
+    if (options !== null) store.start(options)
   }
 
   const drawn = picked !== null ? SETUP_CARDS[picked] : undefined
@@ -250,6 +256,7 @@ export function NewGame(): JSX.Element {
         <ShareGame
           game={created}
           board={picked ?? ''}
+          names={names}
           onEnter={(seatToken) => {
             /*
              * Put the creator's own link in the address bar before joining. `joinSession` stashes
@@ -353,6 +360,30 @@ export function NewGame(): JSX.Element {
           </div>
         </div>
 
+        <div className="ng-field">
+          <span className="ng-label">Names</span>
+          <div className="ng-names">
+            {seats.map((f) => (
+              <input
+                key={f}
+                className="ng-name"
+                style={{ borderColor: colorOf(f), color: colorOf(f) }}
+                value={typed[f] ?? ''}
+                placeholder={f}
+                aria-label={`Name for ${f}`}
+                aria-invalid={repeated === f}
+                maxLength={NAME_MAX}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setTyped((cur) => ({ ...cur, [f]: e.target.value }))}
+              />
+            ))}
+          </div>
+          {repeated === undefined ? null : (
+            <em className="ng-name-note">Two players can't have the same name. Change {repeated}'s to start.</em>
+          )}
+        </div>
+
         {/*
           * Campaign: who plays which fate. Drawn in the game by default, as the rulebook has it.
           * Handed out here, it is a dropdown a seat, because the question is asked of each player
@@ -375,28 +406,28 @@ export function NewGame(): JSX.Element {
         {campaign && !drawFates ? (
           <div className="ng-field">
             <div className="ng-fates">
-              {fateSeats.map((f) => {
+              {seats.map((f) => {
                 const mine = seated[f]!
                 return (
                   <label key={f} className="ng-fate-row">
                     <span className="ng-fate-seat" style={{ color: colorOf(f) }}>
-                      {f}
+                      {nameOf(f)}
                     </span>
                     <select
                       className="ng-fate-select"
                       value={mine}
                       disabled={revealed}
                       style={{ borderColor: colorOf(f) }}
-                      title={`${f} plays the ${FATE[mine].name}: ${FATE[mine].objective}`}
-                      onChange={(e) => setFates((cur) => giveFate(seatedFates(cur, fateSeats), f, e.target.value as FateId))}
+                      title={`${nameOf(f)} plays the ${FATE[mine].name}: ${FATE[mine].objective}`}
+                      onChange={(e) => setFates((cur) => giveFate(seatedFates(cur, seats), f, e.target.value as FateId))}
                     >
                       {FATES.map((id) => {
                         // A fate another seat holds is still offered: taking it here swaps the two.
-                        const holder = fateSeats.find((s) => s !== f && seated[s] === id)
+                        const holder = seats.find((s) => s !== f && seated[s] === id)
                         return (
                           <option key={id} value={id}>
                             {FATE[id].name}
-                            {holder !== undefined ? ` (${holder} has it)` : ''}
+                            {holder !== undefined ? ` (${nameOf(holder)} has it)` : ''}
                           </option>
                         )
                       })}
@@ -543,7 +574,7 @@ export function NewGame(): JSX.Element {
           <div className="ng-bots">
             <span className="ng-sub-label">Bot seats</span>
             <div className="ng-bot-row">
-              {ALL_FACTIONS.slice(0, players).map((f) => {
+              {seats.map((f) => {
                 const on = bots.includes(f)
                 return (
                   <button
@@ -554,7 +585,7 @@ export function NewGame(): JSX.Element {
                     style={on ? { borderColor: colorOf(f), color: colorOf(f) } : undefined}
                     onClick={() => setBots((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
                   >
-                    {f}
+                    {nameOf(f)}
                   </button>
                 )
               })}
@@ -601,12 +632,12 @@ export function NewGame(): JSX.Element {
 
         {campaign ? (
           // No card to turn over: the campaign's map is rolled when the game starts.
-          <button className="primary ng-start" onClick={enterGame}>
+          <button className="primary ng-start" onClick={enterGame} disabled={repeated !== undefined}>
             Start local campaign
           </button>
         ) : revealed ? (
           <div className="ng-go">
-            <button className="primary ng-start" onClick={enterGame}>
+            <button className="primary ng-start" onClick={enterGame} disabled={repeated !== undefined}>
               Continue
             </button>
             {/* Drawing blind should not be able to trap you in a setup you did not want. */}
@@ -618,7 +649,7 @@ export function NewGame(): JSX.Element {
           <button
             className="primary ng-start"
             onClick={() => setRevealed(true)}
-            disabled={picked === null}
+            disabled={picked === null || repeated !== undefined}
           >
             {picked === null ? 'Take a card' : 'Start local game'}
           </button>
@@ -630,7 +661,7 @@ export function NewGame(): JSX.Element {
             <button
               className="ghost ng-online-go"
               onClick={() => void createShared()}
-              disabled={(!campaign && picked === null) || creating}
+              disabled={(!campaign && picked === null) || creating || repeated !== undefined}
             >
               {creating ? 'Creating…' : campaign ? 'Start online campaign' : 'Start online game'}
             </button>

@@ -8,11 +8,15 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "comment": "Zero runtime dependencies, and no dependency on @arcs/engine \u2014 the server never runs the rules. See docs/17 section 4b.",
+  "comment": "One runtime dependency, the word list behind src/offensive.ts, and none on @arcs/engine: the server never runs the rules. See docs/17 section 4b.",
+  "sideEffects": false,
   "scripts": {
     "typecheck": "tsc --noEmit",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "obscenity": "^0.4.6"
   },
   "devDependencies": {
     "wrangler": "^4.118.0"

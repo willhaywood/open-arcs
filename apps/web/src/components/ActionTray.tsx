@@ -40,6 +40,7 @@ import { createPortal } from 'react-dom'
 
 import { courtArt } from '../court-slot.js'
 import { handOwner } from '../multiplayer/seat.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { ESCAPES, owns } from '../surfaces.js'
@@ -289,7 +290,7 @@ export function ActionTray({
       <div className="at-inner">
         <div className="at-head">
           <span className="at-who" style={{ color: colorOf(faction) }}>
-            {faction}
+            {playerName(faction)}
           </span>
           {pips === undefined ? (
             /*
@@ -419,7 +420,7 @@ function SourceModal({
         <div className="da-head" {...drag.handle}>
           <span className="da-title">{sourceName(row)}</span>
           <span className="da-prompt">
-            <span style={{ color: colorOf(faction) }}>{faction}</span> — {row.rail.toLowerCase()}{' '}
+            <span style={{ color: colorOf(faction) }}>{playerName(faction)}</span> — {row.rail.toLowerCase()}{' '}
             action
           </span>
         </div>

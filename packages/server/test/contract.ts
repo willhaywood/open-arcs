@@ -427,6 +427,112 @@ describe(label, () => {
     })
   })
 
+  /*
+   * docs/17 section 7b. A name is a seat's own to set, at any point in the game, and never reaches
+   * the journal or the options.
+   */
+  describe('player names', () => {
+    const SEATS = { options: { board: 'Board3MixUp', seed: 7 }, factions: ['red', 'yellow', 'blue'] }
+    const namesOf = async (store: GameStore, gameId: string, since = 0): Promise<unknown> =>
+      ((await (await handle(get(`/games/${gameId}?since=${since}`), store)).json()) as { names: unknown }).names
+    const rename = (store: GameStore, game: CreatedGame, seat: number, name: unknown): Promise<Response> =>
+      handle(post(`/games/${game.gameId}/name`, { seatToken: game.seats[seat]!.seatToken, name }), store)
+
+    it('has none on a game created without them', async () => {
+      const { store, game } = await seeded()
+      expect(await namesOf(store, game.gameId)).toEqual({})
+    })
+
+    it("keeps the creator's names, cleaned, and leaves the options as they were sent", async () => {
+      const store = makeStore()
+      const res = await handle(post('/games', { ...SEATS, names: { red: '  Alex   P ', blue: 'Sam', yellow: ' ' } }), store)
+      expect(res.status).toBe(201)
+      const game = (await res.json()) as CreatedGame
+      expect(await namesOf(store, game.gameId)).toEqual({ red: 'Alex P', blue: 'Sam' })
+      const tail = (await (await handle(get(`/games/${game.gameId}`), store)).json()) as { options: unknown }
+      expect(tail.options).toEqual(SEATS.options)
+    })
+
+    it('refuses to create a game with names that are not names for its seats', async () => {
+      const store = makeStore()
+      const bad = [
+        ['red'],
+        'Alex',
+        { green: 'Alex' }, // not a seat of this game
+        { red: 7 },
+        { red: 'x'.repeat(17) },
+        { red: 'Sam', blue: 'sam' }, // two seats, one name
+        { red: 'Yellow' }, // another seat's color
+      ]
+      for (const names of bad) {
+        expect((await handle(post('/games', { ...SEATS, names }), store)).status, JSON.stringify(names)).toBe(400)
+      }
+    })
+
+    it('lets a seat set, change and clear its own name, and tells every read', async () => {
+      const { store, game } = await seeded()
+      const set = await rename(store, game, 0, ' Alex ')
+      expect(set.status).toBe(200)
+      expect(await set.json()).toEqual({ ok: true, names: { red: 'Alex' } })
+      await rename(store, game, 2, 'Sam')
+      expect(await (await rename(store, game, 0, 'Alexis')).json()).toEqual({ ok: true, names: { red: 'Alexis', blue: 'Sam' } })
+      // A poll carries them, not only the read from the start.
+      expect(await namesOf(store, game.gameId, 5)).toEqual({ red: 'Alexis', blue: 'Sam' })
+      expect(await (await rename(store, game, 0, '')).json()).toEqual({ ok: true, names: { blue: 'Sam' } })
+      expect(await namesOf(store, game.gameId)).toEqual({ blue: 'Sam' })
+    })
+
+    it("refuses a name another seat has, whoever set it, and another seat's color", async () => {
+      const store = makeStore()
+      const game = (await (await handle(post('/games', { ...SEATS, names: { red: 'Alex' } }), store)).json()) as CreatedGame
+      expect((await rename(store, game, 1, 'ALEX')).status).toBe(409)
+      expect((await rename(store, game, 1, 'Blue')).status).toBe(409)
+      // Its own name again, or its own color, is nobody else's.
+      expect((await rename(store, game, 0, 'alex')).status).toBe(200)
+      expect((await rename(store, game, 1, 'Yellow')).status).toBe(200)
+      expect(await namesOf(store, game.gameId)).toEqual({ red: 'alex', yellow: 'Yellow' })
+    })
+
+    it('refuses an offensive name, on creating a game and from a seat', async () => {
+      const { store, game } = await seeded()
+      const res = await handle(post('/games', { ...SEATS, names: { red: 'Alex', blue: 'sh1t' } }), store)
+      expect(res.status).toBe(422)
+      // The seat, because the creator typed several.
+      expect(await res.json()).toEqual({ error: "The name for blue isn't allowed" })
+
+      await rename(store, game, 0, 'Alex')
+      // Checked as it would be shown, so an invisible character does not hide it.
+      for (const name of ['sh1t', 's\u200bhit']) expect((await rename(store, game, 0, name)).status, name).toBe(422)
+      expect(await namesOf(store, game.gameId)).toEqual({ red: 'Alex' })
+    })
+
+    it('counts a name in characters, and drops the invisible ones', async () => {
+      const { store, game } = await seeded()
+      expect((await rename(store, game, 0, '🚀'.repeat(16))).status).toBe(200)
+      expect((await rename(store, game, 0, '🚀'.repeat(17))).status).toBe(400)
+      // U+202E turns the rest of the line back to front; U+200B is a space nobody can see.
+      expect(await (await rename(store, game, 0, 'A\u202Ele\u200Bx\n B')).json()).toEqual({ ok: true, names: { red: 'Alex B' } })
+    })
+
+    it('does not touch the journal or the take-back count', async () => {
+      const { store, game } = await seeded()
+      await rename(store, game, 0, 'Alex')
+      const res = await handle(
+        post(`/games/${game.gameId}/actions`, { seatToken: game.seats[0]!.seatToken, expectedLength: 0, action: 'x' }),
+        store,
+      )
+      expect(res.status).toBe(200)
+    })
+
+    it('rejects a malformed body, a bad seat and an unknown game', async () => {
+      const { store, game } = await seeded()
+      expect((await rename(store, game, 0, 7)).status).toBe(400)
+      expect((await handle(post(`/games/${game.gameId}/name`, { name: 'Alex' }), store)).status).toBe(400)
+      expect((await handle(post(`/games/${game.gameId}/name`, { seatToken: 'nope', name: 'Alex' }), store)).status).toBe(403)
+      expect((await handle(post('/games/nope/name', { seatToken: 'nope', name: 'Alex' }), store)).status).toBe(404)
+    })
+  })
+
   describe('cross-origin, because the client is served from elsewhere', () => {
     it('answers the preflight and allows the request', async () => {
       const store = makeStore()

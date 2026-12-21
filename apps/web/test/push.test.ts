@@ -66,10 +66,11 @@ function serve(store: MemoryStore): { reads: number } {
   return count
 }
 
-function host(): SessionHost & { result: RuleResult | null; adopted: number; remote: Action[] } {
+function host(): SessionHost & { result: RuleResult | null; adopted: number; names?: unknown; remote: Action[] } {
   return {
     result: null,
     adopted: 0,
+    names: undefined,
     remote: [],
     current() {
       return this.result
@@ -77,6 +78,9 @@ function host(): SessionHost & { result: RuleResult | null; adopted: number; rem
     adopt(_options, result) {
       this.result = result
       this.adopted += 1
+    },
+    renamed(names) {
+      this.names = names
     },
     applyRemote(action) {
       this.remote.push(action)
@@ -123,6 +127,28 @@ describe('the live socket', () => {
 
     expect(h.remote).toHaveLength(1)
     expect(h.result?.state.journal).toHaveLength(1)
+    session.leave()
+  })
+
+  /** A rename comes alone (docs/17 section 7b), and is no gap in the journal to read again for. */
+  it('takes pushed names without touching the game or asking the server', async () => {
+    install()
+    const store = new MemoryStore()
+    const count = serve(store)
+    const created = await store.create(OPTIONS, ['red', 'yellow', 'blue'])
+    const h = host()
+    const session = new Session(API, { gameId: created.gameId, seatToken: created.seats[0]!.seatToken }, h)
+    await session.join()
+    const reads = count.reads
+
+    FakeSocket.last!.onmessage?.({ data: JSON.stringify({ names: { yellow: 'Sam' } }) })
+    expect(h.names).toEqual({ yellow: 'Sam' })
+    expect(h.adopted).toBe(1)
+    expect(count.reads).toBe(reads)
+
+    // What a server sends is still checked: a name that repeats a color would mislead the table.
+    FakeSocket.last!.onmessage?.({ data: JSON.stringify({ names: { yellow: 'Red', blue: 7 } }) })
+    expect(h.names).toEqual({})
     session.leave()
   })
 

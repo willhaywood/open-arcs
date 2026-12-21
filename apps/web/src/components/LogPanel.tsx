@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import type { TakenBack } from '../multiplayer/take-backs.js'
+import { named, playerName } from '../names.js'
 
 interface Row {
   readonly text: string
@@ -30,7 +31,7 @@ export function LogPanel({
     <div className="log" ref={ref}>
       {rows.slice(-200).map((row, i) => (
         <div key={i} className={row.className}>
-          {row.text}
+          {named(row.text)}
         </div>
       ))}
     </div>
@@ -47,7 +48,7 @@ export function TakeBackTally({ takenBack }: { takenBack: readonly TakenBack[] }
   }
   return (
     <span className="log-tally">
-      Taken back: {[...counts].map(([who, n]) => `${who} ${n}`).join(' · ')}
+      Taken back: {[...counts].map(([who, n]) => `${playerName(who)} ${n}`).join(' · ')}
     </span>
   )
 }

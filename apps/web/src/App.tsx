@@ -1,5 +1,5 @@
 import { isWaiting } from '@arcs/engine'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AskModal } from './components/AskModal.js'
 import { AskStrip } from './components/AskStrip.js'
@@ -31,12 +31,25 @@ import { SeatBadge } from './components/SeatBadge.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
 import { Watching } from './components/Watching.js'
 import { canAct, viewFor } from './multiplayer/seat.js'
+import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
 import { colorOf } from './theme.js'
-import { store, useGame } from './store.js'
+import { store, useGame, useNames } from './store.js'
 
 export function App(): JSX.Element {
   const result = useGame()
+  const names = useNames()
+  const seatView = store.seatView()
+  const seat = seatView.kind === 'seat' ? seatView.faction : undefined
+  /*
+   * What the surfaces draw: the engine's ask, as this seat may see it, in the players' names. Kept
+   * while none of the three changes, because surfaces hold what the player has picked for as long
+   * as the ask is the same one.
+   */
+  const cont = useMemo(
+    () => (result === null ? null : namedAsk(viewFor(result.continue, seatView))),
+    [result, seatView.kind, seat, names],
+  )
   const fileInput = useRef<HTMLInputElement>(null)
   /*
    * The log drawer. Local state, deliberately: nothing else reads it, and it must not entangle
@@ -123,7 +136,7 @@ export function App(): JSX.Element {
     </>
   )
 
-  if (result === null) {
+  if (result === null || cont === null) {
     return (
       <div className="newgame-wrap">
         <NewGame />
@@ -145,8 +158,6 @@ export function App(): JSX.Element {
       : isWaiting(engineCont)
         ? undefined
         : state.current
-  const seatView = store.seatView()
-  const cont = viewFor(engineCont, seatView)
   /*
    * Whether the controls work. Separate from what is *drawn* — a watcher sees the dice and the
    * court decisions, grayed and inert, and only the two private surfaces are withheld outright.
@@ -164,14 +175,14 @@ export function App(): JSX.Element {
           <span className="turn-meta">
             Act {state.act} · Chapter {state.chapter} · Round {state.round}
           </span>
-          <SeatBadge view={seatView} current={current} />
+          <SeatBadge view={seatView} current={current} onRename={(name) => store.rename(name)} />
           <PortalSecret state={state} view={seatView} />
         </div>
         {current !== undefined ? (
           <span className="turn-badge">
             <span className="turn-badge-label">Turn</span>
             <span className="turn-badge-who" style={{ color: colorOf(current) }}>
-              {current}
+              {playerName(current)}
             </span>
           </span>
         ) : null}

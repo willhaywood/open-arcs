@@ -20,6 +20,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { ambitionFlash, liveFlash } from '../bot-events.js'
+import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
@@ -300,7 +301,7 @@ export function AmbitionTrack({
               }}
               onMouseEnter={showTip}
               onMouseLeave={hideTip}
-              data-tip={`${holder}'s ${courtCard(card).name}: the ${n} ${resource} in the supply count toward ${holder}'s ${row} — held on the card, and ${holder} can't spend them`}
+              data-tip={`${playerName(holder)}'s ${courtCard(card).name}: the ${n} ${resource} in the supply count toward ${playerName(holder)}'s ${row} — held on the card, and ${playerName(holder)} can't spend them`}
             >
               {n}
             </span>

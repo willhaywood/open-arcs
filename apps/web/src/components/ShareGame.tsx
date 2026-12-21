@@ -32,6 +32,7 @@ import { SetupBoard } from './SetupBoard.js'
 import type { CreatedGame } from '../multiplayer/client.js'
 import { colorOf } from '../theme.js'
 import type { FactionId } from '@arcs/engine'
+import type { PlayerNames } from '../names.js'
 
 interface Props {
   game: CreatedGame
@@ -43,13 +44,15 @@ interface Props {
    * shares four links to a board none of them has seen.
    */
   board: string
+  /** The names its creator gave. The links say the color as well: it is what a seat is. */
+  names: PlayerNames
   /** Called when the creator takes their own seat and enters the game. */
   onEnter: (seatToken: string) => void
 }
 
 const origin = (): string => `${window.location.origin}${window.location.pathname}`.replace(/\/$/, '')
 
-export function ShareGame({ game, board, onEnter }: Props): JSX.Element {
+export function ShareGame({ game, board, names, onEnter }: Props): JSX.Element {
   const [copied, setCopied] = useState<string | null>(null)
 
   const link = (seatToken?: string): string => linkFor(origin(), game.gameId, seatToken)
@@ -64,8 +67,13 @@ export function ShareGame({ game, board, onEnter }: Props): JSX.Element {
     }
   }
 
+  const seatLabel = (faction: string): string => {
+    const name = names[faction as FactionId]
+    return name === undefined ? faction : `${name} (${faction})`
+  }
+
   const everything = [
-    ...game.seats.map((s) => `${s.faction}: ${link(s.seatToken)}`),
+    ...game.seats.map((s) => `${seatLabel(s.faction)}: ${link(s.seatToken)}`),
     `watching: ${link()}`,
   ].join('\n')
 
@@ -73,6 +81,7 @@ export function ShareGame({ game, board, onEnter }: Props): JSX.Element {
     <div className="mp-row" key={label}>
       <span
         className="mp-seat"
+        title={label}
         style={tint === null ? undefined : { borderColor: tint, color: tint }}
       >
         {label}
@@ -101,7 +110,7 @@ export function ShareGame({ game, board, onEnter }: Props): JSX.Element {
         <span className="ng-label">Player Links</span>
 
         <div className="mp-rows">
-          {game.seats.map((seat) => row(seat.faction, seat.seatToken, colorOf(seat.faction as FactionId)))}
+          {game.seats.map((seat) => row(seatLabel(seat.faction), seat.seatToken, colorOf(seat.faction as FactionId)))}
           {row('watching', undefined, null)}
         </div>
       </div>
@@ -111,7 +120,7 @@ export function ShareGame({ game, board, onEnter }: Props): JSX.Element {
           {copied === 'all' ? 'All links copied' : 'Copy all links'}
         </button>
         <button className="primary ng-start mp-enter" onClick={() => onEnter(game.seats[0]!.seatToken)}>
-          Take {game.seats[0]!.faction} and start
+          Take {seatLabel(game.seats[0]!.faction)} and start
         </button>
       </div>
 

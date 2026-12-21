@@ -33,6 +33,7 @@ import {
   securedCards,
   slotCapacity,
 } from '@arcs/engine'
+import { named, playerName } from '../names.js'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
 import {
@@ -458,7 +459,7 @@ function SlotGroup({
       ))}
       {group.locked && city !== null ? (
         <>
-          <img className="pb-city" src={city} alt={`${faction} city`} />
+          <img className="pb-city" src={city} alt={named(`${faction} city`)} />
         </>
       ) : null}
     </div>
@@ -492,8 +493,8 @@ function InitiativeMark({
       className={`pb-init${seized ? ' seized' : ''}`}
       title={
         seized
-          ? `${board.faction} seized — takes the initiative next round`
-          : `${board.faction} holds the initiative and leads this round`
+          ? `${playerName(board.faction)} seized — takes the initiative next round`
+          : `${playerName(board.faction)} holds the initiative and leads this round`
       }
     >
       <img src={asset('game-assets/icon/initiative.webp')} alt="Initiative marker" />
@@ -566,7 +567,7 @@ function Shield({
       }
     >
       {!active && city !== null ? (
-        <img className="pb-shield-city" src={city} alt={`${faction} city`} />
+        <img className="pb-shield-city" src={city} alt={named(`${faction} city`)} />
       ) : null}
       <b>+{value}</b>
       <span>
@@ -605,7 +606,7 @@ function portraitOf(board: FactionBoard): { art: string; title: string } | undef
   if (board.fate !== undefined) {
     return {
       art: fateArt(board.fate.fate).card,
-      title: `${board.fate.name} — ${board.faction}'s fate, click to read`,
+      title: `${board.fate.name} — ${playerName(board.faction)}'s fate, click to read`,
     }
   }
   return undefined
@@ -764,13 +765,13 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
 function TitlePill({ fief, lord }: { fief: Fief; lord: FactionId }): JSX.Element {
   const [open, setOpen] = useState(false)
   const title = LORD_TITLES[fief.cluster]!
-  const vassals = fief.vassals.length === 0 ? 'no Vassal there' : `their Vassals there: ${fief.vassals.join(', ')}`
+  const vassals = fief.vassals.length === 0 ? 'no Vassal there' : `their Vassals there: ${fief.vassals.map(playerName).join(', ')}`
   return (
     <>
       <button
         type="button"
         className="pb-guild pb-drafted lore pb-title"
-        title={`${title.name} — ${lord} is Lord of Cluster ${fief.cluster}, ${vassals}. Click to read`}
+        title={`${title.name} — ${playerName(lord)} is Lord of Cluster ${fief.cluster}, ${vassals}. Click to read`}
         onClick={() => setOpen(true)}
       >
         <span className="pb-guild-name">{title.name}</span>
@@ -791,7 +792,7 @@ function CluesPill({ pathfinder, holder }: { pathfinder: FactionId; holder: Fact
       <button
         type="button"
         className="pb-guild pb-drafted lore pb-clues"
-        title={`Clues to the Portal — ${holder} holds it for ${pathfinder}, the Pathfinder. The Portal's planet is secret, click to read`}
+        title={`Clues to the Portal — ${playerName(holder)} holds it for ${playerName(pathfinder)}, the Pathfinder. The Portal's planet is secret, click to read`}
         onClick={() => setOpen(true)}
       >
         <span className="pb-guild-name">Clues to the Portal</span>
@@ -823,7 +824,7 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
         type="button"
         className={`pb-fband${done ? ' done' : ''}${mini ? ' mini' : ''}`}
         title={[
-          `${sheet.name} — ${sheet.faction}'s fate: ${sheet.objective}`,
+          `${sheet.name} — ${playerName(sheet.faction)}'s fate: ${sheet.objective}`,
           ...(info.advances ?? []).map((a) => `• ${a}`),
           ...(info.when === undefined ? [] : [info.when]),
           ...(sheet.stack === undefined ? [] : [stackLine(sheet.stack)]),
@@ -1059,13 +1060,20 @@ function StandingTag({
 
 function NamePlate({ faction, mini = false }: { faction: FactionId; mini?: boolean }): JSX.Element {
   const ship = figureArt(faction, 'ship')
+  const name = playerName(faction)
   return (
     <span
       className={`pb-name${mini ? ' mini' : ''}`}
       style={{ ['--faction']: colorOf(faction) } as React.CSSProperties}
     >
       {ship !== null ? <img className="pb-name-mark" src={ship} alt="" /> : null}
-      <span className="pb-name-text">{faction}</span>
+      {name.length > 'yellow'.length ? (
+        <span className="pb-name-text long" title={name}>
+          {name}
+        </span>
+      ) : (
+        <span className="pb-name-text">{name}</span>
+      )}
     </span>
   )
 }

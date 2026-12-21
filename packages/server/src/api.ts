@@ -1,12 +1,15 @@
 /**
- * The four endpoints, as one handler over a `GameStore`.
+ * The five endpoints, as one handler over a `GameStore`.
  *
  *   POST /games                  -> { gameId, seats: [{ faction, seatToken }] }
- *   GET  /games/:id?since=N      -> { options, entries, length, takeBacks, record? }
+ *        body: { options, factions, names? }
+ *   GET  /games/:id?since=N      -> { options, entries, length, takeBacks, names, record? }
  *   POST /games/:id/actions      -> { ok, length }
  *        body: { seatToken, expectedLength, action, takeBacks? }
  *   POST /games/:id/undo         -> { ok, length, takeBacks }
  *        body: { seatToken, expectedLength, takeBacks }
+ *   POST /games/:id/name         -> { ok, names }
+ *        body: { seatToken, name }
  *
  * docs/17 section 4 is the specification and section 4b rule 2 is why this file is the contract:
  * **both platforms serve exactly these routes with exactly these semantics, so the client cannot
@@ -27,6 +30,8 @@
  * server portable and small, and it means the engine can change without redeploying it.
  */
 
+import { NAME_MAX, cleanName, isTooLong, namesFor } from './names.js'
+import { isOffensive } from './offensive.js'
 import type { GameStore } from './store.js'
 
 const json = (body: unknown, status = 200): Response =>
@@ -53,6 +58,7 @@ const bad = (status: number, error: string): Response => json({ error }, status)
 interface CreateBody {
   options?: unknown
   factions?: unknown
+  names?: unknown
 }
 
 /** Body of `POST /games/:id/actions`. `takeBacks` is absent from pages older than undo. */
@@ -68,6 +74,12 @@ interface UndoBody {
   seatToken?: unknown
   expectedLength?: unknown
   takeBacks?: unknown
+}
+
+/** Body of `POST /games/:id/name`. */
+interface NameBody {
+  seatToken?: unknown
+  name?: unknown
 }
 
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
@@ -109,13 +121,20 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
       return bad(400, 'factions must be a non-empty array of strings')
     }
     if (body.options === undefined) return bad(400, 'options is required')
-    const created = await store.create(body.options, body.factions)
+    const names = namesFor(body.names, body.factions)
+    if (names === undefined) {
+      return bad(400, `names must be one per seat, all different, of at most ${NAME_MAX} characters`)
+    }
+    const refused = body.factions.find((f) => isOffensive(names[f] ?? ''))
+    if (refused !== undefined) return bad(422, `The name for ${refused} isn't allowed`)
+    const created = await store.create(body.options, body.factions, names)
     return json(created, 201)
   }
 
   const game = /^\/games\/([^/]+)$/.exec(path)
   const actions = /^\/games\/([^/]+)\/actions$/.exec(path)
   const undo = /^\/games\/([^/]+)\/undo$/.exec(path)
+  const rename = /^\/games\/([^/]+)\/name$/.exec(path)
 
   // --- GET /games/:id?since=N ---------------------------------------------
   if (game !== null && request.method === 'GET') {
@@ -194,6 +213,32 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
     if (result.reason === 'bad-seat') return bad(403, 'seat token does not belong to this game')
     if (result.reason === 'not-yours') return bad(403, 'the last action is not yours to take back')
     return json({ error: 'conflict', length: result.length }, 409)
+  }
+
+  // --- POST /games/:id/name -----------------------------------------------
+  /*
+   * Set or clear the seat's own name (docs/17 section 7b). The seat token says whose name it is, so
+   * the body does not, and nobody can name another player.
+   */
+  if (rename !== null && request.method === 'POST') {
+    let body: NameBody
+    try {
+      body = (await request.json()) as NameBody
+    } catch {
+      return bad(400, 'body must be JSON')
+    }
+    if (typeof body.seatToken !== 'string') return bad(400, 'seatToken is required')
+    if (typeof body.name !== 'string') return bad(400, 'name is required')
+    const name = cleanName(body.name)
+    if (isTooLong(name)) return bad(400, `a name is at most ${NAME_MAX} characters`)
+    if (isOffensive(name)) return bad(422, "That name isn't allowed")
+
+    const result = await store.rename(decodeURIComponent(rename[1]!), body.seatToken, name)
+
+    if (result.ok) return json(result)
+    if (result.reason === 'no-such-game') return bad(404, 'no such game')
+    if (result.reason === 'bad-seat') return bad(403, 'seat token does not belong to this game')
+    return bad(409, 'another player has that name')
   }
 
   return bad(404, 'not found')

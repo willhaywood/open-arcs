@@ -35,6 +35,7 @@ import {
   struckWords,
   withoutName,
 } from '../event-step.js'
+import { playerName } from '../names.js'
 import { gameRegistry } from '../registry.js'
 import { store } from '../store.js'
 import { owns } from '../surfaces.js'
@@ -47,7 +48,7 @@ const REGISTRY = gameRegistry()
 function Who({ faction }: { faction: string }): JSX.Element {
   return (
     <span className="am-who" style={{ background: colorOf(faction), color: textOn(faction) }}>
-      {faction}
+      {playerName(faction)}
     </span>
   )
 }
@@ -441,7 +442,7 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
           {head.sub !== undefined ? <span className="es-count">{head.sub}</span> : null}
         </div>
         <div className="da-prompt">
-          <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span> sends the game on
+          <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span> sends the game on
         </div>
         {/*
          * The engine never stops on the Crises without a roll. If it did, the way on is still drawn.

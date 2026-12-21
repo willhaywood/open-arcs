@@ -46,6 +46,7 @@ import { modeOf } from './Hand.js'
 import { SystemTip } from './SystemTip.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
+import { named } from '../names.js'
 import { SEAT_ART, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
@@ -718,7 +719,7 @@ function BotEventMark({
   if (at === undefined || !known.has(at)) return null
   const { cx, cy } = centreOf(state, at)
   const battle = place.kind === 'battle'
-  const text = caption(event)
+  const text = named(caption(event))
   // Clamped to the map: a caption for an edge system flips above it / slides in from the sides.
   const half = text.length * 8.4 + 14
   const capX = Math.min(Math.max(cx, half + 8), MAP_SIZE.width - half - 8)
@@ -1146,7 +1147,7 @@ export function Board({ state, cont }: Props): JSX.Element {
             {/* The Protector can mend anyone's ships, so its targets say whose. */}
             <title>
               {protecting
-                ? `Repair ${withArticle(`${colorWord(t.color as ColorId)} ship`)} in ${t.system}`
+                ? named(`Repair ${withArticle(`${colorWord(t.color as ColorId)} ship`)} in ${t.system}`)
                 : `Repair ${t.piece} in ${t.system}`}
             </title>
             <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />

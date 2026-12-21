@@ -36,6 +36,7 @@ import { EVENT_CONTINUE } from '@arcs/campaign'
 import { useSyncExternalStore } from 'react'
 
 import { Session } from './multiplayer/session.js'
+import type { RenameOutcome } from './multiplayer/client.js'
 import type { SeatView } from './multiplayer/seat.js'
 import { remember } from './multiplayer/link.js'
 import { takeBackHistory } from './multiplayer/take-backs.js'
@@ -45,6 +46,8 @@ import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
 import { buildChapterReport, buildGameHistory, chapterEnded } from './chapter-report.js'
+import { playerName, showNames, shownNames, withNames } from './names.js'
+import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
 import { gameRegistry } from './registry.js'
 import type { ChapterReport, GameHistory } from './chapter-report.js'
@@ -546,7 +549,7 @@ class GameStore {
         }
         joined = true
         this.takeBackList = history
-        this.options = options
+        this.play(options)
         this.result = result
         this.generation += 1
         this.botEvents = []
@@ -567,6 +570,11 @@ class GameStore {
         this.emit()
         // Screens show for every client; dismissal is local. Bots are off in joined games.
         this.detectInterlude(prev)
+      },
+      renamed: (names) => {
+        if (this.options === null) return
+        this.play(withNames(this.options, names))
+        this.emit()
       },
     })
     this.session = session
@@ -648,9 +656,10 @@ class GameStore {
     this.cancelBotStep()
     this.forgetBotTurn()
     // A new game keeps the rules it begins under, so its save replays after they change.
-    this.options = recordRulesVersion(options)
+    const recorded = recordRulesVersion(options)
+    this.play(recorded)
     this.generation += 1
-    this.result = startGame(this.options, this.registry)
+    this.result = startGame(recorded, this.registry)
     this.botEvents = []
     this.clearInterlude()
     this.emit()
@@ -792,7 +801,7 @@ class GameStore {
     // The server's check, made first so the button never offers what it would refuse.
     const actor = decodeAction(last)['faction']
     if (actor !== view.faction) {
-      return typeof actor === 'string' ? `Can't undo — ${actor} acted last` : "Can't undo — the game has moved on"
+      return typeof actor === 'string' ? `Can't undo — ${playerName(actor)} acted last` : "Can't undo — the game has moved on"
     }
     const lock = this.lastLock(result, view.faction)
     return lock === undefined ? undefined : `Can't undo — ${lock}`
@@ -845,7 +854,7 @@ class GameStore {
     this.cancelBotStep()
     this.forgetBotTurn()
     const { options, result } = loadGame(json, this.registry)
-    this.options = options
+    this.play(options)
     this.result = result
     this.botEvents = []
     this.clearInterlude()
@@ -869,8 +878,23 @@ class GameStore {
     this.clearInterlude()
     clearAutosave()
     this.result = null
-    this.options = null
+    this.play(null)
     this.emit()
+  }
+
+  /** The options of the game on screen, and with them its players' names. */
+  private play(options: NewGameOptions | null): void {
+    this.options = options
+    showNames(options)
+  }
+
+  /**
+   * Set this seat's own name in a joined game, or with `''` go back to its color (docs/17 section
+   * 7b). It throws when the server cannot be reached.
+   */
+  async rename(name: string): Promise<RenameOutcome> {
+    if (this.session === null) throw new Error('No joined game to set a name in')
+    return this.session.rename(name)
   }
 
   private emit(): void {
@@ -895,6 +919,11 @@ export function useInterlude(): number {
   return useSyncExternalStore(store.subscribe, store.getInterludeSnapshot, store.getInterludeSnapshot)
 }
 
+/** Subscribe to the players' names, which change without the position changing. */
+export function useNames(): PlayerNames {
+  return useSyncExternalStore(store.subscribe, shownNames, shownNames)
+}
+
 export function useGame(): RuleResult | null {
-  return useSyncExternalStore(store.subscribe, store.getSnapshot)
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 }

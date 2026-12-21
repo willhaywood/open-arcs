@@ -13,12 +13,13 @@
  *
  * ## Storage shape
  *
- * Four ordinary SQL tables, because they are four ordinary Postgres tables with a `game_id` column
+ * Five ordinary SQL tables, because they are five ordinary Postgres tables with a `game_id` column
  * added. This replaced a key-value layout whose journal keys were `j:` plus a zero-padded index;
  * `types.ts` has the full argument for why that was the harder thing to port, not the easier one,
  * and why it could not be read from the dashboard at all. The fourth table, `take_back`, came with
  * undo (docs/17 section 7a). It is created as the others are, so a game started before it existed
  * gains it, empty, the next time its object wakes, and an empty table is a game with no take-backs.
+ * The fifth, `seat_name`, came with player names (section 7b) and reaches older games the same way.
  *
  * Nothing is cached in memory. `sql.exec` is synchronous against a database local to the object, so
  * the `loaded`/`length`/`meta` fields the KV version needed are gone — and with them the class of
@@ -34,19 +35,23 @@
  */
 
 import { actorOf } from '../actor.js'
-import type { AppendResult, GameTail, Seat, TakeBack, UndoResult } from '../store.js'
+import { isTaken } from '../names.js'
+import type { Names } from '../names.js'
+import type { AppendResult, GameTail, RenameResult, Seat, TakeBack, UndoResult } from '../store.js'
 import type { DurableObjectState, SqlStorage, WebSocketLike } from './types.js'
 
 /**
- * What a client is told when the journal changes. See `session.ts` for the receiving half.
+ * What a client is told when the journal or a name changes. `session.ts` is the receiving half.
  *
  * An append sends the entries from `from`. A take-back sends no entries, only the new count: a
  * client whose count differs reads from the start. Pages loaded before take-backs existed ignore
- * a push without `from`, and are kept honest by `append` refusing them instead.
+ * a push without `from`, and are kept honest by `append` refusing them instead. A rename sends
+ * every name and nothing else, so those pages ignore it too.
  */
 type Push =
   | { readonly from: number; readonly entries: readonly string[]; readonly takeBacks: number }
   | { readonly length: number; readonly takeBacks: number }
+  | { readonly names: Names }
 
 export class GameObject {
   constructor(private readonly state: DurableObjectState) {
@@ -76,6 +81,10 @@ export class GameObject {
         idx INTEGER NOT NULL,
         action TEXT NOT NULL
       )`)
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS seat_name (
+        faction TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      )`)
     })
   }
 
@@ -95,6 +104,12 @@ export class GameObject {
       .exec<{ faction: string; token: string }>('SELECT faction, token FROM seat ORDER BY ord')
       .toArray()
       .map((r) => ({ faction: r.faction, seatToken: r.token }))
+  }
+
+  /** The seats that have a name. */
+  private names(): Names {
+    const rows = this.sql.exec<{ faction: string; name: string }>('SELECT faction, name FROM seat_name').toArray()
+    return Object.fromEntries(rows.map((r) => [r.faction, r.name]))
   }
 
   private length(): number {
@@ -142,13 +157,16 @@ export class GameObject {
 
     switch (url.pathname) {
       case '/create': {
-        const body = (await request.json()) as { options: unknown; seats: readonly Seat[] }
+        const body = (await request.json()) as { options: unknown; seats: readonly Seat[]; names?: Names }
         // Idempotent: re-creating an existing game must not wipe its journal.
         if (this.options() !== undefined) return json({ ok: false, reason: 'exists' }, 409)
         this.sql.exec('INSERT INTO game (id, options) VALUES (1, ?)', JSON.stringify(body.options))
         body.seats.forEach((s, i) => {
           this.sql.exec('INSERT INTO seat (ord, faction, token) VALUES (?, ?, ?)', i, s.faction, s.seatToken)
         })
+        for (const [faction, name] of Object.entries(body.names ?? {})) {
+          this.sql.exec('INSERT INTO seat_name (faction, name) VALUES (?, ?)', faction, name)
+        }
         return json({ ok: true })
       }
 
@@ -192,6 +210,7 @@ export class GameObject {
           entries,
           length,
           takeBacks: this.takeBacks(),
+          names: this.names(),
           // The record only from the start: see `GameTail.record`.
           ...(since === 0 ? { record: this.record() } : {}),
           ...(seat === undefined ? {} : { yourFaction: seat.faction }),
@@ -258,6 +277,29 @@ export class GameObject {
         this.sql.exec('INSERT INTO take_back (ord, idx, action) VALUES (?, ?, ?)', takeBacks, length - 1, last.action)
         this.broadcast({ length: length - 1, takeBacks: takeBacks + 1 })
         const ok: UndoResult = { ok: true, length: length - 1, takeBacks: takeBacks + 1 }
+        return json(ok)
+      }
+
+      /*
+       * Set the seat's own name, or clear it (docs/17 section 7b). Everyone is told, the seat that
+       * sent it included: its other tabs are clients like any other.
+       */
+      case '/rename': {
+        if (this.options() === undefined) return json({ ok: false, reason: 'no-such-game' }, 404)
+        const body = (await request.json()) as { seatToken: string; name: string }
+        const seats = this.seats()
+        const seat = seats.find((s) => s.seatToken === body.seatToken)
+        if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
+        const factions = seats.map((s) => s.faction)
+        if (body.name !== '' && isTaken(body.name, seat.faction, factions, this.names())) {
+          return json({ ok: false, reason: 'taken' }, 409)
+        }
+        this.sql.exec('DELETE FROM seat_name WHERE faction = ?', seat.faction)
+        if (body.name !== '') {
+          this.sql.exec('INSERT INTO seat_name (faction, name) VALUES (?, ?)', seat.faction, body.name)
+        }
+        const ok: RenameResult = { ok: true, names: this.names() }
+        this.broadcast({ names: ok.names })
         return json(ok)
       }
 

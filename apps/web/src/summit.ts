@@ -11,6 +11,7 @@ import { CourtPile, contentsOf, courtCard } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
+import { named, playerName } from './names.js'
 import { figureArt } from './theme.js'
 
 /**
@@ -45,13 +46,13 @@ export function giftPhrase(state: Pick<GameState, 'courtCards'>, item: SummitIte
       return 'A Favor'
     case 'favor':
       // A Favor handed to the player whose agent it is goes home to their supply.
-      return item.of === item.to ? `${item.to}'s own Favor, returned` : `A Favor of ${item.of}`
+      return item.of === item.to ? `${playerName(item.to)}'s own Favor, returned` : `A Favor of ${playerName(item.of)}`
     case 'captive':
     case 'trophy': {
       const piece = item.piece.toLowerCase()
       return item.of === item.to
-        ? `${item.to}'s own ${piece}, held as a ${item.kind}, returned`
-        : `A ${item.kind}: ${item.of} ${piece}`
+        ? `${playerName(item.to)}'s own ${piece}, held as a ${item.kind}, returned`
+        : `A ${item.kind}: ${named(`${item.of} ${piece}`)}`
     }
     case 'resource':
       // The Merchant League's are frozen, and this is the one way they leave it.

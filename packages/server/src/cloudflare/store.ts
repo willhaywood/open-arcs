@@ -6,12 +6,14 @@
  */
 
 import { randomId } from '../ids.js'
+import type { Names } from '../names.js'
 import type {
   AppendResult,
   CreatedGame,
   GameId,
   GameStore,
   GameTail,
+  RenameResult,
   SeatToken,
   UndoResult,
 } from '../store.js'
@@ -27,13 +29,13 @@ export class DurableObjectStore implements GameStore {
 
   private static readonly BASE = 'https://do'
 
-  async create(options: unknown, factions: readonly string[]): Promise<CreatedGame> {
+  async create(options: unknown, factions: readonly string[], names: Names = {}): Promise<CreatedGame> {
     const gameId = randomId()
     const seats = factions.map((faction) => ({ faction, seatToken: randomId() }))
     const res = await this.object(gameId).fetch(
       new Request(`${DurableObjectStore.BASE}/create`, {
         method: 'POST',
-        body: JSON.stringify({ options, seats }),
+        body: JSON.stringify({ options, seats, names }),
       }),
     )
     // A fresh UUID colliding with an existing object is not a case worth handling gracefully; it is
@@ -96,6 +98,16 @@ export class DurableObjectStore implements GameStore {
       }),
     )
     return (await res.json()) as UndoResult
+  }
+
+  async rename(gameId: GameId, seatToken: SeatToken, name: string): Promise<RenameResult> {
+    const res = await this.object(gameId).fetch(
+      new Request(`${DurableObjectStore.BASE}/rename`, {
+        method: 'POST',
+        body: JSON.stringify({ seatToken, name }),
+      }),
+    )
+    return (await res.json()) as RenameResult
   }
 
   /*

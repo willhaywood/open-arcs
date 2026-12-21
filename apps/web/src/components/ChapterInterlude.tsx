@@ -19,6 +19,7 @@ import { heldTokens, parseResourceToken, slotsOf } from '@arcs/engine'
 import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 
 import { asset } from '../assets.js'
+import { playerName } from '../names.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
@@ -102,7 +103,7 @@ export function ChapterInterlude(): JSX.Element | null {
 export function FactionChip({ faction }: { faction: FactionId }): JSX.Element {
   return (
     <span className="il-chip" style={{ background: colorOf(faction), color: textOn(faction) }}>
-      {faction}
+      {playerName(faction)}
     </span>
   )
 }
@@ -161,7 +162,7 @@ function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Elem
   return (
     <div className="il-holdings">
       {r.holdings.map((h) => (
-        <span key={h.faction} className="il-holding" title={`${h.faction}: ${h.value}`}>
+        <span key={h.faction} className="il-holding" title={`${playerName(h.faction)}: ${h.value}`}>
           <i className="il-dot" style={{ background: colorOf(h.faction) }} />
           {resources === undefined ? (
             <span>{h.value} {r.ambition === 'Warlord' ? 'trophies' : 'captives'}</span>
@@ -196,7 +197,7 @@ function ObjectiveStrip({ report }: { report: ChapterReport }): JSX.Element | nu
   return (
     <div className="il-power-strip il-objectives">
       {report.objectives.map((o) => (
-        <span key={o.faction} className="il-power-cell" title={`${o.faction}'s objective marker`}>
+        <span key={o.faction} className="il-power-cell" title={`${playerName(o.faction)}'s objective marker`}>
           <FactionChip faction={o.faction} />
           <span className="il-objective-fate">{o.fate}</span>
           <img className="il-objective-mark" src={asset('game-assets/icon/objective.webp')} alt="objective" />

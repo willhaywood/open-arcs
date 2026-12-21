@@ -29,6 +29,7 @@ import type { Continue, FactionId, GameState } from '@arcs/engine'
 import { asset } from '../assets.js'
 import { actTwoArt } from '../campaign-art.js'
 import { fateSheet } from '../fates.js'
+import { named, playerName } from '../names.js'
 import { betweenActs, store, useInterlude } from '../store.js'
 import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
@@ -68,8 +69,8 @@ export function GameOverScreen({
     cont.kind === 'gameOver'
       ? cont.reason
       : begin.length > 0 && act !== undefined
-        ? `Act ${roman(act)} ended after ${CHAPTERS_IN_ACT[act]} chapters; ${winner} leads with ${history.standings[0]!.power} power`
-        : history.reason
+        ? `Act ${roman(act)} ended after ${CHAPTERS_IN_ACT[act]} chapters; ${playerName(winner)} leads with ${history.standings[0]!.power} power`
+        : named(history.reason)
   // Campaign: the act's result is ranked; the Intermission then halved the Power for the next act.
   const intermission = actPowerOf(state) !== undefined
 
@@ -86,7 +87,7 @@ export function GameOverScreen({
           {intermission ? (
             <span className="il-sub">
               The Intermission cleared the Court, destroyed the damaged pieces and halved the Power, and{' '}
-              <span style={{ color: colorOf(state.initiativeOrder[0]!) }}>{state.initiativeOrder[0]}</span> took
+              <span style={{ color: colorOf(state.initiativeOrder[0]!) }}>{playerName(state.initiativeOrder[0]!)}</span> took
               the initiative for Act {roman(state.act + 1)}.
             </span>
           ) : null}
@@ -176,7 +177,7 @@ function LeaderPortrait({
     <div className={`gos-plaque${hero ? ' hero' : ''}`} style={frame}>
       <img src={figureArt(faction, 'flagship') ?? figureArt(faction, 'city') ?? undefined} alt="" />
       <span style={{ color: colorOf(faction) === '#e8e8ea' ? textOn(faction) : colorOf(faction) }}>
-        {faction}
+        {playerName(faction)}
       </span>
     </div>
   )
@@ -279,7 +280,7 @@ export function FateOutcome({
           <summary>Resolution card</summary>
           <ul>
             {resolution.steps.map((step, i) => (
-              <li key={i}>{upperFirst(step)}</li>
+              <li key={i}>{upperFirst(named(step))}</li>
             ))}
           </ul>
           {resolution.applied ? null : (

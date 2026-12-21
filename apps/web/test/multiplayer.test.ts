@@ -31,10 +31,11 @@ function serve(store: MemoryStore): void {
 }
 
 /** A host that records what the session does to it. */
-function host(): SessionHost & { result: RuleResult | null; adopted: number; remote: Action[] } {
+function host(): SessionHost & { result: RuleResult | null; adopted: number; names?: unknown; remote: Action[] } {
   return {
     result: null,
     adopted: 0,
+    names: undefined,
     remote: [],
     current() {
       return this.result
@@ -42,6 +43,9 @@ function host(): SessionHost & { result: RuleResult | null; adopted: number; rem
     adopt(_options, result) {
       this.result = result
       this.adopted += 1
+    },
+    renamed(names) {
+      this.names = names
     },
     applyRemote(action) {
       this.remote.push(action)

@@ -32,8 +32,10 @@ import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 
 import { gameRegistry } from '../registry.js'
 import { ApiError, MultiplayerClient } from './client.js'
-import type { TakeBack } from './client.js'
+import type { RenameOutcome, TakeBack } from './client.js'
 import type { GameLink } from './link.js'
+import { cleanNames, withNames } from '../names.js'
+import type { PlayerNames } from '../names.js'
 
 /** How often to ask for the tail. docs/17 section 4: adequate for a game where a turn takes a minute. */
 export const POLL_MS = 2500
@@ -52,11 +54,13 @@ export interface SessionHost {
   current(): RuleResult | null
   /**
    * Replace the game wholesale — used by the initial load and by `resync`. `record` is every
-   * take-back so far, oldest first (docs/17 section 7a).
+   * take-back so far, oldest first (docs/17 section 7a). The players' names are in `options.names`.
    */
   adopt(options: NewGameOptions, result: RuleResult, record: readonly TakeBack[]): void
   /** Apply one action that arrived from elsewhere. Must not re-publish it. */
   applyRemote(action: Action): void
+  /** A player set, changed or cleared their name (docs/17 section 7b). These are all of them. */
+  renamed(names: PlayerNames): void
 }
 
 export class Session {
@@ -192,10 +196,15 @@ export class Session {
    * are our own move coming back, since publishing is optimistic and applied locally first.
    */
   private applyPush(raw: string): void {
-    let push: { from?: unknown; entries?: unknown; takeBacks?: unknown }
+    let push: { from?: unknown; entries?: unknown; takeBacks?: unknown; names?: unknown }
     try {
-      push = JSON.parse(raw) as { from?: unknown; entries?: unknown; takeBacks?: unknown }
+      push = JSON.parse(raw) as { from?: unknown; entries?: unknown; takeBacks?: unknown; names?: unknown }
     } catch {
+      return
+    }
+    // A rename, which comes alone: the journal is as it was.
+    if (push.names !== undefined) {
+      this.takeNames(push.names)
       return
     }
     // A take-back, here or before a missed push: the journal was rewritten, so read it again.
@@ -242,10 +251,20 @@ export class Session {
     // A game created before rules versions were recorded is replayed under the one it was played
     // under (`replayCompatible`); every client works out the same one from the same journal.
     const { options, result } = replayCompatible(tail.options as NewGameOptions, [...tail.entries], gameRegistry())
-    this.options = options
+    // The names are the server's, which players change as they play, and never the options' own.
+    this.options = withNames(options, cleanNames(tail.names, options.factions))
     this.seatFaction = tail.yourFaction ?? null
     this.takeBacks = tail.takeBacks ?? 0
-    this.host.adopt(options, result, tail.record ?? [])
+    this.host.adopt(this.options, result, tail.record ?? [])
+  }
+
+  /** Pass on the names the server gave, if they are not the ones already showing. */
+  private takeNames(raw: unknown): void {
+    if (this.options === null) return
+    const names = cleanNames(raw, this.options.factions)
+    if (JSON.stringify(names) === JSON.stringify(this.options.names ?? {})) return
+    this.options = withNames(this.options, names)
+    this.host.renamed(names)
   }
 
   /** Ask for anything new and apply it. Called on a timer; safe to call by hand. */
@@ -255,6 +274,7 @@ export class Session {
     try {
       const have = this.host.current()?.state.journal.length ?? 0
       const tail = await this.client.read(this.link.gameId, have)
+      this.takeNames(tail.names)
       /*
        * Shorter than we are means an action was taken back; so does a new take-back count, which
        * also covers a take-back followed by a new action at the same length. Either way the
@@ -305,6 +325,18 @@ export class Session {
       this.takeBacks,
     )
     if (!outcome.ok) await this.resync()
+  }
+
+  /**
+   * Set this seat's name, or with `''` go back to its color (docs/17 section 7b). Not optimistic,
+   * as a move is: nothing waits on it, and the server may refuse it. It throws when the server
+   * cannot be reached, and for a spectator, who has no seat to name.
+   */
+  async rename(name: string): Promise<RenameOutcome> {
+    if (this.link.seatToken === undefined) throw new Error('A spectator has no name to set')
+    const outcome = await this.client.rename(this.link.gameId, this.link.seatToken, name)
+    if (outcome.ok) this.takeNames(outcome.names)
+    return outcome
   }
 
   /**

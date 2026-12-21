@@ -17,6 +17,7 @@ import { useState } from 'react'
 
 import { courtFlashSlot, liveFlash } from '../bot-events.js'
 import { councilDecided, courtArt, railSlots, readSlot } from '../court-slot.js'
+import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
@@ -113,7 +114,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
                 key={a.faction}
                 className={`court-pip${a.faction === s.leader ? ' leads' : ''}`}
                 style={{ borderColor: colorOf(a.faction) }}
-                title={`${a.faction}: ${a.count} agent${a.count === 1 ? '' : 's'}`}
+                title={`${playerName(a.faction)}: ${a.count} agent${a.count === 1 ? '' : 's'}`}
               >
                 <img
                   className="court-pip-agent"
@@ -143,14 +144,14 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               <div
                 key={a.faction}
                 className="cm-row"
-                title={`${a.faction}: ${a.count} agent${a.count === 1 ? '' : 's'}`}
+                title={`${playerName(a.faction)}: ${a.count} agent${a.count === 1 ? '' : 's'}`}
               >
                 {Array.from({ length: a.count }, (_, i) => (
                   <img
                     key={i}
                     className="cm-agent"
                     src={figureArt(a.faction, 'agent') ?? undefined}
-                    alt={i === 0 ? `${a.faction}: ${a.count} agents` : ''}
+                    alt={i === 0 ? `${playerName(a.faction)}: ${a.count} agents` : ''}
                   />
                 ))}
               </div>
@@ -159,7 +160,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
           <div className="cm-note">
             {zoomed.leader === undefined
               ? 'Tied — nobody may secure this card.'
-              : `${zoomed.leader} leads and may secure it.`}
+              : `${playerName(zoomed.leader)} leads and may secure it.`}
           </div>
           {zoomed.attached.length === 0 ? null : (
             <>

@@ -3,6 +3,7 @@ import type { Continue, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 
 import type { SeatView } from '../multiplayer/seat.js'
+import { playerName } from '../names.js'
 import { colorOf } from '../theme.js'
 
 /**
@@ -31,11 +32,11 @@ export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }):
           Clues to the Portal
         </h2>
         <p>
-          Pass the screen to <b style={{ color: colorOf(chooser) }}>{chooser}</b>. They choose, in secret, the planet
-          where <b style={{ color: colorOf(pathfinder) }}>{pathfinder}</b>&apos;s Portal is. Everyone else looks away.
+          Pass the screen to <b style={{ color: colorOf(chooser) }}>{playerName(chooser)}</b>. They choose, in secret, the planet
+          where <b style={{ color: colorOf(pathfinder) }}>{playerName(pathfinder)}</b>&apos;s Portal is. Everyone else looks away.
         </p>
         <button className="secret-cover-go" onClick={() => setShown(true)}>
-          I am {chooser}: show the map
+          I am {playerName(chooser)}: show the map
         </button>
       </div>
     </div>

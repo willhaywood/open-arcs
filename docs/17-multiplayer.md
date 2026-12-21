@@ -3,7 +3,7 @@
 Ordered by effort, with the honest problem stated up front.
 
 **Decided so far:** option 1 (shared journal, dumb server) on Cloudflare Durable Objects, written
-behind a four-method store interface so a move to a small Node + Postgres box stays a swap rather
+behind a small store interface so a move to a small Node + Postgres box stays a swap rather
 than a rewrite. Section 4b is the contract that keeps that true; sections 1-3 and 5-7 are still a
 brainstorm.
 
@@ -126,6 +126,9 @@ GET  /games/:id                 -> { options, journal }            # or ?since=N
 POST /games/:id/actions         -> appends one action
      { seatToken, expectedLength, action }
 ```
+
+Two more have been added since, on the same terms: `POST /games/:id/undo` (section 7a) and
+`POST /games/:id/name` (section 7b).
 
 The one piece of logic that matters is the append:
 
@@ -253,7 +256,7 @@ bytes, which is irrelevant here — the notification carries a length, and the c
    server stores derived state — a cached board, a materialised score — portability is gone, because
    that state has to be rebuilt identically on the other side. It also is not needed: replay is the
    design (docs/11).
-2. **The HTTP surface in section 4 is the contract.** Three endpoints. Both platforms serve exactly
+2. **The HTTP surface in section 4 is the contract.** Five endpoints. Both platforms serve exactly
    those routes with exactly those semantics, so **the client cannot tell which is behind it** and
    is never part of the migration.
 3. **`expectedLength` is passed explicitly and checked explicitly** — never left implicit in "the
@@ -268,7 +271,7 @@ bytes, which is irrelevant here — the notification carries a length, and the c
 
 ### What the pivot then costs
 
-A second implementation of a four-method interface, and a DNS change. The engine is untouched — it
+A second implementation of the store interface, and a DNS change. The engine is untouched — it
 is pure TypeScript with no I/O and already runs in both places. The client is untouched, because of
 rule 2. That is the whole point of writing the rules down before the code exists rather than after.
 
@@ -349,7 +352,7 @@ append contract — the thing rule 2 protects — for headroom nobody is short o
 
 **The socket is an optimisation, never a dependency.** A client that cannot open one polls instead,
 which is slower and dearer but not broken; a socket that drops mid-game starts polling immediately
-and retries in the background. The three HTTP endpoints remain the contract, and a Node + Postgres
+and retries in the background. The five HTTP endpoints remain the contract, and a Node + Postgres
 server that served only those would still work.
 
 ## 5. Option 2 — server-authoritative *(if you don't trust the table)*
@@ -541,13 +544,68 @@ writes the same words.
   and its reasons, another seat told on the board and in the log, and a take-back and a new action
   between two polls.
 
+## 7b. Names in a joined game
+
+A player can have a name, shown wherever their color was named: the boards, the prompts, the
+buttons and the log. The project owner chose who sets it on 2026-12-21: the creator can fill names
+in when making the game, and each player can set or change their own after opening their link, at
+any point in the game. How a name is drawn is docs/10, "Names"; this section is how it travels.
+
+### The rule
+
+- At most 16 characters, trimmed, with no control or invisible characters. Blank is no name, and
+  the seat goes by its color.
+- No two seats share a name, and none takes another seat's color, whatever the capitals: a red
+  player called "Blue" would make every line about blue a lie.
+- A seat sets its own name and no other. A spectator sets none.
+- An offensive name is refused: one the word list in `packages/server/src/offensive.ts` catches.
+
+`packages/server/src/names.ts` is the one definition of the first three. The client imports it, so
+the New Game screen refuses what the server would.
+
+**The word list runs on the server alone**, on creating a game and on a rename, so a modified client
+cannot skip it. The project owner asked for it on 2026-12-22. It is the `obscenity` package, the
+server's one runtime dependency, with a few hate terms added that its list leaves out and a few real
+names let through that it catches ("Dickson", "Cummings"). It sees through swapped letters and
+letters spelled out one at a time. It is English only and a first line, not a promise: only people
+with a link to a game see its names. A local game's names are not checked, since they never leave
+the room.
+
+### The server
+
+- `POST /games` takes an optional `names`, a color to a name. One that breaks the rule is a 400, and
+  an offensive one a 422 whose message says which seat's it is.
+- `POST /games/:id/name` with `{ seatToken, name }` sets that seat's name, or clears it with a
+  blank, and answers with every name in the game. It is a 409 when another seat has the name, a 422
+  when it is offensive, a 403 when the token is no seat's, and a 400 when it is too long.
+- Every read carries `names`. A rename is pushed as `{ names }` alone: a page loaded before names
+  existed ignores a push without `from`, so it plays on by color.
+- On Durable Objects the names are a fifth table, `seat_name`, created with the others when an
+  object wakes, so a game already in progress gains it empty and its players can name themselves.
+
+**Names are not in the journal or the stored options.** A rename is not a move: it must not fail an
+append that is on its way, be taken back by an undo, or change what a replay produces. The client
+puts them into its own copy of the options, which is how a downloaded save keeps them (docs/11).
+
+### Tests
+
+- `packages/server/test/contract.ts`, on both stores: the creator's names, a seat's own, clearing,
+  a clash with a name and with a color, an offensive one, a spectator, and a journal and options
+  left alone.
+- `packages/server/test/offensive.test.ts`: the word list from both sides, what it stops and the
+  real names it must not.
+- `packages/server/test/cloudflare.test.ts`: an object stored before the table existed, and the
+  push.
+- `apps/web/test/names.test.ts` and `push.test.ts`: the same through the store, a rename heard by
+  another seat without a replay, and a server with no names to give.
+
 ## 8. Suggested path
 
 1. **Option 1 on Cloudflare Durable Objects** — decided, see section 4b — with per-player GUID
    links, 2-second polling, and trusting the table, plus a line in the UI saying the client can see
    everything so nobody is misled. **Free at this scale** (section 4a): the free tier covers about 7
    games a day, and the paid plan is $5/month well beyond anything this project will see.
-   Written behind the four-method store interface of section 4b from the first commit, because that
+   Written behind the store interface of section 4b from the first commit, because that
    is cheap now and a rewrite later.
 2. **Swap polling for push** — and treat it as the real second step rather than a nicety. It divides
    request count by about ten at every scale, which moves the cost crossover further than picking a

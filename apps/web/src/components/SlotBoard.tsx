@@ -36,6 +36,7 @@ import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { named, playerName } from '../names.js'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotInfo } from '../slots.js'
 import { store } from '../store.js'
@@ -189,7 +190,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
         <div className="da-head" {...drag.handle}>
           <span className="da-title">Resource slots</span>
           <span className="da-prompt" style={{ color: colorOf(faction as FactionId) }}>
-            {cont.prompt ?? faction}
+            {cont.prompt ?? playerName(faction)}
           </span>
         </div>
 
@@ -232,7 +233,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
                   />
                 ))}
                 {group.locked && city !== null ? (
-                  <img className="sb-city" src={city} alt={`${faction} city`} />
+                  <img className="sb-city" src={city} alt={named(`${faction} city`)} />
                 ) : null}
               </div>
             ))}

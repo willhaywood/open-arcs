@@ -41,6 +41,7 @@ import {
 } from '../campaign-art.js'
 import { fateSheet, objectiveProgress } from '../fates.js'
 import { useModalDrag } from '../modal-drag.js'
+import { playerName } from '../names.js'
 import { colorOf, textOn } from '../theme.js'
 import { ArtZoom } from './ArtZoom.js'
 import type { ArtCard } from './ArtZoom.js'
@@ -122,7 +123,7 @@ export function EmpireSheetBody({
             return (
               <div key={f} className="es-player">
                 <span className="il-chip" style={{ background: colorOf(f), color: textOn(f) }}>
-                  {f}
+                  {playerName(f)}
                 </span>
                 <button
                   type="button"
@@ -194,7 +195,7 @@ export function EmpireSheetBody({
         <p className="es-say">
           {held.firstRegent === undefined
             ? 'Held on the First Regent tile.'
-            : `Held on the First Regent tile, and counted toward ${held.firstRegent}'s ambitions.`}
+            : `Held on the First Regent tile, and counted toward ${playerName(held.firstRegent)}'s ambitions.`}
         </p>
         {trust.length === 0 ? null : (
           <div className="es-trust">

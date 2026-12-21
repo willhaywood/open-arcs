@@ -1,6 +1,6 @@
 # @arcs/server — multiplayer
 
-Three endpoints over a four-method store. docs/17 section 4 is the design, section 4b the
+Five endpoints over a five-method store. docs/17 section 4 is the design, section 4b the
 portability contract, section 4a the costing.
 
 The server **never runs the engine**. A journal entry is a string and `options` is opaque JSON it
@@ -67,7 +67,9 @@ push lands it belongs inside `GameObject`, which is stateful and already seriali
 
 ```
 src/store.ts          the GameStore interface — no platform types, no engine types
-src/api.ts            the three endpoints, Request -> Response
+src/api.ts            the five endpoints, Request -> Response
+src/names.ts          what a player's name may be; the client uses it too
+src/offensive.ts      the word list a name is checked against, on the server alone
 src/memory.ts         in-memory store: tests, and local dev without Cloudflare
 src/cloudflare/       everything platform-specific, and nothing else is
 ```

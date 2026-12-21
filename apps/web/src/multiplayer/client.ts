@@ -1,10 +1,12 @@
 /**
- * The client half of the three endpoints. A thin typed wrapper, and deliberately nothing more.
+ * The client half of the five endpoints. A thin typed wrapper, and deliberately nothing more.
  *
  * It knows the shape of the API in docs/17 section 4 and nothing about the game — no engine
  * imports, no replay, no polling. Those live in `session.ts`, so this file stays the one place that
  * changes if a route ever does.
  */
+
+import type { Names } from '@arcs/server'
 
 export interface Seat {
   readonly faction: string
@@ -35,6 +37,8 @@ export interface GameTail {
   readonly takeBacks?: number
   /** Every take-back, oldest first, on a read from the start. */
   readonly record?: readonly TakeBack[]
+  /** The seats that have a name (docs/17 section 7b). Absent from a server older than names. */
+  readonly names?: Names
 }
 
 /** One action taken back: its index in the journal, and the entry as it was. */
@@ -58,6 +62,12 @@ export type UndoOutcome =
 export type AppendOutcome =
   | { readonly ok: true; readonly length: number }
   | { readonly ok: false; readonly conflictAt: number }
+
+/** What came of a rename. Both refusals are for the player to hear, and not errors. */
+export type RenameOutcome =
+  | { readonly ok: true; readonly names: Names }
+  /** Another player has that name, or it is one the server's word list stops. */
+  | { readonly ok: false; readonly reason: 'taken' | 'offensive' }
 
 export class ApiError extends Error {
   constructor(
@@ -96,12 +106,18 @@ export class MultiplayerClient {
     return (await res.json()) as T
   }
 
-  async create(options: unknown, factions: readonly string[]): Promise<CreatedGame> {
-    return this.json<CreatedGame>('/games', {
+  /** Throws an `ApiError` of 422 for an offensive name, with the seat it is for in the message. */
+  async create(options: unknown, factions: readonly string[], names: Names = {}): Promise<CreatedGame> {
+    const res = await fetch(`${this.baseUrl}/games`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ options, factions }),
+      body: JSON.stringify({ options, factions, names }),
     })
+    if (res.status === 422) throw new ApiError(422, ((await res.json()) as { error: string }).error)
+    if (!res.ok) {
+      throw new ApiError(res.status, `POST /games -> ${res.status} ${await res.text().catch(() => '')}`)
+    }
+    return (await res.json()) as CreatedGame
   }
 
   /**
@@ -166,5 +182,20 @@ export class MultiplayerClient {
     }
     const body = (await res.json()) as { length: number; takeBacks: number }
     return { ok: true, length: body.length, takeBacks: body.takeBacks }
+  }
+
+  /** Set this seat's name, or with `''` go back to its color. Answers every seat's name. */
+  async rename(gameId: string, seatToken: string, name: string): Promise<RenameOutcome> {
+    const res = await fetch(`${this.baseUrl}/games/${encodeURIComponent(gameId)}/name`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seatToken, name }),
+    })
+    if (res.status === 409) return { ok: false, reason: 'taken' }
+    if (res.status === 422) return { ok: false, reason: 'offensive' }
+    if (!res.ok) {
+      throw new ApiError(res.status, `name -> ${res.status} ${await res.text().catch(() => '')}`)
+    }
+    return { ok: true, names: ((await res.json()) as { names: Names }).names }
   }
 }

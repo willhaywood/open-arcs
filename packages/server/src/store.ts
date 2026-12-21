@@ -1,5 +1,5 @@
 /**
- * The store: everything the multiplayer server needs to keep, as four methods.
+ * The store: everything the multiplayer server needs to keep, as five methods.
  *
  * docs/17 section 4b is the contract this file exists to satisfy — Cloudflare Durable Objects for
  * v1, and a move to a small Node + Postgres box must stay a swap rather than a rewrite. That is a
@@ -37,7 +37,14 @@
  * the record holds the strings the clients sent, not anything worked out from them, so it moves to
  * Postgres as a second plain table. Whether an action was fair to take back is the client's call,
  * made from the record, because only the engine can tell (the server never runs it).
+ *
+ * ## Names
+ *
+ * What each player calls themselves, by seat (docs/17 section 7b). Not derived from the journal
+ * and no part of the game: a third plain table, which a replay never reads.
  */
+
+import type { Names } from './names.js'
 
 /** Which game. Unlisted rather than secret — anyone with it may watch. */
 export type GameId = string
@@ -91,6 +98,11 @@ export interface GameTail {
    * client makes on joining and after a take-back, so a poll stays the size it was.
    */
   readonly record?: readonly TakeBack[]
+  /**
+   * The seats that have a name, by color. On every read, a poll's too, so a client without a live
+   * socket learns of a rename as it learns of an action.
+   */
+  readonly names: Names
 }
 
 /** One action taken back: where it stood and what it was. */
@@ -124,6 +136,13 @@ export type UndoResult =
   /** The last entry is not the seat's: another seat's, one with no actor, or there is none. */
   | { readonly ok: false; readonly reason: 'not-yours' }
 
+/** Why a rename was refused. `taken`: another seat goes by that name, or that name is its color. */
+export type RenameResult =
+  | { readonly ok: true; readonly names: Names }
+  | { readonly ok: false; readonly reason: 'no-such-game' }
+  | { readonly ok: false; readonly reason: 'bad-seat' }
+  | { readonly ok: false; readonly reason: 'taken' }
+
 /**
  * Called when a game gains an entry or has one taken back. The payload is deliberately tiny — see
  * `subscribe`.
@@ -134,9 +153,10 @@ export type Unsubscribe = () => void
 
 export interface GameStore {
   /**
-   * Mint a game and its seats. `options` is stored verbatim and never inspected.
+   * Mint a game and its seats. `options` is stored verbatim and never inspected. `names` are the
+   * ones its creator gave, already checked (`namesFor`).
    */
-  create(options: unknown, factions: readonly string[]): Promise<CreatedGame>
+  create(options: unknown, factions: readonly string[], names?: Names): Promise<CreatedGame>
 
   /**
    * The journal from `since` onward, or `undefined` if there is no such game.
@@ -190,6 +210,15 @@ export interface GameStore {
    * needs the engine; every client checks it from the record instead.
    */
   undo(gameId: GameId, seatToken: SeatToken, expectedLength: number, takeBacks: number): Promise<UndoResult>
+
+  /**
+   * Set the seat's own name, or with `''` go back to its color. The name is already clean and
+   * short enough (`names.ts`); what is checked here is what needs the game, that the seat is one
+   * of its seats and that no other seat has the name.
+   *
+   * No `expectedLength`: a name is not in the journal, and only its own seat writes it.
+   */
+  rename(gameId: GameId, seatToken: SeatToken, name: string): Promise<RenameResult>
 
   /**
    * Watch a game for appends. Returns a function that stops watching.

@@ -1,5 +1,6 @@
-import type { ColorId } from '@arcs/engine'
+import type { ColorId, FactionId } from '@arcs/engine'
 import { asset } from './assets.js'
+import { playerName, shownNames } from './names.js'
 
 export const FACTION_COLOR: Record<string, string> = {
   red: '#d94b3f',
@@ -16,8 +17,8 @@ export function colorOf(color: ColorId | string): string {
 }
 
 /*
- * What to call a color on screen. A player goes by their color; the campaign's other three are
- * not colors to anyone at the table, and "blights ships" is not a thing.
+ * What to call a color on screen. A player goes by their name, or by their color without one; the
+ * campaign's other three are not colors to anyone at the table, and "blights ships" is not a thing.
  */
 const COLOR_NAME: Record<string, string> = {
   empire: 'the Empire',
@@ -26,15 +27,16 @@ const COLOR_NAME: Record<string, string> = {
 }
 
 export function colorName(color: ColorId | string): string {
-  return COLOR_NAME[color] ?? color
+  return COLOR_NAME[color] ?? playerName(color)
 }
 
-/** A color's pieces of a kind, for a sentence: "red ships", "Imperial ships", "the Blight". */
+/** A color's pieces, in a sentence: "red ships", "Alex's ships", "Imperial ships", "the Blight". */
 export function piecesName(color: ColorId | string, kind: 'ships' | 'buildings' | 'force'): string {
   if (color === 'blights') return 'the Blight'
   if (color === 'empire') return `Imperial ${kind}`
   if (color === 'free') return `Free ${kind}`
-  return `${color} ${kind}`
+  const name = shownNames()[color as FactionId]
+  return name === undefined ? `${color} ${kind}` : `${name}'s ${kind}`
 }
 
 /**

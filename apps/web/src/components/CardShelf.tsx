@@ -36,6 +36,7 @@ import { createPortal } from 'react-dom'
 import { asset } from '../assets.js'
 import { courtArt, shelfParts } from '../court-slot.js'
 import type { CourtSlot } from '../court-slot.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { owns } from '../surfaces.js'
@@ -116,7 +117,9 @@ const COPY: Record<string, { title: string; note: string }> = {
 function detail(faction: string, prompt: string | undefined, title: string): string {
   // Strips a leading faction name whether it is punctuated off ("red — Influence") or runs straight
   // into the sentence ("white razed a city — ransack the court?"), since the chip has just said it.
-  const bare = (prompt ?? '').replace(new RegExp(`^\\s*${faction}\\s*(?:[—-]\\s*)?`, 'i'), '').trim()
+  const text = (prompt ?? '').trim()
+  const who = playerName(faction)
+  const bare = text.startsWith(who) ? text.slice(who.length).replace(/^\s*(?:[—-]\s*)?/, '') : text
   return bare === '' || bare.toLowerCase() === title.toLowerCase() ? '' : ` — ${bare}`
 }
 
@@ -169,7 +172,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
         <div className="da-head" {...drag.handle}>
           <span className="da-title">{copy.title}</span>
           <span className="da-prompt">
-            <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span>
+            <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span>
             {detail(cont.faction, cont.prompt, copy.title)}
             {bargainNote(bargainInfluences(items[0]!.action))}
           </span>
@@ -275,7 +278,7 @@ function Agents({ slot }: { slot: CourtSlot }): JSX.Element | null {
         <span
           key={a.faction}
           className={`shelf-agent${slot.leader === a.faction ? ' leads' : ''}`}
-          title={`${a.faction}: ${a.count} agent${a.count === 1 ? '' : 's'}${
+          title={`${playerName(a.faction)}: ${a.count} agent${a.count === 1 ? '' : 's'}${
             slot.leader === a.faction ? ' (leads)' : ''
           }`}
         >

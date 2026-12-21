@@ -31,6 +31,7 @@ import { asset } from '../assets.js'
 import { POLICY_ART, TITLE_ART, empireArt, fateArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { useModalDrag } from '../modal-drag.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
@@ -165,7 +166,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           {/* The fate choice's prompt says it all ("red — Choose your fate"), so it has no title. */}
           {fates.length > 0 ? null : <span className="da-title">{title}</span>}
           <span className="da-prompt">
-            <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span>
+            <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span>
             {cont.prompt !== undefined ? ` — ${cont.prompt}` : null}
           </span>
         </div>
@@ -284,7 +285,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                       <>
                         {a.type === 'vox/steal-guild' ? 'Steal from ' : 'Give to '}
                         <span className="am-who" style={{ background: colorOf(to), color: textOn(to) }}>
-                          {to}
+                          {playerName(to)}
                         </span>
                       </>
                     )}
@@ -323,7 +324,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     className="am-who"
                     style={{ background: colorOf(String(a['rival'])), color: textOn(String(a['rival'])) }}
                   >
-                    {String(a['rival'])}
+                    {playerName(String(a['rival']))}
                   </span>
                 </span>
               </button>

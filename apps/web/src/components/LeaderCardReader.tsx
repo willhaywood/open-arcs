@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
@@ -127,7 +128,7 @@ export function CardPill({
          * only comprehensible if you know which side owns the card that fired.
          */
         title={
-          `${cardName(id, kind)} — ${owner === undefined ? kind : `${owner}'s ${kind}`}` +
+          `${cardName(id, kind)} — ${owner === undefined ? kind : `${playerName(owner)}'s ${kind}`}` +
           (carried === undefined ? '' : `. ${carried.note}: ${carried.tokens.map((t) => t.label).join(', ')}`) +
           ', click to read'
         }
@@ -193,7 +194,7 @@ export function LeaderCardReader({
 
           {owner !== undefined ? (
             <div className="draft-held" style={{ color: colorOf(owner) }}>
-              held by {owner}
+              held by {playerName(owner)}
             </div>
           ) : null}
 
