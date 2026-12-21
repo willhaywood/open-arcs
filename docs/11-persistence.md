@@ -132,6 +132,7 @@ The versions so far, all named after the fact:
 | 14 | PR #171 | the same five; the Steward's Act I Resolution card is applied |
 | 15 | PR #173 | the same five; the Admiral's Act I Resolution card is applied, and Use Imperial Foundries follows the rules booklet |
 | 16 | PR #176 | the same five; provoking Outrage discards the matching resource on Ancient Holdings too |
+| 17 | PR #177 | the same five; an Outrage provoked with no agent in supply takes the next one back |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -156,6 +157,15 @@ holder. The rulebook (p16) discards every resource of the type the player has, a
 card, its FAQ nor the errata keeps that one. It asks no new question, but it changes an outcome,
 so a game recorded under 15 or older keeps the old sweep (`OUTRAGE_SWEEPS_HOLDINGS_FROM`,
 docs/07).
+
+Version 17 changes the base game too. Under 16 a player who provoked Outrage with no agent in
+supply was outraged all the same and the slot stayed empty for good, so once agents came back
+they had one more to use than the rules give them. The rulebook (p16) covers the slot with a
+placeholder until an agent becomes available, and HRF counts the shortfall against the supply;
+the errata and FAQ say nothing more. From 17 the next agent back in that player's supply goes onto
+the slot after the step that returned it (`OUTRAGE_AGENT_OWED_FROM`, `settleOwedAgents`, docs/09).
+It asks no new question, but it moves an agent, so a game recorded under 16 or older keeps the
+empty slot.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
