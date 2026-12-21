@@ -569,8 +569,9 @@ fate's setup, objective and each new question.
 ## 7. Not covered
 
 - Act III of these three fates, and every card their Resolution cards bring in.
-- The kept fates' Act II entries: the eight "A" fates a player keeps into Act II. The reference
-  has none, so they are designed from the cards alone.
+- The kept fates' Act II entries: the eight "A" fates a player keeps into Act II. They are designed
+  in [29](29-kept-fates.md), from the cards and against the reference's live build. Its public
+  source has none of them, which an earlier line here took for the reference having none.
 - The "C" fates and Act III.
 - Campaign bots.
 - The Crisis of the Plot to Kidnap (`kidnapCrisis`, `young-light.ts`) reads any attached card as
