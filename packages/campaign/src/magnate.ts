@@ -294,10 +294,11 @@ export function giftOf(item: SummitItem): string | undefined {
  * the giver earlier in the same Summit, which is worth nothing.
  *
  * "Each time a Rival gives you a Favor or resource". A Favor handed back to the player whose agent
- * it is goes to their supply and is no Favor of theirs, so it is not one given to them.
+ * it is goes to their supply and is no Favor of theirs, so it is not one given to them. Act I's
+ * objective card: a Magnate kept for Act II has another.
  */
 export function giftAdvance(state: GameState, item: SummitItem, returned: boolean): number {
-  if (returned || !isMagnate(state, item.to) || giftOf(item) === undefined) return 0
+  if (state.act !== 1 || returned || !isMagnate(state, item.to) || giftOf(item) === undefined) return 0
   if (item.kind === 'favor' && item.of === item.to) return 0
   return FOR_A_GIFT
 }

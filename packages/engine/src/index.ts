@@ -66,6 +66,7 @@ export {
   arrangeThen,
   canCatapult,
   canTake,
+  captured,
   endsCatapult,
   gatePortsCapture,
   moveDestinations,
@@ -218,8 +219,9 @@ export interface NewGameOptions {
  * 20. The Warden is built for Act II (B3 of docs/28, PR #180).
  * 21. The Golems law wakes every Golem at the setup of Act II (`GOLEMS_WAKE_AT_SETUP_FROM`, K0 of
  *    docs/29, PR #182). Under 20 they began the act as Act I left them.
+ * 22. The Admiral is built for Act II, for a player who keeps it (K1 of docs/29, PR #183).
  */
-export const RULES_VERSION = 21
+export const RULES_VERSION = 22
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

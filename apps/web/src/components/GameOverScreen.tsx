@@ -211,7 +211,7 @@ const ACT_TWO_FACES = [
 /**
  * Campaign: the cards a player sets up and plays Act II with, the Fate card and both sides of its
  * Act II objective card, each opening the fate's reader on that face. A kept Act I fate shows its
- * own Act II card. Most fates' Act II is not built, so the cards are there to be read.
+ * own Act II card.
  */
 export function ActTwoCards({ fate }: { fate: FateId }): JSX.Element {
   const [reading, setReading] = useState<(typeof ACT_TWO_FACES)[number]['key'] | null>(null)

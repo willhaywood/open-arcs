@@ -470,6 +470,8 @@ const MODAL = [
    */
   'campaign/defectors-replace',
   'campaign/defectors-dispose',
+  // Campaign: whether an Outlaw who secured Command Chaos becomes a Regent. The two title cards.
+  'campaign/chaos-join',
   // Campaign: Stone-Speakers, whether to end the turn on a declaration and which Golems to take.
   'campaign/stone-end',
   'campaign/stone-take',

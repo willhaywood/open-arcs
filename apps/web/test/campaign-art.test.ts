@@ -137,6 +137,10 @@ describe('campaign art', () => {
       'f16/f16-07.webp',
       'f16/f16-08.webp',
     ])
+    // An "A" fate built for a player who keeps it has its Act II objective card and that act's
+    // cards too: the Admiral's, below its Act I set.
+    expect(asked.filter((f) => /^f07\//.test(f)).slice(-3)).toEqual(['f07/f07-12a.webp', 'f07/f07-12b.webp', 'f07/f07-13.webp'])
+    expect(asked.filter((f) => /^f0\d\/f0\d-(12|15|20)[ab]\.webp$/.test(f))).toEqual(['f07/f07-12a.webp', 'f07/f07-12b.webp'])
     // The fates drawn for Act III are chosen after Act II by their Fate cards, and nothing else of
     // their sets is drawn.
     expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f))).toEqual(

@@ -146,6 +146,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
     'On an Arrow, every Regent becomes an Outlaw and every Imperial ship takes a hit, and the card is discarded. On any other symbol nothing happens, and it stays.',
   'f07-10':
     'In the rolled cluster, every Imperial ship is replaced with a ship of the Outlaw first in turn order, a damaged one with a damaged one. Then the card is buried.',
+  'f07-13':
+    'Imperial Officers is taken from whoever has it, or from the Court, and attached to this card, and every Rogue Admirals in the Court discard pile is shuffled into the Court deck. Nothing happens while Imperial Officers is in the Court deck or the discard pile.',
 }
 
 /**

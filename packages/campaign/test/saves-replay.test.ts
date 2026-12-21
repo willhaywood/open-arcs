@@ -20,8 +20,10 @@ import { fileURLToPath } from 'node:url'
 import {
   ARSENAL_KEEPERS,
   CLAIMS_OF_NOBILITY,
+  COMMAND_CHAOS,
   CourtPile,
   GUILD_OVERSEERS,
+  IMPERIAL_OFFICERS,
   Location,
   OATH_OF_PEACE,
   PLANET_HAMMER,
@@ -33,6 +35,7 @@ import {
   SYCOPHANTS,
   WELL_OF_EMPATHY,
   applyExternal,
+  attachedCards,
   attachedTo,
   battleFleet,
   canCatapult,
@@ -143,7 +146,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -559,6 +562,40 @@ describe('the Magnate\'s saves', () => {
     const battle = load('admiral-resolution-rogue-battle.json').result
     const offered = battle.continue.kind === 'ask' ? battle.continue.actions : []
     expect(offered.some((a) => a.type === 'battle/target' && typeof a['imperial'] === 'number')).toBe(true)
+  })
+
+  it('four of an Admiral kept for Act II: the choice, a capture that advances, Command Chaos\'s Crisis and its question', () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-admiral-')).sort()).toEqual([
+      'kept-admiral-capture.json',
+      'kept-admiral-choose.json',
+      'kept-admiral-crisis.json',
+      'kept-admiral-join.json',
+    ])
+    const choice = load('kept-admiral-choose.json').result
+    if (choice.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(choice.continue.faction).toBe('red')
+    expect(choice.continue.actions.map((a) => a['fate'])).toEqual(['admiral', 'pathfinder'])
+
+    const secure = load('kept-admiral-capture.json').result
+    if (secure.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(campaignState(secure.state).fates['red']).toBe('admiral')
+    const moved = secure.continue.actions
+      .filter((a) => a.type === 'action/secure')
+      .map((a) => objectiveOf(secure.state, 'red')! - objectiveOf(applyExternal(secure, a, registry).state, 'red')!)
+    expect(Math.max(...moved)).toBeGreaterThanOrEqual(2)
+
+    const crisis = load('kept-admiral-crisis.json').result.state
+    expect(campaignState(crisis).step).toMatchObject({ kind: 'court', card: COMMAND_CHAOS })
+    const slot = slotsInCourt(crisis).find((n) => contentsOf(crisis.courtCards, CourtPile.slot(n)).includes(COMMAND_CHAOS))!
+    expect(attachedCards(crisis, slot)).toContain(IMPERIAL_OFFICERS)
+
+    const join = load('kept-admiral-join.json').result
+    if (join.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const { faction, actions } = join.continue
+    expect(campaignState(join.state).regents).not.toContain(faction)
+    const joined = applyExternal(join, actions.find((a) => a.type === 'campaign/chaos-join')!, registry)
+    expect(campaignState(joined.state).regents).toContain(faction)
+    expect(locationOf(joined.state.courtCards, COMMAND_CHAOS)).toBe(CourtPile.deck())
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

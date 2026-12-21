@@ -388,6 +388,13 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
     expect(marker(r)).toBe(16)
   })
 
+  it('a spend in Act II advances nothing, as a kept Caretaker has another objective card', () => {
+    const state = { ...filled(holding(set(), 'red', HARVESTER), 'blue'), act: 2 }
+    const r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: STOP })
+    expect(contentsOf(r.state.resources, HEARTH)).toEqual([HARVESTER])
+    expect(marker(r)).toBe(18)
+  })
+
   it('with two rivals with room, the spender chooses which', () => {
     const state = holding(set(), 'red', HARVESTER)
     let r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: STOP })

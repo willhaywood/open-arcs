@@ -638,6 +638,13 @@ describe('Close Deals with Rivals', () => {
     expect(campaignState(r.state).objectives).toEqual(campaignState(state).objectives)
   })
 
+  it('in Act II, where a kept Magnate has another objective card, a gift moves no marker', () => {
+    const state = { ...holding(traded(), 'red', ['Relic']), act: 2 }
+    const r = deal(negotiating(state), 'red', 'yellow', 'red gives yellow Relic')
+    expect(held(r.state, 'yellow')).toContain('Relic')
+    expect(marker(r)).toBe(10)
+  })
+
   it('stops at 0, where the objective is complete', () => {
     const state = holding(withCampaignState(traded(), { objectives: { yellow: 1 } }), 'red', ['Relic'])
     const r = deal(negotiating(state), 'red', 'yellow', 'red gives yellow Relic')
@@ -673,6 +680,10 @@ describe('Export to the Galactic Core', () => {
     expect(labels(rival)).not.toContain('Export 3 resources to the Galactic Core')
     const done = atFloor(['Relic', 'Fuel', 'Fuel'], withCampaignState(traded(), { objectives: { yellow: 0 } }))
     expect(labels(done)).not.toContain('Export 3 resources to the Galactic Core')
+  })
+
+  it('not in Act II, as Export is on Act I\'s objective card', () => {
+    expect(labels(atFloor(['Relic', 'Fuel', 'Fuel'], { ...traded(), act: 2 }))).not.toContain('Export 3 resources to the Galactic Core')
   })
 
   it('the Merchant League\'s resources are frozen and cannot be exported', () => {

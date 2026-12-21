@@ -20,7 +20,7 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE } from '@arcs/campaign'
+import { FATE, fateInfo } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
@@ -82,6 +82,7 @@ const TITLES: Record<string, string> = {
   'campaign/tax-collectors': 'Tax Collectors',
   'campaign/defectors-replace': 'Imperial Defectors',
   'campaign/defectors-dispose': 'Imperial Defectors',
+  'campaign/chaos-join': 'Command Chaos',
 }
 
 /**
@@ -113,14 +114,19 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
    */
   const leave = cont.actions.find((a) => a.type === 'campaign/leave-empire')
   const stay = leave === undefined ? undefined : cont.actions.find((a) => a.type === 'action/skip')
+  // Command Chaos turns it the other way: an Outlaw may become a Regent, or stay as they are.
+  const join = cont.actions.find((a) => a.type === 'campaign/chaos-join')
+  const decline = join === undefined ? undefined : cont.actions.find((a) => a.type === 'vox/done')
   const titles = [
     ...(stay === undefined ? [] : [{ action: stay, art: TITLE_ART.regent }]),
     ...(leave === undefined ? [] : [{ action: leave, art: TITLE_ART.outlaw }]),
+    ...(decline === undefined ? [] : [{ action: decline, art: TITLE_ART.outlaw }]),
+    ...(join === undefined ? [] : [{ action: join, art: TITLE_ART.regent }]),
   ]
 
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
   const escapes = cont.actions.filter(
-    (a) => (ESCAPES.includes(a.type) || a.type === 'vox/done') && a !== stay,
+    (a) => (ESCAPES.includes(a.type) || a.type === 'vox/done') && a !== stay && a !== decline,
   )
   const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
@@ -143,11 +149,13 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !policies.includes(a) &&
       !fates.includes(a) &&
       a !== leave &&
-      a !== stay,
+      a !== stay &&
+      a !== join &&
+      a !== decline,
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
@@ -214,7 +222,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           <div className="am-fates">
             {fates.map((a, i) => {
               const fate = a['fate'] as FateId
-              const { name, objective } = FATE[fate]
+              const { name } = FATE[fate]
+              const { objective } = fateInfo(fate, readFor === 2 ? 2 : 1)
               return (
                 <Fragment key={i}>
                   {i > 0 ? <span className="am-or">or</span> : null}
@@ -244,7 +253,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {titles.length > 0 ? (
           <div className="am-cards">
             {titles.map(({ action, art }) => (
-              <div key={art} className={`am-card-slot am-title${action === stay ? ' current' : ''}`}>
+              <div key={art} className={`am-card-slot am-title${action === stay || action === decline ? ' current' : ''}`}>
                 <img src={empireArt(art)} alt={String(action['label'] ?? '')} />
                 <button type="button" className="am-act" onClick={() => store.apply(action)}>
                   {String(action['label'] ?? '')}

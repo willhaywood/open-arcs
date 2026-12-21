@@ -6,6 +6,7 @@
  */
 
 import {
+  ADMIRAL_ACT_TWO_OBJECTIVE,
   ADMIRAL_OBJECTIVE,
   ADVOCATE_OBJECTIVE,
   BELIEVER_OBJECTIVE,
@@ -24,6 +25,7 @@ import {
   PLANET_BREAKER_OBJECTIVE,
   STEWARD_OBJECTIVE,
   WARDEN_OBJECTIVE,
+  fateInfo,
   fateOf,
   fatesForSeats,
   isBuilt,
@@ -48,6 +50,8 @@ export interface FateCard {
 export interface FateSheet {
   readonly faction: FactionId
   readonly fate: FateId
+  /** The act the sheet is read for: in Act II, a fate kept from Act I has that act's cards. */
+  readonly act: 1 | 2
   readonly name: string
   readonly objective: string
   /**
@@ -58,32 +62,39 @@ export interface FateSheet {
   /** The space it started on, by player count. Undefined for a fate played inert. */
   readonly start: number | undefined
   readonly standing: Standing | undefined
+  /** The cards its setup gave: the act's, and for a kept fate Act I's below them. */
   readonly cards: readonly FateCard[]
   /** The Believer's Faithful stack, top first: the cards Teach has still to attach. Absent for any other fate. */
   readonly stack?: readonly string[]
 }
 
 /**
- * Where the objective marker starts. Each fate's objective card prints its own three spaces. A
- * fate has one for the act it is drawn for, once it is built for that act.
+ * Where the objective marker starts, in each act a fate is built for. Each act's objective card
+ * prints its own three spaces.
  */
-const START: Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>> = {
-  steward: STEWARD_OBJECTIVE,
-  founder: FOUNDER_OBJECTIVE,
-  magnate: MAGNATE_OBJECTIVE,
-  advocate: ADVOCATE_OBJECTIVE,
-  caretaker: CARETAKER_OBJECTIVE,
-  partisan: PARTISAN_OBJECTIVE,
-  admiral: ADMIRAL_OBJECTIVE,
-  believer: BELIEVER_OBJECTIVE,
-  pathfinder: PATHFINDER_OBJECTIVE,
-  hegemon: HEGEMON_OBJECTIVE,
-  'planet-breaker': PLANET_BREAKER_OBJECTIVE,
-  pirate: PIRATE_OBJECTIVE,
-  'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
-  pacifist: PACIFIST_OBJECTIVE,
-  peacekeeper: PEACEKEEPER_OBJECTIVE,
-  warden: WARDEN_OBJECTIVE,
+const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>>> = {
+  1: {
+    steward: STEWARD_OBJECTIVE,
+    founder: FOUNDER_OBJECTIVE,
+    magnate: MAGNATE_OBJECTIVE,
+    advocate: ADVOCATE_OBJECTIVE,
+    caretaker: CARETAKER_OBJECTIVE,
+    partisan: PARTISAN_OBJECTIVE,
+    admiral: ADMIRAL_OBJECTIVE,
+    believer: BELIEVER_OBJECTIVE,
+  },
+  2: {
+    pathfinder: PATHFINDER_OBJECTIVE,
+    hegemon: HEGEMON_OBJECTIVE,
+    'planet-breaker': PLANET_BREAKER_OBJECTIVE,
+    pirate: PIRATE_OBJECTIVE,
+    'blight-speaker': BLIGHT_SPEAKER_OBJECTIVE,
+    pacifist: PACIFIST_OBJECTIVE,
+    peacekeeper: PEACEKEEPER_OBJECTIVE,
+    warden: WARDEN_OBJECTIVE,
+    // Kept from Act I (docs/29).
+    admiral: ADMIRAL_ACT_TWO_OBJECTIVE,
+  },
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {
@@ -106,20 +117,22 @@ function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where
 export function fateSheet(state: GameState, faction: FactionId): FateSheet | undefined {
   const fate = fateOf(state, faction)
   if (fate === undefined) return undefined
-  const info = FATE[fate]
+  const act = state.act === 1 ? 1 : 2
+  const info = fateInfo(fate, act)
   // A fate is played inert in an act it is not built for, which only a development game deals.
-  const built = isBuilt(fate, state.act === 2 || state.act === 3 ? state.act : 1)
-  const start = built ? (START[fate]?.[state.factions.length] ?? 0) : undefined
+  const built = isBuilt(fate, state.act === 3 ? 3 : act)
+  const start = built ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
   return {
     faction,
     fate,
-    name: info.name,
+    act,
+    name: FATE[fate].name,
     objective: built ? (info.objective ?? 'not built yet') : 'not built yet',
     // Before setup has placed the marker it stands where it will start.
     left: built ? (objectiveOf(state, faction) ?? start) : undefined,
     start,
     standing: standing(state, faction),
-    cards: info.cards.map((id) => {
+    cards: [...new Set([...info.cards, ...FATE[fate].cards])].map((id) => {
       const card = courtCard(id)
       return { id, name: card.name, kind: card.kind === 'lore' ? 'lore' : 'guild', ...whereIs(state, id) }
     }),

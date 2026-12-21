@@ -28,6 +28,7 @@
 
 import {
   CAMPAIGN_VOX,
+  COMMAND_CHAOS,
   Continue as C,
   CourtPile,
   EMPIRE_FALLS,
@@ -44,6 +45,7 @@ import {
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
   attachedTo,
+  captured,
   contentsOf,
   courtCard,
   courtSlots,
@@ -82,6 +84,7 @@ import { Struggle, recycleGuilds } from './liaisons.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 import { empireFalls } from './steward-cards.js'
 import { defectorsCrisis, defectorsSecured } from './admiral-cards.js'
+import { chaosCrisis, chaosSecured } from './command-chaos.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
@@ -319,18 +322,18 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
   const name = courtCard(card).name
 
   let figures = state.figures
-  let taken = 0
+  const taken: FigureId[] = []
   for (const id of agentsOn(state, slot)) {
     if (parseFigureId(id).color === faction) {
       figures = move(figures, id, Location.reserve(faction))
     } else {
       figures = move(figures, id, ransacked ? Location.trophies(faction) : Location.captives(faction))
-      taken += 1
+      taken.push(id)
     }
   }
   const lines = [`${faction} ${ransacked ? 'ransacked' : 'secured'} ${name}`]
-  if (taken > 0) {
-    lines.push(ransacked ? `${faction} took ${taken} agent(s) as trophies` : `${faction} captured ${taken} agent(s)`)
+  if (taken.length > 0) {
+    lines.push(ransacked ? `${faction} took ${taken.length} agent(s) as trophies` : `${faction} captured ${taken.length} agent(s)`)
   }
   lines.push(`${faction} now holds the lore ${name}`)
   const taking = takeAttached(state, slot, faction)
@@ -342,8 +345,9 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
     cards: taking.cards,
     lores: { ...taking.lores, [faction]: [...(taking.lores[faction] ?? []), card] },
   }
+  const taker = ransacked ? next : captured(next, faction, taken)
   // The slot is refilled first: a card its taker must bury goes under the deck, not back in the row.
-  return { state: buryAuthorityOfOutlaws(refill(next, slot)), continue: C.then(action['then'] as Action) }
+  return { state: buryAuthorityOfOutlaws(refill(taker, slot)), continue: C.then(action['then'] as Action) }
 }
 
 // --- the Imperial Council ------------------------------------------------------------------
@@ -362,18 +366,18 @@ export function performSecureCouncil(state: GameState, action: Action): RuleResu
   const faction = action['faction'] as FactionId
   const ransacked = action.type === 'action/ransack'
   let figures = state.figures
-  let taken = 0
+  const taken: FigureId[] = []
   for (const id of agentsOn(state, COUNCIL_SLOT)) {
     if (parseFigureId(id).color === faction) {
       figures = move(figures, id, Location.reserve(faction))
     } else {
       figures = move(figures, id, ransacked ? Location.trophies(faction) : Location.captives(faction))
-      taken += 1
+      taken.push(id)
     }
   }
   const lines = [`${faction} ${ransacked ? 'ransacked' : 'secured'} the Imperial Council`]
-  if (taken > 0) {
-    lines.push(ransacked ? `${faction} took ${taken} agent(s) as trophies` : `${faction} captured ${taken} agent(s)`)
+  if (taken.length > 0) {
+    lines.push(ransacked ? `${faction} took ${taken.length} agent(s) as trophies` : `${faction} captured ${taken.length} agent(s)`)
   }
   // The Council stays in its slot, and the card attached to it is secured (p14 and p27).
   const taking = takeAttached(state, COUNCIL_SLOT, faction)
@@ -381,7 +385,7 @@ export function performSecureCouncil(state: GameState, action: Action): RuleResu
     { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards, cards: taking.cards, lores: taking.lores },
     { council: 'decided', councilSecuredBy: faction },
   )
-  return { state: next, continue: C.then(action['then'] as Action) }
+  return { state: ransacked ? next : captured(next, faction, taken), continue: C.then(action['then'] as Action) }
 }
 
 /** True when `action` secures the card in the Council's slot. */
@@ -586,6 +590,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
     case PLOT_TO_KIDNAP:
       // It stays in the Court: the card does not dispose of itself (`young-light.ts`).
       return { state: kidnapCrisis(opened, slot), continue: C.then(report) }
+    case COMMAND_CHAOS:
+      // The Admiral's for Act II, which stays in the Court too (`command-chaos.ts`).
+      return { state: chaosCrisis(opened, slot, leaveRow), continue: C.then(report) }
     case GUILD_STRUGGLE:
       // The Advocate's printing: each player in turn order gives a Guild card on (`liaisons.ts`).
       return {
@@ -1047,6 +1054,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
     case IMPERIAL_DEFECTORS:
       // By the errata: its Crisis in a cluster of the securer's choice, then buried or discarded.
       return defectorsSecured(state, faction, card, then)
+    case COMMAND_CHAOS:
+      return chaosSecured(state, faction, then)
     default:
       return undefined
   }

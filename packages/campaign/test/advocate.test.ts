@@ -486,6 +486,18 @@ describe('Prove Yourself to the Overseers', () => {
     expect(marker(r)).toBe(18)
   })
 
+  it('neither step advances it in Act II, where a kept Advocate has another objective card', () => {
+    const prelude = { ...allowed(giving(set(), 'yellow', 'bc02')), act: 2 }
+    const r = run(prelude, preludeOf(prelude, 'yellow', 'bc02'))
+    expect(contentsOf(r.state.courtCards, CourtPile.discard())).toContain('bc02')
+    expect(marker(r)).toBe(18)
+
+    const card = deckGuild(set())
+    const recovered = recover({ ...allowed(discarding(set(), card)), act: 2 }, 2)
+    expect(attachedTo(recovered.state, 2)).toBe(card)
+    expect(marker(recovered)).toBe(18)
+  })
+
   it('advances nothing once the Advocate has lost Guild Overseers', () => {
     const state = discarding(giving(set(), 'yellow', 'bc02'), GUILD_OVERSEERS)
     const r = run(state, preludeOf(state, 'yellow', 'bc02'))

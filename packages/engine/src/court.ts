@@ -95,6 +95,12 @@ export const LESSER_REGENT = 'f01-10'
 export const HONOR_GUARD = 'f07-05'
 export const ROGUE_ADMIRALS = 'f07-06'
 export const IMPERIAL_DEFECTORS = 'f07-10'
+
+/**
+ * Command Chaos, the Admiral's Vox card for Act II. It is shuffled into the Court deck as a kept
+ * Admiral sets up, and what it does is the mode's to resolve.
+ */
+export const COMMAND_CHAOS = 'f07-13'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -456,8 +462,16 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   { ...imperialDefectors, id: 'f07-11', printingOf: IMPERIAL_DEFECTORS },
 ]
 
+/**
+ * Vox cards a fate shuffles into the Court deck as it sets up for Act II. Each has a Crisis, and is
+ * the mode's to resolve, secured or not.
+ */
+export const FATE_VOX: readonly CourtCard[] = [vox(COMMAND_CHAOS, 'Command Chaos')]
+
 const BY_ID = new Map(
-  [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD, ...CARRIED_GUILD, ...CARRIED_VOX].map((c) => [c.id, c]),
+  [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD, ...CARRIED_GUILD, ...CARRIED_VOX, ...FATE_VOX].map(
+    (c) => [c.id, c],
+  ),
 )
 
 export function courtCard(id: string): CourtCard {

@@ -34,7 +34,7 @@ import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
 import { provokeOutrage } from '../outrage.js'
 import { Location, colorWord, parseFigureId, pieceName, withArticle } from '../ids.js'
-import type { ColorId, FactionId, LocationId, Piece, SystemId } from '../ids.js'
+import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from '../ids.js'
 import type { Resource } from '../resources.js'
 import {
   CITY_SLOT_COUNT,
@@ -643,13 +643,25 @@ export function gatePortsCapture(state: GameState, mover: FactionId, to: SystemI
       next = { ...next, log: [...next.log, `${mover} had no agent for ${holder} to capture`] }
       continue
     }
-    next = {
-      ...next,
-      figures: move(next.figures, agent, Location.captives(holder)),
-      log: [...next.log, `${holder} captured a ${mover} agent (Gate Ports)`],
-    }
+    next = captured(
+      {
+        ...next,
+        figures: move(next.figures, agent, Location.captives(holder)),
+        log: [...next.log, `${holder} captured a ${mover} agent (Gate Ports)`],
+      },
+      holder,
+      [agent],
+    )
   }
   return next
+}
+
+/**
+ * The state once `captor` has captured `agents`, for a mode that counts captures
+ * (`RuleHooks.agentsCaptured`). Every capture ends here. Exported for the ones a mode makes itself.
+ */
+export function captured(state: GameState, captor: FactionId, agents: readonly FigureId[]): GameState {
+  return agents.length === 0 ? state : (state.hooks.agentsCaptured?.(state, captor, agents) ?? state)
 }
 
 function performMoveShips(
@@ -1199,6 +1211,7 @@ function performTaxCity(
    * besides securing, and so of Tyrant scoring. A rival with no agents left simply loses nothing.
    */
   let figures = state.figures
+  const taken: FigureId[] = []
   // "Don't take Captives": a tax the Bond or a mode's card allows goes without the usual capture.
   const owner = taxCaptive(state, faction, system, city)
   if (owner !== undefined) {
@@ -1207,6 +1220,7 @@ function performTaxCity(
       log.push(`${owner} had no agent for ${faction} to capture`)
     } else {
       figures = move(figures, agent, Location.captives(faction))
+      taken.push(agent)
       log.push(`${faction} captured a ${owner} agent by taxing`)
     }
   }
@@ -1219,13 +1233,7 @@ function performTaxCity(
         : `${faction} could not gain ${r} from their leader (none in supply)`,
     )
   }
-  const next: GameState = {
-    ...state,
-    figures,
-    resources,
-    taxedThisTurn: [...state.taxedThisTurn, city],
-    log,
-  }
+  const next = captured({ ...state, figures, resources, taxedThisTurn: [...state.taxedThisTurn, city], log }, faction, taken)
   // Mythic comes after the overflow is settled, so the Shaper reshapes the planet holding what it
   // actually ended up with rather than what it briefly had in hand.
   const after = Mythic(faction, system, city, Ruthless(faction, system, city, 'tax', then, resource))
@@ -1249,6 +1257,7 @@ function performTaxCityTypeless(
   const log = [...state.log, `${faction} taxed ${system} (no type — nothing gained)`]
 
   let figures = state.figures
+  const taken: FigureId[] = []
   const owner = taxCaptive(state, faction, system, city)
   if (owner !== undefined) {
     const agent = reservePiece(state, owner, 'Agent')
@@ -1256,6 +1265,7 @@ function performTaxCityTypeless(
       log.push(`${owner} had no agent for ${faction} to capture`)
     } else {
       figures = move(figures, agent, Location.captives(faction))
+      taken.push(agent)
       log.push(`${faction} captured a ${owner} agent by taxing`)
     }
   }
@@ -1268,13 +1278,7 @@ function performTaxCityTypeless(
         : `${faction} could not gain ${r} from their leader (none in supply)`,
     )
   }
-  const next: GameState = {
-    ...state,
-    figures,
-    resources,
-    taxedThisTurn: [...state.taxedThisTurn, city],
-    log,
-  }
+  const next = captured({ ...state, figures, resources, taxedThisTurn: [...state.taxedThisTurn, city], log }, faction, taken)
   const after = Mythic(faction, system, city, Ruthless(faction, system, city, 'tax', then, undefined))
   return { state: next, continue: overflowThen(next, faction, after) }
 }
@@ -2170,13 +2174,13 @@ function performSecure(
   if (card.kind === 'lore') throw new Error(`${card.name} is lore: taking it from the court is its mode's to resolve`)
 
   let figures = state.figures
-  let captured = 0
+  const taken: FigureId[] = []
   for (const id of contentsOf(state.figures, Location.court(slot))) {
     if (parseFigureId(id).color === faction) {
       figures = move(figures, id, Location.reserve(faction))
     } else {
       figures = move(figures, id, asTrophies ? Location.trophies(faction) : Location.captives(faction))
-      captured++
+      taken.push(id)
     }
   }
 
@@ -2200,11 +2204,11 @@ function performSecure(
   const attached = takeAttached({ courtCards, cards, lores: state.lores }, slot, faction)
   ;({ courtCards, cards } = attached)
   log.push(...attached.lines)
-  if (captured > 0) {
+  if (taken.length > 0) {
     log.push(
       asTrophies
-        ? `${faction} took ${captured} agent(s) as trophies`
-        : `${faction} captured ${captured} agent(s)`,
+        ? `${faction} took ${taken.length} agent(s) as trophies`
+        : `${faction} captured ${taken.length} agent(s)`,
     )
   }
 
@@ -2216,7 +2220,9 @@ function performSecure(
     log.push('No cards left to refill the court')
   }
 
-  const next: GameState = { ...state, figures, courtCards, cards, lores: attached.lores, log }
+  const secured: GameState = { ...state, figures, courtCards, cards, lores: attached.lores, log }
+  // Agents are captured before the card's own text is resolved.
+  const next = asTrophies ? secured : captured(secured, faction, taken)
   // A Vox card fires as it is secured, then disposes of itself (rules/vox.ts). Guild cards
   // are simply kept.
   return {
@@ -2675,19 +2681,9 @@ function performAbduct(
   const taken = rivalAgentsOn(state, faction, slot)
   for (const id of taken) figures = move(figures, id, Location.captives(faction))
   const card = contentsOf(state.courtCards, CourtPile.slot(slot))[0]
-  return {
-    state: {
-      ...state,
-      figures,
-      log: [
-        ...state.log,
-        `${faction} abducted ${taken.length} agent(s) from ${
-          card === undefined ? `slot ${slot}` : courtCard(card).name
-        }`,
-      ],
-    },
-    continue: C.then(then as Action),
-  }
+  const name = card === undefined ? `slot ${slot}` : courtCard(card).name
+  const abducted = { ...state, figures, log: [...state.log, `${faction} abducted ${taken.length} agent(s) from ${name}`] }
+  return { state: captured(abducted, faction, taken), continue: C.then(then as Action) }
 }
 
 /**

@@ -259,7 +259,7 @@ const guildsIn = (state: GameState, pile: string): readonly string[] =>
  * within it changes nothing, so the deck is lifted out through the discard and put back in order,
  * as the engine's own shuffle of it does (`rules/vox.ts`).
  */
-function shuffleDeck(state: GameState): GameState {
+export function shuffleDeck(state: GameState): GameState {
   const deck = contentsOf(state.courtCards, CourtPile.deck())
   const [order, rng] = shuffle(state.rng, deck)
   const lifted = moveAll(state.courtCards, deck, CourtPile.discard())

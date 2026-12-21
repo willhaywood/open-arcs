@@ -62,6 +62,8 @@ tests the objective card at every one of these and never the fate, which is the 
 
 `onWin` and `onChapterEnd` go through the act's entry and need nothing.
 
+**As built (PR K1)**: each of the seven reads the act, for all eight fates at once.
+
 ### 1.2 A fate's information, for each act
 
 `FATE` (`fates.ts`) holds one act's information for each fate: the objective's name and lines, the
@@ -74,6 +76,9 @@ only for the act it is drawn for (`readInFull`).
   and the art lists read. `START` is read by act the same way.
 - In Act II a kept fate's reader shows its Act II cards first, then what it still holds from Act I.
 - At Choose Fate the player reads the kept fate's Act II, as they read the one they drew.
+
+**As built (PR K1)**, with the Admiral's the first `kept` record. What a kept fate still has from
+Act I leaves out the cards its Resolution sent into the Court, which are the table's by then.
 
 ### 1.3 The Edicts in order
 
@@ -240,6 +245,22 @@ Rulings, each a default. The reference does the same unless a ruling says otherw
     Empire does (p16).
 12. **While the Officers are attached nobody holds them**, so Use Imperial Foundries has nobody to
     resolve it and is skipped.
+
+**As built (PR K1)**, at rules version 22: `command-chaos.ts` in the campaign package holds the
+act's entry (`ADMIRAL_ACT_TWO`), the objective and the Vox card. It is built as ruled above, ruling
+3 and section 10's ruling 7 included. What the building settled:
+
+- **The captures** go through an engine hook, `agentsCaptured`, which each place that captures
+  calls with the captor and the agents taken. A base game leaves it unset. The campaign's own
+  captures, the Council's and a lore card's, call it too. A Summit's captive and the War Demand's
+  do not.
+- **A slot refilled mid-Crises.** When the Crisis takes the Officers from a slot to the right of
+  Command Chaos, the card drawn in their place is reached in the same Crises if it is a Vox card,
+  as they are resolved on each Vox card from left to right (p18). To the left, it is not.
+- **Tax Collectors and Rogue Admirals** attached to Command Chaos wait for its text as the Officers
+  do, since each is a card an Outlaw buries (ruling 8 read for all three).
+- **Officers attached to another card** are taken from it, and that card stays as it was.
+- **With no Rogue Admirals discarded** nothing is shuffled, so the Court deck keeps its order.
 
 **Screens.** Command Chaos in the Court with a card attached, which the Court already draws. A
 choice to become a Regent. Nothing new on the map.

@@ -28,6 +28,7 @@ import {
   performFoundry,
   withFoundries,
 } from './admiral.js'
+import { afterOutlawTrophies, performCommandChaos } from './command-chaos.js'
 import {
   FOR_A_PRELUDE,
   FOR_A_RECOVER,
@@ -299,11 +300,16 @@ function secure(state: GameState, action: Action): RuleResult {
  * the Admiral's objective may count (`admiral.ts`).
  */
 function ransack(state: GameState, action: Action): RuleResult {
-  if (securesCouncil(action)) return afterTrophies(state, action, performSecureCouncil(state, action), advance)
+  if (securesCouncil(action)) return trophiesTaken(state, action, performSecureCouncil(state, action))
   const lore = takesLore(state, action)
   if (!lore && admiral(state) === undefined) return StandardActionsModule.perform(state, action)
   const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
-  return afterTrophies(state, action, result, advance)
+  return trophiesTaken(state, action, result)
+}
+
+/** What the Admiral's objective is worth for the Trophies a hit or a ransack took: Act I's card, or Act II's. */
+function trophiesTaken(before: GameState, action: Action, result: RuleResult): RuleResult {
+  return afterOutlawTrophies(before, action, afterTrophies(before, action, result, advance), advance)
 }
 
 /** Guild Overseers' When Secured, in the games that have it (`overseersSearch`). */
@@ -320,7 +326,8 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
 
 /**
  * The fates drawn for Act II and Act III, each with a `perform` for its own actions (docs/24
- * section 3.3), and the Flagship four of them give (docs/25). Asked in this order for an action
+ * section 3.3), those kept for Act II with a card of their own (docs/29), and the Flagship four of
+ * them give (docs/25). Asked in this order for an action
  * no case below takes. A fate that wraps a base action still has a case, where the order of the
  * wrappers can be read.
  */
@@ -333,6 +340,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performPeacekeeper,
   performPacifist,
   performWarden,
+  performCommandChaos,
   performWitnessMoves,
   performReplenish,
   performFlagship,
@@ -507,7 +515,7 @@ export const CampaignModule: RuleModule = {
         const well = state.factions.some((f) => wellReturns(state, f) === true)
         if (admiral(state) === undefined && !well) return unhandled(state)
         const hit = wellGains(state, action, BattleModule.perform(state, action))
-        return admiral(state) === undefined ? hit : afterTrophies(state, action, hit, advance)
+        return admiral(state) === undefined ? hit : trophiesTaken(state, action, hit)
       }
       // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
       case 'turn/follow-main':

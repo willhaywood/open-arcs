@@ -12,7 +12,7 @@
  */
 
 import { ACT_TWO_FATES, FATE, FATES, FATE_SETS, actTwoCard, isBuilt } from '@arcs/campaign'
-import type { FateId, Policy } from '@arcs/campaign'
+import type { FateActInfo, FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
 
 import { asset } from './assets.js'
@@ -126,20 +126,24 @@ export function campaignArtFiles(): string[] {
   // Each fate built for the act it is drawn for: the "A" fates, and the "B" fates built so far.
   const built = [...FATES, ...ACT_TWO_FATES.filter((fate) => isBuilt(fate, 2))]
   const fates = built.flatMap((fate) => {
+    const { kept } = FATE[fate]
     const set = two(FATE[fate].set)
+    const objective = (card: number): string[] => ['a', 'b'].map((side) => `f${set}/f${set}-${two(card)}${side}.webp`)
+    const cards = (info: FateActInfo): string[] =>
+      [
+        ...info.cards,
+        ...[info.abilities, info.laws, info.titles, info.edicts, info.gained, info.toCourt].flatMap(
+          (named) => named?.map(({ id }) => id) ?? [],
+        ),
+      ].map((id) => `f${set}/${id}.webp`)
     return [
       `fate/fate${set}.webp`,
-      `f${set}/f${set}-01a.webp`,
-      `f${set}/f${set}-01b.webp`,
-      ...FATE[fate].cards.map((id) => `f${set}/${id}.webp`),
-      ...(FATE[fate].abilities ?? []).map((ability) => `f${set}/${ability.id}.webp`),
-      ...(FATE[fate].laws ?? []).map((law) => `f${set}/${law.id}.webp`),
-      ...(FATE[fate].titles ?? []).map((title) => `f${set}/${title.id}.webp`),
-      ...(FATE[fate].edicts ?? []).map((edict) => `f${set}/${edict.id}.webp`),
-      ...(FATE[fate].gained ?? []).map((card) => `f${set}/${card.id}.webp`),
-      ...(FATE[fate].toCourt ?? []).map((card) => `f${set}/${card.id}.webp`),
+      ...objective(1),
+      ...cards(FATE[fate]),
       // The Believer's Faithful action cards, which are drawn wherever an action card is.
       ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
+      // An "A" fate built for a player who keeps it: its Act II objective card, and that act's cards.
+      ...(kept === undefined ? [] : [...objective(actTwoCard(fate)), ...cards(kept)]),
     ]
   })
   // The fates drawn for Act III, chosen by name after Act II: the choice shows each one's Fate card
