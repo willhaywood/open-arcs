@@ -35,6 +35,7 @@ import {
   golemsInPlay,
   hammerToken,
   portalSearch,
+  seatsOnMap,
 } from '@arcs/campaign'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -45,7 +46,7 @@ import { modeOf } from './Hand.js'
 import { SystemTip } from './SystemTip.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
-import { colorOf, figureArt } from '../theme.js'
+import { SEAT_ART, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
 import type { HitCircle } from '../hit-areas.js'
@@ -252,7 +253,7 @@ function stackPosition(
 const isWayOut = (a: Action): boolean => a.type === 'action/skip' || a.type === 'action/back'
 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
-const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', ...Object.keys(SCRAPS)]
+const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', ...Object.keys(SCRAPS)]
 
 /** Campaign: a player's ships on the map, which a replenishing fleet counts up to 8. */
 function fleetOnMap(state: GameState, faction: string): number {
@@ -1192,7 +1193,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           />
         ) : null}
 
-        {/* Tax, Song of Freedom, Prune — the city or building itself, ringed. */}
+        {/* Tax, Song of Freedom, Prune, Claim Fief — the city or building itself, ringed. */}
         {piecePicks.map((t) => (
           <g key={t.key} className="sys-hit" onClick={() => store.apply(t.action)}>
             <title>{t.title}</title>
@@ -1406,11 +1407,13 @@ export function Board({ state, cont }: Props): JSX.Element {
             ? 'Tax — click a city'
             : piecePicks[0]?.type === 'vox/free-city'
               ? 'Song of Freedom — click a city to free it'
-              : !boardPrunes
-                ? 'Prune — click the building to swap it'
-                : piecePicks.length > 0
-                  ? 'Prune — click the building to swap it, on the map or on your Flagship board'
-                  : 'Prune — click the building to swap it on your Flagship board'}
+              : piecePicks[0]?.type === 'campaign/claim-seat'
+                ? 'Claim Fief — click your city to take its cluster’s Seat'
+                : !boardPrunes
+                  ? 'Prune — click the building to swap it'
+                  : piecePicks.length > 0
+                    ? 'Prune — click the building to swap it, on the map or on your Flagship board'
+                    : 'Prune — click the building to swap it on your Flagship board'}
           {pieceOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(pieceOut)}>
               {String(pieceOut['label'] ?? 'Cancel')}
@@ -1989,6 +1992,8 @@ interface PieceGroup {
   count: number
   /** Set for buildings, which never stack — each City/Starport is its own token in its own slot. */
   figure?: string
+  /** Campaign: a city with a Seat above it (`warden.ts`). */
+  seat?: true
 }
 
 /**
@@ -2095,7 +2100,7 @@ const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing
 function artFor(group: PieceGroup): string | null {
   const art = PIECE_ART[group.piece]
   if (art === undefined) return null
-  return figureArt(group.color, art, group.damaged)
+  return figureArt(group.color, group.seat === true ? SEAT_ART : art, group.damaged)
 }
 
 /** How many Imperial ships Rogue Admirals places: 3, or as many as the Empire's reserve holds. */
@@ -2107,6 +2112,7 @@ function imperialPlacing(state: GameState): number {
 /** Group by colour + piece + damage, so fresh and damaged draw their own art. */
 function groupPieces(state: GameState, systemId: string): PieceGroup[] {
   const ids = contentsOf(state.figures, Location.system(systemId))
+  const seats = seatsOnMap(state).map((seat) => seat.city)
   const map = new Map<string, PieceGroup>()
   for (const id of ids) {
     const f = parseFigureId(id)
@@ -2121,7 +2127,7 @@ function groupPieces(state: GameState, systemId: string): PieceGroup[] {
     const key = single ? id : `${f.color}/${f.piece}/${damaged ? 'dmg' : 'ok'}`
     const g =
       map.get(key) ??
-      ({ key, color: f.color, piece: f.piece, damaged, count: 0, ...(single ? { figure: id } : {}) } as PieceGroup)
+      ({ key, color: f.color, piece: f.piece, damaged, count: 0, ...(single ? { figure: id } : {}), ...(seats.includes(id) ? { seat: true } : {}) } as PieceGroup)
     g.count++
     map.set(key, g)
   }

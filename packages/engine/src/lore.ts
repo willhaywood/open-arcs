@@ -100,6 +100,13 @@ export const WELL_OF_EMPATHY = 'f14-03'
 export const OATH_OF_PEACE = 'f15-02'
 
 /**
+ * Claims of Nobility, the Warden's lore. Its Claim Fief, the Seat it places and its Crisis are the
+ * campaign's to resolve. It is the one lore card that leaves its holder: it attaches to a Court
+ * card, and goes to whoever secures that.
+ */
+export const CLAIMS_OF_NOBILITY = 'f16-02'
+
+/**
  * Song of the Banner, the Hegemon's lore. Its two actions, Call Spirits and Call Bodies, are the
  * campaign's to resolve, and so is the adjacency it gives between the planets with Banners.
  */
@@ -128,6 +135,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(PIRATE_HOARD, 'Pirate Hoard', 'fate'),
   lore(WELL_OF_EMPATHY, 'Well of Empathy', 'fate'),
   lore(OATH_OF_PEACE, 'Oath of Peace', 'fate'),
+  lore(CLAIMS_OF_NOBILITY, 'Claims of Nobility', 'fate'),
   lore(SONG_OF_THE_BANNER, 'Song of the Banner', 'fate'),
   lore(PLANET_HAMMER, 'Planet Hammer', 'fate'),
   lore(BOOK_OF_LIBERATION, 'Book of Liberation', 'fate'),

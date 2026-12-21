@@ -345,7 +345,7 @@ describe("Act II's setup", () => {
 })
 
 describe('the gated draw', () => {
-  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker', 'pacifist', 'peacekeeper']
+  const BUILT: readonly FateId[] = ['pathfinder', 'hegemon', 'planet-breaker', 'pirate', 'blight-speaker', 'pacifist', 'peacekeeper', 'warden']
 
   it('deals only built fates once there are enough for the table, and a player may keep only a built fate', () => {
     expect(FATE_SETS.B.filter((fate) => isBuilt(fate, 2))).toEqual(BUILT)

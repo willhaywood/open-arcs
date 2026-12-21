@@ -16,6 +16,7 @@
 
 import {
   BOOK_OF_LIBERATION,
+  CLAIMS_OF_NOBILITY,
   Continue as C,
   DEALMAKERS,
   FAITHFUL_DISCIPLES,
@@ -60,6 +61,7 @@ import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
+import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
 /**
  * What the table reads of a fate. Every fate has a name and a set. The rest is read off the cards
@@ -90,6 +92,11 @@ export interface FateInfo {
    * absent for one its setup does. Absent for a fate that adds none.
    */
   readonly laws?: readonly { readonly id: string; readonly name: string; readonly when?: string }[]
+  /**
+   * The title cards of its set, which a law of it gives to whichever player meets it: the Warden's
+   * six Lords, one for each cluster. Absent for a fate with none.
+   */
+  readonly titles?: readonly { readonly id: string; readonly name: string }[]
   /**
    * The edicts the fate's setup adds to the rules booklet, printed as cards of its set, and until
    * when, where a Resolution card scraps one. Absent for a fate that adds none.
@@ -413,7 +420,20 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ['1 for each Weapon they have', '1 for each Weapons planet they control'],
     when: 'at the end of each chapter',
   },
-  warden: { name: 'Warden', set: 16, actTwo: 1, cards: [] },
+  warden: {
+    name: 'Warden',
+    objective: "Control the Fiefs' Seats and Lord Over the Fiefs",
+    set: 16,
+    actTwo: 1,
+    cards: [CLAIMS_OF_NOBILITY],
+    laws: [
+      { id: SEATS_AND_FIEFS, name: 'Seats & Fiefs' },
+      { id: FEUDAL_LAW, name: 'Feudal Law' },
+    ],
+    titles: Object.values(LORD_TITLES),
+    advances: ['2 for each Seat they control', '1 for each city on the map in the Fiefs they are Lord of'],
+    when: 'at the end of each chapter',
+  },
 
   // The "C" fates, drawn for Act III. None is built: a name and a set, read off the Fate cards.
   overlord: { name: 'Overlord', set: 17, cards: [] },

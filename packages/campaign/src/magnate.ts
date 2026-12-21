@@ -26,6 +26,7 @@
 import {
   Continue as C,
   CourtPile,
+  CLAIMS_OF_NOBILITY,
   GOLEM_HEARTH,
   MERCHANT_LEAGUE,
   MINING_INTEREST,
@@ -213,10 +214,11 @@ export function giveFromLeague(state: GameState, from: FactionId, resource: Reso
 // --- the Fate Crises ---------------------------------------------------------------------------
 
 /**
- * The cards a fate gives that carry a Crisis: the Magnate's Merchant League, a Guild card, and the
- * Caretaker's Golem Hearth, a lore card (`caretaker.ts`).
+ * The cards a fate gives that carry a Crisis: the Magnate's Merchant League, a Guild card, and two
+ * lore cards, the Caretaker's Golem Hearth (`caretaker.ts`) and the Warden's Claims of Nobility
+ * (`warden.ts`). Claims of Nobility attached to a Court card has no holder, and so no Crisis.
  */
-const WITH_A_CRISIS = [MERCHANT_LEAGUE, GOLEM_HEARTH] as const
+const WITH_A_CRISIS = [MERCHANT_LEAGUE, GOLEM_HEARTH, CLAIMS_OF_NOBILITY] as const
 
 /**
  * "Some Fates add cards with Crisis text that are held by players. Resolve all of these cards in

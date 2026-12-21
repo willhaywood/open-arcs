@@ -64,7 +64,7 @@ All verified unless marked.
   players (`dealNextFates`, `choose-fate.ts`), and five already cover a table of four. These three
   make the deal six, seven and eight fates. The new-game note ("Two players: Acts I and II. Three
   or four: Act I. No bots.") stays as the project owner asked until the Act II fates are done; the
-  last PR asks them for its new words.
+  last PR asks them for its new words. *Settled in B3* (section 4.1).
 - **Two players.** The campaign always plays all six clusters (`CAMPAIGN_BOARD`), so the planets
   are the same at every count: four Weapon planets (1-Arrow, 2-Crescent, 3-Hex, 5-Arrow) and three
   Psionic ones (2-Arrow, 5-Hex, 6-Hex), read through `planetResource`. The Peacekeeper's first
@@ -483,6 +483,43 @@ its laws come from an Act I Resolution card changes. The Crisis on the Crisis pa
 asks, the tax, the harm and its exemption, and the Seats' removal. The reference's file is about
 300 lines, plus about 80 in shared files.
 
+### 4.1 As built (PR B3)
+
+Built as above, at rules version 20 (`BUILT_FROM`), in `packages/campaign/src/warden.ts`. What the
+build settled where the rulings left a choice:
+
+- *Seats.* `settleSeats` runs first in the campaign's `interrupt`, ahead of anything else that
+  stops there, so no question is asked with a Seat above a city that has gone. The Seat and its
+  title come off in one line of the log.
+- *Claim Fief's control* (ruling 5). Taken by choice it reads `rules`, as the Tax it is does, so a
+  regent may claim through the Imperial ships on their own turn. At the Crisis it reads law 14's
+  control, as the other Crises do. *Inference.*
+- *Its two questions.* The Court card is picked on the shelf and the city on the map. The city is
+  asked even where there is one, and with no Cancel, since the card is attached by then. Two of a
+  player's cities in one system are one choice.
+- *The Crisis's runner* (ruling 7). The list of held Crises is carried in the action only where
+  Claims of Nobility is in it, so a game without it plays and records as it did. The stop that
+  follows a Crisis that asked (`campaign/fate-report`) says what the answers did.
+- *A second attached card.* `takeAttached` is now one function in the engine, for the base secure
+  and the campaign's. It takes every card attached: a lore joins the lores, a Faithful card the
+  hand, and a Guild card the secured ones. The Court rail and the shelf draw them all.
+- *Harm at the railgun's volley* (ruling 9). Where the volley leaves the attacker nothing to roll,
+  the battle ends there and the volley's step provokes the Outrage, as the defender was chosen.
+  Otherwise the tie is the one noted at the dice, since the hits may take the city that made it.
+- *A raze between Vassals* (ruling 11) is the `razeProvokes` hook, read in battle and by Ruthless.
+- *The dice window* warns of the harm before the roll, with the types it provokes (`harmProvokes`).
+  A system's tip names its Lord and their Vassals. The shelf says when no city can take a Seat,
+  since the card is attached and lost to the Court all the same. None was in the screens above.
+- *The new-game note* now reads "Acts I and II, for two to four players. No bots.", the words the
+  project owner approved.
+- *Saves.* Six new ones, in games of two: the setup's replenish, Claim Fief's Court card and its
+  city, the Crisis, a Lord's Tax beside a Vassal's city, and an attack that is harm.
+- *Same-seed.* 144 campaign games of two, three and four, recorded under no version, under 17,
+  under 18 and under 19, played to the end on main's engine and on this one: the same log, line
+  for line.
+- *Whole games.* 54 seeded games of two, three and four under 20 play to the end of Act II and
+  replay, with the Warden dealt at every count.
+
 ## 5. Rulings for the project owner
 
 These are the ones the rules leave open, or where the default is simpler than the rule. Each was
@@ -536,6 +573,9 @@ fate's setup, objective and each new question.
   has none, so they are designed from the cards alone.
 - The "C" fates and Act III.
 - Campaign bots.
+- The Crisis of the Plot to Kidnap (`kidnapCrisis`, `young-light.ts`) reads any attached card as
+  The Young Light already attached. With Claims of Nobility or a Liaison attached to the Plot,
+  The Young Light is not taken from its holder. Found building B3, and not changed there.
 - The cities a chapter's scoring returns (`returnPile`, `ambitions.ts`). Their owners are not
   asked to settle the slots they cover until their next gain, as [07](07-resources.md) records,
   where base p17 has it at once. A change there alters how games replay, so it needs a rules

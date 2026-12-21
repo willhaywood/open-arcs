@@ -84,6 +84,13 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
       art: fateCardArt(law.id)!,
       note: `a law in force for every player${law.when === undefined ? '' : ` ${law.when}`}` as string | undefined,
     })),
+    // The titles one of its laws gives: the Warden's six Lords, each held with its cluster's Seat.
+    ...(FATE[fate].titles ?? []).map((title) => ({
+      key: title.id,
+      label: title.name,
+      art: fateCardArt(title.id)!,
+      note: 'held by the player whose city has the Seat of its cluster' as string | undefined,
+    })),
     // The Believer's Faithful stack, by its top card: the next one Teach attaches. Before a game it
     // is all nine, the 9 on top; once empty there is nothing to show.
     ...(fate !== 'believer' || sheet?.stack?.length === 0
@@ -215,7 +222,7 @@ export function FateReader({
   act?: 1 | 2
   /**
    * The face it opens on. A board's portrait is cropped from the Fate card and opens on that, and
-   * Clues to the Portal on a board opens on its own card, by its id.
+   * Clues to the Portal and a Lord title on a board open on their own cards, by their ids.
    */
   first?: string
   onClose: () => void

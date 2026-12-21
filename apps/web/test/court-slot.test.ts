@@ -342,6 +342,11 @@ describe('court card art', () => {
     expect(markup).toContain('class="court-attached"')
     expect(markup).toContain(`game-assets/court/${GUILD_PRINTING[guild]!}.webp`)
     expect(markup).toContain(`${host}, with ${courtCard(guild).name} attached`)
+    // A second, which only a Crisis with no free Court card attaches, is drawn and named too.
+    const second = contentsOf(attached.courtCards, CourtPile.deck()).find((id) => courtCard(id).kind === 'guild')!
+    const both = renderToStaticMarkup(createElement(CourtPanel, { state: { ...attached, courtCards: move(attached.courtCards, second, pile) } }))
+    expect(both.split('class="court-attached"')).toHaveLength(3)
+    expect(both).toContain(`${host}, with ${courtCard(guild).name} and ${courtCard(second).name} attached`)
     // Nothing attached, nothing drawn.
     expect(renderToStaticMarkup(createElement(CourtPanel, { state: campaign }))).not.toContain('court-attached')
   })

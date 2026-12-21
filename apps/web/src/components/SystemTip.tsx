@@ -177,6 +177,23 @@ export function SystemTip({
           )}
         </div>
       ) : null}
+      {control.fief !== undefined ? (
+        // Campaign: the cluster is a Fief, by the Warden's Seats.
+        <>
+          <div className="sys-tip-row">
+            <span className="sys-tip-label">Lord</span>
+            <Mark color={control.fief.lord} />
+          </div>
+          <div className="sys-tip-row">
+            <span className="sys-tip-label">Vassals</span>
+            {control.fief.vassals.length === 0 ? (
+              <span className="sys-tip-none">—</span>
+            ) : (
+              control.fief.vassals.map((f) => <Mark key={f} color={f} />)
+            )}
+          </div>
+        </>
+      ) : null}
     </div>,
     document.body,
   )

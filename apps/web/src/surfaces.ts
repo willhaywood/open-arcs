@@ -197,6 +197,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
  *
  * `campaign/liaison-attach` (the Advocate's Liaisons) picks a court card to attach the Liaison to,
  * as Recover does. Same `slot` field; the cards offered are the ones with no agents.
+ *
+ * `campaign/claim-fief` (the Warden's Claims of Nobility) picks a court card to attach the card to.
+ * Same `slot` field; the cards offered are the ones with none attached, whatever agents they have.
  */
 export const SHELF = [
   'action/influence',
@@ -207,6 +210,7 @@ export const SHELF = [
   'campaign/recover',
   'campaign/liaison-attach',
   'campaign/teach',
+  'campaign/claim-fief',
 ]
 
 /**
@@ -278,6 +282,8 @@ const MAP = [
   'action/tax-city',
   'action/lore-prune',
   'vox/free-city',
+  // Campaign: the city a Seat goes above, in the Warden's Claim Fief (`warden.ts`).
+  'campaign/claim-seat',
   /*
    * Campaign setup: a building and three ships in a system the Empire holds. The same gesture as
    * Build — the systems ring, and the popover offers City or Starport.

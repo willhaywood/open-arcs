@@ -257,8 +257,8 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act II, as the development option deals it: the Warden and a kept Steward, neither built for it.
-    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { fates: { ...campaignState(campaign(FOUR, 'blue')).fates, red: 'warden' }, objectives: {} })
+    // Act II, as the development option deals it: four fates kept from Act I, none built for it.
+    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { objectives: {} })
     for (const f of ['red', 'blue'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -369,21 +369,6 @@ describe('the fate reader', () => {
     expect(html).not.toContain('from 14')
   })
 
-  it('reads an Act II fate by its Fate card and its objective card, and says its rules are not built', () => {
-    expect(fateFaces('warden').map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
-      ['Objective', 'f16/f16-01b.webp'],
-      ['Fate card', 'fate/fate16.webp'],
-      ['Setup', 'f16/f16-01a.webp'],
-    ])
-    const html = renderToStaticMarkup(
-      createElement(FateReaderBody, { fate: 'warden', face: 'fate', onFace: noop, onClose: noop }),
-    )
-    expect(html).toContain('fate/fate16.webp')
-    expect(html).toContain('Warden')
-    expect(html).toContain('Fate for Act II')
-    expect(html).toContain('Act II is not built yet')
-  })
-
   it('reads an Act II fate that is built in full, for either act: its objective by name and the card its setup gives', () => {
     expect(readInFull('blight-speaker')).toBe(true)
     expect(readInFull('blight-speaker', 2)).toBe(true)
@@ -392,7 +377,25 @@ describe('the fate reader', () => {
     expect(readInFull('hegemon', 2)).toBe(true)
     expect(readInFull('planet-breaker', 2)).toBe(true)
     expect(readInFull('pacifist', 2)).toBe(true)
-    expect(readInFull('warden', 2)).toBe(false)
+    expect(readInFull('warden', 2)).toBe(true)
+    // The Warden's lore, the two laws it brings into force, and the six titles they give.
+    const title = 'held by the player whose city has the Seat of its cluster'
+    expect(
+      fateFaces('warden', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
+    ).toEqual([
+      ['Objective', 'f16/f16-01b.webp', undefined],
+      ['Fate card', 'fate/fate16.webp', undefined],
+      ['Setup', 'f16/f16-01a.webp', undefined],
+      ['Claims of Nobility', 'f16/f16-02.webp', undefined],
+      ['Seats & Fiefs', 'f16/f16-09.webp', 'a law in force for every player'],
+      ['Feudal Law', 'f16/f16-10.webp', 'a law in force for every player'],
+      ['Lord of the 1st Cluster', 'f16/f16-03.webp', title],
+      ['Lord of the 2nd Cluster', 'f16/f16-04.webp', title],
+      ['Lord of the 3rd Cluster', 'f16/f16-05.webp', title],
+      ['Lord of the 4th Cluster', 'f16/f16-06.webp', title],
+      ['Lord of the 5th Cluster', 'f16/f16-07.webp', title],
+      ['Lord of the 6th Cluster', 'f16/f16-08.webp', title],
+    ])
     // The Pacifist's lore and its ability.
     expect(
       fateFaces('pacifist', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),

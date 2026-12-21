@@ -44,7 +44,6 @@ import {
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
   attachedTo,
-  drawCourtCard,
   contentsOf,
   courtCard,
   courtSlots,
@@ -71,6 +70,7 @@ import {
   slotsInCourt,
   slotsOf,
   system,
+  takeAttached,
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
@@ -120,7 +120,7 @@ const BOX = 'court:box'
  * Where a lore card goes once it is taken from the Court. Who holds it is `state.lores`, which
  * is where every lore rule looks; this pile only keeps the card out of the deck and the discard.
  */
-export const LORE_TAKEN = 'court:lore'
+export const LORE_TAKEN = CourtPile.lore()
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
@@ -232,27 +232,10 @@ export function campaignCourtSlots(state: GameState): readonly number[] | undefi
 // --- shared: leaving the court -------------------------------------------------------------
 
 /**
- * "When you secure a card, also secure its attached card" (p27), for the secures this module
- * resolves itself. The base Secure does the same for the rest. A Faithful card attached is drawn
- * into the securer's hand, as the Faithful Cards law says of securing one.
- */
-function takeAttached(
-  state: GameState,
-  slot: number,
-  faction: FactionId,
-): { courtCards: GameState['courtCards']; cards: GameState['cards']; lines: string[] } {
-  const attached = attachedTo(state, slot)
-  if (attached === undefined) return { courtCards: state.courtCards, cards: state.cards, lines: [] }
-  const lines = [`${faction} also took ${courtCard(attached).name}, attached to it`]
-  if (courtCard(attached).kind === 'action') return { ...drawCourtCard(state, attached, faction), lines }
-  return { courtCards: move(state.courtCards, attached, CourtPile.secured(faction)), cards: state.cards, lines }
-}
-
-/**
  * Fill an empty slot from the top of the deck, as the base rules do after a secure. A card that
  * was attached to the one that left slides down in its place instead: "If a card is removed from
  * the Court in any way and it has an attached card, refill the Court by sliding down the attached
- * card" (p27).
+ * card" (p27). Of two attached, the first slides down and the other is attached to it.
  */
 function refill(state: GameState, slot: number): GameState {
   if (cardIn(state, slot) !== undefined) return state
@@ -357,7 +340,7 @@ export function performTakeLore(state: GameState, action: Action): RuleResult {
     figures,
     courtCards: move(taking.courtCards, card, LORE_TAKEN),
     cards: taking.cards,
-    lores: { ...state.lores, [faction]: [...(state.lores[faction] ?? []), card] },
+    lores: { ...taking.lores, [faction]: [...(taking.lores[faction] ?? []), card] },
   }
   // The slot is refilled first: a card its taker must bury goes under the deck, not back in the row.
   return { state: buryAuthorityOfOutlaws(refill(next, slot)), continue: C.then(action['then'] as Action) }
@@ -395,7 +378,7 @@ export function performSecureCouncil(state: GameState, action: Action): RuleResu
   // The Council stays in its slot, and the card attached to it is secured (p14 and p27).
   const taking = takeAttached(state, COUNCIL_SLOT, faction)
   const next = withCampaignState(
-    { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards, cards: taking.cards },
+    { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards, cards: taking.cards, lores: taking.lores },
     { council: 'decided', councilSecuredBy: faction },
   )
   return { state: next, continue: C.then(action['then'] as Action) }

@@ -135,6 +135,7 @@ The versions so far, all named after the fact:
 | 17 | PR #177 | the same five; an Outrage provoked with no agent in supply takes the next one back |
 | 18 | PR #178 | and the Peacekeeper |
 | 19 | PR #179 | and the Pacifist |
+| 20 | PR #180 | and the Warden |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -171,7 +172,9 @@ empty slot.
 
 Version 18 builds the Peacekeeper for Act II (docs/28 section 3). Its three engine hooks
 (`mayDeclare`, `scoresPower`, `beforeSettle`) answer nothing in a game without it. Version 19
-builds the Pacifist (section 2); its two (`arrangePlaces`, `takesNoTrophies`) do the same.
+builds the Pacifist (section 2); its two (`arrangePlaces`, `takesNoTrophies`) do the same. Version
+20 builds the Warden (section 4), the last of the eight fates drawn for Act II, with one more
+(`razeProvokes`).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

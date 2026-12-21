@@ -64,10 +64,12 @@ import {
   freshBoardStarports,
   FRAGMENTS,
   hammerToken,
+  harmProvokes,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
   hoardTokens,
+  inFiefOf,
   leagueTokens,
   objectiveOf,
   openSlots,
@@ -75,6 +77,7 @@ import {
   portalSearch,
   resettlePlanets,
   resolutionOf,
+  seatCities,
   slipstreamReady,
   slotLabel,
   spawnSystems,
@@ -127,7 +130,7 @@ import {
   startGame,
   system,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 
 const registry = campaignRegistry()
 const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
@@ -1198,6 +1201,88 @@ function pacifist(): Parked[] {
   const missing = keys.filter((key) => found[key] === undefined)
   if (missing.length > 0) throw new Error(`no game of two reached the Pacifist's ${missing.join(', ')}`)
   return keys.map((key) => found[key]!)
+}
+
+/**
+ * The Warden (docs/28 PR B3), in games of two recorded under the rules a new game is, as the
+ * Pacifist's are. A player dealt the Warden chooses it, and whoever holds Claims of Nobility claims
+ * whenever they can. One save is its setup's question, a ship to place to replenish the fleet. Two
+ * are Claim Fief's questions, the Court card and then the city for the Seat, and one is the card's
+ * Crisis asking its holder the first of them. One is a Lord's Tax with a Vassal's city among the
+ * cities to tax. One is a battle's dice where the attack is harm under Feudal Law.
+ */
+function warden(): Parked[] {
+  const pair: FactionId[] = ['red', 'yellow']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
+  const keys = ['setup', 'claim', 'seat', 'crisis', 'tax', 'harm'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  for (let seed = 1; seed <= SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair, fates) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+      const ask = r.continue
+      const holder = r.state.act === 2 ? r.state.factions.find((f) => campaignState(r.state).fates[f] === 'warden') : undefined
+      const who = ask.faction === holder ? `${ask.faction}, the Warden,` : `${ask.faction}, the Warden's rival,`
+      const park = (key: (typeof keys)[number], what: string): void => {
+        found[key] ??= { file: `warden-${key}.json`, what, seed, options, result: r }
+      }
+      const chapter = `Act II, chapter ${r.state.chapter}`
+      if (holder !== undefined) {
+        if (ask.faction === holder && ask.actions[0]!.type === 'campaign/replenish') {
+          park('setup', `${who} is at its Act II setup: a ship to place, to replenish the fleet to 8 on the map`)
+        }
+        const cards = ask.actions.filter((a) => a.type === 'campaign/claim-fief')
+        const forced = cards[0]?.['forced'] === true
+        // Taken by choice, with a city that can take the Seat, so that the second question follows.
+        if (cards.length > 1 && (forced || seatCities(r.state, ask.faction).length > 0)) {
+          park(forced ? 'crisis' : 'claim', `${who} ${forced ? 'must take Claim Fief at its Crisis' : 'is taking Claim Fief'} in ${chapter}: the Court card to attach Claims of Nobility to (${cards.length} free)`)
+        }
+        const cities = ask.actions.filter((a) => a.type === 'campaign/claim-seat')
+        if (cities.length > 1) {
+          park('seat', `${who} is taking Claim Fief in ${chapter}: the city for the Seat (${cities.map((a) => String(a['system'])).join(', ')})`)
+        }
+        const vassal = ask.actions.find((a) => a.type === 'action/tax-city' && taxesVassal(r.state, ask.faction, a))
+        if (vassal !== undefined) {
+          park('tax', `${who} is taxing in ${chapter}, and may tax a Vassal's city at ${String(vassal['system'])}`)
+        }
+        const roll = ask.actions.find((a) => a.type === 'battle/roll')
+        if (roll !== undefined && harmProvokes(r.state, ask.faction, roll['enemy'] as ColorId, roll['system'] as SystemId) !== undefined) {
+          park('harm', `${who} is choosing dice against ${String(roll['enemy'])} in ${String(roll['system'])} in ${chapter}: harm to its Lord or a Vassal, which provokes Outrage`)
+        }
+      }
+      const chosen = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'warden')
+      r = applyExternal(r, chosen ?? (holder === undefined ? summiteer(ask, seed, i) : claiming(ask, r.state, seed, i)), registry)
+    }
+  }
+  const missing = keys.filter((key) => found[key] === undefined)
+  if (missing.length > 0) throw new Error(`no game of two reached the Warden's ${missing.join(', ')}`)
+  return keys.map((key) => found[key]!)
+}
+
+/** Whether a Tax is of a rival's city in the taxer's own Fief, which only a Lord may take. */
+function taxesVassal(state: GameState, faction: FactionId, tax: Action): boolean {
+  const { color } = parseFigureId(String(tax['city']))
+  return state.factions.some((f) => f === color && f !== faction) && inFiefOf(state, faction, tax['system'] as SystemId)
+}
+
+/** The seeded player, but either player claims a Fief when they can, taxes, and attacks where it is harm. */
+function claiming(ask: Ask, state: GameState, seed: number, i: number): Action {
+  const claim = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'claim')
+  if (claim !== undefined) return claim
+  // Where there is one rival to attack, the system is the choice and no target is asked for.
+  const rival = state.factions.find((f) => f !== ask.faction)!
+  const there = (s: SystemId): boolean => contentsOf(state.figures, Location.system(s)).some((id) => parseFigureId(id).color === rival)
+  const harm = ask.actions.find((a) => {
+    if (a.type !== 'battle/system' && a.type !== 'battle/target') return false
+    const [enemy, s] = [(a['enemy'] ?? rival) as ColorId, a['system'] as SystemId]
+    return (a['enemy'] !== undefined || there(s)) && harmProvokes(state, ask.faction, enemy, s) !== undefined
+  })
+  if (harm !== undefined) return harm
+  const take = (name: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === name)
+  const ripe = state.board.systems.some((s) => there(s) && harmProvokes(state, ask.faction, rival, s) !== undefined)
+  const wanted = ripe || (seed + i) % 2 === 0 ? take('Battle') : take('Tax')
+  return wanted ?? summiteer(ask, seed, i)
 }
 
 /** The seeded player, but the Pacifist turns Witnesses, brings two together to a Psionic planet, and fills the Well. */
@@ -2651,7 +2736,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2724,6 +2809,15 @@ const readme = [
   'the ambition track or skip, and each Psionic spent after that advances the objective. In',
   '`pacifist-well.json` they are arranging their slots: drag a Psionic onto the Well of Empathy',
   'beside the row, or off it into an open slot.',
+  '',
+  'The `warden-` games are games of two, which go on into Act II with no option, and a player dealt',
+  'the Warden chose it. `warden-setup.json` is its setup\'s replenish: click a system for a ship,',
+  'until 8 are on the map. In `warden-claim.json` Claim Fief is being taken: click the Court card to',
+  'attach Claims of Nobility to, then the city for the Seat on the map, as in `warden-seat.json`.',
+  '`warden-crisis.json` is the first of those at the card\'s own Crisis, with no Cancel, where no city',
+  'can take a Seat. In `warden-tax.json` a Lord is taxing, and a Vassal\'s city is lit as a Loyal one',
+  'is. In `warden-harm.json` a player is choosing dice for an attack that Feudal Law says is harm:',
+  'the window says what it provokes, and it is provoked with no hit rolled.',
   '',
   'The `pathfinder-` games are games of three, which go on into Act II with no option, and a player',
   'dealt the Pathfinder chose it. `pathfinder-setup.json` is its setup\'s secret question, asked of',

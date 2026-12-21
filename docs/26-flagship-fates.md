@@ -46,7 +46,8 @@ All verified unless marked.
   reaches Act II without the development option. The preview note on the new-game screen
   ("Act I, no bots.") is then out of date, and that PR asks the project owner for its new words.
   *Corrected in section 3.1:* a game of two reaches Act II from the first of these PRs, and the
-  note now reads "Two players: Acts I and II. Three or four: Act I. No bots."
+  note then read "Two players: Acts I and II. Three or four: Act I. No bots." It was reworded
+  once the eight Act II fates were built (docs/28 section 4.1).
 - **The development Flagship option goes** in the last PR, as docs/25 section 6 planned. The
   tests and saves that use it start from a fate instead.
 - **Tokens on planets.** The Pathfinder's Clues and Portal, the Hegemon's Banners, and the Planet

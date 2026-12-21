@@ -145,7 +145,7 @@ export type EventStep =
       /** Which of the Fate Crises this is, from 1, and how many there are. */
       readonly at: number
       readonly of: number
-      /** What the Crisis did, in the log's words. */
+      /** What the Crisis did, in the log's words. Empty while it waits on its holder's choice. */
       readonly lines: readonly string[]
     }
   /**
@@ -406,9 +406,10 @@ export interface CampaignState {
    */
   readonly sycophants: SycophantsOffer | undefined
   /**
-   * The laws a Resolution card brought into force, by card, beyond the three every campaign plays
-   * under (`effects.ts`): the Steward's Imperial Protectors. Undefined while there are none, as in
-   * every game begun before the first was built, so that their state is as it was.
+   * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
+   * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and the
+   * Warden's Seats & Fiefs and Feudal Law, by its setup (`warden.ts`). Undefined while there are
+   * none, as in every game begun before the first was built, so that their state is as it was.
    */
   readonly laws: readonly string[] | undefined
   /**
@@ -428,6 +429,27 @@ export interface CampaignState {
    * about to do when the first was asked (`peacekeeper.ts`). Undefined at every other time.
    */
   readonly oathSettles: OathSettles | undefined
+  /**
+   * The Seats on the map, each by its cluster with the city it stands above (`warden.ts`): the
+   * city's player is Lord of the cluster. Undefined until the Warden's setup takes the 6 Seats.
+   */
+  readonly seats: Readonly<Partial<Record<number, FigureId>>> | undefined
+  /**
+   * How the attacker and the defender of the battle last rolled for stand under Feudal Law, as its
+   * dice were rolled (`warden.ts`). Undefined where the law has nothing to say of them, and once the
+   * battle's hits are dealt.
+   */
+  readonly feudal: FeudalNote | undefined
+}
+
+/** Two players in an attack under Feudal Law (`warden.ts`). */
+export interface FeudalNote {
+  /** Who attacks, in a battle or with Galactic Rifles. */
+  readonly faction: FactionId
+  readonly enemy: ColorId
+  readonly system: SystemId
+  /** One is the other's Lord there, and the attack is harm; or both are Vassals of another. */
+  readonly tie: 'harm' | 'vassals'
 }
 
 /** The Weapons Arsenal Keepers' holder has and was not asked about (`peacekeeper.ts`). */
@@ -542,6 +564,8 @@ const NOT_STARTED: CampaignState = {
   scrappedEdicts: undefined,
   arsenal: undefined,
   oathSettles: undefined,
+  seats: undefined,
+  feudal: undefined,
 }
 
 /**

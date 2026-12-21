@@ -124,6 +124,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   cc14: 'The player with the most Power replaces one of their cities with a Free city.',
   cc15: 'All Blight in the rolled cluster is repaired, and a damaged Blight is placed at each planet of the rolled symbol that has none. Then the card is buried.',
   'f03-02': 'Every resource on the card goes back to the supply.',
+  'f16-02':
+    'Its holder must take Claim Fief: they attach the card to a Court card, and place a Seat above a city they control in a cluster with no Seat, where they have one.',
   'f06-13': "Every player provokes Outrage of the rolled planet's type. Then the card is discarded.",
   'f06-14': "Every player provokes Outrage of the rolled planet's type. Then the card is discarded.",
   ...Object.fromEntries(

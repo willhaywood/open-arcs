@@ -74,7 +74,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               ? 'Empty slot'
               : `${
                   s.kind === 'council' ? `${s.name}, ${decided ? 'Decided: closed to agents' : 'In Session'}` : s.name
-                }${s.attached === undefined ? '' : `, with ${s.attached.name} attached`} — click to enlarge`
+                }${s.attached.length === 0 ? '' : `, with ${s.attached.map((a) => a.name).join(' and ')} attached`} — click to enlarge`
           }
         >
           {s.cardId !== undefined && (
@@ -91,9 +91,16 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
             Campaign: a card attached above this one, drawn small over the art below the name band,
             which is the one part of the card the rail shows legibly.
           */}
-          {s.attached !== undefined && (
-            <img className="court-attached" src={courtArt(s.attached.id, state)} alt={`${s.attached.name}, attached`} />
-          )}
+          {s.attached.map((a, i) => (
+            <img
+              key={a.id}
+              className="court-attached"
+              // A second one, which only a Crisis attaches, is set beside the first.
+              style={i === 0 ? undefined : { right: 'auto', left: 3 }}
+              src={courtArt(a.id, state)}
+              alt={`${a.name}, attached`}
+            />
+          ))}
           {/*
             The rail is ~74px wide, so this keeps the count: there is no room to draw one figure
             per agent as the enlarged card does. The agent token replaces the coloured disc that
@@ -154,13 +161,15 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               ? 'Tied — nobody may secure this card.'
               : `${zoomed.leader} leads and may secure it.`}
           </div>
-          {zoomed.attached === undefined ? null : (
+          {zoomed.attached.length === 0 ? null : (
             <>
               <div className="cm-agents-head">Attached</div>
-              <div className="cm-attached">
-                <img src={courtArt(zoomed.attached.id, state)} alt="" />
-                <span>{zoomed.attached.name}: whoever secures this card takes it too.</span>
-              </div>
+              {zoomed.attached.map((a) => (
+                <div key={a.id} className="cm-attached">
+                  <img src={courtArt(a.id, state)} alt="" />
+                  <span>{a.name}: whoever secures this card takes it too.</span>
+                </div>
+              ))}
             </>
           )}
         </CardZoom>

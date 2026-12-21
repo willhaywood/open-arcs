@@ -167,6 +167,12 @@ export interface RuleHooks {
    */
   readonly takesNoTrophies?: (state: GameState, defender: FactionId) => boolean | undefined
   /**
+   * Whether `faction` provokes Outrage for destroying a city of `owner`'s in `system`. `false`: none
+   * is provoked, and the city is razed all the same, with the ransack that follows. The campaign's
+   * Feudal Law, for a Vassal and a rival Vassal's city. With no answer, they do.
+   */
+  readonly razeProvokes?: (state: GameState, faction: FactionId, system: SystemId, owner: ColorId) => boolean | undefined
+  /**
    * The cards of the action deck, in the canonical order a chapter shuffles from. Base: the suit
    * cards for the player count. A mode adds cards that are not suit cards (`isSuitCard`) and
    * gives them their play.

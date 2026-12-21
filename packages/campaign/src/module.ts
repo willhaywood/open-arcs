@@ -17,7 +17,7 @@ import {
   UNHANDLED,
   unhandled,
 } from '@arcs/engine'
-import type { Action, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
 
 import {
   admiral,
@@ -96,6 +96,7 @@ import {
   performCrises,
   performEventRoll,
   performFateCrises,
+  performFateReport,
   performFollowMain,
   performMirror,
   performMulligan,
@@ -198,6 +199,7 @@ import {
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
+import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, takesClaim } from './warden.js'
 import { CAMPAIGN_MODULE, CHAPTERS_IN_ACT } from './state.js'
 import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
@@ -330,6 +332,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performPlanetBreaker,
   performPeacekeeper,
   performPacifist,
+  performWarden,
   performWitnessMoves,
   performReplenish,
   performFlagship,
@@ -465,8 +468,9 @@ export const CampaignModule: RuleModule = {
       }
       case 'battle/target':
         return performTarget(state, action)
+      // Feudal Law is resolved with the hits dealt, before the raid (`warden.ts`).
       case 'battle/finish':
-        return afterVolley(state, action)
+        return finishFeudal(state, action) ?? afterVolley(state, action)
       case 'battle/cancel':
       case BACK: {
         // A Cancel that would go on to a Liaison's gain goes back to its pip (`liaisons.ts`).
@@ -481,10 +485,23 @@ export const CampaignModule: RuleModule = {
       case 'battle/raid-take':
         return isFreeRaid(action) ? performFreeRaid(state, action) : unhandled(state)
       // The Admiral's objective counts the Trophies of a battle they attack with Imperial ships in
-      // (`admiral.ts`): whether they do is read as the dice are rolled, and counted at each hit.
-      case 'battle/roll':
-        if (admiral(state) === undefined) return unhandled(state)
-        return BattleModule.perform(noteImperialAttack(state, action), action)
+      // (`admiral.ts`): whether they do is read as the dice are rolled, and counted at each hit. So
+      // is how the two sides stand under Feudal Law (`warden.ts`).
+      case 'battle/roll': {
+        const imperial = admiral(state) === undefined ? state : noteImperialAttack(state, action)
+        const noted = noteFeudal(
+          imperial,
+          action['faction'] as FactionId,
+          action['enemy'] as ColorId,
+          action['system'] as SystemId,
+        )
+        return noted === state ? unhandled(state) : BattleModule.perform(noted, action)
+      }
+      // Galactic Rifles harms its target too, and finishes as a battle does.
+      case 'rifles/roll': {
+        const noted = noteFeudal(state, action['faction'] as FactionId, action['enemy'] as ColorId, action['at'] as SystemId)
+        return noted === state ? unhandled(state) : BattleModule.perform(noted, action)
+      }
       // The Well of Empathy counts the pieces it sends home as they are destroyed (`pacifist.ts`).
       case 'battle/hit': {
         const well = state.factions.some((f) => wellReturns(state, f) === true)
@@ -522,6 +539,8 @@ export const CampaignModule: RuleModule = {
         return performBlightCrisis(state, action)
       case 'campaign/fate-crises':
         return performFateCrises(state, action)
+      case 'campaign/fate-report':
+        return performFateReport(state, action)
       case 'campaign/court-report':
         return performCourtReport(state, action)
       case 'campaign/event-continue':
@@ -609,8 +628,8 @@ export const CampaignModule: RuleModule = {
         return performDefectorsDispose(state, action)
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
-      // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, and the Planet Breaker's
-      // Hammer Fragments, Planet Hammer and Refugees.
+      // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, the Planet Breaker's
+      // Hammer Fragments, Planet Hammer and Refugees, and the Warden's Claims of Nobility.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
@@ -623,6 +642,7 @@ export const CampaignModule: RuleModule = {
         if (takesPrepare(action)) return { state, continue: prepareAsk(state, action) }
         if (takesBreak(action)) return startBreak(state, action)
         if (takesResettle(action)) return { state, continue: resettleAsk(state, action) }
+        if (takesClaim(action)) return { state, continue: claimAsk(state, action) }
         return unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':
