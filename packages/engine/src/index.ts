@@ -216,8 +216,10 @@ export interface NewGameOptions {
  * 18. The Peacekeeper is built for Act II (B1 of docs/28, PR #178).
  * 19. The Pacifist is built for Act II (B2 of docs/28, PR #179).
  * 20. The Warden is built for Act II (B3 of docs/28, PR #180).
+ * 21. The Golems law wakes every Golem at the setup of Act II (`GOLEMS_WAKE_AT_SETUP_FROM`, K0 of
+ *    docs/29, PR #182). Under 20 they began the act as Act I left them.
  */
-export const RULES_VERSION = 20
+export const RULES_VERSION = 21
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

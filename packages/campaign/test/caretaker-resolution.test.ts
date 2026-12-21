@@ -7,9 +7,12 @@
  * four Unstable cards. Failed: the Beacon is scrapped, Stone-Speakers goes to the Court deck, the
  * Golems on the map are scrapped, and the Unstable cards of the Golems still in play go to the
  * Court deck, the others to the scrap.
+ *
+ * And what the Golems law does with the Golems left in play at Act II's setup (docs/29 section 1.7).
  */
 
 import {
+  ANCIENT_HOLDINGS,
   Continue as C,
   CourtPile,
   GOLEM_BEACON,
@@ -241,6 +244,97 @@ describe("the Caretaker's Resolution card (f05-07)", () => {
     expect(at(out, left[0]!)).toBe(CourtPile.deck())
     for (const id of left.slice(1)) expect(at(out, id)).toBeUndefined()
     expect(out.log).toContain('The lore deck had 1 card left, and all went to the Court deck')
+  })
+})
+
+// --- the Golems law at Act II's setup --------------------------------------------------------
+
+/** On from the last win check through every question of the Intermission, and Act II begun. */
+function intoActTwo(r: RuleResult): RuleResult {
+  let next = r
+  while (next.continue.kind === 'ask' && !asked(next).some((a) => a.type === 'campaign/act-setup')) {
+    next = applyExternal(next, asked(next)[0]!, registry)
+  }
+  const begin = asked(next).find((a) => a.type === 'campaign/act-setup')
+  if (begin === undefined) throw new Error('the game did not stop between acts')
+  return applyExternal(next, begin, registry)
+}
+
+const WOKE = /^Act II setup: .* woke, by the Golems law$/
+
+/**
+ * A state without its log and without the functions in it, which each game makes afresh: the hooks,
+ * and the rules of each pile in the four trackers.
+ */
+const values = (state: GameState): object => {
+  const piles = (t: { readonly contents: unknown; readonly at: unknown }): object => ({ contents: t.contents, at: t.at })
+  const { figures, cards, resources, courtCards } = state
+  const trackers = { figures: piles(figures), cards: piles(cards), resources: piles(resources), courtCards: piles(courtCards) }
+  return { ...state, ...trackers, log: [], hooks: undefined }
+}
+
+describe("the Golems law at Act II's setup (f05-05)", () => {
+  it('wakes the Golems the completed Resolution left Sleeping on the Hearth, with no Caretaker in Act II', () => {
+    const ended = endAct(afterSetup(), 0)
+    expect(GOLEMS.map((g) => isAwake(ended.state, golemToken(g)))).toEqual([false, false, false, false])
+    const out = intoActTwo(ended).state
+    expect(out.act).toBe(2)
+    expect(Object.values(campaignState(out).fates)).not.toContain('caretaker')
+    expect(GOLEMS.map((g) => isAwake(out, golemToken(g)))).toEqual([true, true, true, true])
+    // They wake where they are.
+    expect(golemsHeld(out, 'yellow')).toHaveLength(4)
+    expect(out.log).toContain(
+      'Act II setup: Warrior Golem, Protector Golem, Seeker Golem and Harvester Golem woke, by the Golems law',
+    )
+  })
+
+  it("wakes one in a rival's slot and one on Ancient Holdings, and names only those that slept", () => {
+    const start = afterSetup()
+    const holdings = ResourceSlot.cardSlot('red', ANCIENT_HOLDINGS)
+    const held: GameState = {
+      ...start,
+      lores: { ...start.lores, red: [...(start.lores.red ?? []), ANCIENT_HOLDINGS] },
+      resources: start.resources.contents.has(holdings) ? start.resources : register(start.resources, holdings),
+    }
+    const onCard = { ...held, resources: move(held.resources, SEEKER, holdings) }
+    const out = intoActTwo(endAct(onHearth(holding(onCard, 'blue', HARVESTER), WARRIOR, true), 4)).state
+    expect(where(out, SEEKER)).toBe(holdings)
+    expect(golemsHeld(out, 'blue')).toEqual([HARVESTER])
+    expect([WARRIOR, SEEKER, HARVESTER].map((g) => isAwake(out, g))).toEqual([true, true, true])
+    // The Protector was on the map, and the failed Resolution scrapped it: it does not wake.
+    expect(where(out, PROTECTOR)).toBe(GOLEM_SCRAP)
+    expect(isAwake(out, PROTECTOR)).toBe(false)
+    expect(out.log).toContain('Act II setup: Seeker Golem and Harvester Golem woke, by the Golems law')
+  })
+
+  it('says nothing when every Golem is Awake already, and in a game with no Golems', () => {
+    const awake = GOLEMS.reduce((s, g) => onHearth(s, golemToken(g), true), afterSetup())
+    expect(intoActTwo(endAct(awake, 0)).state.log.filter((l) => WOKE.test(l))).toEqual([])
+
+    const options = campaignOptions({ factions: SEATS, seed: 5, fates: fatesForSeats(SEATS, { red: 'founder', yellow: 'steward', blue: 'magnate' }) })
+    let r: RuleResult = startGame(recordRulesVersion(options), registry)
+    while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/place') r = applyExternal(r, r.continue.actions[0]!, registry)
+    const out = intoActTwo(endAct(r.state, 0)).state
+    expect(campaignState(out).awakeGolems).toEqual([])
+    expect(out.log.filter((l) => WOKE.test(l))).toEqual([])
+  })
+
+  it('changes nothing else: the same game under rules version 20 differs in the Golems and the one line', () => {
+    const now = intoActTwo(endAct(afterSetup(), 0)).state
+    const before = intoActTwo(endAct(afterSetup(20), 0)).state
+    expect(campaignState(before).awakeGolems).toEqual([])
+    expect(before.log.filter((l) => WOKE.test(l))).toEqual([])
+    expect(now.log.filter((l) => !WOKE.test(l))).toEqual(before.log)
+    expect(values(withCampaignState({ ...now, rulesVersion: 20 }, { awakeGolems: [] }))).toEqual(values(before))
+  })
+
+  it('so their holder, who is no longer the Caretaker, is offered them in an Act II Prelude', () => {
+    const offered = (state: GameState): Action[] =>
+      asked(advance(state, { type: 'turn/prelude', faction: 'yellow', suit: 'Aggression', pips: 2 }, registry)).filter(
+        (a) => a.type === 'campaign/golem-spend',
+      )
+    expect(offered(intoActTwo(endAct(afterSetup(), 0)).state)).toHaveLength(4)
+    expect(offered(intoActTwo(endAct(afterSetup(20), 0)).state)).toEqual([])
   })
 })
 

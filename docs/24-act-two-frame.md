@@ -225,7 +225,7 @@ Each row is one action type unless it says otherwise. "Exists" names today's fun
 | 6 | (within 5) | Shift Initiative & Power. | Exists as `shiftInitiativeAndPower`. |
 | 7 | `campaign/choose-fate` | The draw and the choice (section 7), then favors go back from players who changed fate. | Exists; the deal changes. |
 | 8 | `campaign/act-over` | The stop between acts. If the next act cannot be played, the game ends here as it does today. Otherwise the screen offers "Begin Act II". | Exists as the game's end. |
-| 9 | `campaign/act-setup` | `act` + 1, `chapter` 0, `fates` from `nextFates`. **B.** Shuffle the Court deck, deal 4 cards (3 at two players), the Council to In Session. | New. The Act I deal and the Council flip are reused. |
+| 9 | `campaign/act-setup` | `act` + 1, `chapter` 0, `fates` from `nextFates`. **B.** Shuffle the Court deck, deal 4 cards (3 at two players), the Council to In Session. From rules version 21 every Golem wakes first ([29](29-kept-fates.md) section 1.7). | New. The Act I deal and the Council flip are reused. |
 | 10 | `campaign/act-blight` | **C.** One damaged Blight on each gate with no Blight and no ships (a Flagship is a ship). **D.** Roll the event die: in each cluster, one damaged Blight on the planet of that symbol, or if it has Blight already, one on each other planet of the cluster without Blight. | New. Shown a part at a time with `pause` (`steps.ts`), as the Crises are. |
 | 11 | `campaign/act-ambitions` | **E.** Two players only: roll the number die twice and fill the ambition boxes from those two clusters, as Act I's table setup does. | New; reuses the Act I step. |
 | 12 | `campaign/fate-setup` | **F, G.** One player at a time, in turn order: `FATE_ACTS[fate][act].setUp`. | New chain. |

@@ -8,7 +8,8 @@
  * setup, a step at a time, in the rulebook's order:
  *
  *   - **The turn.** The act moves on, the chapter goes back to 0, and each player's fate is the
- *     one they chose. The objective markers come off: each fate's setup places its own.
+ *     one they chose. The objective markers come off: each fate's setup places its own. The
+ *     Golems law wakes every Golem (`wakeAtSetup`), whether or not anyone is still the Caretaker.
  *   - **B. The Court.** The Court deck is shuffled, the row dealt again and the Imperial Council
  *     is In Session (`court.ts`).
  *   - **C. The gates.** One damaged Blight at each gate with no Blight and no ships. A stop, so the
@@ -48,6 +49,7 @@ import {
 } from '@arcs/engine'
 import type { Action, AmbitionMarker, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { wakeAtSetup } from './caretaker.js'
 import { dealActCourt } from './court.js'
 import { list } from './effects.js'
 import { actOf, fateActOf, isBuilt } from './fate-acts.js'
@@ -144,7 +146,7 @@ function gameOver(state: GameState): RuleResult {
   }
 }
 
-/** The act moves on, each player takes the fate they chose, and setup B deals the Court. */
+/** The act moves on, each player takes the fate they chose, the Golems wake, and setup B deals the Court. */
 export function performActSetup(state: GameState): RuleResult {
   if (!nextActPlayable(state)) throw new Error('the next act cannot be played')
   const act = nextAct(state)
@@ -154,7 +156,7 @@ export function performActSetup(state: GameState): RuleResult {
     said({ ...state, act, chapter: 0 }, `Act ${ACT_NAME[act]} begins. The fates: ${list(fates)}`),
     { fates: { ...nextFates }, nextFates: {}, nextFateDraw: {}, objectives: {} },
   )
-  return { state: dealActCourt(turned), continue: C.then(ActBlight('gates')) }
+  return { state: dealActCourt(wakeAtSetup(turned, act)), continue: C.then(ActBlight('gates')) }
 }
 
 const piecesIn = (state: GameState, s: SystemId): ReturnType<typeof parseFigureId>[] =>

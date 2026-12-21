@@ -166,13 +166,20 @@ card repeats it as its own fourth step, which is how an earlier draft of this do
 is the law's, so it holds in every game with that law, with or without a Caretaker in Act II. The
 reference turns them at every Intermission, for everybody.
 
-**Main does not do this today** (verified): `awakeGolems` is written only by `setAwake`, called
-from `caretaker.ts` and `unstable.ts`, and nothing in `next-act.ts`, `intermission.ts` or
-`resolution.ts` calls it. A game where the Caretaker completed and drew another fate begins Act II
+**Main did not do this** at `781cbd3` (verified): `awakeGolems` was written only by `setAwake`,
+called from `caretaker.ts` and `unstable.ts`, and nothing in `next-act.ts`, `intermission.ts` or
+`resolution.ts` called it. A game where the Caretaker completed and drew another fate began Act II
 with the Golems on the Golem Hearth still Sleeping, as the Resolution left them
 ([27](27-act-one-resolutions.md) section 6). The cure is one step in the act's setup, for every
 Golem in play, from a rules version of its own so that older journals replay as they were. It is K0
 in section 11, as it mends a game that can be played today.
+
+**As built (PR K0)**, at rules version 21 (`GOLEMS_WAKE_AT_SETUP_FROM`): `wakeAtSetup`
+(`caretaker.ts`) runs as the act turns over (`performActSetup`), before the Court is dealt. It asks
+which Golems are in play and not who has which fate, so a scrapped Golem stays as it was and a game
+without the law sees nothing. The log names the Golems that woke. It draws nothing and asks
+nothing. No Golem is on the map by then, as either side of the Caretaker's Resolution clears it.
+The kept Caretaker's setup (K5) has nothing left to do for its fourth step.
 
 ## 2. The Admiral (F7)
 
@@ -721,7 +728,7 @@ new question.
 
 | PR | Scope | Check |
 | --- | --- | --- |
-| K0 | **The Golems law at an act's setup** (section 1.7). No fate. | Every older save replays unchanged. A game with Golems on the Hearth, in slots and on the map begins Act II with each Awake, and one with no Golems law is untouched. |
+| K0 | **The Golems law at an act's setup** (section 1.7). No fate. | Every older save replays unchanged. A game with Golems on the Hearth, in a slot and on Ancient Holdings begins Act II with each Awake, and one with no Golems law is untouched. |
 | K1 | **The Admiral** (section 2), with the shared ground: the Act I steps of section 1.1 stopped, for all eight, and a fate's information for each act (section 1.2). | A player who completed as the Admiral is offered it, and one under an older rules version is not. No Act I step pays in Act II, tested for each row of the table. Each of the four captures counted once, and neither a Summit's captive nor the War Demand's. An Outlaw Admiral made a Regent by Command Chaos paid nothing for its agents. The Crisis with the Officers held, in a Court slot with agents on it, in the deck, discarded and attached. An Outlaw securing it with the Officers attached, becoming a Regent and not. |
 | K2 | **The Steward** (section 3), and the Edicts in order (section 1.3). | Every older save with Edicts replays unchanged. The Quorum with a tie at each step, with a Flagship's buildings, with a lone Regent who has none built, and with the Action taken by a Regent who is not First Regent, under each Policy. The Trust of a rival First Regent counted. Oath of Peace under War. |
 | K3 | **The Partisan** (section 4). | A rival seizing by Outrage, and no player offered a discard. Lattice Spies and a 7 still seizing. A seize with no agent in supply. People's Hero from each kind of declaration, once for each. The lead counted, and the play that seizes not. The Outrage of Act I still there. |

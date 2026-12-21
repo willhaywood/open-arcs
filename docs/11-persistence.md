@@ -136,6 +136,7 @@ The versions so far, all named after the fact:
 | 18 | PR #178 | and the Peacekeeper |
 | 19 | PR #179 | and the Pacifist |
 | 20 | PR #180 | and the Warden |
+| 21 | PR #182 | the same eight; the Golems law wakes every Golem at Act II's setup |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -175,6 +176,11 @@ Version 18 builds the Peacekeeper for Act II (docs/28 section 3). Its three engi
 builds the Pacifist (section 2); its two (`arrangePlaces`, `takesNoTrophies`) do the same. Version
 20 builds the Warden (section 4), the last of the eight fates drawn for Act II, with one more
 (`razeProvokes`).
+
+Version 21 builds no fate. Under 20 the Golems began Act II as Act I left them, where the Golems
+law (f05-05) wakes them all at the setup (docs/29 section 1.7). An Awake Golem may be spent in the
+Prelude, a choice an older game's players were not offered, so a game recorded under 20 or older
+keeps its Golems as they were (`GOLEMS_WAKE_AT_SETUP_FROM`).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

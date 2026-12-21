@@ -630,7 +630,8 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   stood. The failed side's go to `GOLEM_SCRAP`, a pile `golemsInPlay` leaves out, and the
   Unstable cards of the Golems left go to the Court deck through `applyEffects`, the rest to the
   scrap. The Golem Hearth is the Caretaker's lore and stays with them into Act II, with the
-  Golems on it.
+  Golems on it. They wake at Act II's setup, by the Golems law
+  ([29](29-kept-fates.md) section 1.7).
 - **The lore cards** are drawn by `loreToCourt` with the game's `rng`, from the base pool (and the
   Leaders & Lore Pack's when the game has it) less every card held or in any Court pile, and put
   under the Court deck unnamed, as setup J does. A short deck gives what it has, and says so.
