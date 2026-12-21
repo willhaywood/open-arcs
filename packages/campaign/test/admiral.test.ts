@@ -436,6 +436,12 @@ describe('Prove Yourself as a New Admiral', () => {
     expect(marker(run(state, requisition).state)).toBe(13)
     expect(marker(run(outlaw(winning(state), 'yellow'), requisition).state)).toBe(13)
   })
+
+  it('nothing in Act II, where a kept Admiral has another objective card', () => {
+    const state = { ...winning(set()), act: 2 }
+    const s = imperialAway(state)
+    expect(marker(run(state, { type: 'campaign/requisition', faction: 'yellow', system: s, then: STOP }).state)).toBe(13)
+  })
 })
 
 describe('Use Imperial Foundries', () => {
@@ -547,6 +553,13 @@ describe('Demonstrate the Navy\'s Might', () => {
     expect(marker(run(withCampaignState(state, { regents: ['red', 'blue'] }), hit).state)).toBe(13)
     const rifles = battle(true, { rifles: true })
     expect(marker(run(rifles.state, rifles.hit).state)).toBe(13)
+  })
+
+  it('nothing in Act II, where a Free city taken with Imperial ships is no Outlaw piece', () => {
+    const { state, hit } = battle(true)
+    const r = run({ ...state, act: 2 }, hit)
+    expect(contentsOf(r.state.figures, Location.trophies('yellow'))).toContain(hit['target'])
+    expect(marker(r.state)).toBe(13)
   })
 
   it('whether Imperial ships attack is read from the Admiral\'s fleet as the dice are rolled', () => {

@@ -256,6 +256,13 @@ describe('Sow Division in the Reach / Appeal to Your Supporters', () => {
     expect(marker(kept.state)).toBe(11)
   })
 
+  it('getting it in Act II advances nothing, as a kept Partisan has another objective card', () => {
+    const state = { ...following(set()), act: 2, lead: undefined, roundPlays: [], seized: 'yellow' as const }
+    const seized = run(state, { type: 'round/end' })
+    expect(seized.state.initiativeOrder[0]).toBe('yellow')
+    expect(marker(seized.state)).toBe(11)
+  })
+
   it('a rival passing the initiative to the Partisan advances it 1', () => {
     const state = { ...following(set()), current: 'red' as const, lead: undefined, roundPlays: [] }
     const r = run(state, { type: 'turn/pass', faction: 'red' })

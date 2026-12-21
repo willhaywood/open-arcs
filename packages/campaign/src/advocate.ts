@@ -124,9 +124,9 @@ export const ADVOCATE_ACT_ONE: FateAct = {
   },
 }
 
-/** Whether `faction` plays the Advocate and still has Guild Overseers, so that its objective moves. */
+/** Whether `faction` plays the Advocate in Act I and still has Guild Overseers, so that its objective moves. */
 export function advocateMoves(state: GameState, faction: FactionId): boolean {
-  return campaignState(state).fates[faction] === 'advocate' && hasGuild(state, faction, GUILD_OVERSEERS)
+  return state.act === 1 && campaignState(state).fates[faction] === 'advocate' && hasGuild(state, faction, GUILD_OVERSEERS)
 }
 
 // --- Guild Overseers -----------------------------------------------------------------------------

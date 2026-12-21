@@ -25,7 +25,7 @@ import {
   present,
   rules,
 } from '@arcs/engine'
-import type { ColorId, FactionId, FigureId, GameState, RuleHooks, SystemId } from '@arcs/engine'
+import type { ColorId, Continue, FactionId, FigureId, GameState, RuleHooks, RuleResult, SystemId } from '@arcs/engine'
 
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { buryRogueAdmiralsOfOutlaws, ignoresTruce, rogueAdmiralsPreludes } from './admiral-cards.js'
@@ -34,6 +34,7 @@ import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.
 import { spawnReady } from './blight-speaker.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
+import { afterCapture, chaosPending } from './command-chaos.js'
 import { campaignCourtSlots } from './court.js'
 import { frozenOf, trustHolding } from './edicts.js'
 import {
@@ -52,6 +53,7 @@ import {
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { overseersSearch } from './fate-acts.js'
+import { advance } from './fates.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
@@ -111,6 +113,10 @@ function shipsOf(state: GameState, color: ColorId, s: SystemId): FigureId[] {
 function freshShips(state: GameState, color: ColorId, s: SystemId): number {
   return shipsOf(state, color, s).filter((id) => !state.damaged.includes(id)).length
 }
+
+/** A card an Outlaw buries, unless Command Chaos's text is still being resolved: then it waits. */
+const afterChaos = (buried: RuleResult | undefined, next: Continue): RuleResult | undefined =>
+  buried !== undefined && chaosPending(next) ? undefined : buried
 
 /** The system a piece stands in, or undefined when it is off the map. */
 function systemOf(state: GameState, piece: FigureId): SystemId | undefined {
@@ -266,6 +272,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     return noteSycophants(emptied ?? state, faction, r) ?? emptied
   },
 
+  // Not a law: the Admiral's Act II objective counts the Regents' agents they capture
+  // (`command-chaos.ts`).
+  agentsCaptured: (state, captor, agents) => afterCapture(state, captor, agents, advance),
+
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
   // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
@@ -313,19 +323,20 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // if you are an Outlaw" (`admiral.ts`). And Sycophants' ships, once its holder has provoked
   // Outrage, and the Refugees: "Scrap this if you have the Planet Hammer" (`planet-breaker.ts`).
   // And Tax Collectors and Rogue Admirals, buried by an Outlaw as Imperial Officers is
-  // (`steward-cards.ts`, `admiral-cards.ts`). And not laws: Oath of Peace, "Return every Trophy you
-  // gain, except Blight", its owner settling a city sent home, and a Weapon Arsenal Keepers' holder
-  // takes without a question of slots, asked about before play goes on (`peacekeeper.ts`). And Seats
-  // & Fiefs: a Seat goes back with its city, however it left the map, before anything reads it
-  // (`warden.ts`).
+  // (`steward-cards.ts`, `admiral-cards.ts`). One secured with Command Chaos waits for that card's
+  // text, which may make its holder a Regent (`command-chaos.ts`). And not laws: Oath of Peace,
+  // "Return every Trophy you gain, except Blight", its owner settling a city sent home, and a
+  // Weapon Arsenal Keepers' holder takes without a question of slots, asked about before play goes
+  // on (`peacekeeper.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the
+  // map, before anything reads it (`warden.ts`).
   interrupt: (state, next) =>
     settleSeats(state, next) ??
     settleGolems(state, next) ??
-    buryOfficersOfOutlaws(state, next) ??
+    afterChaos(buryOfficersOfOutlaws(state, next), next) ??
     askSycophants(state, next) ??
     scrapRefugees(state, next) ??
-    buryCollectorsOfOutlaws(state, next) ??
-    buryRogueAdmiralsOfOutlaws(state, next) ??
+    afterChaos(buryCollectorsOfOutlaws(state, next), next) ??
+    afterChaos(buryRogueAdmiralsOfOutlaws(state, next), next) ??
     keepOath(state, next) ??
     settleOath(state, next) ??
     catchArsenal(state, next),

@@ -113,6 +113,7 @@ describe('the campaign\'s own asks', () => {
       'campaign/fiasco-discard',
       'campaign/intrigue-place',
       'campaign/league-gain',
+      'campaign/chaos-join',
     ]) {
       expect(lone(type), type).toBe('modal')
     }

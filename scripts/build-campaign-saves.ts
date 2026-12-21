@@ -90,6 +90,7 @@ import {
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
+  COMMAND_CHAOS,
   CourtPile,
   DEALMAKERS,
   EMPIRE_FALLS,
@@ -163,6 +164,8 @@ const STEWARD_SEEDS = 600
 
 /** Games tried for the Admiral's Resolution saves (`admiralResolution`): about 600 reach them all. */
 const ADMIRAL_SEEDS = 1000
+/** Times Act II is played over from a completed Admiral's Act I (`keptAdmiral`). */
+const KEPT_TRIES = 40
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
@@ -2149,20 +2152,89 @@ function admiralResolution(): Parked[] {
       if (r.state.act === 2 && ask.actions.some((a) => a.type === 'campaign/foundry' && a['ship'] !== undefined)) {
         park('foundries', `${ask.faction}, holding Imperial Officers, resolves Use Imperial Foundries in ${chapter}, with nobody the Admiral`)
       }
+      // Red gives the Admiral up for the fate drawn: these saves are its cards in Act II without it.
+      const drawn = ask.actions.find((a) => a.type === 'campaign/choose-fate' && ask.faction === 'red' && a['fate'] !== 'admiral')
       const pick =
-        r.state.act === 1
+        drawn ??
+        (r.state.act === 1
           ? ask.faction === 'red'
             ? admiralling(ask, seed, i)
             : summiteer(ask, seed, i)
           : done === false
             ? summiteer(ask, seed, i)
-            : rogueing(ask, r.state, seed, i, found['rogue-prelude'] !== undefined)
+            : rogueing(ask, r.state, seed, i, found['rogue-prelude'] !== undefined))
       r = applyExternal(r, pick, registry)
     }
   }
   return keys.map((key) => {
     const parked = found[key]
     if (parked === undefined) throw new Error(`no Admiral game in ${ADMIRAL_SEEDS} of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
+ * The Admiral kept for Act II (docs/29 PR K1), in the games of three `admiralResolution` plays: Act I
+ * until one completes the objective, which about 1 in 85 does, then Act II over again from the choice
+ * of a fate, red keeping the Admiral and everyone securing where they can. Four saves: the choice,
+ * the Admiral beside the fate drawn; a Secure of a card with a rival Regent's agents for red to
+ * capture; the Court Crisis of Command Chaos taking Imperial Officers from its holder; and an Outlaw
+ * who secured Command Chaos asked whether to become a Regent.
+ */
+function keptAdmiral(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'admiral', yellow: 'magnate', blue: 'advocate' }
+  const keys = ['choose', 'capture', 'crisis', 'join'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  for (let seed = 1; seed <= ADMIRAL_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, act.continue.faction === 'red' ? admiralling(act.continue, seed, i) : summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-admiral-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'admiral')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Admiral's objective, choosing a fate for Act II: the Admiral to keep, or the ${drawn.join(' or the ')}`)
+        }
+        if (ask.faction === 'red' && ask.actions.every((a) => a.type === 'action/secure' || ESCAPEY.test(a.type))) {
+          const { regents } = campaignState(r.state)
+          const theirs = (a: Action): number =>
+            contentsOf(r.state.figures, Location.court(a['slot'] as number)).filter((id) =>
+              regents.some((f) => f !== 'red' && f === parseFigureId(id).color),
+            ).length
+          const most = Math.max(0, ...ask.actions.filter((a) => a.type === 'action/secure').map(theirs))
+          if (regents.includes('red') && most > 0) {
+            park('capture', `red, the Admiral and a Regent, is at a Secure in ${chapter}, with ${most} agent(s) of a rival Regent's to capture`)
+          }
+        }
+        const step = campaignState(r.state).step
+        if (ask.actions[0]!.type === EVENT_CONTINUE && step?.kind === 'court' && step.card === COMMAND_CHAOS && step.lines.some((l) => l.includes('was taken from'))) {
+          park('crisis', `the Court Crisis of Command Chaos in ${chapter}: Imperial Officers taken from its holder and attached to the card`)
+        }
+        if (ask.actions.some((a) => a.type === 'campaign/chaos-join')) {
+          park('join', `${ask.faction}, an Outlaw who secured Command Chaos in ${chapter}, may become a Regent`)
+        }
+        const secure = ask.actions.find((a) => a.type === 'action/secure')
+        r = applyExternal(r, kept ?? secure ?? summiteer(ask, seed + 1000 * again, i), registry)
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Admiral kept in ${ADMIRAL_SEEDS} games of three reached the ${key} save`)
     return parked
   })
 }
@@ -2736,7 +2808,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -2942,6 +3014,14 @@ const readme = [
   '`admiral-resolution-rogue-battle.json` its holder chooses how many Imperial ships attack a rival',
   'Regent with them; and in `admiral-resolution-foundries.json` the holder of Imperial Officers',
   'resolves Use Imperial Foundries with nobody the Admiral.',
+  '',
+  'The `kept-admiral-` games are games of three with red the Admiral, played as those are until red',
+  'completes the objective, and then on into Act II with red keeping the fate and everyone securing',
+  'where they can. `kept-admiral-choose.json` is the choice itself, the Admiral beside the fate drawn:',
+  'each card opens to its Act II. In `kept-admiral-capture.json` red is at a Secure, and capturing the',
+  'agent of a rival Regent advances the objective 2. `kept-admiral-crisis.json` is stopped on the',
+  'Court Crisis of Command Chaos, which took Imperial Officers from its holder and has it attached. In',
+  '`kept-admiral-join.json` an Outlaw secured Command Chaos and is asked whether to become a Regent.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

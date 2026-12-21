@@ -17,6 +17,7 @@
 import {
   BOOK_OF_LIBERATION,
   CLAIMS_OF_NOBILITY,
+  COMMAND_CHAOS,
   Continue as C,
   DEALMAKERS,
   FAITHFUL_DISCIPLES,
@@ -63,27 +64,10 @@ import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
-/**
- * What the table reads of a fate. Every fate has a name and a set. The rest is read off the cards
- * of the act the fate is drawn for, and is absent until the fate is built for it: Act I's for the
- * "A" fates, and Act II's for a "B" fate.
- */
-export interface FateInfo {
-  readonly name: string
-  /**
-   * The objective on the objective card of the act the fate is drawn for. Absent for a fate not
-   * built for that act.
-   */
+/** What the table reads of a fate in one act, off its cards for that act. */
+export interface FateActInfo {
+  /** The objective on the act's objective card. Absent for a fate not built for the act. */
   readonly objective?: string
-  /** The Fate Set's number. Its cards are `fNN-xx`. */
-  readonly set: number
-  /**
-   * The number in its set of the objective card it plays Act II with, `fNN-xx`: the setup for Act
-   * II on one side and the objective on the other. An "A" fate kept turns to a card further on in
-   * its set, and a "B" fate plays the first, as every fate does in the act it is drawn for. Absent
-   * for a "C" fate, which is drawn after Act II. Read off the cards.
-   */
-  readonly actTwo?: number
   /** The cards the fate's setup gives its player, for a table that wants to read them. None for a fate not built. */
   readonly cards: readonly string[]
   /**
@@ -129,6 +113,26 @@ export interface FateInfo {
    */
   readonly advances?: readonly string[]
   readonly when?: string
+}
+
+/**
+ * What the table reads of a fate. Every fate has a name and a set. The rest is read off the cards
+ * of the act the fate is drawn for, and is absent until the fate is built for it: Act I's for the
+ * "A" fates, and Act II's for a "B" fate. `fateInfo` reads it for an act.
+ */
+export interface FateInfo extends FateActInfo {
+  readonly name: string
+  /** The Fate Set's number. Its cards are `fNN-xx`. */
+  readonly set: number
+  /**
+   * The number in its set of the objective card it plays Act II with, `fNN-xx`: the setup for Act
+   * II on one side and the objective on the other. An "A" fate kept turns to a card further on in
+   * its set, and a "B" fate plays the first, as every fate does in the act it is drawn for. Absent
+   * for a "C" fate, which is drawn after Act II. Read off the cards.
+   */
+  readonly actTwo?: number
+  /** Act II's, for an "A" fate built for a player who keeps it (docs/29). Absent for any other. */
+  readonly kept?: FateActInfo
 }
 
 export const FATE: Readonly<Record<FateId, FateInfo>> = {
@@ -302,6 +306,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       '1 for each Trophy taken attacking with Imperial ships',
     ],
     when: 'while a Regent',
+    kept: {
+      objective: "Expand the Navy's Holdings",
+      cards: [],
+      toCourt: [{ id: COMMAND_CHAOS, name: 'Command Chaos', when: 'at the setup of Act II' }],
+      advances: [
+        "1 for each planet the Empire controls, at each chapter's end",
+        '2 for each Outlaw piece taken as a Trophy in battle',
+        '2 for each Regent agent captured',
+      ],
+      when: 'while a Regent',
+    },
   },
   believer: {
     name: 'Believer',
@@ -450,6 +465,15 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
 export function actDrawnFor(fate: FateId): Act {
   if ((FATE_SETS.A as readonly FateId[]).includes(fate)) return 1
   return (FATE_SETS.B as readonly FateId[]).includes(fate) ? 2 : 3
+}
+
+/**
+ * What the table reads of a fate in `act`: Act II's own for an "A" fate kept and built for it, and
+ * for any other what is read of it in the act it is drawn for.
+ */
+export function fateInfo(fate: FateId, act: Act): FateActInfo {
+  const info = FATE[fate]
+  return act === 2 ? (info.kept ?? info) : info
 }
 
 /**

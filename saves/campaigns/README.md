@@ -190,6 +190,14 @@ a player is at a Prelude with Rogue Admirals to discard to place Imperial ships;
 Regent with them; and in `admiral-resolution-foundries.json` the holder of Imperial Officers
 resolves Use Imperial Foundries with nobody the Admiral.
 
+The `kept-admiral-` games are games of three with red the Admiral, played as those are until red
+completes the objective, and then on into Act II with red keeping the fate and everyone securing
+where they can. `kept-admiral-choose.json` is the choice itself, the Admiral beside the fate drawn:
+each card opens to its Act II. In `kept-admiral-capture.json` red is at a Secure, and capturing the
+agent of a rival Regent advances the objective 2. `kept-admiral-crisis.json` is stopped on the
+Court Crisis of Command Chaos, which took Imperial Officers from its holder and has it attached. In
+`kept-admiral-join.json` an Outlaw secured Command Chaos and is asked whether to become a Regent.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -312,6 +320,10 @@ where the Hull is open once its Armor is gone.
 | `admiral-resolution-rogue-prelude.json` | red Admiral, yellow Magnate, blue Advocate | blue's Prelude in Act II, chapter 2: Rogue Admirals — place 2 Imperial ships | 594 | 721 |
 | `admiral-resolution-rogue-battle.json` | red Admiral, yellow Magnate, blue Advocate | blue, holding Rogue Admirals, declares a battle in 3-Crescent in Act II, chapter 2: how many Imperial ships attack a rival Regent | 594 | 676 |
 | `admiral-resolution-foundries.json` | red Admiral, yellow Magnate, blue Advocate | red, holding Imperial Officers, resolves Use Imperial Foundries in Act II, chapter 1, with nobody the Admiral | 180 | 556 |
+| `kept-admiral-choose.json` | red Admiral, yellow Magnate, blue Advocate | red, who completed the Admiral's objective, choosing a fate for Act II: the Admiral to keep, or the Pathfinder | 180 | 495 |
+| `kept-admiral-capture.json` | red Admiral, yellow Magnate, blue Advocate | red, the Admiral and a Regent, is at a Secure in Act II, chapter 3, with 1 agent(s) of a rival Regent's to capture | 180 | 746 |
+| `kept-admiral-crisis.json` | red Admiral, yellow Magnate, blue Advocate | the Court Crisis of Command Chaos in Act II, chapter 3: Imperial Officers taken from its holder and attached to the card | 180 | 876 |
+| `kept-admiral-join.json` | red Admiral, yellow Magnate, blue Advocate | yellow, an Outlaw who secured Command Chaos in Act II, chapter 3, may become a Regent | 501 | 1034 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

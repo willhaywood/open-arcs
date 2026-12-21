@@ -8,14 +8,14 @@
  *
  * Opened from a player's board, from the Empire sheet and from the start screen. On the start
  * screen there is no game yet, so there is no `sheet`: the reader shows the cards and no progress.
- * Also opened for Act II, from the choice of a fate for it and from the end of Act I. There a fate
- * drawn for Act II and built for it is read in full, as an Act I fate is at Act I. Any other is
- * read by its Fate card and its Act II objective card alone: an Act I fate kept turns to its Act
- * II card, and its Act II is not built.
+ * Also opened for Act II, from the choice of a fate for it, from the end of Act I and from a board in
+ * Act II. There a fate built for Act II is read in full, as an Act I fate is at Act I. An Act I fate
+ * kept turns to its Act II objective card, with what it still has from Act I below its Act II
+ * cards. One whose Act II is not built is read by its Fate card and its Act II objective card alone.
  */
 
-import { FATE, actDrawnFor, isBuilt } from '@arcs/campaign'
-import type { FateId } from '@arcs/campaign'
+import { FATE, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
+import type { FateActInfo, FateId } from '@arcs/campaign'
 import { courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -35,41 +35,47 @@ interface Face {
 }
 
 /**
- * Whether a fate is read in full for `act`: its objective by name, and the cards its setup gives.
- * `FATE` holds those for the act a fate is drawn for, so that is the act it must be read for, and
- * the fate must be built for it. A fate drawn for Act II has no other act to be read for.
+ * Whether a fate is read in full for `act`: its objective by name, and the cards its setup gives. It
+ * must be built for that act. A fate drawn for Act II has no other act to be read for.
  */
 export function readInFull(fate: FateId, act: 1 | 2 = 1): boolean {
   const drawn = actDrawnFor(fate)
-  return (drawn === 2 || drawn === act) && isBuilt(fate, drawn)
+  return isBuilt(fate, drawn === 1 ? act : drawn)
 }
 
 /**
  * Everything of a fate there is to read, the objective first: it is what a player comes back to.
  * For a fate not read in full, the three faces of its Act II objective card and its Fate card.
  */
-export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 2 = 1): Face[] {
-  if (!readInFull(fate, act)) {
-    const art = actTwoArt(fate)
-    return [
-      { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
-      { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
-      { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
-    ]
-  }
-  // The first card of its set, in the act a fate is drawn for.
-  const art = fateArt(fate)
-  const cards =
-    sheet?.cards.map((c) => ({ id: c.id, name: c.name, where: c.where as string | undefined })) ??
-    FATE[fate].cards.map((id) => ({ id, name: courtCard(id).name, where: undefined }))
-  return [
+export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 2 = sheet?.act ?? 1): Face[] {
+  const art = act === 2 ? actTwoArt(fate) : fateArt(fate)
+  const own: Face[] = [
     { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
     { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
     { key: 'setup', label: 'Setup', art: art.setup, note: undefined },
+  ]
+  if (!readInFull(fate, act)) return own
+  const faces = [...own, ...cardFaces(fate, fateInfo(fate, act), sheet)]
+  if (act === 1 || actDrawnFor(fate) !== 1) return faces
+  // A kept fate completed Act I's objective: what that act gave it, less the cards sent into the
+  // Court, and with its edicts in the rules booklet for good.
+  const { toCourt: _sent, edicts, ...actOne } = FATE[fate]
+  const kept = { ...actOne, edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })) }
+  return [...faces, ...cardFaces(fate, kept, sheet)]
+}
+
+/** The cards a fate has in one act, past its Fate card and its objective card. */
+function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined): Face[] {
+  return [
     // A fate's cards are numbered within its set and drawn from its folder, in a game or before one.
-    ...cards.map((c) => ({ key: c.id, label: c.name, art: fateCardArt(c.id)!, note: c.where })),
+    ...info.cards.map((id) => ({
+      key: id,
+      label: courtCard(id).name,
+      art: fateCardArt(id)!,
+      note: sheet?.cards.find((c) => c.id === id)?.where,
+    })),
     // Its own abilities, which the fate holds and nothing takes.
-    ...(FATE[fate].abilities ?? []).map((ability) => ({
+    ...(info.abilities ?? []).map((ability) => ({
       key: ability.id,
       label: ability.name,
       art: fateCardArt(ability.id)!,
@@ -78,14 +84,14 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
         | undefined,
     })),
     // The laws it brings into force, which bind every player: at its setup, or from its Resolution.
-    ...(FATE[fate].laws ?? []).map((law) => ({
+    ...(info.laws ?? []).map((law) => ({
       key: law.id,
       label: law.name,
       art: fateCardArt(law.id)!,
       note: `a law in force for every player${law.when === undefined ? '' : ` ${law.when}`}` as string | undefined,
     })),
     // The titles one of its laws gives: the Warden's six Lords, each held with its cluster's Seat.
-    ...(FATE[fate].titles ?? []).map((title) => ({
+    ...(info.titles ?? []).map((title) => ({
       key: title.id,
       label: title.name,
       art: fateCardArt(title.id)!,
@@ -106,21 +112,21 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
           },
         ]),
     // The edicts it adds to the rules booklet, which resolve with the others.
-    ...(FATE[fate].edicts ?? []).map((edict) => ({
+    ...(info.edicts ?? []).map((edict) => ({
       key: edict.id,
       label: edict.name,
       art: fateCardArt(edict.id)!,
       note: `an edict in the rules booklet${edict.until === undefined ? '' : ` until ${edict.until}`}` as string | undefined,
     })),
     // The cards it gains in play, not at its setup.
-    ...(FATE[fate].gained ?? []).map((card) => ({
+    ...(info.gained ?? []).map((card) => ({
       key: card.id,
       label: card.name,
       art: fateCardArt(card.id)!,
       note: `gained ${card.when}` as string | undefined,
     })),
     // The cards it sends into the Court in play.
-    ...(FATE[fate].toCourt ?? []).map((card) => ({
+    ...(info.toCourt ?? []).map((card) => ({
       key: card.id,
       label: card.name,
       art: fateCardArt(card.id)!,
@@ -133,14 +139,14 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
 export function FateReaderBody({
   fate,
   sheet,
-  act = 1,
+  act = sheet?.act ?? 1,
   face,
   onFace,
   onClose,
 }: {
   fate: FateId
   sheet?: FateSheet | undefined
-  /** The act it is read for: 2 shows the fate's Act II cards. */
+  /** The act it is read for: 2 shows the fate's Act II cards. In a game, the sheet's. */
   act?: 1 | 2
   face: string
   onFace: (key: string) => void
@@ -167,7 +173,7 @@ export function FateReaderBody({
 
         <div className="fate-objective">
           <span className="fate-objective-name">
-            {full ? info.objective : 'Its Act II is not built yet: its rules are on the cards'}
+            {full ? fateInfo(fate, act).objective : 'Its Act II is not built yet: its rules are on the cards'}
           </span>
           {sheet === undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
@@ -212,13 +218,13 @@ export function FateReaderBody({
 export function FateReader({
   fate,
   sheet,
-  act = 1,
+  act = sheet?.act ?? 1,
   first = 'objective',
   onClose,
 }: {
   fate: FateId
   sheet?: FateSheet | undefined
-  /** The act it is read for: 2 shows the fate's Act II cards. */
+  /** The act it is read for: 2 shows the fate's Act II cards. In a game, the sheet's. */
   act?: 1 | 2
   /**
    * The face it opens on. A board's portrait is cropped from the Fate card and opens on that, and

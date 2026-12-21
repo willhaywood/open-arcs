@@ -725,9 +725,10 @@ function heldByType(state: GameState, faction: FactionId): Map<Resource, number>
 /**
  * Export to the Galactic Core: "advance 2 each time you choose to discard 3 resources". Offered to
  * the Magnate at the floor while the objective is still to complete and three are held to discard.
+ * It is on Act I's objective card, so in Act II a kept Magnate is not offered it.
  */
 function mayExport(state: GameState, faction: FactionId): boolean {
-  if (!isMagnate(state, faction) || (objectiveOf(state, faction) ?? 0) === 0) return false
+  if (state.act !== 1 || !isMagnate(state, faction) || (objectiveOf(state, faction) ?? 0) === 0) return false
   return [...heldByType(state, faction).values()].reduce((a, b) => a + b, 0) >= EXPORTED
 }
 

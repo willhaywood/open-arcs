@@ -240,6 +240,13 @@ export interface RuleHooks {
    */
   readonly outrageProvoked?: (state: GameState, faction: FactionId, r: Resource) => GameState | undefined
   /**
+   * `captor` has just captured `agents`, which are in their Captives box: by securing a Court card,
+   * by taxing, by Abduct or by Gate Ports. Not an agent that comes there any other way, as one a
+   * mode hands from player to player does. The campaign's Admiral counts captures. A mode that
+   * captures an agent itself makes it known with `captured`.
+   */
+  readonly agentsCaptured?: (state: GameState, captor: FactionId, agents: readonly FigureId[]) => GameState | undefined
+  /**
    * Prelude actions a mode adds to `faction`'s Prelude, beside the base rules' own: the
    * campaign's spending of a Golem. Each comes back to `then`, the Prelude, when it is done.
    */

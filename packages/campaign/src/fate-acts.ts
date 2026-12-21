@@ -7,8 +7,9 @@
  *
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
- * them. The eight "A" fates are built for Act I and the eight "B" fates for Act II. Any other fate
- * dealt for Act II or Act III is inert (`fateActOf`).
+ * them. The eight "A" fates are built for Act I and the eight "B" fates for Act II. The Admiral, an
+ * "A" fate, is built for Act II too, for a player who completes their objective and keeps it
+ * (docs/29). Any other fate dealt for Act II or Act III is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -19,6 +20,7 @@ import { ADVOCATE_ACT_ONE } from './advocate.js'
 import { BELIEVER_ACT_ONE } from './believer.js'
 import { BLIGHT_SPEAKER_ACT_TWO } from './blight-speaker.js'
 import { CARETAKER_ACT_ONE } from './caretaker.js'
+import { ADMIRAL_ACT_TWO } from './command-chaos.js'
 import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { HEGEMON_ACT_TWO } from './hegemon.js'
@@ -67,7 +69,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   advocate: { 1: ADVOCATE_ACT_ONE },
   caretaker: { 1: CARETAKER_ACT_ONE },
   partisan: { 1: PARTISAN_ACT_ONE },
-  admiral: { 1: ADMIRAL_ACT_ONE },
+  admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO },
   believer: { 1: BELIEVER_ACT_ONE },
   pathfinder: { 2: PATHFINDER_ACT_TWO },
   hegemon: { 2: HEGEMON_ACT_TWO },
@@ -101,6 +103,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
   warden: { 2: 20 },
+  admiral: { 2: 22 },
 }
 
 /**

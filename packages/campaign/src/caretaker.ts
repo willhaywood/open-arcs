@@ -467,8 +467,8 @@ export function golemPreludes(state: GameState, faction: FactionId, then: Action
 
 /**
  * Spend an Awake Golem in the Prelude. It flips Sleeping and is released, for `settleGolems` to
- * place before anything else happens; the Caretaker advances whether or not its action is taken;
- * and then the player is asked about its action.
+ * place before anything else happens; in Act I the Caretaker advances whether or not its action is
+ * taken; and then the player is asked about its action.
  */
 export function performGolemSpend(
   state: GameState,
@@ -486,7 +486,7 @@ export function performGolemSpend(
     golem,
     false,
   )
-  const keeper = caretaker(next)
+  const keeper = next.act === 1 ? caretaker(next) : undefined
   if (keeper !== undefined) next = advance(next, keeper, FOR_A_GOLEM_SPENT, `${faction} spending a Golem`)
   return { state: next, continue: golemActionAsk(next, faction, golem, then) }
 }

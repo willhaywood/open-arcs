@@ -39,6 +39,9 @@
  * booklet: in force from the Admiral's setup until a failed Resolution card scraps it, whoever
  * holds the fate. A game begun before resolves it while anyone holds the Admiral fate, as it did.
  *
+ * This is the Admiral's Act I. An Admiral kept for Act II has the objective and the Vox card of
+ * `command-chaos.ts`, and no step here moves their marker.
+ *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `movement.ts` or `module.ts`: they
  * import it. The objective's `advance` is passed in.
  */
@@ -83,6 +86,9 @@ export const IMPERIAL_FOUNDRIES = 'f07-03'
 export const ADMIRAL_RESOLVED_FROM = 15
 
 type Advance = (state: GameState, faction: FactionId, by: number, why: string) => GameState
+
+/** The Admiral while Act I's objective card is theirs. In Act II a kept one has another (`command-chaos.ts`). */
+const actOneAdmiral = (state: GameState): FactionId | undefined => (state.act === 1 ? admiral(state) : undefined)
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
@@ -214,7 +220,7 @@ const imperialShipsOnMap = (state: GameState): number =>
  * the Admiral is a regent and winning an ambition.
  */
 export function afterPlacing(before: GameState, result: RuleResult, advance: Advance): RuleResult {
-  const who = admiral(result.state)
+  const who = actOneAdmiral(result.state)
   if (who === undefined) return result
   const placed = imperialShipsOnMap(result.state) - imperialShipsOnMap(before)
   if (placed <= 0 || !isRegent(result.state, who) || !winningAmbition(result.state, who)) return result
@@ -229,7 +235,7 @@ export function afterPlacing(before: GameState, result: RuleResult, advance: Adv
  * the fleet. Kept until the next battle's roll, so the hits and the ransack after it read it.
  */
 export function noteImperialAttack(state: GameState, action: Action): GameState {
-  const who = admiral(state)
+  const who = actOneAdmiral(state)
   if (who === undefined) return state
   const attacker = action['faction'] as FactionId
   const fleet = battleFleet(state, action['system'] as SystemId, attacker)
@@ -246,7 +252,7 @@ const trophiesOf = (state: GameState, faction: FactionId): number =>
  * a battle they attack with Imperial ships, while a regent. Galactic Rifles is not a battle.
  */
 export function afterTrophies(before: GameState, action: Action, result: RuleResult, advance: Advance): RuleResult {
-  const who = admiral(before)
+  const who = actOneAdmiral(before)
   if (who === undefined || !campaignState(before).imperialAttack) return result
   if (action.type === 'battle/hit' && (action['ctx'] as { rifles?: boolean }).rifles === true) return result
   const taken = trophiesOf(result.state, who) - trophiesOf(before, who)

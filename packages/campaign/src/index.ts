@@ -33,9 +33,9 @@ export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
 // `advance` writes the log line the web app's objective callout reads (`objectiveMoves`).
-export { FATE, actDrawnFor, actTwoCard, advance, fateOf, fatesForSeats, objectiveOf } from './fates.js'
+export { FATE, actDrawnFor, actTwoCard, advance, fateInfo, fateOf, fatesForSeats, objectiveOf } from './fates.js'
 export { nextFateOf } from './choose-fate.js'
-export type { FateInfo } from './fates.js'
+export type { FateActInfo, FateInfo } from './fates.js'
 export { FATE_ACTS, isBuilt, resolutionApplies } from './fate-acts.js'
 export type { Advance, FateAct } from './fate-acts.js'
 export { COURT_SCRAP, describeEffect } from './effects.js'
@@ -64,6 +64,13 @@ export { notApplied, resolutionOf } from './resolution.js'
 export { EVENT_CONTINUE } from './steps.js'
 export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
 export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'
+export {
+  ADMIRAL_ACT_TWO_OBJECTIVE,
+  FOR_AN_OUTLAW_PIECE,
+  FOR_A_PLANET,
+  FOR_A_REGENT_AGENT,
+  officersAt,
+} from './command-chaos.js'
 export { ADVOCATE_OBJECTIVE } from './advocate.js'
 export {
   ACTION_SCRAP,

@@ -8,6 +8,7 @@
 
 import {
   ACT_TWO_FATES,
+  ADMIRAL_OBJECTIVE,
   ADVOCATE_OBJECTIVE,
   FATE,
   FATES,
@@ -24,11 +25,13 @@ import {
   withCampaignState,
 } from '@arcs/campaign'
 import {
+  COMMAND_CHAOS,
   CourtPile,
   DEALMAKERS,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
+  IMPERIAL_OFFICERS,
   PARADE_FLEETS,
   SPORE_SHIPS,
   SYCOPHANTS,
@@ -304,6 +307,55 @@ describe('a fate, read off the game', () => {
       start: 12,
       cards: [{ id: SYCOPHANTS, name: 'Sycophants', kind: 'guild', holder: 'red', where: 'held by red' }],
     })
+  })
+})
+
+describe('the Admiral kept for Act II', () => {
+  /** Red the Admiral, in Act I or kept for Act II, holding Imperial Officers. */
+  const admiral = (act: 1 | 2): GameState => {
+    const base = campaign(FOUR, 'blue')
+    return withCampaignState(
+      { ...base, act, courtCards: place(base.courtCards, [IMPERIAL_OFFICERS], CourtPile.secured('red')) },
+      { fates: { ...campaignState(base).fates, red: 'admiral' }, objectives: { red: act === 1 ? 9 : 24 } },
+    )
+  }
+
+  it("has the act's objective and marker, and the card it still holds from Act I", () => {
+    expect(fateSheet(admiral(1), 'red')).toMatchObject({ act: 1, objective: 'Prove Yourself as a New Admiral', left: 9, start: ADMIRAL_OBJECTIVE[4] })
+    expect(fateSheet(admiral(2), 'red')).toMatchObject({
+      act: 2,
+      objective: "Expand the Navy's Holdings",
+      left: 24,
+      start: 30,
+      cards: [{ id: IMPERIAL_OFFICERS, holder: 'red', where: 'held by red' }],
+    })
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state: admiral(2), current: 'red' }))
+    expect(html).toContain('Expand the Navy&#x27;s Holdings')
+    expect(html).toContain('6/30')
+    expect(html).toContain('2 for each Regent agent captured')
+    expect(html).not.toContain('Prove Yourself as a New Admiral')
+  })
+
+  it("reads Act II's cards first, then what it has from Act I, by the sheet's act", () => {
+    const faces = (act: 1 | 2) => fateFaces('admiral', fateSheet(admiral(act), 'red')).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
+    expect(readInFull('admiral', 2)).toBe(true)
+    expect(faces(2)).toEqual([
+      ['Objective', 'f07/f07-12b.webp', undefined],
+      ['Fate card', 'fate/fate07.webp', undefined],
+      ['Setup', 'f07/f07-12a.webp', undefined],
+      ['Command Chaos', 'f07/f07-13.webp', 'into the Court at the setup of Act II'],
+      ['Imperial Officers', 'f07/f07-02.webp', 'held by red'],
+      ['Use Imperial Foundries', 'f07/f07-03.webp', 'an edict in the rules booklet'],
+      ['Honor Guard', 'f07/f07-05.webp', 'gained at the end of Act I, with the objective complete'],
+    ])
+    expect(faces(1)[0]).toEqual(['Objective', 'f07/f07-01b.webp', undefined])
+    expect(faces(1).map(([label]) => label)).not.toContain('Command Chaos')
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'admiral', sheet: fateSheet(admiral(2), 'red'), face: COMMAND_CHAOS, onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('Admiral: Command Chaos')
+    expect(html).toContain('from 30')
+    expect(html).toContain('Expand the Navy&#x27;s Holdings')
   })
 })
 

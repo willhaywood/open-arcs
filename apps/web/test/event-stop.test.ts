@@ -184,11 +184,11 @@ describe('reading a step', () => {
     expect(leftWords(alone)).toBe('the Flagship with nothing on its board')
   })
 
-  it('has a Crisis in its own words for each of the five Vox cards, the Merchant League, Claims of Nobility and the carried Vox cards', () => {
+  it('has a Crisis in its own words for each of the five Vox cards, the Merchant League, Claims of Nobility, and the Vox cards carried or added into Act II', () => {
     expect(Object.keys(CRISIS_RULE).sort()).toEqual([
       ...['cc11', 'cc12', 'cc13', 'cc14', 'cc15'],
       ...['f01-09', 'f02-05', 'f02-06', 'f02-07', 'f03-02', 'f04-11'],
-      ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f06-13', 'f06-14', 'f07-10', 'f08-17', 'f16-02'],
+      ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f06-13', 'f06-14', 'f07-10', 'f07-13', 'f08-17', 'f16-02'],
     ])
   })
 

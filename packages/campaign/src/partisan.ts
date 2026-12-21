@@ -152,10 +152,10 @@ export const PARTISAN_ACT_ONE: FateAct = {
 
 /**
  * "Sow Division in the Reach": after a step that may move the initiative marker, 1 if it came to
- * the Partisan from another player.
+ * the Partisan from another player. Act I's objective card: one kept for Act II has another.
  */
 export function afterInitiative(before: GameState, result: RuleResult, advance: Advance): RuleResult {
-  const who = partisan(result.state)
+  const who = result.state.act === 1 ? partisan(result.state) : undefined
   if (who === undefined) return result
   const was = before.initiativeOrder[0]
   const now = result.state.initiativeOrder[0]

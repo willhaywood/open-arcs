@@ -37,12 +37,12 @@ import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
 import {
   CLUES_TO_THE_PORTAL,
-  FATE,
   arsenalOf,
   HEARTH,
   LORD_TITLES,
   POLICY_NAME,
   campaignState,
+  fateInfo,
   favorsOf,
   fiefsOf,
   leagueHolder,
@@ -807,12 +807,12 @@ function CluesPill({ pathfinder, holder }: { pathfinder: FactionId; holder: Fact
  * A band across the board rather than a pill in the row, because a fate is the one thing on a
  * board every other player needs to understand: its objective marker is public, on the Power
  * track, and it moves on everyone's turns. What moves it is on hover, to keep the band to one
- * line and a bar; those lines are this project's summary (`FATE` in the campaign), and the cards
+ * line and a bar; those lines are this project's summary (`fateInfo` in the campaign), and the cards
  * are the rule, which a click opens.
  */
 function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Element {
   const [open, setOpen] = useState(false)
-  const info = FATE[sheet.fate]
+  const info = fateInfo(sheet.fate, sheet.act)
   const done = sheet.left === 0
   // A fate played inert has no marker: the band names it and its bar stays empty.
   const gone =
