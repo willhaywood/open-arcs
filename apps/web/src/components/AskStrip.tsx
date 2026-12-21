@@ -13,6 +13,7 @@
 
 import type { Continue } from '@arcs/engine'
 
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { ESCAPES, surfaceFor } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
@@ -49,7 +50,7 @@ export function AskStrip({
                 className="swatch"
                 style={{ background: colorOf(cont.winners[0]!), color: textOn(cont.winners[0]!) }}
               >
-                {cont.winners[0]}
+                {playerName(cont.winners[0]!)}
               </span>
             ) : null}
           </div>
@@ -103,7 +104,7 @@ export function AskStrip({
       <div className="at-inner">
         <div className="at-head">
           <span className="at-who" style={{ color: colorOf(cont.faction) }}>
-            {cont.faction}
+            {playerName(cont.faction)}
           </span>
           <span className="at-sub">{cont.prompt ?? 'Choose an action'}</span>
         </div>

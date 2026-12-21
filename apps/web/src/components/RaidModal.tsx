@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom'
 
 import { courtArt } from '../court-slot.js'
 import { dieArt } from '../dice-art.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { colorName, colorOf } from '../theme.js'
@@ -121,7 +122,7 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
         <div className="da-head" {...drag.handle}>
           <span className="da-title">Raid</span>
           <span className="da-prompt">
-            <span style={{ color: colorOf(ctx.faction as never) }}>{ctx.faction}</span> is raiding{' '}
+            <span style={{ color: colorOf(ctx.faction as never) }}>{playerName(ctx.faction)}</span> is raiding{' '}
             <span style={{ color: colorOf(ctx.enemy as never) }}>{colorName(ctx.enemy)}</span>
           </span>
           <span className="raid-purse">

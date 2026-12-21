@@ -31,6 +31,7 @@ import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { createPortal } from 'react-dom'
 
 import { useModalDrag } from '../modal-drag.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { asset } from '../assets.js'
 import { NEGOTIATION_ACTIONS, giftArt, giftPhrase } from '../summit.js'
@@ -49,7 +50,7 @@ const ORDER_TYPES = [
 function Who({ faction }: { faction: string }): JSX.Element {
   return (
     <span className="am-who" style={{ background: colorOf(faction), color: textOn(faction) }}>
-      {faction}
+      {playerName(faction)}
     </span>
   )
 }
@@ -462,7 +463,7 @@ export function SummitModal({ state, cont }: { state: GameState; cont: Continue 
           ) : null}
         </div>
         <div className="da-prompt">
-          <span style={{ color: colorOf(cont.faction) }}>{cont.faction}</span>
+          <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span>
           {cont.prompt !== undefined ? ` — ${cont.prompt}` : null}
         </div>
         <SummitBody state={state} cont={cont} />

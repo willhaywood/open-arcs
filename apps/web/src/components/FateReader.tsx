@@ -24,6 +24,7 @@ import { asset } from '../assets.js'
 import { actTwoArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
 import { objectiveProgress, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
+import { named, playerName } from '../names.js'
 import { colorOf } from '../theme.js'
 
 interface Face {
@@ -167,7 +168,7 @@ export function FateReaderBody({
           {sheet === undefined ? (
             forActTwo ? 'Fate for Act II' : 'Fate'
           ) : (
-            <span style={{ color: colorOf(sheet.faction) }}>{sheet.faction}&rsquo;s fate</span>
+            <span style={{ color: colorOf(sheet.faction) }}>{playerName(sheet.faction)}&rsquo;s fate</span>
           )}
         </div>
 
@@ -198,7 +199,7 @@ export function FateReaderBody({
               onClick={() => onFace(f.key)}
             >
               <span>{f.label}</span>
-              {f.note !== undefined ? <em>{f.note}</em> : null}
+              {f.note !== undefined ? <em>{named(f.note)}</em> : null}
             </button>
           ))}
         </div>

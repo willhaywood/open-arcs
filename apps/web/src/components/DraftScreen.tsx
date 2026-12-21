@@ -19,6 +19,7 @@ import { leaderPool, lorePool } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { SetupBoard } from './SetupBoard.js'
 import { colorOf, figureArt } from '../theme.js'
@@ -181,7 +182,7 @@ export function DraftScreen({
         <SetupBoard board={state.board.name} compact />
         <span className="draft-turn">
           <span className="draft-who" style={{ color: colorOf(faction) }}>
-            {faction}
+            {playerName(faction)}
           </span>
           <span className="draft-what">
             {needsLeader ? 'takes a leader' : 'takes a lore card'}
@@ -305,7 +306,7 @@ function DraftCardView({
       }`}
       style={taken ? { ['--owner']: colorOf(card.owner!) } as React.CSSProperties : undefined}
       onClick={() => onRead(card.id)}
-      title={taken ? `${card.name} — taken by ${card.owner}` : `${card.name} — click to read`}
+      title={taken ? `${card.name} — taken by ${playerName(card.owner!)}` : `${card.name} — click to read`}
       aria-label={faceUp ? card.name : 'Face-down card'}
     >
       <span className="dc-inner">
@@ -319,7 +320,7 @@ function DraftCardView({
             {figureArt(card.owner!, 'ship') !== null ? (
               <img className="draft-owner-mark" src={figureArt(card.owner!, 'ship')!} alt="" />
             ) : null}
-            {card.owner}
+            <span className="draft-owner-name">{playerName(card.owner!)}</span>
           </span>
         ) : null}
       </span>

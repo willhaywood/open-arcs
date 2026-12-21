@@ -173,6 +173,32 @@ button {
   display: flex;
   gap: 8px;
 }
+/* A box a player, edged and lettered in their color like the plate the name ends up on. */
+.ng-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ng-name {
+  min-width: 0;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid;
+  border-radius: 9px;
+  font: 700 13px var(--font-display);
+}
+.ng-name::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
+.ng-name[aria-invalid='true'] {
+  outline: 1px solid #e5887e;
+}
+.ng-name-note {
+  color: #e5887e;
+  font-size: 12px;
+  font-style: normal;
+}
 .seg button {
   flex: 0 0 66px;
   padding: 9px;
@@ -411,6 +437,23 @@ button {
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.14em;
+  max-width: 270px;
+}
+/*
+ * A name is up to 16 characters, where "yellow" was the longest word any of these held. It is cut
+ * where it would push what stands beside it (the boards' plates have their own rule, below).
+ */
+.turn-badge-who,
+.seat-name,
+.seat-wait,
+.draft-owner-name,
+.am-who,
+.il-chip,
+.mp-seat,
+.ng-fate-seat {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Narrow screens give up the center slot rather than a third row of header. */
 @media (max-width: 900px) {
@@ -490,14 +533,29 @@ button {
   color: var(--muted);
 }
 /* The faction's own colour identifies the seat, the way it does on the player boards and the
-   court rail — boxed so it reads as a token rather than as another caption in the row. */
+   court rail — boxed so it reads as a token rather than as another caption in the row. A button:
+   it is where a seat sets its name. */
 .seat-who {
-  padding: 2px 7px 1px;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  padding: 2px 6px 1px 7px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: none;
   border: 1px solid;
   border-radius: 3px;
   /* Fixed so the badge does not shuffle the toolbar sideways between "red" and "yellow". */
   min-width: 62px;
-  text-align: center;
+}
+.seat-who:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.seat-pencil {
+  letter-spacing: 0;
+  opacity: 0.75;
 }
 /* The one live cue in the row. Gold rather than --accent: docs/10 reserves the blue for what is
    clickable, and this is telling you to look at the board, not offering a control. */
@@ -509,6 +567,55 @@ button {
 }
 .seat-watching .seat-label {
   color: var(--gold-dim);
+}
+.seat-name {
+  max-width: 110px;
+}
+.seat-wait {
+  max-width: 270px;
+}
+/*
+ * Whoever is waited on is named once. The turn badge does it, and only where a narrow screen hides
+ * that does the seat's own "waiting for" show: with both, a longer name pushed the toolbar onto a
+ * second line at 1440px, and the map changed size as the turn passed.
+ */
+@media (min-width: 901px) {
+  .seat-wait {
+    display: none;
+  }
+}
+.topbar:has(.seat-badge) .turn-badge-who {
+  max-width: 128px;
+}
+/* Under the badge and over the board, like the toolbar's menu, so the bar keeps its one row. */
+.seat-badge {
+  position: relative;
+}
+.seat-name-form {
+  position: absolute;
+  top: calc(100% + 11px);
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 270px;
+  padding: 10px;
+  background: #0b0d13;
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.seat-name-form .ng-name {
+  flex: 1;
+  min-width: 0;
+}
+.seat-name-problem {
+  width: 100%;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #e5887e;
 }
 
 .toolbar {
@@ -1738,6 +1845,20 @@ button {
   color: color-mix(in srgb, var(--faction) 76%, #fff);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
+/*
+ * A name longer than any color word is as wide as the row has room for, and is cut before a board
+ * is pushed off the end: down to the width of "yellow", which every board already allows for.
+ * Broken at any letter and held to one line, because a line that cannot break is never narrower
+ * than its text. Hovering reads it in full.
+ */
+.pb-name-text.long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  word-break: break-all;
+  min-width: 62px;
+}
 .pb-name.mini {
   padding: 1px 8px 2px 5px;
   gap: 4px;
@@ -2791,6 +2912,9 @@ button {
   }
   .mini-boards {
     flex: 0 0 auto;
+  }
+  .pb-name-text.long {
+    max-width: 110px;
   }
 }
 
@@ -6311,9 +6435,9 @@ button {
  * filled chips are how the game marks a seat that is *in play*, and these are addresses.
  */
 .mp-seat {
-  /* Fixed, not min-width: the longest label is "watching", and ragged chips make the links below
-     them fail to line up — which is the column anyone actually reads. */
-  width: 92px;
+  /* Fixed, not min-width: ragged chips make the links below them fail to line up, and that is the
+     column anyone actually reads. Wide enough for most names with their color, "Alex (red)". */
+  width: 170px;
   box-sizing: border-box;
   flex: none;
   padding: 5px 9px;
@@ -7220,7 +7344,7 @@ button {
   gap: 12px;
 }
 .ng-fate-seat {
-  width: 70px;
+  width: 150px;
   font-family: var(--font-display);
   font-size: 11px;
   font-weight: 700;

@@ -35,6 +35,10 @@ Everything the UI and the arena do goes through it, so the journal is always aut
 `startGame` leaves the journal empty — setup is internal, forced, and reconstructed on
 replay rather than recorded.
 
+Players' names (docs/10, "Names") are saved as `options.names`, a color to a name. The engine never
+reads them: the journal, the log and the state hold colors, so the same game replays the same with
+names, without them, or with different ones. A save from before names has none and shows colors.
+
 Saves are versioned (`SAVE_VERSION`); `loadGame` rejects a wrong version or malformed JSON
 with a clear message rather than replaying garbage.
 

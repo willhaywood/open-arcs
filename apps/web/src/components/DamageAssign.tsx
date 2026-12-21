@@ -29,6 +29,7 @@ import { seatsOnMap } from '@arcs/campaign'
 import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
+import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { SEAT_ART, colorOf, figureArt, piecesName } from '../theme.js'
 import { useRoll } from './Dice3D.js'
@@ -179,7 +180,7 @@ function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): stri
           ? piecesName(ctx.enemy, 'buildings')
           : boarded < hits.length
             ? `${piecesName(ctx.enemy, 'buildings')}, here or on the Flagship board`
-            : `${ctx.enemy}'s Flagship board`
+            : `${playerName(ctx.enemy)}'s Flagship board`
       }`
   }
 }
@@ -261,12 +262,12 @@ export function DamageAssign({
              */
             <div className="da-note da-note-card">
               <CardPill id={RAILGUN_ARRAYS} kind="lore" owner={ctx.enemy as FactionId} />
-              <span>{ctx.enemy} strikes first, before you collect any dice.</span>
+              <span>{playerName(ctx.enemy)} strikes first, before you collect any dice.</span>
             </div>
           ) : null}
           {(ctx.intercepted ?? 0) > 0 ? (
             <div className="da-note">
-              Intercepted — {ctx.intercepted} of those self-hits are {ctx.enemy} striking back.
+              Intercepted — {ctx.intercepted} of those self-hits are {playerName(ctx.enemy)} striking back.
             </div>
           ) : null}
 
@@ -451,7 +452,7 @@ function PieceCell({
       : figureArt(piece.color, seat ? SEAT_ART : (PIECE_ART[piece.piece] ?? 'ship'), status === 'damaged')
 
   const selectable = action !== undefined
-  const name = `${piece.color} ${piece.piece}${seat ? ' with a Seat' : ''}`
+  const name = `${named(`${piece.color} ${piece.piece}`)}${seat ? ' with a Seat' : ''}`
   const title = selectable ? `${status === 'damaged' ? 'Destroy' : 'Damage'} ${name}` : `${name} — ${status}`
 
   return (

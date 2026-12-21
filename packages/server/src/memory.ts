@@ -12,6 +12,8 @@
 
 import { actorOf } from './actor.js'
 import { randomId } from './ids.js'
+import { isTaken } from './names.js'
+import type { Names } from './names.js'
 import type {
   AppendResult,
   CreatedGame,
@@ -19,6 +21,7 @@ import type {
   GameStore,
   GameTail,
   OnAppend,
+  RenameResult,
   Seat,
   SeatToken,
   TakeBack,
@@ -32,16 +35,18 @@ interface Game {
   readonly journal: string[]
   /** What `undo` removed, oldest first. */
   readonly record: TakeBack[]
+  /** The seats that have a name. */
+  names: Names
   readonly watchers: Set<OnAppend>
 }
 
 export class MemoryStore implements GameStore {
   private readonly games = new Map<GameId, Game>()
 
-  async create(options: unknown, factions: readonly string[]): Promise<CreatedGame> {
+  async create(options: unknown, factions: readonly string[], names: Names = {}): Promise<CreatedGame> {
     const gameId = randomId()
     const seats = factions.map((faction) => ({ faction, seatToken: randomId() }))
-    this.games.set(gameId, { options, seats, journal: [], record: [], watchers: new Set() })
+    this.games.set(gameId, { options, seats, journal: [], record: [], names, watchers: new Set() })
     return { gameId, seats }
   }
 
@@ -56,6 +61,7 @@ export class MemoryStore implements GameStore {
       entries: game.journal.slice(from),
       length: game.journal.length,
       takeBacks: game.record.length,
+      names: game.names,
       // The record only from the start: see `GameTail.record`.
       ...(from === 0 ? { record: [...game.record] } : {}),
       // Spread rather than assign: `exactOptionalPropertyTypes` makes an explicit `undefined`
@@ -112,6 +118,18 @@ export class MemoryStore implements GameStore {
     const length = game.journal.length
     for (const watcher of game.watchers) watcher(length)
     return { ok: true, length, takeBacks: game.record.length }
+  }
+
+  async rename(gameId: GameId, seatToken: SeatToken, name: string): Promise<RenameResult> {
+    const game = this.games.get(gameId)
+    if (game === undefined) return { ok: false, reason: 'no-such-game' }
+    const seat = game.seats.find((s) => s.seatToken === seatToken)
+    if (seat === undefined) return { ok: false, reason: 'bad-seat' }
+    const factions = game.seats.map((s) => s.faction)
+    if (name !== '' && isTaken(name, seat.faction, factions, game.names)) return { ok: false, reason: 'taken' }
+    const { [seat.faction]: _old, ...others } = game.names
+    game.names = name === '' ? others : { ...others, [seat.faction]: name }
+    return { ok: true, names: game.names }
   }
 
   subscribe(gameId: GameId, onAppend: OnAppend): Unsubscribe {

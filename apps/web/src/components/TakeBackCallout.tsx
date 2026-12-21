@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
+import { named, playerName } from '../names.js'
 import type { TakeBackNotice } from '../store.js'
 import { colorOf } from '../theme.js'
 
@@ -48,9 +49,9 @@ export function TakeBackCallout({ notices }: { notices: readonly TakeBackNotice[
           className={`takeback-callout${taken.lock !== undefined ? ' flagged' : ''}`}
           style={{ '--seat-color': colorOf(taken.faction ?? '') } as CSSProperties}
         >
-          <span className="takeback-callout-who">{taken.faction ?? 'A player'}</span>
-          <span className="takeback-callout-what">took back: {taken.label}</span>
-          {taken.lock !== undefined ? <span className="takeback-callout-flag">after {taken.lock}</span> : null}
+          <span className="takeback-callout-who">{playerName(taken.faction ?? 'A player')}</span>
+          <span className="takeback-callout-what">took back: {named(taken.label)}</span>
+          {taken.lock !== undefined ? <span className="takeback-callout-flag">after {named(taken.lock)}</span> : null}
         </div>
       ))}
     </div>

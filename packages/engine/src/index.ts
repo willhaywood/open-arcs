@@ -172,6 +172,12 @@ export interface NewGameOptions {
    * section 7).
    */
   readonly rulesVersion?: number
+  /**
+   * What the players call themselves, by seat, for the seats that have a name. Here so that a save
+   * carries them. The engine never reads them: its log, its prompts and the journal go by color,
+   * and the client puts the names in as it draws (docs/10, "Names").
+   */
+  readonly names?: Readonly<Partial<Record<FactionId, string>>>
 }
 
 /**

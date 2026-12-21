@@ -24,6 +24,7 @@
 import type { Action, Continue } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { colorOf } from '../theme.js'
 import { LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
@@ -73,7 +74,7 @@ export function LearnedScreen({ cont }: { cont: Continue }): JSX.Element | null 
         <span className="draft-title">Learned</span>
         <span className="draft-turn">
           <span className="draft-who" style={{ color: colorOf(faction) }}>
-            {faction}
+            {playerName(faction)}
           </span>
           <span className="draft-what">
             keeps {keepCount} of {drawn.length} — the rest are scrapped

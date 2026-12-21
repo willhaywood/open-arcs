@@ -205,3 +205,45 @@ describe('GameObject take-backs', () => {
     ])
   })
 })
+
+/** Player names on a Durable Object (docs/17 section 7b): a table added while games are live. */
+describe('GameObject player names', () => {
+  const post = (path: string, body: unknown): Request =>
+    new Request(`https://do${path}`, { method: 'POST', body: JSON.stringify(body) })
+  const read = async (object: GameObject): Promise<GameTail> =>
+    (await (await object.fetch(new Request('https://do/read?since=0'))).json()) as GameTail
+
+  it('gives a game stored before names existed the table, empty, and names a seat in it', async () => {
+    const state = new FakeState()
+    // The storage of a game already in play, take-backs and all, without the names table.
+    state.storage.sql.exec('CREATE TABLE game (id INTEGER PRIMARY KEY CHECK (id = 1), options TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE seat (ord INTEGER PRIMARY KEY, faction TEXT NOT NULL, token TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE journal (idx INTEGER PRIMARY KEY, action TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE take_back (ord INTEGER PRIMARY KEY, idx INTEGER NOT NULL, action TEXT NOT NULL)')
+    state.storage.sql.exec('INSERT INTO game (id, options) VALUES (1, ?)', '{"seed":7}')
+    state.storage.sql.exec('INSERT INTO seat (ord, faction, token) VALUES (0, ?, ?)', 'red', 'red-token')
+    state.storage.sql.exec('INSERT INTO journal (idx, action) VALUES (0, ?)', 'x')
+
+    const object = new GameObject(state)
+    expect(await read(object)).toMatchObject({ entries: ['x'], names: {} })
+    await object.fetch(post('/rename', { seatToken: 'red-token', name: 'Alex' }))
+    // A second object over the same storage is the first one woken from hibernation.
+    expect(await read(new GameObject(state))).toMatchObject({ entries: ['x'], takeBacks: 0, names: { red: 'Alex' } })
+  })
+
+  it('pushes a rename as the names alone, and nothing when it is refused', async () => {
+    const state = new FakeState()
+    const object = new GameObject(state)
+    const seats = [
+      { faction: 'red', seatToken: 'red-token' },
+      { faction: 'blue', seatToken: 'blue-token' },
+    ]
+    await object.fetch(post('/create', { options: {}, seats, names: { blue: 'Sam' } }))
+    const sent: string[] = []
+    state.acceptWebSocket({ send: (m: string) => sent.push(m), close: () => {} })
+
+    await object.fetch(post('/rename', { seatToken: 'red-token', name: 'Alex' }))
+    await object.fetch(post('/rename', { seatToken: 'red-token', name: 'Sam' }))
+    expect(sent.map((m) => JSON.parse(m) as unknown)).toEqual([{ names: { red: 'Alex', blue: 'Sam' } }])
+  })
+})

@@ -33,6 +33,7 @@ import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/eng
 import { useState } from 'react'
 
 import { courtArt } from '../court-slot.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
@@ -172,7 +173,7 @@ export function PreludeScreen({
         <div className="pr-head" title="Spend resources before acting">
           <span className="da-title">Prelude</span>
           <span className="pr-who" style={{ color: colorOf(faction as FactionId) }}>
-            {faction}
+            {playerName(faction)}
           </span>
         </div>
 
