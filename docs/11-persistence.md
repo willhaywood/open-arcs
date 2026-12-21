@@ -132,7 +132,7 @@ The versions so far, all named after the fact:
 | 14 | PR #171 | the same five; the Steward's Act I Resolution card is applied |
 | 15 | PR #173 | the same five; the Admiral's Act I Resolution card is applied, and Use Imperial Foundries follows the rules booklet |
 | 16 | PR #176 | the same five; provoking Outrage discards the matching resource on Ancient Holdings too |
-| 17 | this change | the same five; an Outrage provoked with no agent in supply takes the next one back |
+| 17 | PR #177 | the same five; an Outrage provoked with no agent in supply takes the next one back |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
