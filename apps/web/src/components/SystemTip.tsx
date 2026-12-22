@@ -1,5 +1,6 @@
 /**
- * The map's hover: who controls the system under the pointer, in icons (`system-control.ts`).
+ * The map's hover: who controls the system under the pointer and the ships there, in icons
+ * (`system-control.ts`).
  *
  * Nothing is drawn on the map for it, and there are no hit areas: the system under the pointer is
  * the one with the nearest placement point (board-topology `render.placements`, well-spread points
@@ -151,7 +152,7 @@ export function SystemTip({
       ) : null}
       {control.fresh.length > 0 ? (
         <div className="sys-tip-row">
-          <span className="sys-tip-label">Ships</span>
+          <span className="sys-tip-label">{control.damaged.length > 0 ? 'Fresh' : 'Ships'}</span>
           {control.fresh.map((f) => (
             // Beside a fresh Imperial ship the players' ships decide nothing, so they are dimmed.
             <span key={f.color} className={`sys-tip-count${control.imperial && f.color !== 'empire' ? ' dim' : ''}`}>
@@ -163,6 +164,17 @@ export function SystemTip({
               ) : null}
               {/* Campaign: their Flagship stands here, and counts as one fresh ship more. */}
               {f.flagship === true ? <FlagshipMark color={f.color} /> : null}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {control.damaged.length > 0 ? (
+        <div className="sys-tip-row">
+          <span className="sys-tip-label">Damaged</span>
+          {control.damaged.map((d) => (
+            <span key={d.color} className="sys-tip-count">
+              <Mark color={d.color} damaged />
+              {d.count}
             </span>
           ))}
         </div>
@@ -208,8 +220,8 @@ function FlagshipMark({ color }: { color: ColorId }): JSX.Element {
 }
 
 /** A color's ship, as the player boards mark a player: the Empire's is an Imperial ship. */
-function Mark({ color, badge = false }: { color: ColorId; badge?: boolean }): JSX.Element {
-  const art = figureArt(color, 'ship')
+function Mark({ color, badge = false, damaged = false }: { color: ColorId; badge?: boolean; damaged?: boolean }): JSX.Element {
+  const art = figureArt(color, 'ship', damaged)
   if (art === null) return <span className="sys-tip-none">{colorName(color)}</span>
   return <img className={badge ? 'sys-tip-badge' : 'sys-tip-ship'} src={art} alt={colorName(color)} />
 }

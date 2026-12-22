@@ -1,7 +1,7 @@
 /**
  * The map's hover (`system-control.ts`, `components/SystemTip.tsx`): who controls a system, the
- * fresh ships that decide it, who commands its Imperial ships, and which system is under the
- * pointer.
+ * fresh ships that decide it and the damaged ones that do not, who commands its Imperial ships, and
+ * which system is under the pointer.
  */
 
 import { campaignOptions, campaignState, fatesForSeats, flagshipOf, gainFlagship, withCampaignState } from '@arcs/campaign'
@@ -41,18 +41,38 @@ describe('a base game', () => {
         { color: 'red', count: 3 },
         { color: 'yellow', count: 1 },
       ],
+      damaged: [],
       imperial: false,
       commanders: undefined,
       scoring: undefined,
     })
   })
 
-  it('nobody on a tie or with no fresh ships; damaged ships are not counted', () => {
+  it('nobody on a tie or with no fresh ships; damaged ships are listed apart and decide nothing', () => {
     expect(systemControl(fleetsIn(base, s, { red: 2, yellow: 2 }), s).controller).toBeUndefined()
     expect(systemControl(fleetsIn(base, s, {}), s)).toMatchObject({ controller: undefined, fresh: [] })
     const fought = fleetsIn(base, s, { red: 1, yellow: 2 })
     const damaged = { ...fought, damaged: here(fought, s).filter((id) => id.startsWith('yellow/')) }
-    expect(systemControl(damaged, s)).toMatchObject({ controller: 'red', fresh: [{ color: 'red', count: 1 }] })
+    expect(systemControl(damaged, s)).toMatchObject({
+      controller: 'red',
+      fresh: [{ color: 'red', count: 1 }],
+      damaged: [{ color: 'yellow', count: 2 }],
+    })
+  })
+
+  it('a color with both is in both lists, the most damaged first, and only the ships of this system', () => {
+    const fought = fleetsIn(base, s, { red: 3, yellow: 3 })
+    const of = (color: string): string[] => here(fought, s).filter((id) => id.startsWith(`${color}/`))
+    const away = base.board.systems.filter((x) => x !== s).flatMap((x) => here(fought, x))
+    const control = systemControl({ ...fought, damaged: [...of('red').slice(0, 1), ...of('yellow').slice(0, 2), ...away] }, s)
+    expect(control.fresh).toEqual([
+      { color: 'red', count: 2 },
+      { color: 'yellow', count: 1 },
+    ])
+    expect(control.damaged).toEqual([
+      { color: 'yellow', count: 2 },
+      { color: 'red', count: 1 },
+    ])
   })
 })
 
@@ -97,6 +117,7 @@ describe('a campaign', () => {
       controller: undefined,
       commanding: false,
       imperial: false,
+      damaged: [{ color: 'empire', count: imperial }],
       commanders: ['red', 'blue'],
       scoring: undefined,
     })
