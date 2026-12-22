@@ -1,0 +1,1658 @@
+# 30. Act III: the frame, the eight "C" fates, and the end of the campaign
+
+Status: **proposed 2026-12-23**. No code is written. The decisions of section 1 and the rulings of
+section 9 are open for the project owner, and each has a default, so no work waits on them. A
+design for the implementation sessions. It follows [24](24-act-two-frame.md) (the act frame and
+the draw), [26](26-flagship-fates.md) and [28](28-pacifist-peacekeeper-warden.md) (the fates drawn
+for Act II), [27](27-act-one-resolutions.md) (applying a Resolution card) and
+[29](29-kept-fates.md) (a kept fate's next act), whose decisions stand.
+
+How to read it: **Verified** means read in the source at main `7531833` on 2026-12-23.
+**Inference** means my conclusion, to be confirmed by the session that builds it. A page number is
+the campaign rulebook's ("p9"). The cards are paraphrased from the card notes in
+`docs/act2-digests/digest-f01-act3.md` to `digest-f24-act3.md` (kept out of commits), which were
+made from the card images with the publisher's errata and FAQ. Where the repository's image is
+the older printing, the errata is the rule ([24](24-act-two-frame.md) decision 6).
+
+**The reference.** The reference implementation's live build (0.8.161) plays the whole of Act III:
+the frame, all eight "C" fates, and Act III of all sixteen "A" and "B" fates with every card their
+Act II Resolution cards bring in. It was read from its compiled script on 2026-12-23, and the
+notes are beside the card notes: `hrf-live-act3-frame.md`, `hrf-live-act3-c-fates.md` and
+`hrf-live-act3-ab-fates.md`. Nothing was run. It is a second reading and no authority. Where it
+and a card differ, the card, the errata and the FAQ decide, and section 9.1 lists every default
+that differs from it on purpose. Three limits on what it can confirm:
+
+- It needs three or more players, so no two-player line of any card is exercised in it.
+- Some shared code was found and not read through: how its moves treat the map's center and a
+  broken gate, the six places Judge's Chosen acts, who may force consent in a Summit, and
+  whether a tie for first leaves a winner on its record.
+- No way for a Rival to look at one of the Pirate's Rumors was found in it.
+
+**What this covers.** Act III for all 24 fates, in four parts:
+
+- the frame: how Act III opens, its chapter's end, grand ambitions, final objectives, the
+  campaign's end, and a Flagship's Resettle (section 4);
+- the sixteen Act II Resolution cards, which are written and not yet applied (section 5);
+- the eight "C" fates: the Overlord (F17), Survivalist (F18), Redeemer (F19), Guardian (F20),
+  Naturalist (F21), Gate Wraith (F22), Conspirator (F23) and Judge (F24) (section 6);
+- Act III of the eight "B" fates (section 7) and the eight "A" fates (section 8).
+
+**What a session needs.** A session builds one PR of section 10. It reads sections 1 to 5, its
+fate's own section, and the rows of sections 4.9 and 9 that name the fate. Then it reads the
+fate's cards in `assets/images/fNN/`, its card notes, and its part of the reference notes, which
+give line numbers in the compiled script. The per-fate sections are short on purpose: they give
+the readings a card leaves open, and the card itself is the text to build from.
+
+## 1. Decisions
+
+Standing, taken by the project owner, and binding here:
+
+| From | Decision |
+| --- | --- |
+| [24](24-act-two-frame.md) decision 4 | The draw deals only fates whose act is built, and a player may keep a fate only if its next act is built. |
+| [24](24-act-two-frame.md) decision 6 | Where the repo's card image is the older printing, the publisher's errata is the rule. |
+| [24](24-act-two-frame.md) decision 7 | A development-only option deals unbuilt fates, which are inert. |
+| 2026-12-17 | A game keeps the rules it began under. Every older journal replays unchanged. |
+| The readiness review, item 7 | Power may go below 0, as in the rulebook's own example (p28). |
+| Standing practice | A new question is asked on the map or the board, not in the action pane. |
+
+Decision 3 of [24](24-act-two-frame.md), that the game stops after Act II with the "C" fates chosen
+by name, is what this work ends.
+
+New, for the project owner. Each has a default, so work is not held.
+
+| # | Question | Default |
+| --- | --- | --- |
+| 1 | When does Act III open to players? | As Act II did: to each table as soon as enough last-act fates are built for it, each PR under its own rules version, with nothing advertised. The alternative keeps Act III shut until a named milestone (section 4.1). |
+| 2 | In what order is it built? | The frame, then the eight "C" fates, then the sixteen "A" and "B" fates, each with its Act II Resolution card (section 10). |
+| 3 | What of a game begun before Act III's rules version? | It ends after Act II, as it does today. Nothing upgrades a game at an act's boundary. |
+| 4 | The last tie-break. | The rulebook's: an "A" fate over a "B" over a "C", then turn order. The reference uses turn order alone (section 4.8). |
+| 5 | Two fates keep a secret from the table through a whole act: the Pirate and the Conspirator. | Built on the Pathfinder's private question and cover, and placed last in their groups, so that what an online game hides from each seat can be settled before them (section 4.9). |
+| 6 | The words on the new-game screen. | No change until the last PR. The wording is the project owner's. |
+| 7 | The screen at the campaign's end. | The winner, how they won, and each player's fates and Power across the three acts (section 4.10). |
+
+## 2. What Act III is
+
+From the campaign rulebook, paraphrased.
+
+- **Who plays what (p28-29).** At the Intermission after Act II a player who completed their
+  objective draws one "C" Fate card and may keep their fate instead. A player who failed returns
+  their fate and draws two. So an "A" or "B" fate reaches Act III only by completing every objective
+  before it, and its Act III cards always follow the completed side of its Act II Resolution card. A
+  fate that failed still changes that game's Act III through the failed side, with nobody playing
+  it. A player who switches keeps everything of the old fate that is in play, a Flagship included,
+  returns their Favors, and scraps the rest of the old Fate Set.
+- **Setup (p7).** As Act II's, on the same table, Power included. Step A flips the two lowest
+  ambition markers. Steps B to F are the Court, the Blight on empty gates, the event die's Blight,
+  the two-player ambition boxes and each fate's setup card in turn order. In step G **only "C" fate
+  players place an objective marker.** Step H starts chapter 1.
+- **Four chapters (p8).** Acts I and II have three. No Power threshold ends an act, and no
+  Intermission follows Act III.
+- **Grand ambitions (p9).** In Act III an "A" or "B" fate has two, marked with gold crosshairs on
+  its objective card, and no objective marker. They are always active and never declared. They are
+  scored at each chapter's end at the same time as the declared ambitions. With one fulfilled the
+  player gains the lower Power printed under that chapter, and with both the higher. Rivals gain
+  nothing from them.
+
+  | Chapter | One fulfilled | Both |
+  | --- | --- | --- |
+  | 1 | 2 | 4 |
+  | 2 | 3 | 8 |
+  | 3 | 4 | 14 |
+  | 4 | 5 | 20 |
+
+- **The final objective (p9).** A "C" fate has an objective marker, as in the earlier acts. At the
+  end of a chapter, after the ambitions are scored, a "C" player whose marker is at 0 and who has
+  at least 1 Power wins the game at once, whatever anyone's Power. If several do, the one with the
+  most Power wins. Failing a final objective costs nothing.
+- **The winner (p8).** Otherwise the game ends after chapter 4, and the player with the most Power
+  wins. Power is one running total, halved at each Intermission. A tie goes to an "A" fate over a
+  "B" fate over a "C" fate, then to the earlier in turn order.
+- **Resettling a Flagship (p25).** Every "C" setup card opens with it, for a player who still has
+  a Flagship, and it is optional. (1) The Flagship board is cleared and returned, its cities and
+  starports going back to the player's supply, and the Flagship piece is replaced by a Loyal ship.
+  (2) The player places 1 city and 1 starport in empty building slots on the map, or in place of
+  Free buildings if no slot is empty. (3) With fewer than 8 Loyal ships on the map, they place
+  ships in systems with Loyal pieces until they have 8.
+
+## 3. What exists
+
+All verified.
+
+- **The sets and the chapters are data already.** `FATE_SETS`, `SET_OF_ACT` and `CHAPTERS_IN_ACT`
+  (`state.ts`) hold the eight "C" fates and Act III's four chapters. `FATE` (`fates.ts`) has all 24
+  fates with a name and a set number, and `actDrawnFor` gives the act a fate is drawn for, which is
+  the letter the last tie-break reads.
+- **One constant shuts Act III.** `LAST_ACT_PLAYED` is 2, and `nextActPlayable` (`next-act.ts`)
+  answers false for an act past it. `performActOver` then ends the game: `gameOver` names the
+  leader by the Power the act ended on (`actPower`) and says that the preview stops there.
+- **The "C" fates are drawn today.** `dealNextFates` (`choose-fate.ts`) runs at Act II's
+  Intermission as at Act I's. No "C" fate is built, so the pool is the whole set, each player picks
+  one by name, and the game ends.
+- **The turnover does not care which act it opens.** `performActSetup`, `performActBlight`,
+  `performActAmbitions`, `performFateSetUp` and `performActArrange` (`next-act.ts`) are steps A to
+  H for "the next act", and `nextAct` refuses only an act past the third. `chapterMarkers` already
+  gives Act III its markers: 5/3, 4/2 and 6/3 in chapter 1, and 4/2, 6/3 and 9/4 after it.
+- **The chapter's end is the campaign's.** `module.ts` answers `ambition/score` with
+  `advanceBeforeScoring` and then the scoring (`scoreCommonwealth`, which falls to the base rule),
+  and answers `ambition/check-win` with `performCheckAct`: `advanceForWins`,
+  `advanceForChapterEnd`, then the next chapter or, after the act's last, `beginIntermission`. In
+  Act III that branch would run an Intermission the rules do not have.
+- **A fate's act is a record.** `FateAct` (`fate-acts.ts`) has `setUp`, `onWin`, `beforeScoring`,
+  `onChapterEnd` and `resolve`, the last one required. `FATE_ACTS` holds Acts I and II for the "A"
+  fates, Act II for the "B" fates and nothing for the "C" fates. `BUILT_FROM` gives the rules
+  version each entry was built in, the last being the Founder's Act II at 30, and `isBuilt` reads
+  it. A fate that is not built for the act is inert (`fateActOf`).
+- **An objective marker stops at 0.** `advance` (`fates.ts`) moves a marker toward 0, never past
+  it and never back.
+- **All sixteen Act II Resolution cards are written, and none is applied.** Each Act II record's
+  `resolve` returns its card's effects (`effects.ts`), and `resolveFate` (`resolution.ts`) takes
+  the Power and logs the steps. `RESOLVED_FROM` has Act I entries only, so each card is logged as
+  not applied yet. Some of their effects are `custom` with no `apply`, which `applyEffects`
+  refuses.
+- **The base scoring leaves a thin record.** The engine's `performScore` (`rules/ambitions.ts`)
+  scores every declared ambition and returns the Trophies and Captives of a scored one in the same
+  action. It records each outright first place with its Power (`ambitionWins`). It records no tie
+  and no second place.
+- **A mode can bend declaring and scoring.** The engine asks its hooks `mayDeclare`,
+  `declaresAny`, `markerPlaced`, `afterDeclare`, `scoresPower`, `ambitionBonus` and `scoresAsOne`.
+  The ambitions themselves are a closed list of five names (`AMBITIONS`, the engine's `state.ts`).
+- **The Edicts resolve in number order** from one list (`edict-order.ts`), which holds 00, 02, 03,
+  20, 25, 45, 55 and 90 today.
+- **Some rules are keyed to an act.** The objective steps that [29](29-kept-fates.md) section 1.1
+  stopped test for Act I, the Act II objectives test for Act II, and `overseersSearch`
+  (`fate-acts.ts`) is keyed to Act II.
+- **Some of Act III's cards are designs the game already plays.** Sycophants is the Planet
+  Breaker's (`planet-breaker.ts`). The engine's `court.ts` has the base Court's Farseers, Relic
+  Fence, Galactic Bards, Mass Uprising, Secret Order, Prison Wardens, Call to Action,
+  Silver-Tongues, Skirmishers, Sworn Guardians and the four Unions, and a fate set's copy of one
+  can be a printing ([27](27-act-one-resolutions.md) section 2.3). Imperial Defectors, Lesser
+  Regents, Psionic Liaisons, Arsenal Keepers, the Pirate Fleet and Blight Looms are campaign cards
+  built for the earlier acts.
+- **"Resettle" is taken.** It is the action of the Planet Breaker's Refugees cards (`resettleAsk`,
+  `takesResettle`, `planet-breaker.ts`). The Flagship's step needs a name of its own in the code.
+- **The art is in the repository.** Every card of all 24 sets (`assets/images/fNN/`), the two new
+  ambition tiles (`ambition-edenguard.webp`, `ambition-blightkin.webp`), the four grand ambition
+  strips (`grand-ambitions-1.webp` to `-4.webp`, one a chapter), the Twisted Passage and the 18
+  broken-gate overlays (`map-twisted-passage.webp`, `map-broken-gate-*.webp`), and the tokens:
+  Bunkers, Pilgrims, the Portal, the four Rumor faces, the Ceasefire's two sides, the six Court
+  tokens and the Conspiracy faces. No loose Passage token was found; the overlays stand in for it.
+- **The screens stop at Act II.** `GameOverScreen.tsx` shows an act's end, the Intermission and
+  the leader's Power. The fate choice lists Act III's fates by name, with no reader
+  (`AskModal.tsx`).
+
+## 4. The frame
+
+Act III needs five things the earlier acts did not: a way in, a chapter's end with more steps, the
+grand ambitions, the final objective, and an end to the campaign. The turnover, the draw, the
+record per fate and the effects of [24](24-act-two-frame.md) carry all of it.
+
+### 4.1 Opening Act III
+
+1. **A rules version opens it.** `ACT_THREE_FROM` is the version of the frame's first PR.
+   `nextActPlayable` answers false for Act III in a game begun before it, whatever its options, and
+   `LAST_ACT_PLAYED` goes. The fates' own gates would shut out every older game by themselves,
+   except one begun with the development option, so this one line keeps every older journal ending
+   where it ended (decision 3).
+2. **From then on the draw decides, with no new code** ([24](24-act-two-frame.md) section 7).
+
+   | Built under the game's rules | What the table gets |
+   | --- | --- |
+   | Fewer "C" fates than players | The whole set dealt by name, and the game ends after Act II, as today. |
+   | As many "C" fates as players, or more | Act III. A player who failed draws two while cards last. A player who completed keeps their fate if its Act III is built, and otherwise takes their one card ([24](24-act-two-frame.md) section 7.2). |
+   | All eight "C" fates and all sixteen others | The printed rule. |
+
+3. **Each PR takes the next rules version**, as in [27](27-act-one-resolutions.md) and
+   [29](29-kept-fates.md): a fate's Act III in `BUILT_FROM[fate][3]`, and its Act II Resolution
+   card in `RESOLVED_FROM[fate][2]`. A game plays the Act III it began under.
+4. **What decision 1 costs.** A campaign begun between two PRs plays a narrower Act III to its
+   end: perhaps "C" fates alone, with the Resolution cards of the fates not yet built logged as not
+   applied. Act II was opened this way. **The alternative** builds every fate behind
+   `ACT_THREE_FROM` and sets that constant only when a milestone lands, with the tests and the save
+   script opening Act III through the development option. Then no table plays a partial Act III,
+   and none plays any until the milestone. The fates would need no version of their own.
+5. **The development option works as before.** Unbuilt fates are dealt and are inert: no setup, no
+   grand ambitions, no final objective. An inert fate can still win on Power. With the option, a
+   game on the frame alone plays Act III's four chapters to the campaign's end.
+
+### 4.2 The record per fate
+
+`FateAct` grows by what Act III asks and nothing else. The names are the building session's.
+
+```ts
+export interface FateAct {
+  // setUp, onWin, beforeScoring and onChapterEnd, as today.
+
+  /** Act III, an "A" or "B" fate: its two grand ambitions, in its card's order (p9). */
+  readonly grandAmbitions?: readonly [GrandAmbition, GrandAmbition]
+  /** The question of a fate whose grand ambitions are fulfilled by choice. `fulfilled` reads the answer. */
+  readonly chooseGrandAmbitions?: (state: GameState, faction: FactionId, then: Action) => RuleResult | undefined
+  /** Act III, a "C" fate: what the chapter's scoring is worth to its objective. */
+  readonly atScoring?: (table: GameState, faction: FactionId, places: Places) => Advance | undefined
+  /** A step of this fate's as scoring begins, which may ask. */
+  readonly asScoringBegins?: (state: GameState, faction: FactionId, then: Action) => RuleResult | undefined
+  /** A step of this fate's once everything is scored, before the game looks for a winner. */
+  readonly afterScoring?: (state: GameState, faction: FactionId, then: Action) => RuleResult | undefined
+  /** What this fate does as Act III ends, before the winner is found. */
+  readonly atActEnd?: (state: GameState, faction: FactionId, then: Action) => RuleResult | undefined
+  /** The Resolution card. Act III has none, so it becomes optional. */
+  readonly resolve?: (state: GameState, faction: FactionId, completed: boolean) => readonly Effect[]
+}
+
+export interface GrandAmbition {
+  readonly title: string
+  /** Whether it is fulfilled, and why, on the table as the chapter's scoring began. */
+  readonly fulfilled: (table: GameState, faction: FactionId, places: Places) => { met: boolean; why: string }
+}
+```
+
+- An "A" or "B" fate's Act III entry is `setUp` and `grandAmbitions`, and for a few a step.
+- A "C" fate's entry is `setUp`, which places the marker, and `atScoring`. Its win is the frame's
+  (section 4.7). The three objective hooks of the earlier acts each see one side of the scoring.
+  Several final objectives need both: what the table held as scoring began, and who then won.
+- `Places` is each scored ambition's first place, the players tied for it, and its second place.
+  The engine records outright wins only. **Inference:** `performScore` records the places beside
+  `ambitionWins`, which no base rule reads, so the campaign does not rank twice.
+- A fate's cards act as they do today, through the hooks `laws.ts` composes and the steps
+  `module.ts` routes ([24](24-act-two-frame.md) section 3.3).
+
+### 4.3 The act's setup
+
+Steps A to H are built. Act III changes six things in them.
+
+1. **Resettle comes first in step F**, for a player with a Flagship whose new fate is a "C" fate
+   (section 4.4). The frame asks it before the fate's own `setUp`, so no fate repeats it. The
+   reference does the same.
+2. **Step G.** A "C" fate's `setUp` places the marker. An "A" or "B" fate's sets none: its entry in
+   `objectives` stays undefined, so `advance` does nothing for it, and every screen that shows a
+   marker shows the grand ambitions instead (section 4.10).
+3. **Cards a setup puts on top of the Court deck** (Relic Fence, Passage Storms, Seek the Portal)
+   go there after step B has dealt the Court, so they begin in the deck. With two such setups, the
+   later in turn order ends on top (inference from p7: setup choices are made in turn order).
+4. **The two-player steps** on three setup cards return resources from ambition boxes. They follow
+   step E, which put them there.
+5. **Outrage is not cleared between acts or by a change of fate** (the FAQ under Partisan Seizing).
+   A setup step that tests for Outrage reads what the player has.
+6. **Act II's cards stay in force** where no card scraps them: a kept fate's, and a switched
+   fate's that are in play (p29). So each rule keyed to Act II is read again in the frame's first
+   PR. An objective's step stops with its marker. A card's rule goes on, and must not test the act.
+   `overseersSearch` is the one known case to settle.
+
+The Golems law wakes every Golem at an act's setup already ([29](29-kept-fates.md) section 1.7).
+
+### 4.4 Resettling a Flagship
+
+The rule is in section 2. In the code it is "the Flagship's Resettle" (`flagship-resettle`), as
+the Refugees have the plain name. Each ruling is a default; the reference does the same unless
+said.
+
+1. **Asked once**, in the player's place in turn order, before their fate's setup card, and never
+   again.
+2. **Only a switch to a "C" fate is asked.** A kept "B" fate keeps its Flagship. The four Flagship
+   fates are the Pathfinder, the Hegemon, the Planet Breaker and the Pirate
+   ([26](26-flagship-fates.md)).
+3. **The board is cleared**: every Upgrade and Armor goes to the player's supply as the city or
+   starport it is, repaired on the way as any piece sent home.
+4. **The Flagship becomes a ship** where it stood: one fresh ship from the supply, or none if the
+   supply is empty. The reference could not be read for whether the ship is fresh when the Flagship
+   was damaged.
+5. **The city and the starport are placed one at a time**, in the order the player likes, each in
+   any empty building slot on the map. The rulebook asks for no Loyal piece and no control there.
+   They are placed and not built, so they arrive fresh (inference). Only if no slot on the map is
+   empty does one replace a Free building of the player's choice, which goes to the Free supply.
+   With neither, it is not placed.
+6. **Ships up to 8**: while the player has fewer than 8 ships on the map and one in supply, they
+   place one in a system where they have a piece. The ship of ruling 4 counts toward the 8, and the
+   buildings of ruling 5 are pieces to place beside.
+7. **The player board has fewer open slots afterward**, as cities went back to it. The setup's
+   last step, where each player arranges their resources, settles the overflow
+   (`performActArrange`).
+8. **What needed the Flagship stops.** The reference takes Planting Banners from a Hegemon who
+   Resettles. **Inference:** every card of the four Flagship fates that names the Flagship is read
+   for a holder with none in the PR that builds this, and each either does nothing or is scrapped.
+9. **The questions are on the board and the map**: Resettle or keep on the Flagship board, then
+   the slots and the systems by clicking the map.
+
+### 4.5 The chapter's end
+
+Acts I and II keep their two steps exactly, so their journals replay. In Act III the same two
+moments become a chain, as the Intermission is, because some of it asks.
+
+1. **As scoring begins**, each fate's own step in turn order (`asScoringBegins`): The Arbiter's
+   gifts, and which Captives a holder of Vow of Survival or Happy Hosts will keep. The base
+   scoring returns Captives inside its one action, so that choice is made before it, when it is
+   already known whether Tyrant will be scored.
+2. **The declared ambitions are scored** by the base rule, under the fates' hooks (section 4.9),
+   after `advanceBeforeScoring` as today. The table as this step began is "the table as scoring
+   began" for everything below.
+3. **The grand ambitions that are chosen** are asked, in turn order (`chooseGrandAmbitions`): the
+   Caretaker's two scraps and the Pirate's two declarations.
+4. **The grand ambitions are paid** (section 4.6): those of step 3 by their answers, the rest as
+   tested on the table as scoring began, with this chapter's places.
+5. **The final objectives advance** (`atScoring`), on that table and those places. A count of
+   things the scoring returns, the Survivalist's Captives and the Guardian's vault among them, is
+   of the table as scoring began.
+6. **Each fate's step after scoring** in turn order (`afterScoring`): the Redeemer's Relics, the
+   Conspirator's reveal, the Magnate's Monopoly.
+7. **What comes back after all scoring**: the pieces on Blight Hunger, then the ships of The Dead
+   Live, whose card says after grand ambitions too.
+8. **After chapter 4 only**, each fate's `atActEnd`: the Pirate's Haven.
+9. **The final objectives are tested** (section 4.7). A winner ends the game here.
+10. **After chapter 4, the campaign's end** (section 4.8). Otherwise the next chapter.
+
+Four notes.
+
+- **Everything that reads the table as scoring began reads it in step 2's action.** The places,
+  the tests of step 4 and the advances of step 5 are functions of that table and of the places, so
+  they are worked out in the one action that scores and kept as results (met or not and why, or a
+  number of spaces). No copy of the table is kept. The later steps ask and apply.
+- **The chosen grand ambitions are asked after the declared ambitions are scored**, as the
+  reference asks them, so a Caretaker does not give up a lore card that the scoring was about to
+  count. Nothing the scoring returns bears on what they test.
+- **Simultaneous effects.** The FAQ on the Redeemer's objective has the player with the initiative
+  order effects that happen at the same time. **Default:** turn order, with a question to the
+  initiative holder only where the order changes an outcome. One case is known: the Relic Cartel's
+  discard against the Redeemer's scrap (section 6.3).
+- **The reference's order differs in two places** and comes to the same result in both. It moves
+  the end-of-chapter objectives before any ambition is scored, and it tests the grand ambitions
+  after the declared ambitions are paid. It returns Trophies and Captives later than either, at a
+  cleanup of its own, so its tests still see them, as steps 4 and 5 do here.
+
+### 4.6 Grand ambitions
+
+1. **Tested on the table as scoring began.** The rulebook scores them "at the same time as
+   declared ambitions". Read after the returns, the Pacifist's first, to hold no Trophies or
+   Captives, would be met by any chapter in which Tyrant and Warlord were scored.
+2. **"No Rival wins" and "the Commonwealth has won" read this chapter's places.** To win is to
+   take first place untied (p8). An ambition that was not declared is won by nobody.
+3. **Two fates fulfill theirs by choice**, the Caretaker and the Pirate, at step 3 of the
+   chapter's end. Each may decline.
+4. **Paid from the table in section 2**, by the chapter's number and the count fulfilled. One log
+   line for each player says which were met and why.
+5. **Portal Seekers** gives its holder one more fulfilled while they control the Portal (section
+   7.1). The FAQ gives it to a "C" player too, who is then paid for one. The count never pays past
+   two.
+6. **Rivals gain nothing, and an inert fate has none.**
+7. **Shown as the chapter runs** (section 4.10): two rows on the fate's callout, each with whether
+   it is met as things stand. One that waits on the scoring says so.
+
+### 4.7 The final objective
+
+1. **The marker is the earlier acts' marker.** `advance` serves seven of the eight "C" fates
+   unchanged. The Conspirator's can move away from 0, by a step of its own (section 6.7).
+2. **A marker does not pass 0.** The reference lets one go below and counts it as complete. The
+   Conspirator aside, nothing could bring it back, so the two agree in play.
+3. **The test**, at step 9 of every chapter's end: the player's fate is a "C" fate, their marker
+   is at 0, and they have at least 1 Power.
+4. **One such player wins.** Of several, the one with the most Power. **Level on Power, the
+   earlier in turn order** (the rulebook stops at most Power; the reference does this).
+5. **At 0 with no Power** a player has not won. Their marker stays, so they win at the first later
+   chapter's end at which they have 1 Power. After chapter 4 they are counted on Power like
+   everyone else.
+6. **It is not an "A" or "B" fate's**, even one holding Portal Seekers.
+7. **Failing it costs nothing**, and no Resolution card follows: Act III's `resolve` is absent and
+   `resolveFate` is not called.
+
+### 4.8 The campaign's end
+
+1. **After chapter 4 with no final objective won**, the player with the most Power wins. Power may
+   be below 0.
+2. **Level on Power**: the fate each player holds in Act III decides, "A" over "B" over "C"
+   (`actDrawnFor`), then the earlier in turn order as the chapter ended. The reference has no test
+   of the letter (decision 4).
+3. **The Pirate's Haven is settled first** (section 7.4), at the end of chapter 4 and before step
+   9, so its 10 Power counts for the final objectives and for the last count. The reference does
+   the same, and skips it when a final objective ends the game in an earlier chapter, as the card's
+   "at the end of Act III" then never comes.
+4. **The state records how the game was won**: by a final objective or on Power, and which
+   tie-break decided it, for the end screen.
+5. **A game that ended after Act II keeps its ending and its words.**
+
+### 4.9 What several fates lean on
+
+Each is built by the first PR that needs it and designed there. This table is so that PR builds it
+for the others too.
+
+| Piece | Who needs it | Note |
+| --- | --- | --- |
+| **A sixth and a seventh ambition**, Edenguard and Blightkin | Guardian, Naturalist | Any player who would declare Tycoon may declare Edenguard instead, and Empath, Blightkin. Each has a tile by that box, its own count by control, and the usual marker, ties and second place. `AMBITIONS` is closed at five. **Inference:** the engine's `Ambition` gains the two names, which no base game lists, and their counts come from a hook. |
+| **Declaring off the usual path** | Conspirator (no marker, a token in its place), Rebuke of the Keepers and Judge Sets Agenda (from an Edict, out of turn, the Judge with any unplaced marker) | The FAQ counts the Conspirator's as a declaration for cards that answer one. `afterDeclare` already carries those riders. |
+| **Scoring bent for one player** | Vow of Survival (first place pays as second, and no city bonus), Ire of the Tycoons (no Power from Tycoon), Guild Supremacy (Guild cards count twice, for everyone), Imperial Sponsor | `scoresPower` and `ambitionBonus` exist. Paying another place's Power is new. |
+| **Loyal tokens on the map** | Bunkers (two hits to damage and two to destroy), Pilgrims, agents on Rumors | Banners, Witnesses and the Portal are the built examples. Each new one is read against control, presence, hits, Breaking Worlds and the Intermission's sweep. |
+| **Agents scrapped for good** | Survivalist, Naturalist | A player's agent total shrinks, which the supply counts and the board must show. |
+| **Captives that are no rival's agent** | Green Vault (Material and Fuel, counting for Tyrant and Tycoon), Happy Hosts (ships) | Tyrant's count and the return of Captives both change. |
+| **New Summit actions** | Share Rumor (Pirate), Forgive (Pacifist), Broker Peace (Peacekeeper) | The Summit's Negotiation actions and consent from a third player are built ([29](29-kept-fates.md) section 1.4). |
+| **New Edicts**, one row each in `edict-order.ts` | 05 Imperial Sponsor, 10 Golems Sate Their Appetite, 15 Judge Sets Agenda, 25 Mass Call for Armistice, 34 Empire Balks at Peace, 35 Peace Dividends, 60 Rebuke of the Empaths, 65 Reach Rejects Overlord, 70 Rebuke of the Keepers, 75 Guilds Decry Terror, 80 Lords Gain Power, 85 Captive Release, 90 Set Lay Doctrine | 25 and 90 take the place of the edict of that number. |
+| **A secret kept through the act** | Pirate (four face-down Rumors, seen by a changing set of players), Conspirator (face-down tokens in ambition boxes, guessed at) | The Pathfinder's planet is the built example: a private question, and a cover on a shared screen. Decision 5. |
+| **Acting with another player's ships** | Judge's Chosen | New. Moves, battles and builds with pieces of two colors. |
+| **A map that changes shape** | Gate Wraith | Gates leave play, the map's center becomes a gate, and the way out follows the event die. |
+| **Pieces held on a card until scoring is over** | Blight Hunger, The Dead Live | The FAQ gives Blight Hunger the first claim. |
+| **A lore card leaving its holder** | The Caretaker's first grand ambition | The FAQ rules on Gate Stations, Gate Ports and Green Vault, as [29](29-kept-fates.md) section 6 did for a Summit. |
+
+### 4.10 Screens
+
+- **The fate's callout and reader.** For an "A" or "B" fate in Act III: its two grand ambitions as
+  rows, the Power this chapter pays for one and for both, and a mark on each that is met as things
+  stand. The strip for the chapter (`grand-ambitions-N.webp`) is the score chart, shown in the
+  reader. For a "C" fate: the marker as today, and the line that it wins at a chapter's end at 0
+  with 1 Power.
+- **The fate choice at the Intermission** shows the "C" cards in the reader, as the "B" cards are.
+- **The chapter's end** lists the grand ambitions paid beside the declared ones.
+- **The two new ambition tiles** sit by Tycoon and by Empath in the ambitions panel, while their
+  laws are in force.
+- **The campaign's end** (decision 7): the winner; how they won, a final objective or the most
+  Power, and the tie-break if one decided; and for each player their fate in each act, whether
+  each objective was completed, and their Power. It replaces "the preview stops here" for a game
+  that played Act III.
+- **The interlude** between chapters counts four in Act III, under the `act-3.webp` strip.
+- **The deploy's image trim** keeps the art of each set as its PR lands, as it was taught to for
+  Act II.
+- Each fate's own surfaces are in its section.
+
+### 4.11 Saves, versions and checks
+
+In every PR, beside the full test run and the typecheck:
+
+- **Every older journal replays unchanged.** A game begun before `ACT_THREE_FROM` still ends after
+  Act II, with or without the development option.
+- **A change in the engine** (the places, the two ambition names, a new hook) is proven by
+  same-seed base games that come out unchanged.
+- **Saves from the save script** for the fate's setup, each grand ambition or objective step, and
+  each new question, and real clicks on them in the browser.
+- **The Act II Intermission** of a game under the new version, with the Resolution applied on each
+  side, and of a game under the version before it, logged as not applied.
+
+## 5. The Act II Resolution cards
+
+Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
+They are where Act II hands over to Act III, and both sides matter to every table:
+
+- A fate that failed leaves cards in the Court deck and rules in the booklet with nobody playing
+  it. Half of what the sixteen cards do is this.
+- A player who completed and then takes a "C" fate keeps what the completed side gave them (p29).
+- A fate's Act III cards are written for a table where its completed side was applied.
+
+### 5.1 How one is applied
+
+1. **The record is written.** Each Act II entry's `resolve` already returns its card as effects
+   ([24](24-act-two-frame.md) section 6), and the Intermission logs every step today.
+2. **Applying it is three things**: `RESOLVED_FROM[fate][2]` set to the PR's rules version, an
+   `apply` on each `custom` effect, and the cards it brings in built. A game begun before that
+   version goes on logging the card as not applied.
+3. **It rides with the fate's Act III** (decision 2), in one PR, because the cards are a set: the
+   Act III cards lean on the Resolution's, and the checks need both.
+4. **Until a fate's PR lands, its Resolution is not applied** in an Act III that is already open.
+   A table then plays without the cards a failed side would have added. This is the cost named in
+   section 4.1.
+5. **A printing of a card the game already plays** is compared with its text first
+   ([27](27-act-one-resolutions.md) section 2.3). Where the text is the same, it is the same
+   design under a second id. Where it differs, the fate's printing is its own card.
+6. **A card that scraps itself when its fate leaves play** is settled at the turnover. The
+   reference does two: Advocate's Demand, when a former Advocate sets up another fate, and Oath of
+   Peace, taken from a holder who is no longer the Peacekeeper. The building session reads each
+   kept card of the fate for such a line. The Refugees have the reverse: scrapped while their
+   holder has the Planet Hammer.
+7. **The reference does not model scrapping a card.** A scrapped card stays in its fate's pile,
+   out of play, which comes to the same.
+
+### 5.2 What each side brings
+
+"Deck" is the Court deck. **Bold** marks a design nothing in the code plays yet. A plain name is a
+card the game already plays, in the base Court or built for an earlier act, and so a printing to
+compare.
+
+| Fate | Completed | Failed |
+| --- | --- | --- |
+| Steward | To the deck: **Navy Reprisal**, **Council Insiders**, Galactic Bards. | To the deck: 2 Imperial Defectors, 2 Lesser Regents. |
+| Founder | Gains **Spirit of Freedom**. | To the deck: 2 Construction Unions, 2 Admin Unions. Founder of the Commonwealth and the Commonwealth Ambition marker are scrapped. |
+| Magnate | Gains **Prospectors**. The 5 Cartels and 2 **Extortions** are scrapped. Mining Interest and Shipping Interest come back from the Court discard. | Each Monopoly nobody holds is scrapped and its Cartel goes to the deck, with the 2 **Extortions**. The other Cartels are scrapped. |
+| Advocate | To the deck: **Guild Fair** and the 5 **Guildmasters**. | To the deck: **Guilds Withdraw**. The Advocate's Demand edict is scrapped. |
+| Caretaker | To the deck: 3 **Golem Worship**. | Every Unstable card in the Court discard goes back to the deck. |
+| Partisan | The edict **Guilds Decry Terror** (75) joins the booklet. To the deck: 2 **Terror Strikes**. | To the deck: Spacing Union, Arms Union. |
+| Admiral | To the deck: 2 Mass Uprisings. | To the deck: 2 Imperial Defectors. |
+| Believer | The Ideals are recorded. The Young Light, if held, is scrapped and **The Prophet** gained. | To the deck: Secret Order. Set Doctrine gives way to the edict **Set Lay Doctrine** (90), and Doctrinal Faith to the law **Repressed Faith**. |
+| Pathfinder | To the deck: **Call to Pilgrimage**. One Upgrade or Armor is built on the Flagship board. | To the deck: **Portal Seekers**. The Portal is placed where it was hidden, and the Clues are scrapped. |
+| Hegemon | Gains **Mind Managers**. To the deck: 2 Prison Wardens. | To the deck: 2 Prison Wardens, 2 **Against Hegemony**. Every Banner not on the map is scrapped. |
+| Planet Breaker | **Planet-Eater Loose** is scrapped. The pieces on Breaking Worlds are recorded and stay on it. | To the deck: **Planet-Eater Loose**. The Fragments' steps if the Hammer was never repaired. The Planet Hammer is scrapped, and the Breaking Worlds card and its tokens go to the supply for the Vox card to use. |
+| Pirate | Gains **Pirate Smugglers**. The Hoard is emptied: spent for Prelude actions, moved to the board, the rest returned. | To the deck: the Pirate Fleet, **Pirate Smugglers**, Call to Action, Silver-Tongues. The Hoard's resources return to the supply. |
+| Blight Speaker | Gains **Blight Fury**. To the deck: **Blight Hunters**, **Blight Reapers**, 3 **Blight Purges**. | To the deck: 1 **Blight Purge**, **Blight Panic**, Blight Looms. |
+| Pacifist | Witnesses is scrapped. The Witness tokens on the map turn to Psionic, into the supply. | To the deck: Psionic Liaisons, 2 **Itinerant Empaths**. The Witness tokens are scrapped. |
+| Peacekeeper | To the deck: 2 **Arms Interests**. | Oath of Peace is scrapped. Arsenal Keepers, if held, goes to the deck. |
+| Warden | Gains **Warden's Levy**. To the deck: 2 **Feast Days**. | To the deck: Skirmishers, Sworn Guardians. Claims of Nobility is scrapped, and the Seats not on the map with their titles. |
+
+Each side also scraps the cards the other side would have used, which the records list. About
+thirty designs are new. The reference has code behind every one, and its notes give the lines.
+
+### 5.3 Rulings
+
+1. **The completed sides that ask**: the Pathfinder's free Upgrade or Armor (any empty Upgrade
+   slot, or an Armor slot whose Upgrade is built, from a city or starport in supply, and nothing
+   if the supply has neither), and the Pirate's Hoard (Material for Build or Repair, Fuel for
+   Move, Relic for Secure, then what is left moved to their own slots or returned). Each is a
+   question at Resolve Fate, in that player's place in turn order.
+2. **The Pacifist's Witness tokens turn to Psionic one for one**, as the record has it, and the
+   count of Psionic in play rises by each. The reference adds 1 whatever the number.
+3. **The Blight Speaker's failed side** names Blight Purge 09. The three are one text, so any
+   will do.
+4. **Planet-Eater Loose on the failed side** breaks planets with nobody acting: its Crisis rolls
+   the symbol die again, and on a match with the Crisis's own symbol that planet breaks, by the
+   Breaking Worlds card's steps alone, with no battles and no test of control. The FAQ allows no
+   reroll, as no player rolls. The reference offers one. Six Broken World tokens are the limit,
+   and a broken planet does not break again. The reference has neither limit.
+5. **The Hegemon's failed side** scraps Banners in the supply and those held as Trophies, since
+   it is read before Trophies go back (inference). The reference scraps the supply's alone.
+6. **Guilds Withdraw's Crisis** happens only on a hexagon or an arrow, as printed. The reference
+   resolves it on any roll.
+7. **Guilds Decry Terror** needs Diplomatic Fiasco in the Court deck. If that card is in the
+   discard or scrapped, the edict does nothing. The reference takes it unguarded.
+8. **Each new card's own rulings are its building session's**, from the card, the FAQ and the
+   reference notes, written into the PR. This doc settles the frame they sit in, not thirty texts.
+
+## 6. The "C" fates
+
+Eight fates that exist only in Act III. Each has a final objective (section 4.7), and each setup
+card opens with the Flagship's Resettle, which is the frame's (section 4.4) and is left out below.
+"To win" an ambition is to take first place untied (p8), here as everywhere. Each ruling is a
+default. The reference does the same unless a ruling says otherwise, and it builds all eight in
+full.
+
+### 6.1 The Overlord (F17)
+
+Three cards. The smallest of the eight.
+
+**Setup.** Gain Sycophants. Add Reach Rejects Overlord to the rules booklet. A player with no
+Outrage may Provoke Outrage once, of a type they choose, to place 2 ships at a planet of that type,
+and Sycophants does not also answer it.
+
+**Objective, 20 at any count.** At a chapter's end: 1 for each resource type they have that
+matches their Outrage, and 2 for each planet type they control that matches their Outrage. A First
+Regent controls the Empire's systems for it.
+
+**Sycophants** is the Planet Breaker's card ([26](26-flagship-fates.md)), a printing here.
+**Reach Rejects Overlord** (Edict 65): each time the Edicts resolve, the Overlord loses 1, 3, 6, 8
+or 10 Power for 1 to 5 Outrage.
+
+1. **The setup's Outrage is an ordinary one**: resources and Guild cards of the type are
+   discarded and an agent goes on the icon. The 2 ships go to any planet of the type, with no
+   control needed. The reference places them through Sycophants' own step, with the same result.
+2. **A resource type is "had" by its tokens anywhere in the player's play area**: their slots, a
+   card that holds resources, and a Monopoly's supply by the FAQ. **Inference:** the Imperial Trust
+   too, for a First Regent.
+3. **Both counts are by type**, so a chapter pays 15 at most, and the earliest win is the end of
+   chapter 2.
+4. **Counted on the table as scoring began**, as every final objective is (section 4.5), so a
+   Cartel's discard after the scoring comes too late to cost a type. The earlier acts count their
+   end-of-chapter steps after the scoring, and their hooks are not changed.
+5. **With no Outrage the Edict takes nothing.** It takes Power below 0, and from a Regent as from
+   an Outlaw.
+6. **A player who held the Planet Breaker's Sycophants and becomes the Overlord has two**, each
+   once a turn.
+
+**Screens.** Nothing new on the map. The callout shows both counts as things stand.
+
+### 6.2 The Survivalist (F18)
+
+Five cards, and the first new token of the eight.
+
+**Setup.** Gain Vow of Survival, and Building Bunkers with its 9 Bunker tokens. Add Bunkers and
+Captive Release to the rules booklet.
+
+**Objective, 22, 18 or 14 at two, three or four players.** Each time they win an ambition: the
+lower of the Captives they hold and the Bunkers on the map. And 1 each time a Blight Crisis happens
+at a planet with a Bunker.
+
+- **Vow of Survival** (lore). They cannot declare Tyrant. When they win an ambition they gain the
+  second-place Power only, and never the city bonus (FAQ). When Captives are returned they keep 1
+  for each Bunker on the map.
+- **Building Bunkers** (ability), in the errata's words: Bunkers are their Loyal pieces. They build
+  one on a planet, in a system with Loyal pieces, at most 1 a planet, by also scrapping 1 agent
+  from their supply. Building one captures 1 agent from a Rival's supply. A Rival who destroys one
+  scraps 1 of the Survivalist's Captives. A Bunker is harmed like a building, fills no slot and
+  cannot be raided. It is Tough: 2 hits damage it and 2 more destroy it.
+- **Bunkers** (law) says the same to the table. FAQ: a damaged Bunker can be repaired, and a
+  Bunker neither protects the owner's other buildings from a raid nor allows one by itself.
+- **Captive Release** (Edict 85): in turn order, each player with more Power than the Survivalist
+  whose agents the Survivalist holds may name a Bunker they control. The Survivalist then returns
+  all of that player's agents or Provokes Outrage of that Bunker's planet type.
+
+1. **A Bunker is built with a Build action**, one a action, and arrives damaged in a system a
+   Rival controls, by the base rule.
+2. **No agent in supply, no Bunker.** The capture is not optional while any Rival has an agent in
+   supply, and the Survivalist picks the Rival. With none to capture, the Bunker is still built.
+3. **The Rival who destroys a Bunker picks the Captive scrapped.** A Crisis and Breaking Worlds
+   scrap nothing. A destroyed Bunker goes where a destroyed Banner goes, which
+   [26](26-flagship-fates.md) settled, and the building session confirms it.
+4. **A single hit left over is lost.** It does not wait for a later battle.
+5. **The kept Captives** are chosen by the Survivalist as scoring begins, when Tyrant is to be
+   scored (section 4.5), a damaged Bunker counting. With no Bunker on the map they keep none. The
+   reference lets them keep all, against the card.
+6. **The objective counts Captives on the table as scoring began**, before any are returned. A
+   Member whose Commonwealth wins the Commonwealth ambition has not won it (FAQ), and advances
+   nothing.
+7. **A Blight Crisis counts at each planet with Blight and a Bunker**, whether or not a hit lands,
+   each time the Crises resolve. One that the Naturalist prevents does not happen.
+8. **Captive Release is in turn order** (the reference asks in reverse), needs strictly more
+   Power, and reads "a Bunker you control" as control of its system.
+9. **The players below them still take second place** when the Survivalist is paid as second.
+
+**New for the game.** A Loyal token that takes hits in two steps and is built on the map. Agents
+scrapped for good, the Survivalist's own and captured ones. Breaking Worlds moves a Bunker to its
+card (FAQ), and the Intermission's sweep already names Bunkers in the reference.
+
+**Screens.** A Bunker on its planet, fresh and damaged (the art exists). Build Bunker on the map.
+The questions of Captive Release, and which Captives to keep.
+
+### 6.3 The Redeemer (F19)
+
+Four cards.
+
+**Setup.** Provoke Relic Outrage. Gain Ire of the Keepers. Add Rebuke of the Keepers to the rules
+booklet. Put Relic Fence on top of the Court deck. With two players, return every Relic on the
+Keeper box to the supply.
+
+**Objective, 16, 14 or 12.** After scoring: 3 if they won Keeper or it was not declared. And if
+they won any ambition, they may scrap any number of Relics they have, for 2 each.
+
+- **Ire of the Keepers** (lore, in the errata's words): they cannot declare Keeper, and cannot tax
+  their own cities on Relic planets they do not control.
+- **Rebuke of the Keepers** (Edict 70). If Keeper is declared and the Redeemer is not winning it,
+  they lose Power equal to Keeper's first place. If it is not declared, the player with the most
+  Relics may declare it, the Redeemer never, and a tie for most skips it.
+- **Relic Fence** is the base Court's card, a printing here.
+
+1. **"Not winning" is anything but first place untied**, were Keeper scored now: a tie and nobody
+   qualifying both cost the Power. It uses the ranking the game already has for who is winning,
+   which counts the two-player box. The reference leaves the box out.
+2. **The Power lost** is the first-place value of every marker on Keeper, with no city bonus.
+3. **"The most Relics" is Relic tokens**, not Relic cards. If the Redeemer has the most, nobody
+   declares.
+4. **The Edict's declaration** takes the marker an ordinary one would. With none left it does
+   nothing. No card is led, so none loses its number, and the riders of a declaration follow.
+5. **Its two sentences are alternatives**: a Keeper declared by the second is not tested by the
+   first in the same resolution.
+6. **Relics they "have"** include those on a Relic Monopoly (FAQ). **Inference:** a First Regent's
+   Trust too. A scrapped Relic leaves the game, so the supply is smaller for good.
+7. **The Relic Cartel.** Its holder's Rivals discard their Relics after scoring, at the same time
+   as the Redeemer's scrap, and the FAQ has the player with the initiative choose the order. The
+   Cartel's discard is inside the base scoring action today, so this one case needs it held back.
+   The reference always lets the Redeemer go first.
+8. **The two-player step is done.** The reference skips it.
+
+**New for the game.** An Edict that tests who is winning in mid-chapter and can declare out of
+turn. Resource tokens scrapped for good. A question after scoring.
+
+**Screens.** The scrap question after scoring, on the board. The Edict's offer to declare.
+
+### 6.4 The Guardian (F20)
+
+Four cards, and a sixth ambition.
+
+**Setup.** Provoke Fuel Outrage and Material Outrage. With two players, return every Material and
+Fuel on the ambition boxes. Place the Edenguard tile by Tycoon. Gain Green Vault and Ire of the
+Tycoons. Add Edenguard Ambition to the rules booklet.
+
+**Objective, 20, 18 or 16.** At a chapter's end: if they win Tyrant or it is not declared, 1 for
+each Material or Fuel in their Captives. And if they win Edenguard or it is not declared, 1 for
+each Material and Fuel planet they control.
+
+- **Edenguard Ambition** (law): a new ambition, to control the most Fuel and Material planets, a
+  First Regent counting the Empire's. A player who would declare Tycoon may declare it instead.
+- **Green Vault** (lore): when they take Material or Fuel they may put it in their Captives, even
+  one taken for the Imperial Trust. There it is frozen, counts for both Tyrant and Tycoon, and
+  returns to the supply when Tyrant is scored. FAQ: a gain from the supply qualifies, and if the
+  lore leaves them the tokens stay as Captives, no longer frozen.
+- **Ire of the Tycoons** (lore, in the errata's words): they cannot declare Tycoon or gain Power
+  from it, and cannot tax their own cities on Material and Fuel planets they do not control. FAQ:
+  they may declare Edenguard.
+
+1. **Edenguard is scored as any ambition**: at least 1 to qualify, ties, a second place and the
+   city bonus. It takes the marker the Tycoon declaration would have taken. Tycoon and Edenguard
+   may both be declared in a chapter. The two-player boxes hold nothing for it.
+2. **"Would declare Tycoon" is every way of declaring it**, a card's effect included.
+3. **The Tyrant half counts the vault on the table as scoring began**, or winning Tyrant would
+   empty it first and pay nothing.
+4. **The Guardian still takes a place in Tycoon**, and so can keep a Rival from first. They are
+   paid nothing for first or second.
+5. **One question for each gain**, listing its Material and Fuel, with no limit on the vault and
+   no slot needed.
+6. **The tokens are the first holder's Captives** if the lore moves (FAQ). The reference keeps one
+   pile that follows the card.
+7. **Not settled:** whether a War Demand, which takes Trophies or Captives, can take a vault
+   token. Default: it can, as the FAQ calls them Captives.
+8. **The two-player step is done.** The reference skips it.
+
+**New for the game.** The sixth ambition (section 4.9). Captives that are resources, in Tyrant's
+count and its return. A question on every gain of two resource types.
+
+**Screens.** The Edenguard tile by Tycoon, and its choice when declaring. The vault's tokens in the
+Captives box.
+
+### 6.5 The Naturalist (F21)
+
+Four cards, and a seventh ambition.
+
+**Setup.** Gain Blight Society and Spore Guides. Place the Blightkin tile by Empath. Add Blightkin
+Ambition to the rules booklet.
+
+**Objective, 18, 16 or 14.** At a chapter's end, if they win Blightkin or it is not declared: 1
+for each system they control that has fresh Blight.
+
+- **Blightkin Ambition** (law): a new ambition, to control the most systems with fresh Blight, a
+  First Regent counting the Empire's. A player who would declare Empath may declare it instead.
+- **Blight Society** (lore). They can repair and move Blight they control, never by Catapult,
+  which the errata makes a rule, and the Blight is not Loyal. Once an action, if they damage or
+  destroy Blight, they scrap 1 agent from their supply. In Blight Crises they may spend 1 Psionic
+  to prevent them in every system with their ships.
+- **Spore Guides** (protected Guild, Psionic). Seed, on a Build: roll the number die, change the
+  roll by 1 for each agent they return from the Court, 6 wrapping to 1, and place 1 damaged Blight
+  in a system of that cluster that has none.
+
+1. **Blight moves as ships do**: a Move takes any number from a system the Naturalist controls to
+   an adjacent one. The reference uses one rule for this and for Blight Fury (section 7.5), and
+   so should this.
+2. **"Blight you control" is Blight in a system they control.**
+3. **A prevented Crisis spares every ship in those systems**, a Rival's and the Empire's too, and
+   1 Psionic covers them all. A Flagship is a ship for it.
+4. **The scrap is not a choice**, and with no agent in supply nothing is scrapped. It answers any
+   action that harms Blight. The reference ties it to battle alone.
+5. **Seed.** The player chooses the direction of each change. A gate is a system of its cluster.
+   With Blight in every system of the cluster, nothing is placed. An empty Blight supply follows
+   p19.
+6. **Blightkin is scored as any ambition**, as Edenguard is (section 6.4, ruling 1).
+7. **Psionic Liaisons may declare Blightkin**, as the law covers any player who would declare
+   Empath. [27](27-act-one-resolutions.md) has the Liaisons declare only the ambition they name,
+   which this narrows.
+8. **Fresh Blight is scarce as the act begins**: its setup places damaged Blight, and repairing it
+   is the Naturalist's work.
+
+**New for the game.** The seventh ambition. Blight that a player moves and repairs. A Crisis
+prevented system by system. Agents scrapped (as section 6.2).
+
+**Screens.** The Blightkin tile by Empath. Seed on the map, with the roll and its changes. The
+offer to prevent the Crises.
+
+### 6.6 The Gate Wraith (F22)
+
+Six cards. The largest of the eight: the map changes shape.
+
+**Setup.** Gain Catapult Overdrive and Breaking Gates & Placing Passages. Take the 6 Passage
+tokens and put one on any gate, whose ships and tokens go to the map's center. Roll the event die
+and leave it in the center. Put The Dead Live by the chapter track. Add Passages & The Twisted
+Passage to the rules booklet. Put Passage Storms on top of the Court deck.
+
+**Objective, 24, 21 or 18.** Each time they win an ambition: 1 for each Passage on the map. And at
+a chapter's end, before scoring: 1 for each Passage if they control the Twisted Passage, tested
+before The Dead Live returns any ship.
+
+- **Breaking Gates & Placing Passages** (ability), in the errata's words, which change the card:
+  when they Catapult from a planet into the gate of its own cluster, a Passage goes on that gate.
+  Every ship and token there goes to the Twisted Passage, where the moving ships stop. The starport
+  used, or the Slipstream Drive with its Armor, and every building on the gate are returned. None
+  is a Trophy and none of it is harm.
+- **Passages & The Twisted Passage** (law). The map's center is a gate. A gate with a Passage is
+  out of play, and a piece that would be placed on it goes to the center. A move may enter the
+  center from a system adjacent to a gate with a Passage, and may leave it for any planet with the
+  symbol on the event die, after which the die is rerolled. Players cannot harm Rivals there,
+  though a Crisis can. A city there is Psionic.
+- **Catapult Overdrive** (lore): they may Catapult from a Rival's starport they control, and a
+  Catapult into the Twisted Passage may go on, ignoring control and Blight.
+- **The Dead Live**: a destroyed ship that would go to a supply waits on this card. After all
+  scoring, every ship destroyed this chapter, Trophies included, is placed fresh on the Twisted
+  Passage. FAQ: Blight Hunger takes its pieces first.
+- **Passage Storms** (Vox). When drawn, the player with the initiative attaches it to a Court
+  card. Crisis: hit each piece in the Twisted Passage, and the card goes under the top card of the
+  Court deck. When secured: any number of moves from the Twisted Passage to any planets, and the
+  card stays in the Court. FAQ: its agents are captured as usual, and these moves do not reroll
+  the die.
+
+1. **The setup's gate** loses its ships and tokens to the center and its buildings to their
+   owners. The setup card points at a step number the errata moved.
+2. **Breaking is not a choice.** The card says "do the following" of every such Catapult, so the
+   Gate Wraith cannot Catapult out through their own cluster's gate and keep it. The game shows
+   what the move will cost before it is made. The reference makes Break Gate an action of its own.
+3. **Blight on the gate is a token** and moves with its side.
+4. **For the project owner: the ring is cut at a broken gate.** The systems adjacent to it are its
+   three planets and the two gates beside it, and those two gates are not adjacent to each other.
+   The way round is through the center. The overlays draw exactly these five arrows. The card does
+   not say, and the reference's move code could not be read.
+5. **One planet a move** out of the center, in any cluster, and then the reroll. The die is the
+   Events' die, so an event's roll moves the exit too.
+6. **The center is adjacent to nothing** for any other effect (the FAQ on Galactic Rifles).
+7. **"Cannot harm Rivals"** leaves Blight, Free pieces and Imperial ships open to battle there.
+8. **Not settled: Imperial ships and The Dead Live.** "All ships" does not leave them out, and
+   returned to the center they would hold it for the Empire. Default: players' ships only, with the
+   Imperial ships going to their supply as ever. The reference returns what is on the card and in
+   Trophies.
+9. **Passage Storms' moves go to any planets**, as the card says. The reference appears to offer
+   the exit planets only.
+10. **The exits are drawn on the map**: the overlays show one for a broken gate's cluster, and the
+    law allows the symbol's planet in every cluster.
+
+**New for the game.** Adjacency that changes in play. A seventh gate with rules of its own. The
+event die as part of the board. A count of ships destroyed in a chapter. A Vox card that attaches,
+goes back under the deck and stays when secured.
+
+**Screens.** The Twisted Passage and each broken gate (the overlays exist), the exit planets, the
+die in the center, and The Dead Live with the ships on it.
+
+### 6.7 The Conspirator (F23)
+
+Five cards. A secret on the shared board (decision 5).
+
+**Setup.** Gain Farseers. Take the 8 Conspiracy tokens, 2 of each player color whatever the count
+of players. Gain Conspiracies. Add Scoring Conspiracies and Foiling Conspiracies to the rules
+booklet.
+
+**Objective, 12, 9 or 6.** At scoring: 1 for each Conspiracy still face down and for each
+revealed one that is right, less 1 for each that is wrong. And 1 at once for each wrong guess by a
+Rival.
+
+- **Conspiracies** (ability). When they declare an ambition they place no marker, though one must
+  be available, and put a Conspiracy face down in that box. When they secure a card they may refill
+  the Court with a Guild card of theirs, to put a Conspiracy face down in a box that has no
+  ambition marker. FAQ: the card just secured may be the refill, and this is a declaration for
+  every card that answers one.
+- **Scoring Conspiracies** (law). After the ambitions are scored, the Conspiracies on scored
+  ambitions are revealed. One showing a player who is first or tied for first is right. All of it
+  is one move of the marker, and the revealed tokens go back to the Conspirator.
+- **Foiling Conspiracies** (law). A Rival who secures a Vox card, or a card with the
+  Conspirator's agents on it, may guess a face-down Conspiracy. Right, it goes back to the
+  Conspirator. Wrong, the Conspirator advances 1, and by the FAQ the token stays hidden.
+- **Farseers** is the base Court's card, a printing here.
+
+1. **The Conspirator's declaration scores nothing.** Only a marker makes an ambition one that is
+   scored. A token in a box with no marker stays face down, and pays 1 each chapter while it does.
+2. **The card they lead still loses its number**, as it is a declaration.
+3. **Any number of tokens in a box, their own color among them.** The declaration may choose a
+   box that has a marker. The refill may not.
+4. **A revealed token on an ambition where nobody qualifies is wrong.**
+5. **With two players** the box's resources are no color, so a token is right only for a real
+   player who is first or level with the box.
+6. **A Commonwealth ambition is read by each player's own count** (inference, from the note on the
+   Judge's card).
+7. **A guess names a color**, for one token. Right or wrong, the guess and its result are public,
+   and a wrong one does not show the token.
+8. **A protected Guild card cannot be the refill**, and there is a refill only if the secure left
+   a slot empty.
+9. **Each qualifying card secured gives one guess**, an attached Vox card among them.
+10. **The marker can move away from 0**, at scoring, even after a wrong guess brought it there,
+    and nothing limits how far. The win is tested after the move.
+
+**New for the game.** Tokens whose faces one player knows. A declaration with no marker. A Court
+slot refilled from a player's card. A guess offered on a secure.
+
+**Screens.** Face-down tokens in the ambition boxes, with their colors shown to the Conspirator
+alone. The choice of color when declaring. The guess, and the reveal at scoring.
+
+### 6.8 The Judge (F24)
+
+Five cards. One player acts with another's ships.
+
+**Setup.** Gain Vow of Fairness, The Arbiter and Judge's Chosen. Add Judge Sets Agenda to the
+rules booklet.
+
+**Objective, 6 at any count.** At a chapter's end: 1 for each ambition where players are tied for
+first. With two players the resources on a box can make the tie. A Commonwealth ambition counts
+only where individual players tie.
+
+- **Vow of Fairness** (lore): their Trophies and Captives can be stolen, for 1 raid key each. A
+  piece stolen by its own owner goes back to that owner's supply.
+- **The Arbiter** (protected Guild, Relic), in the errata's words: at the start of scoring they
+  may give resources to Rivals, up to each one's empty slots, and any of their Trophies and
+  Captives. A piece given to its own owner goes back to their supply. FAQ: slots limit resources
+  alone, and a card that holds resources has room without limit.
+- **Judge's Chosen** (title, held by a Rival). Its holder may take actions with the Judge's ships,
+  which add nothing to the holder's control. Attacking anyone but the Judge, they may add the
+  Judge's ships there to their attackers. Attacking the Judge, those ships defend. FAQ: the Judge's
+  Flagship is one of those ships, with its Upgrades, and a battle may be fought with the Judge's
+  ships alone.
+- **Judge Sets Agenda** (Edict 15). The Judge may declare any ambition with any unplaced marker,
+  and then loses Power equal to that marker's second place. Then Judge's Chosen comes back to the
+  Judge, who must give it to a Rival.
+
+1. **Only a scored ambition counts**, with at least one player qualifying. Level at nothing is no
+   tie. The Judge may be one of the tied.
+2. **With two players, one player level with the box in first place is a tie**, as the card's
+   note says. The reference counts a tie between the two players only.
+3. **The ties are those of the scoring**, after The Arbiter's gifts.
+4. **The Edict in the card's order**: the declaration, then the title. The reference takes the
+   title back first. With no marker unplaced the title still changes hands. The same Rival may be
+   named again.
+5. **The Edict's declaration** may be of Edenguard or Blightkin where they are in play, and the
+   riders of a declaration follow.
+6. **What the Chosen may do** is every action a ship takes part in: Move, Battle, and with the
+   Judge's Flagship what the FAQ lists. The card names ships, so the Judge's starports and cities
+   are not the Chosen's to use. **Inference**, and the reference's six places were found but not
+   read through.
+7. **In a mixed attack the Chosen assigns the hits**, the defender takes the Judge's destroyed
+   ships as Trophies, and what a raid takes goes to the Chosen.
+8. **Vow of Fairness is a raid's option** in a battle against the Judge.
+9. **Any Trophy may be given by The Arbiter**, Blight and Free and Imperial pieces too.
+
+**New for the game.** Actions and battles with ships of two colors. Trophies and Captives as
+things a raid takes. Gifts as scoring begins. A declaration from an Edict with a chosen marker.
+
+**Screens.** The title on its holder's board. The Judge's ships as pieces the Chosen may pick, in
+moves and in the battle panel. The gifts of The Arbiter.
+
+## 7. Act III of the "B" fates
+
+Eight fates that completed Act II and were kept. Each has two grand ambitions (section 4.6) and no
+marker. Four readings hold for every fate in this section and the next, and the reference makes
+all four:
+
+- **Control at scoring is control for objectives** (p10): a system with a fresh Imperial ship is
+  the Empire's, and counts for the First Regent alone, unless Martial Law takes it from them
+  (section 8.7). One helper answers it for every test below. Control in a player's own turn is the
+  turn's rule, as today.
+- **"More than the current Chapter" is strictly more** than the chapter's number, 1 to 4.
+- **"Each Rival" is every other player**, and "more than each" is strictly more than the best.
+- **"No Rival wins" an ambition** holds when it was not declared, when nobody took first place,
+  when first place was tied, and when the fate's own player took it (section 4.6).
+
+Each section gives the setup, the two grand ambitions, the Act III cards, and rulings as
+defaults. The Act II cards stay in force and are in [26](26-flagship-fates.md) and
+[28](28-pacifist-peacekeeper-warden.md), and the Blight Speaker's in `blight-speaker.ts`.
+
+### 7.1 The Pathfinder (F9)
+
+**Setup.** Gain Pilgrims. Put one Seek the Portal on top of the Court deck and tuck the other two
+under Pilgrims (the errata's wording). Take the 6 Pilgrim tokens, roll the event die, and place 1
+Pilgrim at each planet of the rolled symbol.
+
+| Grand ambition | Test |
+| --- | --- |
+| Control the Portal | They control the Portal's system, for objectives. |
+| Deliver the Pilgrims | Pilgrims on the objective card are more than the chapter's number. |
+
+- **Pilgrims** (ability). Pilgrim tokens are their Loyal pieces. Prelude, once a turn: move each
+  Pilgrim once, into a system they control or that has their Flagship, with no other Prelude
+  action in between. Use the Portal (Move): if they control the Portal, every Pilgrim in its
+  system goes to the objective card, and a tucked Seek the Portal goes on top of the Court deck.
+  FAQ: a Pilgrim never Catapults.
+- **Seek the Portal** (Vox, three copies). Crisis: in turn order, each player scraps 1 of their
+  ships on the map. When secured: a player who controls the Portal scraps any number of ships in
+  its system, anyone's, for 2 Power each, and the card is shuffled into the Court deck.
+
+1. **The setup's roll is the die's symbol**, so six Pilgrims go out, one a cluster. The Portal's
+   own planet is not left out.
+2. **A Pilgrim moves one step**, to an adjacent system that qualifies. The card gives no
+   distance. The reference appears to do this, on a helper that was not read through.
+3. **Use the Portal costs a Move action** and tests control in the turn. It may be used with no
+   Pilgrim in the system, and still brings out a Seek the Portal while one is tucked.
+4. **The Crisis**: each player picks one of their own ships, a damaged one if they like. A
+   Flagship is not offered. A player with none scraps nothing. A scrapped ship leaves the game.
+5. **When secured**: only ships, so no Flagship and no Blight, and Imperial ships are included.
+   Any player may be the one. The card is shuffled in whether or not a ship was scrapped.
+6. **Pilgrims are pieces for presence**, as the FAQ has agents on Rumors (section 7.4). Nothing on
+   the cards harms or moves them, and they add nothing to control.
+7. **Portal Seekers**, from the failed side of Act II, is section 4.6, point 5.
+
+**Screens.** Pilgrims on their planets (the art exists) and their count on the objective. The
+Prelude move by clicking the map. Use the Portal beside Move.
+
+### 7.2 The Hegemon (F10)
+
+**Setup.** Gain Happy Hosts.
+
+| Grand ambition | Test |
+| --- | --- |
+| Deny Tyrant | No Rival won Tyrant. |
+| Spread the Banners | Banners on the map are more than the chapter's number. |
+
+- **Happy Hosts** (protected Guild). Pacify (Secure): capture every damaged ship they control,
+  except Loyal ones. When Captives are returned in scoring, they may keep 1 Captive for each
+  Banner they control or that nobody controls.
+
+1. **"Ships you control"** are damaged ships in systems the holder controls: Rivals' and Imperial
+   ones, never a Flagship. The action secures no card.
+2. **A captured ship is a Captive**: it counts for Tyrant, and goes back to its owner's supply, or
+   the Imperial supply, when Captives are returned (section 4.9).
+3. **Keeping** counts Banners on the map, damaged ones too, in systems the holder controls or
+   that no player and not the Empire controls. Any Captives may be kept, agents or ships, chosen
+   as scoring begins (section 4.5). With no such Banner they keep none. The reference keeps all in
+   that case, a slip, and counts systems where this counts Banners.
+4. **Act III has no Intermission**, so Blight destroys no Banner at an act's end again.
+
+**Screens.** Pacify beside Secure. Ships in the Captives box. The choice of Captives to keep.
+
+### 7.3 The Planet Breaker (F11)
+
+**Setup.** The pieces that were on Breaking Worlds go back on it. Everyone is reminded that a
+Broken World token makes each player Provoke Outrage of that planet's type. No card is added.
+
+| Grand ambition | Test |
+| --- | --- |
+| Both | No Rival wins Warlord. |
+| Spread Outrage | Every player has at least one Outrage, the Planet Breaker too. |
+| Break the worlds | Buildings on Breaking Worlds are more than the chapter's number, or no building is on the map. |
+
+1. **The pieces never left the card** in this game's state: the completed Resolution records
+   them, and nothing moves them. The setup step is then a check that they are there.
+2. **"Buildings" are cities and starports**, of every color and Free ones, on the card and on the
+   map. Banners and Bunkers go to the card by the FAQ and are not counted. The reference reads it
+   so. The other reading counts them, since the card that sends them there says buildings.
+3. **A city on a Flagship board is not on the map** (the note to the Steward's errata, section
+   8.1).
+4. **Six tokens, six broken planets** across Acts II and III, as the tokens are two-sided. The
+   fate's PR checks that the Act II build holds to six. The reference does not.
+5. **Break World is harm at its planet**, for Empathy for All (the FAQ) and for Ceasefires.
+
+**Screens.** Nothing new beyond the grand ambition rows.
+
+### 7.4 The Pirate (F12)
+
+The secret of decision 5: one planet is hidden for the whole act, and the players who may see each
+clue change as it goes.
+
+**Setup.** Shuffle the 2 Rumors Spread cards into the Court deck. Place the 2 True and 2 False
+Rumor tokens face down, each on a different planet. Add Rumors of the Haven and Sharing Rumors to
+the rules booklet.
+
+| Grand ambition | Test |
+| --- | --- |
+| Both | The Pirate Hoard holds at least 2 resources. |
+| An empty Haven | They choose to declare, truthfully, that no Rival piece is in the Haven's system. |
+| A Haven held | They choose to declare, truthfully, that a Loyal piece is in the Haven's system. |
+
+**At the end of Act III**, each Rival in turn order may name one planet they control. The True
+Rumors are then shown. A Rival who named the Haven gains 10 Power and the Pirate loses 10. If
+nobody did, the Pirate gains 10.
+
+- **Rumors of the Haven** (law). The Pirate may look at the Rumors. A Rival may look at a Rumor
+  that has their agent on it. A player who steals anything from the Pirate in battle may also put
+  1 agent on a Rumor that has none of theirs. FAQ: an agent on a Rumor is its owner's Loyal piece
+  in that system.
+- **Rumors Spread** (Vox, two copies). Crisis: in the rolled cluster every Rumor turns face up
+  and every agent on one goes back, and the card is discarded if any Rumor turned. When secured:
+  the player may put an agent on a Rumor in a system where they have pieces, and the card is
+  discarded.
+- **Sharing Rumors** (Summit). Share Rumor, a Negotiation action between Rivals of the Pirate:
+  one who has an agent on a Rumor lets the other put an agent there.
+
+1. **The Haven is the two True Rumors and nothing else**: the cluster of the planet under
+   "Cluster Correct" and the symbol of the planet under "Symbol Correct". No planet is recorded.
+   It may itself hold a Rumor. The four planets are different, as the card says. The reference
+   allows two on one planet.
+2. **The placement is the Pirate's private question**, on the map, with the cover the
+   Pathfinder's secret has on a shared screen.
+3. **Who sees a face-down Rumor's face**: the Pirate always, and each Rival while they have an
+   agent on it. The reference has no way for a Rival to look. This is what an online game must
+   hide seat by seat (section 11).
+4. **The declarations are asked** after the declared ambitions are scored (section 4.5), only
+   with 2 resources on the Hoard, and each is offered only when it is true. The Pirate may make
+   one, both or neither. What they declare is public, and tells the table something.
+5. **"Rival pieces"** are another player's ships, Flagship, buildings, tokens and agents on
+   Rumors. Free buildings, Imperial ships and Blight are no player's.
+6. **The FAQ's case**: a Rival's agent on a Rumor in the Haven's system is that Rival's piece
+   there. It spoils the first grand ambition and can never be the Pirate's piece for the second.
+7. **The Crisis** turns only face-down Rumors, returns agents from every Rumor in the cluster to
+   their owners' supplies, and with nothing turned the card stays in the Court.
+8. **When secured**, the agent comes from the supply and the Pirate may be the one, their agent
+   then being a Loyal piece for the second grand ambition. The reference offers only Rumors still
+   face down on which the player has no agent, and so should this.
+9. **The battle line** needs no presence at the Rumor, and answers anything a raid takes from the
+   Pirate.
+10. **Share Rumor** needs the consent of the Rival who places, as any Negotiation action, and the
+    Pirate is party to none.
+11. **The last guesses** come after chapter 4's scoring and before the winner is found (section
+    4.8). Control is control for objectives, as it is no one's turn. A planet has one controller,
+    so at most one Rival can name the Haven. The guesses are made in order and in public.
+
+**Screens.** The four Rumor tokens, face down or up (the art exists). The Pirate's placement. A
+look at a Rumor for a seat that may. The declarations on the board, and the last guesses on the
+map.
+
+### 7.5 The Blight Speaker (F13)
+
+**Setup.** Gain Blight Hunger.
+
+| Grand ambition | Test |
+| --- | --- |
+| Deny Warlord | No Rival wins Warlord. |
+| Gorge the Blight | Blight Hunger holds more pieces than the chapter's number. |
+
+- **Blight Hunger** (lore). A piece destroyed by a Blight Crisis goes on this card, the holder's
+  own included. After scoring, every piece on it is returned.
+
+1. **Every piece a Blight Crisis destroys**, whoever's it is: Imperial ships and a Flagship's
+   Upgrades and Armor among them. Each counts 1.
+2. **They are not Trophies** and count for nothing but the second grand ambition.
+3. **A Crisis that Blight Fury's Anger starts is a Blight Crisis** (the completed side of Act II),
+   which is how the Blight Speaker feeds the card. The same rule moves Blight for Blight Fury and
+   for the Naturalist's Blight Society (section 6.5).
+4. **Returned at step 7 of the chapter's end** (section 4.5), each to its owner's supply.
+   **Inference:** The Dead Live does not then take them, as the FAQ gives Blight Hunger the claim.
+5. **The reference also meets the second** when no city or starport is left on the map. That is
+   the Planet Breaker's card, not this one, and is not copied.
+6. **The card works for whoever holds it.** Only the Blight Speaker's objective reads it.
+
+**Screens.** Blight Hunger with the pieces on it.
+
+### 7.6 The Pacifist (F14)
+
+**Setup.** Add Empathy for All, Reconcile with the Outraged and Rebuke of the Empaths to the rules
+booklet. A second copy of the law is a table reminder and needs no rule.
+
+| Grand ambition | Test |
+| --- | --- |
+| Hold nobody | They have no Trophies and no Captives, as scoring began. |
+| Give the gift away | Their Rivals together have more Psionic than they do. |
+
+- **Empathy for All** (law). A player who harms anything at a planet whose type matches a
+  resource they have Provokes Outrage of that type. In battle it comes after the hits and before
+  the raid, always, even with no hit dealt (FAQ).
+- **Reconcile with the Outraged** (Summit). Forgive, a Negotiation action: take a Rival's Outrage
+  as a Favor. In the Call to Order the Summit's caller may Forgive a Rival without consent by
+  giving that Rival a Psionic. The errata removes the note that the Rival must be able to hold it.
+  A holder of the Psionic Monopoly must consent to the gift (FAQ).
+- **Rebuke of the Empaths** (Edict 60). If Empath is declared, each player discards every
+  resource that matches an Outrage of theirs, and each player with no Psionic Outrage gains 1
+  Psionic. Guild cards and frozen resources are spared.
+
+1. **Psionic a player "has"** is counted as p27 counts resources: their slots, a card that holds
+   resources (Well of Empathy counts against the Pacifist), a Monopoly's or Cartel's supply for
+   its holder, and the Trust for the First Regent. Level, 0 against 0 included, is not more.
+2. **Harm is every harm with a player behind it**: a battle, from the moment a defender is
+   chosen, a card that hits or destroys, and Break World (FAQ). Harm in a gate has no type. Harm to
+   Blight, Free buildings and Imperial ships counts. Only the player harming is tested, on what
+   they have at that moment. The reference raises it from battle and one other action only.
+   **One harm point serves this law and Ceasefires** (section 7.7), built by whichever comes first.
+3. **Forgive** is open to any player, for one Outrage of a consenting Rival. The agent on that
+   Outrage becomes the forgiver's Favor and the Outrage is cleared. An Outrage with no agent on it
+   has nothing to take.
+4. **The forced Forgive** costs the caller 1 Psionic of their own, and the Rival rearranges to
+   take it. The reference still asks for an empty slot, against the errata. The caller may return
+   the Favor in the same Call to Order.
+5. **The Rebuke** reads "declared" as declared this chapter in any way. It discards what the
+   player has that is not frozen, on cards too. When the supply cannot give every Psionic, the
+   player with the initiative chooses who gains (FAQ). The reference pays in turn order.
+
+**Screens.** The Outrage a battle will provoke, shown before the defender is chosen. Forgive in
+the Summit. The reminder card by the map.
+
+### 7.7 The Peacekeeper (F15)
+
+**Setup.** One Ceasefire token for each cluster: at Peace if the Peacekeeper controls any system
+of the cluster, a First Regent counting the Empire's, and at War if not. With two players, return
+the Weapons on the Warlord box. Add Ceasefires, Empire Balks at Peace, Peace Dividends and Peace
+Accords to the rules booklet.
+
+| Grand ambition | Test |
+| --- | --- |
+| A small peace | 2 or more clusters are at Peace. |
+| A wide peace | 5 or more clusters are at Peace. |
+
+- **Ceasefires** (law). To harm anything in a cluster at Peace, except Loyal pieces and Blight, a
+  player must spend 1 Weapon, and the cluster turns to War. Harm is a battle, a hit, damage or
+  destruction, and not a Crisis. FAQ: this Weapon is besides one spent for its Prelude action,
+  and each cluster turned costs one.
+- **Empire Balks at Peace** (Edict 34). If the Policy is War and the Peacekeeper is an Outlaw, the
+  First Regent may turn to War one cluster where the Empire controls at least 2 systems.
+- **Peace Dividends** (Edict 35). Each player gains 2 Power for each system they control in
+  clusters at Peace. The First Regent is paid for the Empire's systems only under a Policy of
+  Peace.
+- **Peace Accords** (Summit). Broker Peace, a Negotiation action: turn a cluster to Peace with the
+  consent of players who between them control at least 2 of its systems, the broker included. A
+  Rival's consent may be had by returning 1 of their Favors, by any player. FAQ: a player who
+  controls 2 systems there needs nobody.
+
+1. **The setup is tested once**, on the map as the turnover left it. Nothing turns a token
+   afterward but the cards.
+2. **The Weapon is spent when the harm is chosen**, from slots it can be spent from, so not from
+   Arsenal Keepers. One Weapon turns the cluster, and harm there is then free. A player with no
+   Weapon cannot harm there, and the map says why.
+3. **Spared**: the harming player's own pieces, and Blight. Imperial and Free pieces are not.
+4. **Not settled: a player with Weapon Outrage.** Outrage stops a resource's Prelude use, and this
+   is not that. Default: they may pay.
+5. **The reference lets Loyal Marines pay with any resource.** The fate's PR reads that card.
+6. **"The Policy is War"** is either War card, Act II's or the Steward's Authority one. The
+   reference tests the first alone, so its edict is dead beside a Steward. The Empire controls a
+   system that has a fresh Imperial ship. One cluster at most each time, and the First Regent may
+   decline.
+7. **Peace Dividends** pays for gates as for planets, by control for objectives. A Regent who is
+   not First Regent is paid nothing for the Empire's systems.
+8. **Broker Peace** is open to any player. If the players willing cannot reach 2 systems, the
+   cluster stays at War.
+9. **The two-player step is done.**
+
+**Screens.** A Peace or War token in each gate (the art exists). The Weapon a battle will cost.
+Broker Peace in the Summit, with whose consent it has.
+
+### 7.8 The Warden (F16)
+
+**Setup.** The 6 Court tokens go by the Court. Add Feudal Courts and Lords Gain Power to the rules
+booklet.
+
+| Grand ambition | Test |
+| --- | --- |
+| The greatest Lord | They are Lord of more Fiefs than each Rival. |
+| Hold the Seats | They control more Seats than the chapter's number. |
+
+- **Feudal Courts** (law). A player who influences an empty Court card, the Imperial Council
+  aside, may put on it the Court token of a Fief where they are Lord or Vassal. Only that Fief's
+  Lord and Vassals may influence or secure a card with a token. A Lord who secures it returns the
+  token and every Vassal's agents. When a Vassal secures it, the token stays for the card that
+  refills the slot. A Ransack takes such a card only after destroying a city in that Fief.
+  Errata: a Seat that is returned takes its Court token with it.
+- **Lords Gain Power** (Edict 80). For each Fief, from cluster 1 clockwise: its Lord gains 3
+  Power, and then may influence or secure the card that Fief's token is on.
+
+1. **An empty card has no agents on it.** One token a card, though the letter of the card would
+   allow a second after a Vassal secures.
+2. **Lord or Vassal is tested at the influence or the secure.** Agents already on the card stay.
+   One whose owner is no longer a Vassal is captured as usual.
+3. **A Lord securing** sends the token to the supply and Vassals' agents home uncaptured.
+4. **The token belongs to the slot**: it stays when its card is buried or discarded, as when a
+   Vassal secures (inference, and the reference's behavior).
+5. **The edict runs clusters 1 to 6**, skipping a cluster with no Lord. The reference runs 6 to
+   1. A Lord of two Fiefs gains twice. Its influence is one free agent from the supply. Its secure
+   needs the usual majority and resolves in full. The Lord does one, or neither.
+6. **The second grand ambition** counts Seats in systems the Warden controls, for objectives,
+   whoever is their Lord. The first needs at least one Fief.
+
+**Screens.** The Court tokens on Court cards (the art exists), the offer on an influence, and the
+edict's question.
+
+## 8. Act III of the "A" fates
+
+Eight fates that completed Acts I and II and were kept twice. The four readings at the head of
+section 7 hold here. The Act II cards stay in force and are in [29](29-kept-fates.md).
+
+### 8.1 The Steward (F1)
+
+**Setup.** Add Imperial Sponsor to the rules booklet and put the Sponsored token on the First
+Regent tile. The three Govern the Imperial Reach cards are scrapped and the three Govern with
+Authority cards take their place. The First Regent chooses which is on top. Outlaws now owe the
+Imperial Demand when the Empire controls a city or a Flagship of theirs.
+
+| Grand ambition | Test |
+| --- | --- |
+| The Empire's cities | They are a Regent, and the Empire controls every Outlaw city on the map, or there is no Outlaw. |
+| A full Trust | They are the First Regent, and the Imperial Trust holds more resources than the chapter's number. |
+
+- **Imperial Sponsor** (Edict 05). The First Regent must put the Sponsored token on an undeclared
+  ambition, or leave it where it is, and may then add 1 of their resources to the Trust. A player
+  who declares the Sponsored ambition must take 1 resource from the Trust, gains the second-place
+  Power of the marker just placed, and returns the token to the tile. An Outlaw who does becomes
+  a Regent. FAQ: scoring does not move the token.
+- **Govern with Authority** (Edict 03, three Policies). Each is the Act II card with two changes:
+  the Demand also falls on an Outlaw with a city or a Flagship the Empire controls, and the
+  Imperial Action is larger. War gives each Regent a Weapon and any 1 resource. Escalation places
+  4 Imperial ships. Peace doubles each Regent's city bonus.
+
+1. **"Outlaw cities on the map"** are the Loyal cities of players who are Outlaws, fresh or
+   damaged, in systems. The errata added "on the map" because a Flagship's Upgrades now count as
+   in its system for other purposes, so a city on a Flagship board is not one. Outlaws with no
+   city on the map leave the ambition met.
+2. **The Trust's count** is every resource token on it, of any type.
+3. **With no First Regent at setup** the Steward chooses the Policy, and Imperial Sponsor does
+   nothing while there is none. The reference does both.
+4. **Oath of Peace bars War for its holder**, so it is tested on the player choosing. The
+   reference tests the Steward, a slip.
+5. **The Sponsored ambition.** A box with no marker is undeclared, resources on a two-player box
+   notwithstanding. With every box declared the token stays. The declaring player picks the
+   resource, and with the Trust empty still gains the Power. The Power is the second place of the
+   marker that declaration placed, so a Conspiracy, which places none, gains 0. Any way of
+   declaring counts. An Outlaw who becomes a Regent with no Regents left takes the First Regent
+   tile, as Revive the Empire has it.
+6. **The Demand on an Outlaw** needs their city or Flagship in a system with a fresh Imperial
+   ship. With nothing to give they give a Favor. Only a Regent can be made an Outlaw for having
+   no agents.
+7. **War's Action gives what it can** (FAQ): a Weapon alone, or the other resource alone. "If the
+   supply is empty" is read for each resource type. Whoever Imperial Quorum gives the Action to
+   chooses the second resource.
+8. **Escalation with fewer than 4 ships** in the supply places what there is.
+9. **Imperial Quorum still says who does each part.** The cards print no fallback, and none is
+   needed, as nothing removes the Quorum.
+
+**Screens.** The Sponsored token on a tile or a box. The three new Policy cards in the booklet.
+
+### 8.2 The Founder (F2)
+
+**Setup.** Call for Armistice is scrapped and Mass Call for Armistice takes its number, with the
+Armistice cards under it. Gain Freedom Fighters.
+
+| Grand ambition | Test |
+| --- | --- |
+| Both | The Commonwealth won the Commonwealth ambition this chapter. |
+| Free cities | 3 or more Free cities are controlled neither by the Empire nor by a player who is not a Member. |
+| Many Free cities | 7 or more are. |
+
+- **Mass Call for Armistice** (Edict 25). Scrapped if there is no Member. The Member with the
+  least Power may attach an Armistice to a Court card, and a tie skips this. Then the Founder may
+  do the same.
+- **Freedom Fighters** (protected Guild). Incite Revolt (Battle): in a system with a fresh Free
+  city, destroy every damaged Rival ship and every damaged Imperial ship, the Truce
+  notwithstanding, and take no Trophies.
+
+1. **"Won"** is first place untied for the Commonwealth on the marked ambition, in this
+   chapter's places. The Founder need not be a Member.
+2. **A Free city counts** fresh or damaged, in a system with no fresh Imperial ship that no
+   non-Member controls. An uncontrolled system counts. Seven meet both.
+3. **The Founder's Armistice** does not depend on the Member's: it is offered after a tie, to a
+   Founder who is no Member, and a second time to one who was also the Member with the least
+   Power. Each needs a Court card with nothing attached.
+4. **The edict is tested for Members when it comes up to resolve.**
+5. **Incite Revolt is an action a Battle pip pays for, not a battle**: no defender, no raid, no
+   presence needed. It is harm, for Ceasefires and Empathy for All. A Flagship is not destroyed.
+6. **Under an Armistice** a Member's ships are spared and the rest are destroyed (the FAQ's
+   "against"). The reference withholds the whole system, which is stricter.
+
+**Screens.** Incite Revolt on the map, with what it will destroy.
+
+### 8.3 The Magnate (F3)
+
+**Setup.** The Economy card goes by the map, Closed side up if the Magnate is a Regent and Open
+if an Outlaw. Add Closed & Open Economy to the rules booklet.
+
+| Grand ambition | Test |
+| --- | --- |
+| A Monopoly | They have at least 1 Monopoly. |
+| Two | They have at least 2. |
+
+**After scoring**, they must scrap 1 Monopoly they have and every resource of its type that they
+have.
+
+- **Closed Economy**, while the Magnate is a Regent: a Regent cannot tax a city in a system the
+  Empire controls, a Loyal one included, without the Monopoly of its type.
+- **Open Economy**, while the Magnate is an Outlaw: every player may tax their own cities more
+  than once a turn, and the Magnate may so tax Rival and Free cities too.
+
+1. **The scrap is the Magnate's step after scoring** (section 4.5, step 6), every chapter, the
+   fourth included. They choose the Monopoly. With none, nothing is scrapped. The reference asks
+   before it pays the grand ambitions, with the same result for the Magnate.
+2. **What goes**: the Monopoly card, its stock, and every token of the type in the Magnate's
+   play area, on cards and on the Trust too. All leave the game. Tokens of the type that Rivals
+   hold stay, and return to an ordinary supply when spent. Nobody can gain that Monopoly again.
+3. **The total that Gain Monopolies measures against falls with them.** The reference leaves it,
+   a slip.
+4. **The Magnate is exempt from Closed Economy.** The Economy card says so and the law does not.
+   The reference follows the card. After a Monopoly is scrapped, no Regent can match its type.
+5. **Each repeated tax is a full tax action**: it costs an action, and a Rival's city gives up an
+   agent each time.
+6. **The side turns at once** when the Magnate becomes an Outlaw or a Regent. Taxes already made
+   stand.
+
+**Screens.** The Economy card by the map. A city that cannot be taxed says why.
+
+### 8.4 The Advocate (F4)
+
+**Setup.** Gain Guild Loyalty. Add Guild Supremacy to the rules booklet. A second copy is a table
+reminder.
+
+| Grand ambition | Test |
+| --- | --- |
+| Many Guilds | The different suits among their Guild cards are more than the chapter's number. |
+| A Court of Guilds | Guild cards are more than half of the cards in the Court. |
+
+- **Guild Loyalty** (lore): when they Provoke Outrage they discard no Guild cards.
+- **Guild Supremacy** (law): when scoring, Guild cards count twice.
+
+1. **The first** counts Guild cards in their play area. One attached to a Court card is not
+   theirs to count.
+2. **The second** counts every card in the Court: each slot's card, the Imperial Council, and
+   every attached card. The Guild cards among them must be more than half. The card's example: 6
+   cards need 4.
+3. **Guild Supremacy doubles** each Guild card in a count for a declared ambition, for every
+   player: Tycoon, Keeper and Empath, Warlord under War Profiteering, and the Commonwealth's
+   pooled count. It doubles nothing in a grand ambition and nothing counted at another time.
+4. **Guild Loyalty is its own card.** The engine has a fan-made lore of that name (`lore29`),
+   which protects only the Outraged suit. The base rule discards only that suit, so the two come
+   to the same, and the fate's PR compares them before sharing a design.
+5. **A former Advocate** has Advocate's Demand scrapped (section 5.1).
+
+**Screens.** The count of the Court on the callout, as it stands.
+
+### 8.5 The Caretaker (F5)
+
+**Setup.** Add Golems Sate Their Appetite to the rules booklet. Every Sleeping Golem wakes, which
+the Golems law already does at an act's setup.
+
+| Grand ambition | Test |
+| --- | --- |
+| Consume lore | They have a Golem, and choose to scrap 1 lore card they have, not the Golem Hearth. |
+| Silence a Golem | They choose to scrap 1 Golem they have. |
+
+- **Golems Sate Their Appetite** (Edict 10). In turn order, each player must scrap 1 Guild card
+  for each Awake Golem they have, protected ones too. A player with none scraps the leftmost
+  Guild card in the Court that has agents on it, and those agents. Then every Sleeping Golem
+  wakes.
+
+1. **Asked after the declared ambitions are scored** (section 4.5, step 3): the lore card first,
+   then the Golem, each once a chapter and each to be declined.
+2. **"Have a Golem"**: a token of either side in their slots, the Hearth's and Ancient Holdings'
+   included.
+3. **The lore card** is one in their play area. Resources on it go to the supply (FAQ). The
+   reference gives Ancient Holdings' to the Caretaker and handles no other card. The FAQ's three
+   after-effects, for Gate Stations, Gate Ports and Green Vault, are built with it. A Golem on a
+   scrapped Ancient Holdings is the fate's PR to settle from the Golems FAQ.
+4. **A scrapped Golem leaves the game**, and takes its Unstable card with it wherever that is
+   (the errata on each Unstable card). The reference tests for it at each Court refill.
+5. **The edict.** Who has Awake Golems is fixed as it begins, as the FAQ fixes Golem Worship. The
+   owner chooses the cards. Each Golem a player cannot pay for takes one Court card, so a player
+   with two Golems and one Guild card scraps their own and one from the Court. Every agent on
+   that Court card is scrapped, whoever's, and the slot refills at once. With no such card,
+   nothing. Resources on a scrapped Guild card go to the supply.
+
+**Screens.** The two questions at the chapter's end, on the board. The edict's choice of card.
+
+### 8.6 The Partisan (F6)
+
+**Setup.** Gain Sower of Division.
+
+| Grand ambition | Test |
+| --- | --- |
+| The most Guilds | They have more Guild cards than each Rival. |
+| The initiative | They hold the initiative marker. |
+
+- **Sower of Division** (lore): at a round's end, when they get the initiative by Surpassing,
+  they may put 1 of their agents on a Rival's empty Outrage slot. It does not Provoke Outrage.
+
+1. **Guild cards in play areas**, by kind. The reference counts every card there.
+2. **The initiative** is read after the chapter's last round has settled it.
+3. **"By Surpassing"** is taking the marker at the round's end with the highest card of the lead
+   suit, nobody having seized. A seize does not count, and neither does keeping the marker.
+4. **The agent** comes from their supply, and with none there the power cannot be used. They
+   choose the Rival and the type. The Rival is then Outraged in that type in every way, and
+   discards nothing.
+5. **When that Outrage is cleared** the agent goes back to its owner's supply.
+6. **It works for whoever holds it.**
+
+**Screens.** The offer at the round's end, on the Rival's board.
+
+### 8.7 The Admiral (F7)
+
+**Setup.** Add Martial Law to the rules booklet. A second copy is a table reminder.
+
+| Grand ambition | Test |
+| --- | --- |
+| Both | They are a Regent. |
+| Nine planets | They control at least 9 planets. |
+| The largest fleet | They have more Loyal ships on the map than each Rival. |
+
+- **Martial Law** (law). A Regent other than the Admiral, with neither Imperial Officers nor
+  Rogue Admirals, cannot Command the Imperial Fleet: on their turn they control no system the
+  Empire controls and take no action with Imperial ships. If they are the First Regent, they do
+  not control the Empire's systems for ambitions, objectives and events. Their Catapult move ends
+  at a gate the Empire controls. FAQ: Imperial Authority is not overridden, and the Truce holds.
+
+1. **Planets, not gates**, controlled for objectives. A planet with a fresh Imperial ship counts
+   for the Admiral only as First Regent, whatever ships they have there. Imperial Officers adds
+   nothing, as a chapter's end is no turn.
+2. **Ships**: their own on the map, damaged ones too, a Flagship counting as 1, for both sides.
+   Imperial ships are nobody's.
+3. **Martial Law is one test**, read wherever a Regent's command of the Empire is: control in a
+   turn, control for objectives, bringing the Empire to an attack, moving Imperial ships, and
+   passing an Empire gate. The reference builds it so.
+4. **It reaches every "control for objectives" in this doc**: the helper at the head of section
+   7 reads it, so a bound First Regent loses the Empire's systems for the Peacekeeper's setup,
+   Peace Dividends, the Warden's Seats and the Portal alike.
+5. **A bound Regent who is attacked** still has Imperial ships added to their side (inference:
+   it is not their action). The reference was not read for it.
+6. **An Admiral who is an Outlaw** meets neither ambition, and the law still binds the Regents.
+
+**Screens.** The reminder card by the map. An Imperial ship a bound Regent cannot move says why.
+
+### 8.8 The Believer (F8)
+
+**Setup.** Dominant Faith goes in front of Doctrinal Faith. Add Breaking the Faith to the rules
+booklet. The Doctrine turns to the Ideal with more markers on ambitions, Wisdom on a tie. The
+Ideals go back on the ambitions they were on.
+
+| Grand ambition | Test |
+| --- | --- |
+| Two of the Faith | 2 or more ambition markers are on ambitions that have an Ideal. |
+| All of the Faith | All 3 are. |
+
+- **Dominant Faith** (law). Doctrinal Faith's rules, and one more: a player who plays a card that
+  is not Faithful cannot declare an ambition that has an Ideal that turn. FAQ: it binds every way
+  of declaring, and with no Ideal marker left a declaration places none.
+- **Breaking the Faith** (law). A Rival of the Believer who destroys one of the Believer's cities
+  may remove 1 Ideal from an undeclared ambition.
+
+1. **Markers are counted, not ambitions**, as the card's note says: two markers on one ambition
+   with an Ideal meet the first. They are counted as scoring began, before they leave the boxes.
+2. **The Ideals are in the game's state across the turnover.** The completed Resolution records
+   them, and the setup's last step is a check. The Doctrine is set from them.
+3. **Dominant Faith binds every player**, whatever card they play and however they declare:
+   Galactic Bards, an Edict's declaration, a Conspiracy.
+4. **Breaking the Faith** answers any destruction with a player behind it, in battle or not, and
+   never a Crisis. One question for each city. An undeclared ambition has no marker this chapter.
+   The Ideal goes back to its supply and may be placed again.
+5. **Set Doctrine stays in the booklet.**
+
+**Screens.** The Ideals on the ambitions, as today. An ambition a card cannot declare says why.
+
+## 9. Rulings for the project owner
+
+Every numbered ruling in sections 4 to 8 is a default, and a building session follows it unless
+told otherwise. These are the ones that change how a game plays out and that a card does not
+settle. Each has the default the doc takes.
+
+| # | Question | Default |
+| --- | --- | --- |
+| 1 | Is a grand ambition tested before or after Trophies and Captives go back? | Before, on the table as scoring began (section 4.6). The reference agrees. |
+| 2 | Who wins when two "C" players complete with the same Power? | The earlier in turn order (section 4.7). The rulebook stops at most Power. |
+| 3 | Does Portal Seekers pay a "C" player? | Yes, for one grand ambition, by the FAQ (section 4.6). |
+| 4 | The Gate Wraith: must a Catapult through their own cluster's gate break it? | Yes, as the card reads (section 6.6). The reference makes it a choice. |
+| 5 | The Gate Wraith: is the ring of gates cut at a broken gate? | Yes (section 6.6). The card is silent and the reference was not read for it. |
+| 6 | The Dead Live: are Imperial ships returned to the Twisted Passage? | No, players' ships only (section 6.6). |
+| 7 | Can a War Demand take Material or Fuel from the Green Vault? | Yes, as the FAQ calls them Captives (section 6.4). |
+| 8 | The Judge at two players: does one player level with the box make a tie? | Yes, by the card's note (section 6.8). The reference says no. |
+| 9 | Judge's Chosen: which actions may the holder take with the Judge's ships? | Every action a ship takes part in, and not the Judge's buildings (section 6.8). |
+| 10 | How far does a Pilgrim move? | One step, to an adjacent system (section 7.1). |
+| 11 | The Planet Breaker: do Banners and Bunkers on Breaking Worlds count as buildings? | No, cities and starports only (section 7.3). |
+| 12 | Is the Magnate bound by Closed Economy? | No. The Economy card exempts them and the law card does not say (section 8.3). |
+| 13 | Can a player with Weapon Outrage pay for a Ceasefire? | Yes (section 7.7). |
+| 14 | When a "C" objective counts something "at the end of a chapter", is it before or after a Cartel's discard? | Before, with everything else (section 4.5). |
+
+### 9.1 Where a default differs from the reference on purpose
+
+The reference's live build plays the whole of Act III and was read for every fate (see "The
+reference", above). It is a second reading, and where it and a card differ, the card, the errata
+and the FAQ decide. These are kept different:
+
+| Where | The reference | This design |
+| --- | --- | --- |
+| The last tie-break | Turn order alone. | "A" over "B" over "C", then turn order (p8). |
+| Markers | May pass 0. | Stop at 0, the Conspirator's aside. Same in play. |
+| Two-player setup steps (Redeemer, Guardian, Peacekeeper) | Not done. It needs three players. | Done. |
+| Vow of Survival with no Bunker | Every Captive kept. | None kept. |
+| Captive Release | Asked in reverse turn order. | In turn order, as printed. |
+| The Redeemer against the Relic Cartel | The Redeemer always first. | The initiative holder orders them (FAQ). |
+| Rebuke of the Keepers | The two-player box left out of who is winning. | Counted, as the scoring counts it. |
+| Green Vault when the lore moves | One pile that follows the card. | The tokens stay the first holder's Captives (FAQ). |
+| Blight Society's scrap | In battle only. | Any action of the holder's that harms Blight. |
+| Breaking a gate | A chosen action. | What every such Catapult does. |
+| Passage Storms' moves | To the exit planets. | To any planets, as printed. |
+| Judge Sets Agenda | The title returns first. | The declaration, then the title. |
+| The Judge's ties at two players | Players only. | The box can make the tie. |
+| Happy Hosts with no Banner that counts | Every Captive kept. | None kept. |
+| The Pirate's Rumors | Two may share a planet, and no Rival can look at one. | Four planets, and a Rival looks with an agent. |
+| The Pirate's declaration of a Loyal piece | Logged as the other declaration. | Logged as what was declared. |
+| The second grand ambition of the Blight Speaker | Also met with no city or starport on the map. | The card's test only. |
+| Broken planets | No limit, and one may break twice. | Six tokens, once each. |
+| Planet-Eater Loose's Crisis | A reroll is offered. | None (FAQ). |
+| Empathy for All | Battle and one other action. | Every harm by a player, Break World included (FAQ). |
+| The forced Forgive | Needs an empty slot for the Psionic. | Needs none (errata). |
+| Rebuke of the Empaths, short of Psionic | Paid in turn order. | The initiative holder chooses (FAQ). |
+| Empire Balks at Peace | Reads the Act II War card alone. | Either War card. |
+| Lords Gain Power | Clusters 6 to 1. | Clusters 1 to 6. |
+| The Steward's setup and Oath of Peace | Tested on the Steward. | Tested on the player choosing. |
+| Incite Revolt under an Armistice | The system is withheld. | Members' ships are spared (FAQ). |
+| A scrapped Monopoly | The total in play is unchanged. | The total falls. |
+| The Caretaker's scrapped lore | Ancient Holdings' resources to the Caretaker. | To the supply (FAQ). |
+| The Partisan's count | Every card in the play area. | Guild cards. |
+| Guilds Withdraw's Crisis | On any roll. | On a hexagon or an arrow. |
+| The Pacifist's Witness tokens | The Psionic in play rises by 1. | By one for each token. |
+
+Where the reference settles a point the cards leave open and the doc has no reason to differ, the
+doc follows it, and the fate's section says so.
+
+## 10. The PRs
+
+Serial, each on updated main, each with its own rules version from 33 under decision 1. Checks
+are in addition to those of section 4.11. A shared piece (section 4.9) is built by the first PR
+that needs it. The order inside each group is smallest first and is the project owner's to
+change.
+
+**The frame.**
+
+| PR | Scope | Check |
+| --- | --- | --- |
+| T1 | **Act III opens and the campaign ends** (sections 4.1, 4.3, 4.5, 4.8, 4.10). `ACT_THREE_FROM`, four chapters with no Intermission after them, the winner and the tie-break, the end screen, and each rule keyed to Act II read again. No fate. | Every older journal replays unchanged, one begun with the development option too. With that option, a game plays Act III's four chapters to a winner on Power. A tie decided by the letter and one by turn order. A game that ended after Act II keeps its ending. |
+| T2 | **The Flagship's Resettle** (section 4.4). | A switch from each of the four Flagship fates, by the development option until a "C" fate is built: the board cleared, the ship placed, the city and starport in open slots and over Free buildings, ships to 8. A refusal. Each card that names the Flagship, for a holder with none. |
+| T3 | **The final objective and the Overlord** (sections 4.7, 6.1), with `atScoring` and the places the engine records. | Same-seed base games unchanged. A marker at 0 with 1 Power winning at each chapter's end, and with none not. Two completers, apart and level on Power. Both counts of the Overlord's objective, the Trust and a Monopoly's stock included. The edict at each number of Outrages. |
+
+**The "C" fates.** The Overlord, in T3, is the first. Act III opens to a table once as many are
+built as it has players (section 4.1).
+
+| PR | Scope | Check |
+| --- | --- | --- |
+| C2 | **The Redeemer** (section 6.3), with a declaration made by an Edict. | The edict with Keeper won, tied, lost and not declared. The declaration by the player with the most Relics, a tie for most, and no marker left. The scrap against the Relic Cartel in both orders. |
+| C3 | **The Guardian** (section 6.4), with a sixth ambition and resources as Captives. | Same-seed base games unchanged. Edenguard declared for Tycoon by each way of declaring, scored with a tie and a second place. The vault in Tyrant's count and its return. Tycoon paying the Guardian nothing. The lore in another player's hands. |
+| C4 | **The Naturalist** (section 6.5), the seventh ambition on C3's ground. | Blight moved and repaired, and never by Catapult. A Crisis prevented in some systems and not in others. Seed with each change of the roll and a full cluster. An agent scrapped, and the supply empty. |
+| C5 | **The Survivalist** (section 6.2), with a token that takes hits in two steps. | A Bunker built fresh and damaged, hit once, twice and four times, repaired, and broken with its planet. The Captive scrapped by a Rival. First place paid as second. Captives kept by Bunkers, and none with no Bunker. Captive Release with each answer. |
+| C6 | **The Judge** (section 6.8), with one player acting with another's ships. | Each action the Chosen takes with the Judge's ships, alone and mixed. A battle against the Judge. A Trophy and a Captive raided, the Judge's own going home. The Arbiter's gifts changing a tie. The edict with no marker left. Ties at two players. |
+| C7 | **The Gate Wraith** (section 6.6), with a map that changes. | Same-seed base games unchanged. A gate broken with ships, tokens, Blight and buildings on it. Each way in and out of the center, and the die rerolled. A placement on a broken gate. No harm to a Rival in the center. The Dead Live with Blight Hunger. Passage Storms drawn, in a Crisis and secured. |
+| C8 | **The Conspirator** (section 6.7), the first act-long secret. | A token placed by each route, with a marker in the box and without. Each outcome at scoring, and the marker moving away from 0. A right and a wrong guess from each kind of card. The faces hidden on a shared screen. |
+
+**The "A" and "B" fates.** Each PR applies the fate's Act II Resolution card on both sides
+(section 5) and builds its Act III (sections 7 and 8).
+
+| PR | Scope | Check |
+| --- | --- | --- |
+| L1 | **The Hegemon** (section 7.2), with the grand ambitions' frame (section 4.6) and ships as Captives. | Each grand ambition met and missed, and each chapter's two payments. A fate with none paid nothing. Pacify in a system held and not. Captives kept by Banners. Each side of the Resolution. |
+| L2 | **The Partisan** (section 8.6). | Sower of Division on a Surpass, and not on a seize or a kept marker. The agent back when the Outrage clears. Guilds Decry Terror with Diplomatic Fiasco in the deck and out of it. |
+| L3 | **The Planet Breaker** (section 7.3). | Both ambitions with Warlord won by a Rival, tied and not declared. Planet-Eater Loose breaking a planet with nobody acting. A seventh planet refused. |
+| L4 | **The Blight Speaker** (section 7.5), with pieces held on a card. | Pieces of each kind on Blight Hunger and back. Anger feeding it. With The Dead Live in play. Each of the Resolution's cards. |
+| L5 | **The Admiral** (section 8.7), with control for objectives as one helper. | Each of Martial Law's three rules, for a bound Regent, an exempt one and the Admiral. Nine planets with and without the First Regent's. The fleets counted with damaged ships and a Flagship. |
+| L6 | **The Advocate** (section 8.4). | Same-seed base games unchanged, as the scoring counts change. Guild cards doubled in each ambition and for the Commonwealth. The Court counted with the Council and attached cards. Outrage with Guild Loyalty. |
+| L7 | **The Believer** (section 8.8). | A declaration barred by a card that is not Faithful, by each way of declaring. An Ideal removed for a city destroyed in battle and out of it, and not by a Crisis. Both sides of the Resolution, the Ideals kept across the turnover. |
+| L8 | **The Warden** (section 7.8). | A token placed, refused to a stranger, returned by a Lord and kept by a Vassal. A Ransack in the Fief and out of it. The edict in cluster order, with each of its three answers. |
+| L9 | **The Founder** (section 8.2). | Both ambitions with the Commonwealth winning, tied and beaten. Free cities counted under each kind of control. The Founder's Armistice after a tie. Incite Revolt with and without an Armistice. |
+| L10 | **The Caretaker** (section 8.5), with lore leaving its holder. | Each lore card scrapped, with what the FAQ says follows. A Golem scrapped and its Unstable card with it. The edict for a player with more Golems than Guild cards, and with an empty Court. |
+| L11 | **The Magnate** (section 8.3). | A Monopoly scrapped with tokens on the board, the Trust and Merchant League, and Rivals' left alone. The total for Gain Monopolies after it. Each side of the Economy, and the flip in mid-turn. |
+| L12 | **The Pacifist** (section 7.6), with the harm point. | Outrage from a battle with no hits, from a card and from Break World, and none in a gate. Forgive agreed and forced, with the Psionic Monopoly held by a third player. The Rebuke short of Psionic. |
+| L13 | **The Peacekeeper** (section 7.7), on L12's harm point. | A Weapon spent for the first harm in a cluster and none for the next. Harm refused with no Weapon. Broker Peace with each pattern of consent in the FAQ. Each edict under each Policy, the Steward's included. |
+| L14 | **The Steward** (section 8.1). | The Sponsored token placed, kept and claimed, by an Outlaw and with the Trust empty. Each Policy's Demand on an Outlaw. War's Action with each supply short. Both ambitions at each status. |
+| L15 | **The Pathfinder** (section 7.1), with Portal Seekers. | Pilgrims placed by the roll, moved, delivered and counted. Seek the Portal's Crisis and its secure. Portal Seekers paying an "A", a "B" and a "C" player, and never past two. |
+| L16 | **The Pirate** (section 7.4), the second act-long secret. | The Haven read from the two True Rumors. Each declaration offered only when true. A Rumor shown to a seat with an agent on it and hidden from one without. The last guesses, right, wrong and none. |
+
+With L16 built, the draw is the printed rule at every table, and decision 6's words can change.
+
+## 11. Not covered
+
+- **Campaign bots.** No bot plays the campaign.
+- **What an online game hides from each seat.** The Pirate's Rumors and the Conspirator's tokens
+  are private to some seats, and today every client holds the whole state. The two fates are
+  built with covers that are honest on one shared screen, and are placed last so that this can be
+  settled first (decision 5). It is its own piece of work, on the ground of
+  [17](17-multiplayer.md) section 2.
+- **The thirty new cards of section 5.2**, one by one. Each is its fate's PR to design from its
+  card, the FAQ and the reference notes.
+- **The words on the new-game screen** (decision 6).
+- **Known and separate**: the cities a scoring returns, whose owners are not asked to settle at
+  once ([28](28-pacifist-peacekeeper-warden.md) section 7); Summit deals among three or more
+  players.

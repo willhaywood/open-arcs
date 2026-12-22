@@ -934,9 +934,10 @@ With K8 built, the draw is the printed rule at every table.
 
 ## 12. Not covered
 
-- The eight fates' Act II Resolution cards, and every card they bring in. They are Act III's.
-- Act III of these fates, and the "C" fates. The reference's live build has both, to be read the
-  same way when their turn comes.
+- The eight fates' Act II Resolution cards, and every card they bring in. They are Act III's,
+  designed in [30](30-act-three.md) section 5.
+- Act III of these fates, and the "C" fates, designed in [30](30-act-three.md) from the cards and
+  against the reference's live build.
 - Campaign bots.
 - The item [28](28-pacifist-peacekeeper-warden.md) section 7 records: the cities a scoring returns,
   whose owners are not asked to settle at once. Its other, Plot to Kidnap's Crisis reading any
