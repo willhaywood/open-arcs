@@ -14,10 +14,13 @@ import {
   TYCOONS_CHARM,
   courtCard,
   heldTokens,
+  isFaction,
   isSuitCard,
   outragedResources,
   parseCardId,
+  parseFigureId,
   parseResourceToken,
+  pieceName,
   slotsOf,
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, Resource } from '@arcs/engine'
@@ -210,8 +213,19 @@ function cardChoice(state: GameState, a: Action, name: string): PreludeChoice {
       return { ...base, note: 'What it does is not on offer now.', quiet: true }
     case 'turn/prelude-lore':
       return { ...base, note: DISCARDED }
-    case 'turn/prelude-spoils':
-      return { ...base, note: KEPT }
+    // Warlord's Terror and Tyrant's Ego, a choice for each kind of piece in the pile.
+    case 'turn/prelude-spoils': {
+      const { color, piece } = parseFigureId(String(a['piece']))
+      const src = figureArt(color, piece.toLowerCase())
+      const pile = a['pile'] === 'trophies' ? 'trophy' : 'captive'
+      return {
+        ...base,
+        label: isFaction(color) ? piece : pieceName(color, piece),
+        ...(isFaction(color) ? { under: taken(color) } : {}),
+        ...(src === null ? {} : { art: { src } }),
+        note: `Return a ${pile} to its owner to ${String(a['act']).toLowerCase()}. ${KEPT}`,
+      }
+    }
     case 'turn/prelude-charm':
       return {
         ...base,

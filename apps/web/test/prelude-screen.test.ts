@@ -127,12 +127,13 @@ describe("the Prelude's tiles", () => {
     expect(reads(tile(tiles, "Warlord's Cruelty"))).toEqual(['Discards this card. | Clear your Weapon outrage'])
   })
 
-  it("hold Warlord's Terror and Tyrant's Ego, which are kept", () => {
+  it("hold Warlord's Terror and Tyrant's Ego, which are kept, with each kind of piece they may return", () => {
     const tiles = tilesIn(
       preludeWithLore([WARLORDS_TERROR, TYRANTS_EGO], (s) => {
         const from = Location.reserve('yellow')
         const piece = (kind: string) => contentsOf(s.figures, from).find((id) => id.toLowerCase().includes(kind))!
         let figures = move(s.figures, piece('ship'), Location.trophies('red'))
+        figures = move(figures, contentsOf(figures, Location.reserve('blue')).find((id) => id.includes('Ship'))!, Location.trophies('red'))
         figures = move(figures, piece('agent'), Location.captives('red'))
         // An agent of red's on a Court card, so there is one to secure.
         const mine = contentsOf(figures, Location.reserve('red')).find((id) => id.toLowerCase().includes('agent'))!
@@ -140,8 +141,32 @@ describe("the Prelude's tiles", () => {
         return declare('Warlord', 'Tyrant')({ ...s, figures })
       }),
     )
-    expect(reads(tile(tiles, "Warlord's Terror"))).toEqual(['You keep this card. | Return a trophy to influence'])
-    expect(reads(tile(tiles, "Tyrant's Ego"))).toEqual(['You keep this card. | Return a captive to secure'])
+    const terror = tile(tiles, "Warlord's Terror")
+    expect(reads(terror)).toEqual([
+      'Return a trophy to its owner to influence. You keep this card. | Ship | yellow',
+      'Return a trophy to its owner to influence. You keep this card. | Ship | blue',
+    ])
+    expect(terror.choices.map((c) => c.art?.src)).toEqual([
+      expect.stringContaining('figure/y-ship.webp'),
+      expect.stringContaining('figure/b-ship.webp'),
+    ])
+    expect(reads(tile(tiles, "Tyrant's Ego"))).toEqual([
+      'Return a captive to its owner to secure. You keep this card. | Agent | yellow',
+    ])
+  })
+
+  it('name a piece nobody plays, such as an Imperial ship held as a trophy, in the label', () => {
+    const back = (piece: string) => ({
+      type: 'turn/prelude-spoils', faction: 'red', card: WARLORDS_TERROR, pile: 'trophies', act: 'Influence', piece,
+      label: "Warlord's Terror — return it to influence",
+    })
+    const terror = tile(tilesOf(back('empire/Ship/1'), back('free/City/1'), back('blights/Blight/1'), DONE), "Warlord's Terror")
+    expect(terror.choices.map((c) => [c.label, c.under])).toEqual([
+      ['Imperial Ship', undefined],
+      ['Free City', undefined],
+      ['Blight', undefined],
+    ])
+    expect(terror.choices.every((c) => c.art !== undefined)).toBe(true)
   })
 
   it("hold both halves of Tycoon's Charm on one tile, and say which discards it", () => {

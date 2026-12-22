@@ -1,16 +1,28 @@
 /**
- * Cancel before an action has done anything gives the pip back (`rules/cancel.ts` in the engine).
+ * Cancel before an action has done anything gives the pip back, or what was paid for the action in
+ * the Prelude (`rules/cancel.ts` in the engine).
  *
  * The promise is that nothing happened, so it is checked as a property of whole games rather than
  * question by question: random players who back out of their actions often, in campaign games
- * with every fate drawn and in base games with Leaders & Lore. After each Cancel that gives the
- * pip back, the game is at the pip it was taken at, in the state it was in there, journal aside.
+ * with every fate drawn and in base games with Leaders & Lore. After each such Cancel the game is
+ * at the pip or the Prelude the action was taken in, in the state it was in there, journal aside.
  * A step on the way that marks or moves anything shows up here, whichever card or fate took it.
- * And the other way round: a Cancel whose return is still marked must give the pip back, so a
+ * A Prelude's Cancel returns to a kept position, which would hide such a step, so the state is also
+ * compared at the Cancel with the one just after the payment.
+ * And the other way round: a Cancel whose return is still marked must give the cost back, so a
  * question that kept the old Cancel shows up too.
  */
 
-import { BACK, applyExternal, defaultRegistry, isCancelable, replayGame, startGame } from '@arcs/engine'
+import {
+  BACK,
+  RULES_VERSION,
+  UNRECORDED_RULES_VERSION,
+  applyExternal,
+  defaultRegistry,
+  isCancelable,
+  replayGame,
+  startGame,
+} from '@arcs/engine'
 import type { Action, GameState, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
@@ -19,8 +31,12 @@ import { noSummit } from './no-summit.js'
 import { readOn } from './read-on.js'
 
 const SEATS = ['red', 'yellow', 'blue', 'white'] as const
+/** The rules a game begun now plays, and those of the oldest still going, which gets this too. */
+const VERSIONS = [RULES_VERSION, UNRECORDED_RULES_VERSION]
 const ESCAPEY = /skip|cancel|back|pass|turn\/end/
-const PIP = / — action \d+ of \d+ \(/
+/** The two menus an action's cost is paid from: a pip, and the Prelude. */
+const MENU = / — (action \d+ of \d+ \(|Prelude$)/
+const BOUGHT = ['turn/prelude-spend', 'turn/prelude-spoils']
 
 /** Mulberry32, so a failure here is the same failure next time. */
 function randomOf(seed: number): () => number {
@@ -38,27 +54,37 @@ const withoutJournal = (state: GameState): Omit<GameState, 'journal'> => {
   return rest
 }
 
+/** All an action can do, without what a mode marks as one begins (`BACK` clears that, above). */
+const done = (state: GameState): Omit<GameState, 'journal' | 'ext'> => {
+  const { journal: _, ext: __, ...rest } = state
+  return rest
+}
+
 /** What a Cancel was backed out of: the question's first answer that is not a way out. */
 const whereFrom = (actions: readonly Action[]): string =>
   actions.find((a) => !ESCAPEY.test(a.type))?.type ?? 'nothing'
 
 /**
  * Play `options` at random for up to `steps` answers, backing out often, and check every Cancel
- * that gives the pip back. Returns where the Cancels were taken, and the game for a replay.
+ * that gives the cost back. Returns where the Cancels were taken, what the Prelude's gave back, and
+ * the game for a replay.
  */
 function play(options: NewGameOptions, registry: RuleRegistry, seed: number, steps: number) {
   const random = randomOf(seed)
   const any = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!
   const from = new Map<string, number>()
+  const refunds = new Map<string, number>()
+  let bought = ''
+  let paid: GameState | undefined
   let r: RuleResult = startGame(options, registry)
   let menu: { state: GameState; prompt: string } | undefined
   let arranged = 0
   for (let i = 0; i < steps && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
     const ask = r.continue
-    if (ask.prompt !== undefined && PIP.test(ask.prompt)) menu = { state: r.state, prompt: ask.prompt }
+    if (ask.prompt !== undefined && MENU.test(ask.prompt)) menu = { state: r.state, prompt: ask.prompt }
     const back = ask.actions.find((a) => a.type === BACK)
-    // A return still marked means nothing has happened, so a Cancel going on to one gives the pip
-    // back. One that spends it there is a question that kept the old Cancel.
+    // A return still marked means nothing has happened, so a Cancel going on to one gives the cost
+    // back. One that keeps it there is a question that kept the old Cancel.
     for (const a of ask.actions) {
       if (a['label'] === 'Cancel' && a['then'] !== undefined && isCancelable(a['then'] as Action)) {
         expect(a.type, `seed ${seed} step ${i}: ${ask.prompt}`).toBe(BACK)
@@ -68,7 +94,7 @@ function play(options: NewGameOptions, registry: RuleRegistry, seed: number, ste
     if (back !== undefined) expect(ask.actions.at(-1), `seed ${seed} step ${i}: ${ask.prompt}`).toBe(back)
     // The Prelude offers Arrange again after each Done, a cycle a random player can stay in.
     const open = ask.actions.filter((a) => arranged < 2 || a.type !== 'turn/prelude-arrange')
-    const takes = open.filter((a) => a.type === 'action/take')
+    const takes = open.filter((a) => a.type === 'action/take' || BOUGHT.includes(a.type))
     const real = open.filter((a) => !ESCAPEY.test(a.type))
     const chosen =
       back !== undefined && random() < 0.4
@@ -78,28 +104,39 @@ function play(options: NewGameOptions, registry: RuleRegistry, seed: number, ste
           : any(real.length > 0 && random() < 0.8 ? real : open)
     if (chosen.type === 'turn/prelude-arrange') arranged += 1
     else if (!chosen.type.startsWith('resources/arrange')) arranged = 0
+    if (BOUGHT.includes(chosen.type)) bought = String(chosen['pile'] ?? 'resource')
+    const asked = r.state
     r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
+    // The payment, and what the owner of a city sent home then does with their slots.
+    if (BOUGHT.includes(chosen.type) || chosen.type.startsWith('resources/arrange')) paid = r.state
     if (chosen.type !== BACK) continue
 
     const where = whereFrom(ask.actions)
     from.set(where, (from.get(where) ?? 0) + 1)
+    if ((chosen['then'] as Action).type === 'turn/prelude') {
+      refunds.set(bought, (refunds.get(bought) ?? 0) + 1)
+      expect(done(asked), `seed ${seed} step ${i}, from ${where}: only the payment made`).toEqual(done(paid!))
+    }
     expect(menu, `seed ${seed} step ${i}`).toBeDefined()
     expect(r.continue.kind === 'ask' && r.continue.prompt, `seed ${seed} step ${i}, from ${where}`).toBe(menu!.prompt)
     expect(withoutJournal(r.state), `seed ${seed} step ${i}, from ${where}`).toEqual(withoutJournal(menu!.state))
   }
-  return { from, result: r }
+  return { from, refunds, result: r }
 }
 
 describe('a Cancel before the action has done anything', () => {
   it('gives the pip back with nothing changed, in campaign games with every fate', () => {
     const registry = campaignRegistry()
     const from = new Map<string, number>()
+    const refunds = new Map<string, number>()
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 6; seed++) {
-        const options = campaignOptions({ factions: SEATS.slice(0, players), seed, drawFates: true })
+        const rulesVersion = VERSIONS[seed % 2]!
+        const options = { ...campaignOptions({ factions: SEATS.slice(0, players), seed, drawFates: true }), rulesVersion }
         const game = play(options, registry, seed * 10 + players, 2500)
         for (const [k, n] of game.from) from.set(k, (from.get(k) ?? 0) + n)
         // A journal with these Cancels in it replays to the same game.
+        for (const [k, n] of game.refunds) refunds.set(k, (refunds.get(k) ?? 0) + n)
         const again = replayGame(options, game.result.state.journal, registry)
         expect(again.state.log).toEqual(game.result.state.log)
       }
@@ -107,6 +144,8 @@ describe('a Cancel before the action has done anything', () => {
     // The Cancels were taken all over: the standard actions, a Battle at each of its three
     // questions, the regent's battles, Guild alternatives and the fates' own actions.
     expect([...from.values()].reduce((a, b) => a + b, 0)).toBeGreaterThan(1000)
+    // Purchases of the Prelude among them, and the resource given back.
+    expect(refunds.get('resource')).toBeGreaterThan(100)
     expect(from.size).toBeGreaterThanOrEqual(15)
     for (const where of ['action/move-pick', 'action/influence', 'battle/system', 'battle/target', 'battle/roll']) {
       expect(from.get(where), where).toBeGreaterThan(0)
@@ -117,6 +156,7 @@ describe('a Cancel before the action has done anything', () => {
   it('gives the pip back with nothing changed, in base games with Leaders & Lore', () => {
     const registry = defaultRegistry()
     const from = new Map<string, number>()
+    const refunds = new Map<string, number>()
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 4; seed++) {
         const options: NewGameOptions = {
@@ -124,14 +164,18 @@ describe('a Cancel before the action has done anything', () => {
           factions: [...SEATS.slice(0, players)],
           seed,
           leadersAndLore: { expansion: true, lorePerPlayer: 3 },
+          rulesVersion: VERSIONS[seed % 2]!,
         }
         const game = play(options, registry, seed * 10 + players, 2500)
         for (const [k, n] of game.from) from.set(k, (from.get(k) ?? 0) + n)
+        for (const [k, n] of game.refunds) refunds.set(k, (refunds.get(k) ?? 0) + n)
         const again = replayGame(options, game.result.state.journal, registry)
         expect(again.state.log).toEqual(game.result.state.log)
       }
     }
     expect([...from.values()].reduce((a, b) => a + b, 0)).toBeGreaterThan(500)
+    // A trophy or a captive comes up too seldom to count on: `lore-ambition.test.ts` has those.
+    expect(refunds.get('resource')).toBeGreaterThan(60)
     expect(from.size).toBeGreaterThanOrEqual(10)
   })
 })

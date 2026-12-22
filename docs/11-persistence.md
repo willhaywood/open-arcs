@@ -256,6 +256,16 @@ actions carry no mark, their Cancel is the old one, and `action/skip` and `battl
 they meant. Replay does not check a recorded action against the options offered, so the mark
 added to new games' journals is no question either.
 
+Cancelling an action bought in the Prelude is the same change once more. The resource, or with
+Warlord's Terror or Tyrant's Ego the trophy or captive, used to be gone. The Prelude's menu now
+marks the purchase itself (`cancelable` on `turn/prelude-spend` and `turn/prelude-spoils`), and the
+Cancel is `action/back` to the Prelude. The payment is not made in reverse, as it can set other
+things off first: the state keeps the position the purchase was made in (`beforePurchase`) and the
+Cancel returns to that. It is kept only until the next Prelude menu, and only for a marked purchase,
+so an old journal's purchases replay as they did. In the same change those two lore cards offer each
+kind of piece in the pile, where they offered the first alone. A journal records the piece it
+returned, so that took no version either.
+
 Nor did Farseers' swap with an empty hand (PR #186, docs/20 A3). It is no longer offered, and the
 question it led to, which had no options, is passed over. No journal can hold anything after it, so
 a game that stopped there replays to it and goes on.

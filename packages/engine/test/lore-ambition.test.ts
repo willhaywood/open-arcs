@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CourtPile,
   Location,
+  RULES_VERSION,
   advance,
   connectedSystems,
   contentsOf,
@@ -28,7 +29,7 @@ import {
   startGame,
   system as systemInfo,
 } from '../src/index.js'
-import type { Ambition, Continue, GameState } from '../src/index.js'
+import type { Action, Ambition, Continue, GameState, RuleResult } from '../src/index.js'
 
 const THREE = ['red', 'yellow', 'blue'] as const
 const registry = defaultRegistry()
@@ -422,6 +423,88 @@ describe('the spoils pair — spend what you have taken', () => {
     const offer = ask(prelude(live)).actions.find((a) => a.type === 'turn/prelude-spoils')
     expect(offer).toBeDefined()
     expect(String(offer!['act'])).toBe('Secure')
+  })
+
+  /** Red's Prelude menu, and what is on it. */
+  const menu = (s: GameState): RuleResult =>
+    advance(s, { type: 'turn/prelude', faction: 'red', suit: 'Construction', pips: 1 }, registry)
+  const spoils = (r: RuleResult): Action[] => ask(r.continue).actions.filter((a) => a.type === 'turn/prelude-spoils')
+  const cancel = (r: RuleResult): Action => ask(r.continue).actions.find((a) => a['label'] === 'Cancel')!
+  const terror = (s: GameState): GameState => declared(withLore(s, 'red', 'lore24'), 'Warlord')
+  /** Today's rules: an Outrage slot takes the next agent home, and a covered slot is arranged. */
+  const today = (): GameState =>
+    startGame({ board: 'Board3MixUp', factions: [...THREE], seed: 1, rulesVersion: RULES_VERSION }, registry).state
+
+  it('offers each kind of piece in the pile, so the player chooses who gets one back', () => {
+    let s = take(terror(fresh()), 'trophies', 'yellow', 'Ship', 2)
+    s = take(take(s, 'trophies', 'blue', 'Ship', 1), 'trophies', 'yellow', 'City', 1)
+    const at = menu(s)
+    expect(spoils(at).map((a) => a['label'])).toEqual([
+      "Warlord's Terror — return a yellow Ship to influence",
+      "Warlord's Terror — return a blue Ship to influence",
+      "Warlord's Terror — return a yellow City to influence",
+    ])
+    const after = advance(at.state, spoils(at)[1]!, registry)
+    const left = contentsOf(after.state.figures, Location.trophies('red'))
+    expect(left.map((id) => id.split('/').slice(0, 2).join(' '))).toEqual(['yellow Ship', 'yellow Ship', 'yellow City'])
+  })
+
+  it('gives a trophy or a captive back when its action is cancelled, each in its place in the pile', () => {
+    let s = take(take(terror(fresh()), 'trophies', 'yellow', 'Ship', 1), 'trophies', 'blue', 'Ship', 1)
+    s = declared(take(take(s, 'captives', 'yellow', 'Agent', 1), 'captives', 'blue', 'Agent', 1), 'Tyrant')
+    s = { ...s, lores: { ...s.lores, red: ['lore24', 'lore25'] } }
+    const mine = contentsOf(s.figures, Location.reserve('red')).find((id) => id.startsWith('red/Agent/'))!
+    const at = menu({ ...s, figures: move(s.figures, mine, Location.court(1)) })
+    expect(spoils(at)).toHaveLength(4)
+    for (const offer of spoils(at)) {
+      const opened = advance(at.state, offer, registry)
+      expect(opened.state.figures).not.toEqual(at.state.figures)
+      expect(cancel(opened).type).toBe('action/back')
+      const back = advance(opened.state, cancel(opened), registry)
+      expect(back.state, String(offer['label'])).toEqual(at.state)
+      expect(back.continue, String(offer['label'])).toEqual(at.continue)
+    }
+  })
+
+  it('takes back the Outrage slot an agent sent home had filled', () => {
+    let s = terror({ ...today(), outraged: { yellow: ['Fuel'] } })
+    const agents = contentsOf(s.figures, Location.reserve('yellow')).filter((id) => id.startsWith('yellow/Agent/'))
+    s = take(s, 'trophies', 'yellow', 'Agent', agents.length)
+    const at = menu(s)
+    const slot = Location.outrage('yellow', 'Fuel')
+    const opened = advance(at.state, spoils(at)[0]!, registry)
+    expect(contentsOf(opened.state.figures, slot)).toHaveLength(1)
+    const back = advance(opened.state, cancel(opened), registry)
+    expect(contentsOf(back.state.figures, slot)).toHaveLength(0)
+    expect(back.state).toEqual(at.state)
+  })
+
+  it('takes back what its owner did about the slot a city sent home had covered', () => {
+    // Every city off yellow's board but the trophy, so that its coming home covers a slot.
+    let s = take(terror(giveMix({ ...today(), chapter: 1 }, 'yellow', { Fuel: 1, Relic: 1 })), 'trophies', 'yellow', 'City', 1)
+    const slots = slotsOf(s, 'yellow')
+    const held = [...slots].flatMap((l) => contentsOf(s.resources, l))
+    s = { ...s, resources: move(s.resources, held[1]!, slots.at(-1)!) }
+    const at = menu(s)
+    const city = advance(at.state, spoils(at)[0]!, registry)
+    expect(slotsOf(city.state, 'yellow').length).toBeLessThan(slots.length)
+    expect(ask(city.continue).faction).toBe('yellow')
+    const done = ask(city.continue).actions.find((a) => a.type === 'resources/arrange-done')!
+    const opened = advance(city.state, done, registry)
+    expect(ask(opened.continue).faction).toBe('red')
+    const back = advance(opened.state, cancel(opened), registry)
+    expect(back.state).toEqual(at.state)
+    expect(back.continue).toEqual(at.continue)
+  })
+
+  it('keeps the old Cancel for a trophy returned in a recorded game, which carries no mark', () => {
+    const at = menu(take(terror(fresh()), 'trophies', 'yellow', 'Ship', 1))
+    const { cancelable: _, ...recorded } = spoils(at)[0]!
+    const opened = advance(at.state, recorded as Action, registry)
+    expect(cancel(opened).type).toBe('action/skip')
+    const after = advance(opened.state, cancel(opened), registry)
+    expect(ask(after.continue).prompt).toBe('red — Prelude')
+    expect(contentsOf(after.state.figures, Location.trophies('red'))).toHaveLength(0)
   })
 
   it('neither is offered with an empty pile', () => {

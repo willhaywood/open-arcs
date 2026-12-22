@@ -1,9 +1,11 @@
 /**
- * Cancel before an action has done anything gives the pip back (`rules/cancel.ts`).
+ * Cancel before an action has done anything gives the pip back, or what was paid for the action in
+ * the Prelude (`rules/cancel.ts`).
  *
  * Whole games check that nothing changes on the way back (`campaign/test/cancel-back.test.ts`).
  * These check where the pip comes back, and the places it still goes: a return without the mark
- * (a recorded game, a Prelude purchase, a trait's pair), and a Battle once the defender has acted.
+ * (a recorded game, a trait's pair), and a Battle once the defender has acted. A trophy or a
+ * captive paid with the lore cards is in `lore-ambition.test.ts`.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -11,13 +13,18 @@ import { describe, expect, it } from 'vitest'
 import {
   BACK,
   Location,
+  RULES_VERSION,
+  ResourceSlot,
   advance,
   canTake,
   connectedSystems,
   contentsOf,
   defaultRegistry,
   move,
+  parseResourceToken,
+  slotsOf,
   startGame,
+  supplyOf,
 } from '../src/index.js'
 import type { Action, Continue, FactionId, GameState, RuleResult, SystemId } from '../src/index.js'
 import { refuses } from '../src/ai/heuristic.js'
@@ -132,6 +139,60 @@ describe('Cancel on an action taken from the pip menu', () => {
     const cancel = cancelOf(opened)
     expect(cancel.type).toBe('action/skip')
     expect(ask(advance(opened.state, cancel, registry).continue).prompt).toMatch(/action 2 of 3/)
+  })
+
+  describe('bought in the Prelude', () => {
+    /** Red's Prelude, holding a Fuel and a Material in its first two slots. */
+    const prelude = (): RuleResult => {
+      // Today's rules, under which gaining a resource opens the board: giving one back must not.
+      const options = { board: 'Board3MixUp', factions: [...THREE], seed: 1, rulesVersion: RULES_VERSION } as const
+      const s: GameState = { ...startGame(options, registry).state, chapter: 1 }
+      const [first, second] = slotsOf(s, 'red')
+      let resources = s.resources
+      for (const slot of slotsOf(s, 'red')) {
+        for (const t of contentsOf(resources, slot)) {
+          resources = move(resources, t, ResourceSlot.supply(parseResourceToken(t).resource))
+        }
+      }
+      resources = move(resources, supplyOf(resources, 'Fuel')[0]!, first!)
+      resources = move(resources, supplyOf(resources, 'Material')[0]!, second!)
+      return advance({ ...s, resources }, { type: 'turn/prelude', faction: 'red', suit: 'Mobilization', pips: 2 }, registry)
+    }
+    const buys = (r: RuleResult): Action[] => ask(r.continue).actions.filter((a) => a.type === 'turn/prelude-spend')
+
+    it('gives the resource back to its slot, and opens no board for it as a gain would', () => {
+      const at = prelude()
+      expect(buys(at).map((a) => a['action'])).toEqual(expect.arrayContaining(['Move', 'Build']))
+      for (const buy of buys(at)) {
+        const opened = advance(at.state, buy, registry)
+        expect(opened.state.resources).not.toEqual(at.state.resources)
+        const cancel = cancelOf(opened)
+        expect(cancel.type, String(buy['label'])).toBe(BACK)
+        const back = advance(opened.state, cancel, registry)
+        expect(back.state, String(buy['label'])).toEqual(at.state)
+        expect(back.continue, String(buy['label'])).toEqual(at.continue)
+      }
+    })
+
+    it('keeps the resource spent once the action is done, with nothing left to go back to', () => {
+      const at = prelude()
+      const opened = advance(at.state, buys(at).find((a) => a['action'] === 'Build')!, registry)
+      const built = advance(opened.state, ask(opened.continue).actions[0]!, registry)
+      expect(ask(built.continue).prompt).toBe('red — Prelude')
+      expect(buys(built).some((a) => a['resource'] === 'Material')).toBe(false)
+      expect(built.state.beforePurchase).toBeUndefined()
+    })
+
+    it('keeps the old Cancel in a recorded game, whose purchase carries no mark', () => {
+      const at = prelude()
+      const { cancelable: _, ...recorded } = buys(at).find((a) => a['action'] === 'Move')!
+      const opened = advance(at.state, recorded as Action, registry)
+      expect(opened.state.beforePurchase).toBeUndefined()
+      expect(cancelOf(opened).type).toBe('action/skip')
+      const after = advance(opened.state, cancelOf(opened), registry)
+      expect(ask(after.continue).prompt).toBe('red — Prelude')
+      expect(buys(after).some((a) => a['resource'] === 'Fuel')).toBe(false)
+    })
   })
 
   it("a trait's pair is not marked: its Cancel spends the pip", () => {
