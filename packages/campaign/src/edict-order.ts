@@ -14,6 +14,7 @@ import type { Action, GameState, RuleResult } from '@arcs/engine'
 
 import { foundriesInForce } from './admiral.js'
 import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
+import { SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { edictInForce } from './state.js'
 
@@ -41,6 +42,8 @@ const EDICTS: readonly Edict[] = [
   },
   // Use Imperial Foundries, the Admiral's (`admiral.ts`).
   { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
+  // Set Doctrine, the Believer's in Act II (`doctrine.ts`).
+  { number: 90, inForce: (state) => edictInForce(state, SET_DOCTRINE), step: 'campaign/set-doctrine' },
 ]
 
 /** Resolve the Edicts: each in force, lowest number first, and then what play was about to do. */

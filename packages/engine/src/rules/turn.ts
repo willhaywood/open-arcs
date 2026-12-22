@@ -393,6 +393,11 @@ function performStartRound(state: GameState): RuleResult {
   }
 }
 
+/** The sides `id` may be played on now: every side it has, unless a mode limits it (`RuleHooks.playSides`). */
+function playSides(state: GameState, id: string): readonly Suit[] {
+  return state.hooks.playSides?.(state, id) ?? sidesOf(id)
+}
+
 function performLeadMain(state: GameState, faction: FactionId): RuleResult {
   // Only a suit card can be led. A hand of nothing else has nothing to lead.
   const cards = hand(state, faction).filter(isSuitCard)
@@ -400,15 +405,14 @@ function performLeadMain(state: GameState, faction: FactionId): RuleResult {
     // Nothing to lead; treat as a pass.
     return { state, continue: C.then(Pass(faction)) }
   }
-  // A Faithful card is led on either side; every other card on its own suit.
-  const options: Action[] = cards.flatMap((id) => {
-    const sides = sidesOf(id)
-    return sides.map((suit) => ({
+  // A Faithful card is led on either side, or the one a mode leaves it; every other card on its own suit.
+  const options: Action[] = cards.flatMap((id) =>
+    playSides(state, id).map((suit) => ({
       ...Lead(faction, id, suit),
       faction,
-      label: sides.length > 1 ? `Lead ${id} as ${suit}` : `Lead ${id}`,
-    }))
-  })
+      label: sidesOf(id).length > 1 ? `Lead ${id} as ${suit}` : `Lead ${id}`,
+    })),
+  )
   return {
     state: { ...state, current: faction },
     continue: C.ask(faction, [...options, Pass(faction)], `${faction} leads`),
@@ -463,11 +467,12 @@ function performFollowMain(state: GameState, faction: FactionId): RuleResult {
   //
   // A Faithful card plays on either side, so it surpasses a lead on one of its sides and pivots to
   // the other: "To Surpass a Faithful card, you must play a Faithful card on the same side ... You
-  // can still Pivot to Wisdom" (the campaign's Faithful Cards law).
+  // can still Pivot to Wisdom" (the campaign's Faithful Cards law). A mode may limit it to one of
+  // them (`playSides`).
   const options: Action[] = []
   for (const id of cards) {
     const card = parseCardId(id)
-    const sides = sidesOf(id)
+    const sides = playSides(state, id)
     if (sides.includes(leadSuit)) {
       // Equality is unreachable — (suit, strength) is unique across the deck, so a same-suit
       // card of equal strength *is* the lead card, and that is in the leader's played pile,
@@ -481,7 +486,7 @@ function performFollowMain(state: GameState, faction: FactionId): RuleResult {
       options.push({
         ...Pivot(faction, id, side),
         faction,
-        label: sides.length > 1 ? `Pivot with ${id} as ${side}` : `Pivot with ${id}`,
+        label: sidesOf(id).length > 1 ? `Pivot with ${id} as ${side}` : `Pivot with ${id}`,
       })
     }
     options.push({ ...Copy(faction, id), faction, label: `Copy with ${id}` })

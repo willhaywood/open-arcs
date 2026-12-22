@@ -6,10 +6,15 @@
  * Fed by `state.roundPlays`, so it shows the current round only and clears when the next
  * round starts, exactly like the physical board. Copied cards are shown face down, as they
  * are played in the real game.
+ *
+ * In a campaign whose Believer kept their fate, the Doctrine is under the slots, as its card is
+ * tucked beside them on the board: which side Faithful cards are played on. A click reads the card.
  */
 
+import { faithInForce } from '@arcs/campaign'
 import { isFaithfulCard } from '@arcs/engine'
-import type { GameState, RoundPlay, Suit } from '@arcs/engine'
+import type { FaithfulSide, GameState, RoundPlay, Suit } from '@arcs/engine'
+import { useState } from 'react'
 
 import { liveFlash, playedCardFlash } from '../bot-events.js'
 import { playerName } from '../names.js'
@@ -17,6 +22,9 @@ import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { CardFace } from './CardFace.js'
 import { asset } from '../assets.js'
+import { doctrineArt } from '../campaign-art.js'
+import { ArtZoom } from './ArtZoom.js'
+import { FAITH_COLOR } from './Ideal.js'
 
 export function PlayedCards({ state }: { state: GameState }): JSX.Element {
   const lead = state.roundPlays.find((p) => p.kind === 'lead')
@@ -29,12 +37,39 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
   // A bot's lead, surpass, copy or pivot flashes the card it just laid down (see bot-events.ts).
   useBotUi()
   const flash = liveFlash(store.botEvents, performance.now(), playedCardFlash)
+  const doctrine = faithInForce(state)?.doctrine
 
   return (
     <div className="play-rail">
       <Slot label="Surpass, Copy or Pivot" plays={follows} tall zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
       <Slot label="Lead" plays={lead ? [lead] : []} zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
+      {doctrine === undefined ? null : <Doctrine side={doctrine} />}
     </div>
+  )
+}
+
+/** The Doctrine card, by its heading and its color: the rail has no room for a card to be read in. */
+function Doctrine({ side }: { side: FaithfulSide }): JSX.Element {
+  const [reading, setReading] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        className="doctrine"
+        style={{ background: FAITH_COLOR[side] }}
+        title={`Faithful cards are played on their ${side} side. Click to read.`}
+        onClick={() => setReading(true)}
+      >
+        <span>Doctrine of</span>
+        <b>{side}</b>
+      </button>
+      {reading ? (
+        <ArtZoom
+          card={{ art: doctrineArt(side), name: `Doctrine of ${side}`, kind: 'Doctrine' }}
+          onClose={() => setReading(false)}
+        />
+      ) : null}
+    </>
   )
 }
 

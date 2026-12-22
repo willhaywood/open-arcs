@@ -124,6 +124,7 @@ import {
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
+import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, overseersSearch } from './fate-acts.js'
 import { advance, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
@@ -601,6 +602,11 @@ export const CampaignModule: RuleModule = {
         return performAdvocateGive(state, action)
       case 'campaign/advocate-keep':
         return performAdvocateKeep(state, action)
+      // Set Doctrine, asked of whoever has The Young Light (`doctrine.ts`).
+      case 'campaign/set-doctrine':
+        return performSetDoctrine(state, action)
+      case 'campaign/doctrine':
+        return performDoctrine(state, action)
       case 'campaign/foundries':
         return performFoundries(state, action)
       // Imperial ships placed, which the Admiral's objective counts (`admiral.ts`).

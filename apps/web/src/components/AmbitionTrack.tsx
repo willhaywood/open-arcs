@@ -11,9 +11,13 @@
  * (rulebook p19). They are shown as a count against the ambition they feed, because a player who
  * cannot see what the phantom holds cannot tell whether declaring is worth anything.
  *
+ * In a campaign whose Believer kept their fate, an ambition may have an Ideal in its box, and one
+ * closed by its Ideal is flagged with the reason as the others are offered (docs/29 section 7).
+ *
  * If the artwork is missing the panel falls back to a plain readable list.
  */
 
+import { believer, closedByIdeal, faithInForce } from '@arcs/campaign'
 import { AMBITIONS, CARTELS, RESOURCES, ResourceSlot, contentsOf, courtCard, hasGuild, phantomHolding, supplyOf } from '@arcs/engine'
 import type { Action, Ambition, AmbitionMarker, Continue, GameState, Resource } from '@arcs/engine'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -24,6 +28,7 @@ import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
+import { Ideal } from './Ideal.js'
 
 /** Vertical centre of each ambition box, as a fraction of the panel height. */
 const ROW_Y: Record<Ambition, string> = {
@@ -53,12 +58,28 @@ const CARTEL_ROW: Readonly<Partial<Record<Resource, Ambition>>> = {
   Relic: 'Keeper',
 }
 
+/** How far above its box's middle an Ideal is drawn, as a fraction of the panel height. */
+const IDEAL_LIFT = 0.022
+
 /** Centres of the three hex slots for undeclared markers. */
 const HEX_X = ['18%', '50%', '82%']
 const HEX_Y = '11.8%'
 
 function markerSrc(m: AmbitionMarker): string {
   return asset(`game-assets/ambition/ambition-values-${m.high}-${m.low}.webp`)
+}
+
+/**
+ * The ambitions a question to declare would have offered but for their Ideal, each with the reason.
+ * Every such question offers any ambition to a player whose card is Faithful, but the Witnesses',
+ * which is Empath's alone.
+ */
+export function closedAmbitions(state: GameState, cont: Continue | undefined): readonly (readonly [Ambition, string])[] {
+  if (cont?.kind !== 'ask' || cont.actions.some((a) => a.type === 'campaign/witness-declare')) return []
+  return AMBITIONS.flatMap((a) => {
+    const ideal = closedByIdeal(state, cont.faction, a)
+    return ideal === undefined ? [] : [[a, `${a} closed: its Ideal is ${ideal}`] as const]
+  })
 }
 
 export function AmbitionTrack({
@@ -128,6 +149,10 @@ export function AmbitionTrack({
     }
   }
 
+  const closed = declarable.size === 0 ? [] : closedAmbitions(state, cont)
+  const ideals = faithInForce(state)?.ideals ?? {}
+  const faithful = believer(state)
+
   /*
    * The declare flags hang to the LEFT of the track, each pointing at the row it would claim.
    * The old treatment laid a labelled strip over the row itself — text over the board's own
@@ -186,6 +211,15 @@ export function AmbitionTrack({
               >
                 Declare {a}
               </button>
+            ))}
+            {closed.map(([a, why]) => (
+              <span
+                key={`closed-${a}`}
+                className="amb-flag closed"
+                style={{ top: anchor.top + anchor.height * ROW_FRAC[a], left: anchor.left - 10 }}
+              >
+                {why}
+              </span>
             ))}
           </>,
           document.body,
@@ -308,6 +342,27 @@ export function AmbitionTrack({
           )
         })}
 
+        {/* The Ideals, each in the corner of its ambition's box, clear of the markers and the notes. */}
+        {AMBITIONS.map((a) => {
+          const side = ideals[a]
+          if (side === undefined) return null
+          return (
+            <span
+              key={`ideal-${a}`}
+              className="amb-ideal"
+              style={{ top: `${(ROW_FRAC[a] - IDEAL_LIFT) * 100}%` }}
+              onMouseEnter={showTip}
+              onMouseLeave={hideTip}
+              data-tip={
+                `Ideal of ${side}. On a turn you play a Faithful card, you may declare ${a} only while the Doctrine is ${side}.` +
+                (faithful === undefined ? '' : ` Winning it advances ${playerName(faithful)}'s objective by the Power it pays.`)
+              }
+            >
+              <Ideal side={side} />
+            </span>
+          )
+        })}
+
         {/* Declared markers sit in their ambition's box. */}
         {AMBITIONS.map((a) => {
           const markers = declaredByAmbition.get(a) ?? []
@@ -392,9 +447,10 @@ function AmbitionFallback({
       <div className="section-title">Ambitions</div>
       {AMBITIONS.map((a) => {
         const m = declared.get(a)
+        const ideal = faithInForce(state)?.ideals[a]
         return (
           <div key={a} className={`ambition${m ? ' declared' : ''}`}>
-            <span>{a}</span>
+            <span>{ideal === undefined ? a : `${a} (Ideal of ${ideal})`}</span>
             <span>{m ? `${m.high}/${m.low}` : '—'}</span>
           </div>
         )

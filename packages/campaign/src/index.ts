@@ -84,6 +84,15 @@ export {
   scrapped,
   teachSlots,
 } from './believer.js'
+export {
+  BELIEVER_ACT_TWO_OBJECTIVE,
+  DOCTRINAL_FAITH,
+  DOCTRINE_CARD,
+  SET_DOCTRINE,
+  closedByIdeal,
+  faithInForce,
+  youngLightHolder,
+} from './doctrine.js'
 export { BLIGHT_SPEAKER_OBJECTIVE, FLEET_REPLENISHED, blightBesideShips, spawnSystems } from './blight-speaker.js'
 export {
   CARETAKER_OBJECTIVE,

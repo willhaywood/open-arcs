@@ -14,14 +14,14 @@
  * cards. One whose Act II is not built is read by its Fate card and its Act II objective card alone.
  */
 
-import { FATE, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
+import { DOCTRINAL_FAITH, FATE, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
 import type { FateActInfo, FateId } from '@arcs/campaign'
-import { courtCard, parseCardId } from '@arcs/engine'
+import { SPREADING_THE_FAITH, courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { actTwoArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
+import { actTwoArt, doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
 import { objectiveProgress, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
@@ -60,12 +60,13 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
   if (act === 1 || actDrawnFor(fate) !== 1) return faces
   // A kept fate completed Act I's objective: what that act gave it, less the cards sent into the
   // Court, and with its edicts in the rules booklet for good. An ability of its own that Act II
-  // makes a law gives way to the law: the Partisan's Partisan Seizing.
+  // makes a law gives way to the law: the Partisan's Partisan Seizing. And the Believer's Spreading
+  // the Faith is scrapped as Act I ends.
   const { toCourt: _sent, edicts, abilities, ...actOne } = FATE[fate]
   const laws = fateInfo(fate, 2).laws ?? []
   const kept = {
     ...actOne,
-    abilities: (abilities ?? []).filter((a) => !laws.some((l) => l.name === a.name)),
+    abilities: (abilities ?? []).filter((a) => a.id !== SPREADING_THE_FAITH && !laws.some((l) => l.name === a.name)),
     edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })),
   }
   return [...faces, ...cardFaces(fate, kept, sheet)]
@@ -97,6 +98,20 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
       art: fateCardArt(law.id)!,
       note: `a law in force for every player${law.when === undefined ? '' : ` ${law.when}`}` as string | undefined,
     })),
+    // The kept Believer's Doctrine card, which that law reads: the side that is up. Before Act II's
+    // setup it has none, and either may come.
+    ...(info.laws?.some((law) => law.id === DOCTRINAL_FAITH) !== true
+      ? []
+      : [
+          {
+            key: 'doctrine',
+            label: 'Doctrine',
+            art: doctrineArt(sheet?.doctrine ?? 'Zeal'),
+            note: (sheet?.doctrine === undefined
+              ? 'Zeal if the Believer has the initiative at the setup, and Wisdom if not'
+              : `${sheet.doctrine}, until Set Doctrine turns it over`) as string | undefined,
+          },
+        ]),
     // The titles one of its laws gives: the Warden's six Lords, each held with its cluster's Seat.
     ...(info.titles ?? []).map((title) => ({
       key: title.id,
@@ -104,9 +119,9 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
       art: fateCardArt(title.id)!,
       note: 'held by the player whose city has the Seat of its cluster' as string | undefined,
     })),
-    // The Believer's Faithful stack, by its top card: the next one Teach attaches. Before a game it
-    // is all nine, the 9 on top; once empty there is nothing to show.
-    ...(fate !== 'believer' || sheet?.stack?.length === 0
+    // The Believer's Faithful stack, by its top card: the next one Spreading the Faith's Teach
+    // attaches. Before a game it is all nine, the 9 on top; once empty there is nothing to show.
+    ...(info.abilities?.some((ability) => ability.id === SPREADING_THE_FAITH) !== true || sheet?.stack?.length === 0
       ? []
       : [
           {

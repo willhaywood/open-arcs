@@ -20,8 +20,10 @@ import {
   IMPERIAL_QUORUM,
   POLICIES,
   POLICY_NAME,
+  SET_DOCTRINE,
   campaignState,
   edictInForce,
+  faithInForce,
   favorsOf,
   quorumCount,
   standing,
@@ -40,6 +42,7 @@ import {
   LAW_CARDS,
   POLICY_ART,
   TITLE_ART,
+  doctrineArt,
   empireArt,
   fateCardArt,
 } from '../campaign-art.js'
@@ -95,10 +98,12 @@ export function EmpireSheetBody({
   const decided = held.council === 'decided'
   const roll = held.lastEvent
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
+  const doctrine = faithInForce(state)?.doctrine
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
-  // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing by
-  // the setup of a Partisan kept for Act II. A kept Advocate's Guild Negotiations and a kept
-  // Caretaker's Knowledge Set Free are held with them, and are cards for the Summit.
+  // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing and
+  // Doctrinal Faith by the setups of a Partisan and a Believer kept for Act II. A kept Advocate's
+  // Guild Negotiations and a kept Caretaker's Knowledge Set Free are held with them, and are cards
+  // for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
   const added = (held.laws ?? []).map((id) => {
@@ -239,6 +244,18 @@ export function EmpireSheetBody({
                 'in force',
               )
             : null}
+          {edictInForce(state, SET_DOCTRINE)
+            ? thumb(
+                {
+                  art: fateCardArt(SET_DOCTRINE)!,
+                  name: 'Set Doctrine',
+                  kind: 'Edict',
+                  note: "The Believer's, resolved last, by whoever has The Young Light.",
+                },
+                ' on',
+                'in force',
+              )
+            : null}
         </div>
       </section>
 
@@ -274,6 +291,14 @@ export function EmpireSheetBody({
         <div className="es-cards">
           {LAW_CARDS.map((l) => thumb({ art: empireArt(l.id), name: l.name, kind: 'Law' }))}
           {added.map((l) => thumb({ art: fateCardArt(l.id)!, name: l.name, kind: l.kind }))}
+          {doctrine === undefined
+            ? null
+            : thumb({
+                art: doctrineArt(doctrine),
+                name: `Doctrine of ${doctrine}`,
+                kind: 'Doctrine',
+                note: 'The side that is up. Faithful cards are played on it, until Set Doctrine turns it over.',
+              })}
           {thumb(titleCard('Regent'))}
           {thumb(titleCard('Outlaw'))}
         </div>

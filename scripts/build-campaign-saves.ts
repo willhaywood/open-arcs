@@ -55,7 +55,9 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  closedByIdeal,
   demandCards,
+  faithInForce,
   fatesForSeats,
   favorsOf,
   flagshipSites,
@@ -2603,6 +2605,86 @@ function keptCaretaker(): Parked[] {
 }
 
 /**
+ * The Believer kept for Act II (docs/29 PR K6), in games of three with red the Believer, recorded as a
+ * new game records them. Red plays Act I as `spreading` has it, completes the objective and keeps the
+ * fate. Five saves: the choice, the Believer beside the fate drawn; a lead with a Faithful card in hand,
+ * whose one side is the Doctrine's; a declaration with a Faithful card led, where an Ideal closes an
+ * ambition; Set Doctrine, asked of whoever has The Young Light; and the last action before red wins an
+ * ambition with an Ideal on it, which advances the objective.
+ *
+ * Act II is played on from one Act I with other answers, as `keptAdvocate` does, with everyone leading
+ * and playing Faithful cards where they can, declaring with them, and the Doctrine turned at each chance.
+ */
+function keptBeliever(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'believer', yellow: 'magnate', blue: 'steward' }
+  const keys = ['choose', 'lead', 'declare', 'doctrine', 'win'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const faithful = (a: Action): boolean => String(a['card']).startsWith('Faithful-')
+  const preaching = (ask: Ask, seed: number, i: number): Action => {
+    const picks = [
+      ask.actions.filter((a) => a.type === 'turn/lead' && faithful(a)),
+      ask.actions.filter((a) => a.type === 'ambition/declare'),
+      ask.actions.filter((a) => a.type === 'campaign/doctrine' && String(a['label']).startsWith('Turn')),
+      ask.actions.filter((a) => a.type === 'action/secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+    ].find((some) => some.length > 0)
+    return picks === undefined ? summiteer(keepingFaithful(ask), seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+  }
+  for (let seed = 1; seed <= BELIEVER_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, act.continue.faction === 'red' ? spreading(act.continue, seed, i) : summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-believer-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'believer')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Believer's objective, choosing a fate for Act II: the Believer to keep, or the ${drawn.join(' or the ')}`)
+        }
+        const faith = faithInForce(r.state)
+        const led = ask.actions.find((a) => a.type === 'turn/lead' && faithful(a))
+        if (faith !== undefined && led !== undefined) {
+          park('lead', `${ask.faction}'s lead in ${chapter}, with a Faithful card in hand: the Doctrine is ${faith.doctrine}, so it is led as ${faith.doctrine}`)
+        }
+        const closed = r.state.ambitions.filter((a) => closedByIdeal(r.state, ask.faction, a) !== undefined)
+        if (faith !== undefined && ask.actions[0]!.type === 'ambition/declare' && closed.length > 0) {
+          park('declare', `${ask.faction}'s declaration in ${chapter}, with a Faithful card led as ${faith.doctrine}: ${closed.join(' and ')} closed by the other side's Ideal`)
+        }
+        if (faith !== undefined && ask.actions[0]!.type === 'campaign/doctrine' && Object.keys(faith.ideals).length > 0) {
+          park('doctrine', `Set Doctrine in ${chapter}: ${ask.faction} has The Young Light, and may turn the Doctrine from ${faith.doctrine}`)
+        }
+        const next = applyExternal(r, kept ?? preaching(ask, seed + 1000 * again, i), registry)
+        const won = next.state.log.slice(r.state.log.length).find((l) => l.startsWith('red advanced their objective') && l.includes('with its Ideal of'))
+        // One answer alone, so that any player's next click reaches it.
+        if (won !== undefined && ask.actions.length === 1) {
+          park('win', `the end of ${chapter}: the one answer left scores it, and ${won.replace('advanced', 'advances')}`)
+        }
+        r = next
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Believer kept in ${BELIEVER_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -3171,7 +3253,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3425,6 +3507,15 @@ const readme = [
   'that took its place. `kept-caretaker-crisis.json` is the Crisis of Librarians: click the card in the',
   'Court to attach it to. In `kept-caretaker-deal.json` red answers a deal with a lore card and a Golem',
   'in it, and in `kept-caretaker-force.json` red holds Favors and may force a Golem out of a rival.',
+  '',
+  'The `kept-believer-` games are games of three with red the Believer, who teaches and declares until',
+  'they complete the objective, and then on into Act II with red keeping the fate and everyone leading',
+  'Faithful cards where they can. `kept-believer-choose.json` is the choice itself, the Believer beside',
+  'the fate drawn. In `kept-believer-lead.json` a player may lead a Faithful card, on the Doctrine\'s side',
+  'alone. In `kept-believer-declare.json` red has led one, and an ambition with the other side\'s Ideal is',
+  'closed: declare one with no Ideal, and it gets one. `kept-believer-doctrine.json` is Set Doctrine,',
+  'asked of red, who has The Young Light. In `kept-believer-win.json` the next click ends the chapter, and',
+  'red wins an ambition with an Ideal on it, which advances the objective by the Power it pays.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

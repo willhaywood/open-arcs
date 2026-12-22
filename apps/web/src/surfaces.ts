@@ -474,6 +474,8 @@ const MODAL = [
   'campaign/advocate-name',
   'campaign/advocate-give',
   'campaign/advocate-keep',
+  // Campaign: Set Doctrine, drawn as the two sides of the Doctrine card (`doctrine.ts`).
+  'campaign/doctrine',
   /*
    * Campaign: the Harvester Golem's resource, drawn as the tokens like the League's, and which
    * rival a spent or discarded Golem goes to, a short list of players.

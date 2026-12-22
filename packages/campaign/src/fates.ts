@@ -57,6 +57,7 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { IMPERIAL_PROTECTORS } from './control.js'
 import { ADVOCATES_DEMAND, GUILD_NEGOTIATIONS } from './advocates-demand.js'
+import { DOCTRINAL_FAITH, SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { KNOWLEDGE_SET_FREE } from './librarians.js'
@@ -391,6 +392,14 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     advances: ["the action pips on the top Faithful card of the stack, for each ambition won (10 once it is empty)"],
     when: 'at any time',
+    kept: {
+      objective: 'Develop the Ideals of your Faith',
+      cards: [],
+      laws: [{ id: DOCTRINAL_FAITH, name: 'Doctrinal Faith' }],
+      edicts: [{ id: SET_DOCTRINE, name: 'Set Doctrine' }],
+      advances: ['the Power of each ambition won that has an Ideal on it'],
+      when: 'at any time',
+    },
   },
 
   // The "B" fates, drawn for Act II (p29). One not built is a name and a set to read.

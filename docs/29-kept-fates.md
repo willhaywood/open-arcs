@@ -608,6 +608,28 @@ ambition box that has one, on the map and on the ambition panel. The hand offers
 Faithful card where it offered two. An ambition barred by its Ideal is shown closed, with the
 reason.
 
+**As built (PR K6)**, at rules version 28: `doctrine.ts` in the campaign package holds the act's
+entry (`BELIEVER_ACT_TWO`), the objective, the law and the edict. It is built as ruled above, with
+section 10's ruling 4 at its default. What the building settled:
+
+- **Two hooks in the engine**, both unset in a base game. `playSides` narrows the sides a card may
+  be led, Surpassed or Pivoted on. `markerPlaced` runs as a declaration's marker lands, whichever
+  way it was declared, and places the Ideal.
+- **"A turn a player plays a Faithful card"** is read from their last play of the round, face up.
+- **Every ambition can be closed to a Faithful lead.** Then nothing is asked, and play goes on to
+  the Prelude.
+- **Leaving the Doctrine is one of the edict's two answers.** There is no separate way to skip it.
+- **Banners of Hegemony's Power is not counted.** That law pays its Power as Warlord is scored, to
+  players who did not place too, so it is not Power from winning. The reference pays it apart from
+  the win as well.
+- **Ruling 5 has no code**, as five Ideals on five ambitions cannot run out.
+- **The Ideal is drawn, not cropped** (section 1.6): a small disc with the side's letter, in the
+  color of the Doctrine card. The printed marker's word cannot be read at the size of an ambition
+  box. The boxes are on the ambition track alone, so that is where Ideals are.
+- **Set Doctrine's dialog names the ambitions with each side's Ideal**, as it covers the track.
+- **The fate reader shows Act II's cards.** Spreading the Faith and the Faithful stack are gone when
+  Act I ends, so the kept Believer's reader leaves them out.
+
 ## 8. The Magnate (F3)
 
 **Setup.** Five Monopolies, one for each resource, each with that resource's supply on it. Gain
