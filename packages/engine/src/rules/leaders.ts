@@ -41,7 +41,7 @@ import { RESOURCES, ResourceSlot, gain, slotCapacity, supplyOf } from '../resour
 import type { Resource } from '../resources.js'
 import { citiesInReserve, slotsOf } from '../control.js'
 import type { StandardAction, Suit } from '../cards.js'
-import { TakeAction, canTake } from './standard-actions.js'
+import { ARRANGE_ON_GAIN_FROM, TakeAction, canTake } from './standard-actions.js'
 import type { PipReturn } from './standard-actions.js'
 import { CourtPile, courtCard, courtSlots, securedCards } from '../court.js'
 import { Location, parseFigureId } from '../ids.js'
@@ -378,7 +378,7 @@ function performAmbitiousGain(
   used: readonly string[],
 ): RuleResult {
   const capacity = slotsOf(state, faction)
-  const { tracker, gained } = gain(state.resources, capacity, resource, ResourceSlot.overflow(faction))
+  const { tracker, gained, overflowed } = gain(state.resources, capacity, resource, ResourceSlot.overflow(faction))
   return {
     state: {
       ...state,
@@ -387,13 +387,16 @@ function performAmbitiousGain(
         ...state.log,
         gained
           ? `${faction} gained ${resource} from their leader`
-          : `${faction} could not hold the ${resource} from their leader (no open slot)`,
+          : overflowed
+            ? `${faction} gained ${resource} from their leader, with no slot open for it`
+            : `${faction} gained nothing from their leader: no ${resource} left in the supply`,
       ],
     },
-    continue: offerAfterDeclare({ ...state, resources: tracker }, faction, suit, pips, [
-      ...used,
-      'Ambitious',
-    ]),
+    // By way of a step, so that the board opens on the gain, or ends the wait for a slot.
+    continue:
+      state.rulesVersion >= ARRANGE_ON_GAIN_FROM
+        ? C.then({ type: 'leaders/after-declare', faction, suit, pips, used: [...used, 'Ambitious'] })
+        : offerAfterDeclare({ ...state, resources: tracker }, faction, suit, pips, [...used, 'Ambitious']),
   }
 }
 

@@ -61,6 +61,7 @@ export {
 export { BARDS_SURPASS_OR_PIVOT_FROM, CheckSeize, StartChapter, StartRound, TurnModule, goBack } from './rules/turn.js'
 export {
   ARRANGE_MOVE_CAP,
+  ARRANGE_ON_GAIN_FROM,
   StandardActionsModule,
   arrangePlaces,
   arrangeThen,
@@ -226,8 +227,11 @@ export interface NewGameOptions {
  * 21. The Golems law wakes every Golem at the setup of Act II (`GOLEMS_WAKE_AT_SETUP_FROM`, K0 of
  *    docs/29, PR #182). Under 20 they began the act as Act I left them.
  * 22. The Admiral is built for Act II, for a player who keeps it (K1 of docs/29, PR #183).
+ * 23. The resource slots may be rearranged when a player takes a resource or a returned city
+ *    covers a slot, and at no other time, and a resource there is room for is not discarded
+ *    (`ARRANGE_ON_GAIN_FROM`, PR #185). Under 22 the Prelude offered it every turn instead.
  */
-export const RULES_VERSION = 22
+export const RULES_VERSION = 23
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

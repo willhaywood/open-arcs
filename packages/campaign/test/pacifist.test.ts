@@ -492,6 +492,8 @@ describe('turning a Witness to Psionic', () => {
     const markers = state.ambitionable.length
     let r = answered(prelude(state), ofType('campaign/witness-flip'))
     expect(psionicIn(r.state, 'red')).toBe(1)
+    // A resource taken, which the Well could hold instead of a slot.
+    r = answered(r, ofType('resources/arrange-done'))
     expect(supplyOf(r.state.resources, 'Psionic')).toHaveLength(supply)
     expect(contentsOf(r.state.resources, WITNESS_PSIONIC)).toHaveLength(3)
     expect(witnessesOnMap(r.state)).toBe(3)
@@ -501,7 +503,7 @@ describe('turning a Witness to Psionic', () => {
     expect(r.state.ambitionable).toHaveLength(markers - 1)
     expect(r.state.lead?.zeroed).toBe(false)
     // Back in the Prelude, the other one, which may declare Empath again.
-    r = answered(r, ofType('campaign/witness-flip'))
+    r = answered(answered(r, ofType('campaign/witness-flip')), ofType('resources/arrange-done'))
     expect(offered(r)).toEqual(['campaign/witness-declare', 'action/skip'])
     r = answered(r, ofType('action/skip'))
     expect(psionicIn(r.state, 'red')).toBe(2)
@@ -514,8 +516,9 @@ describe('turning a Witness to Psionic', () => {
     const { state } = atPsionic()
     let resources = state.resources
     for (const token of supplyOf(resources, 'Psionic')) resources = move(resources, token, ResourceSlot.overflow('yellow'))
-    const r = answered(prelude({ ...state, resources, ambitionable: [] }), ofType('campaign/witness-flip'))
+    let r = answered(prelude({ ...state, resources, ambitionable: [] }), ofType('campaign/witness-flip'))
     expect(psionicIn(r.state, 'red')).toBe(1)
+    r = answered(r, ofType('resources/arrange-done'))
     expect(offered(r)).not.toContain('campaign/witness-declare')
     expect(offered(r)).toContain('turn/prelude-done')
   })

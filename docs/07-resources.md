@@ -163,7 +163,8 @@ is the player's choice, including the option of dropping the new one.
 `gain` now places the token into `overflow:<faction>` rather than declining, and `overflowThen`
 turns that into an ask before play continues. Every path that can gain routes through it, so the
 choice cannot be honoured by one caller and skipped by another. With nothing overflowing it is
-exactly `C.then(then)`.
+exactly `C.then(then)`, and the board for a gain with room is opened by the dispatcher instead
+(below).
 
 **Both clauses are implemented, in one step.** `overflowThen` no longer asks "which type do you
 end up without" — it opens the slots as a board (`offerArrange`), and the player pushes tokens
@@ -209,5 +210,37 @@ resource of the type the player has, and nothing on the card, in its FAQ or in t
 one held there. A game begun under an older version keeps the six-slot sweep, which left a
 matching resource on the card, so its journal replays (docs/11 section 7).
 
-When trophy return lands it needs no new machinery — a returning city raises cities-in-reserve the
-same way, and the next gain settles the row.
+A city that comes home as Warlord is scored covers a slot in the same way, and from version 23 its
+owner is asked before the next chapter is dealt. Before that nobody was, and the resource stayed in
+the covered slot until its holder's next gain.
+
+### When the board opens
+
+The rulebook (p17) lets a player rearrange when they take or are given a resource, and when a
+returned city covers a slot. Spending, discarding and being raided allow nothing. Four things
+differed until rules version 23 (`ARRANGE_ON_GAIN_FROM`, `rules/gains.ts`):
+
+| | Before 23 | From 23 |
+| --- | --- | --- |
+| A gain with room for it | Nothing opened; the token took the leftmost open slot | The board opens |
+| The Prelude | Offered the board every turn | Does not |
+| Discarding | Any resource, at any time the board was open | Only while there is more than fits |
+| A city home at a chapter's end | The covered resource was stranded | Its owner is asked |
+
+- **One place notices.** Resources arrive from about thirty places in the rules. After each step
+  the dispatcher compares the position with the one before it (`noteGains`), and records who took
+  a token or lost a slot in `arrangeOwed`. Before the next step begins it opens their board
+  (`owedArrange`). No rule that gains has to say so, a campaign fate's included.
+- **A step that asks a question of its own goes on to it**, and the board opens after the answer.
+  A raid that takes three resources opens it once, after the last.
+- **More than one player** may be owed it, by a trade for instance. The player whose turn it is
+  goes first, then the rest in turn order. In an online game a player may so be asked during a
+  rival's turn, and the turn waits for them.
+- **What arrives is put in the open slot that costs a raider most**, as is a token whose slot was
+  covered. That is nearly always where its holder wants it, so Done is usually the only click.
+- **It is passed over when there is nothing to decide**: with nothing held, or with every token of
+  one kind and already in the dearest slots. A card of the campaign that holds resources beside
+  the slots makes a choice of its own.
+- **Setup opens nothing**, and nor does the last chapter's scoring when it ends the game.
+
+The reference implementation opens its board after every gain too.

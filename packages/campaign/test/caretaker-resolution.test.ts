@@ -470,7 +470,10 @@ describe('the Unstable cards, secured', () => {
     let next = withRow(state, ['bc02', card, 'bc05', 'bc08'])
     const agent = contentsOf(next.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')!
     next = { ...next, figures: move(next.figures, agent, Location.court(2)) }
-    const r = advance(stoppable(next), { type: 'action/secure', faction, slot: 2, then: STOP }, registry)
+    let r = advance(stoppable(next), { type: 'action/secure', faction, slot: 2, then: STOP }, registry)
+    // A Golem taken into a slot is a token taken, so the slots may be rearranged.
+    const done = asked(r).find((a) => a.type === 'resources/arrange-done')
+    if (done !== undefined) r = applyExternal(r, done, registry)
     expect(asked(r)[0]?.type).toBe('test/stop')
     return r.state
   }

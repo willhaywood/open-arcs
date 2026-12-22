@@ -7,11 +7,11 @@
  * a line that matches nothing is ignored, and the section ends at the next chapter's deal.
  */
 
-import { startGame, defaultRegistry } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import { StartChapter, startGame, defaultRegistry } from '@arcs/engine'
+import type { Continue, FactionId, GameState } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
-import { buildChapterReport, chapterEnded, finalChapterReport } from '../src/chapter-report.js'
+import { buildChapterReport, chapterFollows, scoringReport } from '../src/chapter-report.js'
 
 const registry = defaultRegistry()
 const THREE: readonly FactionId[] = ['red', 'yellow', 'blue']
@@ -56,23 +56,34 @@ function boundary(
 }
 
 describe('chapter boundaries', () => {
-  it('a chapter bump is a boundary; standing still is not', () => {
+  it('the next chapter follows a bump, or a question asked before it; not standing still', () => {
     const { prev, next } = boundary([])
-    expect(chapterEnded(prev, next)).toBe(true)
-    expect(chapterEnded(prev, prev)).toBe(false)
+    const idle: Continue = { kind: 'ask', faction: 'red', actions: [{ type: 'turn/lead', faction: 'red' }] }
+    expect(chapterFollows(prev, { state: next, continue: idle })).toBe(true)
+    expect(chapterFollows(prev, { state: prev, continue: idle })).toBe(false)
+    // A city home from the scoring covered a slot, and its owner sees to it before the next deal.
+    const done = { type: 'resources/arrange-done', faction: 'red', then: StartChapter() }
+    expect(chapterFollows(prev, { state: prev, continue: { kind: 'ask', faction: 'red', actions: [done] } })).toBe(true)
+  })
+
+  it('is scored once, whether the counter bumps then or after a question', () => {
+    const { prev, next } = boundary([])
+    const scored = { ...prev, ambitionWins: [] }
+    expect(scoringReport(prev, scored)?.chapter).toBe(2)
+    expect(scoringReport(scored, { ...next, ambitionWins: scored.ambitionWins })).toBeNull()
   })
 
   it('the final chapter never bumps — the scoring itself is its boundary', () => {
     const s = base()
     const prev = { ...s, chapter: 5 }
     const next = { ...s, chapter: 5, isOver: true, ambitionWins: [] }
-    expect(finalChapterReport(prev, next)).not.toBeNull()
-    expect(finalChapterReport(prev, prev)).toBeNull()
+    expect(scoringReport(prev, next)).not.toBeNull()
+    expect(scoringReport(prev, prev)).toBeNull()
     // A campaign act's last chapter: scored, and the game goes on into the Intermission.
     const intermission = { ...s, chapter: 3, ambitionWins: [] }
-    expect(finalChapterReport({ ...s, chapter: 3 }, intermission)?.chapter).toBe(3)
+    expect(scoringReport({ ...s, chapter: 3 }, intermission)?.chapter).toBe(3)
     // The answer that ends the game after the Intermission's questions scores nothing.
-    expect(finalChapterReport(intermission, { ...intermission, isOver: true })).toBeNull()
+    expect(scoringReport(intermission, { ...intermission, isOver: true })).toBeNull()
   })
 })
 
