@@ -83,6 +83,7 @@ import {
 } from './peacekeeper.js'
 import { endsImperialRun, imperialMoves } from './movement.js'
 import { imperialFighting, regentAttack } from './regent-battle.js'
+import { heroOnDeclare } from './peoples-hero.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { liaisonPreludes } from './liaisons.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
@@ -162,13 +163,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * most, since each is a fate's own and protected; were more held, Parade Fleets would go first
    * and Stone-Speakers last, since it may end the turn. Faithful Disciples adds a pip to the
    * card's actions (`believer.ts`), so it wraps them directly and the others come before it.
+   * People's Hero is lore (`peoples-hero.ts`), so any player may come to hold it beside one of
+   * them. It changes nothing the others read, and goes before them all.
    */
   afterDeclare(state, faction, then) {
     const disciples = disciplesOnDeclare(state, faction, then)
     const inner = disciples ?? then
     const stone = stoneOnDeclare(state, faction, inner)
     const league = leagueOnDeclare(state, faction, stone ?? inner)
-    return paradeOnDeclare(state, faction, league ?? stone ?? inner) ?? league ?? stone ?? disciples
+    const own = paradeOnDeclare(state, faction, league ?? stone ?? inner) ?? league ?? stone ?? disciples
+    return heroOnDeclare(state, faction, own ?? then) ?? own
   },
 
   /*

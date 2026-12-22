@@ -5,7 +5,8 @@
  *   - **Tiles** — Outrage Spreads (which resource everyone provokes), Press Gang (which
  *     resource per returned captive, looping), Mythic's reshaping (which held token remakes
  *     the planet), and in a campaign the Merchant League's gain (which resource goes on it). The choice is a token, so the tokens are the buttons, exactly as the
- *     Prelude draws them. And a Liaison's gain: the one resource, or none.
+ *     Prelude draws them. And a Liaison's gain: the one resource, or none. And People's Hero: which
+ *     Outrage to clear, with every Outrage the player has drawn and why one of them is closed.
  *   - **Cards** — Guild Struggle's steal (whose card to take) and Generous' gift (which card,
  *     to which poorest rival): the card art with the act on it, the shelf's shape. In a campaign,
  *     the Advocate's Guild Overseers' search (which card, from which pile) and Guild Struggle's
@@ -20,7 +21,7 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, fateInfo } from '@arcs/campaign'
+import { FATE, fateInfo, heroOutrages } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
@@ -44,6 +45,7 @@ const TILE_TYPES = [
   'campaign/league-gain',
   'campaign/golem-harvest',
   'campaign/liaison-take',
+  'campaign/hero-clear',
 ]
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give', 'campaign/overseers-take', 'campaign/struggle-give']
 /**
@@ -83,6 +85,7 @@ const TITLES: Record<string, string> = {
   'campaign/fiasco-discard': 'Diplomatic Fiasco',
   'campaign/intrigue-place': 'Council Intrigue',
   'campaign/league-gain': 'Merchant League',
+  'campaign/hero-clear': "People's Hero",
   'campaign/golem-harvest': 'Harvester Golem',
   'campaign/golem-place': 'Golems',
   'campaign/stone-end': 'Stone-Speakers',
@@ -144,6 +147,9 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
   const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
+  // People's Hero shows every Outrage the player has: these are the ones it cannot clear now.
+  const hero = tiles.some((a) => a.type === 'campaign/hero-clear')
+  const closed = hero ? heroOutrages(state, cont.faction).filter((o) => !o.open) : []
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -196,11 +202,21 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                   title={String(a['label'] ?? r)}
                   onClick={() => store.apply(a)}
                 >
-                  <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt={r} />
+                  <img src={asset(`game-assets/icon/${r.toLowerCase()}${hero ? '-outrage' : ''}.webp`)} alt={r} />
                   <span>{String(a['label'] ?? r)}</span>
                 </button>
               )
             })}
+            {closed.map(({ resource, mine, most }) => (
+              <button key={resource} type="button" className="am-tile" disabled>
+                <img src={asset(`game-assets/icon/${resource.toLowerCase()}-outrage.webp`)} alt={resource} />
+                <span>
+                  {mine === 0
+                    ? `You have no ${resource} Guild card`
+                    : `You have ${mine} ${resource} Guild card${mine === 1 ? '' : 's'}, and a rival has ${most}`}
+                </span>
+              </button>
+            ))}
           </div>
         ) : null}
 

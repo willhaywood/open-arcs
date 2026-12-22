@@ -59,9 +59,15 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 
   const faces = [...own, ...cardFaces(fate, fateInfo(fate, act), sheet)]
   if (act === 1 || actDrawnFor(fate) !== 1) return faces
   // A kept fate completed Act I's objective: what that act gave it, less the cards sent into the
-  // Court, and with its edicts in the rules booklet for good.
-  const { toCourt: _sent, edicts, ...actOne } = FATE[fate]
-  const kept = { ...actOne, edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })) }
+  // Court, and with its edicts in the rules booklet for good. An ability of its own that Act II
+  // makes a law gives way to the law: the Partisan's Partisan Seizing.
+  const { toCourt: _sent, edicts, abilities, ...actOne } = FATE[fate]
+  const laws = fateInfo(fate, 2).laws ?? []
+  const kept = {
+    ...actOne,
+    abilities: (abilities ?? []).filter((a) => !laws.some((l) => l.name === a.name)),
+    edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })),
+  }
   return [...faces, ...cardFaces(fate, kept, sheet)]
 }
 

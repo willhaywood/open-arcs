@@ -231,8 +231,9 @@ export interface NewGameOptions {
  *    covers a slot, and at no other time, and a resource there is room for is not discarded
  *    (`ARRANGE_ON_GAIN_FROM`, PR #185). Under 22 the Prelude offered it every turn instead.
  * 24. The Steward is built for Act II, for a player who keeps it (K2 of docs/29, PR #190).
+ * 25. The Partisan is built for Act II, for a player who keeps it (K3 of docs/29, PR #191).
  */
-export const RULES_VERSION = 24
+export const RULES_VERSION = 25
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

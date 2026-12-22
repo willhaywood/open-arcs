@@ -47,6 +47,7 @@ import {
   OATH_OF_PEACE,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  PEOPLES_HERO,
   PLANET_HAMMER,
   REFUGEES,
   SONG_OF_THE_BANNER,
@@ -303,6 +304,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       SONG_OF_THE_BANNER,
       PLANET_HAMMER,
       BOOK_OF_LIBERATION,
+      PEOPLES_HERO,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

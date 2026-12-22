@@ -377,6 +377,25 @@ Rulings, each a default. The reference does the same in every one.
 asked of everyone. The button that seizes by discarding a card goes while the law is in force. A
 question for People's Hero, with a decline.
 
+**As built (PR K3)**, at rules version 25: `peoples-hero.ts` in the campaign package holds the
+act's entry (`PARTISAN_ACT_TWO`), the objective and the lore. The law is the Partisan's own seize
+in `partisan.ts`, asked of every player while its card is among the campaign's laws. It is built as
+ruled above. What the building settled:
+
+- **The lead is the one play that asks.** The marker moves only at a round's end or on a pass, so
+  nobody else plays a card while they have it.
+- **With no Outrage People's Hero may clear, nothing is asked.** The log says so where the holder
+  has any, and a holder with none passes by in silence.
+- **People's Hero comes first** of what the campaign adds to a declaration, before Parade Fleets,
+  the Merchant League and Stone-Speakers, as the last may end the turn. Farseers' look comes before
+  it, as before the others. After Galactic Bards it comes before the seize, so a type just cleared
+  may be provoked again.
+- **Sycophants** are offered to a holder who seizes by provoking, as after any other Outrage.
+- **The law stays in force** whichever side of the Act II Resolution card is resolved, as neither
+  names it.
+- **The reader** shows the law in place of the Partisan's own Partisan Seizing from Act I, and the
+  Empire sheet lists it with the campaign's laws.
+
 ## 5. The Advocate (F4)
 
 **Setup.** Advocate's Demand joins the Edicts, and Guild Negotiations joins the Summit's actions.

@@ -412,9 +412,10 @@ export interface CampaignState {
   readonly sycophants: SycophantsOffer | undefined
   /**
    * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
-   * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and the
-   * Warden's Seats & Fiefs and Feudal Law, by its setup (`warden.ts`). Undefined while there are
-   * none, as in every game begun before the first was built, so that their state is as it was.
+   * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and by their
+   * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`) and the kept Partisan's Partisan
+   * Seizing (`peoples-hero.ts`). Undefined while there are none, as in every game begun before the
+   * first was built, so that their state is as it was.
    */
   readonly laws: readonly string[] | undefined
   /**

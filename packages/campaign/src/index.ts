@@ -100,7 +100,9 @@ export {
 } from './caretaker.js'
 export type { GolemKind } from './caretaker.js'
 export { FOUNDER_OBJECTIVE } from './founder.js'
-export { BLOCKED_BY, PARTISAN_OBJECTIVE, PARTISAN_SEIZING, highest, provokable } from './partisan.js'
+export { BLOCKED_BY, PARTISAN_OBJECTIVE, PARTISAN_SEIZING, PARTISAN_SEIZING_LAW, highest, provokable } from './partisan.js'
+export { PARTISAN_ACT_TWO_OBJECTIVE, heroOutrages } from './peoples-hero.js'
+export type { HeroOutrage } from './peoples-hero.js'
 export {
   BoardSlot,
   ROWS,

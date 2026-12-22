@@ -144,6 +144,7 @@ The versions so far, all named after the fact:
 | 22 | PR #183 | and the Admiral, for a player who keeps it |
 | 23 | PR #185 | the same nine; the resource slots are rearranged on a gain, not in the Prelude |
 | 24 | PR #190 | and the Steward, for a player who keeps it |
+| 25 | PR #191 | and the Partisan, for a player who keeps it |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -202,6 +203,10 @@ docs/07).
 Version 24 builds the second fate kept from Act I, the Steward (docs/29 section 3), for a game that
 begins under it. The Edicts are a list in the order of their numbers from here, whatever the
 version: each older game has the same edicts in the same order, and asks what it did.
+
+Version 25 builds the third, the Partisan (docs/29 section 4), for a game that begins under it.
+Its law changes how every player seizes, and only its own setup brings it into force, so no older
+game has it.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

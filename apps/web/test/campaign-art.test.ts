@@ -143,10 +143,12 @@ describe('campaign art', () => {
     expect(asked.filter((f) => /^f0\d\/f0\d-(12|15|20)[ab]\.webp$/.test(f))).toEqual([
       'f01/f01-12a.webp',
       'f01/f01-12b.webp',
+      'f06/f06-15a.webp',
+      'f06/f06-15b.webp',
       'f07/f07-12a.webp',
       'f07/f07-12b.webp',
     ])
-    expect(asked).toContain('f01/f01-13.webp')
+    for (const card of ['f01/f01-13.webp', 'f06/f06-16.webp', 'f06/f06-17.webp']) expect(asked).toContain(card)
     // The fates drawn for Act III are chosen after Act II by their Fate cards, and nothing else of
     // their sets is drawn.
     expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f))).toEqual(

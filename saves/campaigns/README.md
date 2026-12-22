@@ -208,6 +208,16 @@ its Action and who may change its Policy: press Continue for each question. In
 asked whether to take the Imperial Action, and in `kept-steward-policy.json` the Regent with the
 most cities built whether to change the Imperial Policy, with War left out by their Oath of Peace.
 
+The `kept-partisan-` games are games of three with red the Partisan, played as the
+`partisan-resolution-` games are until red completes the objective, and then on into Act II with
+red keeping the fate, everyone securing where they can, and red declaring and seizing.
+`kept-partisan-choose.json` is the choice itself, the Partisan beside the fate drawn. In
+`kept-partisan-lead.json` red has the initiative, and the card they lead advances the objective 1.
+In `kept-partisan-seize.json` a rival has played a card and may seize the initiative as the law
+says, by provoking an Outrage and not by discarding a card. In `kept-partisan-hero.json` red has
+declared an ambition, and People's Hero shows each Outrage red has: one it may clear, which is
+worth 1 to the objective for each Guild card red has, and one it may not, with the reason.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -338,6 +348,10 @@ where the Hull is open once its Armor is gone.
 | `kept-steward-demand.json` | red Steward, yellow Magnate, blue Advocate | the Imperial Quorum's Demand in Act II, chapter 3: red, the First Regent, collected it, yellow may take the Imperial Action, and blue may change the Policy | 71 | 785 |
 | `kept-steward-action.json` | red Steward, yellow Magnate, blue Advocate | red, with the most starports built, in Act II, chapter 3: whether to take the Imperial Action of A Policy of War. blue is First Regent | 11 | 892 |
 | `kept-steward-policy.json` | red Steward, yellow Magnate, blue Advocate | blue, with the most cities built, in Act II, chapter 3: whether to change A Policy of Escalation. red is First Regent | 11 | 875 |
+| `kept-partisan-choose.json` | red Partisan, yellow Magnate, blue Advocate | red, who completed the Partisan's objective, choosing a fate for Act II: the Partisan to keep, or the Pathfinder | 19 | 404 |
+| `kept-partisan-lead.json` | red Partisan, yellow Magnate, blue Advocate | red, the Partisan, has the initiative in Act II, chapter 1: a card led advances the objective 1, with 14 to go | 19 | 412 |
+| `kept-partisan-seize.json` | red Partisan, yellow Magnate, blue Advocate | yellow in Act II, chapter 1: whether to seize by provoking an Outrage, as the Partisan Seizing law has every player | 19 | 423 |
+| `kept-partisan-hero.json` | red Partisan, yellow Magnate, blue Advocate | red has declared in Act II, chapter 2, and People's Hero may clear their Material Outrage, not their Fuel or Weapon or Psionic: worth 3 to the objective, with 4 to go | 215 | 598 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |
