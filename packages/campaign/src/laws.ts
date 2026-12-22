@@ -36,6 +36,7 @@ import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './care
 import { spyReady } from './partisan.js'
 import { afterCapture, chaosPending } from './command-chaos.js'
 import { campaignCourtSlots } from './court.js'
+import { doctrineSides, idealForbids, placeIdeal } from './doctrine.js'
 import { frozenOf, trustHolding } from './edicts.js'
 import {
   boardAsBuildings,
@@ -219,6 +220,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Pluralistic Faith: "Faithful cards may declare any ambition, like 7s" (`believer.ts`).
   declaresAny: (state, cardId) => faithfulDeclaresAny(state, cardId) === true,
 
+  // Doctrinal Faith: "Faithful action cards must be played on the same side as the Doctrine", and an
+  // ambition declared on the turn of one gets an Ideal where it has none (`doctrine.ts`).
+  playSides: doctrineSides,
+  markerPlaced: placeIdeal,
+
   // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`), the
   // resources on the Pirate Hoard, 2 keys each (`pirate.ts`), the Psionic on the Well of Empathy, 2
   // keys each (`pacifist.ts`), and the Weapons on Arsenal Keepers, 2 keys each (`peacekeeper.ts`).
@@ -318,8 +324,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   ambitionBonus: bannerPower,
 
   // Not a law: Oath of Peace, "You cannot declare Warlord, and you gain no Power from scoring it"
-  // (`peacekeeper.ts`).
-  mayDeclare: oathForbids,
+  // (`peacekeeper.ts`). And Doctrinal Faith: an ambition whose Ideal is not the Doctrine's cannot be
+  // declared on the turn of a Faithful card (`doctrine.ts`).
+  mayDeclare: (state, faction, ambition) =>
+    oathForbids(state, faction, ambition) ?? idealForbids(state, faction, ambition),
   scoresPower: oathForbids,
 
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's

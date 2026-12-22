@@ -14,6 +14,8 @@
  *     card the rivals have, with why one of them is closed, and then the card demanded, with its
  *     holder's two answers beside it.
  *   - **Trade** — Elder Broker's take/give swap, one row per combination with the tokens drawn.
+ *   - **Doctrine**: in a campaign, the Set Doctrine edict: the two sides of the Doctrine card, each
+ *     with its answer, leave it or turn it over, and the ambitions with its Ideal.
  *
  *   - **Fates** — in a campaign's setup, which of two drawn Fate cards to keep: the two Fate cards
  *     side by side, one or the other, each with its choice. A card opens the whole fate to read.
@@ -23,15 +25,15 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, demandCards, fateInfo, heroOutrages } from '@arcs/campaign'
+import { FATE, demandCards, faithInForce, fateInfo, heroOutrages } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
-import { courtCard, parseResourceToken } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
+import { AMBITIONS, courtCard, parseResourceToken } from '@arcs/engine'
+import type { Action, Continue, FactionId, FaithfulSide, GameState } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { POLICY_ART, TITLE_ART, empireArt, fateArt } from '../campaign-art.js'
+import { POLICY_ART, TITLE_ART, doctrineArt, empireArt, fateArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { useModalDrag } from '../modal-drag.js'
 import { named, playerName } from '../names.js'
@@ -91,6 +93,7 @@ const TITLES: Record<string, string> = {
   'campaign/advocate-name': "Advocate's Demand",
   'campaign/advocate-give': "Advocate's Demand",
   'campaign/advocate-keep': "Advocate's Demand",
+  'campaign/doctrine': 'Set Doctrine',
   'campaign/golem-harvest': 'Harvester Golem',
   'campaign/golem-place': 'Golems',
   'campaign/stone-end': 'Stone-Speakers',
@@ -198,6 +201,36 @@ export function DemandAnswer({ state, answers }: { state: GameState; answers: re
   )
 }
 
+/**
+ * Set Doctrine: the two sides of the Doctrine card, each with its answer under it and the ambitions
+ * with its Ideal, which are the ones a side leaves open and the track behind the dialog hides.
+ */
+export function DoctrineSides({ state, sides }: { state: GameState; sides: readonly Action[] }): JSX.Element {
+  const ideals = faithInForce(state)?.ideals ?? {}
+  return (
+    <div className="am-fates">
+      {sides.map((a, i) => {
+        const side = a['side'] as FaithfulSide
+        const placed = AMBITIONS.filter((ambition) => ideals[ambition] === side)
+        return (
+          <Fragment key={side}>
+            {i > 0 ? <span className="am-or">or</span> : null}
+            <div className="am-card-slot am-fate">
+              <img src={doctrineArt(side)} alt={`Doctrine of ${side}`} />
+              <button type="button" className="am-act" onClick={() => store.apply(a)}>
+                {String(a['label'] ?? side)}
+              </button>
+              <span className="am-closed">
+                Ideals of {side}: {placed.length === 0 ? 'none' : placed.join(', ')}
+              </span>
+            </div>
+          </Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
 export function AskModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
   /** A drawn fate being read in full before it is kept. */
@@ -231,6 +264,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const closed = hero ? heroOutrages(state, cont.faction).filter((o) => !o.open) : []
   const demands = cont.actions.filter((a) => a.type === 'campaign/advocate-name')
   const answers = cont.actions.filter((a) => a.type === 'campaign/advocate-give' || a.type === 'campaign/advocate-keep')
+  const doctrines = cont.actions.filter((a) => a.type === 'campaign/doctrine')
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -248,6 +282,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !cards.includes(a) &&
       !demands.includes(a) &&
       !answers.includes(a) &&
+      !doctrines.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
       !fates.includes(a) &&
@@ -258,7 +293,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
@@ -411,6 +446,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
 
         {demands.length > 0 ? <DemandCards state={state} advocate={cont.faction} names={demands} /> : null}
         {answers.length > 0 ? <DemandAnswer state={state} answers={answers} /> : null}
+        {doctrines.length > 0 ? <DoctrineSides state={state} sides={doctrines} /> : null}
 
         {trades.length > 0 ? (
           <div className="am-trades">

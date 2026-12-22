@@ -179,6 +179,8 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/advocate-name', 'campaign/advocate-give', 'campaign/advocate-keep']) {
       expect(lone(type), type).toBe('modal')
     }
+    // The kept Believer's Set Doctrine: the two sides of the Doctrine card.
+    expect(lone('campaign/doctrine')).toBe('modal')
     // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
     expect(lone('campaign/foundry')).toBe('modal')
     // Setup's drawn fates: which of two Fate cards to keep, drawn as the cards. And the

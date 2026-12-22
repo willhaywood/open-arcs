@@ -56,7 +56,7 @@ import {
   slotsInCourt,
   system,
 } from '@arcs/engine'
-import type { Action, ColorId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Ambition, ColorId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -77,8 +77,10 @@ import {
   fragmentsOnMap,
   campaignRegistry,
   campaignState,
+  closedByIdeal,
   demandCards,
   edictInForce,
+  faithInForce,
   heroOutrages,
   PARTISAN_SEIZING_LAW,
   flagshipOf,
@@ -780,6 +782,47 @@ describe('the Magnate\'s saves', () => {
     const golem = force.actions.find((a) => (a['item'] as { kind: string } | undefined)?.kind === 'golem')!
     const item = golem['item'] as { golem: string }
     expect(golemsHeld(applyExternal(force.result, golem, registry).state, force.faction)).toContain(item.golem)
+  })
+
+  it('five of a Believer kept for Act II: the choice, a lead, a declaration with ambitions closed, Set Doctrine, and a win with an Ideal', () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-believer-')).sort()).toEqual([
+      'kept-believer-choose.json',
+      'kept-believer-declare.json',
+      'kept-believer-doctrine.json',
+      'kept-believer-lead.json',
+      'kept-believer-win.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const choice = parked('kept-believer-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['believer', 'pacifist'])
+
+    const lead = parked('kept-believer-lead.json')
+    const sides = lead.actions.filter((a) => a.type === 'turn/lead' && String(a['card']).startsWith('Faithful-')).map((a) => a['suit'])
+    expect(new Set(sides)).toEqual(new Set([faithInForce(lead.state)!.doctrine]))
+
+    const declare = parked('kept-believer-declare.json')
+    const before = faithInForce(declare.state)!
+    const offered = declare.actions.flatMap((a) => (a.type === 'ambition/declare' ? [a['ambition'] as Ambition] : []))
+    const closed = declare.state.ambitions.filter((a) => closedByIdeal(declare.state, declare.faction, a) !== undefined)
+    expect(closed.length).toBeGreaterThan(0)
+    expect([...offered, ...closed].sort()).toEqual([...declare.state.ambitions].sort())
+    const open = offered.find((a) => before.ideals[a] === undefined)!
+    const declared = applyExternal(declare.result, declare.actions.find((a) => a['ambition'] === open)!, registry).state
+    expect(faithInForce(declared)!.ideals).toEqual({ ...before.ideals, [open]: before.doctrine })
+
+    const doctrine = parked('kept-believer-doctrine.json')
+    expect(doctrine.faction).toBe('red')
+    const turn = doctrine.actions.find((a) => a['side'] !== faithInForce(doctrine.state)!.doctrine)!
+    expect(faithInForce(applyExternal(doctrine.result, turn, registry).state)!.doctrine).toBe(turn['side'])
+
+    const win = parked('kept-believer-win.json')
+    expect(win.actions).toHaveLength(1)
+    expect(objectiveOf(applyExternal(win.result, win.actions[0]!, registry).state, 'red')).toBe(objectiveOf(win.state, 'red')! - 5)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

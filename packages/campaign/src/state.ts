@@ -5,7 +5,17 @@
  * base rule except through a hook (`laws.ts`).
  */
 
-import type { ColorId, Continue, FactionId, FigureId, GameState, Resource, SystemId } from '@arcs/engine'
+import type {
+  Ambition,
+  ColorId,
+  Continue,
+  FactionId,
+  FaithfulSide,
+  FigureId,
+  GameState,
+  Resource,
+  SystemId,
+} from '@arcs/engine'
 
 export const CAMPAIGN_MODULE = 'campaign'
 
@@ -436,11 +446,12 @@ export interface CampaignState {
   /**
    * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
    * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and by their
-   * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`) and the kept Partisan's Partisan
-   * Seizing (`peoples-hero.ts`). The two cards for the Summit are held here too: the kept
-   * Advocate's Guild Negotiations (`advocates-demand.ts`) and the kept Caretaker's Knowledge Set
-   * Free (`librarians.ts`). Undefined while there are none, as in every game begun before the first
-   * was built, so that their state is as it was.
+   * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`), the kept Partisan's Partisan
+   * Seizing (`peoples-hero.ts`) and the kept Believer's Doctrinal Faith (`doctrine.ts`). The two
+   * cards for the Summit are held here too: the kept Advocate's Guild Negotiations
+   * (`advocates-demand.ts`) and the kept Caretaker's Knowledge Set Free (`librarians.ts`). Undefined
+   * while there are none, as in every game begun before the first was built, so that their state is
+   * as it was.
    */
   readonly laws: readonly string[] | undefined
   /**
@@ -477,6 +488,19 @@ export interface CampaignState {
    * battle's hits are dealt.
    */
   readonly feudal: FeudalNote | undefined
+  /**
+   * The Doctrine and the Ideals, from a kept Believer's setup on (`doctrine.ts`). Undefined until
+   * then, as in every game begun before it was built, so that their state is as it was.
+   */
+  readonly faith: Faith | undefined
+}
+
+/** The faith a kept Believer develops in Act II (`doctrine.ts`). */
+export interface Faith {
+  /** The side of the Doctrine card that is up: the side Faithful cards are played on. */
+  readonly doctrine: FaithfulSide
+  /** The Ideal on each ambition that has one, by the side that is up. */
+  readonly ideals: Readonly<Partial<Record<Ambition, FaithfulSide>>>
 }
 
 /** Two players in an attack under Feudal Law (`warden.ts`). */
@@ -604,6 +628,7 @@ const NOT_STARTED: CampaignState = {
   oathSettles: undefined,
   seats: undefined,
   feudal: undefined,
+  faith: undefined,
 }
 
 /**

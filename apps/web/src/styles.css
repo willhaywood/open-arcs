@@ -1352,6 +1352,31 @@ button {
   max-height: 296px;
   min-height: 0;
 }
+/* Campaign: the Doctrine card's heading, in the card's color and its gold edge. */
+.doctrine {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 8px 5px;
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.doctrine b {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+.doctrine:hover {
+  filter: brightness(1.15);
+}
 /* Label runs vertically up the left edge, as printed on the board. Where the slot is shorter
    than the label, it takes two lines, which the edge is wide enough for; on a very short
    window a third is cut off rather than run over the cards. */
@@ -1508,6 +1533,26 @@ button {
 }
 .amb-marker.declared {
   width: 22%;
+}
+/* Campaign: an Ideal in the upper right of its ambition's box (`Ideal.tsx`), between the name above
+   and the printed note below. */
+.amb-ideal {
+  position: absolute;
+  left: 88%;
+  width: 17%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+.ideal {
+  display: block;
+  width: 100%;
+}
+.ideal text {
+  fill: #fff;
+  text-anchor: middle;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 54px;
 }
 .chapter-strip {
   width: 100%;
@@ -6237,6 +6282,19 @@ button {
 }
 .amb-flag:hover {
   filter: brightness(1.1);
+}
+/* An ambition its Ideal closes this turn: the flag's place, with why, and nothing to click. */
+.amb-flag.closed {
+  color: var(--muted);
+  background: rgba(8, 10, 16, 0.92);
+  border-color: var(--gold-dim);
+  cursor: default;
+}
+.amb-flag.closed::after {
+  border-left-color: var(--gold-dim);
+}
+.amb-flag.closed:hover {
+  filter: none;
 }
 @keyframes amb-flag-in {
   from {

@@ -238,6 +238,15 @@ that took its place. `kept-caretaker-crisis.json` is the Crisis of Librarians: c
 Court to attach it to. In `kept-caretaker-deal.json` red answers a deal with a lore card and a Golem
 in it, and in `kept-caretaker-force.json` red holds Favors and may force a Golem out of a rival.
 
+The `kept-believer-` games are games of three with red the Believer, who teaches and declares until
+they complete the objective, and then on into Act II with red keeping the fate and everyone leading
+Faithful cards where they can. `kept-believer-choose.json` is the choice itself, the Believer beside
+the fate drawn. In `kept-believer-lead.json` a player may lead a Faithful card, on the Doctrine's side
+alone. In `kept-believer-declare.json` red has led one, and an ambition with the other side's Ideal is
+closed: declare one with no Ideal, and it gets one. `kept-believer-doctrine.json` is Set Doctrine,
+asked of red, who has The Young Light. In `kept-believer-win.json` the next click ends the chapter, and
+red wins an ambition with an Ideal on it, which advances the objective by the Power it pays.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -383,6 +392,11 @@ where the Hull is open once its Armor is gone.
 | `kept-caretaker-crisis.json` | red Caretaker, yellow Magnate, blue Steward | the Crisis of Librarians in Act II, chapter 1: red, who has it, chooses the Court card to attach it to | 186 | 804 |
 | `kept-caretaker-deal.json` | red Caretaker, yellow Magnate, blue Steward | a Summit in Act II, chapter 1: red answering blue's deal, in which red gives blue Golem Hearth, and a Golem moves too | 186 | 646 |
 | `kept-caretaker-force.json` | red Caretaker, yellow Magnate, blue Steward | a Call to Order in Act II, chapter 2: red may force a Golem out of yellow | 186 | 784 |
+| `kept-believer-choose.json` | red Believer, yellow Magnate, blue Steward | red, who completed the Believer's objective, choosing a fate for Act II: the Believer to keep, or the Pacifist | 21 | 293 |
+| `kept-believer-lead.json` | red Believer, yellow Magnate, blue Steward | blue's lead in Act II, chapter 1, with a Faithful card in hand: the Doctrine is Zeal, so it is led as Zeal | 21 | 369 |
+| `kept-believer-declare.json` | red Believer, yellow Magnate, blue Steward | red's declaration in Act II, chapter 2, with a Faithful card led as Wisdom: Tycoon and Tyrant closed by the other side's Ideal | 21 | 436 |
+| `kept-believer-doctrine.json` | red Believer, yellow Magnate, blue Steward | Set Doctrine in Act II, chapter 2: red has The Young Light, and may turn the Doctrine from Zeal | 21 | 434 |
+| `kept-believer-win.json` | red Believer, yellow Magnate, blue Steward | the end of Act II, chapter 2: the one answer left scores it, and red advances their objective 5 for the Power of winning Empath, with its Ideal of Wisdom: 10 to go | 21 | 593 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

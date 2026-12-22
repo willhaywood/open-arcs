@@ -151,8 +151,12 @@ describe('campaign art', () => {
       'f06/f06-15b.webp',
       'f07/f07-12a.webp',
       'f07/f07-12b.webp',
+      'f08/f08-20a.webp',
+      'f08/f08-20b.webp',
     ])
     const kept = ['f01/f01-13', 'f04/f04-13', 'f04/f04-14', 'f05/f05-13', 'f05/f05-14', 'f06/f06-16', 'f06/f06-17']
+    // The Believer's: Set Doctrine, both sides of the Doctrine card, and Doctrinal Faith.
+    kept.push('f08/f08-21', 'f08/f08-22a', 'f08/f08-22b', 'f08/f08-23')
     for (const card of kept.map((f) => `${f}.webp`)) {
       expect(asked).toContain(card)
     }

@@ -326,12 +326,13 @@ export function takeAmbitionMarker(
   const idx = state.ambitionable.indexOf(best)
   // Read before the marker lands: Connected asks whether this ambition was *already* declared.
   const wasFresh = !state.declared.some((d) => d.ambition === ambition)
-  const taken: GameState = {
+  const marked: GameState = {
     ...state,
     ambitionable: state.ambitionable.filter((_, i) => i !== idx),
     declared: [...state.declared, { ambition, marker: best, round: state.round }],
     log: [...state.log, `${faction} declared ${ambition} (${best.high}/${best.low})`],
   }
+  const taken = state.hooks.markerPlaced?.(marked, faction, ambition) ?? marked
   return wasFresh ? connected(taken, faction) : taken
 }
 

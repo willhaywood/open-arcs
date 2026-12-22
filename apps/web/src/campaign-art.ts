@@ -11,9 +11,10 @@
  * is a broken image nobody sees locally.
  */
 
-import { ACT_TWO_FATES, FATE, FATES, FATE_SETS, actTwoCard, isBuilt } from '@arcs/campaign'
+import { ACT_TWO_FATES, DOCTRINE_CARD, FATE, FATES, FATE_SETS, actTwoCard, isBuilt } from '@arcs/campaign'
 import type { FateActInfo, FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
+import type { FaithfulSide } from '@arcs/engine'
 
 import { asset } from './assets.js'
 
@@ -64,6 +65,11 @@ function facesOf(fate: FateId, objective: number): { card: string; setup: string
  */
 export function faithfulArt(strength: number): string {
   return asset(`game-assets/f08/${faithfulFile(strength)}`)
+}
+
+/** The kept Believer's Doctrine card, by the side that is up. */
+export function doctrineArt(side: FaithfulSide): string {
+  return fateCardArt(DOCTRINE_CARD[side])!
 }
 
 const faithfulFile = (strength: number): string => `f08-${two(13 - strength)}.webp`
@@ -144,6 +150,8 @@ export function campaignArtFiles(): string[] {
       ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
       // An "A" fate built for a player who keeps it: its Act II objective card, and that act's cards.
       ...(kept === undefined ? [] : [...objective(actTwoCard(fate)), ...cards(kept)]),
+      // And the kept Believer's Doctrine card, both sides.
+      ...(fate === 'believer' ? Object.values(DOCTRINE_CARD).map((id) => `f${set}/${id}.webp`) : []),
     ]
   })
   // The fates drawn for Act III, chosen by name after Act II: the choice shows each one's Fate card

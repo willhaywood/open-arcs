@@ -184,6 +184,12 @@ export interface RuleHooks {
    */
   readonly afterDeclare?: (state: GameState, faction: FactionId, then: Action) => Action | undefined
   /**
+   * What a mode does with a declaration as its marker lands, whichever way `faction` declared:
+   * the campaign's Doctrinal Faith, which places an Ideal on the ambition. It asks nothing, as a
+   * declaration is part of other steps; `afterDeclare` is for what asks. With no answer, nothing.
+   */
+  readonly markerPlaced?: (state: GameState, faction: FactionId, ambition: Ambition) => GameState | undefined
+  /**
    * Whether `faction` may use the actions printed on Guild cards: their Prelude actions and the
    * new actions taken in place of a standard one. Not their other abilities. Base: yes.
    */
@@ -269,6 +275,12 @@ export interface RuleHooks {
    * ambition of its number, and a 7 any.
    */
   readonly declaresAny?: (state: GameState, cardId: string) => boolean
+  /**
+   * The sides the card `cardId` may be played on now, for a lead, a Surpass and a Pivot: the
+   * campaign's Doctrinal Faith, which keeps a Faithful card to the Doctrine's side. A Copy has no
+   * side, and does not ask. With no answer, every side it has (`sidesOf`).
+   */
+  readonly playSides?: (state: GameState, cardId: string) => readonly Suit[] | undefined
   /**
    * Checked before every step the rules take. A mode with something that must be settled first
    * (the campaign's Golems, spent or discarded and waiting to be placed) answers with the result

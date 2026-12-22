@@ -11,6 +11,7 @@ import {
   ADMIRAL_OBJECTIVE,
   ADVOCATES_DEMAND,
   ADVOCATE_OBJECTIVE,
+  DOCTRINAL_FAITH,
   FATE,
   FATES,
   IMPERIAL_QUORUM,
@@ -20,6 +21,7 @@ import {
   MAGNATE_OBJECTIVE,
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
+  SET_DOCTRINE,
   STEWARD_OBJECTIVE,
   actDrawnFor,
   advance,
@@ -49,7 +51,7 @@ import {
   register,
   startGame,
 } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -270,9 +272,9 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act II, as the development option deals it: fates kept from Act I and not built for it.
     const base = campaign(FOUR)
-    const unbuilt = { red: 'founder', blue: 'magnate', white: 'believer' } as const
+    const unbuilt = { red: 'founder', blue: 'magnate' } as const
     const state = withCampaignState({ ...base, act: 2 }, { fates: unbuilt, objectives: {} })
-    for (const f of ['red', 'blue', 'white'] as const) {
+    for (const f of ['red', 'blue'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
       expect(sheet.start, f).toBeUndefined()
@@ -505,6 +507,65 @@ describe('the Caretaker kept for Act II', () => {
   })
 })
 
+describe('the Believer kept for Act II', () => {
+  /** White the Believer, kept for Act II, with the law, the edict and this side of the Doctrine up. */
+  const believer = (doctrine: FaithfulSide = 'Wisdom'): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const { fates } = campaignState(base)
+    return withCampaignState(
+      { ...base, act: 2 },
+      {
+        laws: [DOCTRINAL_FAITH],
+        edicts: [SET_DOCTRINE],
+        faith: { doctrine, ideals: {} },
+        fates: { ...fates, white: 'believer' },
+        objectives: { white: 11 },
+      },
+    )
+  }
+  const art = (path: string): string => path.replace(/^.*game-assets\//, '')
+
+  it("has the act's objective, and reads the law, the Doctrine that is up and the edict after it", () => {
+    const sheet = fateSheet(believer(), 'white')
+    expect(sheet).toMatchObject({ act: 2, objective: 'Develop the Ideals of your Faith', left: 11, start: 16, doctrine: 'Wisdom' })
+    const faces = fateFaces('believer', sheet).map((f) => [f.label, art(f.art), f.note])
+    expect(faces.slice(0, 6)).toEqual([
+      ['Objective', 'f08/f08-20b.webp', undefined],
+      ['Fate card', 'fate/fate08.webp', undefined],
+      ['Setup', 'f08/f08-20a.webp', undefined],
+      ['Doctrinal Faith', 'f08/f08-23.webp', 'a law in force for every player'],
+      ['Doctrine', 'f08/f08-22b.webp', 'Wisdom, until Set Doctrine turns it over'],
+      ['Set Doctrine', 'f08/f08-21.webp', 'an edict in the rules booklet'],
+    ])
+    expect(fateFaces('believer', fateSheet(believer('Zeal'), 'white')).map((f) => art(f.art))).toContain('f08/f08-22a.webp')
+    expect(renderToStaticMarkup(createElement(PlayerBoards, { state: believer(), current: 'white' }))).toContain('5/16')
+  })
+
+  it('keeps what Act I gave it, less Spreading the Faith and its stack, which are gone as Act I ends', () => {
+    for (const sheet of [fateSheet(believer(), 'white'), undefined]) {
+      const faces = fateFaces('believer', sheet, 2)
+      const names = faces.map((f) => f.label)
+      expect(names).toEqual(expect.arrayContaining(['Faithful Disciples', 'Faithful Cards', 'Pluralistic Faith', 'The Young Light']))
+      expect(names).not.toContain('Spreading the Faith')
+      expect(names).not.toContain('Faithful stack')
+      expect(new Set(faces.map((f) => f.key)).size).toBe(faces.length)
+    }
+    const actOne = fateFaces('believer', undefined, 1).map((f) => f.label)
+    expect(actOne).toEqual(expect.arrayContaining(['Spreading the Faith', 'Faithful stack']))
+    expect(actOne).not.toContain('Doctrine')
+  })
+
+  it('has its edict, its law and the Doctrine that is up on the Empire sheet', () => {
+    const sheet = (state: GameState): string => renderToStaticMarkup(createElement(EmpireSheetBody, { state, onArt: noop, onFate: noop }))
+    const html = sheet(believer())
+    for (const card of ['f08-21', 'f08-23', 'f08-22b']) expect(html).toContain(`f08/${card}.webp`)
+    expect(html).toContain('Doctrine of Wisdom')
+    expect(sheet(believer('Zeal'))).toContain('Doctrine of Zeal')
+    const without = withCampaignState(believer(), { laws: undefined, edicts: undefined, faith: undefined })
+    expect(sheet(without)).not.toContain('f08-2')
+  })
+})
+
 describe("a fate's own ability card, named off the table", () => {
   it('is named by its id, for the card actions it offers; any other card is none', () => {
     expect(abilityName('f11-03a')).toBe('Hammer Fragments')
@@ -671,11 +732,10 @@ describe('the fate reader', () => {
   })
 
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {
-    const faces = (fate: 'magnate' | 'founder' | 'believer') =>
+    const faces = (fate: 'magnate' | 'founder') =>
       fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
     expect(faces('founder')).toEqual(['f02/f02-12b.webp', 'fate/fate02.webp', 'f02/f02-12a.webp'])
     expect(faces('magnate')).toEqual(['f03/f03-12b.webp', 'fate/fate03.webp', 'f03/f03-12a.webp'])
-    expect(faces('believer')).toEqual(['f08/f08-20b.webp', 'fate/fate08.webp', 'f08/f08-20a.webp'])
     // An Act II fate reads the same for either act: its first card is its Act II card.
     expect(actTwoArt('pirate')).toEqual(fateArt('pirate'))
     const html = renderToStaticMarkup(

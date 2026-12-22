@@ -9,10 +9,12 @@ import {
   ADMIRAL_ACT_TWO_OBJECTIVE,
   ADMIRAL_OBJECTIVE,
   ADVOCATE_OBJECTIVE,
+  BELIEVER_ACT_TWO_OBJECTIVE,
   BELIEVER_OBJECTIVE,
   BLIGHT_SPEAKER_OBJECTIVE,
   CARETAKER_OBJECTIVE,
   FATE,
+  faithInForce,
   faithfulStack,
   ADVOCATE_ACT_TWO_OBJECTIVE,
   CARETAKER_ACT_TWO_OBJECTIVE,
@@ -38,7 +40,7 @@ import {
 } from '@arcs/campaign'
 import type { FateId, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 
 /** Where one of a fate's cards is now. */
 export interface FateCard {
@@ -70,6 +72,8 @@ export interface FateSheet {
   readonly cards: readonly FateCard[]
   /** The Believer's Faithful stack, top first: the cards Teach has still to attach. Absent for any other fate. */
   readonly stack?: readonly string[]
+  /** The side of the Doctrine card that is up, for a Believer kept for Act II. Absent for any other fate. */
+  readonly doctrine?: FaithfulSide
 }
 
 /**
@@ -102,6 +106,7 @@ const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Rec
     partisan: PARTISAN_ACT_TWO_OBJECTIVE,
     advocate: ADVOCATE_ACT_TWO_OBJECTIVE,
     caretaker: CARETAKER_ACT_TWO_OBJECTIVE,
+    believer: BELIEVER_ACT_TWO_OBJECTIVE,
   },
 }
 
@@ -130,6 +135,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
   // A fate is played inert in an act it is not built for, which only a development game deals.
   const built = isBuilt(fate, state.act === 3 ? 3 : act)
   const start = built ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
+  const faith = fate === 'believer' ? faithInForce(state) : undefined
   return {
     faction,
     fate,
@@ -145,6 +151,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
       return { id, name: card.name, kind: card.kind === 'lore' ? 'lore' : 'guild', ...whereIs(state, id) }
     }),
     ...(fate === 'believer' ? { stack: faithfulStack(state) } : {}),
+    ...(faith === undefined ? {} : { doctrine: faith.doctrine }),
   }
 }
 

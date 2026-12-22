@@ -147,6 +147,7 @@ The versions so far, all named after the fact:
 | 25 | PR #191 | and the Partisan, for a player who keeps it |
 | 26 | PR #192 | and the Advocate, for a player who keeps it |
 | 27 | PR #193 | and the Caretaker, for a player who keeps it; Plot to Kidnap's Crisis takes The Young Light past another attached card |
+| 28 | PR #194 | and the Believer, for a player who keeps it |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -220,6 +221,10 @@ be followed by a question, only once its own setup has run. The version also cor
 Kidnap's Crisis, which read any card attached to it as The Young Light. That changes what a replay
 does in a game that has the card, so a game begun under 26 or older keeps the old reading
 (`KIDNAP_READS_THE_CARD_FROM`, `young-light.ts`).
+
+Version 28 builds the sixth, the Believer (docs/29 section 7), for a game that begins under it. A
+Faithful card is kept to one side, an ambition may be closed, and an edict is added, only once its
+own setup has brought its law into force, so an older game's Faithful cards play as they did.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

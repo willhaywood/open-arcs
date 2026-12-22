@@ -8,9 +8,9 @@
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I and the eight "B" fates for Act II. The Admiral, the
- * Steward, the Partisan, the Advocate and the Caretaker, "A" fates, are built for Act II too, for a
- * player who completes their objective and keeps it (docs/29). Any other fate dealt for Act II or
- * Act III is inert (`fateActOf`).
+ * Steward, the Partisan, the Advocate, the Caretaker and the Believer, "A" fates, are built for Act
+ * II too, for a player who completes their objective and keeps it (docs/29). Any other fate dealt
+ * for Act II or Act III is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -23,6 +23,7 @@ import { BELIEVER_ACT_ONE } from './believer.js'
 import { BLIGHT_SPEAKER_ACT_TWO } from './blight-speaker.js'
 import { CARETAKER_ACT_ONE } from './caretaker.js'
 import { ADMIRAL_ACT_TWO } from './command-chaos.js'
+import { BELIEVER_ACT_TWO } from './doctrine.js'
 import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { HEGEMON_ACT_TWO } from './hegemon.js'
@@ -75,7 +76,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   caretaker: { 1: CARETAKER_ACT_ONE, 2: CARETAKER_ACT_TWO },
   partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO },
   admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO },
-  believer: { 1: BELIEVER_ACT_ONE },
+  believer: { 1: BELIEVER_ACT_ONE, 2: BELIEVER_ACT_TWO },
   pathfinder: { 2: PATHFINDER_ACT_TWO },
   hegemon: { 2: HEGEMON_ACT_TWO },
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO },
@@ -113,6 +114,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   partisan: { 2: 25 },
   advocate: { 2: 26 },
   caretaker: { 2: 27 },
+  believer: { 2: 28 },
 }
 
 /**
