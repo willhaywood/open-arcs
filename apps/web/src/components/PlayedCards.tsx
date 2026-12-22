@@ -9,6 +9,7 @@
  *
  * In a campaign whose Believer kept their fate, the Doctrine is under the slots, as its card is
  * tucked beside them on the board: which side Faithful cards are played on. A click reads the card.
+ * In Act I the Believer's Faithful stack has that place (`FaithfulStack.tsx`).
  */
 
 import { faithInForce } from '@arcs/campaign'
@@ -24,6 +25,7 @@ import { CardFace } from './CardFace.js'
 import { asset } from '../assets.js'
 import { doctrineArt } from '../campaign-art.js'
 import { ArtZoom } from './ArtZoom.js'
+import { FaithfulStack } from './FaithfulStack.js'
 import { FAITH_COLOR } from './Ideal.js'
 
 export function PlayedCards({ state }: { state: GameState }): JSX.Element {
@@ -43,7 +45,7 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
     <div className="play-rail">
       <Slot label="Surpass, Copy or Pivot" plays={follows} tall zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
       <Slot label="Lead" plays={lead ? [lead] : []} zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
-      {doctrine === undefined ? null : <Doctrine side={doctrine} />}
+      {doctrine === undefined ? <FaithfulStack state={state} /> : <Doctrine side={doctrine} />}
     </div>
   )
 }

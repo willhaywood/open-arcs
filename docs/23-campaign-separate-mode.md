@@ -2386,6 +2386,22 @@ are read from the cards, as in part one, and checked against the reference imple
 
 - **Acts II and III,** where the Resolution card's cards are played.
 
+**The stack on the board** (added 2026-12-23). The project owner found the fate reader too hidden a
+place for a stack that matters this much, so it is under the played cards for every player:
+
+- **What it shows:** the top card, how many are left, and what an ambition the Believer wins is
+  worth now, in the Believer's color. Emptied, it stays and says a win is worth 10.
+- **When:** from the Believer's setup until their Resolution card. In Act II a kept Believer's
+  Doctrine has the same place (docs/29 section 7), so the two never meet.
+- **A click** reads every card left with what a win is worth with it on top, and the two laws
+  Faithful cards are played by.
+- **On a short window** the slot gives way before the played cards are cut off, down to the top band
+  of its card, which has the number and the pips. Where the played cards lie flat under the map, it
+  ends their row.
+
+It is `FaithfulStack.tsx`, fed by `faithfulDisplay` in `fates.ts`. The reader and the fate band's
+hover still say what they did.
+
 **Checks.**
 
 - `packages/campaign/test/believer.test.ts`, now 24 tests. Eight are new:
