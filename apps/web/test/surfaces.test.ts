@@ -242,6 +242,10 @@ describe('the campaign\'s own asks', () => {
     }
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.
     expect(lone('campaign/claim-fief')).toBe('shelf')
+    // The kept Caretaker's Librarians: the card that refilled the Court, to attach a lore card to or
+    // not, and by its Crisis the card to attach Librarians to.
+    expect(lone('campaign/librarians-draw')).toBe('shelf')
+    expect(lone('campaign/librarians-attach')).toBe('shelf')
     expect(lone('campaign/claim-seat')).toBe('map')
   })
 })

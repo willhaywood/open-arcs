@@ -228,6 +228,16 @@ asked for one: they give it and take a Favor, or keep it and give one. In
 In `kept-advocate-force.json` a player holding Favors may force a Guild card out of a rival in the
 Call to Order: ask for red's consent, or pay for it with one of red's own Favors.
 
+The `kept-caretaker-` games are games of three with red the Caretaker, who wakes and spends Golems
+until they complete the objective, and then on into Act II with red keeping the fate and everyone
+securing where they can and dealing in lore cards and Golems. `kept-caretaker-choose.json` is the
+choice itself, the Caretaker beside the fate drawn. In `kept-caretaker-secure.json` red is at a
+Secure of a card with a lore card attached, which advances the objective 2. In
+`kept-caretaker-draw.json` red has secured a card, and Librarians may attach a lore card to the one
+that took its place. `kept-caretaker-crisis.json` is the Crisis of Librarians: click the card in the
+Court to attach it to. In `kept-caretaker-deal.json` red answers a deal with a lore card and a Golem
+in it, and in `kept-caretaker-force.json` red holds Favors and may force a Golem out of a rival.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -367,6 +377,12 @@ where the Hull is open once its Armor is gone.
 | `kept-advocate-answer.json` | red Advocate, yellow Magnate, blue Steward | yellow's answer to the Advocate's Demand in Act II, chapter 3: give red Fuel Liaisons for a Favor, or keep it and give red one | 58 | 895 |
 | `kept-advocate-consent.json` | red Advocate, yellow Magnate, blue Steward | a Summit in Act II, chapter 2: yellow accepted blue's deal, which moves Elder Broker, so it waits for red's consent | 58 | 707 |
 | `kept-advocate-force.json` | red Advocate, yellow Magnate, blue Steward | a Call to Order in Act II, chapter 3: yellow may force a Guild card out of blue, with red's consent asked for, or paid for with 1 of red's Favors | 58 | 930 |
+| `kept-caretaker-choose.json` | red Caretaker, yellow Magnate, blue Steward | red, who completed the Caretaker's objective, choosing a fate for Act II: the Caretaker to keep, or the Peacekeeper | 186 | 604 |
+| `kept-caretaker-secure.json` | red Caretaker, yellow Magnate, blue Steward | red, the Caretaker, at a Secure in Act II, chapter 2: Construction Union has Gate Ports attached, and securing it advances the objective | 445 | 880 |
+| `kept-caretaker-draw.json` | red Caretaker, yellow Magnate, blue Steward | Librarians in Act II, chapter 1: red secured a card, and may attach a lore card from the lore deck to Empire Falls, which took its place | 186 | 735 |
+| `kept-caretaker-crisis.json` | red Caretaker, yellow Magnate, blue Steward | the Crisis of Librarians in Act II, chapter 1: red, who has it, chooses the Court card to attach it to | 186 | 804 |
+| `kept-caretaker-deal.json` | red Caretaker, yellow Magnate, blue Steward | a Summit in Act II, chapter 1: red answering blue's deal, in which red gives blue Golem Hearth, and a Golem moves too | 186 | 646 |
+| `kept-caretaker-force.json` | red Caretaker, yellow Magnate, blue Steward | a Call to Order in Act II, chapter 2: red may force a Golem out of yellow | 186 | 784 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

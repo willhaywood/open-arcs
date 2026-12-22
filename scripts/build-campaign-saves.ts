@@ -113,6 +113,7 @@ import {
   UNSTABLE_WARRIOR,
   WEAPONS_LIAISONS,
   applyExternal,
+  attachedCards,
   attachedTo,
   canCatapult,
   connectedSystems,
@@ -2493,6 +2494,115 @@ function keptAdvocate(): Parked[] {
 }
 
 /**
+ * Red's play in Act I for the kept Caretaker's saves: Awaken and a Golem spent whenever they are
+ * offered, a declaration whenever one is, which is what wakes the Golems, and an Influence for the
+ * Awaken it may be. Random play seldom completes the objective.
+ */
+function awakening(ask: Ask, seed: number, i: number): Action {
+  return (
+    ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'awaken') ??
+    ask.actions.find((a) => a.type === 'campaign/golem-spend') ??
+    ask.actions.find((a) => a.type === 'ambition/declare') ??
+    ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Influence' && i % 2 === 0) ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * The Caretaker kept for Act II (docs/29 PR K5), in games of three with red the Caretaker, recorded as
+ * a new game records them. Red plays Act I as `awakening` has it, completes the objective and keeps the
+ * fate. Six saves: the choice, the Caretaker beside the fate drawn; a Secure of a card with lore attached, which advances the
+ * objective; Librarians' offer, on the card that refilled the Court; its Crisis, which attaches it to
+ * another card; a deal with a lore card and a Golem in it, offered to its rival; and a Call to Order
+ * where a Golem may be forced out of a rival.
+ *
+ * Act II is played on from one Act I with other answers, as `keptAdvocate` does, with everyone
+ * securing where they can, and putting lore cards and Golems into their deals.
+ */
+function keptCaretaker(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'caretaker', yellow: 'magnate', blue: 'steward' }
+  const keys = ['choose', 'secure', 'draw', 'crisis', 'deal', 'force'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const dealing = (ask: Ask, state: GameState, seed: number, i: number): Action => {
+    // One of each to a deal: a lore card, and a Golem.
+    const drafted = campaignState(state).summit?.deal?.items ?? []
+    const adding = (kind: string): Action[] =>
+      drafted.some((d) => d.kind === kind)
+        ? []
+        : ask.actions.filter((a) => a.type === 'campaign/summit-add' && (a['item'] as { kind: string }).kind === kind)
+    const picks = [
+      adding('lore'),
+      adding('golem'),
+      drafted.length > 0 ? ask.actions.filter((a) => a.type === 'campaign/summit-propose' || a.type === 'campaign/summit-accept') : [],
+      ask.actions.filter((a) => a.type === 'campaign/librarians-draw'),
+      ask.actions.filter((a) => a.type === 'action/secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+    ].find((some) => some.length > 0)
+    return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+  }
+  const isLore = (id: string): boolean => courtCard(id).kind === 'lore'
+  for (let seed = 1; seed <= CARETAKER_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, act.continue.faction === 'red' ? awakening(act.continue, seed, i) : summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-caretaker-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'caretaker')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Caretaker's objective, choosing a fate for Act II: the Caretaker to keep, or the ${drawn.join(' or the ')}`)
+        }
+        const first = ask.actions[0]!
+        const named = (slot: number): string => courtCard(contentsOf(r.state.courtCards, CourtPile.slot(slot))[0]!).name
+        const attached = ask.actions.find((a) => a.type === 'action/secure' && attachedCards(r.state, a['slot'] as number).some(isLore))
+        if (attached !== undefined && ask.faction === 'red' && (objectiveOf(r.state, 'red') ?? 0) > 2) {
+          const slot = attached['slot'] as number
+          const lore = attachedCards(r.state, slot).filter(isLore).map((id) => courtCard(id).name)
+          park('secure', `red, the Caretaker, at a Secure in ${chapter}: ${named(slot)} has ${lore.join(' and ')} attached, and securing it advances the objective`)
+        }
+        const draw = ask.actions.find((a) => a.type === 'campaign/librarians-draw')
+        if (draw !== undefined) {
+          park('draw', `Librarians in ${chapter}: ${ask.faction} secured a card, and may attach a lore card from the lore deck to ${named(draw['slot'] as number)}, which took its place`)
+        }
+        if (first.type === 'campaign/librarians-attach' && ask.actions.length > 1) {
+          park('crisis', `the Crisis of Librarians in ${chapter}: ${ask.faction}, who has it, chooses the Court card to attach it to`)
+        }
+        const deal = campaignState(r.state).summit?.deal
+        if (first.type === 'campaign/summit-accept' && deal !== undefined && ['lore', 'golem'].every((kind) => deal.items.some((item) => item.kind === kind))) {
+          const lore = deal.items.flatMap((item) => (item.kind === 'lore' ? [`${item.from} gives ${item.to} ${courtCard(item.card).name}`] : []))
+          park('deal', `a Summit in ${chapter}: ${deal.with} answering ${deal.by}'s deal, in which ${lore.join(' and ')}, and a Golem moves too`)
+        }
+        const forced = ask.actions.find((a) => a.type === 'campaign/summit-force' && (a['item'] as { kind: string }).kind === 'golem')
+        if (forced !== undefined) {
+          const { from } = forced['item'] as { from: FactionId }
+          park('force', `a Call to Order in ${chapter}: ${ask.faction} may force a Golem out of ${from}`)
+        }
+        r = applyExternal(r, kept ?? dealing(ask, r.state, seed + 1000 * again, i), registry)
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Caretaker kept in ${CARETAKER_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -3061,7 +3171,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3305,6 +3415,16 @@ const readme = [
   '`kept-advocate-consent.json` a deal with a Guild card in it has been accepted, and waits for red.',
   'In `kept-advocate-force.json` a player holding Favors may force a Guild card out of a rival in the',
   'Call to Order: ask for red\'s consent, or pay for it with one of red\'s own Favors.',
+  '',
+  'The `kept-caretaker-` games are games of three with red the Caretaker, who wakes and spends Golems',
+  'until they complete the objective, and then on into Act II with red keeping the fate and everyone',
+  'securing where they can and dealing in lore cards and Golems. `kept-caretaker-choose.json` is the',
+  'choice itself, the Caretaker beside the fate drawn. In `kept-caretaker-secure.json` red is at a',
+  'Secure of a card with a lore card attached, which advances the objective 2. In',
+  '`kept-caretaker-draw.json` red has secured a card, and Librarians may attach a lore card to the one',
+  'that took its place. `kept-caretaker-crisis.json` is the Crisis of Librarians: click the card in the',
+  'Court to attach it to. In `kept-caretaker-deal.json` red answers a deal with a lore card and a Golem',
+  'in it, and in `kept-caretaker-force.json` red holds Favors and may force a Golem out of a rival.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

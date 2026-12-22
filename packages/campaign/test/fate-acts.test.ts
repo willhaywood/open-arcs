@@ -105,7 +105,7 @@ describe('the Fate cards', () => {
     for (const fate of FATES) expect(isBuilt(fate, 1), fate).toBe(true)
     for (const fate of [...FATE_SETS.B, ...FATE_SETS.C]) expect(isBuilt(fate, 1), fate).toBe(false)
     const all: readonly FateId[] = [...FATE_SETS.A, ...FATE_SETS.B, ...FATE_SETS.C]
-    expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['steward', 'advocate', 'partisan', 'admiral', ...FATE_SETS.B])
+    expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['steward', 'advocate', 'caretaker', 'partisan', 'admiral', ...FATE_SETS.B])
     expect(all.filter((fate) => isBuilt(fate, 3))).toEqual([])
     expect(isBuilt('judge', 1)).toBe(false)
     expect(isBuilt('nobody' as FateId, 1)).toBe(false)

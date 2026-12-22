@@ -21,7 +21,7 @@
  * the side says who gives, so an option there is only what is given (`summit.ts`).
  *
  * A player with a fleet on the map can cede in thirty ways, so what could be added or forced is
- * not one list. It is under the five Negotiation actions, a heading opening onto its options.
+ * not one list. It is under the Negotiation actions in play, a heading opening onto its options.
  *
  * The partition is total, as `AskModal`'s is: anything the engine adds to a Summit ask that no
  * view draws is a labelled button, not a dead game. Draggable, to see the map a deal is about.
@@ -61,7 +61,7 @@ function Who({ faction }: { faction: string }): JSX.Element {
 
 /** What one Negotiation action gives: the piece or token, and a few words. */
 function Gift({ state, item }: { state: GameState; item: SummitItem }): JSX.Element {
-  const art = giftArt(item)
+  const art = giftArt(state, item)
   return (
     <span className="sm-gift">
       {art !== null ? (

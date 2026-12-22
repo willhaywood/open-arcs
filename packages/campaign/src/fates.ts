@@ -30,6 +30,7 @@ import {
   HONOR_GUARD,
   IMPERIAL_OFFICERS,
   INFORMANTS,
+  LIBRARIANS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
   ARSENAL_KEEPERS,
@@ -58,6 +59,7 @@ import { IMPERIAL_PROTECTORS } from './control.js'
 import { ADVOCATES_DEMAND, GUILD_NEGOTIATIONS } from './advocates-demand.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
+import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
@@ -91,7 +93,8 @@ export interface FateActInfo {
   readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string }[]
   /**
    * The cards the fate's setup adds to the Summit's rules, printed as cards of its set: the kept
-   * Advocate's Guild Negotiations. Absent for a fate that adds none.
+   * Advocate's Guild Negotiations and the kept Caretaker's Knowledge Set Free. Absent for a fate
+   * that adds none.
    */
   readonly summits?: readonly { readonly id: string; readonly name: string }[]
   /**
@@ -268,6 +271,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     })),
     advances: ['2 for each Golem held, on each ambition won', '2 each time any player spends a Golem in their Prelude'],
     when: 'at any time',
+    kept: {
+      objective: "Collect the Galaxy's Knowledge",
+      cards: [LIBRARIANS],
+      summits: [{ id: KNOWLEDGE_SET_FREE, name: 'Knowledge Set Free' }],
+      advances: [
+        '2 for each lore card secured',
+        '1 for each lore card a rival gives them in Negotiations',
+        '1 for each rival with fewer lore cards, at the end of a chapter',
+      ],
+      when: 'at any time',
+    },
   },
   partisan: {
     name: 'Partisan',

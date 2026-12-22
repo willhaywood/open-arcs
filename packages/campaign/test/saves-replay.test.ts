@@ -25,6 +25,7 @@ import {
   CourtPile,
   GUILD_OVERSEERS,
   IMPERIAL_OFFICERS,
+  LIBRARIANS,
   Location,
   OATH_OF_PEACE,
   PLANET_HAMMER,
@@ -63,6 +64,7 @@ import {
   EVENT_CONTINUE,
   FEUDAL_LAW,
   GUILD_NEGOTIATIONS,
+  KNOWLEDGE_SET_FREE,
   IMPERIAL_QUORUM,
   SEATS_AND_FIEFS,
   WARDEN_OBJECTIVE,
@@ -112,7 +114,7 @@ import {
   witnessesOnMap,
 } from '../src/index.js'
 
-import { UNSTABLE as UNSTABLE_OF, golemKind } from '../src/caretaker.js'
+import { UNSTABLE as UNSTABLE_OF, golemKind, golemsHeld } from '../src/caretaker.js'
 import { COURT_SCRAP } from '../src/effects.js'
 import { lawInForce } from '../src/state.js'
 
@@ -727,6 +729,57 @@ describe('the Magnate\'s saves', () => {
     const paid = applyExternal(force.result, guild.find((a) => a['paid'] === true)!, registry)
     const moved = (guild[0]!['item'] as { card: string }).card
     expect(securedCards(paid.state, force.faction)).toContain(moved)
+  })
+
+  it("six of a Caretaker kept for Act II: the choice, a lore card to secure, Librarians' draw and its Crisis, a deal, and a Golem to force", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-caretaker-')).sort()).toEqual([
+      'kept-caretaker-choose.json',
+      'kept-caretaker-crisis.json',
+      'kept-caretaker-deal.json',
+      'kept-caretaker-draw.json',
+      'kept-caretaker-force.json',
+      'kept-caretaker-secure.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const isLore = (id: string): boolean => courtCard(id).kind === 'lore'
+    const choice = parked('kept-caretaker-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['caretaker', 'peacekeeper'])
+
+    const secure = parked('kept-caretaker-secure.json')
+    expect(secure.faction).toBe('red')
+    expect(lawInForce(secure.state, KNOWLEDGE_SET_FREE)).toBe(true)
+    const take = secure.actions.find((a) => a.type === 'action/secure' && attachedCards(secure.state, a['slot'] as number).some(isLore))!
+    const taken = applyExternal(secure.result, take, registry).state
+    expect(objectiveOf(taken, 'red')).toBe(objectiveOf(secure.state, 'red')! - 2)
+
+    const draw = parked('kept-caretaker-draw.json')
+    expect(hasGuild(draw.state, draw.faction, LIBRARIANS)).toBe(true)
+    expect(draw.actions.map((a) => a.type)).toEqual(['campaign/librarians-draw', 'action/skip'])
+    const slot = draw.actions[0]!['slot'] as number
+    const attached = attachedCards(applyExternal(draw.result, draw.actions[0]!, registry).state, slot)
+    expect(attached.filter(isLore)).toHaveLength(1)
+
+    const crisis = parked('kept-caretaker-crisis.json')
+    expect(hasGuild(crisis.state, crisis.faction, LIBRARIANS)).toBe(true)
+    expect(new Set(crisis.actions.map((a) => a.type))).toEqual(new Set(['campaign/librarians-attach']))
+    const to = crisis.actions[0]!['slot'] as number
+    expect(attachedCards(applyExternal(crisis.result, crisis.actions[0]!, registry).state, to)).toContain(LIBRARIANS)
+
+    const deal = parked('kept-caretaker-deal.json')
+    const { items } = campaignState(deal.state).summit!.deal!
+    expect(items.map((item) => item.kind)).toEqual(expect.arrayContaining(['lore', 'golem']))
+    const agreed = applyExternal(deal.result, deal.actions.find((a) => a.type === 'campaign/summit-accept')!, registry).state
+    for (const item of items) if (item.kind === 'lore') expect(agreed.lores[item.to]).toContain(item.card)
+
+    const force = parked('kept-caretaker-force.json')
+    const golem = force.actions.find((a) => (a['item'] as { kind: string } | undefined)?.kind === 'golem')!
+    const item = golem['item'] as { golem: string }
+    expect(golemsHeld(applyExternal(force.result, golem, registry).state, force.faction)).toContain(item.golem)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

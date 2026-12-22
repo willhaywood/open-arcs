@@ -16,6 +16,7 @@ import {
   IMPERIAL_QUORUM,
   FOUNDER_OBJECTIVE,
   GUILD_NEGOTIATIONS,
+  KNOWLEDGE_SET_FREE,
   MAGNATE_OBJECTIVE,
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
@@ -37,6 +38,7 @@ import {
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_OFFICERS,
+  LIBRARIANS,
   PARADE_FLEETS,
   PEOPLES_HERO,
   SPORE_SHIPS,
@@ -268,9 +270,9 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act II, as the development option deals it: fates kept from Act I and not built for it.
     const base = campaign(FOUR)
-    const unbuilt = { red: 'founder', yellow: 'caretaker', blue: 'magnate', white: 'believer' } as const
+    const unbuilt = { red: 'founder', blue: 'magnate', white: 'believer' } as const
     const state = withCampaignState({ ...base, act: 2 }, { fates: unbuilt, objectives: {} })
-    for (const f of FOUR) {
+    for (const f of ['red', 'blue', 'white'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
       expect(sheet.start, f).toBeUndefined()
@@ -461,6 +463,45 @@ describe('the Advocate kept for Act II', () => {
     expect(html).toContain('Guild Negotiations')
     const without = withCampaignState(advocate(), { laws: undefined, edicts: undefined })
     expect(renderToStaticMarkup(createElement(EmpireSheetBody, { state: without, onArt: noop, onFate: noop }))).not.toContain('f04-1')
+  })
+})
+
+describe('the Caretaker kept for Act II', () => {
+  /** White the Caretaker, kept for Act II, with Librarians held and the card for the Summit in play. */
+  const caretaker = (): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const { fates } = campaignState(base)
+    return withCampaignState(
+      { ...base, act: 2, courtCards: place(base.courtCards, [LIBRARIANS], CourtPile.secured('white')) },
+      { laws: [KNOWLEDGE_SET_FREE], fates: { ...fates, white: 'caretaker' }, objectives: { white: 5 } },
+    )
+  }
+
+  it("has the act's objective and card, and reads the Summit card after them", () => {
+    const sheet = fateSheet(caretaker(), 'white')
+    expect(sheet).toMatchObject({
+      act: 2,
+      objective: "Collect the Galaxy's Knowledge",
+      left: 5,
+      start: 9,
+    })
+    expect(sheet!.cards[0]).toEqual({ id: LIBRARIANS, name: 'Librarians', kind: 'guild', holder: 'white', where: 'held by white' })
+    const faces = fateFaces('caretaker', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])
+    expect(faces).toEqual(
+      expect.arrayContaining([
+        ['Objective', 'f05/f05-12b.webp'],
+        ['Setup', 'f05/f05-12a.webp'],
+        ['Librarians', 'f05/f05-13.webp'],
+        ['Knowledge Set Free', 'f05/f05-14.webp'],
+      ]),
+    )
+    expect(renderToStaticMarkup(createElement(PlayerBoards, { state: caretaker(), current: 'white' }))).toContain('4/9')
+  })
+
+  it('has its Summit card on the Empire sheet', () => {
+    const html = renderToStaticMarkup(createElement(EmpireSheetBody, { state: caretaker(), onArt: noop, onFate: noop }))
+    expect(html).toContain('f05/f05-14.webp')
+    expect(html).toContain('Knowledge Set Free')
   })
 })
 

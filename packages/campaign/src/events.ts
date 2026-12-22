@@ -19,7 +19,8 @@
  *
  * The dice, each Blight Crisis and each Fate Crisis are a stop, which the roller sends on
  * (`steps.ts`). The cards with a Fate Crisis are the Magnate's Merchant League (`magnate.ts`),
- * the Caretaker's Golem Hearth (`caretaker.ts`) and the Warden's Claims of Nobility (`warden.ts`).
+ * the Caretaker's Golem Hearth (`caretaker.ts`), the Warden's Claims of Nobility (`warden.ts`) and
+ * the kept Caretaker's Librarians (`librarians.ts`).
  */
 
 import {
@@ -28,6 +29,7 @@ import {
   CheckSeize,
   GOLEM_HEARTH,
   Continue as C,
+  LIBRARIANS,
   Location,
   StartRound,
   TurnModule,
@@ -51,6 +53,7 @@ import { faithfulInPlay, scrapped } from './believer.js'
 import { hearthCrisis } from './caretaker.js'
 import { boardPieces, crisisOrder, flagshipSystem, slotLabel } from './flagship.js'
 import type { BoardPiece } from './flagship.js'
+import { CARETAKERS_EVENT, knowledgeFreed, librariansCrisis } from './librarians.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
@@ -60,8 +63,9 @@ import { claimCrisis } from './warden.js'
 /** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
 export const EVENT_CARDS = ['Event-1', 'Event-2', 'Event-3'] as const
 
+/** One of those, or the one a kept Caretaker's setup adds. */
 export function isEventCard(id: string): boolean {
-  return (EVENT_CARDS as readonly string[]).includes(id)
+  return id === CARETAKERS_EVENT || (EVENT_CARDS as readonly string[]).includes(id)
 }
 
 /**
@@ -74,15 +78,15 @@ export function eventCardCount(players: number): number {
 }
 
 /**
- * The campaign's action deck: the suit cards for the player count, then the Event cards, then the
- * Faithful cards that have left the Court for a hand (`believer.ts`). A scrapped card is left out.
+ * The campaign's action deck: the suit cards for the player count, then the Event cards, with a kept
+ * Caretaker's while its Knowledge Set Free is in play, then the Faithful cards that have left the
+ * Court for a hand (`believer.ts`). A scrapped card is left out.
  */
 export function campaignDeck(state: GameState): readonly string[] {
   const players = state.factions.length
   const gone = new Set(scrapped(state))
-  return [...deckFor(players).map(cardId), ...EVENT_CARDS.slice(0, eventCardCount(players)), ...faithfulInPlay(state)].filter(
-    (id) => !gone.has(id),
-  )
+  const events = [...EVENT_CARDS.slice(0, eventCardCount(players)), ...(knowledgeFreed(state) ? [CARETAKERS_EVENT] : [])]
+  return [...deckFor(players).map(cardId), ...events, ...faithfulInPlay(state)].filter((id) => !gone.has(id))
 }
 
 // --- the play ------------------------------------------------------------------------------
@@ -447,8 +451,8 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   if (s === undefined) {
     const court: Action = { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }
     const crises = fateCrises(state)
-    // Claims of Nobility's Crisis takes the card from its holder, so its list is kept from the start.
-    const kept = crises.some((c) => c.card === CLAIMS_OF_NOBILITY) ? crises : undefined
+    // The Crisis of either of these takes the card from its holder, so its list is kept from the start.
+    const kept = crises.some((c) => c.card === CLAIMS_OF_NOBILITY || c.card === LIBRARIANS) ? crises : undefined
     return { state, continue: C.then(FateCrises(1, crises.length, court, kept)) }
   }
 
@@ -515,9 +519,10 @@ const FateCrises = (at: number, of: number, then: Action, crises?: readonly Fate
  * One Fate Crisis, then a stop on what it did: "Some Fates add cards with Crisis text that are
  * held by players. Resolve all of these cards in turn order" (p18).
  *
- * Claims of Nobility leaves its holder in its own Crisis, so where one resolves the list is the one
- * the Fate Crises began with, carried from each to the next. With only the others, which take no
- * card from anyone, it is read again at each, as it was before that card was built.
+ * Claims of Nobility and Librarians each leave their holder in their own Crisis, so where one
+ * resolves the list is the one the Fate Crises began with, carried from each to the next. With only
+ * the others, which take no card from anyone, it is read again at each, as it was before those cards
+ * were built.
  */
 export function performFateCrises(state: GameState, action: Action): RuleResult {
   const at = action['at'] as number
@@ -528,10 +533,11 @@ export function performFateCrises(state: GameState, action: Action): RuleResult 
   if (at > of || crisis === undefined) return { state, continue: C.then(then) }
   const { card, holder } = crisis
   const after = FateCrises(at + 1, of, then, kept)
-  if (card === CLAIMS_OF_NOBILITY) {
+  if (card === CLAIMS_OF_NOBILITY || card === LIBRARIANS) {
     // Its Crisis asks its holder, so the step is opened here and shown when they have answered.
     const opened = withCampaignState(state, { step: { kind: 'fate', card, holder, at, of, lines: [] } })
-    return claimCrisis(opened, holder, { type: 'campaign/fate-report', from: state.log.length, then: after })
+    const ask = card === LIBRARIANS ? librariansCrisis : claimCrisis
+    return ask(opened, holder, { type: 'campaign/fate-report', from: state.log.length, then: after })
   }
   const hearth = card === GOLEM_HEARTH
   const done = hearth ? hearthCrisis(state, holder) : leagueCrisis(state, holder)

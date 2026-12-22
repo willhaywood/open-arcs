@@ -50,6 +50,10 @@
  *     (ruling 7).
  *   - **Every building** is every color's, Free and Imperial too, and the Banners (ruling 8). A
  *     Flagship board's buildings are not on the planet.
+ *   - **The Planet Hammer in other hands**, given in a Summit once a kept Caretaker has set lore free
+ *     (`librarians.ts`): whoever holds it may Prepare and Break World, is the one the rivals battle,
+ *     and scraps their own Refugees. The 6 for a planet broken is the Planet Breaker's own objective,
+ *     so another holder's break moves nobody's marker.
  *
  * The Resolution card is `PLANET_BREAKER_ACT_TWO.resolve`. The cards it names are Act III's, so
  * neither side of it is applied yet (`effects.ts`). Nor is Empathy for All, an Act III card.
@@ -374,13 +378,10 @@ export function isBrokenWorld(state: Pick<GameState, 'ext'>, s: SystemId): boole
 
 const isPlanet = (s: SystemId): boolean => !systemInfo(s).isGate
 
-/** Whether `faction` is the Planet Breaker and holds the Planet Hammer. */
-function holdsHammer(state: GameState, faction: FactionId): boolean {
-  return planetBreakerOf(state) === faction && hasLore(state, faction, PLANET_HAMMER)
-}
+const holdsHammer = (state: GameState, faction: FactionId): boolean => hasLore(state, faction, PLANET_HAMMER)
 
 /**
- * The planets Prepare may place the Hammer token at: those the Planet Breaker controls, less the one
+ * The planets Prepare may place the Hammer token at: those the Hammer's holder controls, less the one
  * it stands at, where Prepare would change nothing, and the Broken Worlds, which are broken already.
  */
 export function preparePlanets(state: GameState, faction: FactionId): SystemId[] {
@@ -582,7 +583,8 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
   next = buildingsOntoCard(next, system)
   next = refugeesToCourt(next, type)
   next = scrapGuilds(next, type)
-  next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
+  // The holder of the Hammer who breaks the planet is the Planet Breaker unless they gave it away.
+  if (planetBreakerOf(next) === faction) next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
   return { state: next, continue: C.then(then) }
 }
 
@@ -741,20 +743,21 @@ function performResettle(state: GameState, action: Action): RuleResult {
 }
 
 /**
- * Before play goes on: "Scrap this if you have the Planet Hammer." A Refugees card the Planet
- * Breaker gains, by any route, is scrapped once the step that gave it is done.
+ * Before play goes on: "Scrap this if you have the Planet Hammer." A Refugees card the Hammer's
+ * holder gains, by any route, is scrapped once the step that gave it is done, as are any that a
+ * player holds who is given the Hammer.
  */
 export function scrapRefugees(state: GameState, next: Continue): RuleResult | undefined {
-  const breaker = planetBreakerOf(state)
-  if (breaker === undefined || !hasLore(state, breaker, PLANET_HAMMER)) return undefined
-  const held = REFUGEES.filter((card) => hasGuild(state, breaker, card))
+  const holder = state.factions.find((f) => holdsHammer(state, f))
+  if (holder === undefined) return undefined
+  const held = REFUGEES.filter((card) => hasGuild(state, holder, card))
   if (held.length === 0) return undefined
   let courtCards = has(state.courtCards, COURT_SCRAP) ? state.courtCards : register(state.courtCards, COURT_SCRAP)
   for (const card of held) courtCards = move(courtCards, card, COURT_SCRAP)
   return {
     state: said(
       { ...state, courtCards },
-      `${breaker} has the Planet Hammer and scrapped ${held.map((c) => courtCard(c).name).join(' and ')}`,
+      `${holder} has the Planet Hammer and scrapped ${held.map((c) => courtCard(c).name).join(' and ')}`,
     ),
     continue: next,
   }

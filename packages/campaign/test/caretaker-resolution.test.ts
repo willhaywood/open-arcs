@@ -249,11 +249,14 @@ describe("the Caretaker's Resolution card (f05-07)", () => {
 
 // --- the Golems law at Act II's setup --------------------------------------------------------
 
-/** On from the last win check through every question of the Intermission, and Act II begun. */
+/**
+ * On from the last win check through every question of the Intermission, and Act II begun. A Caretaker
+ * who may keep the fate takes the other one, so that nobody is the Caretaker in Act II.
+ */
 function intoActTwo(r: RuleResult): RuleResult {
   let next = r
   while (next.continue.kind === 'ask' && !asked(next).some((a) => a.type === 'campaign/act-setup')) {
-    next = applyExternal(next, asked(next)[0]!, registry)
+    next = applyExternal(next, asked(next).find((a) => a['fate'] !== 'caretaker')!, registry)
   }
   const begin = asked(next).find((a) => a.type === 'campaign/act-setup')
   if (begin === undefined) throw new Error('the game did not stop between acts')
@@ -319,8 +322,8 @@ describe("the Golems law at Act II's setup (f05-05)", () => {
     expect(out.log.filter((l) => WOKE.test(l))).toEqual([])
   })
 
-  it('changes nothing else: the same game under rules version 20 differs in the Golems and the one line', () => {
-    const now = intoActTwo(endAct(afterSetup(), 0)).state
+  it('changes nothing else: the same game under rules versions 20 and 21 differs in the Golems and the one line', () => {
+    const now = intoActTwo(endAct(afterSetup(21), 0)).state
     const before = intoActTwo(endAct(afterSetup(20), 0)).state
     expect(campaignState(before).awakeGolems).toEqual([])
     expect(before.log.filter((l) => WOKE.test(l))).toEqual([])

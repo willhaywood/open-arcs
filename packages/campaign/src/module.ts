@@ -172,6 +172,7 @@ import {
 } from './next-act.js'
 import { performLeague, performLeagueGain } from './magnate.js'
 import { perform as performHegemon, songAsk, takesSong } from './hegemon.js'
+import { perform as performLibrarians, withLibrarians } from './librarians.js'
 import { FOR_A_PSIONIC_SPENT, perform as performPacifist, spreadsEmpathy, wellGains, wellReturns } from './pacifist.js'
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
@@ -353,6 +354,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performPeacekeeper,
   performPacifist,
   performWarden,
+  performLibrarians,
   performCommandChaos,
   performWitnessMoves,
   performReplenish,
@@ -630,11 +632,13 @@ export const CampaignModule: RuleModule = {
       case 'campaign/arm':
         return performArm(state, action)
       // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards (`court.ts`).
-      // Guild Overseers, taken by either in Act II, searches before play goes on (`liaisons.ts`).
+      // Guild Overseers, taken by either in Act II, searches before play goes on (`liaisons.ts`),
+      // and Librarians, held by the taker, may add lore to the card that refilled the slot
+      // (`librarians.ts`).
       case 'action/secure':
-        return overseen(state, action, secure(state, action))
+        return withLibrarians(state, action, (s, a) => overseen(s, a, secure(s, a)), advance)
       case 'action/ransack':
-        return overseen(state, action, ransack(state, action))
+        return withLibrarians(state, action, (s, a) => overseen(s, a, ransack(s, a)), advance)
       // The Advocate's Liaisons: the gain a Copy earns, and the Prelude's attach (`liaisons.ts`).
       case 'action/take': {
         const taken = withLiaisonGain(state, action)

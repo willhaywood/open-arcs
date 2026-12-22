@@ -97,8 +97,8 @@ export function EmpireSheetBody({
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing by
-  // the setup of a Partisan kept for Act II. A kept Advocate's Guild Negotiations is held with them,
-  // and is a card for the Summit.
+  // the setup of a Partisan kept for Act II. A kept Advocate's Guild Negotiations and a kept
+  // Caretaker's Knowledge Set Free are held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
   const added = (held.laws ?? []).map((id) => {

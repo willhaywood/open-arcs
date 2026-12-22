@@ -127,6 +127,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   'f03-02': 'Every resource on the card goes back to the supply.',
   'f16-02':
     'Its holder must take Claim Fief: they attach the card to a Court card, and place a Seat above a city they control in a cluster with no Seat, where they have one.',
+  'f05-13':
+    'Its holder must attach it to a Court card with none attached, or to any where every card has one. Whoever secures that card takes both.',
   'f06-13': "Every player provokes Outrage of the rolled planet's type. Then the card is discarded.",
   'f06-14': "Every player provokes Outrage of the rolled planet's type. Then the card is discarded.",
   ...Object.fromEntries(

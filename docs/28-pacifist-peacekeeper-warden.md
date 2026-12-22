@@ -574,9 +574,10 @@ fate's setup, objective and each new question.
   source has none of them, which an earlier line here took for the reference having none.
 - The "C" fates and Act III.
 - Campaign bots.
-- The Crisis of the Plot to Kidnap (`kidnapCrisis`, `young-light.ts`) reads any attached card as
+- The Crisis of the Plot to Kidnap (`kidnapCrisis`, `young-light.ts`) read any attached card as
   The Young Light already attached. With Claims of Nobility or a Liaison attached to the Plot,
-  The Young Light is not taken from its holder. Found building B3, and not changed there.
+  The Young Light was not taken from its holder. Found building B3, and corrected with the kept
+  Caretaker ([29](29-kept-fates.md), PR K5), at rules version 27.
 - The cities a chapter's scoring returns (`returnPile`, `ambitions.ts`). Their owners are not
   asked to settle the slots they cover until their next gain, as [07](07-resources.md) records,
   where base p17 has it at once. A change there alters how games replay, so it needs a rules
