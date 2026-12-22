@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest'
 
 import { canAct, handOwner, viewFor } from '../src/multiplayer/seat.js'
 import type { SeatView } from '../src/multiplayer/seat.js'
+import { AskStrip } from '../src/components/AskStrip.js'
 import { Watching } from '../src/components/Watching.js'
 import { isPublicSurface, surfaceFor } from '../src/surfaces.js'
 import {
@@ -279,6 +280,23 @@ describe('acting and watching are different questions', () => {
     }
     // The modal's other asks stay public.
     expect(viewFor(askOf('blue', 'campaign/golem-place'), SEAT)).toEqual(askOf('blue', 'campaign/golem-place'))
+  })
+
+  it("withholds Farseers' look, whose labels name a rival's hand and then the looker's own", () => {
+    for (const type of ['ambition/farseers-take', 'ambition/farseers-give', 'ambition/farseers-skip']) {
+      const theirs = askOf('blue', type)
+      expect(surfaceFor(theirs), type).toBe('strip')
+      expect((viewFor(theirs, SEAT) as Ask).actions, type).toEqual([])
+      expect((viewFor(theirs, WATCHING) as Ask).actions, type).toEqual([])
+      expect(viewFor(askOf('red', type), SEAT), type).toEqual(askOf('red', type))
+    }
+    // With no card to swap, the prompt names the hand. Nothing draws it without the options.
+    const look: Ask = { ...(askOf('blue', 'ambition/farseers-skip') as Ask), prompt: "blue — red's hand: Aggression-3" }
+    const strip = (cont: Continue): string =>
+      renderToStaticMarkup(createElement(AskStrip, { cont, onNewGame: () => {} }))
+    expect(strip(look)).toContain('Aggression-3')
+    expect(strip(viewFor(look, SEAT))).toBe('')
+    expect(strip(viewFor(look, WATCHING))).toBe('')
   })
 
   it('withholds the two Fate cards a player chooses between, at setup and for Act II, which are chosen in secret', () => {

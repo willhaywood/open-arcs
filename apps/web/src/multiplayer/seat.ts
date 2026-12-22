@@ -28,7 +28,7 @@
  * `actorOf` check refuses it against a tampered client; both are independent of anything here.
  */
 
-import { isPublicAsk, surfaceFor } from '../surfaces.js'
+import { isPrivateAsk, isPublicAsk, surfaceFor } from '../surfaces.js'
 import type { Continue, FactionId } from '@arcs/engine'
 
 export type SeatView =
@@ -65,9 +65,16 @@ export function canAct(cont: Continue, view: SeatView): boolean {
  * Passed through untouched unless the surface that would draw it is private and the ask is not
  * yours — in which case the actions are emptied, which is what makes `surfaceFor` decline to draw
  * it at all. Everything else a watcher sees, grayed and inert rather than hidden.
+ *
+ * On one screen every ask is somebody's at the keyboard, a bot's apart (`bots`): what a bot is
+ * asked in private, Farseers' look at a rival's hand, is nobody's there to read.
  */
-export function viewFor(cont: Continue, view: SeatView): Continue {
-  if (view.kind === 'hotseat' || canAct(cont, view)) return cont
+export function viewFor(cont: Continue, view: SeatView, bots: readonly FactionId[] = []): Continue {
+  if (view.kind === 'hotseat') {
+    const hidden = cont.kind === 'ask' && bots.includes(cont.faction) && isPrivateAsk(cont.actions)
+    return hidden ? { ...cont, actions: [] } : cont
+  }
+  if (canAct(cont, view)) return cont
 
   if (cont.kind === 'ask') {
     /*

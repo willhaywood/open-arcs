@@ -1689,6 +1689,44 @@ describe("Farseers' declare-time peek (bc17, docs/20 A3)", () => {
     expect(done.state.log.some((l) => /swapped a card with/.test(l))).toBe(true)
   })
 
+  /** Red holding Farseers and no card, as after leading their last, looking at a rival's hand. */
+  function lookingEmptyHanded() {
+    const state = withCard2(fresh(), 'red', 'bc17')
+    let cards = state.cards
+    for (const id of contentsOf(cards, CardLocation.hand('red'))) cards = move(cards, id, CardLocation.discard())
+    const step = declared({ ...state, cards })
+    const look = step.continue.kind === 'ask' && step.continue.actions.find((a) => a.type === 'ambition/farseers-look')
+    if (!look) throw new Error('expected the peek ask')
+    return { rival: look['rival'] as FactionId, then: look['then'] as Action, looked: advance(step.state, look, registry) }
+  }
+
+  it('a declarer with no card may still look, and is not asked to swap', () => {
+    const { rival, looked } = lookingEmptyHanded()
+    if (looked.continue.kind !== 'ask') throw new Error('expected the look')
+    expect(looked.continue.actions.map((a) => a.type)).toEqual(['ambition/farseers-skip'])
+    // The look is what they came for, and no option carries it now.
+    const theirs = contentsOf(looked.state.cards, CardLocation.hand(rival))
+    expect(theirs.length).toBeGreaterThan(0)
+    for (const card of theirs) expect(looked.continue.prompt).toContain(card)
+
+    const on = advance(looked.state, looked.continue.actions[0]!, registry)
+    if (on.continue.kind !== 'ask') throw new Error('expected the turn to go on')
+    expect(on.continue.actions.length).toBeGreaterThan(0)
+    expect(on.continue.actions.some((a) => a.type.startsWith('ambition/farseers'))).toBe(false)
+  })
+
+  it('a game stopped at the card they had not got goes on, with both hands as they were', () => {
+    // The swap was offered to an empty hand, and the card to give back then had no options at all.
+    const { rival, then, looked } = lookingEmptyHanded()
+    const before = looked.state.cards
+    const their = contentsOf(before, CardLocation.hand(rival))[0]!
+    const on = advance(looked.state, { type: 'ambition/farseers-take', faction: 'red', rival, their, then }, registry)
+    if (on.continue.kind !== 'ask') throw new Error('expected the turn to go on')
+    expect(on.continue.actions.length).toBeGreaterThan(0)
+    expect(contentsOf(on.state.cards, CardLocation.hand('red'))).toEqual([])
+    expect(contentsOf(on.state.cards, CardLocation.hand(rival))).toEqual(contentsOf(before, CardLocation.hand(rival)))
+  })
+
   it('declaring without the card goes straight on — no peek', () => {
     const step = declared(fresh())
     // The continue resolves onward (Prelude et al.), never a farseers ask.

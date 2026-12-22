@@ -50,6 +50,20 @@ Farseers → draw 3"). The declare-time look-and-swap clause is absent entirely.
 discard-order ruling (shuffle the discarded cards before placing) that matters once the source is
 the discard's bottom.
 
+**Two faults in the look-and-swap as built, fixed in PR #186.**
+
+- **An empty hand stopped the game.** A player who leads their last card and declares holds nothing
+  to swap. They were offered the swap all the same, and the question after it, which card to give
+  back, had no options. In about 41,000 random games 41 stopped there, and nowhere else. The card
+  gives the look outright and makes only the swap optional, so such a player still looks: the
+  prompt names the rival's cards, and Done goes on. HRF offers the swap and lets the same card be
+  handed back, which comes to the same. A game already stopped there goes on when it is next
+  loaded, with both hands as they were.
+- **Others could read the hand.** In a joined game the look and the giving back were drawn on every
+  client, grayed out, with the cards named in their labels. They are private asks now
+  (`PRIVATE_ASKS`, `apps/web/src/surfaces.ts`). On one screen a bot's look was drawn the same way
+  for as long as the bot paused, and is hidden too (`viewFor`). A player's own look is as it was.
+
 ### A4. Relic Fence (bc24) — a reusable engine implemented as a one-shot
 Card: "Prelude: Once per turn, you may discard 1 resource to gain 1 Relic." The card never
 discards itself. Engine: the guild-prelude `spent` helper (rules/turn.ts) moves the used card to
