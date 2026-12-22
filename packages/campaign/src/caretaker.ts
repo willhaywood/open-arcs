@@ -21,7 +21,8 @@
  *
  * Stone-Speakers' ability, which ends its holder's turn on a declaration, is `stone-speakers.ts`.
  * The Resolution card is `CARETAKER_ACT_ONE.resolve`, below, and the four Unstable cards it adds to
- * the Court deck are `unstable.ts`.
+ * the Court deck are `unstable.ts`. Its cards for Act II, for a player who keeps it, are
+ * `librarians.ts`.
  *
  * A Golem is a token in the resource tracker, `Golem#warrior` and so on, which is how it fills a
  * slot and moves with the arrange board. On the map it stands on a pile of its own at its gate,
@@ -75,6 +76,7 @@ import {
   rivalHoldings,
   rules,
   shuffle,
+  slotKeys,
   slotTokens,
   slotsOf,
   supplyOf,
@@ -155,7 +157,7 @@ export function golemsInPlay(state: GameState): readonly string[] {
   })
 }
 
-export function isAwake(state: GameState, token: string): boolean {
+export function isAwake(state: Pick<GameState, 'ext'>, token: string): boolean {
   return campaignState(state).awakeGolems.includes(token)
 }
 
@@ -307,6 +309,30 @@ export function hearthCrisis(state: GameState, holder: FactionId): { state: Game
   return { state: said(next, line), line }
 }
 
+/**
+ * What a Golem off the map costs to raid, and so to force out of its holder in a Summit
+ * (`summit.ts`): its slot's keys, or 2 on the Golem Hearth.
+ */
+export function golemRaidCost(state: GameState, golem: string): number {
+  const at = state.resources.at.get(golem)
+  if (at === undefined) throw new Error(`the ${golemName(golem)} is not in play`)
+  return at === HEARTH ? HEARTH_RAID_KEYS : slotKeys(at)
+}
+
+/**
+ * Where a Golem goes that `faction` is given in a Summit: onto the Golem Hearth where they hold it,
+ * which keeps their slots for resources, else to an open slot. With none open it waits for one, as
+ * a resource given to them does.
+ */
+export function golemRoom(state: GameState, faction: FactionId): string {
+  if (hasHearth(state, faction)) return HEARTH
+  return openSlots(state.resources, slotsOf(state, faction))[0] ?? ResourceSlot.overflow(faction)
+}
+
+/** A Golem as the table sees it: a Sleeping one shows only that it sleeps. */
+export const golemSeen = (state: Pick<GameState, 'ext'>, golem: string): string =>
+  isAwake(state, golem) ? `the Awake ${golemName(golem)}` : 'a Sleeping Golem'
+
 // --- the Golems law at an act's setup ---------------------------------------------------------------
 
 /**
@@ -351,7 +377,7 @@ export const UNSTABLE: Readonly<Record<GolemKind, { readonly id: string; readonl
 }
 
 /** The four Unstable cards, as they are numbered. */
-const UNSTABLE_CARDS = ['f05-08', 'f05-09', 'f05-10', 'f05-11']
+export const UNSTABLE_CARDS: readonly string[] = ['f05-08', 'f05-09', 'f05-10', 'f05-11']
 
 const onTheMap = (state: GameState): readonly string[] => golemsInPlay(state).filter((g) => golemGate(state, g) !== undefined)
 
@@ -371,18 +397,23 @@ function scrapGolems(state: GameState): GameState {
 }
 
 /**
- * "Add 1 lore card per player, taken at random from the lore deck, to the Court deck." The lore
- * deck is not kept as a pile: it is the lore setup J drew from (`dealCampaignCourt`), less every
- * card a player holds or the Court has in any of its piles. A lore card discarded in play leaves
- * no trace, so it counts as back in the deck (docs/27 ruling 3). Drawn with the game's dice, and
- * not named, as at setup.
+ * The lore deck. It is not kept as a pile: it is the lore setup J drew from (`dealCampaignCourt`),
+ * less every card a player holds or the Court has in any of its piles. A lore card discarded in play
+ * leaves no trace, so it counts as back in the deck (docs/27 ruling 3).
  */
-function loreToCourt(state: GameState): GameState {
+export function loreDeck(state: GameState): string[] {
   const held = new Set(Object.values(state.lores).flatMap((cards) => cards ?? []))
-  const deck = lorePool(campaignState(state).expansionLore)
+  return lorePool(campaignState(state).expansionLore)
     .map((c) => c.id)
     .filter((id) => !held.has(id) && !state.courtCards.at.has(id))
-  const [order, rng] = shuffle(state.rng, deck)
+}
+
+/**
+ * "Add 1 lore card per player, taken at random from the lore deck, to the Court deck." Drawn with
+ * the game's dice, and not named, as at setup.
+ */
+function loreToCourt(state: GameState): GameState {
+  const [order, rng] = shuffle(state.rng, loreDeck(state))
   const drawn = order.slice(0, state.factions.length)
   const next: GameState = { ...state, rng, courtCards: place(state.courtCards, drawn, CourtPile.deck()) }
   return drawn.length === state.factions.length

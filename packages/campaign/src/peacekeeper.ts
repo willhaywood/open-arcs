@@ -68,6 +68,7 @@ import {
 import type { Action, Ambition, Continue, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
 
 import { controls } from './control.js'
+import { applyEffects } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { replenishNext } from './replenish.js'
 import { campaignState, withCampaignState } from './state.js'
@@ -268,6 +269,17 @@ export function oathHolder(state: GameState): FactionId | undefined {
  */
 export function oathForbids(state: GameState, faction: FactionId, ambition: Ambition): false | undefined {
   return ambition === 'Warlord' && hasLore(state, faction, OATH_OF_PEACE) ? false : undefined
+}
+
+/**
+ * "Scrap this if you are not the Peacekeeper." A Summit may give it to another player, once a kept
+ * Caretaker has set lore free (`summit.ts`).
+ */
+export function scrapStrayOath(state: GameState): GameState {
+  const holder = oathHolder(state)
+  if (holder === undefined || campaignState(state).fates[holder] === 'peacekeeper') return state
+  const scrapped = said(state, `${holder} is not the Peacekeeper: Oath of Peace was scrapped`)
+  return applyEffects(scrapped, holder, 'peacekeeper', [{ kind: 'scrap', cards: [OATH_OF_PEACE], named: 'Oath of Peace' }])
 }
 
 /** "You cannot change Imperial Policy to War, and you cannot enforce Imperial War Policy." */

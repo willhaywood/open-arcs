@@ -145,12 +145,15 @@ describe('campaign art', () => {
       'f01/f01-12b.webp',
       'f04/f04-12a.webp',
       'f04/f04-12b.webp',
+      'f05/f05-12a.webp',
+      'f05/f05-12b.webp',
       'f06/f06-15a.webp',
       'f06/f06-15b.webp',
       'f07/f07-12a.webp',
       'f07/f07-12b.webp',
     ])
-    for (const card of ['f01/f01-13.webp', 'f04/f04-13.webp', 'f04/f04-14.webp', 'f06/f06-16.webp', 'f06/f06-17.webp']) {
+    const kept = ['f01/f01-13', 'f04/f04-13', 'f04/f04-14', 'f05/f05-13', 'f05/f05-14', 'f06/f06-16', 'f06/f06-17']
+    for (const card of kept.map((f) => `${f}.webp`)) {
       expect(asked).toContain(card)
     }
     // The fates drawn for Act III are chosen after Act II by their Fate cards, and nothing else of

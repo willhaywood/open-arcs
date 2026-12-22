@@ -233,8 +233,10 @@ export interface NewGameOptions {
  * 24. The Steward is built for Act II, for a player who keeps it (K2 of docs/29, PR #190).
  * 25. The Partisan is built for Act II, for a player who keeps it (K3 of docs/29, PR #191).
  * 26. The Advocate is built for Act II, for a player who keeps it (K4 of docs/29, PR #192).
+ * 27. The Caretaker is built for Act II, for a player who keeps it, and the Plot to Kidnap's Crisis
+ *     attaches The Young Light beside a card already attached to it (K5 of docs/29, PR #193).
  */
-export const RULES_VERSION = 26
+export const RULES_VERSION = 27
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

@@ -247,6 +247,13 @@ export type SummitItem =
    * Advocate's (`advocates-demand.ts`), and it needs the Advocate's consent.
    */
   | { readonly kind: 'guild'; readonly from: FactionId; readonly to: FactionId; readonly card: string }
+  /**
+   * Transfer Lore: a lore card `from` has. Only with Knowledge Set Free in play, a kept Caretaker's
+   * (`librarians.ts`).
+   */
+  | { readonly kind: 'lore'; readonly from: FactionId; readonly to: FactionId; readonly card: string }
+  /** Transfer Golem: a Golem in `from`'s slots or on their Golem Hearth. Only with that card too. */
+  | { readonly kind: 'golem'; readonly from: FactionId; readonly to: FactionId; readonly golem: string }
 
 /** A deal in a Summit's Negotiations: what one player puts to one rival. */
 export interface Deal {
@@ -282,6 +289,11 @@ export interface Summit {
    * Magnate's objective reads it (`magnate.ts`).
    */
   readonly given: readonly string[]
+  /**
+   * The lore cards each player has given a rival during this Summit, as `from>to:card`. The kept
+   * Caretaker's objective reads it (`librarians.ts`). Undefined until one is given.
+   */
+  readonly lores?: readonly string[]
 }
 
 export interface CampaignState {
@@ -425,9 +437,10 @@ export interface CampaignState {
    * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
    * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and by their
    * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`) and the kept Partisan's Partisan
-   * Seizing (`peoples-hero.ts`). The kept Advocate's Guild Negotiations, a card for the Summit, is
-   * held here too (`advocates-demand.ts`). Undefined while there are none, as in every game begun
-   * before the first was built, so that their state is as it was.
+   * Seizing (`peoples-hero.ts`). The two cards for the Summit are held here too: the kept
+   * Advocate's Guild Negotiations (`advocates-demand.ts`) and the kept Caretaker's Knowledge Set
+   * Free (`librarians.ts`). Undefined while there are none, as in every game begun before the first
+   * was built, so that their state is as it was.
    */
   readonly laws: readonly string[] | undefined
   /**

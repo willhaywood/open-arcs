@@ -146,6 +146,7 @@ The versions so far, all named after the fact:
 | 24 | PR #190 | and the Steward, for a player who keeps it |
 | 25 | PR #191 | and the Partisan, for a player who keeps it |
 | 26 | PR #192 | and the Advocate, for a player who keeps it |
+| 27 | PR #193 | and the Caretaker, for a player who keeps it; Plot to Kidnap's Crisis takes The Young Light past another attached card |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -212,6 +213,13 @@ game has it.
 Version 26 builds the fourth, the Advocate (docs/29 section 5), for a game that begins under it. A
 Summit may move Guild cards, and an edict is added, only once its own setup has run, so an older
 game's Summits and Edicts ask what they did.
+
+Version 27 builds the fifth, the Caretaker (docs/29 section 6), for a game that begins under it. An
+Event card is added to the action deck, a Summit may move lore cards and Golems, and a secure may
+be followed by a question, only once its own setup has run. The version also corrects Plot to
+Kidnap's Crisis, which read any card attached to it as The Young Light. That changes what a replay
+does in a game that has the card, so a game begun under 26 or older keeps the old reading
+(`KIDNAP_READS_THE_CARD_FROM`, `young-light.ts`).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

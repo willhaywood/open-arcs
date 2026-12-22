@@ -18,9 +18,11 @@
  *     Faithful card has left the played pile for its user's, as a card a Union takes does.
  *   - Both come back before the base rules end the round, and so before the round's Crises.
  *   - The log names neither the card discarded nor a card drawn, as hand cards stay hidden.
- *   - Plot to Kidnap takes The Young Light from the player who holds it, if nothing is attached
- *     to it yet: the FAQ's "play area" is a player's. The Prophet is an Act II card, not built.
- *     The card has no line that disposes of it at its Crisis, so it stays in the Court.
+ *   - Plot to Kidnap takes The Young Light from the player who holds it: the FAQ's "play area" is a
+ *     player's. Another card attached to it already, such as a Liaison or a lore card, does not stop
+ *     that, as a forced attach happens even where a requirement cannot be met (campaign rulebook
+ *     p27). The Prophet is an Act II card, not built. The card has no line that disposes of it at its
+ *     Crisis, so it stays in the Court.
  */
 
 import {
@@ -29,7 +31,7 @@ import {
   CourtPile,
   THE_PRODIGAL_ONE,
   THE_YOUNG_LIGHT,
-  attachedTo,
+  attachedCards,
   contentsOf,
   courtCard,
   isFaithfulCard,
@@ -180,13 +182,21 @@ export function returnPlaced(state: GameState): GameState {
 // --- Plot to Kidnap --------------------------------------------------------------------------
 
 /**
+ * From this rules version Plot to Kidnap's Crisis looks for The Young Light among the cards attached
+ * to it (PR #193). Before it, any attached card was read as The Young Light, which kept it with its
+ * holder.
+ */
+const KIDNAP_READS_THE_CARD_FROM = 27
+
+/**
  * Plot to Kidnap's Crisis, in court slot `slot`: "Attach The Young Light or The Prophet to this
  * card. Each player discards their highest-number Faithful action card."
  */
 export function kidnapCrisis(state: GameState, slot: number): GameState {
   const lines: string[] = []
   let courtCards = state.courtCards
-  if (attachedTo(state, slot) !== undefined) {
+  const attached = attachedCards(state, slot)
+  if (state.rulesVersion >= KIDNAP_READS_THE_CARD_FROM ? attached.includes(THE_YOUNG_LIGHT) : attached.length > 0) {
     lines.push('Plot to Kidnap: The Young Light is attached to it already')
   } else {
     const holder = state.factions.find((f) => securedCards(state, f).includes(THE_YOUNG_LIGHT))

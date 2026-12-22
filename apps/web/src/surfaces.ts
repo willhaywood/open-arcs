@@ -211,6 +211,10 @@ const RAID = ['battle/raid-take', 'battle/settle']
  *
  * `campaign/claim-fief` (the Warden's Claims of Nobility) picks a court card to attach the card to.
  * Same `slot` field; the cards offered are the ones with none attached, whatever agents they have.
+ *
+ * `campaign/librarians-draw` (the kept Caretaker's Librarians) shows the one card that refilled the
+ * Court, to attach a lore card to or not, and `campaign/librarians-attach`, its Crisis, picks a court
+ * card to attach Librarians to. Same `slot` field for both.
  */
 export const SHELF = [
   'action/influence',
@@ -222,6 +226,8 @@ export const SHELF = [
   'campaign/liaison-attach',
   'campaign/teach',
   'campaign/claim-fief',
+  'campaign/librarians-draw',
+  'campaign/librarians-attach',
 ]
 
 /**

@@ -92,13 +92,16 @@ export {
   golemGate,
   golemKind,
   golemName,
+  golemSeen,
   golemToken,
   golemsHeld,
   golemsInPlay,
   isAwake,
   isGolem,
+  loreDeck,
 } from './caretaker.js'
 export type { GolemKind } from './caretaker.js'
+export { CARETAKERS_EVENT, CARETAKER_ACT_TWO_OBJECTIVE, KNOWLEDGE_SET_FREE } from './librarians.js'
 export { FOUNDER_OBJECTIVE } from './founder.js'
 export { BLOCKED_BY, PARTISAN_OBJECTIVE, PARTISAN_SEIZING, PARTISAN_SEIZING_LAW, highest, provokable } from './partisan.js'
 export { ADVOCATES_DEMAND, ADVOCATE_ACT_TWO_OBJECTIVE, GUILD_NEGOTIATIONS, demandCards } from './advocates-demand.js'

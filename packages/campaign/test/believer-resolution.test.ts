@@ -28,6 +28,7 @@ import {
   THE_YOUNG_LIGHT,
   advance,
   applyExternal,
+  attachedCards,
   attachedTo,
   contentsOf,
   courtSlots,
@@ -37,6 +38,7 @@ import {
   parseFigureId,
   place,
   recordRulesVersion,
+  register,
   startGame,
   unhandled,
 } from '@arcs/engine'
@@ -265,6 +267,13 @@ function rowWith(state: GameState, card: string): GameState {
   )
 }
 
+/** `card` attached to the row's second card. */
+function attachedTo2(state: GameState, card: string): GameState {
+  const pile = CourtPile.attached(2)
+  const courtCards = state.courtCards.contents.has(pile) ? state.courtCards : register(state.courtCards, pile)
+  return { ...state, courtCards: courtCards.at.has(card) ? move(courtCards, card, pile) : place(courtCards, [card], pile) }
+}
+
 const crises = (state: GameState): RuleResult =>
   readOn(advance(stoppable(state), { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then: STOP }, registry), registry)
 
@@ -297,6 +306,23 @@ describe('Plot to Kidnap (f08-17)', () => {
     const again = crises(crises(holding(state, 'blue', THE_YOUNG_LIGHT)).state).state
     expect(attachedTo(again, 2)).toBe(THE_YOUNG_LIGHT)
     expect(again.log).toContain('Plot to Kidnap: The Young Light is attached to it already')
+  })
+
+  it('Crisis: a card attached already does not keep The Young Light with its holder', () => {
+    // A lore card, as Librarians attaches one, or a Liaison.
+    const state = attachedTo2(rowWith(holding(afterSetup(), 'blue', THE_YOUNG_LIGHT), PLOT_TO_KIDNAP), 'lore01')
+    const out = crises(state).state
+    expect(attachedCards(out, 2)).toEqual(['lore01', THE_YOUNG_LIGHT])
+    expect(securedBy(out, 'blue')).not.toContain(THE_YOUNG_LIGHT)
+    expect(out.log).toContain('Plot to Kidnap: The Young Light was taken from blue and attached to it')
+    // The next Crisis finds it there.
+    const again = crises(out).state
+    expect(attachedCards(again, 2)).toEqual(['lore01', THE_YOUNG_LIGHT])
+    expect(again.log).toContain('Plot to Kidnap: The Young Light is attached to it already')
+    // A game begun before rules version 27 keeps the reading it was played under.
+    const old = crises({ ...state, rulesVersion: 26 }).state
+    expect(attachedCards(old, 2)).toEqual(['lore01'])
+    expect(securedBy(old, 'blue')).toContain(THE_YOUNG_LIGHT)
   })
 
   it('When Secured: the highest Faithful card in the discard is drawn, the pile shuffled, the card discarded, and its securer takes The Young Light', () => {

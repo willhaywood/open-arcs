@@ -6,19 +6,21 @@
  * here it is only *what* is given, with the piece or token beside it.
  */
 
+import { golemSeen } from '@arcs/campaign'
 import type { SummitItem } from '@arcs/campaign'
 import { CourtPile, contentsOf, courtCard } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
+import { tokenArt } from './golems.js'
 import { named, playerName } from './names.js'
 import { figureArt } from './theme.js'
 
 /**
- * The five Negotiation actions, in the rulebook's order, and the sixth that a kept Advocate's Guild
- * Negotiations adds: the headings a list of them is grouped under, each with the kinds of thing it
- * gives. `lone` marks the two a player can take only one way for a given rival, which need no list
- * under them.
+ * The five Negotiation actions, in the rulebook's order, then the one that a kept Advocate's Guild
+ * Negotiations adds and the two that a kept Caretaker's Knowledge Set Free does: the headings a list
+ * of them is grouped under, each with the kinds of thing it gives. `lone` marks the two a player can
+ * take only one way for a given rival, which need no list under them.
  */
 export const NEGOTIATION_ACTIONS: readonly {
   readonly name: string
@@ -31,10 +33,12 @@ export const NEGOTIATION_ACTIONS: readonly {
   { name: 'Transfer Asset', kinds: ['favor', 'captive', 'trophy', 'resource'], lone: false },
   { name: 'Invite to Empire', kinds: ['invite'], lone: true },
   { name: 'Transfer Guild Support', kinds: ['guild'], lone: false },
+  { name: 'Transfer Lore', kinds: ['lore'], lone: false },
+  { name: 'Transfer Golem', kinds: ['golem'], lone: false },
 ]
 
 /** What a Negotiation action gives, without who gives it or who gets it. */
-export function giftPhrase(state: Pick<GameState, 'courtCards'>, item: SummitItem): string {
+export function giftPhrase(state: Pick<GameState, 'courtCards' | 'ext'>, item: SummitItem): string {
   switch (item.kind) {
     case 'invite':
       return 'An invitation into the Empire'
@@ -60,17 +64,23 @@ export function giftPhrase(state: Pick<GameState, 'courtCards'>, item: SummitIte
       // The Merchant League's are frozen, and this is the one way they leave it.
       return item.league === true ? `${item.resource}, from the Merchant League` : item.resource
     case 'guild':
+    case 'lore':
       return courtCard(item.card).name
+    case 'golem': {
+      const seen = golemSeen(state, item.golem)
+      return `${seen.charAt(0).toUpperCase()}${seen.slice(1)}`
+    }
   }
 }
 
 /**
  * The piece or token a Negotiation action moves, as art. Null where there is none to show. A Guild
- * card is its suit: the card itself could not be read at this size.
+ * card is its suit: the card itself could not be read at this size, and a lore card has none.
  */
-export function giftArt(item: SummitItem): string | null {
+export function giftArt(state: GameState, item: SummitItem): string | null {
   switch (item.kind) {
     case 'invite':
+    case 'lore':
       return null
     case 'cede':
       return figureArt(item.from, item.piece.toLowerCase(), item.damaged)
@@ -88,5 +98,7 @@ export function giftArt(item: SummitItem): string | null {
       const { suit } = courtCard(item.card)
       return suit === undefined ? null : asset(`game-assets/icon/${suit.toLowerCase()}.webp`)
     }
+    case 'golem':
+      return tokenArt(state, item.golem).src
   }
 }

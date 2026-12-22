@@ -104,6 +104,17 @@ const COPY: Record<string, { title: string; note: string }> = {
       'both. You then place a Seat above a city you control in a cluster with no Seat, and are ' +
       'Lord there.',
   },
+  // Campaign: the kept Caretaker's Librarians, after a secure, and by its Crisis.
+  'campaign/librarians-draw': {
+    title: 'Librarians',
+    note:
+      'Click the card to draw 1 lore card at random from the lore deck and attach it there. ' +
+      'Whoever secures that card takes both.',
+  },
+  'campaign/librarians-attach': {
+    title: 'Attach',
+    note: 'Librarians is attached to the card you choose, and whoever secures that card takes both.',
+  },
 }
 
 /**
@@ -187,12 +198,14 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                   className="shelf-item"
                   title={
                     // A Bargain's label names who secures and how often you then influence, and a
-                    // Recover's or a Teach's names the card it attaches.
+                    // Recover's, a Teach's or Librarians' names the card it attaches.
                     action.type === 'campaign/bargain' ||
                     action.type === 'campaign/recover' ||
                     action.type === 'campaign/liaison-attach' ||
                     action.type === 'campaign/teach' ||
-                    action.type === 'campaign/claim-fief'
+                    action.type === 'campaign/claim-fief' ||
+                    action.type === 'campaign/librarians-draw' ||
+                    action.type === 'campaign/librarians-attach'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }

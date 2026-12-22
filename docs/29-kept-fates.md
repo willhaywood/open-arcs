@@ -529,6 +529,33 @@ Rulings, each a default. The reference does the same unless a ruling says otherw
 **Screens.** The Court draws a lore card attached to a Court card already. Lore and Golems join the
 assets of a Summit. A question for Librarians after a secure, with a decline.
 
+**As built (PR K5)**, at rules version 27: `librarians.ts` in the campaign package holds the act's
+entry (`CARETAKER_ACT_TWO`), the objective, Librarians and its Crisis, and Transfer Lore and
+Transfer Golem are two more Negotiation actions in `summit.ts`. It is built as ruled above. What the
+building settled:
+
+- **Lore is counted before the secure**, from the row's card and what is attached to it. So a lore
+  card that leaves its securer at once, as Imperial Authority leaves an Outlaw, is worth its 2.
+- **Librarians asks last**, after everything else the secure or the ransack leads to. The offer
+  names the card that refilled the slot. If that card has gone by then, nothing is offered.
+- **The Crisis offers the cards with none attached**, the Imperial Council among them, and every
+  card once each has one, as Claims of Nobility's does.
+- **"The same card in this Summit"** is kept for each rival by itself, and only for a Summit. A card
+  the Caretaker gave one rival, and got back by way of another, still pays.
+- **Of Sleeping Golems a Summit offers one of each player**, the cheapest to force, since nobody can
+  tell them apart. An Awake one is named.
+- **Who may not have a lore card is read when the whole deal is done**, and before either side sees
+  to their slots. So a player the deal brings into the Empire keeps an Imperial Authority it gives.
+- **The Planet Hammer works for whoever holds it.** Its new holder scraps their Refugees, and only
+  the Planet Breaker's own break advances an objective.
+- **Green Vault's part of ruling 8 is not built**, as the card is in no lore list of the game yet.
+  Gate Stations and Gate Ports needed no code, as both count the buildings at a gate and not whose
+  card built them.
+- **The lore a card may be drawn from** is `loreDeck` (`caretaker.ts`), which the Resolution card
+  now uses too.
+- **Plot to Kidnap's Crisis** now takes The Young Light with another card attached to it already, a
+  lore card or a Liaison ([28](28-pacifist-peacekeeper-warden.md) section 7).
+
 ## 7. The Believer (F8)
 
 **Setup.** Take 5 two-sided Ideal markers. Set Doctrine joins the Edicts. The Doctrine is Zeal if
@@ -831,7 +858,6 @@ With K8 the draw is the printed rule at every table.
 - Act III of these fates, and the "C" fates. The reference's live build has both, to be read the
   same way when their turn comes.
 - Campaign bots.
-- The items [28](28-pacifist-peacekeeper-warden.md) section 7 records: the Plot to Kidnap's Crisis
-  reading any attached card as The Young Light, which K5 and K8 make easier to meet, as each
-  attaches cards of its own; and the cities a scoring returns, whose owners are not asked to settle
-  at once.
+- The item [28](28-pacifist-peacekeeper-warden.md) section 7 records: the cities a scoring returns,
+  whose owners are not asked to settle at once. Its other, Plot to Kidnap's Crisis reading any
+  attached card as The Young Light, was corrected in K5.

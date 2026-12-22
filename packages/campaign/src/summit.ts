@@ -44,11 +44,19 @@
  * or force it with one of that player's own Favors. Nothing is paid until it is given, and a refusal
  * goes back to the Call to Order.
  *
- * This file imports `advocates-demand.ts`, `court.ts`, `edicts.ts`, `fates.ts`, `flagship.ts` and
- * `magnate.ts`; none of them imports it.
+ * **The kept Caretaker** (`librarians.ts`) adds two more, which need nobody else's consent. Transfer
+ * Lore gives a lore card, and what is on it goes with it. It cannot be forced, and a deal gives each
+ * lore card once, so one it hands over cannot be passed on in the same deal. Transfer Golem gives a
+ * Golem, for as many Favors as it costs to raid where it is forced. Once a deal is done, each card
+ * whose text says who may not have it leaves the hands it has come to (`afterLore`).
+ *
+ * This file imports `advocates-demand.ts`, `caretaker.ts`, `court.ts`, `edicts.ts`, `fates.ts`,
+ * `flagship.ts`, `librarians.ts`, `magnate.ts`, `peacekeeper.ts` and `steward.ts`; none of them
+ * imports it.
  */
 
 import {
+  ANCIENT_HOLDINGS,
   Continue as C,
   CourtPile,
   Location,
@@ -60,6 +68,7 @@ import {
   isProtected,
   isResourceToken,
   move,
+  moveAll,
   openSlots,
   overflowThen,
   parseFigureId,
@@ -72,10 +81,12 @@ import {
 import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { advocateOf, guildsNegotiated } from './advocates-demand.js'
+import { golemRaidCost, golemRoom, golemSeen, golemsHeld, isAwake } from './caretaker.js'
 import { COUNCIL_SLOT } from './court.js'
 import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
 import { advance, objectiveOf } from './fates.js'
 import { flagshipSystem } from './flagship.js'
+import { knowledgeFreed, loreGiftAdvance } from './librarians.js'
 import {
   EXPORTED,
   FOR_AN_EXPORT,
@@ -86,8 +97,10 @@ import {
   isMagnate,
   leagueOf,
 } from './magnate.js'
+import { scrapStrayOath } from './peacekeeper.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 import type { Deal, Summit, SummitItem } from './state.js'
+import { buryAuthorityOfOutlaws } from './steward.js'
 
 /** The most Negotiation actions one deal may hold. A bound on the menu, not a rule. */
 export const DEAL_LIMIT = 12
@@ -157,8 +170,15 @@ function kindsIn(state: GameState, pile: string): { of: ColorId; piece: string }
  *
  * `owed` is given inside a deal: the pieces it has yet to place. There, an action that needs a
  * piece from a supply with none is still offered, unless that supply already owes one of the kind.
+ * `moved` is the lore cards the deal has already given, which it cannot give again.
  */
-export function itemsFrom(state: GameState, from: FactionId, to: FactionId, owed?: readonly Owed[]): SummitItem[] {
+export function itemsFrom(
+  state: GameState,
+  from: FactionId,
+  to: FactionId,
+  owed?: readonly Owed[],
+  moved: readonly string[] = [],
+): SummitItem[] {
   if (from === to) return []
   const items: SummitItem[] = []
   const campaign = campaignState(state)
@@ -220,7 +240,30 @@ export function itemsFrom(state: GameState, from: FactionId, to: FactionId, owed
       if (courtCard(card).kind === 'guild' && !isProtected(card)) items.push({ kind: 'guild', from, to, card })
     }
   }
+
+  // Knowledge Set Free: "Transfer Lore: Give a lore card" and "Transfer Golem: Give a Golem".
+  if (knowledgeFreed(state)) {
+    for (const card of state.lores[from] ?? []) {
+      if (!moved.includes(card)) items.push({ kind: 'lore', from, to, card })
+    }
+    const golems = [...golemsHeld(state, from)].sort((a, b) => golemRaidCost(state, a) - golemRaidCost(state, b))
+    for (const golem of golems) items.push({ kind: 'golem', from, to, golem })
+  }
   return items
+}
+
+/**
+ * `items` as a question lists them. Nobody can tell one Sleeping Golem from another, so of a player's
+ * the one that costs the least to raid stands for them all, as it does for resources of a type.
+ */
+function toOffer(state: GameState, items: readonly SummitItem[]): SummitItem[] {
+  const asleep = new Set<FactionId>()
+  return items.filter((item) => {
+    if (item.kind !== 'golem' || isAwake(state, item.golem)) return true
+    const first = !asleep.has(item.from)
+    asleep.add(item.from)
+    return first
+  })
 }
 
 /**
@@ -256,7 +299,10 @@ export function itemKey(item: SummitItem): string {
     case 'resource':
       return `${who}|${item.resource}${item.league === true ? '|league' : ''}`
     case 'guild':
+    case 'lore':
       return `${who}|${item.card}`
+    case 'golem':
+      return `${who}|${item.golem}`
     case 'promise':
     case 'invite':
       return who
@@ -272,7 +318,7 @@ export function mayTake(state: GameState, item: SummitItem): boolean {
 /** Whether `item` may go next in a deal that has reached `reached`. */
 export function mayAdd(reached: Reached, item: SummitItem): boolean {
   const key = itemKey(item)
-  return itemsFrom(reached.state, item.from, item.to, reached.owed).some((i) => itemKey(i) === key)
+  return itemsFrom(reached.state, item.from, item.to, reached.owed, reached.moved).some((i) => itemKey(i) === key)
 }
 
 /** A taken piece handed on: home to its owner's supply if the rival is its owner, else to their pile. */
@@ -306,6 +352,8 @@ export interface Owed {
 export interface Reached {
   readonly state: GameState
   readonly owed: readonly Owed[]
+  /** The lore cards it has given. Undefined while there are none. */
+  readonly moved?: readonly string[]
 }
 
 /** One of `piece` from `faction`'s supply to `at`, or owed if there is none. */
@@ -395,8 +443,39 @@ export function takeItem(reached: Reached, item: SummitItem): Reached {
     case 'guild':
       if (!securedCards(state, from).includes(item.card)) return missing()
       return done({ ...state, courtCards: move(state.courtCards, item.card, CourtPile.secured(to)) })
+    case 'lore':
+      if (!(state.lores[from] ?? []).includes(item.card)) return missing()
+      return { ...done(giveLore(state, from, to, item.card)), moved: [...(reached.moved ?? []), item.card] }
+    case 'golem':
+      if (!golemsHeld(state, from).includes(item.golem)) return missing()
+      return done({ ...state, resources: move(state.resources, item.golem, golemRoom(state, to)) })
   }
 }
+
+/**
+ * A lore card given to a rival. "Resources on a lore card stay on it when it is transferred" (the
+ * official FAQ, in this project's words). The Golem Hearth's, the Pirate Hoard's and the Well of
+ * Empathy's are kept with the card and so go with it, and Ancient Holdings' slot is its holder's, so
+ * what is in it is moved to the new holder's.
+ */
+function giveLore(state: GameState, from: FactionId, to: FactionId, card: string): GameState {
+  const lores = {
+    ...state.lores,
+    [from]: (state.lores[from] ?? []).filter((id) => id !== card),
+    [to]: [...(state.lores[to] ?? []), card],
+  }
+  if (card !== ANCIENT_HOLDINGS) return { ...state, lores }
+  const on = contentsOf(state.resources, ResourceSlot.cardSlot(from, card))
+  return { ...state, lores, resources: moveAll(state.resources, [...on], ResourceSlot.cardSlot(to, card)) }
+}
+
+/**
+ * Once a deal has given lore, the cards that say who may not have them: Imperial Authority is buried
+ * by an outlaw, and Oath of Peace scrapped by anyone but the Peacekeeper. They are read when the deal
+ * is done and not partway through, so a player it brings into the Empire may be given the Authority.
+ * The Planet Hammer's new holder scraps their Refugees before play goes on (`scrapRefugees`).
+ */
+const afterLore = (state: GameState): GameState => scrapStrayOath(buryAuthorityOfOutlaws(state))
 
 /** Take one Negotiation action on its own, as a forced one is. The caller has checked `mayTake`. */
 export function applyItem(state: GameState, item: SummitItem): GameState {
@@ -406,7 +485,7 @@ export function applyItem(state: GameState, item: SummitItem): GameState {
 }
 
 /** A Negotiation action in a few words: `blue cedes a ship in 3.2 to red`. */
-export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem): string {
+export function describe(state: Pick<GameState, 'courtCards' | 'ext'>, item: SummitItem): string {
   const { from, to } = item
   switch (item.kind) {
     case 'invite':
@@ -432,7 +511,10 @@ export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem)
     case 'resource':
       return `${from} gives ${to} ${item.resource}${item.league === true ? ' from the Merchant League' : ''}`
     case 'guild':
+    case 'lore':
       return `${from} gives ${to} ${courtCard(item.card).name}`
+    case 'golem':
+      return `${from} gives ${to} ${golemSeen(state, item.golem)}`
   }
 }
 
@@ -494,6 +576,7 @@ const withSummit = (state: GameState, patch: Partial<Summit>): GameState =>
  * the two could pass one Relic to and fro, 2 for every pass.
  */
 function noteGift(state: GameState, item: SummitItem): GameState {
+  if (item.kind === 'lore') return noteLore(state, item)
   const what = giftOf(item)
   if (what === undefined) return state
   const summit = summitOf(state)
@@ -503,6 +586,17 @@ function noteGift(state: GameState, item: SummitItem): GameState {
   const noted = withSummit(state, { given })
   const by = summit.stage === 'negotiations' ? giftAdvance(state, item, returned) : 0
   return advance(noted, item.to, by, giftWords(item))
+}
+
+/**
+ * A lore card given, which is never forced: keep count of it, and pay the kept Caretaker for one a
+ * rival gave them, "unless you gave them that same lore card during the same Summit".
+ */
+function noteLore(state: GameState, item: SummitItem & { readonly kind: 'lore' }): GameState {
+  const given = summitOf(state).lores ?? []
+  const returned = given.includes(`${item.to}>${item.from}:${item.card}`)
+  const noted = withSummit(state, { lores: [...given, `${item.from}>${item.to}:${item.card}`] })
+  return advance(noted, item.to, loreGiftAdvance(state, item, returned), `${courtCard(item.card).name} from ${item.from}`)
 }
 
 /** The player the floor passes to after `faction`, in seating order. */
@@ -573,11 +667,12 @@ function favorsFrom(state: GameState, holder: FactionId, rival: FactionId): numb
  * What a forced Negotiation action costs in Favors: "By default, each Negotiation action you
  * force costs 1 Favor", and "forcing you to give a resource ... costs Favors equal to its raid
  * cost" (p16-17). A resource's raid cost is its slot's; the cheapest slot holding one is used. So
- * does a Guild card, by Guild Negotiations. A consent it needs from another player is paid for
- * apart, with one of that player's own Favors (`performForce`).
+ * does a Guild card, by Guild Negotiations, and a Golem, by Knowledge Set Free. A consent it needs
+ * from another player is paid for apart, with one of that player's own Favors (`performForce`).
  */
 export function forceCost(state: GameState, item: SummitItem): number {
   if (item.kind === 'guild') return courtCard(item.card).keys ?? 1
+  if (item.kind === 'golem') return golemRaidCost(state, item.golem)
   if (item.kind !== 'resource') return 1
   // A resource on the Merchant League has no raid cost and is forced for 1 Favor (docs/23).
   if (item.league === true) return 1
@@ -587,12 +682,12 @@ export function forceCost(state: GameState, item: SummitItem): number {
 /**
  * What `caller` could force out of `rival` for the Favors it holds: every Negotiation action
  * `rival` could take "targeting you", priced. Promise Favor is left out: it would buy back the
- * Favor it cost.
+ * Favor it cost. So is Transfer Lore, which its card says cannot be forced.
  */
 export function forcedFrom(state: GameState, caller: FactionId, rival: FactionId): { item: SummitItem; cost: number }[] {
   const held = favorsFrom(state, caller, rival)
   return itemsFrom(state, rival, caller)
-    .filter((item) => item.kind !== 'promise')
+    .filter((item) => item.kind !== 'promise' && item.kind !== 'lore')
     .map((item) => ({ item, cost: forceCost(state, item) }))
     .filter(({ cost }) => cost <= held)
 }
@@ -645,7 +740,9 @@ export function performReturn(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   atOrder(state, faction)
   const back = Order(faction, then)
-  const offers: Action[] = forcedFrom(state, faction, rival).flatMap(({ item, cost }) => {
+  const forceable = forcedFrom(state, faction, rival)
+  const listed = new Set(toOffer(state, forceable.map(({ item }) => item)))
+  const offers: Action[] = forceable.filter(({ item }) => listed.has(item)).flatMap(({ item, cost }) => {
     const price = `${cost} Favor${cost === 1 ? '' : 's'}`
     const offer = { type: 'campaign/summit-force', faction, item, cost, then }
     const consent = consentOf(state, item)
@@ -924,8 +1021,12 @@ export function performCompose(state: GameState, action: Action): RuleResult {
   const options: Action[] = []
 
   if (deal.items.length < DEAL_LIMIT) {
-    const { owed } = reached
-    for (const item of [...itemsFrom(reached.state, deal.by, deal.with, owed), ...itemsFrom(reached.state, deal.with, deal.by, owed)]) {
+    const { owed, moved } = reached
+    const items = [
+      ...itemsFrom(reached.state, deal.by, deal.with, owed, moved),
+      ...itemsFrom(reached.state, deal.with, deal.by, owed, moved),
+    ]
+    for (const item of toOffer(reached.state, items)) {
       options.push({ type: 'campaign/summit-add', faction, item, then, label: describe(state, item) })
     }
   }
@@ -1059,7 +1160,8 @@ function carryOutDeal(state: GameState, deal: Deal, then: Action): RuleResult {
     reached = { ...reached, state: noteGift(reached.state, item) }
   }
   if (reached.owed.length > 0) throw new Error('the deal can no longer be carried out: a piece is still owed')
-  const next = withSummit(reached.state, { deal: undefined, quiet: 0 })
+  const settled = reached.moved === undefined ? reached.state : afterLore(reached.state)
+  const next = withSummit(settled, { deal: undefined, quiet: 0 })
   return { state: next, continue: C.then(Settle([deal.by, deal.with], Floor(nextAfter(next, deal.by), then))) }
 }
 

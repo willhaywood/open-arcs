@@ -6,10 +6,22 @@
  * deal sheet says what is in the deal, and that everyone at the table may watch.
  */
 
-import { COUNCIL_SLOT, Favors, GUILD_NEGOTIATIONS, campaignOptions, demandCards, fatesForSeats, withCampaignState } from '@arcs/campaign'
+import {
+  COUNCIL_SLOT,
+  Favors,
+  GUILD_NEGOTIATIONS,
+  HEARTH,
+  KNOWLEDGE_SET_FREE,
+  campaignOptions,
+  demandCards,
+  fatesForSeats,
+  golemToken,
+  withCampaignState,
+} from '@arcs/campaign'
 import type { FateId, SummitItem } from '@arcs/campaign'
 import {
   CourtPile,
+  GOLEM_HEARTH,
   Location,
   ResourceSlot,
   advance,
@@ -431,6 +443,50 @@ describe("the Advocate's Demand", () => {
   })
 })
 
+/**
+ * White the Caretaker, with Knowledge Set Free in play. Blue holds two lore cards, and the Golem Hearth
+ * with an Awake and a Sleeping Golem on it. Yellow, whose Summit it is, holds two of blue's Favors.
+ */
+function loreTable(): GameState {
+  const state = owed(table({ white: 'caretaker' }), 'yellow', 'blue', 2)
+  const resources = move(move(state.resources, golemToken('warrior'), HEARTH), golemToken('seeker'), HEARTH)
+  return withCampaignState(
+    { ...state, act: 2, resources, lores: { blue: ['lore01', GOLEM_HEARTH] } },
+    { laws: [KNOWLEDGE_SET_FREE], awakeGolems: [golemToken('warrior')] },
+  )
+}
+
+describe("lore and Golems in a Summit, with a Caretaker's Knowledge Set Free", () => {
+  const called = (): RuleResult => choose(offered(loreTable()), 'Call a Summit')
+  const empty = (): RuleResult => choose(choose(called(), 'Open the Negotiations'), 'Offer blue a deal')
+  const drafted = (): RuleResult => choose(choose(empty(), 'blue gives yellow Tool Priests'), 'blue gives yellow a Sleeping Golem')
+  const forcing = (): RuleResult => choose(called(), /^Return Favors to blue/)
+
+  it('has a heading of its own for each, with the cards by name and a Sleeping Golem not named', () => {
+    const said = text(drawn(empty()))
+    expect(said).toMatch(/Transfer Lore 2 .*Tool Priests .*Golem Hearth/)
+    expect(said).toMatch(/Transfer Golem 2 .*(The Awake Warrior Golem .*A Sleeping Golem|A Sleeping Golem .*The Awake Warrior Golem)/)
+    expect(said).not.toContain('Seeker')
+    expect(text(drawn(drafted()))).toMatch(/blue gives yellow Tool Priests × A Sleeping Golem × Add /)
+  })
+
+  it('draws every option of each question, and asks nobody else to consent', () => {
+    const answer = choose(drafted(), 'Offer the deal to blue')
+    for (const [name, r] of Object.entries({ empty: empty(), drafted: drafted(), answer, forcing: forcing() })) {
+      expect(surfaceFor(r.continue), name).toBe('summit')
+      expect(buttons(drawn(r)), name).toBe(ask(r).actions.length)
+      expect(text(drawn(r)), name).not.toContain('consent')
+    }
+    expect(ask(answer).faction).toBe('blue')
+  })
+
+  it('prices a Golem forced in the Call to Order, and offers no lore there', () => {
+    const said = text(drawn(forcing()))
+    expect(said).toContain('The Awake Warrior Golem 2 Favors')
+    expect(said).not.toContain('Tool Priests')
+  })
+})
+
 describe('what a Negotiation action gives', () => {
   const state = table()
   const from: FactionId = 'yellow'
@@ -449,10 +505,19 @@ describe('what a Negotiation action gives', () => {
     expect(phrase({ kind: 'resource', from, to, resource: 'Relic' })).toBe('Relic')
     // The Magnate's Merchant League: the one way its frozen resources leave it.
     expect(phrase({ kind: 'resource', from, to, resource: 'Relic', league: true })).toBe('Relic, from the Merchant League')
-    expect(giftArt({ kind: 'resource', from, to, resource: 'Relic', league: true })).toContain('icon/relic.webp')
+    expect(giftArt(state, { kind: 'resource', from, to, resource: 'Relic', league: true })).toContain('icon/relic.webp')
     // A kept Advocate's Transfer Guild Support: the card by name, drawn as its suit.
     expect(phrase({ kind: 'guild', from, to, card: 'bc11' })).toBe('Arms Union')
-    expect(giftArt({ kind: 'guild', from, to, card: 'bc11' })).toContain('icon/weapon.webp')
+    expect(giftArt(state, { kind: 'guild', from, to, card: 'bc11' })).toContain('icon/weapon.webp')
+    // A kept Caretaker's Transfer Lore, with no picture, and Transfer Golem, drawn as its face.
+    expect(phrase({ kind: 'lore', from, to, card: 'lore01' })).toBe('Tool Priests')
+    expect(giftArt(state, { kind: 'lore', from, to, card: 'lore01' })).toBeNull()
+    const golem = { kind: 'golem', from, to, golem: golemToken('warrior') } as const
+    expect(phrase(golem)).toBe('A Sleeping Golem')
+    expect(giftArt(state, golem)).toContain('icon/golem-sleep.webp')
+    const awake = withCampaignState(state, { awakeGolems: [golemToken('warrior')] })
+    expect(giftPhrase(awake, golem)).toBe('The Awake Warrior Golem')
+    expect(giftArt(awake, golem)).toContain('icon/golem-warrior.webp')
   })
 
   it('says when a piece goes home to its own player', () => {
@@ -462,16 +527,16 @@ describe('what a Negotiation action gives', () => {
   })
 
   it('is drawn as the piece or token that moves', () => {
-    expect(giftArt({ kind: 'cede', from, to, piece: 'Ship', system: '1-Arrow', damaged: true })).toContain('figure/y-ship-damaged.webp')
-    expect(giftArt({ kind: 'cede', from, to, piece: 'Starport', system: '1-Arrow', damaged: false })).toContain('figure/y-starport.webp')
-    expect(giftArt({ kind: 'promise', from, to })).toContain('figure/y-agent.webp')
-    expect(giftArt({ kind: 'delegate', from, to, slot: 1 })).toContain('figure/y-agent.webp')
+    expect(giftArt(state, { kind: 'cede', from, to, piece: 'Ship', system: '1-Arrow', damaged: true })).toContain('figure/y-ship-damaged.webp')
+    expect(giftArt(state, { kind: 'cede', from, to, piece: 'Starport', system: '1-Arrow', damaged: false })).toContain('figure/y-starport.webp')
+    expect(giftArt(state, { kind: 'promise', from, to })).toContain('figure/y-agent.webp')
+    expect(giftArt(state, { kind: 'delegate', from, to, slot: 1 })).toContain('figure/y-agent.webp')
     // A Favor, a Captive and a Trophy are somebody else's piece.
-    expect(giftArt({ kind: 'favor', from, to, of: 'white' })).toContain('figure/w-agent.webp')
-    expect(giftArt({ kind: 'trophy', from, to, of: 'empire', piece: 'Ship' })).toContain('figure/imperial-ship.webp')
-    expect(giftArt({ kind: 'trophy', from, to, of: 'blights', piece: 'Blight' })).toContain('figure/blight.webp')
-    expect(giftArt({ kind: 'resource', from, to, resource: 'Fuel' })).toContain('icon/fuel.webp')
-    expect(giftArt({ kind: 'invite', from, to })).toBeNull()
+    expect(giftArt(state, { kind: 'favor', from, to, of: 'white' })).toContain('figure/w-agent.webp')
+    expect(giftArt(state, { kind: 'trophy', from, to, of: 'empire', piece: 'Ship' })).toContain('figure/imperial-ship.webp')
+    expect(giftArt(state, { kind: 'trophy', from, to, of: 'blights', piece: 'Blight' })).toContain('figure/blight.webp')
+    expect(giftArt(state, { kind: 'resource', from, to, resource: 'Fuel' })).toContain('icon/fuel.webp')
+    expect(giftArt(state, { kind: 'invite', from, to })).toBeNull()
   })
 
   it('names a Court card by the slot it is in now', () => {
