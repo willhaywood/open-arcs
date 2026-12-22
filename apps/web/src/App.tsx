@@ -288,7 +288,7 @@ export function App(): JSX.Element {
               {/* The action phase, on the same terms as the Prelude: over the hand, map still visible. */}
               <ActionTray state={state} cont={cont} />
               {/* Every decision without a bespoke surface, in the same band — see AskStrip. */}
-              <AskStrip cont={cont} onNewGame={() => store.reset()} />
+              <AskStrip state={state} cont={cont} onNewGame={() => store.reset()} />
               {/* Campaign: an event's stops. Under the map, over the hand and the player boards. */}
               <EventStop state={state} cont={cont} />
             </Watching>

@@ -97,7 +97,7 @@ export function believer(state: GameState): FactionId | undefined {
 
 /**
  * Setup step 2C for the Believer: Faithful Disciples and Spreading the Faith, the nine Faithful
- * cards stacked in order, and the two laws, which are in force while the Believer plays.
+ * cards stacked in order, and the two laws, which stay whatever fate the player takes next.
  */
 export function setUpBeliever(state: GameState, faction: FactionId): GameState {
   const start = BELIEVER_OBJECTIVE[state.factions.length]
@@ -142,10 +142,17 @@ export function faithfulInPlay(state: Pick<GameState, 'cards'>): readonly string
   return FAITHFUL_IDS.filter((id) => state.cards.at.has(id) && !gone.has(id)).reverse()
 }
 
+/**
+ * From this rules version Pluralistic Faith stays in force once the Believer has taken another
+ * fate: with the errata no card of Acts I and II scraps it, and Faithful cards are still played.
+ * Before it, the law went with the Believer, and a Faithful card declared by its number.
+ */
+const FAITH_OUTLASTS_BELIEVER_FROM = 31
+
 /** For the `declaresAny` hook. Pluralistic Faith: "Faithful cards may declare any ambition, like 7s." */
 export function faithfulDeclaresAny(state: GameState, cardId: string): boolean | undefined {
   if (!isFaithfulCard(cardId)) return undefined
-  return believer(state) !== undefined
+  return state.rulesVersion >= FAITH_OUTLASTS_BELIEVER_FROM || believer(state) !== undefined
 }
 
 // --- the objective -------------------------------------------------------------------------------

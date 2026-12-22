@@ -33,7 +33,7 @@
  * hiding an Ask nothing could draw.
  */
 
-import { breakDisgraces } from '@arcs/campaign'
+import { breakDisgraces, breakProvokes } from '@arcs/campaign'
 import { SUIT_ACTIONS, courtCard, guildAlt } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, StandardAction, Suit } from '@arcs/engine'
 import { useEffect, useState } from 'react'
@@ -99,6 +99,21 @@ function sourceArt(row: Row, state: GameState): string {
 function sourceName(row: Row): string {
   if (row.card !== undefined) return cardName(row.card.id, row.card.kind)
   return row.note ?? row.rail
+}
+
+/**
+ * What a card's action costs: the action it is in place of, and what Break World would bring with
+ * it.
+ */
+export function altCost(state: GameState, faction: FactionId, alt: { readonly id: string; readonly on: string }): string {
+  const cost = `instead of a ${alt.on}`
+  if (alt.id !== 'break') return cost
+  const feudal = breakProvokes(state, faction)
+  return [
+    cost,
+    ...(breakDisgraces(state, faction) ? ['and ends your Commonwealth membership'] : []),
+    ...(feudal !== undefined ? [`and Feudal Law provokes Outrage: ${feudal.join(', ')}`] : []),
+  ].join(', ')
 }
 
 export function ActionTray({
@@ -268,10 +283,7 @@ export function ActionTray({
           // The alt's own label carries an em-dash gloss; the head of it is the action's name.
           label: String(a['label'] ?? m.id).split(' — ')[0]!,
           action: a,
-          cost:
-            m.id === 'break' && breakDisgraces(state, faction)
-              ? `instead of a ${m.on}, and ends your Commonwealth membership`
-              : `instead of a ${m.on}`,
+          cost: altCost(state, faction, m),
         }
       }),
     })

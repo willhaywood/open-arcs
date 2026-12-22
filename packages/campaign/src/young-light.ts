@@ -221,6 +221,12 @@ export function kidnapCrisis(state: GameState, slot: number): GameState {
 }
 
 /**
+ * From this rules version Plot to Kidnap's shuffle changes the discard pile's order. Before it, the
+ * cards were moved onto the pile they were in, which leaves a pile as it was.
+ */
+const KIDNAP_SHUFFLES_FROM = 31
+
+/**
  * Plot to Kidnap, secured: "Search the action discard pile and draw the highest-number Faithful
  * action card in it, then shuffle that pile." The base rules then discard the card.
  */
@@ -229,8 +235,10 @@ export function kidnapSecured(state: GameState, faction: FactionId): GameState {
   const highest = highestFaithful(contentsOf(state.cards, discard))
   const drawn = highest === undefined ? state.cards : move(state.cards, highest, CardLocation.hand(faction))
   const [order, rng] = shuffle(state.rng, contentsOf(drawn, discard))
+  const cards =
+    state.rulesVersion >= KIDNAP_SHUFFLES_FROM ? { ...drawn, contents: new Map(drawn.contents).set(discard, order) } : drawn
   return said(
-    { ...state, cards: moveAll(drawn, order, discard), rng },
+    { ...state, cards, rng },
     highest === undefined
       ? 'Plot to Kidnap: the action discard pile had no Faithful card to draw'
       : `Plot to Kidnap: ${faction} drew the highest Faithful card in the action discard pile`,

@@ -105,6 +105,7 @@ import { gainFlagship } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
 import { aloneAsk } from './regent-battle.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
+import { harmOutside, harmOutsideProvokes } from './warden.js'
 
 /** Where the objective marker starts: 12 at any table. */
 export const PLANET_BREAKER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 12, 3: 12, 4: 12 }
@@ -428,6 +429,15 @@ export function breakDisgraces(state: GameState, faction: FactionId): boolean {
   return token !== undefined && breakable(state, token).some((id) => harmDisgraces(state, faction, parseFigureId(id).color))
 }
 
+/**
+ * What Break World would now Provoke Outrage with under Feudal Law, for a table that warns of it.
+ */
+export function breakProvokes(state: GameState, faction: FactionId): Resource[] | undefined {
+  const token = hammerToken(state)
+  if (token === undefined) return undefined
+  return harmOutsideProvokes(state, faction, breakable(state, token).map((id) => parseFigureId(id).color), token)
+}
+
 /** The Refugees card that `alt` resettles with, or undefined for any other alt. */
 const resettleCard = (alt: string): string | undefined =>
   alt.startsWith('resettle-') ? alt.slice('resettle-'.length) : undefined
@@ -591,9 +601,10 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
   // 1. "All players Provoke Outrage of this planet's type", from the Planet Breaker in turn order.
   for (const f of [faction, ...rivalsAfter(next, faction)]) next = provokeOutrage(next, f, type)
   // A Free building destroyed is one harmed, which a Member of the Commonwealth is Disgraced for.
-  const freeStood = breakable(next, system).some((id) => parseFigureId(id).color === 'free')
-  next = buildingsOntoCard(next, system)
-  if (freeStood) next = disgrace(next, faction)
+  // The Lord or a Vassal of the Planet Breaker's with a building there is harmed too (Feudal Law).
+  const owners = breakable(next, system).map((id) => parseFigureId(id).color)
+  next = harmOutside(next, buildingsOntoCard(next, system), faction, owners, system)
+  if (owners.includes('free')) next = disgrace(next, faction)
   next = refugeesToCourt(next, type)
   next = scrapGuilds(next, type)
   // The holder of the Hammer who breaks the planet is the Planet Breaker unless they gave it away.

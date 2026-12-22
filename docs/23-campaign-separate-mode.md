@@ -2242,8 +2242,10 @@ Believer. The Resolution card is in this part, because the Intermission resolves
 **The Believer as built so far** (Fate 8, Act I).
 
 - **Setup.** Its player gains Faithful Disciples and Spreading the Faith. The nine Faithful cards
-  are stacked with the 1 at the bottom and the 9 on top, and the two laws are in force while the
-  Believer plays. The objective marker starts on 10, 9 or 8 for two, three or four players.
+  are stacked with the 1 at the bottom and the 9 on top, and the two laws come into force. They
+  stay whatever fate the player takes next: with the errata, no card of Acts I and II scraps them.
+  Before rules version 31 Pluralistic Faith went with the Believer. The objective marker starts on
+  10, 9 or 8 for two, three or four players.
 - **The objective,** Spread the Good Word: each ambition won advances 1 for each action pip on the
   top card of the stack, or 10 once it is empty. Built in part two (section 28).
 - **Faithful Disciples** (Guild, Relic, key cost X: cannot be raided): one more action pip for a

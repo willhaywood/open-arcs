@@ -950,10 +950,10 @@ Each was settled by the project owner on 2026-12-18 as its default.
   Declare Empath flag lies over the banner's button, so it takes the click: seen with the Lesser
   Regent's Cancel, and the same button carries the base game's "Do not declare". At 1440 by 900
   it is clear. Fixed by PR #172.
-- **Plot to Kidnap's shuffle does not reorder** (R5, `kidnapSecured` in `young-light.ts`). It moves
+- **Plot to Kidnap's shuffle did not reorder** (R5, `kidnapSecured` in `young-light.ts`). It moved
   the action discard onto itself in the shuffled order, and a move within one pile changes nothing,
-  so only the `rng` advances. A fix changes the pile's order in games recorded under 12, so it needs
-  a version of its own.
+  so only the `rng` advanced. Fixed from rules version 31 (`KIDNAP_SHUFFLES_FROM`); a game begun
+  before keeps the pile's order.
 
 ## 14. Not covered
 

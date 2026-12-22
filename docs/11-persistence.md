@@ -150,6 +150,7 @@ The versions so far, all named after the fact:
 | 28 | PR #194 | and the Believer, for a player who keeps it |
 | 29 | PR #195 | and the Magnate, for a player who keeps it |
 | 30 | PR #196 | and the Founder, for a player who keeps it |
+| 31 | PR #199 | the same; three rules of the campaign put right |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -237,6 +238,14 @@ Version 30 builds the eighth and last, the Founder (docs/29 section 9), for a ga
 it. Players score as one, build at a Free starport, lose a title and find a harm barred only once
 its own setup has made them Members, so an older game's Free States are as they were. With no
 Members the engine's scoring takes the path it took before.
+
+Version 31 builds no fate, and puts three rules of the campaign right. Under 30 Plot to Kidnap's
+shuffle left the action discard pile in the order it had (`KIDNAP_SHUFFLES_FROM`); a Faithful card
+declared by its number once the Believer had taken another fate (`FAITH_OUTLASTS_BELIEVER_FROM`);
+and under Feudal Law only an attack was read as harm, not a Martyr, a Warrior Golem or Break World
+(`HARM_OUTSIDE_BATTLE_FROM`). Each changes what an older game would hold or offer after it, so an
+older game keeps its own. The shuffle draws on the game's random numbers as it did before. The base
+game's rules are the same.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

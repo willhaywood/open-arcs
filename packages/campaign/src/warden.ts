@@ -23,10 +23,12 @@
  *     are read off it, and the titles are shown to the table rather than held as cards.
  *   - **Any way a city leaves the map** takes its Seat off, a city replaced by another player's
  *     among them. It is looked for once after each step the rules take (`settleSeats`).
- *   - **Harm** is an attacker's, in a battle or with Galactic Rifles: the defender's interception is
- *     not the defender harming. Lord and Vassal are read as the dice are rolled, since the battle
- *     may destroy what made them so (`noteFeudal`). The rule's other harms, outside battle, are not
- *     built.
+ *   - **Harm** in an attack, a battle's or Galactic Rifles', is the attacker's: the defender's
+ *     interception is not the defender harming. Lord and Vassal are read as the dice are rolled,
+ *     since the battle may destroy what made them so (`noteFeudal`).
+ *   - **Harm outside a battle** is to destroy a piece of theirs, by a Martyr (Survival Overrides),
+ *     a Warrior Golem or Break World, from rules version 31 (`harmOutside`). They are read as they
+ *     stood before it, and one action is one harm, however many Vassals it reaches.
  *   - **"All the Fief's cities"** is one Outrage for each type of planet there with a city.
  *
  * The Resolution card is `WARDEN_ACT_TWO.resolve`. The cards it names are Act III's, so neither side
@@ -42,6 +44,7 @@ import {
   Continue as C,
   CourtPile,
   Location,
+  StandardActionsModule,
   attachedCards,
   cancelOr,
   contentsOf,
@@ -424,10 +427,10 @@ export function harmProvokes(state: GameState, faction: FactionId, enemy: ColorI
  * "The one doing the harm Provokes Outrage with all the Fief's cities": one Outrage for each type of
  * planet in the cluster with a city, as razing a city reads its planet's type.
  */
-function provokeFief(state: GameState, faction: FactionId, enemy: ColorId, system: SystemId): GameState {
+function provokeFief(state: GameState, faction: FactionId, enemies: readonly ColorId[], system: SystemId): GameState {
   const cluster = clusterOf(system)
   const types = fiefTypes(state, cluster)
-  const line = `Feudal Law: ${faction} harmed ${enemy} in the Fief of Cluster ${cluster}`
+  const line = `Feudal Law: ${faction} harmed ${enemies.join(' and ')} in the Fief of Cluster ${cluster}`
   if (types.length === 0) return said(state, `${line}, which has no city left to provoke Outrage with`)
   const opened = said(state, `${line}, and provokes Outrage with all its cities: ${types.join(', ')}`)
   return types.reduce((next, r) => provokeOutrage(next, faction, r), opened)
@@ -453,12 +456,66 @@ export function finishFeudal(state: GameState, action: Action): RuleResult | und
     const wrapped = afterVolley(state, action)
     const result = wrapped.continue.kind === 'unhandled' ? BattleModule.perform(state, action) : wrapped
     const over = result.continue.kind === 'then' && result.continue.action === ctx.then
-    return over ? { ...result, state: provokeFief(result.state, ctx.faction, ctx.enemy, ctx.system) } : result
+    return over ? { ...result, state: provokeFief(result.state, ctx.faction, [ctx.enemy], ctx.system) } : result
   }
   if (feudal === undefined) return undefined
-  const harmed = feudal.tie === 'harm' ? provokeFief(state, feudal.faction, feudal.enemy, feudal.system) : state
+  const harmed = feudal.tie === 'harm' ? provokeFief(state, feudal.faction, [feudal.enemy], feudal.system) : state
   const result = BattleModule.perform(harmed, action)
   return { ...result, state: withCampaignState(result.state, { feudal: undefined }) }
+}
+
+/**
+ * From this rules version harm outside a battle counts under Feudal Law too. Harm is to "battle,
+ * hit, damage or destroy" (campaign rulebook p27), and before it only an attack was read as harm.
+ */
+const HARM_OUTSIDE_BATTLE_FROM = 31
+
+/**
+ * Whom among `owners` it is feudal harm for `faction` to destroy a piece of in `s`, outside a
+ * battle.
+ */
+function harmedOutside(state: GameState, faction: FactionId, owners: readonly ColorId[], s: SystemId): FactionId[] {
+  if (state.rulesVersion < HARM_OUTSIDE_BATTLE_FROM) return []
+  return state.factions.filter((f) => owners.includes(f) && feudalTie(state, faction, f, s) === 'harm')
+}
+
+/**
+ * Feudal Law for pieces destroyed outside a battle: `after` is `before` once `faction` has
+ * destroyed pieces of `owners` in `s`. Lord and Vassal are read as they stood before, since the
+ * harm may take what made them so, and the Fief's cities as they stand after, as a battle's hits
+ * leave them.
+ */
+export function harmOutside(
+  before: GameState,
+  after: GameState,
+  faction: FactionId,
+  owners: readonly ColorId[],
+  s: SystemId,
+): GameState {
+  const harmed = harmedOutside(before, faction, owners, s)
+  return harmed.length === 0 ? after : provokeFief(after, faction, harmed, s)
+}
+
+/**
+ * What `harmOutside` would Provoke Outrage with, as `harmProvokes` says for an attack: for a table
+ * that warns of it.
+ */
+export function harmOutsideProvokes(
+  state: GameState,
+  faction: FactionId,
+  owners: readonly ColorId[],
+  s: SystemId,
+): Resource[] | undefined {
+  return harmedOutside(state, faction, owners, s).length === 0 ? undefined : fiefTypes(state, clusterOf(s))
+}
+
+/** Survival Overrides' Martyr, by the base rules, and the harm of the ship it destroys. */
+export function performMartyr(state: GameState, action: Action): RuleResult {
+  const result = StandardActionsModule.perform(state, action)
+  // An offer gone stale destroys nothing, and harms nobody.
+  if (result.state.figures === state.figures) return result
+  const owner = parseFigureId(action['victim'] as FigureId).color
+  return { ...result, state: harmOutside(state, result.state, action['faction'] as FactionId, [owner], action['system'] as SystemId) }
 }
 
 /**

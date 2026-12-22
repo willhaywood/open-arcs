@@ -213,7 +213,7 @@ import { afterCardPlayed, performHeroClear, performPeoplesHero } from './peoples
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
-import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, takesClaim } from './warden.js'
+import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, performMartyr, takesClaim } from './warden.js'
 import { CAMPAIGN_MODULE, CHAPTERS_IN_ACT } from './state.js'
 import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
@@ -531,6 +531,9 @@ export const CampaignModule: RuleModule = {
         )
         return noted === state ? unhandled(state) : BattleModule.perform(noted, action)
       }
+      // Survival Overrides destroys a ship outside a battle, which is harm all the same.
+      case 'action/martyr':
+        return performMartyr(state, action)
       // Galactic Rifles harms its target too, and finishes as a battle does.
       case 'rifles/roll': {
         const noted = noteFeudal(state, action['faction'] as FactionId, action['enemy'] as ColorId, action['at'] as SystemId)

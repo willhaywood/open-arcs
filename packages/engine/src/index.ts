@@ -239,8 +239,12 @@ export interface NewGameOptions {
  * 28. The Believer is built for Act II, for a player who keeps it (K6 of docs/29, PR #194).
  * 29. The Magnate is built for Act II, for a player who keeps it (K7 of docs/29, PR #195).
  * 30. The Founder is built for Act II, for a player who keeps it (K8 of docs/29, PR #196).
+ * 31. Three rules of the campaign put right: Plot to Kidnap's shuffle changes the discard pile's
+ *     order (`KIDNAP_SHUFFLES_FROM`), a Faithful card declares any ambition whoever the Believer is
+ *     now (`FAITH_OUTLASTS_BELIEVER_FROM`), and harm outside a battle counts under Feudal Law
+ *     (`HARM_OUTSIDE_BATTLE_FROM`).
  */
-export const RULES_VERSION = 30
+export const RULES_VERSION = 31
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an
