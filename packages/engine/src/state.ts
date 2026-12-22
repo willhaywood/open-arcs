@@ -662,6 +662,13 @@ export interface GameState {
    */
   readonly arrangeOwed?: Readonly<Partial<Record<FactionId, readonly EntityId[]>>> | undefined
 
+  /**
+   * The position an action was bought from in the Prelude, which its Cancel returns to
+   * (`rules/cancel.ts`). Only from the purchase to the next Prelude menu, so never one inside
+   * another, and never for a purchase recorded before its Cancel gave the payment back.
+   */
+  readonly beforePurchase?: GameState | undefined
+
   /** Every external action applied so far — the save format. */
   readonly journal: readonly string[]
   readonly log: readonly string[]

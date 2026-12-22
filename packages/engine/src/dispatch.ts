@@ -12,6 +12,7 @@ import { encodeAction } from './action.js'
 import type { Continue } from './continue.js'
 import { UNHANDLED, isWaiting } from './continue.js'
 import { settleOwedAgents } from './outrage.js'
+import { BACK } from './rules/cancel.js'
 import { noteGains, owedArrange } from './rules/gains.js'
 import type { GameState, RuleModuleId } from './state.js'
 
@@ -84,7 +85,8 @@ export function advance(
 ): RuleResult {
   const maxSteps = options.maxSteps ?? 10_000
   let result = perform(state, action, registry)
-  let seen = state
+  // A Cancel that gives a payment back is no gain: nobody is owed a look at their slots for it.
+  let seen = action.type === BACK ? result.state : state
   let steps = 0
 
   for (;;) {

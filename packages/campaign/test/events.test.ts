@@ -561,7 +561,7 @@ describe('whole games with Event cards in them', () => {
         // Read the log: an event is owed from the first Event played until the dice are rolled,
         // and nothing may be led while one is owed. A round in which the Council was secured, or
         // ransacked, which is a secure too, owes the Council's decision instead, and that takes
-        // the Event's place.
+        // the Event's place, unless Council Intrigue flips the Council back to In Session first.
         let owed = false
         let council = false
         let decided = false
@@ -569,6 +569,7 @@ describe('whole games with Event cards in them', () => {
           if (line.includes('played an Event')) owed = true
           if (line.includes('for no actions')) noActions += 1
           if (/ (secured|ransacked) the Imperial Council$/.test(line)) council = true
+          if (line.startsWith('Council Intrigue: the Imperial Council is in session')) council = false
           if (line.startsWith('The Imperial Council has decided for')) {
             expect(council).toBe(true)
             council = false

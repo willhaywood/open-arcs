@@ -46,8 +46,8 @@ import {
 } from '../court.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
-import { CardLocation, Location, parseFigureId } from '../ids.js'
-import type { FactionId, SystemId } from '../ids.js'
+import { CardLocation, Location, parseFigureId, pieceName, withArticle } from '../ids.js'
+import type { FactionId, FigureId, SystemId } from '../ids.js'
 import { Prelude, guildPreludes, lorePreludes, preludeOffers } from '../prelude.js'
 import type { GuildPrelude } from '../prelude.js'
 import type { Resource } from '../resources.js'
@@ -87,7 +87,7 @@ import {
 } from './standard-actions.js'
 import type { PipReturn } from './standard-actions.js'
 import { hasTrait } from '../leaders.js'
-import { BACK, cancelable } from './cancel.js'
+import { BACK, cancelable, isCancelable } from './cancel.js'
 import {
   TYCOONS_AMBITION,
   TYCOONS_CHARM,
@@ -756,6 +756,8 @@ function performPrelude(
   suit: Suit,
   pips: number,
 ): RuleResult {
+  // Back at the menu, the last purchase is over: its Cancel is gone, and what it kept goes too.
+  if (state.beforePurchase !== undefined) state = { ...state, beforePurchase: undefined }
   const leadSuit = state.lead?.suit ?? suit
   // Same guard as the pip menu, and it matters more here: a Prelude spend pays the **token**
   // before handing to the action, so an action that can do nothing costs a resource rather
@@ -774,12 +776,12 @@ function performPrelude(
         // Secure" reads as the Loyal Keepers play it is rather than an impossible option.
         return o.via === undefined
           ? {
-              ...PreludeSpend(faction, o.resource, o.action, suit, pips),
+              ...cancelable(PreludeSpend(faction, o.resource, o.action, suit, pips)),
               faction,
               label: `${o.resource}: ${o.action}`,
             }
           : {
-              ...PreludeSpend(faction, o.resource, o.action, suit, pips),
+              ...cancelable(PreludeSpend(faction, o.resource, o.action, suit, pips)),
               faction,
               via: o.via,
               label: `${o.resource} as ${o.via.as}: ${o.action} (${courtCard(o.via.card).name})`,
@@ -844,6 +846,9 @@ function performPrelude(
    * "Returning them" means back to their owner's reserve, not to your own: a trophy is a rival's
    * ship and a captive is a rival's agent. Returning a captive to *your* reserve would quietly
    * hand you a piece that is not yours.
+   *
+   * Which piece goes back is the player's choice, and it matters: it is the owner who gets it. One
+   * offer for each kind in the pile, a color's ship or its city, as two of a kind are the same.
    */
   const spoils: Action[] = []
   for (const [card, pile, act] of [
@@ -857,17 +862,27 @@ function performPrelude(
     )
     if (held.length === 0) continue
     if (!canTake(state, faction, act, Prelude(faction, suit, pips))) continue
-    spoils.push({
-      type: 'turn/prelude-spoils',
-      faction,
-      card,
-      pile,
-      act,
-      piece: held[0]!,
-      suit,
-      pips,
-      label: `${loreCard(card).name} — return a ${pile === 'trophies' ? 'trophy' : 'captive'} to ${act.toLowerCase()}`,
-    })
+    const kinds = new Map<string, FigureId>()
+    for (const id of held) {
+      const { color, piece } = parseFigureId(id)
+      const kind = pieceName(color, piece)
+      if (!kinds.has(kind)) kinds.set(kind, id)
+    }
+    for (const [kind, piece] of kinds) {
+      spoils.push(
+        cancelable({
+          type: 'turn/prelude-spoils',
+          faction,
+          card,
+          pile,
+          act,
+          piece,
+          suit,
+          pips,
+          label: `${loreCard(card).name} — return ${withArticle(kind)} to ${act.toLowerCase()}`,
+        }),
+      )
+    }
   }
 
   /*
@@ -1007,8 +1022,6 @@ function guildPreludeLabel(g: GuildPrelude): string {
  */
 function performPreludeSpoils(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const suit = action['suit'] as Suit
-  const pips = action['pips'] as number
   const piece = action['piece'] as string
   const act = action['act'] as StandardAction
   const card = action['card'] as string
@@ -1020,7 +1033,7 @@ function performPreludeSpoils(state: GameState, action: Action): RuleResult {
     figures: move(state.figures, piece, Location.reserve(owner)),
     log: [...state.log, `${faction} returned a ${owner} piece to ${act.toLowerCase()} (${loreCard(card).name})`],
   }
-  return { state: next, continue: C.then(TakeAction(faction, act, Prelude(faction, suit, pips))) }
+  return bought(state, next, action, act)
 }
 
 /**
@@ -1305,23 +1318,31 @@ function shipFromReserve(state: GameState, faction: FactionId): string | undefin
   )
 }
 
-/**
- * Spend the token, then take the action for free. The action's `then` is the Prelude menu
- * again, not the next pip — that is what keeps it free and what lets several be bought.
- */
-function performPreludeSpend(
-  state: GameState,
-  faction: FactionId,
-  resource: Resource,
-  action: StandardAction,
-  suit: Suit,
-  pips: number,
-): RuleResult {
+/** Spend the token, then take the action for free. */
+function performPreludeSpend(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const resource = action['resource'] as Resource
+  const act = action['action'] as StandardAction
   const next = paying(state, faction, resource)
-  return {
-    state: { ...next, log: [...next.log, `${faction} spent ${resource} in Prelude for ${action}`] },
-    continue: C.then(TakeAction(faction, action, Prelude(faction, suit, pips))),
-  }
+  const paid = { ...next, log: [...next.log, `${faction} spent ${resource} in Prelude for ${act}`] }
+  return bought(state, paid, action, act)
+}
+
+/**
+ * `act`, which the purchase `action` has just paid for: `state` before the payment, `paid` after.
+ * The action's `then` is the Prelude menu again, not the next pip: that is what keeps it free and
+ * what lets several be bought.
+ *
+ * The menu marks what it offers (`cancelable`), so that the action's Cancel gives the payment back
+ * (`goBack`), and `state` is kept for that. A purchase recorded before the mark carries none, and
+ * its Cancel is the old one, which goes back to the Prelude without what was paid.
+ */
+function bought(state: GameState, paid: GameState, action: Action, act: StandardAction): RuleResult {
+  const faction = action['faction'] as FactionId
+  const then = Prelude(faction, action['suit'] as Suit, action['pips'] as number)
+  return isCancelable(action)
+    ? { state: { ...paid, beforePurchase: state }, continue: C.then(TakeAction(faction, act, cancelable(then))) }
+    : { state: paid, continue: C.then(TakeAction(faction, act, then)) }
 }
 
 function performPreludeBattleOption(
@@ -1500,11 +1521,24 @@ function performTurn(
 }
 
 /**
- * Cancel before the action did anything: back to the pip it was taken at, unspent (`cancel.ts`).
+ * Cancel before the action did anything: back to the pip it was taken at, unspent, or to the
+ * Prelude it was bought in, with what was paid (`cancel.ts`).
+ *
+ * A purchase is undone by returning to the position it was made in, not by paying it back. The
+ * payment can set other things off before the action asks anything: an agent sent home may fill
+ * the Outrage slot its owner owes, a city sent home covers a slot and its owner may rearrange, and
+ * a Psionic spent may count for the campaign's Pacifist. None of it stands without the payment.
+ *
  * Exported for a mode that marks something as an action begins, to clear it on the way back.
  */
 export function goBack(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
+  if (then.type === 'turn/prelude') {
+    const before = state.beforePurchase
+    if (before === undefined) throw new Error('nothing was bought in the Prelude to give back')
+    const menu = Prelude(then['faction'] as FactionId, then['suit'] as Suit, then['pips'] as number)
+    return { state: { ...before, journal: state.journal }, continue: C.then(menu) }
+  }
   if (then.type !== 'turn/pips') throw new Error(`nothing to go back to from ${then.type}`)
   const done = (then['done'] as number) - 1
   return {
@@ -2045,14 +2079,7 @@ export const TurnModule: RuleModule = {
           action['pips'] as number,
         )
       case 'turn/prelude-spend':
-        return performPreludeSpend(
-          state,
-          action['faction'] as FactionId,
-          action['resource'] as Resource,
-          action['action'] as StandardAction,
-          action['suit'] as Suit,
-          action['pips'] as number,
-        )
+        return performPreludeSpend(state, action)
       case 'turn/prelude-battle':
         return performPreludeBattleOption(
           state,

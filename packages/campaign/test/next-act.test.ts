@@ -420,22 +420,21 @@ describe('a game played through Act II under the development option', () => {
     expect(begun!.power).toEqual(between!.power)
 
     // Act II's end. A fate played inert resolved no card and lost no Power, and its player drew two.
-    // This table dealt three fates that are built, the Blight Speaker, the Hegemon and the Planet
-    // Breaker, which resolved their own cards.
+    // This table dealt one fate that is built, the Pirate, which resolved its own card.
     if (r.continue.kind !== 'gameOver') return
     expect(r.state.act).toBe(2)
     expect(r.continue.reason).toMatch(/^Act II ended after 3 chapters; \w+ leads with -?\d+ power\. The campaign preview stops here$/)
     const played = campaignState(begun!).fates
     // Built under the game's rules: it records none, so it plays under the oldest (`startGame`).
     const built = SEATS.filter((f) => isBuilt(played[f]!, 2, begun!.rulesVersion))
-    expect(built.map((f) => played[f])).toEqual(['blight-speaker', 'hegemon', 'planet-breaker'])
+    expect(built.map((f) => played[f])).toEqual(['pirate'])
     for (const f of SEATS) {
       const resolution = resolutionOf(r.state, f, 2)
       if (built.includes(f)) expect(resolution, f).toMatchObject({ act: 2, fate: played[f], applied: false })
       else expect(resolution, f).toBeUndefined()
       expect(FATE_SETS.C).toContain(campaignState(r.state).nextFates[f])
     }
-    expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(1)
+    expect(r.state.log.filter((l) => /was not built for Act II, so \w+ had no objective and counts as failing it, returns the [\w ]+ to the box and draws two Fate cards$/.test(l))).toHaveLength(SEATS.length - built.length)
     const lost = r.state.log.slice(begunAt).filter((l) => / and lost -?\d+ Power$/.test(l))
     expect(lost.every((l) => built.some((f) => new RegExp(`^${f}, the (Pathfinder|Pirate|Blight Speaker|Hegemon|Planet Breaker), failed their objective by `).test(l)))).toBe(true)
     for (const f of SEATS) {

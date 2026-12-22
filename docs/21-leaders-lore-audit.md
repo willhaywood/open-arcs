@@ -185,7 +185,7 @@ leftmost slots in printed order (`seatFaction`), setup traits per-seat in turn o
 | Empath's Bond (l20) | any starports for build/catapult, any cities taxed captive-free, rival-controlled Bond builds damaged; "any = non-Loyal" ruling honored via the rival-branch placement |
 | Keeper's Trust / Solidarity (l21/22) | raider-holdings block / suit-matching card block, both `loreActive` |
 | Warlord's Cruelty (l23) | re-tax while Warlord declared (drops the `taxedThisTurn` filter) |
-| Warlord's Terror / Tyrant's Ego (l24/25) | spend trophies/captives in Prelude, returned to their owner's reserve, one free Influence/Secure each, repeatable via the Prelude loop |
+| Warlord's Terror / Tyrant's Ego (l24/25) | spend trophies/captives in Prelude, returned to their owner's reserve, one free Influence/Secure each, repeatable via the Prelude loop; the player picks which kind of piece goes back, and a Cancel before the action does anything keeps it |
 | Tyrant's Authority (l26) | Annex in the Build menu while Tyrant declared, rival building you control swapped for your own, returned to its owner's board |
 | Tycoon's Ambition (l27) | undeclared ambitions only, discards all M+F, no zero marker on the lead (Secret Order's reading), Prelude placement (see A4 for the zero-resource gate) |
 | Tycoon's Charm (l28) | M/F → any resource, one journalled swap at a time |
