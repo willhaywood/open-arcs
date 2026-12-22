@@ -4858,12 +4858,7 @@ button {
   background: rgba(255, 255, 255, 0.03);
 }
 
-/* --- the Prelude: tokens, and what each buys ------------------------------- */
-/*
- * A tile per resource *type* — the token, how many you hold, what the board prints under it, and
- * the spends it buys as chips. An outraged type keeps its place, wearing the outrage art and able
- * to do nothing but be discarded.
- */
+/* --- the Prelude: a tile for each thing held, and a panel of what it does --- */
 /*
  * A tray across the bottom of the map column, not a modal: the Prelude is decided *looking at the
  * board*, so the map, the court and your own player board stay in view.
@@ -4876,21 +4871,22 @@ button {
 .pr-tray {
   grid-area: hand;
   align-self: end;
+  position: relative; /* the panel opens over it */
+  min-width: 0;
   z-index: 45; /* over the hand (40), under the player boards (50) and the topbar (400) */
   pointer-events: none;
 }
-/* Fits the fixed hand row for the same reason as .at-inner — the map must not resize. */
+/* One row of tiles in the fixed hand row: the map must not resize. */
 .pr-inner {
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-height: 96px;
-  overflow-y: auto;
+  height: 96px;
   background: linear-gradient(rgba(14, 17, 24, 0.93), rgba(10, 12, 18, 0.97));
   border: 1px solid rgba(201, 169, 97, 0.5);
   border-radius: 12px;
-  padding: 8px 14px;
+  padding: 0 14px;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(3px);
 }
@@ -4900,7 +4896,7 @@ button {
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
-  align-self: stretch;
+  height: 78px;
   padding-right: 12px;
   border-right: 1px solid rgba(201, 169, 97, 0.16);
 }
@@ -4917,64 +4913,75 @@ button {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
+  flex: none;
 }
-.pr-empty {
-  font-size: 11px;
-  color: var(--muted);
-  margin: 0;
-}
-/* Tiles and any guild cards on one line, so the tray stays a strip rather than a panel. */
-.pr-body {
+/* The tiles narrow as far as their longest word before the row scrolls, which is sideways. */
+.pr-tiles {
   flex: 1;
   min-width: 0;
-  /* Same scheme as .at-rows: the tiles scroll, Done and Arrange stay visible. */
-  max-height: 78px;
-  overflow-y: auto;
   display: flex;
-  align-items: stretch;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 7px;
+  overflow-x: auto;
 }
-.pr-tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-/*
- * Laid out along the row rather than down the tile: the tray shares the hand's strip, and every
- * pixel it takes comes off the map — which is the thing you are deciding against.
- */
 .pr-tile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto;
+  flex: 0 1 88px;
+  height: 80px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  column-gap: 9px;
-  row-gap: 1px;
-  padding: 7px 11px 7px 8px;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px;
+  color: var(--text);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(201, 169, 97, 0.3);
   border-radius: 9px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
 }
-.pr-token {
-  grid-row: 1 / span 2;
+.pr-tile:hover {
+  background: rgba(201, 169, 97, 0.1);
+  border-color: var(--gold);
+}
+.pr-tile.open {
+  background: rgba(201, 169, 97, 0.18);
+  border-color: var(--gold);
 }
 .pr-tile.outraged {
   border-color: rgba(214, 92, 74, 0.4);
   background: rgba(214, 92, 74, 0.05);
 }
+/* Nothing to do with it but throw it away. */
+.pr-tile.idle .pr-token img {
+  opacity: 0.55;
+}
 .pr-token {
   position: relative;
+  flex: none;
 }
 .pr-token img {
-  width: 42px;
-  height: 42px;
   display: block;
+  width: 40px;
+  height: 40px;
+}
+.pr-tile.card .pr-token {
+  max-width: 100%;
+}
+/* The card's picture, without its frame or its text. */
+.pr-tile.card .pr-token img {
+  width: 58px;
+  max-width: 100%;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.pr-tile.figure .pr-token img {
+  object-fit: contain;
 }
 /* How many you hold. The tile is one *choice*; the count is what backs it. */
 .pr-count {
   position: absolute;
-  right: -6px;
+  right: -8px;
   bottom: -2px;
   font-family: var(--font-display);
   font-size: 11px;
@@ -4987,134 +4994,166 @@ button {
 }
 .pr-name {
   font-family: var(--font-display);
-  font-size: 10.5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+.pr-sub {
+  font-size: 9.5px;
+  line-height: 1.15;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.pr-tile.idle .pr-sub {
+  color: var(--muted);
+}
+/* The way on in two lines on a narrow screen, where the tiles need its width. */
+@media (max-width: 1150px) {
+  .pr-inner {
+    gap: 10px;
+    padding: 0 10px;
+  }
+  .pr-head {
+    padding-right: 10px;
+  }
+  .pr-head-actions {
+    width: 142px;
+  }
+  .pr-head-actions button {
+    padding: 7px 6px;
+    letter-spacing: 0.06em;
+  }
+  .pr-head-actions .sb-done {
+    font-size: 11px;
+  }
+}
+/* What the open tile offers. `PreludeScreen` sets its left edge and `--room`, the height it has. */
+.pr-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(680px, 100%);
+  max-height: var(--room);
+  overflow-y: auto;
+  pointer-events: auto;
+  display: flex;
+  gap: 14px;
+  padding: 11px 13px;
+  background: rgba(12, 15, 21, 0.985);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.75);
+}
+.pr-panel-art {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+.pr-panel-art img {
+  display: block;
+  height: min(170px, calc(var(--room) - 24px));
+  aspect-ratio: 744 / 1039; /* the court art's own, so the panel is placed before it loads */
+  border-radius: 6px;
+}
+.pr-panel-read {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 22px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--gold);
+  background: rgba(9, 11, 16, 0.88);
+  border: 1px solid rgba(201, 169, 97, 0.5);
+  border-radius: 3px;
+}
+.pr-panel-art:hover .pr-panel-read {
+  border-color: var(--gold);
+}
+.pr-panel-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.pr-panel-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text);
 }
-/* The printed line is reference, not instruction — it lives in the tooltip once space is tight. */
-.pr-printed-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.pr-printed {
-  font-size: 9.5px;
-  line-height: 1.2;
+.pr-note {
+  margin: 0 0 7px;
+  font-size: 12px;
+  line-height: 1.35;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.pr-buys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+.pr-choices {
+  display: grid;
+  justify-content: start;
+  gap: 7px;
 }
-.pr-buy {
+.pr-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 4px 12px;
   font-family: var(--font-display);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-align: left;
   text-transform: uppercase;
-  color: var(--gold);
-  background: rgba(201, 169, 97, 0.1);
+  color: var(--text);
+  background: rgba(201, 169, 97, 0.08);
   border: 1px solid rgba(201, 169, 97, 0.5);
-  border-radius: 4px;
-  padding: 4px 9px;
+  border-radius: 7px;
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
-.pr-buy:hover {
-  background: var(--gold);
+.pr-choice:hover {
+  background: rgba(201, 169, 97, 0.24);
   border-color: var(--gold);
-  color: #14100a;
+}
+.pr-choice img {
+  width: 27px;
+  height: 27px;
+  margin-left: -6px;
+}
+.pr-choice img.card {
+  width: 20px;
+  height: 28px;
+  border-radius: 2px;
+}
+/* Whose it is, in their color, or what it is traded for. */
+.pr-choice small {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
 }
 /* Spending for nothing is a real option, but it should not look like a purchase. */
-.pr-buy.discard {
+.pr-choice.quiet {
   color: var(--muted);
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.18);
 }
-.pr-buy.discard:hover {
+.pr-choice.quiet:hover {
   color: #e8907f;
   border-color: rgba(214, 92, 74, 0.7);
   background: rgba(214, 92, 74, 0.12);
-}
-/* Divided off, since these spend a card rather than a token. */
-.pr-guild {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-left: 14px;
-  border-left: 1px solid rgba(201, 169, 97, 0.25);
-}
-.pr-guild-head {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.pr-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.pr-card-slot {
-  position: relative;
-  display: inline-flex;
-}
-/* Same shape as a resource tile: the thumbnail identifies the card, the magnifier reads it. */
-.pr-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  width: 210px;
-  padding: 6px 22px 6px 6px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(201, 169, 97, 0.3);
-  border-radius: 7px;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.12s, background 0.12s;
-}
-.pr-card:hover {
-  background: rgba(201, 169, 97, 0.1);
-  border-color: var(--gold);
-}
-.pr-card img {
-  width: 34px;
-  height: auto;
-  border-radius: 2px;
-  display: block;
-}
-.pr-card.golem img {
-  border-radius: 50%;
-}
-/* Campaign: the Flagship stands tall, so it is drawn narrower to keep the card a tile's height. */
-.pr-card.flagship img {
-  width: 24px;
-}
-.pr-card-name {
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-.pr-card-what {
-  font-size: 9.5px;
-  line-height: 1.25;
-  color: var(--muted);
-}
-.pr-cards {
-  flex-direction: column;
 }
 /* Secondary to Done: a detour, not the way on. */
 .pr-arrange {
