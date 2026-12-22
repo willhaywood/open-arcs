@@ -278,11 +278,6 @@ export function foundriesInForce(state: GameState): boolean {
   return !scrapped && resolutions.some((cards) => cards?.some((r) => r.fate === 'admiral'))
 }
 
-/** The Edicts in number order: Use Imperial Foundries (55) comes after Govern the Imperial Reach (03). */
-export function withFoundries(state: GameState, then: Action): Action {
-  return foundriesInForce(state) ? { type: 'campaign/foundries', then } : then
-}
-
 const imperialReserve = (state: GameState): FigureId[] =>
   contentsOf(state.figures, Location.reserve('empire')).filter((id) => parseFigureId(id).piece === 'Ship')
 

@@ -28,7 +28,7 @@ export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
 export { CAMPAIGN_COURT, CAMPAIGN_GUILDS, COUNCIL_SLOT } from './court.js'
 // Control for ambitions, objectives and events (law 14), beside the engine's `rules` for actions.
 export { commandersOf, controls } from './control.js'
-export { Favors, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
+export { Favors, IMPERIAL_ACTION_NAME, IMPERIAL_QUORUM, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
 export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
@@ -40,7 +40,7 @@ export { FATE_ACTS, isBuilt, resolutionApplies } from './fate-acts.js'
 export type { Advance, FateAct } from './fate-acts.js'
 export { COURT_SCRAP, describeEffect } from './effects.js'
 export type { Effect } from './effects.js'
-export { campaignState, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
+export { campaignState, edictInForce, isFirstRegent, isRegent, standing, withCampaignState } from './state.js'
 export { ACT_NAME, ACT_TWO_FATES, CHAPTERS_IN_ACT, FATES, FATE_SETS, LAST_ACT_PLAYED, POLICIES, SET_OF_ACT } from './state.js'
 export { chapterMarkers, nextActPlayable } from './next-act.js'
 export type {
@@ -188,6 +188,7 @@ export {
   arsenalHolder,
   arsenalOf,
   arsenalTokens,
+  oathForbidsWar,
   oathHolder,
   peacekeeperScore,
   weaponsHeld,
@@ -261,6 +262,8 @@ export {
   takeableFragments,
 } from './planet-breaker.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
+export { STEWARD_ACT_TWO_OBJECTIVE, quorumCount } from './quorum.js'
+export type { QuorumCount } from './quorum.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,

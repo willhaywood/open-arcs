@@ -59,6 +59,7 @@ import { describe, expect, it } from 'vitest'
 import {
   EVENT_CONTINUE,
   FEUDAL_LAW,
+  IMPERIAL_QUORUM,
   SEATS_AND_FIEFS,
   WARDEN_OBJECTIVE,
   bannerSystems,
@@ -70,6 +71,7 @@ import {
   fragmentsOnMap,
   campaignRegistry,
   campaignState,
+  edictInForce,
   flagshipOf,
   flagshipSites,
   flagshipSystem,
@@ -91,6 +93,7 @@ import {
   playerToTheRight,
   planetBreakerOf,
   portalSearch,
+  quorumCount,
   seatsOnMap,
   UNDER_BREAKING_WORLDS,
   slipstreamReady,
@@ -596,6 +599,44 @@ describe('the Magnate\'s saves', () => {
     const joined = applyExternal(join, actions.find((a) => a.type === 'campaign/chaos-join')!, registry)
     expect(campaignState(joined.state).regents).toContain(faction)
     expect(locationOf(joined.state.courtCards, COMMAND_CHAOS)).toBe(CourtPile.deck())
+  })
+
+  it("four of a Steward kept for Act II: the choice, the Quorum's Demand, and its Action and Policy each asked of a Regent who is not First Regent", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-steward-')).sort()).toEqual([
+      'kept-steward-action.json',
+      'kept-steward-choose.json',
+      'kept-steward-demand.json',
+      'kept-steward-policy.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const choice = parked('kept-steward-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['steward', 'warden'])
+
+    const demand = parked('kept-steward-demand.json')
+    expect(edictInForce(demand.state, IMPERIAL_QUORUM)).toBe(true)
+    expect(campaignState(demand.state).step).toMatchObject({ kind: 'edict', part: 'demand', firstRegent: 'red', by: 'red' })
+    expect([quorumCount(demand.state, 'Starport').most, quorumCount(demand.state, 'City').most]).toEqual(['yellow', 'blue'])
+    const next = applyExternal(demand.result, demand.actions[0]!, registry)
+    expect(next.continue.kind === 'ask' && [next.continue.faction, next.continue.actions[0]!.type]).toEqual(['yellow', 'campaign/imperial-action'])
+
+    const action = parked('kept-steward-action.json')
+    expect(action.actions.map((a) => a.type)).toEqual(['campaign/imperial-action', 'campaign/quorum-pass'])
+    expect(quorumCount(action.state, 'Starport').most).toBe(action.faction)
+    expect(campaignState(action.state).firstRegent).not.toBe(action.faction)
+
+    const policy = parked('kept-steward-policy.json')
+    // They hold Oath of Peace, so Escalation may change to Peace and not to War.
+    expect(policy.actions.map((a) => [a.type, a['to']])).toEqual([
+      ['campaign/policy-leave', undefined],
+      ['campaign/policy-switch', 'peace'],
+    ])
+    expect(quorumCount(policy.state, 'City').most).toBe(policy.faction)
+    expect(campaignState(policy.state).firstRegent).not.toBe(policy.faction)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

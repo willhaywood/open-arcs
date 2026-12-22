@@ -24,6 +24,10 @@
  * once every regent has paid, and the Imperial Action are each an event's stop (`steps.ts`),
  * holding what the log gained in that part, and the First Regent sends the game on. The
  * questions asked along the way are asked as they always were.
+ *
+ * Under the Steward's Imperial Quorum the same three things, the Demand, the Action and the change
+ * of Policy, go to three Regents in turn (`quorum.ts`), and each part's stop is its own Regent's.
+ * Which edicts resolve, and in what order, is `edict-order.ts`.
  */
 
 import {
@@ -51,7 +55,7 @@ import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, Syst
 
 import { leagueHolder, leagueTokens } from './magnate.js'
 import { arsenalFrozen, asksOnCollect, collectOntoArsenal, oathForbidsWar } from './peacekeeper.js'
-import { POLICIES, campaignState, isRegent, withCampaignState } from './state.js'
+import { POLICIES, campaignState, edictInForce, isRegent, withCampaignState } from './state.js'
 import type { Policy } from './state.js'
 import { markStep, pause } from './steps.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
@@ -61,6 +65,16 @@ export const POLICY_NAME: Readonly<Record<Policy, string>> = {
   escalation: 'A Policy of Escalation',
   war: 'A Policy of War',
 }
+
+/** The Imperial Action of each Policy, by name. */
+export const IMPERIAL_ACTION_NAME: Readonly<Record<Policy, string>> = {
+  peace: 'Celebrate Regency',
+  escalation: 'Requisition Ships',
+  war: 'Distribute Arms',
+}
+
+/** Imperial Quorum, the Steward's edict of Act II, which resolves in place of this one (`quorum.ts`). */
+export const IMPERIAL_QUORUM = 'f01-13'
 
 /** What each Policy demands of a regent. War demands a trophy or a captive instead. */
 const DEMANDED: Readonly<Record<Exclude<Policy, 'war'>, readonly Resource[]>> = {
@@ -122,18 +136,20 @@ export function trustHolding(state: GameState, faction: FactionId, resource: Res
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
+/** Edict 03 or 02, with nobody to resolve it. */
+export const ungoverned = (state: GameState, then: Action): RuleResult => ({
+  state: said(state, 'Edicts: the Empire has no First Regent to govern it'),
+  continue: C.then(then),
+})
+
 /**
- * Resolve the Edicts. "The First Regent must either enforce or change the Imperial Policy."
+ * Govern the Imperial Reach (03). "The First Regent must either enforce or change the Imperial
+ * Policy."
  */
-export function performEdicts(state: GameState, action: Action): RuleResult {
+export function performImperialReach(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   const { firstRegent, policy } = campaignState(state)
-  if (firstRegent === undefined) {
-    return {
-      state: said(state, 'Edicts: the Empire has no First Regent to govern it'),
-      continue: C.then(then),
-    }
-  }
+  if (firstRegent === undefined) return ungoverned(state, then)
   const enforce: Action = {
     type: 'campaign/policy-enforce',
     faction: firstRegent,
@@ -162,6 +178,15 @@ export function performEdicts(state: GameState, action: Action): RuleResult {
 }
 
 /**
+ * Who a part of the Edicts is by, for its step: the First Regent, and under the Imperial Quorum
+ * `by`, the Regent it gives the part to.
+ */
+function partOf(state: GameState, by: FactionId): { readonly firstRegent: FactionId; readonly by?: FactionId } {
+  if (!edictInForce(state, IMPERIAL_QUORUM)) return { firstRegent: by }
+  return { firstRegent: campaignState(state).firstRegent ?? by, by }
+}
+
+/**
  * "If they change it, they choose a new Govern the Imperial Reach edict card to place on top."
  * Nothing more happens, and the table stops on the new card.
  */
@@ -172,7 +197,7 @@ export function performSwitch(state: GameState, action: Action): RuleResult {
   const next = withCampaignState(said(state, line), { policy: to })
   return pause(
     next,
-    { kind: 'edict', part: 'change', firstRegent: faction, policy: to, lines: [line], systems: [] },
+    { kind: 'edict', part: 'change', ...partOf(state, faction), policy: to, lines: [line], systems: [] },
     action['then'] as Action,
     'The Edicts: the Imperial Policy changed',
     faction,
@@ -180,13 +205,13 @@ export function performSwitch(state: GameState, action: Action): RuleResult {
 }
 
 /** Open a part of the Edicts as the step, so that ships it places can mark it. */
-function openEdictStep(state: GameState, part: 'demand' | 'action', firstRegent: FactionId): GameState {
+export function openEdictStep(state: GameState, part: 'demand' | 'action', by: FactionId): GameState {
   const { policy } = campaignState(state)
-  return withCampaignState(state, { step: { kind: 'edict', part, firstRegent, policy, lines: [], systems: [] } })
+  return withCampaignState(state, { step: { kind: 'edict', part, ...partOf(state, by), policy, lines: [], systems: [] } })
 }
 
 /** Close the open part of the Edicts with what the log gained since `from`, and stop on it. */
-const EdictReport = (from: number, then: Action): Action => ({ type: 'campaign/edict-report', from, then })
+export const EdictReport = (from: number, then: Action): Action => ({ type: 'campaign/edict-report', from, then })
 
 export function performEdictReport(state: GameState, action: Action): RuleResult {
   const step = campaignState(state).step
@@ -196,7 +221,7 @@ export function performEdictReport(state: GameState, action: Action): RuleResult
     { ...step, lines: state.log.slice(action['from'] as number) },
     action['then'] as Action,
     step.part === 'demand' ? 'The Edicts: the Imperial Demand' : 'The Edicts: the Imperial Action',
-    step.firstRegent,
+    step.by ?? step.firstRegent,
   )
 }
 
@@ -216,19 +241,23 @@ const ImperialAction = (faction: FactionId, then: Action): Action => ({
 /** "If they enforce it, they collect the listed Imperial Demand and then take the listed Imperial Action." */
 export function performEnforce(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
+  const enforced = said(state, `${faction} enforced ${POLICY_NAME[campaignState(state).policy]}`)
+  return collectDemand(enforced, faction, ImperialAction(faction, action['then'] as Action))
+}
+
+/** The First Regent collects the Policy's Demand from each regent in turn, and the table stops on it. */
+export function collectDemand(state: GameState, faction: FactionId, then: Action): RuleResult {
   const { policy } = campaignState(state)
   const regents = state.factions.filter((f) => isRegent(state, f))
   // Peace and Escalation take "from each Regent, even you"; War takes "from each Rival Regent".
   const from = policy === 'war' ? regents.filter((f) => f !== faction) : regents
-  const enforced = said(state, `${faction} enforced ${POLICY_NAME[policy]}`)
   // The Demand's stop says what it collected, and says so when there was nobody to ask.
   const opened = openEdictStep(
-    from.length === 0 ? said(enforced, 'The Imperial Demand: there is no rival regent to demand from') : enforced,
+    from.length === 0 ? said(state, 'The Imperial Demand: there is no rival regent to demand from') : state,
     'demand',
     faction,
   )
-  const report = EdictReport(enforced.log.length, ImperialAction(faction, action['then'] as Action))
-  return { state: opened, continue: C.then(Demand(faction, from, report)) }
+  return { state: opened, continue: C.then(Demand(faction, from, EdictReport(state.log.length, then))) }
 }
 
 // --- the Imperial Demand -------------------------------------------------------------------

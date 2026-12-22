@@ -182,12 +182,17 @@ export type EventStep =
   /**
    * A part of the Edicts (`edicts.ts`): the Imperial Policy changed, the Imperial Demand
    * collected, or the Imperial Action taken. Opened when the part begins, so that ships it places
-   * can mark it, and filled and shown when it is done. The First Regent sends the game on.
+   * can mark it, and filled and shown when it is done. Whoever did the part sends the game on.
    */
   | {
       readonly kind: 'edict'
       readonly part: 'change' | 'demand' | 'action'
       readonly firstRegent: FactionId
+      /**
+       * Who did this part under the Imperial Quorum (`quorum.ts`), which gives each to a Regent of
+       * its own. Absent under Govern the Imperial Reach, whose parts are all the First Regent's.
+       */
+      readonly by?: FactionId
       /** The Policy in force: after a change, the new one. */
       readonly policy: Policy
       /** What the part did, in the log's words. Empty until it is done. */
@@ -419,6 +424,12 @@ export interface CampaignState {
    */
   readonly scrappedEdicts: readonly string[] | undefined
   /**
+   * The edicts a fate's setup added to the rules booklet, by card: the Steward's Imperial Quorum, in
+   * Act II (`quorum.ts`). Undefined while there are none, as in every game begun before the first was
+   * built, so that their state is as it was.
+   */
+  readonly edicts: readonly string[] | undefined
+  /**
    * Arsenal Keepers' holder and the Weapons in their slots they did not take with the card on:
    * those they held as they gained it, and those they chose to keep (`peacekeeper.ts`). A Weapon
    * is asked about once. Undefined while nobody holds the card, as in every game without it.
@@ -562,6 +573,7 @@ const NOT_STARTED: CampaignState = {
   sycophants: undefined,
   laws: undefined,
   scrappedEdicts: undefined,
+  edicts: undefined,
   arsenal: undefined,
   oathSettles: undefined,
   seats: undefined,
@@ -593,6 +605,11 @@ export function isRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boo
 /** Whether the law on card `id` is in force: one a Resolution card added to the rules booklet. */
 export function lawInForce(state: Pick<GameState, 'ext'>, id: string): boolean {
   return campaignState(state).laws?.includes(id) === true
+}
+
+/** Whether the edict on card `id` is in force: one a fate's setup added to the rules booklet. */
+export function edictInForce(state: Pick<GameState, 'ext'>, id: string): boolean {
+  return campaignState(state).edicts?.includes(id) === true
 }
 
 export function isFirstRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boolean {

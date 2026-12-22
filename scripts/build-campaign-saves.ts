@@ -71,10 +71,12 @@ import {
   hoardTokens,
   inFiefOf,
   leagueTokens,
+  oathForbidsWar,
   objectiveOf,
   openSlots,
   planetBreakerOf,
   portalSearch,
+  quorumCount,
   resettlePlanets,
   resolutionOf,
   seatCities,
@@ -166,7 +168,7 @@ const STEWARD_SEEDS = 600
 
 /** Games tried for the Admiral's Resolution saves (`admiralResolution`): about 600 reach them all. */
 const ADMIRAL_SEEDS = 1000
-/** Times Act II is played over from a completed Admiral's Act I (`keptAdmiral`). */
+/** Times Act II is played over from a completed Act I (`keptAdmiral`, `keptSteward`). */
 const KEPT_TRIES = 40
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
@@ -2015,7 +2017,9 @@ function stewardResolution(): Parked[] {
       }
       const offered = ask.actions.filter((a) => a.type === 'campaign/lesser-regent')
       if (offered.length > 0) park('lesser', `${ask.faction}'s Prelude in ${chapter}: ${offered.map((a) => String(a['label'])).join('; ')}`)
-      const pick = r.state.act === 1 ? (ask.faction === 'red' ? stewarding(ask, seed, i) : summiteer(ask, seed, i)) : regenting(ask, seed, i)
+      // Red gives the Steward up for the fate drawn: these saves are its cards in Act II without it.
+      const drawn = ask.actions.find((a) => a.type === 'campaign/choose-fate' && ask.faction === 'red' && a['fate'] !== 'steward')
+      const pick = drawn ?? (r.state.act === 1 ? (ask.faction === 'red' ? stewarding(ask, seed, i) : summiteer(ask, seed, i)) : regenting(ask, seed, i))
       r = applyExternal(r, pick, registry)
     }
   }
@@ -2241,6 +2245,72 @@ function keptAdmiral(): Parked[] {
   return keys.map((key) => {
     const parked = found[key]
     if (parked === undefined) throw new Error(`no Admiral kept in ${ADMIRAL_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
+ * The Steward kept for Act II (docs/29 PR K2), in the games of three `stewardResolution` plays: Act I
+ * until one completes the objective, then Act II over again from the choice of a fate, red keeping
+ * the Steward, everyone building where they can and nobody leaving the Empire. Four saves: the
+ * choice, the Steward beside the fate drawn; the stop on the Imperial Quorum's Demand, with its
+ * Action and its Policy each going to a Regent who is not the First; and the question each of those
+ * two is asked.
+ */
+function keptSteward(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate' }
+  const keys = ['choose', 'demand', 'action', 'policy'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const building = (ask: Ask, seed: number, i: number): Action => {
+    const staying = ask.actions.filter((a) => a.type !== 'campaign/summit-leave' && a.type !== 'campaign/leave-empire')
+    const pool = staying.length > 0 ? staying : ask.actions
+    return pool.find((a) => a.type === 'action/take' && a['action'] === 'Build') ?? summiteer({ ...ask, actions: pool }, seed, i)
+  }
+  for (let seed = 1; seed <= STEWARD_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, act.continue.faction === 'red' ? stewarding(act.continue, seed, i) : summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-steward-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'steward')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Steward's objective, choosing a fate for Act II: the Steward to keep, or the ${drawn.join(' or the ')}`)
+        }
+        const { firstRegent, step, policy } = campaignState(r.state)
+        const [ports, cities] = [quorumCount(r.state, 'Starport').most, quorumCount(r.state, 'City').most]
+        if (ask.actions[0]!.type === EVENT_CONTINUE && step?.kind === 'edict' && step.part === 'demand' && step.by !== undefined) {
+          const barred = policy === 'war' && ports !== undefined && oathForbidsWar(r.state, ports)
+          if (ports !== undefined && cities !== undefined && ports !== cities && !barred && ![ports, cities].includes(firstRegent!)) {
+            park('demand', `the Imperial Quorum's Demand in ${chapter}: ${String(firstRegent)}, the First Regent, collected it, ${ports} may take the Imperial Action, and ${cities} may change the Policy`)
+          }
+        }
+        if (ask.actions[0]!.type === 'campaign/imperial-action' && ask.faction !== firstRegent) {
+          park('action', `${ask.faction}, with the most starports built, in ${chapter}: whether to take the Imperial Action of ${POLICY_NAME[policy]}. ${String(firstRegent)} is First Regent`)
+        }
+        if (ask.actions[0]!.type === 'campaign/policy-leave' && ask.faction !== firstRegent) {
+          park('policy', `${ask.faction}, with the most cities built, in ${chapter}: whether to change ${POLICY_NAME[policy]}. ${String(firstRegent)} is First Regent`)
+        }
+        r = applyExternal(r, kept ?? building(ask, seed + 1000 * again, i), registry)
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Steward kept in ${STEWARD_SEEDS} games of three reached the ${key} save`)
     return parked
   })
 }
@@ -2814,7 +2884,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3028,6 +3098,16 @@ const readme = [
   'agent of a rival Regent advances the objective 2. `kept-admiral-crisis.json` is stopped on the',
   'Court Crisis of Command Chaos, which took Imperial Officers from its holder and has it attached. In',
   '`kept-admiral-join.json` an Outlaw secured Command Chaos and is asked whether to become a Regent.',
+  '',
+  'The `kept-steward-` games are games of three with red the Steward, played as the',
+  '`steward-resolution-` games are until red completes the objective, and then on into Act II with red',
+  'keeping the fate, everyone building where they can and nobody leaving the Empire.',
+  '`kept-steward-choose.json` is the choice itself, the Steward beside the fate drawn.',
+  '`kept-steward-demand.json` is stopped on the Demand of the Imperial Quorum, which says who takes',
+  'its Action and who may change its Policy: press Continue for each question. In',
+  '`kept-steward-action.json` the Regent with the most starports built, who is not First Regent, is',
+  'asked whether to take the Imperial Action, and in `kept-steward-policy.json` the Regent with the',
+  'most cities built whether to change the Imperial Policy, with War left out by their Oath of Peace.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

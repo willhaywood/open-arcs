@@ -16,10 +16,13 @@
 import {
   CAMPAIGN_MODULE,
   FATE,
+  IMPERIAL_QUORUM,
   POLICIES,
   POLICY_NAME,
   campaignState,
+  edictInForce,
   favorsOf,
+  quorumCount,
   standing,
   trustTokens,
 } from '@arcs/campaign'
@@ -90,6 +93,7 @@ export function EmpireSheetBody({
   const twoPlayer = state.factions.length === 2
   const decided = held.council === 'decided'
   const roll = held.lastEvent
+  const quorum = edictInForce(state, IMPERIAL_QUORUM)
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, and Seats & Fiefs and Feudal Law by the Warden's setup.
   const added = (held.laws ?? []).map((id) => ({
@@ -162,9 +166,30 @@ export function EmpireSheetBody({
           Imperial Policy <em>{POLICY_NAME[held.policy]}</em>
         </h3>
         <p className="es-say">
-          The Govern the Imperial Reach card on top. When the Edicts resolve, the First Regent
-          enforces it or changes it.
+          {quorum
+            ? 'The Govern the Imperial Reach card on top. When the Edicts resolve, the First Regent collects its Demand. Then the Regent with the most starports built may take its Action, and the Regent with the most cities built may change it. A tie skips either.'
+            : 'The Govern the Imperial Reach card on top. When the Edicts resolve, the First Regent enforces it or changes it.'}
         </p>
+        {quorum ? (
+          <ul className="es-tally">
+            {(['Starport', 'City'] as const).map((piece) => {
+              const { regents, most } = quorumCount(state, piece)
+              return (
+                <li key={piece}>
+                  <span>{piece === 'Starport' ? 'Starports built' : 'Cities built'}</span>
+                  {regents.length === 0
+                    ? 'no Regents'
+                    : regents.map((r) => (
+                        <b key={r.faction} className={r.faction === most ? 'most' : undefined} style={{ color: colorOf(r.faction) }}>
+                          {playerName(r.faction)} {r.built}
+                        </b>
+                      ))}
+                  {regents.length > 0 && most === undefined ? <em>nobody has the most</em> : null}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
         <div className="es-cards">
           {POLICIES.map((p) =>
             thumb(
@@ -183,6 +208,18 @@ export function EmpireSheetBody({
                 },
                 ' on',
                 'two players',
+              )
+            : null}
+          {quorum
+            ? thumb(
+                {
+                  art: fateCardArt(IMPERIAL_QUORUM)!,
+                  name: 'Imperial Quorum',
+                  kind: 'Edict',
+                  note: "The Steward's, resolved in place of Govern the Imperial Reach.",
+                },
+                ' on',
+                'in force',
               )
             : null}
         </div>
