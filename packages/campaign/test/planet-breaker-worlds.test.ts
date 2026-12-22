@@ -38,6 +38,7 @@ import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleReg
 import { describe, expect, it } from 'vitest'
 
 import {
+  ARMISTICES,
   BREAKING_WORLDS_FROM,
   COURT_SCRAP,
   FATE_ACTS,
@@ -50,6 +51,7 @@ import {
   campaignState,
   fatesForSeats,
   hammerToken,
+  membersOf,
   objectiveOf,
   preparePlanets,
   resettlePlanets,
@@ -391,6 +393,22 @@ describe('Break World', () => {
     // The Build offers nothing on a Broken World.
     const build = taking(r.state, 'Build')
     expect(asks(build, 'action/build').filter((a) => a['system'] === p)).toEqual([])
+  })
+
+  it("scraps a Member of the Commonwealth's title where a Free building was destroyed, and an Armistice keeps it from being offered", () => {
+    const base = hammered()
+    const p = planetFor(base)
+    const members = (state: GameState): GameState => withCampaignState(state, { commonwealth: { members: ['red', 'blue'], marker: undefined } })
+    const broken = (state: GameState): GameState => settled(answered(taking(state, 'Battle'), alt('break'))).state
+    const none = members(readied(held(base, p, 'red', 3), p))
+    expect(membersOf(broken(none))).toEqual(['red', 'blue'])
+    const free = sent(none, 'free', 'City', p)
+    expect(membersOf(broken(free))).toEqual(['blue'])
+    // An Armistice in the Court: a Member harms no Free building, so the break is not offered
+    // there.
+    const armistice = inSlot(free, 1, ARMISTICES[0]!)
+    expect(asks(taking(armistice, 'Battle'), 'action/guild-alt').filter(alt('break'))).toEqual([])
+    expect(asks(taking(inSlot(none, 1, ARMISTICES[0]!), 'Battle'), 'action/guild-alt').filter(alt('break'))).toHaveLength(1)
   })
 
   it('puts the Refugees card of the type on top of the Court deck, and none where it is already out', () => {

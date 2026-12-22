@@ -249,8 +249,10 @@ export function freeBuilds(state: GameState, faction: FactionId, then: Action): 
 
 /**
  * A Free building goes up. Built by the holder, it is placed damaged where anyone else controls
- * the system, by the base rule (7.2.2), judged before it lands. "When you build a Free building
- * on a planet, clear your Outrage of that planet's type": only a planet has building slots.
+ * the system, by the base rule (7.2.2), judged before it lands, unless a mode builds it fresh there
+ * (`buildsFresh`), as a Member of the Commonwealth does by a Free building. "When you build a Free
+ * building on a planet, clear your Outrage of that planet's type": only a planet has building
+ * slots.
  */
 export function performFreeBuild(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
@@ -260,7 +262,9 @@ export function performFreeBuild(state: GameState, action: Action): RuleResult {
   if (!hasLore(state, faction, BOOK_OF_LIBERATION) || !mayBuildFree(state, faction, system) || id === undefined) {
     throw new Error(`${faction} may not build a Free ${piece} in ${system} now`)
   }
-  const contested = state.colors.some((c) => c !== faction && rules(state, c, system))
+  const contested =
+    state.colors.some((c) => c !== faction && rules(state, c, system)) &&
+    state.hooks.buildsFresh?.(state, faction, piece, system) !== true
   const built: GameState = {
     ...said(
       state,

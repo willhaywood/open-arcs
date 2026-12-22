@@ -37,7 +37,7 @@ import {
   spendToken,
 } from '../resources.js'
 import { AMBITIONS } from '../state.js'
-import type { Ambition, AmbitionMarker, AmbitionWin, GameState } from '../state.js'
+import type { Ambition, AmbitionMarker, AmbitionWin, GameState, ScoringGroup } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 
 /** Card strength that declares each ambition; a 7 declares any. Exported so the AI reads it here. */
@@ -632,6 +632,113 @@ function payBonuses(
   }
 }
 
+/**
+ * The bonus city Power a win pays `faction`: 2 with fewer than two cities left on the board, 5 with
+ * none.
+ */
+const cityBonus = (state: GameState, faction: FactionId): number =>
+  (citiesInReserve(state, faction) < 2 ? 2 : 0) + (citiesInReserve(state, faction) < 1 ? 3 : 0)
+
+/** How an ambition scored for a group as one player comes out (`scoreAsOne`). */
+export interface GroupScore extends ScoringGroup {
+  /** What the group's members count to together. */
+  readonly total: number
+  /**
+   * Who is first, untied: the group, a player outside it, or the out-of-play resources of two
+   * players. `tied` where it is shared, and undefined where nobody counts anything.
+   */
+  readonly first: 'group' | 'rival' | 'phantom' | 'tied' | undefined
+  /** First and second place of every marker in the box, together. */
+  readonly pot: number
+  /**
+   * What each player is paid. A player who is paid nothing by a rule of their own is in it, with 0.
+   */
+  readonly paid: Readonly<Partial<Record<FactionId, number>>>
+  /**
+   * The player with the most by their own count, untied: who has won the ambition for everything
+   * but its Power.
+   */
+  readonly ownWin: FactionId | undefined
+}
+
+/**
+ * How `ambition` comes out where a mode scores it for a group as one player
+ * (`RuleHooks.scoresAsOne`), as the table stands now. Undefined where none does.
+ *
+ *   - The group's members put their counts together, and rank as one against every other player and
+ *     the out-of-play resources of two players.
+ *   - Only an untied first place pays. A tie pays nobody, and so does second place.
+ *   - The group is paid first and second place, split evenly. What does not divide is lost, and no
+ *     member gets bonus city Power.
+ *   - A player outside it is paid first and second place twice over, and their bonus city Power
+ *     once.
+ *
+ * It reads and changes nothing, so the screens show what the scoring will do. The leaders' traits
+ * that change a place's Power are not read: no game has both leaders and a group.
+ */
+export function scoreAsOne(state: GameState, ambition: Ambition): GroupScore | undefined {
+  const group = state.hooks.scoresAsOne?.(state, ambition)
+  if (group === undefined) return undefined
+  const { members } = group
+  const pot = state.declared.filter((d) => d.ambition === ambition).reduce((n, d) => n + d.marker.high + d.marker.low, 0)
+  const count = (f: FactionId): number => metric(state, f, ambition)
+  const most = <T>(all: readonly { readonly who: T; readonly value: number }[]): readonly T[] => {
+    const max = Math.max(0, ...all.map((s) => s.value))
+    return max === 0 ? [] : all.filter((s) => s.value === max).map((s) => s.who)
+  }
+  const phantom = { who: null, value: phantomHolding(state, ambition) }
+  const own = most<FactionId | null>([...state.factions.map((f) => ({ who: f, value: count(f) })), phantom])
+  const ownWin = own.length === 1 && own[0] !== null ? own[0] : undefined
+
+  const total = members.reduce((n, f) => n + count(f), 0)
+  const rivals = state.factions.filter((f) => !members.includes(f))
+  const leaders = most<FactionId | 'group' | null>([
+    { who: 'group', value: total },
+    ...rivals.map((f) => ({ who: f, value: count(f) })),
+    phantom,
+  ])
+  const result = { ...group, total, pot, ownWin }
+  if (leaders.length !== 1) return { ...result, first: leaders.length === 0 ? undefined : 'tied', paid: {} }
+  const first = leaders[0]!
+  if (first === null) return { ...result, first: 'phantom', paid: {} }
+  // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`). Nobody else gets more.
+  const pay = (f: FactionId, power: number): number => (scoresPower(state, f, ambition) ? power : 0)
+  if (first !== 'group') return { ...result, first: 'rival', paid: { [first]: pay(first, 2 * pot + cityBonus(state, first)) } }
+  const share = Math.floor(pot / members.length)
+  return { ...result, first: 'group', paid: Object.fromEntries(members.map((f) => [f, pay(f, share)])) }
+}
+
+/**
+ * The log's lines for an ambition scored for a group as one player. The chapter report reads them,
+ * so a change here is a change there (`chapter-report.ts` in the web app).
+ */
+function groupLines(ambition: Ambition, { name, total, first, pot, paid, ownWin }: GroupScore): readonly string[] {
+  const got = Object.entries(paid) as readonly (readonly [FactionId, number])[]
+  const own = first === 'rival' || ownWin === undefined ? [] : [`${ownWin} won ${ambition} by their own count`]
+  switch (first) {
+    case undefined:
+      return [`No one scored ${ambition}`]
+    case 'phantom':
+      return [`the out-of-play resources lead ${ambition}; no one takes first`]
+    case 'tied':
+      return [`the ${name}'s ${ambition} was tied, so it pays no power`, ...own]
+    case 'rival':
+      return got.map(([f, power]) =>
+        power === 0
+          ? `${f} won ${ambition} against the ${name} but takes no power`
+          : `${f} won ${ambition} against the ${name} for ${power} power`,
+      )
+    case 'group':
+      return [
+        `the ${name} won ${ambition} with ${total}, for ${pot} power split evenly among ${got.length}`,
+        ...got.map(([f, power]) =>
+          power === 0 ? `${f} takes no power from the ${name}'s ${ambition}` : `${f} gained ${power} power from the ${name}'s ${ambition}`,
+        ),
+        ...own,
+      ]
+  }
+}
+
 function performScore(state: GameState): RuleResult {
   const power: Partial<Record<FactionId, number>> = { ...state.power }
   const log = [...state.log]
@@ -644,6 +751,18 @@ function performScore(state: GameState): RuleResult {
     const markers = state.declared.filter((d) => d.ambition === ambition).map((d) => d.marker)
     if (markers.length === 0) continue
     scored.add(ambition)
+
+    const asOne = scoreAsOne(state, ambition)
+    if (asOne !== undefined) {
+      for (const [f, got] of Object.entries(asOne.paid) as [FactionId, number][]) power[f] = (power[f] ?? 0) + got
+      if (asOne.ownWin !== undefined) {
+        winners.push(asOne.ownWin)
+        ambitionWins.push({ faction: asOne.ownWin, ambition, power: asOne.paid[asOne.ownWin] ?? 0 })
+      }
+      log.push(...groupLines(ambition, asOne))
+      payBonuses(state, ambition, power, log)
+      continue
+    }
 
     const high = markers.reduce((n, m) => n + m.high, 0)
     const low = markers.reduce((n, m) => n + m.low, 0)
@@ -683,8 +802,7 @@ function performScore(state: GameState): RuleResult {
         // The phantom outright. Nobody takes first, and second place is still contested below.
         log.push(`the out-of-play resources lead ${ambition}; no one takes first`)
       } else {
-        const bonus =
-          (citiesInReserve(state, first) < 2 ? 2 : 0) + (citiesInReserve(state, first) < 1 ? 3 : 0)
+        const bonus = cityBonus(state, first)
         // Just (Elder, on Tyrant) and Violent (Warrior, on Empath) replace a first place outright
         // with the second-place value — HRF reassigns `p` wholesale (game-common.scala:2397), which
         // is what the card means by "don't get bonus city Power": the city bonus goes too.

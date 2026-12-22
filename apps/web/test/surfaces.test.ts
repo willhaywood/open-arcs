@@ -249,6 +249,11 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/librarians-draw')).toBe('shelf')
     expect(lone('campaign/librarians-attach')).toBe('shelf')
     expect(lone('campaign/claim-seat')).toBe('map')
+    // The kept Founder's: the marker on the track, as a declaration is, and the Court cards an
+    // Armistice and the agents under one go to.
+    expect(lone('campaign/commonwealth-mark')).toBe('ambitions')
+    expect(lone('campaign/armistice-attach')).toBe('shelf')
+    expect(lone('campaign/armistice-move')).toBe('shelf')
   })
 })
 

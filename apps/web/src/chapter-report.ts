@@ -16,7 +16,7 @@
  * Presentation-only throughout: nothing here writes state or touches the journal.
  */
 
-import { actPowerOf } from '@arcs/campaign'
+import { COMMONWEALTH, actPowerOf, commonwealthOn } from '@arcs/campaign'
 import {
   AMBITIONS,
   FACTION_IDS,
@@ -24,6 +24,7 @@ import {
   applyExternal,
   decodeAction,
   metric,
+  scoreAsOne,
   startGame,
 } from '@arcs/engine'
 import type {
@@ -41,10 +42,33 @@ import { fateSheet, fateSheets } from './fates.js'
 /** One faction's outcome in one scored ambition. */
 export interface AmbitionAward {
   readonly faction: FactionId
-  readonly place: 'first' | 'second' | 'tied'
+  /** `share` is a Member's part of what the Commonwealth won. */
+  readonly place: 'first' | 'second' | 'tied' | 'share'
   readonly power: number
   /** The "(their leader)" suffix: a demotion (Just/Violent/Academic) or Proud's zero. */
   readonly demoted: boolean
+}
+
+/**
+ * Campaign: how an ambition with the Commonwealth Ambition marker came out, its Members counted as
+ * one player (docs/29 section 9).
+ */
+export interface CommonwealthResult {
+  /**
+   * `won` by the Commonwealth, and shared among its Members; `beaten` by a player outside it, who
+   * is paid double; `tied` for first, which pays nobody; or `none`, where nobody counted anything
+   * or the out-of-play resources led.
+   */
+  readonly outcome: 'won' | 'beaten' | 'tied' | 'none'
+  /** What its Members came to together. */
+  readonly total: number
+  /** First and second place together, which it splits. Set where it won. */
+  readonly pot: number | undefined
+  /**
+   * Who won it by their own count, for everything but its Power. Set where the Power went
+   * otherwise.
+   */
+  readonly ownWin: FactionId | undefined
 }
 
 export interface AmbitionResult {
@@ -57,6 +81,8 @@ export interface AmbitionResult {
   readonly noOneScored: boolean
   /** Pre-scoring holdings, `metric` per faction, zeros dropped. */
   readonly holdings: readonly { faction: FactionId; value: number }[]
+  /** Campaign: set for the ambition the Commonwealth Ambition marker was on. */
+  readonly commonwealth: CommonwealthResult | undefined
 }
 
 export interface ChapterReport {
@@ -108,6 +134,13 @@ const SECOND_DEMOTED = new RegExp(`^${F} placed second in ${A} but takes no powe
 const TIED = new RegExp(`^${F} tied ${A} for (\\d+) power$`)
 const TIED_DEMOTED = new RegExp(`^${F} tied ${A} but takes no power \\(their leader\\)$`)
 const NO_ONE = new RegExp(`^No one scored ${A}$`)
+/* The same scoring with the Commonwealth's Members as one player. */
+const SHARED = new RegExp(`^the ${COMMONWEALTH} won ${A} with (\\d+), for (\\d+) power split evenly among \\d+$`)
+const SHARE = new RegExp(`^${F} gained (\\d+) power from the ${COMMONWEALTH}'s ${A}$`)
+const NO_SHARE = new RegExp(`^${F} takes no power from the ${COMMONWEALTH}'s ${A}$`)
+const BEAT = new RegExp(`^${F} won ${A} against the ${COMMONWEALTH} (?:for (\\d+) power|but takes no power)$`)
+const TIED_ALL = new RegExp(`^the ${COMMONWEALTH}'s ${A} was tied, so it pays no power$`)
+const OWN_WIN = new RegExp(`^${F} won ${A} by their own count$`)
 const PHANTOM_FIRST = new RegExp(`^the out-of-play resources lead ${A}; no one takes first$`)
 const PHANTOM_SECOND = new RegExp(`^the out-of-play resources place second in ${A}$`)
 const PHANTOM_TIE = new RegExp(`^the out-of-play resources tie ${A}$`)
@@ -124,18 +157,25 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
   const phantom = new Map<Ambition, ('first' | 'second' | 'tied')[]>()
   const noOne = new Set<Ambition>()
   const cleanup = { trophies: false, captives: false }
+  /** The ambition with the Commonwealth Ambition marker, and what the log says of it. */
+  const marked = commonwealthOn(prev)
+  let shared: CommonwealthResult = {
+    outcome: 'none',
+    total: marked === undefined ? 0 : (scoreAsOne(prev, marked)?.total ?? 0),
+    pot: undefined,
+    ownWin: undefined,
+  }
 
-  const award = (m: RegExpMatchArray, place: AmbitionAward['place'], demoted: boolean): void => {
-    const ambition = m[2] as Ambition
-    const list = awards.get(ambition) ?? []
-    list.push({
+  const give = (ambition: Ambition, given: AmbitionAward): void => {
+    awards.set(ambition, [...(awards.get(ambition) ?? []), given])
+  }
+  const award = (m: RegExpMatchArray, place: AmbitionAward['place'], demoted: boolean): void =>
+    give(m[2] as Ambition, {
       faction: m[1] as FactionId,
       place,
       power: demoted && m[3] === undefined ? 0 : Number(m[3] ?? 0),
       demoted,
     })
-    awards.set(ambition, list)
-  }
   const occupy = (m: RegExpMatchArray, place: 'first' | 'second' | 'tied'): void => {
     const ambition = m[1] as Ambition
     phantom.set(ambition, [...(phantom.get(ambition) ?? []), place])
@@ -155,6 +195,17 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
     else if ((m = line.match(PHANTOM_FIRST)) !== null) occupy(m, 'first')
     else if ((m = line.match(PHANTOM_SECOND)) !== null) occupy(m, 'second')
     else if ((m = line.match(PHANTOM_TIE)) !== null) occupy(m, 'tied')
+    else if ((m = line.match(SHARED)) !== null) {
+      shared = { ...shared, outcome: 'won', total: Number(m[2]), pot: Number(m[3]) }
+    } else if ((m = line.match(SHARE)) !== null) {
+      give(m[3] as Ambition, { faction: m[1] as FactionId, place: 'share', power: Number(m[2]), demoted: false })
+    } else if ((m = line.match(NO_SHARE)) !== null) {
+      give(m[2] as Ambition, { faction: m[1] as FactionId, place: 'share', power: 0, demoted: false })
+    } else if ((m = line.match(BEAT)) !== null) {
+      shared = { ...shared, outcome: 'beaten' }
+      give(m[2] as Ambition, { faction: m[1] as FactionId, place: 'first', power: Number(m[3] ?? 0), demoted: false })
+    } else if (TIED_ALL.test(line)) shared = { ...shared, outcome: 'tied' }
+    else if ((m = line.match(OWN_WIN)) !== null) shared = { ...shared, ownWin: m[1] as FactionId }
     else if ((m = line.match(CLEANUP)) !== null) {
       cleanup.trophies ||= m[1]!.includes('trophies')
       cleanup.captives ||= m[1]!.includes('captives')
@@ -175,6 +226,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
       holdings: prev.factions
         .map((faction) => ({ faction, value: metric(prev, faction, ambition) }))
         .filter((h) => h.value > 0),
+      commonwealth: ambition === marked ? shared : undefined,
     })
   }
 

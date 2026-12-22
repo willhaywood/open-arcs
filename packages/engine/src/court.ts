@@ -101,6 +101,11 @@ export const IMPERIAL_DEFECTORS = 'f07-10'
  * Admiral sets up, and what it does is the mode's to resolve.
  */
 export const COMMAND_CHAOS = 'f07-13'
+/**
+ * The Founder's Armistice (docs/29 section 9). It is printed twice, and the other, f02-17, plays as
+ * this one.
+ */
+export const ARMISTICE = 'f02-16'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -467,10 +472,14 @@ export const CARRIED_VOX: readonly CourtCard[] = [
 ]
 
 /**
- * Vox cards a fate shuffles into the Court deck as it sets up for Act II. Each has a Crisis, and is
- * the mode's to resolve, secured or not.
+ * Vox cards a fate brings into the Court as it sets up for Act II: one shuffled into the deck, and
+ * two that a law puts there one at a time. Each is the mode's to resolve, secured or not.
  */
-export const FATE_VOX: readonly CourtCard[] = [vox(COMMAND_CHAOS, 'Command Chaos')]
+export const FATE_VOX: readonly CourtCard[] = [
+  vox(COMMAND_CHAOS, 'Command Chaos'),
+  vox(ARMISTICE, 'Armistice'),
+  { ...vox('f02-17', 'Armistice'), printingOf: ARMISTICE },
+]
 
 const BY_ID = new Map(
   [...BASE_COURT, ...CAMPAIGN_VOX, IMPERIAL_COUNCIL, ...FATE_GUILD, ...CARRIED_GUILD, ...CARRIED_VOX, ...FATE_VOX].map(

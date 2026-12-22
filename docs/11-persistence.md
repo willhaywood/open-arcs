@@ -149,6 +149,7 @@ The versions so far, all named after the fact:
 | 27 | PR #193 | and the Caretaker, for a player who keeps it; Plot to Kidnap's Crisis takes The Young Light past another attached card |
 | 28 | PR #194 | and the Believer, for a player who keeps it |
 | 29 | PR #195 | and the Magnate, for a player who keeps it |
+| 30 | PR #196 | and the Founder, for a player who keeps it |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -231,6 +232,11 @@ Version 29 builds the seventh, the Magnate (docs/29 section 8), for a game that 
 supply counts as a player's by a Monopoly, Warlord counts Weapons, a Summit asks for a consent more,
 and an edict is added, only once its own setup has brought them into play. What the engine reads of
 a Cartel's supply is what it read before, so a base game's journal replays as it did.
+
+Version 30 builds the eighth and last, the Founder (docs/29 section 9), for a game that begins under
+it. Players score as one, build at a Free starport, lose a title and find a harm barred only once
+its own setup has made them Members, so an older game's Free States are as they were. With no
+Members the engine's scoring takes the path it took before.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

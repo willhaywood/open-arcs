@@ -33,6 +33,7 @@
  * hiding an Ask nothing could draw.
  */
 
+import { breakDisgraces } from '@arcs/campaign'
 import { SUIT_ACTIONS, courtCard, guildAlt } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, StandardAction, Suit } from '@arcs/engine'
 import { useEffect, useState } from 'react'
@@ -267,7 +268,10 @@ export function ActionTray({
           // The alt's own label carries an em-dash gloss; the head of it is the action's name.
           label: String(a['label'] ?? m.id).split(' — ')[0]!,
           action: a,
-          cost: `instead of a ${m.on}`,
+          cost:
+            m.id === 'break' && breakDisgraces(state, faction)
+              ? `instead of a ${m.on}, and ends your Commonwealth membership`
+              : `instead of a ${m.on}`,
         }
       }),
     })

@@ -215,6 +215,10 @@ const RAID = ['battle/raid-take', 'battle/settle']
  * `campaign/librarians-draw` (the kept Caretaker's Librarians) shows the one card that refilled the
  * Court, to attach a lore card to or not, and `campaign/librarians-attach`, its Crisis, picks a court
  * card to attach Librarians to. Same `slot` field for both.
+ *
+ * `campaign/armistice-attach` (the kept Founder's Call for Armistice) picks a court card to attach
+ * an Armistice to, and `campaign/armistice-move` the card each agent of a secured Armistice goes
+ * to. Same `slot` field for both, and the agents on each card are what the second turns on.
  */
 export const SHELF = [
   'action/influence',
@@ -228,6 +232,8 @@ export const SHELF = [
   'campaign/claim-fief',
   'campaign/librarians-draw',
   'campaign/librarians-attach',
+  'campaign/armistice-attach',
+  'campaign/armistice-move',
 ]
 
 /**
@@ -399,6 +405,8 @@ const MAP = [
  * every declare there: the standard lead-card declare, Populist Demands' free one, and Galactic
  * Bards' — the row being claimed is on screen in all three, and the board's hint bar carries
  * "Do not declare".
+ *
+ * And the kept Founder's Commonwealth Ambition marker, asked as they declare: it goes on that row.
  */
 const AMBITIONS_SURFACE = [
   'vox/populist',
@@ -408,6 +416,7 @@ const AMBITIONS_SURFACE = [
   'turn/bards-skip',
   'campaign/lesser-regent-declare',
   'campaign/witness-declare',
+  'campaign/commonwealth-mark',
 ]
 
 const TRAY = ['action/take', 'action/guild-alt']

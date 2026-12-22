@@ -35,6 +35,14 @@ import { spawnReady } from './blight-speaker.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
 import { afterCapture, chaosPending } from './command-chaos.js'
+import {
+  armisticeForbids,
+  commonwealthOnDeclare,
+  commonwealthScores,
+  memberBuildsFresh,
+  memberBuildsIn,
+  memberUses,
+} from './commonwealth.js'
 import { campaignCourtSlots } from './court.js'
 import { doctrineSides, idealForbids, placeIdeal } from './doctrine.js'
 import { frozenOf, trustHolding } from './edicts.js'
@@ -166,7 +174,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * and Stone-Speakers last, since it may end the turn. Faithful Disciples adds a pip to the
    * card's actions (`believer.ts`), so it wraps them directly and the others come before it.
    * People's Hero is lore (`peoples-hero.ts`), so any player may come to hold it beside one of
-   * them. It changes nothing the others read, and goes before them all.
+   * them. It changes nothing the others read, and goes before them all. The Founder's Commonwealth
+   * Ambition marker is asked about first (`commonwealth.ts`), while the declaration is what the
+   * table is looking at.
    */
   afterDeclare(state, faction, then) {
     const disciples = disciplesOnDeclare(state, faction, then)
@@ -174,7 +184,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const stone = stoneOnDeclare(state, faction, inner)
     const league = leagueOnDeclare(state, faction, stone ?? inner)
     const own = paradeOnDeclare(state, faction, league ?? stone ?? inner) ?? league ?? stone ?? disciples
-    return heroOnDeclare(state, faction, own ?? then) ?? own
+    const all = heroOnDeclare(state, faction, own ?? then) ?? own
+    return commonwealthOnDeclare(state, faction, all ?? then) ?? all
   },
 
   /*
@@ -337,6 +348,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     oathForbids(state, faction, ambition) ?? idealForbids(state, faction, ambition),
   scoresPower: oathForbids,
 
+  // Commonwealth Ambition: "All Members of the Commonwealth combine ambition values into the
+  // Commonwealth to determine place for gaining Power", in the ambition its marker is on
+  // (`commonwealth.ts`).
+  scoresAsOne: commonwealthScores,
+
   // Golems: "When a Golem is spent or discarded, flip it to Sleeping and place it in a Rival's
   // empty resource slot", before play goes on (`caretaker.ts`). And Imperial Officers: "Bury this
   // if you are an Outlaw" (`admiral.ts`). And Sycophants' ships, once its holder has provoked
@@ -448,6 +464,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Book of Liberation: "You cannot harm Free buildings." The Free States have no other pieces.
     if (target === 'free' && hasLore(state, attacker, BOOK_OF_LIBERATION)) return false
     if (underTruce(state, attacker, target, s)) return false
+    // Not a law: an Armistice in the Court, "Members of the Commonwealth cannot harm each other or
+    // Free buildings" (`commonwealth.ts`).
+    if (armisticeForbids(state, attacker, target)) return false
     return undefined
   },
 
@@ -500,6 +519,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Repairs beyond a player's own pieces (campaign rulebook p10 and p15): a regent repairs
    * Imperial ships where the Presence Law lets it command them (anywhere, for Imperial
    * Officers' holder on their turn), and whoever controls a system repairs the Free buildings in it.
+   * So does a Member of the Commonwealth, wherever the Empire does not control them
+   * (`commonwealth.ts`).
    */
   mayRepair(state, faction, piece) {
     const s = systemOf(state, piece)
@@ -508,7 +529,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     if (owner === 'empire') {
       return isRegent(state, faction) && (present(state, faction, s) || commandsAnywhere(state, faction))
     }
-    if (owner === 'free') return rules(state, faction, s)
+    if (owner === 'free') return rules(state, faction, s) || memberUses(state, faction, s)
     return undefined
   },
 
@@ -518,12 +539,21 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * controls the system (`ruleValue`, above). Imperial Officers' holder commands the fleet with no
    * Loyal piece there, so on their turn they build at any Imperial ship, a damaged one too, as the
    * reference implementation offers it (`admiral.ts`).
+   *
+   * Commonwealth Membership: a Member builds beside a Free building the Empire does not control as
+   * beside a Loyal one, and what they build that way is fresh (`commonwealth.ts`).
    */
-  mayBuildIn: (state, faction, s) => (commandsAnywhere(state, faction) && present(state, 'empire', s) ? true : undefined),
+  mayBuildIn: (state, faction, s) =>
+    commandsAnywhere(state, faction) && present(state, 'empire', s) ? true : memberBuildsIn(state, faction, s),
+  buildsFresh: memberBuildsFresh,
 
-  /* A Free starport builds ships and launches catapults for whoever controls its system (p15). */
+  /*
+   * A Free starport builds ships and launches catapults for whoever controls its system (p15), and
+   * for a Member of the Commonwealth where the Empire does not (`commonwealth.ts`).
+   */
   mayUseStarport(state, faction, starport, s) {
-    return parseFigureId(starport).color === 'free' ? rules(state, faction, s) : undefined
+    if (parseFigureId(starport).color !== 'free') return undefined
+    return rules(state, faction, s) || memberUses(state, faction, s)
   },
 
   /*
@@ -573,8 +603,17 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Truce binds a Regent Lord all the same (the titles' FAQ), so it is read after it.
     const fief = inFiefOf(state, faction, s)
     // A Free city is taxed by whoever controls its system, and has no agent to give up. Empath's
-    // Bond taxes "any cities like they are Loyal", and a Free city is one of any.
-    if (owner === 'free') return rules(state, faction, s) || loreActive(state, faction, EMPATHS_BOND) || array || fief
+    // Bond taxes "any cities like they are Loyal", and a Free city is one of any. So does a Member
+    // of the Commonwealth, one the Empire does not control (`commonwealth.ts`).
+    if (owner === 'free') {
+      return (
+        rules(state, faction, s) ||
+        loreActive(state, faction, EMPATHS_BOND) ||
+        array ||
+        fief ||
+        memberUses(state, faction, s)
+      )
+    }
     if (underTruce(state, faction, owner, s)) return false
     return array || fief ? true : undefined
   },

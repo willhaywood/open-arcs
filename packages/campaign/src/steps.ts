@@ -15,7 +15,19 @@
  * Court's are `court.ts`, and the Edicts' are `edicts.ts`.
  */
 
-import { CAMPAIGN_VOX, CARRIED_VOX, Continue as C, CourtPile, FATE_VOX, Location, contentsOf, courtSlots, parseFigureId } from '@arcs/engine'
+import {
+  ARMISTICE,
+  CAMPAIGN_VOX,
+  CARRIED_VOX,
+  Continue as C,
+  CourtPile,
+  FATE_VOX,
+  Location,
+  contentsOf,
+  courtSlots,
+  parseFigureId,
+  rulesOf,
+} from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { sparedBlightCrisis } from './control.js'
@@ -73,10 +85,12 @@ export function blightGround(state: GameState): { struck: SystemId[]; quiet: Sys
 }
 
 /**
- * Whether a Court card is one of the campaign's Vox cards, each of which has a Crisis: Act I's,
- * those an Act I Resolution card carries into Act II, and those a kept fate's setup adds then.
+ * Whether a Court card is one of the campaign's Vox cards that has a Crisis: Act I's, those an Act
+ * I Resolution card carries into Act II, and those a kept fate's setup adds then. All of them do
+ * but an Armistice, which says it has none (`commonwealth.ts`).
  */
 export function hasCrisis(card: string): boolean {
+  if (rulesOf(card) === ARMISTICE) return false
   return [CAMPAIGN_VOX, CARRIED_VOX, FATE_VOX].some((cards) => cards.some((c) => c.id === card))
 }
 

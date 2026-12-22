@@ -11,6 +11,9 @@ import {
   ADMIRAL_OBJECTIVE,
   ADVOCATES_DEMAND,
   ADVOCATE_OBJECTIVE,
+  CALL_FOR_ARMISTICE,
+  COMMONWEALTH_AMBITION,
+  COMMONWEALTH_MEMBERSHIP,
   DOCTRINAL_FAITH,
   FATE,
   FATES,
@@ -55,7 +58,7 @@ import {
   startGame,
   supplyOf,
 } from '@arcs/engine'
-import type { FactionId, FaithfulSide, GameState, Resource } from '@arcs/engine'
+import type { Ambition, FactionId, FaithfulSide, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -274,10 +277,9 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act II, as the development option deals it: fates kept from Act I and not built for it.
+    // Act III: no fate is built for it. Every one is for Act II.
     const base = campaign(FOUR)
-    const unbuilt = { red: 'founder' } as const
-    const state = withCampaignState({ ...base, act: 2 }, { fates: unbuilt, objectives: {} })
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'founder' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -303,11 +305,11 @@ describe('a fate, read off the game', () => {
       start: 14,
       cards: [{ id: SPORE_SHIPS, name: 'Spore Ships', kind: 'guild', holder: 'red', where: 'held by red' }],
     })
-    // The band on its board, and a kept Founder beside it, which is played inert.
+    // The band on its board, and a kept Founder's beside it.
     const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
     expect(html).toContain('Contact an Ancient Intelligence')
     expect(html).toContain('5/14')
-    expect(fateSheet(state, 'blue')!.objective).toBe('not built yet')
+    expect(fateSheet(state, 'blue')!.objective).toBe('Distribute Power Fairly')
   })
 
   it('reads the Planet Breaker in Act II: its marker from 12, and Sycophants held', () => {
@@ -636,6 +638,76 @@ describe('the Magnate kept for Act II', () => {
   })
 })
 
+describe('the Founder kept for Act II', () => {
+  /** White the Founder, kept for Act II, with the laws and the edict, and these Members. */
+  const founder = (members: FactionId[] = FOUR, marker?: Ambition): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const { fates } = campaignState(base)
+    return withCampaignState(
+      { ...base, act: 2 },
+      {
+        laws: [COMMONWEALTH_AMBITION, COMMONWEALTH_MEMBERSHIP],
+        edicts: [CALL_FOR_ARMISTICE],
+        commonwealth: { members, marker },
+        fates: { ...fates, red: fates.white, white: 'founder' },
+        objectives: { white: 10 },
+      },
+    )
+  }
+  const art = (path: string): string => path.replace(/^.*game-assets\//, '')
+
+  it("has the act's objective, and reads its laws, its titles, its edict and the Armistices", () => {
+    const sheet = fateSheet(founder(['red', 'white']), 'white')
+    expect(sheet).toMatchObject({ act: 2, objective: 'Distribute Power Fairly', left: 10, start: 16, members: ['red', 'white'] })
+    const court = 'into the Court when a Member attaches it, by Call for Armistice'
+    const faces = fateFaces('founder', sheet).map((f) => [f.label, art(f.art), f.note])
+    expect(faces.slice(0, 10)).toEqual([
+      ['Objective', 'f02/f02-12b.webp', undefined],
+      ['Fate card', 'fate/fate02.webp', undefined],
+      ['Setup', 'f02/f02-12a.webp', undefined],
+      ['Commonwealth Ambition', 'f02/f02-14.webp', 'a law in force for every player'],
+      ['Commonwealth Membership', 'f02/f02-22.webp', 'a law in force for every player'],
+      ['Founder of the Commonwealth', 'f02/f02-13.webp', 'held by the Founder'],
+      ['Member of the Commonwealth', 'f02/f02-18.webp', 'held by red, white'],
+      ['Call for Armistice', 'f02/f02-15.webp', 'an edict in the rules booklet'],
+      ['Armistice', 'f02/f02-16.webp', court],
+      ['Armistice', 'f02/f02-17.webp', court],
+    ])
+    // What Act I gave it is still theirs, and is read after them.
+    expect(faces.slice(10).map(([label]) => label)).toEqual(['Parade Fleets', 'Book of Liberation'])
+    const member = (s: typeof sheet): string | undefined => fateFaces('founder', s, 2).find((f) => f.label === 'Member of the Commonwealth')?.note
+    expect(member(undefined)).toBe('held by every player until they harm a Free building')
+    expect(member(fateSheet(founder([]), 'white'))).toBe('held by nobody now')
+    expect(fateFaces('founder', undefined, 1).map((f) => f.label)).not.toContain('Member of the Commonwealth')
+  })
+
+  it("has each player's titles on their board, and the marker with the Founder until it is put down", () => {
+    const boards = (state: GameState): string =>
+      renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'white' })).replaceAll('&#x27;', "'")
+    const pills = (state: GameState): string[] => [...boards(state).matchAll(/title="((?:Founder|Member) of the Commonwealth — [^"]*)"/g)].map((m) => m[1]!)
+    const member = (f: string): string =>
+      `Member of the Commonwealth — ${f} acts with Free buildings the Empire does not control as if they were Loyal, until they harm one. Click to read`
+    // The board in play comes first.
+    expect(pills(founder(['red', 'white']))).toEqual([
+      'Founder of the Commonwealth — white has the Commonwealth Ambition marker, and may put it on an ambition they declare. Click to read',
+      member('white'),
+      member('red'),
+    ])
+    expect(boards(founder())).toContain('aria-label="Commonwealth Ambition"')
+    const down = founder(['red'], 'Tycoon')
+    expect(pills(down)[0]).toContain('the Commonwealth Ambition marker is on Tycoon, and comes back once it is scored')
+    expect(boards(down)).not.toContain('aria-label="Commonwealth Ambition"')
+    expect(boards(campaign(FOUR))).not.toContain('of the Commonwealth')
+  })
+
+  it('has its edict and its laws on the Empire sheet', () => {
+    const sheet = (state: GameState): string => renderToStaticMarkup(createElement(EmpireSheetBody, { state, onArt: noop, onFate: noop }))
+    const html = sheet(founder())
+    for (const card of ['f02-14', 'f02-15', 'f02-22']) expect(html).toContain(`f02/${card}.webp`)
+    expect(sheet(withCampaignState(founder(), { laws: undefined, edicts: undefined }))).not.toContain('f02-')
+  })
+})
+
 describe("a fate's own ability card, named off the table", () => {
   it('is named by its id, for the card actions it offers; any other card is none', () => {
     expect(abilityName('f11-03a')).toBe('Hammer Fragments')
@@ -782,7 +854,7 @@ describe('the fate reader', () => {
       ['Pirate Fleet', 'f12/f12-03.webp'],
     ])
     expect(readInFull('founder')).toBe(true)
-    expect(readInFull('founder', 2)).toBe(false)
+    expect(readInFull('founder', 2)).toBe(true)
     for (const act of [1, 2] as const) {
       expect(fateFaces('blight-speaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
         ['Objective', 'f13/f13-01b.webp'],
@@ -804,7 +876,7 @@ describe('the fate reader', () => {
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {
     const faces = (fate: 'founder') =>
       fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('founder')).toEqual(['f02/f02-12b.webp', 'fate/fate02.webp', 'f02/f02-12a.webp'])
+    expect(faces('founder').slice(0, 3)).toEqual(['f02/f02-12b.webp', 'fate/fate02.webp', 'f02/f02-12a.webp'])
     // An Act II fate reads the same for either act: its first card is its Act II card.
     expect(actTwoArt('pirate')).toEqual(fateArt('pirate'))
     const html = renderToStaticMarkup(

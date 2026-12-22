@@ -219,7 +219,7 @@ function setUpWarden(state: GameState, faction: FactionId, then: Action): RuleRe
 // --- Claims of Nobility: Claim Fief ----------------------------------------------------------------
 
 /** The Court slots with a card in them, the Council's among them. */
-const courtSlotsHeld = (state: GameState): number[] =>
+export const courtSlotsHeld = (state: GameState): number[] =>
   [0, ...courtSlots(state.factions.length)].filter((n) => (state.courtCards.contents.get(CourtPile.slot(n)) ?? []).length > 0)
 
 /**

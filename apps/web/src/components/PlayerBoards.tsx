@@ -39,17 +39,22 @@ import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotGroupInfo, SlotInfo } from '../slots.js'
 import {
   CLUES_TO_THE_PORTAL,
+  FOUNDER_OF_THE_COMMONWEALTH,
   arsenalOf,
   HEARTH,
   LORD_TITLES,
+  MEMBER_TITLES,
   MONOPOLIES,
   POLICY_NAME,
   campaignState,
+  commonwealthOn,
   fateInfo,
   favorsOf,
   fiefsOf,
+  founderOfCommonwealth,
   leagueHolder,
   hoardTokens,
+  isMember,
   leagueTokens,
   monopolist,
   portalSearch,
@@ -59,7 +64,7 @@ import {
   wellTokens,
 } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
-import type { Continue, FactionId, GameState, Resource } from '@arcs/engine'
+import type { Ambition, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
@@ -69,6 +74,7 @@ import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
 import { colorOf, figureArt, numberText } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
+import { CommonwealthMark } from './CommonwealthMark.js'
 import { EmpireSheet, STANDING_MARK, STANDING_MEANS } from './EmpireSheet.js'
 import { FateReader } from './FateReader.js'
 import { FlagshipPanel, flagshipOn, flagshipPicks } from './FlagshipPanel.js'
@@ -137,6 +143,8 @@ interface FactionBoard {
   fiefs: readonly Fief[]
   /** Campaign only: the Monopolies this player has, each with what is left in that supply. */
   monopolies: readonly HeldMonopoly[]
+  /** Campaign only: whether this player is a Member of the Commonwealth, and its Founder. */
+  commonwealth: Commonwealth
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -173,6 +181,21 @@ interface Fief {
   cluster: number
   vassals: readonly FactionId[]
 }
+
+/** A player's titles in the Commonwealth, of a kept Founder's game (`commonwealth.ts`). */
+interface Commonwealth {
+  /** Whether they are a Member still. */
+  member: boolean
+  /**
+   * Whether they are its Founder, and where its Ambition marker is: with them, or on an ambition.
+   */
+  founder: { marker: Ambition | undefined } | undefined
+}
+
+const commonwealthOf = (state: GameState, faction: FactionId): Commonwealth => ({
+  member: isMember(state, faction),
+  founder: founderOfCommonwealth(state) === faction ? { marker: commonwealthOn(state) } : undefined,
+})
 
 /** A Monopoly a player has, and the supply it counts as theirs (`monopolies.ts`). */
 interface HeldMonopoly {
@@ -235,6 +258,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     clues: cluesHeld(state, faction),
     fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
     monopolies: monopoliesHeld(state, faction),
+    commonwealth: commonwealthOf(state, faction),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     flagship: flagshipOn(state, faction),
@@ -744,7 +768,7 @@ function hearthOnCard(golems: readonly TokenArt[]): OnCard {
  * cannot be identified — and clicking opens the same reader the draft used.
  */
 function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element | null {
-  const held = board.lore.length + board.fiefs.length + board.monopolies.length
+  const held = board.lore.length + board.fiefs.length + board.monopolies.length + Number(board.commonwealth.member)
   if (board.leader === undefined && board.fate === undefined && held === 0) {
     return null
   }
@@ -779,6 +803,8 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
       {board.monopolies.map((monopoly) => (
         <MonopolyPill key={monopoly.id} monopoly={monopoly} holder={board.faction} />
       ))}
+      {/* Campaign: their titles in the kept Founder's Commonwealth. */}
+      <CommonwealthPills titles={board.commonwealth} holder={board.faction} />
     </div>
   )
 }
@@ -826,6 +852,63 @@ function MonopolyPill({ monopoly, holder }: { monopoly: HeldMonopoly; holder: Fa
         <b>{supply}</b>
       </button>
       {open ? <FateReader fate="magnate" act={2} first={id} onClose={() => setOpen(false)} /> : null}
+    </>
+  )
+}
+
+/**
+ * Campaign: a player's titles in the kept Founder's Commonwealth. The Founder's has the
+ * Commonwealth Ambition marker on it until they put it on an ambition. A Member who harms a Free
+ * building loses that title for good, so the board says who still has one.
+ */
+function CommonwealthPills({ titles, holder }: { titles: Commonwealth; holder: FactionId }): JSX.Element {
+  const [open, setOpen] = useState<string | null>(null)
+  const { member, founder } = titles
+  const name = playerName(holder)
+  const pills = [
+    ...(founder === undefined
+      ? []
+      : [
+          {
+            id: FOUNDER_OF_THE_COMMONWEALTH,
+            label: 'Founder of the Commonwealth',
+            title:
+              founder.marker === undefined
+                ? `${name} has the Commonwealth Ambition marker, and may put it on an ambition they declare`
+                : `the Commonwealth Ambition marker is on ${founder.marker}, and comes back once it is scored`,
+            mark: founder.marker === undefined,
+          },
+        ]),
+    ...(member
+      ? [
+          {
+            id: MEMBER_TITLES[0]!,
+            label: 'Member of the Commonwealth',
+            title: `${name} acts with Free buildings the Empire does not control as if they were Loyal, until they harm one`,
+            mark: false,
+          },
+        ]
+      : []),
+  ]
+  return (
+    <>
+      {pills.map((pill) => (
+        <button
+          key={pill.id}
+          type="button"
+          className="pb-guild pb-drafted lore pb-title"
+          title={`${pill.label} — ${pill.title}. Click to read`}
+          onClick={() => setOpen(pill.id)}
+        >
+          {pill.mark ? (
+            <span className="pb-guild-suit">
+              <CommonwealthMark />
+            </span>
+          ) : null}
+          <span className="pb-guild-name">{pill.label}</span>
+        </button>
+      ))}
+      {open === null ? null : <FateReader fate="founder" act={2} first={open} onClose={() => setOpen(null)} />}
     </>
   )
 }

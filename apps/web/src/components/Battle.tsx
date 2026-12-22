@@ -21,7 +21,7 @@
  * cosmetic and never decides a face.
  */
 
-import { flagshipSystem, harmProvokes } from '@arcs/campaign'
+import { flagshipSystem, harmDisgraces, harmProvokes } from '@arcs/campaign'
 import { isFaction } from '@arcs/engine'
 import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@arcs/engine'
 import { useMemo, useState } from 'react'
@@ -117,6 +117,7 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
           cancel={cancel}
           flagship={isFaction(faction as ColorId) && flagshipSystem(state, faction as FactionId) === system}
           feudal={harmProvokes(state, faction as FactionId, enemy as ColorId, system)}
+          disgraces={harmDisgraces(state, faction as FactionId, enemy as ColorId)}
         >
           <Forces state={state} system={system} faction={faction} enemy={enemy} />
         </DiceGather>
@@ -336,6 +337,7 @@ function DiceGather({
   cancel,
   flagship,
   feudal,
+  disgraces,
   children,
 }: {
   rolls: readonly Action[]
@@ -344,6 +346,8 @@ function DiceGather({
   flagship: boolean
   /** Campaign: what Feudal Law makes this attack Provoke Outrage with, where it is between Lord and Vassal. */
   feudal: readonly string[] | undefined
+  /** Campaign: this attack ends the attacker's title as a Member of the Commonwealth. */
+  disgraces: boolean
   /** The two fleets. Rendered just above the footer, where they also sit during assignment, so
       they hold the same place on screen as the window moves from gathering to resolving. */
   children: React.ReactNode
@@ -392,6 +396,12 @@ function DiceGather({
         <div className="da-note">
           Feudal Law: a Lord and their Vassal. This attack provokes Outrage with the Fief&rsquo;s cities, hits or none:{' '}
           {feudal.length === 0 ? 'it has none now' : feudal.join(', ')}.
+        </div>
+      ) : null}
+      {disgraces ? (
+        <div className="da-note">
+          Commonwealth Membership: a battle with the Free States harms their buildings, hits or none. You
+          will no longer be a Member of the Commonwealth, and cannot become one again.
         </div>
       ) : null}
       <div className="da-prompt">

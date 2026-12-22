@@ -28,6 +28,7 @@
 
 import {
   CAMPAIGN_VOX,
+  ARMISTICE,
   COMMAND_CHAOS,
   Continue as C,
   CourtPile,
@@ -85,6 +86,7 @@ import { buryAuthorityOfOutlaws } from './steward.js'
 import { empireFalls } from './steward-cards.js'
 import { defectorsCrisis, defectorsSecured } from './admiral-cards.js'
 import { chaosCrisis, chaosSecured } from './command-chaos.js'
+import { armisticeSecured } from './commonwealth.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
@@ -1056,6 +1058,9 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return defectorsSecured(state, faction, card, then)
     case COMMAND_CHAOS:
       return chaosSecured(state, faction, then)
+    case ARMISTICE:
+      // Its agents were moved before it was taken (`module.ts`), and it is not discarded.
+      return armisticeSecured(state, card, then as Action)
     default:
       return undefined
   }

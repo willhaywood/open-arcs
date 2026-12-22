@@ -11,6 +11,7 @@
  * leader is ringed only when genuinely ahead and a tie is shown as a tie.
  */
 
+import { ARMISTICES } from '@arcs/campaign'
 import { CourtPile, contentsOf, courtSlots } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 import { useState } from 'react'
@@ -22,6 +23,14 @@ import { store, useBotUi } from '../store.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
+
+/** What a card attached to a Court card does there. An Armistice alone is not taken with it. */
+export function attachedNote(id: string, name: string): string {
+  return ARMISTICES.includes(id)
+    ? `${name}: while it is in the Court, Members of the Commonwealth cannot harm each other or Free buildings. ` +
+        'Whoever secures this card moves its agents to other Court cards first, and it goes back under its edict.'
+    : `${name}: whoever secures this card takes it too.`
+}
 
 export function CourtPanel({ state }: { state: GameState }): JSX.Element {
   const slots = railSlots(state, courtSlots(state.factions.length)).map((n) => readSlot(state, n))
@@ -168,7 +177,7 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               {zoomed.attached.map((a) => (
                 <div key={a.id} className="cm-attached">
                   <img src={courtArt(a.id, state)} alt="" />
-                  <span>{a.name}: whoever secures this card takes it too.</span>
+                  <span>{attachedNote(a.id, a.name)}</span>
                 </div>
               ))}
             </>

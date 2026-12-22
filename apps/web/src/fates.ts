@@ -14,12 +14,14 @@ import {
   BLIGHT_SPEAKER_OBJECTIVE,
   CARETAKER_OBJECTIVE,
   FATE,
+  commonwealthInPlay,
   faithInForce,
   faithfulStack,
   ADVOCATE_ACT_TWO_OBJECTIVE,
   CARETAKER_ACT_TWO_OBJECTIVE,
   PARTISAN_ACT_TWO_OBJECTIVE,
   PARTISAN_OBJECTIVE,
+  FOUNDER_ACT_TWO_OBJECTIVE,
   FOUNDER_OBJECTIVE,
   HEGEMON_OBJECTIVE,
   MAGNATE_ACT_TWO_OBJECTIVE,
@@ -37,6 +39,7 @@ import {
   fateOf,
   fatesForSeats,
   isBuilt,
+  membersOf,
   monopolist,
   objectiveOf,
   standing,
@@ -81,6 +84,8 @@ export interface FateSheet {
    * Who has each Monopoly, by its card, for a Magnate kept for Act II. Absent for any other fate.
    */
   readonly monopolies?: Readonly<Record<string, FactionId | undefined>>
+  /** The Members of the Commonwealth, for a Founder kept for Act II. Absent for any other fate. */
+  readonly members?: readonly FactionId[]
 }
 
 /**
@@ -115,6 +120,7 @@ const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Rec
     caretaker: CARETAKER_ACT_TWO_OBJECTIVE,
     believer: BELIEVER_ACT_TWO_OBJECTIVE,
     magnate: MAGNATE_ACT_TWO_OBJECTIVE,
+    founder: FOUNDER_ACT_TWO_OBJECTIVE,
   },
 }
 
@@ -163,6 +169,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     ...(info.shared === undefined
       ? {}
       : { monopolies: Object.fromEntries(MONOPOLIES.map((m) => [m.id, monopolist(state, m.resource)])) }),
+    ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
   }
 }
 

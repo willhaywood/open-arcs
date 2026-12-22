@@ -18,6 +18,9 @@
  * Cartel's is, the Warlord box has the War Profiteer marker, and the supply under the panel says
  * who has each Monopoly, or how near anyone is to one (docs/29 section 8).
  *
+ * In one whose Founder kept theirs, the ambition with the Commonwealth Ambition marker has it in
+ * its box, and says how it stands with the Members counted as one player (docs/29 section 9).
+ *
  * If the artwork is missing the panel falls back to a plain readable list.
  */
 
@@ -25,6 +28,7 @@ import {
   MONOPOLIES,
   believer,
   closedByIdeal,
+  commonwealthOn,
   faithInForce,
   hasTheMost,
   inPlay,
@@ -44,6 +48,7 @@ import {
   metric,
   phantomHolding,
   resourcesHad,
+  scoreAsOne,
   supplyOf,
 } from '@arcs/engine'
 import type { Action, Ambition, AmbitionMarker, Continue, FactionId, GameState, Resource } from '@arcs/engine'
@@ -55,6 +60,7 @@ import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
+import { CommonwealthMark } from './CommonwealthMark.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
 import { WarProfiteer } from './WarProfiteer.js'
@@ -132,6 +138,38 @@ export function warlordTip(state: GameState): string {
   return `War Profiteering: Warlord counts the Weapons a player has with their Trophies, Guild cards among them. Now: ${counts.join(', ')}.`
 }
 
+/**
+ * The Commonwealth Ambition marker's words: how the ambition it is on is scored, what everyone
+ * comes to now, and what that would pay.
+ */
+export function commonwealthTip(state: GameState, ambition: Ambition): string {
+  const score = scoreAsOne(state, ambition)
+  if (score === undefined) return ''
+  const { members, total, first, pot, paid } = score
+  const count = (f: FactionId): string => `${playerName(f)} ${metric(state, f, ambition)}`
+  const rivals = state.factions.filter((f) => !members.includes(f))
+  const phantom = phantomHolding(state, ambition)
+  const counts = [
+    `the Commonwealth ${total}${members.length === 0 ? ', with no Members' : ` (${members.map(count).join(', ')})`}`,
+    ...rivals.map(count),
+    ...(phantom === 0 ? [] : [`the out-of-play resources ${phantom}`]),
+  ]
+  const winner = Object.keys(paid)[0] as FactionId | undefined
+  const now =
+    first === 'group'
+      ? `the Commonwealth wins it, and its ${pot} Power is split evenly: ${Math.floor(pot / members.length)} for each Member`
+      : first === 'rival' && winner !== undefined
+        ? `${playerName(winner)} wins it from outside the Commonwealth, for twice its ${pot} Power`
+        : first === undefined
+          ? 'nobody counts anything toward it'
+          : first === 'tied'
+            ? 'first place is tied, so it pays nobody'
+            : 'the out-of-play resources lead, so it pays nobody'
+  return `Commonwealth Ambition: the Members count toward ${ambition} as one player, and only an untied first place pays. ${upper(counts.join(', '))}. As it stands, ${now}.`
+}
+
+const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
 /** A resource's Monopoly in words: who has it, or how near anyone is to it. */
 export function monopolyTip(state: GameState, resource: Resource): string {
   const holder = monopolist(state, resource)
@@ -153,6 +191,15 @@ export function monopolyTip(state: GameState, resource: Resource): string {
   ].join(' ')
 }
 
+/**
+ * The kept Founder's question, as they declare: whether the Commonwealth Ambition marker goes on
+ * that row.
+ */
+const MARK = 'campaign/commonwealth-mark'
+
+/** The questions this track asks of one ambition alone, so no other is closed to them. */
+const NOT_EVERY_AMBITION = ['campaign/witness-declare', MARK]
+
 /** How far above its box's middle an Ideal is drawn, as a fraction of the panel height. */
 const IDEAL_LIFT = 0.022
 
@@ -167,10 +214,10 @@ function markerSrc(m: AmbitionMarker): string {
 /**
  * The ambitions a question to declare would have offered but for their Ideal, each with the reason.
  * Every such question offers any ambition to a player whose card is Faithful, but the Witnesses',
- * which is Empath's alone.
+ * which is Empath's alone. The Commonwealth Ambition marker's declares nothing.
  */
 export function closedAmbitions(state: GameState, cont: Continue | undefined): readonly (readonly [Ambition, string])[] {
-  if (cont?.kind !== 'ask' || cont.actions.some((a) => a.type === 'campaign/witness-declare')) return []
+  if (cont?.kind !== 'ask' || cont.actions.some((a) => NOT_EVERY_AMBITION.includes(a.type))) return []
   return AMBITIONS.flatMap((a) => {
     const ideal = closedByIdeal(state, cont.faction, a)
     return ideal === undefined ? [] : [[a, `${a} closed: its Ideal is ${ideal}`] as const]
@@ -230,14 +277,16 @@ export function AmbitionTrack({
        * Every way an ambition gets declared claims its row here: Populist Demands' free one,
        * the standard declare off the led card, Galactic Bards', and the campaign's Lesser
        * Regent's and Witnesses'. Same gesture, same surface (Phase 4); the "do not declare" way
-       * out rides in the board's hint bar.
+       * out rides in the board's hint bar. The Commonwealth Ambition marker goes on a row the same
+       * way.
        */
       if (
         a.type === 'vox/populist' ||
         a.type === 'ambition/declare' ||
         a.type === 'turn/bards-declare' ||
         a.type === 'campaign/lesser-regent-declare' ||
-        a.type === 'campaign/witness-declare'
+        a.type === 'campaign/witness-declare' ||
+        a.type === MARK
       ) {
         declarable.set(a['ambition'] as Ambition, a)
       }
@@ -247,6 +296,10 @@ export function AmbitionTrack({
   const closed = declarable.size === 0 ? [] : closedAmbitions(state, cont)
   const ideals = faithInForce(state)?.ideals ?? {}
   const faithful = believer(state)
+  const marked = commonwealthOn(state)
+  /** How many of the other two markers are in the box the Commonwealth's is in. */
+  const besideMark =
+    marked === undefined ? 0 : Number(ideals[marked] !== undefined) + Number(marked === 'Warlord' && warProfiteering(state))
 
   /*
    * The declare flags hang to the LEFT of the track, each pointing at the row it would claim.
@@ -304,7 +357,7 @@ export function AmbitionTrack({
                 title={String(action['label'] ?? `Declare ${a}`)}
                 onClick={() => store.apply(action)}
               >
-                Declare {a}
+                {action.type === MARK ? `Put the marker on ${a}` : `Declare ${a}`}
               </button>
             ))}
             {closed.map(([a, why]) => (
@@ -469,6 +522,25 @@ export function AmbitionTrack({
           </span>
         ) : null}
 
+        {/*
+          * The Commonwealth Ambition marker, in the same corner of its ambition's box. It goes
+          * beside a marker a Believer or a Magnate at the same table put there, and under both.
+          */}
+        {marked === undefined ? null : (
+          <span
+            className="amb-ideal"
+            style={{
+              top: `${(ROW_FRAC[marked] + (besideMark === 2 ? 1.5 : -1) * IDEAL_LIFT) * 100}%`,
+              left: besideMark === 1 ? '70%' : undefined,
+            }}
+            onMouseEnter={showTip}
+            onMouseLeave={hideTip}
+            data-tip={commonwealthTip(state, marked)}
+          >
+            <CommonwealthMark />
+          </span>
+        )}
+
         {/* Declared markers sit in their ambition's box. */}
         {AMBITIONS.map((a) => {
           const markers = declaredByAmbition.get(a) ?? []
@@ -591,6 +663,7 @@ function AmbitionFallback({
         const notes = [
           ...(ideal === undefined ? [] : [`Ideal of ${ideal}`]),
           ...(a === 'Warlord' && warProfiteering(state) ? ['War Profiteering'] : []),
+          ...(a === commonwealthOn(state) ? ['Commonwealth Ambition'] : []),
         ]
         return (
           <div key={a} className={`ambition${m ? ' declared' : ''}`}>

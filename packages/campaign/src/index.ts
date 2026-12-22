@@ -141,6 +141,28 @@ export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
+  ARMISTICES,
+  CALL_FOR_ARMISTICE,
+  COMMONWEALTH,
+  COMMONWEALTH_AMBITION,
+  COMMONWEALTH_MEMBERSHIP,
+  FOUNDER_ACT_TWO_OBJECTIVE,
+  FOUNDER_OF_THE_COMMONWEALTH,
+  MEMBER_TITLES,
+  UNDER_CALL_FOR_ARMISTICE,
+  armisticeAt,
+  armisticeStands,
+  armisticesLeft,
+  callerForArmistice,
+  commonwealthInPlay,
+  commonwealthOn,
+  founderOfCommonwealth,
+  freedCities,
+  harmDisgraces,
+  isMember,
+  membersOf,
+} from './commonwealth.js'
+export {
   GAIN_MONOPOLIES,
   MAGNATE_ACT_TWO_OBJECTIVE,
   MONOPOLIES,
@@ -278,6 +300,7 @@ export {
   PLANET_BREAKER_START,
   SYCOPHANT_SHIPS,
   UNDER_BREAKING_WORLDS,
+  breakDisgraces,
   breakReady,
   brokenWorlds,
   fragmentsOnMap,

@@ -22,8 +22,9 @@ import { asset } from '../assets.js'
 import { playerName } from '../names.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, numberText, textOn } from '../theme.js'
+import { CommonwealthMark } from './CommonwealthMark.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
-import type { AmbitionResult, ChapterReport } from '../chapter-report.js'
+import type { AmbitionResult, ChapterReport, CommonwealthResult } from '../chapter-report.js'
 
 /** How long an all-bot game lingers on the screen before play resumes on its own. */
 const ALL_BOT_LINGER_MS = 8000
@@ -39,7 +40,7 @@ const AMBITION_RESOURCES: Partial<Record<Ambition, readonly Resource[]>> = {
   Empath: ['Psionic'],
 }
 
-const PLACE_LABEL = { first: 'Won', second: '2nd', tied: 'Tied' } as const
+const PLACE_LABEL = { first: 'Won', second: '2nd', tied: 'Tied', share: 'Share' } as const
 
 export function ChapterInterlude(): JSX.Element | null {
   useInterlude()
@@ -108,6 +109,45 @@ export function FactionChip({ faction }: { faction: FactionId }): JSX.Element {
   )
 }
 
+/**
+ * Campaign: what the Commonwealth Ambition marker made of an ambition, in words. What each player
+ * was paid is beside it, as for any other.
+ */
+export function commonwealthLine({ outcome, total, pot }: CommonwealthResult): string {
+  switch (outcome) {
+    case 'won':
+      return `won with ${total}, and splits ${pot} Power evenly among its Members`
+    case 'beaten':
+      return `had ${total}. A player outside it won, for twice the Power`
+    case 'tied':
+      return `had ${total}, tied for first, so it pays nobody`
+    case 'none':
+      return `had ${total}, and it pays nobody`
+  }
+}
+
+/**
+ * The Commonwealth's line of an ambition's row: its marker, how it did, and who won by their own
+ * count.
+ */
+export function CommonwealthRow({ result }: { result: CommonwealthResult }): JSX.Element {
+  return (
+    <div className="il-commonwealth">
+      <span className="il-commonwealth-mark">
+        <CommonwealthMark />
+      </span>
+      <span>
+        <b>The Commonwealth</b> {commonwealthLine(result)}.
+      </span>
+      {result.ownWin === undefined ? null : (
+        <span title="Everything but the ambition's Power reads each player's own count: objectives, and cards that ask who won">
+          <FactionChip faction={result.ownWin} /> won it by their own count.
+        </span>
+      )}
+    </div>
+  )
+}
+
 function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Element {
   return (
     <section className="il-ambition-row">
@@ -125,6 +165,7 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
       </div>
 
       <div className="il-awards">
+        {r.commonwealth === undefined ? null : <CommonwealthRow result={r.commonwealth} />}
         {r.noOneScored ? <span className="il-none">No one scored it.</span> : null}
         {r.awards.map((a) => {
           // The leader, or in a campaign the fate. Neither changes while a chapter is scored.
