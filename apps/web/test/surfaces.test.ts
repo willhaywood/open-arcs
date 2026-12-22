@@ -21,11 +21,12 @@
 
 import { campaignOptions, fatesForSeats } from '@arcs/campaign'
 import { applyExternal, loadGame, startGame } from '@arcs/engine'
-import type { Action, Continue, NewGameOptions, RuleResult } from '@arcs/engine'
+import type { Action, Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { preludeTiles } from '../src/prelude-tiles.js'
 import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
 
@@ -36,6 +37,15 @@ type Ask = Extract<Continue, { kind: 'ask' }>
 /** A description precise enough to act on when this fails. */
 const describeAsk = (a: Ask): string =>
   `${a.faction} — "${a.prompt ?? ''}" [${[...new Set(a.actions.map((x) => x.type))].join(', ')}]`
+
+/** The Prelude's actions that are on no tile, or on more than one. */
+function notOnATile(r: RuleResult, ask: Ask): string[] {
+  const drawn = preludeTiles(r.state, ask.faction as FactionId, ask.actions).flatMap((t) => t.choices.map((c) => c.action))
+  return ask.actions
+    .filter((a) => a.type !== 'turn/prelude-done' && a.type !== 'turn/prelude-arrange')
+    .filter((a) => drawn.filter((d) => d === a).length !== 1)
+    .map((a) => `no tile for ${a.type}: ${String(a['label'])}`)
+}
 
 /**
  * Play a game, claiming every Ask against the table.
@@ -50,7 +60,10 @@ function sweep(options: NewGameOptions, steps: number, pick: (a: Ask, i: number)
   for (let i = 0; i < steps; i++) {
     if (r.continue.kind !== 'ask') break
     const ask = r.continue
-    if (surfaceFor(ask) === undefined) orphans.push(describeAsk(ask))
+    const surface = surfaceFor(ask)
+    if (surface === undefined) orphans.push(describeAsk(ask))
+    // Claiming an ask is not drawing it: the Prelude claimed four lore actions and drew none.
+    if (surface === 'prelude') orphans.push(...notOnATile(r, ask))
     const chosen = pick(ask, i)
     try {
       r = applyExternal(r, chosen, registry)

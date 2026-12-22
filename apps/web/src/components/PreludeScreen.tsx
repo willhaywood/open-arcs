@@ -7,102 +7,34 @@
  * whether a Fuel is worth a Move depends on where your ships are.
  *
  * That is why it is a sibling of `.hand-row` rather than a child: the hand row clips its children
- * to hide the fan's overhang. The tray fits the row's fixed height — the map must not resize when
- * it opens — with the tiles scrolling inside the band on the rare menu that cannot.
+ * to hide the fan's overhang. The tray fits the row's fixed height, so the map does not resize when
+ * it opens.
  *
- * The most-used decision in the game, and it used to read as a list of sentences —
- * `Fuel: Move`, `Weapon: add Battle option`, `Discard Relic (no effect)`. But the choice is
- * *which token you spend*, so the tokens are the buttons, and what each one buys hangs off it.
+ * **One tile per thing you hold**, in one row: a resource type, a Guild or lore card, a Golem. What
+ * a thing can do is in the panel its tile opens, above the tray. Each choice used to be a button in
+ * the tray itself, and Silver Tongues alone has one for everything it could steal, so a single card
+ * was enough to make the tray scroll. What goes on which tile is `prelude-tiles.ts`.
  *
- * **One tile per resource type, not per token.** Two Fuel are the same choice; the count on the
- * tile says how many you hold. That mirrors the engine, which offers per type for the same reason.
- *
- * **An outraged type still appears**, dimmed, wearing its outrage art and able to do nothing but
- * be discarded. Hiding it would make the board look wrong — the token is still on it — and the
- * whole cost of outrage is seeing what you cannot spend.
- *
- * Guild cards sit apart because they are not token spends: each one **discards the card** as its
- * cost, which is why none needs a once-per-turn marker.
+ * A tile always opens its panel, and never acts by itself, so the card can be read before it is
+ * discarded and no token is spent by a stray click.
  *
  * The Prelude is a loop in the engine — every spend returns to this menu — so the screen simply
  * re-renders against whatever it is offered next, and closes when the menu is gone.
  */
 
-import { THE_PRODIGAL_ONE, THE_YOUNG_LIGHT, courtCard, heldTokens, outragedResources, parseResourceToken, slotsOf } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState, Resource } from '@arcs/engine'
-import { useState } from 'react'
+import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 
-import { courtArt } from '../court-slot.js'
 import { playerName } from '../names.js'
+import { byNote, preludeTiles } from '../prelude-tiles.js'
+import type { PreludeChoice, PreludeTile } from '../prelude-tiles.js'
 import { store } from '../store.js'
-import { colorOf, figureArt } from '../theme.js'
+import { colorOf } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
-import { asset } from '../assets.js'
-import { golemFace, tokenArt } from '../golems.js'
-import type { GolemFace } from '../golems.js'
 
-/** The Guild cards whose Prelude places them, not discards them (`young-light.ts`). */
-const PLACERS: readonly string[] = [THE_YOUNG_LIGHT, THE_PRODIGAL_ONE]
-
-/** What each Golem's action does, paraphrasing the Golem Actions law. Taking it is a may. */
-const GOLEM_DOES: Record<GolemFace['kind'], string> = {
-  warrior: 'Destroy all damaged ships in a system',
-  protector: 'Repair any ships',
-  seeker: 'Catapult from one system',
-  harvester: 'Gain any resource',
-}
-
-const iconFor = (r: Resource, outraged: boolean): string =>
-  asset(`game-assets/icon/${r.toLowerCase()}${outraged ? '-outrage' : ''}.webp`)
-
-/** The Prelude action each resource buys, as printed on the player board. */
-const PRINTED: Record<Resource, string> = {
-  Material: 'Build or repair',
-  Fuel: 'Move',
-  Weapon: 'Lets your card battle',
-  Relic: 'Secure',
-  Psionic: 'Take an action of the lead card',
-}
-
-/** Everything one resource type can buy this Prelude. */
-interface Tile {
-  resource: Resource
-  held: number
-  outraged: boolean
-  buys: { label: string; action: Action; discard: boolean }[]
-}
-
-/** A Loyal card letting this resource be spent as another type, when the engine says so. */
-function viaOf(a: Action): { as: string; name: string } | undefined {
-  const via = a['via'] as { as: string; card: string } | undefined
-  if (via === undefined) return undefined
-  return { as: via.as, name: courtCard(via.card).name }
-}
-
-/** What a spend of this kind is called on a chip — the verb, not a sentence. */
-function chipLabel(a: Action): string {
-  switch (a.type) {
-    case 'turn/prelude-battle':
-      return 'Battle option'
-    case 'turn/prelude-discard':
-      return 'Discard'
-    default: {
-      const via = viaOf(a)
-      return via === undefined
-        ? String(a['action'])
-        : `${String(a['action'])} — as ${via.as} (${via.name})`
-    }
-  }
-}
-
-/** The full sentence for the chip's tooltip. */
-function spendTitle(resource: string, a: Action, label: string): string {
-  if (a.type === 'turn/prelude-discard') return `Spend the ${resource} for nothing, to free its slot`
-  const via = viaOf(a)
-  return via === undefined
-    ? `Spend the ${resource} to ${label}`
-    : `Spend the ${resource} as a ${via.as} to ${String(a['action'])} — ${via.name} lets any resource be spent as ${via.as}s`
-}
+/** What the panel leaves clear above it: the header, and its own gap over the tray. */
+const CLEAR = 56
 
 export function PreludeScreen({
   state,
@@ -111,57 +43,59 @@ export function PreludeScreen({
   state: GameState
   cont: Continue
 }): JSX.Element | null {
+  const [openKey, setOpenKey] = useState<string | null>(null)
   const [reading, setReading] = useState<string | null>(null)
+  const tray = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  // The panel closes on a click anywhere outside the tray, or on Escape. Not while its card is
+  // being read: then both are the reader's.
+  useEffect(() => {
+    if (openKey === null || reading !== null) return
+    const onDown = (e: PointerEvent): void => {
+      if (tray.current?.contains(e.target as Node) !== true) setOpenKey(null)
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpenKey(null)
+    }
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [openKey, reading])
+
+  // Over its tile, and inside the tray's width and the window's height.
+  useLayoutEffect(() => {
+    const place = (): void => {
+      const tile = tray.current?.querySelector('.pr-tile.open')
+      if (tray.current === null || panel.current === null || tile == null) return
+      const band = tray.current.getBoundingClientRect()
+      const at = tile.getBoundingClientRect()
+      panel.current.style.setProperty('--room', `${band.top - CLEAR}px`)
+      const left = at.left + at.width / 2 - band.left - panel.current.offsetWidth / 2
+      panel.current.style.left = `${Math.max(0, Math.min(left, band.width - panel.current.offsetWidth))}px`
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [openKey, cont])
 
   const asked = cont.kind === 'ask' ? cont.actions : []
   const done = asked.find((a) => a.type === 'turn/prelude-done')
-  // Offered in games begun before the board opened on a gain (`ARRANGE_ON_GAIN_FROM`).
-  const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
-  // The campaign's Lesser Regent is discarded to declare, and Rogue Admirals to place Imperial
-  // ships, as a Guild card's Prelude is (`steward-cards.ts`, `admiral-cards.ts`).
-  const guild = asked.filter(
-    (a) => a.type === 'turn/prelude-guild' || a.type === 'campaign/lesser-regent' || a.type === 'campaign/rogue-admirals',
-  )
-  const golems = asked.filter((a) => a.type === 'campaign/golem-spend')
-  const slipstream = asked.find((a) => a.type === 'campaign/slipstream')
-  const searches = asked.filter((a) => a.type === 'campaign/pathfinder-search')
-  const plant = asked.find((a) => a.type === 'campaign/hegemon-plant')
-  const flips = asked.filter((a) => a.type === 'campaign/witness-flip')
-  const placings = asked.filter((a) => a.type === 'campaign/place-by')
-  const liaisons = asked.filter((a) => a.type === 'campaign/liaison')
-  const spends = asked.filter(
-    (a) =>
-      a.type === 'turn/prelude-spend' ||
-      a.type === 'turn/prelude-battle' ||
-      a.type === 'turn/prelude-discard',
-  )
   // `prelude-done` is the one action always present, so it alone identifies this menu.
   if (done === undefined || cont.kind !== 'ask') return null
+  // Offered in games begun before the board opened on a gain (`ARRANGE_ON_GAIN_FROM`).
+  const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
 
-  const faction = cont.faction
-  const outraged = outragedResources(state, faction)
-  const counts = new Map<Resource, number>()
-  // Campaign: what the Pirate Hoard or the Well of Empathy holds is spent as what a slot holds is,
-  // so a type held only there has its tile too.
-  const spendable = [...heldTokens(state.resources, slotsOf(state, faction)), ...(state.hooks.alsoSpendable?.(state, faction) ?? [])]
-  for (const token of spendable) {
-    const r = parseResourceToken(token).resource
-    counts.set(r, (counts.get(r) ?? 0) + 1)
+  const faction = cont.faction as FactionId
+  const tiles = preludeTiles(state, faction, asked)
+  const open = tiles.find((t) => t.key === openKey)
+  const act = (a: Action): void => {
+    setOpenKey(null)
+    store.apply(a)
   }
-
-  // A tile per type held, in the board's own order, each carrying what it can buy.
-  const tiles: Tile[] = [...counts.entries()].map(([resource, held]) => ({
-    resource,
-    held,
-    outraged: outraged.includes(resource),
-    buys: spends
-      .filter((a) => a['resource'] === resource)
-      .map((a) => ({
-        label: chipLabel(a),
-        action: a,
-        discard: a.type === 'turn/prelude-discard',
-      })),
-  }))
 
   /*
    * One horizontal band: identity rail | tiles | the way on. The head used to be its own line
@@ -169,297 +103,127 @@ export function PreludeScreen({
    * the Prelude opened. The sub-line ("spend resources before acting") is the rail's tooltip now.
    */
   return (
-    <div className="pr-tray">
+    <div className="pr-tray" ref={tray}>
+      {open === undefined ? null : (
+        <PreludePanel panelRef={panel} tile={open} onPick={act} onRead={setReading} />
+      )}
       <div className="pr-inner">
         <div className="pr-head" title="Spend resources before acting">
           <span className="da-title">Prelude</span>
-          <span className="pr-who" style={{ color: colorOf(faction as FactionId) }}>
+          <span className="pr-who" style={{ color: colorOf(faction) }}>
             {playerName(faction)}
           </span>
         </div>
 
-        <div className="pr-body">
-        {tiles.length === 0 ? (
-          // A Golem in a slot is spent below, so the slots are not empty of things to spend.
-          golems.length > 0 ? null : <p className="pr-empty">Nothing in your slots to spend.</p>
-        ) : (
-          <div className="pr-tiles">
-            {tiles.map((t) => (
-              <div key={t.resource} className={`pr-tile${t.outraged ? ' outraged' : ''}`}>
-                <div className="pr-token">
-                  <img src={iconFor(t.resource, t.outraged)} alt={t.resource} />
-                  {t.held > 1 ? <span className="pr-count">×{t.held}</span> : null}
-                </div>
-                <div className="pr-printed-row">
-                  <span className="pr-name">{t.resource}</span>
-                  <span className="pr-printed">
-                    {t.outraged ? 'outraged — cannot be spent' : PRINTED[t.resource]}
-                  </span>
-                </div>
-                <div className="pr-buys">
-                  {t.buys.map((b, i) => (
-                    <button
-                      key={i}
-                      className={`pr-buy${b.discard ? ' discard' : ''}`}
-                      onClick={() => store.apply(b.action)}
-                      title={spendTitle(t.resource, b.action, b.label)}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {guild.length > 0 ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Guild cards — discarded to use</h3>
-            <div className="pr-cards">
-              {guild.map((a, i) => {
-                const id = String(a['card'])
-                return (
-                  <div key={i} className="pr-card-slot">
-                    <button
-                      className="pr-card"
-                      onClick={() => store.apply(a)}
-                      title={String(a['label'])}
-                    >
-                      <img src={courtArt(id, state)} alt={courtCard(id).name} />
-                      <span>
-                        <span className="pr-card-name">{courtCard(id).name}</span>
-                        <br />
-                        {/* The label repeats the name; only the effect is wanted here. */}
-                        <span className="pr-card-what">
-                          {String(a['label']).replace(`${courtCard(id).name} — `, '')}
-                        </span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="raid-read"
-                      title={`Read ${courtCard(id).name}`}
-                      onClick={() => setReading(id)}
-                    >
-                      ⌕
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {/* Campaign: an Awake Golem is spent like a token, and its action is a may (`caretaker.ts`). */}
-        {golems.length > 0 ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Golems — passed on to a rival when spent</h3>
-            <div className="pr-cards">
-              {golems.map((a) => {
-                const golem = String(a['golem'])
-                const face = golemFace(state, golem)
-                const art = tokenArt(state, golem)
-                return (
-                  <div key={golem} className="pr-card-slot">
-                    <button
-                      className="pr-card golem"
-                      onClick={() => store.apply(a)}
-                      title={`${String(a['label'])}, then you may take its action. It goes, Sleeping, to a rival.`}
-                    >
-                      <img className={art.ring} src={art.src} alt={art.label} />
-                      <span>
-                        {/* Under the "Golems" head, and only Awake ones are offered: the kind says it. */}
-                        <span className="pr-card-name">{art.label.replace(/^Awake (\w+) Golem$/, '$1')}</span>
-                        <br />
-                        <span className="pr-card-what">
-                          {face === undefined ? '' : GOLEM_DOES[face.kind]}
-                        </span>
-                      </span>
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {/*
-         * Campaign: The Young Light and The Prodigal One, each placed by a played Faithful card for
-         * a card from the hand, and back when the round ends (`young-light.ts`). Not discarded.
-         */}
-        {placings.length > 0 ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Guild cards — placed by a Faithful card until the round ends</h3>
-            <div className="pr-cards">
-              {placings.map((a, i) => {
-                const id = String(a['card'])
-                const name = courtCard(id).name
-                return (
-                  <div key={i} className="pr-card-slot">
-                    <button
-                      className="pr-card"
-                      onClick={() => store.apply(a)}
-                      title={`${String(a['label'])}, for a non-Event card from your hand`}
-                    >
-                      <img src={courtArt(id, state)} alt={name} />
-                      <span>
-                        <span className="pr-card-name">{name}</span>
-                        <br />
-                        <span className="pr-card-what">{String(a['label']).replace(`${name}: `, '')}</span>
-                      </span>
-                    </button>
-                    <button type="button" className="raid-read" title={`Read ${name}`} onClick={() => setReading(id)}>
-                      ⌕
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {/* Campaign: the Advocate's Liaisons, attached to a Court card to declare (`liaisons.ts`). */}
-        {liaisons.length > 0 ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Guild cards — attached to a Court card to declare an ambition</h3>
-            <div className="pr-cards">
-              {liaisons.map((a, i) => {
-                const id = String(a['card'])
-                const name = courtCard(id).name
-                return (
-                  <div key={i} className="pr-card-slot">
-                    <button
-                      className="pr-card"
-                      onClick={() => store.apply(a)}
-                      title={`${String(a['label'])}, with the highest marker available`}
-                    >
-                      <img src={courtArt(id, state)} alt={name} />
-                      <span>
-                        <span className="pr-card-name">{name}</span>
-                        <br />
-                        <span className="pr-card-what">{String(a['label']).replace(`${name}: `, '')}</span>
-                      </span>
-                    </button>
-                    <button type="button" className="raid-read" title={`Read ${name}`} onClick={() => setReading(id)}>
-                      ⌕
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {/* Campaign: the Pathfinder's Uncovering Clues, a search of the Flagship's planet (`pathfinder.ts`). */}
-        {searches.length > 0 ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Uncovering Clues — search {String(searches[0]!['system'])}</h3>
-            <div className="pr-cards">
-              {searches.map((a) => {
-                const r = String(a['resource'])
-                return (
-                  <div key={r} className="pr-card-slot">
-                    <button className="pr-card search" onClick={() => store.apply(a)} title={String(a['label'])}>
-                      <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt="" />
-                      <span>
-                        <span className="pr-card-name">Spend {r}</span>
-                        <br />
-                        <span className="pr-card-what">A Clue or the Portal, then its gains</span>
-                      </span>
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {/* Campaign: the Hegemon's Planting Banners, a Banner at the Flagship's planet (`hegemon.ts`). */}
-        {plant !== undefined ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Planting Banners — {String(plant['system'])}</h3>
-            <div className="pr-cards">
-              <div className="pr-card-slot">
-                <button className="pr-card" onClick={() => store.apply(plant)} title={String(plant['label'])}>
-                  <img src={figureArt(faction, 'banner') ?? undefined} alt="" />
-                  <span>
-                    <span className="pr-card-name">Plant a Banner</span>
-                    <br />
-                    <span className="pr-card-what">At your Flagship's planet, where no rival stands</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {/* Campaign: the Pacifist's Witnesses, each turned to Psionic at a planet they control (`pacifist.ts`). */}
-        {flips.length > 0 ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Witnesses — turn one to Psionic</h3>
-            <div className="pr-cards">
-              {flips.map((a) => (
-                <div key={String(a['system'])} className="pr-card-slot">
-                  <button className="pr-card" onClick={() => store.apply(a)} title={String(a['label'])}>
-                    <img src={figureArt(faction, 'witness') ?? undefined} alt="" />
-                    <span>
-                      <span className="pr-card-name">At {String(a['system'])}</span>
-                      <br />
-                      <span className="pr-card-what">May declare Empath</span>
-                    </span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {/* Campaign: a Flagship's Slipstream Drive, a move of its own once a turn (`flagship-move.ts`). */}
-        {slipstream !== undefined ? (
-          <section className="pr-guild">
-            <h3 className="pr-guild-head">Flagship — once a turn</h3>
-            <div className="pr-cards">
-              <div className="pr-card-slot">
-                <button
-                  className="pr-card flagship"
-                  onClick={() => store.apply(slipstream)}
-                  title={String(slipstream['label'])}
-                >
-                  <img src={figureArt(faction, 'flagship') ?? undefined} alt="" />
-                  <span>
-                    <span className="pr-card-name">Slipstream Drive</span>
-                    <br />
-                    <span className="pr-card-what">A Catapult move: your Flagship alone, or other ships from it</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : null}
+        <div className="pr-tiles">
+          {tiles.map((t) => (
+            <Tile key={t.key} tile={t} open={t === open} onClick={() => setOpenKey(t === open ? null : t.key)} />
+          ))}
         </div>
 
         <div className="pr-head-actions">
           {arrange === undefined ? null : (
-            <button className="pr-arrange" onClick={() => store.apply(arrange)}>
+            <button className="pr-arrange" onClick={() => act(arrange)}>
               Arrange slots
             </button>
           )}
-          <button className="sb-done" onClick={() => store.apply(done)}>
-            {String(done['label'])}
+          <button className="sb-done" onClick={() => act(done)}>
+            {/* The count stays whole when a narrow screen breaks the line. */}
+            {String(done['label']).replace(/(\d) (?=pip)/, '$1\u00a0')}
           </button>
         </div>
       </div>
 
       {reading !== null ? (
-        <CardZoom state={state} cardId={reading} onClose={() => setReading(null)}>
-          <div className="cm-note">
-            {PLACERS.includes(reading)
-              ? 'Using its Prelude ability places this card until the round ends, when it comes back.'
-              : 'Using its Prelude ability discards this card.'}
-          </div>
-        </CardZoom>
+        <CardZoom state={state} cardId={reading} onClose={() => setReading(null)} />
       ) : null}
     </div>
+  )
+}
+
+/** A thing held: its picture, its name, and for a resource what it buys now. */
+function Tile({ tile, open, onClick }: { tile: PreludeTile; open: boolean; onClick: () => void }): JSX.Element {
+  const [only] = tile.choices
+  const cls = [
+    'pr-tile',
+    tile.look,
+    tile.outraged ? 'outraged' : '',
+    // Nothing to do with it but throw it away.
+    tile.choices.every((c) => c.quiet) ? 'idle' : '',
+    open ? 'open' : '',
+  ]
+  return (
+    <button
+      type="button"
+      className={cls.filter(Boolean).join(' ')}
+      onClick={onClick}
+      aria-expanded={open}
+      title={tile.choices.length === 1 ? only!.title : `${tile.name}: ${tile.choices.length} choices`}
+    >
+      <span className="pr-token">
+        {tile.art === undefined ? null : <img className={tile.ring} src={tile.art} alt="" />}
+        {tile.held > 1 ? <span className="pr-count">×{tile.held}</span> : null}
+      </span>
+      <span className="pr-name">{tile.name}</span>
+      {tile.sub === undefined ? null : <span className="pr-sub">{tile.sub}</span>}
+    </button>
+  )
+}
+
+/** Columns enough to keep a long list low, and few enough to keep a short one off the map. */
+const columns = (n: number): number => (n <= 2 ? n : n <= 4 ? 2 : 3)
+
+/** What the open tile offers, with the card itself beside it when it is one. */
+export function PreludePanel({
+  tile,
+  onPick,
+  onRead,
+  panelRef,
+}: {
+  tile: PreludeTile
+  onPick: (action: Action) => void
+  onRead: (card: string) => void
+  panelRef?: RefObject<HTMLDivElement>
+}): JSX.Element {
+  const { card } = tile
+  return (
+    <div className="pr-panel" ref={panelRef} role="group" aria-label={tile.name}>
+      {card === undefined ? null : (
+        <button type="button" className="pr-panel-art" title={`Read ${tile.name}`} onClick={() => onRead(card)}>
+          <img src={tile.art} alt="" />
+          <span className="pr-panel-read" aria-hidden="true">
+            ⌕
+          </span>
+        </button>
+      )}
+      <div className="pr-panel-side">
+        <h3 className="pr-panel-name">{tile.name}</h3>
+        {byNote(tile.choices).map(([note, choices]) => (
+          <section key={note}>
+            {note === '' ? null : <p className="pr-note">{note}</p>}
+            <div className="pr-choices" style={{ gridTemplateColumns: `repeat(${columns(choices.length)}, auto)` }}>
+              {choices.map((c, i) => (
+                <Choice key={i} choice={c} onClick={() => onPick(c.action)} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Choice({ choice, onClick }: { choice: PreludeChoice; onClick: () => void }): JSX.Element {
+  const { art, label, quiet, title, under } = choice
+  return (
+    <button type="button" className={`pr-choice${quiet ? ' quiet' : ''}`} onClick={onClick} title={title}>
+      {art === undefined ? null : <img className={art.card === true ? 'card' : undefined} src={art.src} alt="" />}
+      <span>
+        {label}
+        {under === undefined ? null : (
+          <small style={under.faction === undefined ? undefined : { color: colorOf(under.faction) }}>{under.text}</small>
+        )}
+      </span>
+    </button>
   )
 }

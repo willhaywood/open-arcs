@@ -101,9 +101,9 @@ treatment**: claiming an Ask means drawing all of it, and enumerating what to dr
 
 ### S2 — token decisions: **the Prelude is done**
 
-`PreludeScreen` is the pattern — a tile per resource type, what it buys as chips beside it — and it
-is a **tray across the bottom of the map**, not a modal, because the Prelude is decided while
-looking at the board. See docs/10.
+`PreludeScreen` is the pattern: a tile per thing held, and what it does in a panel over it. It is a
+**tray across the bottom of the map**, not a modal, because the Prelude is decided while looking at
+the board. See docs/10.
 
 What is left of this shape, and still in the button list:
 
