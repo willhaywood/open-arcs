@@ -372,9 +372,12 @@ export function afterDeclare(state: GameState, faction: FactionId, then: Action)
  * You may swap 1 card with them."
  *
  * The look **is** the ask: its options list the rival's cards, which is exactly what a player
- * peeking at a hand learns, and Skip is the "may". Multiplayer leaks nothing new — every client
- * already replays full state, and hiding is presentational (`viewFor`), the same as every other
- * ask that names hidden cards. The swap itself is public the moment it happens, as at a table.
+ * peeking at a hand learns, and Skip is the "may". Every client already replays full state and
+ * hiding is presentational (`viewFor`), so the web app keeps these asks to the declarer's own
+ * screen (`PRIVATE_ASKS`). The swap itself is public the moment it happens, as at a table.
+ *
+ * A declarer who led their last card has none to swap. They may still look: the prompt names the
+ * rival's cards, and the one option goes on.
  *
  * `then` carries whatever the declare was going to do next, so the rider slots into any declare
  * path. Wired into the standard declare, Galactic Bards and Populist Demands; the expansion's
@@ -417,6 +420,13 @@ function farseersSwapAsk(
   then: Action,
 ): Continue {
   const theirs = contentsOf(state.cards, CardLocation.hand(rival))
+  if (contentsOf(state.cards, CardLocation.hand(faction)).length === 0) {
+    return C.ask(
+      faction,
+      [{ type: 'ambition/farseers-skip', faction, then, label: 'Done' }],
+      `${faction} — ${rival}'s hand: ${theirs.join(', ')}. You have no card to swap`,
+    )
+  }
   const options: Action[] = theirs.map((card) => ({
     type: 'ambition/farseers-take',
     faction,
@@ -437,6 +447,9 @@ function farseersGiveAsk(
   then: Action,
 ): Continue {
   const mine = contentsOf(state.cards, CardLocation.hand(faction))
+  // Offered until PR #186 to a player with nothing to give, whose game then had no way on. No card
+  // has moved yet, so a game saved there goes on with both hands as they were.
+  if (mine.length === 0) return C.then(then)
   const options: Action[] = mine.map((card) => ({
     type: 'ambition/farseers-give',
     faction,

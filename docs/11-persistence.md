@@ -207,6 +207,10 @@ actions carry no mark, their Cancel is the old one, and `action/skip` and `battl
 they meant. Replay does not check a recorded action against the options offered, so the mark
 added to new games' journals is no question either.
 
+Nor did Farseers' swap with an empty hand (PR #186, docs/20 A3). It is no longer offered, and the
+question it led to, which had no options, is passed over. No journal can hold anything after it, so
+a game that stopped there replays to it and goes on.
+
 **Games that record no version.** Every game created before this change. Its version is
 `UNRECORDED_RULES_VERSION` (5) unless it went through a change under older rules: `loadGame` and
 the multiplayer session's `resync` replay it with `replayCompatible`, which tries each version

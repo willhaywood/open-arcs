@@ -47,7 +47,7 @@ export function App(): JSX.Element {
    * as the ask is the same one.
    */
   const cont = useMemo(
-    () => (result === null ? null : namedAsk(viewFor(result.continue, seatView))),
+    () => (result === null ? null : namedAsk(viewFor(result.continue, seatView, store.botSeats()))),
     [result, seatView.kind, seat, names],
   )
   const fileInput = useRef<HTMLInputElement>(null)

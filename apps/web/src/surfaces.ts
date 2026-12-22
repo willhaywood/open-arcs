@@ -82,9 +82,14 @@ export function isPublicSurface(surface: Surface): boolean {
  * a card), the two Fate cards a player chooses between at setup and again at the
  * Intermission, which are chosen secretly (campaign rulebook p6 and p29), and the planet where
  * the Pathfinder's Portal is, which the player to their right chooses secretly. On one screen,
- * that last is covered until the table passes the screen (`SecretCover`).
+ * that last is covered until the table passes the screen (`SecretCover`). And Farseers' look at a
+ * rival's hand, whose labels name that rival's cards and then the looker's own.
  */
 const PRIVATE_ASKS: readonly string[] = [
+  'ambition/farseers-take',
+  'ambition/farseers-give',
+  // With no card to swap, the look is a prompt that names the rival's cards and this one option.
+  'ambition/farseers-skip',
   'campaign/spy-give',
   'campaign/spy-return',
   'campaign/keep-fate',
@@ -93,9 +98,14 @@ const PRIVATE_ASKS: readonly string[] = [
   'campaign/pathfinder-secret',
 ]
 
+/** Whether an ask's options are secret, whatever surface draws it (`PRIVATE_ASKS`). */
+export function isPrivateAsk(actions: readonly { readonly type: string }[]): boolean {
+  return actions.some((a) => PRIVATE_ASKS.includes(a.type))
+}
+
 /** Whether an ask may be drawn for someone who is not the one being asked. */
 export function isPublicAsk(actions: readonly { readonly type: string }[], surface: Surface): boolean {
-  return isPublicSurface(surface) && !actions.some((a) => PRIVATE_ASKS.includes(a.type))
+  return isPublicSurface(surface) && !isPrivateAsk(actions)
 }
 
 /** Card plays live in the fanned hand at the bottom of the screen. */
