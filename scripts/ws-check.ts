@@ -83,7 +83,7 @@ async function main(): Promise<void> {
     if (!pass) process.exitCode = 1
   }
 
-  const want = actions.map((a, i) => JSON.stringify({ from: i, entries: [a] }))
+  const want = actions.map((a, i) => JSON.stringify({ from: i, entries: [a], takeBacks: 0 }))
   console.log('\npushed without being asked:')
   ok('watcher 1 saw every action, in order', seen[0], want)
   ok('watcher 2 saw every action, in order', seen[1], want)
