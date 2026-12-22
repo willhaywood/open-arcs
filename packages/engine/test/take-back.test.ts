@@ -9,8 +9,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { CardLocation, CourtPile, applyExternal, contentsOf, defaultRegistry, startGame, takeBackLock } from '../src/index.js'
-import type { Action, FactionId, GameState, RuleResult } from '../src/index.js'
+import { CardLocation, CourtPile, applyExternal, contentsOf, defaultRegistry, replayGame, startGame, takeBackLock } from '../src/index.js'
+import type { Action, FactionId, GameState, NewGameOptions, RuleResult } from '../src/index.js'
 
 const registry = defaultRegistry()
 const ESCAPES = ['action/back', 'battle/cancel', 'action/skip']
@@ -21,9 +21,11 @@ interface Step {
   readonly after: GameState
 }
 
+const optionsOf = (seed: number): NewGameOptions => ({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed })
+
 /** Every step with an actor of a game played by a seeded walk. */
 function walk(seed: number, limit = 3000): Step[] {
-  let r: RuleResult = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed }, registry)
+  let r: RuleResult = startGame(optionsOf(seed), registry)
   let pick = seed * 7919
   const steps: Step[] = []
   for (let i = 0; i < limit && !r.state.isOver; i++) {
@@ -86,6 +88,17 @@ describe('taking an action back in a joined game', () => {
     for (const s of STEPS.filter((x) => x.action.type === 'battle/roll')) expect(lockOf(s)).toBe('the dice were rolled')
     for (const s of STEPS.filter((x) => ['battle/system', 'battle/hit'].includes(x.action.type))) {
       expect(lockOf(s)).toBeUndefined()
+    }
+  })
+
+  it('says the same when the state before was replayed, which is how a joined game has it', () => {
+    // Equal states that share no objects: the dice still showing are not a new roll.
+    const inBattle = ['battle/roll', 'battle/hit']
+    const steps = walk(3).filter((s) => inBattle.includes(s.action.type)).slice(0, 12)
+    expect(new Set(steps.map((s) => s.action.type))).toEqual(new Set(inBattle))
+    for (const s of steps) {
+      const before = replayGame(optionsOf(3), s.before.journal, registry).state
+      expect(lockOf({ ...s, before }), s.action.type).toBe(lockOf(s))
     }
   })
 

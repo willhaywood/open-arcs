@@ -51,8 +51,15 @@ async function appendAll(
   }
 }
 
-/** The journal of a game walked to its first Battle's roll, and who rolled. */
-function toFirstRoll(): { entries: string[]; roller: string } {
+/** How many hits the engine is waiting to have placed. */
+function toPlace(r: RuleResult): number {
+  const hit = r.continue.kind === 'ask' ? r.continue.actions.find((a) => a.type === 'battle/hit') : undefined
+  const ctx = hit?.['ctx'] as { self: number; ships: number; buildings: number } | undefined
+  return ctx === undefined ? 0 : ctx.self + ctx.ships + ctx.buildings
+}
+
+/** A game's journal up to a Battle's roll that leaves `hits` or more to place, and who rolled. */
+function toRoll(hits = 0): { entries: string[]; roller: string } {
   let r: RuleResult = startGame(OPTIONS, registry)
   let pick = 17
   const entries: string[] = []
@@ -64,9 +71,9 @@ function toFirstRoll(): { entries: string[]; roller: string } {
     const action = forward[pick % forward.length]!
     r = applyExternal(r, action, registry)
     entries.push(encodeAction(action))
-    if (action.type === 'battle/roll') return { entries, roller: action['faction'] as string }
+    if (action.type === 'battle/roll' && toPlace(r) >= hits) return { entries, roller: action['faction'] as string }
   }
-  throw new Error('no battle in 3000 actions')
+  throw new Error('no such battle in 3000 actions')
 }
 
 afterEach(() => {
@@ -140,7 +147,7 @@ describe('Undo in a joined game', () => {
 
   it('will not take back a roll of the dice', async () => {
     const server = serve()
-    const { entries, roller } = toFirstRoll()
+    const { entries, roller } = toRoll()
     const created = await server.create(OPTIONS, OPTIONS.factions)
     await appendAll(server, created, entries)
     const seat = created.seats.find((s) => s.faction === roller)!
@@ -150,6 +157,33 @@ describe('Undo in a joined game', () => {
     expect(store.undoBlocked()).toBe("Can't undo — the dice were rolled")
     await store.undo()
     expect((await server.read(created.gameId, 0))?.entries).toHaveLength(entries.length)
+  })
+
+  it('takes back the hits placed after a roll, before they are confirmed, and stops at the roll', async () => {
+    const server = serve()
+    const { entries, roller } = toRoll(2)
+    const created = await server.create(OPTIONS, OPTIONS.factions)
+    await appendAll(server, created, entries)
+    const seat = created.seats.find((s) => s.faction === roller)!
+    await store.joinSession(API, { gameId: created.gameId, seatToken: seat.seatToken })
+    const offered = (): Action[] => (store.getSnapshot()!.continue as { actions: Action[] }).actions
+    const hit = (): Action => offered().find((a) => a.type === 'battle/hit')!
+    const before = offered().map(encodeAction)
+
+    // The battle panel's "Undo last", then its "Start over".
+    await store.apply(hit())
+    expect(store.undoBlocked()).toBeUndefined()
+    await store.undo()
+    expect(offered().map(encodeAction)).toEqual(before)
+    await store.apply(hit())
+    await store.apply(hit())
+    await store.undo()
+    await store.undo()
+
+    expect(offered().map(encodeAction)).toEqual(before)
+    expect((await server.read(created.gameId, 0))?.entries).toEqual(entries)
+    expect(store.takenBack().map((t) => t.lock)).toEqual([undefined, undefined, undefined])
+    expect(store.undoBlocked()).toBe("Can't undo — the dice were rolled")
   })
 
   it('is off for a spectator', async () => {

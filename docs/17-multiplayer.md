@@ -449,7 +449,10 @@ action cards.
 hidden-information boundary. It takes the state before and after an action and the actor, and
 returns why the action is locked, or nothing. The checks, in order:
 
-- `lastRoll` changed: "the dice were rolled";
+- the random state moved while a Battle's dice are showing (`lastRoll`): "the dice were rolled".
+  The dice stay in the state until the hits are confirmed, and the state before is often a replay,
+  so the two `lastRoll`s are not compared: after a hit they are the same dice in another object,
+  which once locked every hit placed in a joined game;
 - a card left the action deck or discard while the random state moved: "the action cards were
   shuffled", which is the end of a chapter; without a shuffle, "an action card was drawn" or "a
   card came out of the discard" (Farseers, and a Secure that draws from the discard);
@@ -541,7 +544,8 @@ writes the same words.
 
 - `packages/engine/test/take-back.test.ts`: the lock over whole games, both ways. Every action
   that left something to chance or brought a hidden card out is locked, nothing else is, a Battle
-  locks at its roll and not at its hits, and a Move, a Build and a card played stay open.
+  locks at its roll and not at its hits, whether or not the state before was replayed, and a Move,
+  a Build and a card played stay open.
 - `packages/campaign/test/pathfinder.test.ts`: a search locks; choosing the planet does not.
 - `packages/server/test/contract.ts`, on both stores: an undo of another seat's entry, of one with
   no actor and of an empty journal is refused; so is a stale length or count; the count rises and
@@ -551,8 +555,8 @@ writes the same words.
 - `apps/web/test/take-backs.test.ts`: the record rebuilt against the true game, overlapping
   take-backs included, and a rolled Battle taken back flagged.
 - `apps/web/test/online-undo.test.ts`, `multiplayer.test.ts` and `push.test.ts`: the store's undo
-  and its reasons, another seat told on the board and in the log, and a take-back and a new action
-  between two polls.
+  and its reasons, hits placed after a roll taken back to the roll, another seat told on the board
+  and in the log, and a take-back and a new action between two polls.
 
 ## 7b. Names in a joined game
 
