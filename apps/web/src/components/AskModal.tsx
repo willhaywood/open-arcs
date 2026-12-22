@@ -10,7 +10,9 @@
  *   - **Cards** — Guild Struggle's steal (whose card to take) and Generous' gift (which card,
  *     to which poorest rival): the card art with the act on it, the shelf's shape. In a campaign,
  *     the Advocate's Guild Overseers' search (which card, from which pile) and Guild Struggle's
- *     Crisis (which card goes to the player on the left).
+ *     Crisis (which card goes to the player on the left). And the Advocate's Demand: every Guild
+ *     card the rivals have, with why one of them is closed, and then the card demanded, with its
+ *     holder's two answers beside it.
  *   - **Trade** — Elder Broker's take/give swap, one row per combination with the tokens drawn.
  *
  *   - **Fates** — in a campaign's setup, which of two drawn Fate cards to keep: the two Fate cards
@@ -21,10 +23,10 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, fateInfo, heroOutrages } from '@arcs/campaign'
+import { FATE, demandCards, fateInfo, heroOutrages } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { courtCard, parseResourceToken } from '@arcs/engine'
-import type { Action, Continue, GameState } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -32,7 +34,7 @@ import { asset } from '../assets.js'
 import { POLICY_ART, TITLE_ART, empireArt, fateArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { useModalDrag } from '../modal-drag.js'
-import { playerName } from '../names.js'
+import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
@@ -86,6 +88,9 @@ const TITLES: Record<string, string> = {
   'campaign/intrigue-place': 'Council Intrigue',
   'campaign/league-gain': 'Merchant League',
   'campaign/hero-clear': "People's Hero",
+  'campaign/advocate-name': "Advocate's Demand",
+  'campaign/advocate-give': "Advocate's Demand",
+  'campaign/advocate-keep': "Advocate's Demand",
   'campaign/golem-harvest': 'Harvester Golem',
   'campaign/golem-place': 'Golems',
   'campaign/stone-end': 'Stone-Speakers',
@@ -119,6 +124,80 @@ function tileResource(a: Action): string {
   return typeof token === 'string' ? parseResourceToken(token).resource : 'Material'
 }
 
+/** A player's name on their color. */
+function Who({ faction }: { faction: string }): JSX.Element {
+  return (
+    <span className="am-who" style={{ background: colorOf(faction), color: textOn(faction) }}>
+      {playerName(faction)}
+    </span>
+  )
+}
+
+/**
+ * The Advocate's Demand: every Guild card the rivals have, a row to a rival, each with its button or
+ * with why it cannot be demanded. One whose holder would have a single answer says which, as the
+ * Advocate may want the card and not the Favor.
+ */
+export function DemandCards({ state, advocate, names }: { state: GameState; advocate: FactionId; names: readonly Action[] }): JSX.Element {
+  const cards = demandCards(state, advocate)
+  const rivals = [...new Set(cards.map((c) => c.rival))]
+  return (
+    <div className="am-demand">
+      {rivals.map((rival) => (
+        <section key={rival}>
+          <Who faction={rival} />
+          <div className="am-cards">
+            {cards
+              .filter((c) => c.rival === rival)
+              .map(({ card, closed, only }) => {
+                const demand = names.find((a) => a['card'] === card)
+                return (
+                  <div key={card} className={`am-card-slot${demand === undefined ? ' closed' : ''}`}>
+                    <img src={courtArt(card, state)} alt={courtCard(card).name} />
+                    {demand === undefined ? (
+                      <span className="am-closed">{named(closed ?? '')}</span>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="am-act"
+                          title={String(demand['label'] ?? '')}
+                          onClick={() => store.apply(demand)}
+                        >
+                          Demand
+                        </button>
+                        {only === undefined ? null : (
+                          <span className="am-closed">{only === 'keep' ? 'Can only give you a Favor' : 'Must give you the card'}</span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** The card demanded, and its holder's two answers. */
+export function DemandAnswer({ state, answers }: { state: GameState; answers: readonly Action[] }): JSX.Element {
+  const card = String(answers[0]!['card'])
+  return (
+    <div className="am-answer">
+      <img src={courtArt(card, state)} alt={courtCard(card).name} />
+      <div>
+        {answers.map((a) => (
+          <button key={a.type} type="button" className="am-act" onClick={() => store.apply(a)}>
+            {String(a['label'] ?? a.type)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function AskModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const drag = useModalDrag()
   /** A drawn fate being read in full before it is kept. */
@@ -150,6 +229,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   // People's Hero shows every Outrage the player has: these are the ones it cannot clear now.
   const hero = tiles.some((a) => a.type === 'campaign/hero-clear')
   const closed = hero ? heroOutrages(state, cont.faction).filter((o) => !o.open) : []
+  const demands = cont.actions.filter((a) => a.type === 'campaign/advocate-name')
+  const answers = cont.actions.filter((a) => a.type === 'campaign/advocate-give' || a.type === 'campaign/advocate-keep')
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -165,6 +246,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !escapes.includes(a) &&
       !tiles.includes(a) &&
       !cards.includes(a) &&
+      !demands.includes(a) &&
+      !answers.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
       !fates.includes(a) &&
@@ -175,7 +258,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
 
   return createPortal(
@@ -325,6 +408,9 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
             })}
           </div>
         ) : null}
+
+        {demands.length > 0 ? <DemandCards state={state} advocate={cont.faction} names={demands} /> : null}
+        {answers.length > 0 ? <DemandAnswer state={state} answers={answers} /> : null}
 
         {trades.length > 0 ? (
           <div className="am-trades">

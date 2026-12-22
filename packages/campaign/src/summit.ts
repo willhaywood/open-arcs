@@ -37,8 +37,15 @@
  * Magnate may export: discard 3 resources to advance it. Exporting affects no rival and needs
  * nobody's consent, so it is not a deal, and the floor stays with the Magnate after it.
  *
- * This file imports `court.ts`, `edicts.ts`, `fates.ts`, `flagship.ts` and `magnate.ts`; none of
- * them imports it.
+ * **The kept Advocate** (`advocates-demand.ts`) adds a sixth action, Transfer Guild Support, which
+ * gives a Guild card and needs the Advocate's consent as well as its two players' (`consentOf`). In
+ * the Negotiations a player who is no party to a deal is asked for it once the rival has accepted,
+ * and a refusal ends the deal as the rival's does. In the Call to Order the caller may ask for it,
+ * or force it with one of that player's own Favors. Nothing is paid until it is given, and a refusal
+ * goes back to the Call to Order.
+ *
+ * This file imports `advocates-demand.ts`, `court.ts`, `edicts.ts`, `fates.ts`, `flagship.ts` and
+ * `magnate.ts`; none of them imports it.
  */
 
 import {
@@ -50,18 +57,21 @@ import {
   contentsOf,
   courtCard,
   courtSlots,
+  isProtected,
   isResourceToken,
   move,
   openSlots,
   overflowThen,
   parseFigureId,
   parseResourceToken,
+  securedCards,
   slotKeys,
   slotsOf,
   withArticle,
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
+import { advocateOf, guildsNegotiated } from './advocates-demand.js'
 import { COUNCIL_SLOT } from './court.js'
 import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
 import { advance, objectiveOf } from './fates.js'
@@ -203,7 +213,31 @@ export function itemsFrom(state: GameState, from: FactionId, to: FactionId, owed
   for (const resource of RESOURCES) {
     if (leagueOf(state, from, resource).length > 0) items.push({ kind: 'resource', from, to, resource, league: true })
   }
+
+  // "Transfer Guild Support: Give a Guild card." A protected one stays with its holder (p27).
+  if (guildsNegotiated(state)) {
+    for (const card of securedCards(state, from)) {
+      if (courtCard(card).kind === 'guild' && !isProtected(card)) items.push({ kind: 'guild', from, to, card })
+    }
+  }
   return items
+}
+
+/**
+ * Whose consent `item` needs beside that of its own two players: the Advocate's, for a Guild card. A
+ * player it is between has given theirs by agreeing to it, or has had it forced.
+ */
+export function consentOf(state: GameState, item: SummitItem): FactionId | undefined {
+  if (item.kind !== 'guild') return undefined
+  const advocate = advocateOf(state)
+  return advocate === item.from || advocate === item.to ? undefined : advocate
+}
+
+/** The players who are no party to `deal` whose consent it needs, in turn order from who drew it up. */
+export function consentsOf(state: GameState, deal: Deal): readonly FactionId[] {
+  const seat = state.factions.indexOf(deal.by)
+  const needed = new Set(deal.items.map((item) => consentOf(state, item)))
+  return [...state.factions.slice(seat), ...state.factions.slice(0, seat)].filter((f) => needed.has(f))
 }
 
 /** One name for each distinct Negotiation action, to tell two apart whatever order their fields came in. */
@@ -221,6 +255,8 @@ export function itemKey(item: SummitItem): string {
       return `${who}|${item.of}|${item.piece}`
     case 'resource':
       return `${who}|${item.resource}${item.league === true ? '|league' : ''}`
+    case 'guild':
+      return `${who}|${item.card}`
     case 'promise':
     case 'invite':
       return who
@@ -356,6 +392,9 @@ export function takeItem(reached: Reached, item: SummitItem): Reached {
       if (held === undefined) return missing()
       return done({ ...state, resources: move(state.resources, held.token, slot) })
     }
+    case 'guild':
+      if (!securedCards(state, from).includes(item.card)) return missing()
+      return done({ ...state, courtCards: move(state.courtCards, item.card, CourtPile.secured(to)) })
   }
 }
 
@@ -392,6 +431,8 @@ export function describe(state: Pick<GameState, 'courtCards'>, item: SummitItem)
     }
     case 'resource':
       return `${from} gives ${to} ${item.resource}${item.league === true ? ' from the Merchant League' : ''}`
+    case 'guild':
+      return `${from} gives ${to} ${courtCard(item.card).name}`
   }
 }
 
@@ -431,6 +472,7 @@ function dealOf(state: GameState, faction: FactionId, offered: boolean): Deal {
   const { deal } = summitOf(state)
   if (deal === undefined) throw new Error('no deal is on the table')
   if (deal.offered !== offered) throw new Error(offered ? 'the deal has not been offered' : 'the deal is already offered')
+  if (deal.waiting !== undefined) throw new Error('the deal has been accepted')
   const answers = offered ? deal.with : deal.by
   if (answers !== faction) throw new Error(`the deal is not ${faction}'s to ${offered ? 'answer' : 'draw up'}`)
   return deal
@@ -530,9 +572,12 @@ function favorsFrom(state: GameState, holder: FactionId, rival: FactionId): numb
 /**
  * What a forced Negotiation action costs in Favors: "By default, each Negotiation action you
  * force costs 1 Favor", and "forcing you to give a resource ... costs Favors equal to its raid
- * cost" (p16-17). A resource's raid cost is its slot's; the cheapest slot holding one is used.
+ * cost" (p16-17). A resource's raid cost is its slot's; the cheapest slot holding one is used. So
+ * does a Guild card, by Guild Negotiations. A consent it needs from another player is paid for
+ * apart, with one of that player's own Favors (`performForce`).
  */
 export function forceCost(state: GameState, item: SummitItem): number {
+  if (item.kind === 'guild') return courtCard(item.card).keys ?? 1
   if (item.kind !== 'resource') return 1
   // A resource on the Merchant League has no raid cost and is forced for 1 Favor (docs/23).
   if (item.league === true) return 1
@@ -600,14 +645,18 @@ export function performReturn(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   atOrder(state, faction)
   const back = Order(faction, then)
-  const offers: Action[] = forcedFrom(state, faction, rival).map(({ item, cost }) => ({
-    type: 'campaign/summit-force',
-    faction,
-    item,
-    cost,
-    then,
-    label: `${describe(state, item)} (${cost} Favor${cost === 1 ? '' : 's'})`,
-  }))
+  const offers: Action[] = forcedFrom(state, faction, rival).flatMap(({ item, cost }) => {
+    const price = `${cost} Favor${cost === 1 ? '' : 's'}`
+    const offer = { type: 'campaign/summit-force', faction, item, cost, then }
+    const consent = consentOf(state, item)
+    if (consent === undefined) return [{ ...offer, label: `${describe(state, item)} (${price})` }]
+    return [
+      { ...offer, consent, label: `${describe(state, item)} (${price}, if ${consent} consents)` },
+      ...(favorsFrom(state, faction, consent) === 0
+        ? []
+        : [{ ...offer, consent, paid: true, label: `${describe(state, item)} (${price}, and 1 of ${consent}'s for their consent)` }]),
+    ]
+  })
   if (offers.length === 0) return { state, continue: C.then(back) }
   const held = favorsFrom(state, faction, rival)
   return {
@@ -620,30 +669,88 @@ export function performReturn(state: GameState, action: Action): RuleResult {
   }
 }
 
+/** What `caller` would pay to force `item`, checked to be theirs to force now. */
+function forced(state: GameState, caller: FactionId, item: SummitItem): number {
+  atOrder(state, caller)
+  if (item.to !== caller) throw new Error(`${caller} cannot force that`)
+  const offer = forcedFrom(state, caller, item.from).find((o) => itemKey(o.item) === itemKey(item))
+  if (offer === undefined) throw new Error(`${caller} cannot force ${item.from}: ${describe(state, item)}`)
+  return offer.cost
+}
+
+/** `n` of `rival`'s agents, which `holder` has as Favors, back to `rival`'s supply. */
+function returnFavors(state: GameState, holder: FactionId, rival: FactionId, n: number): GameState {
+  const returned = favorsOf(state, holder)
+    .filter((id) => parseFigureId(id).color === rival)
+    .slice(0, n)
+  if (returned.length < n) throw new Error(`${holder} does not hold ${n} of ${rival}'s Favors`)
+  let { figures } = state
+  for (const id of returned) figures = move(figures, id, Location.reserve(rival))
+  return { ...state, figures }
+}
+
+/** The Favors are returned, and the Negotiation action taken. Whoever else must consent has done so. */
+function carryOutForce(state: GameState, caller: FactionId, item: SummitItem, cost: number, then: Action): RuleResult {
+  const paid = said(
+    returnFavors(state, caller, item.from, cost),
+    `${caller} returned ${cost} Favor${cost === 1 ? '' : 's'} to ${item.from}: ${describe(state, item)}`,
+  )
+  return { state: noteGift(applyItem(paid, item), item), continue: C.then(Settle([item.from, caller], Order(caller, then))) }
+}
+
 /**
  * "Return a Rival's Favors to their supply to force them to take Negotiation actions you choose,
  * targeting you, in the way you choose."
+ *
+ * One that needs another player's consent waits for their answer first, and nothing is paid until
+ * they give it. Or the caller forces that too, "by returning 1 Favor of theirs to them".
  */
 export function performForce(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const item = action['item'] as SummitItem
   const then = action['then'] as Action
-  const rival = item.from
-  atOrder(state, faction)
-  if (item.to !== faction) throw new Error(`${faction} cannot force that`)
-  const offer = forcedFrom(state, faction, rival).find((o) => itemKey(o.item) === itemKey(item))
-  if (offer === undefined) throw new Error(`${faction} cannot force ${rival}: ${describe(state, item)}`)
+  const cost = forced(state, faction, item)
+  const consent = consentOf(state, item)
+  if (consent === undefined) return carryOutForce(state, faction, item, cost, then)
+  if (action['paid'] === true) {
+    const bought = said(returnFavors(state, faction, consent, 1), `${faction} returned 1 Favor to ${consent}, for their consent`)
+    return carryOutForce(bought, faction, item, cost, then)
+  }
+  const answer = { faction: consent, caller: faction, item, cost, then }
+  return {
+    state: said(state, `${faction} asked for ${consent}'s consent: ${describe(state, item)}`),
+    continue: C.ask(
+      consent,
+      [
+        { type: 'campaign/summit-allow', ...answer, label: 'Consent' },
+        { type: 'campaign/summit-forbid', ...answer, label: 'Refuse your consent' },
+      ],
+      `The Summit: ${faction} would force ${item.from} to give up a Guild card, and needs your consent`,
+    ),
+  }
+}
 
-  let figures = state.figures
-  const returned = favorsOf(state, faction)
-    .filter((id) => parseFigureId(id).color === rival)
-    .slice(0, offer.cost)
-  for (const id of returned) figures = move(figures, id, Location.reserve(rival))
-  const paid = said(
-    { ...state, figures },
-    `${faction} returned ${offer.cost} Favor${offer.cost === 1 ? '' : 's'} to ${rival}: ${describe(state, item)}`,
-  )
-  return { state: noteGift(applyItem(paid, item), item), continue: C.then(Settle([rival, faction], Order(faction, then))) }
+/** The consent a forced action was waiting for, given: it is paid for and taken. */
+export function performAllow(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const caller = action['caller'] as FactionId
+  const item = action['item'] as SummitItem
+  const cost = forced(state, caller, item)
+  if (consentOf(state, item) !== faction) throw new Error(`the consent is not ${faction}'s to give`)
+  return carryOutForce(said(state, `${faction} consented`), caller, item, cost, action['then'] as Action)
+}
+
+/** And refused: nothing is paid, and the caller goes on with the Call to Order. */
+export function performForbid(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const caller = action['caller'] as FactionId
+  const item = action['item'] as SummitItem
+  forced(state, caller, item)
+  if (consentOf(state, item) !== faction) throw new Error(`the consent is not ${faction}'s to refuse`)
+  return {
+    state: said(state, `${faction} refused their consent, and ${caller} paid nothing`),
+    continue: C.then(Order(caller, action['then'] as Action)),
+  }
 }
 
 /** "Petition the Council: Flip the Imperial Council card to its In Session side." */
@@ -891,15 +998,61 @@ export function performPropose(state: GameState, action: Action): RuleResult {
   }
 }
 
+/** The rival takes the deal. It is carried out, once anyone else whose consent it needs has given it. */
+export function performAccept(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const deal = dealOf(state, faction, true)
+  const accepted = said(state, `${faction} accepted ${deal.by}'s deal`)
+  return askConsents(accepted, deal, consentsOf(state, deal), action['then'] as Action)
+}
+
+/** Ask the first of `waiting` whether they consent to `deal`, or carry it out with nobody left to ask. */
+function askConsents(state: GameState, deal: Deal, waiting: readonly FactionId[], then: Action): RuleResult {
+  const [faction] = waiting
+  if (faction === undefined) return carryOutDeal(state, deal, then)
+  return {
+    state: withSummit(state, { deal: { ...deal, waiting } }),
+    continue: C.ask(
+      faction,
+      [
+        { type: 'campaign/summit-consent', faction, then, label: 'Consent to the deal' },
+        { type: 'campaign/summit-withhold', faction, then, label: 'Refuse your consent' },
+      ],
+      `The Summit: ${deal.by} and ${deal.with} have a deal that needs your consent`,
+    ),
+  }
+}
+
+/** The deal on the table, checked to be waiting for `faction`'s consent. */
+function dealWaitingOn(state: GameState, faction: FactionId): Deal & { readonly waiting: readonly FactionId[] } {
+  const { deal } = summitOf(state)
+  if (deal?.waiting?.[0] !== faction) throw new Error(`no deal is waiting for ${faction}'s consent`)
+  return { ...deal, waiting: deal.waiting }
+}
+
+/** A consent the deal needs, given: the next is asked for, or the deal is carried out. */
+export function performConsent(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const deal = dealWaitingOn(state, faction)
+  const next = said(state, `${faction} consented to ${deal.by}'s deal with ${deal.with}`)
+  return askConsents(next, deal, deal.waiting.slice(1), action['then'] as Action)
+}
+
+/** And refused: the deal is over, as it is when the rival refuses it. */
+export function performWithhold(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const deal = dealWaitingOn(state, faction)
+  const refused = said(state, `${faction} refused their consent to ${deal.by}'s deal with ${deal.with}`)
+  const next = withSummit(refused, { deal: undefined, quiet: 0 })
+  return { state: next, continue: C.then(Floor(nextAfter(next, deal.by), action['then'] as Action)) }
+}
+
 /**
  * The deal is taken: every action in it, in order, each owed piece placed as soon as one is back
  * in supply, and then both players see to their slots.
  */
-export function performAccept(state: GameState, action: Action): RuleResult {
-  const faction = action['faction'] as FactionId
-  const then = action['then'] as Action
-  const deal = dealOf(state, faction, true)
-  let reached: Reached = { state: said(state, `${faction} accepted ${deal.by}'s deal`), owed: [] }
+function carryOutDeal(state: GameState, deal: Deal, then: Action): RuleResult {
+  let reached: Reached = { state, owed: [] }
   for (const item of deal.items) {
     if (!mayAdd(reached, item)) throw new Error(`the deal can no longer be carried out: ${describe(reached.state, item)}`)
     reached = takeItem(reached, item)

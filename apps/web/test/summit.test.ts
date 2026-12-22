@@ -1,12 +1,12 @@
 /**
  * The Summit dialog, read off asks the engine made.
  *
- * A Summit is fifteen kinds of option over six views. What is checked is that each view draws
+ * A Summit is twenty kinds of option over eight views. What is checked is that each view draws
  * every option it was given (an option nobody draws is a Summit nobody can finish), that the
  * deal sheet says what is in the deal, and that everyone at the table may watch.
  */
 
-import { COUNCIL_SLOT, Favors, campaignOptions, fatesForSeats, withCampaignState } from '@arcs/campaign'
+import { COUNCIL_SLOT, Favors, GUILD_NEGOTIATIONS, campaignOptions, demandCards, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import type { FateId, SummitItem } from '@arcs/campaign'
 import {
   CourtPile,
@@ -14,6 +14,7 @@ import {
   ResourceSlot,
   advance,
   heldTokens,
+  isProtected,
   parseResourceToken,
   slotsOf,
   supplyOf,
@@ -23,6 +24,8 @@ import {
   courtSlots,
   move,
   parseFigureId,
+  place,
+  register,
   startGame,
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, RuleResult } from '@arcs/engine'
@@ -31,6 +34,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { fateArt } from '../src/campaign-art.js'
+import { DemandAnswer, DemandCards } from '../src/components/AskModal.js'
 import { SummitBody } from '../src/components/SummitModal.js'
 import { canAct, viewFor } from '../src/multiplayer/seat.js'
 import { gameRegistry } from '../src/registry.js'
@@ -299,6 +303,134 @@ describe('the Summit dialog', () => {
   })
 })
 
+/**
+ * White the Advocate, with Guild Negotiations in play and blue holding Arms Union and Gatekeepers.
+ * Yellow, whose Summit it is, holds two of blue's Favors, and `whites` of white's.
+ */
+function guildTable(whites = 0): GameState {
+  let state = owed(owed(table({ white: 'advocate' }), 'yellow', 'blue', 2), 'yellow', 'white', whites)
+  let { courtCards } = state
+  for (const id of ['bc11', 'bc08']) {
+    courtCards = courtCards.at.has(id) ? move(courtCards, id, CourtPile.secured('blue')) : place(courtCards, [id], CourtPile.secured('blue'))
+  }
+  state = { ...state, act: 2, courtCards }
+  return withCampaignState(state, { laws: [GUILD_NEGOTIATIONS] })
+}
+
+describe("a Guild card in a Summit, with an Advocate's Guild Negotiations", () => {
+  const floor = (): RuleResult => choose(choose(offered(guildTable()), 'Call a Summit'), 'Open the Negotiations')
+  const drafted = (): RuleResult => choose(choose(floor(), 'Offer blue a deal'), 'blue gives yellow Arms Union')
+  const answer = (): RuleResult => choose(choose(drafted(), 'yellow promises blue a Favor'), 'Offer the deal to blue')
+  const consent = (): RuleResult => choose(answer(), 'Accept the deal')
+  const forcing = (whites: number): RuleResult =>
+    choose(choose(offered(guildTable(whites)), 'Call a Summit'), /^Return Favors to blue/)
+
+  it('claims both consents, and draws every option of each question', () => {
+    const force = choose(forcing(0), 'blue gives yellow Arms Union (2 Favors, if white consents)')
+    for (const [name, r] of Object.entries({ drafted: drafted(), answer: answer(), consent: consent(), forcing: forcing(1), force })) {
+      expect(surfaceFor(r.continue), name).toBe('summit')
+      expect(buttons(drawn(r)), name).toBe(ask(r).actions.length)
+    }
+  })
+
+  it('has a heading of its own on the sheet, with the cards by name', () => {
+    const empty = choose(floor(), 'Offer blue a deal')
+    expect(text(drawn(empty))).toMatch(/Transfer Guild Support 2 .*(Arms Union .*Gatekeepers|Gatekeepers .*Arms Union)/)
+    expect(text(drawn(drafted()))).toMatch(/blue gives yellow Arms Union × Add /)
+  })
+
+  it("says that the Advocate will be asked, only while there is a Guild card in the deal", () => {
+    const empty = choose(floor(), 'Offer blue a deal')
+    const line = "A Guild card needs the Advocate’s consent. If blue accepts, white is asked for it."
+    expect(text(drawn(empty))).not.toContain('consent')
+    expect(text(drawn(drafted()))).toContain(line)
+    expect(text(drawn(answer()))).toContain(line)
+  })
+
+  it('gives the Advocate the same sheet to answer', () => {
+    const asked = consent()
+    expect(ask(asked).faction).toBe('white')
+    const said = text(drawn(asked))
+    expect(said).toMatch(/yellow gives blue A Favor blue gives yellow Arms Union/)
+    expect(said).toContain('blue has accepted. The deal has a Guild card in it, so it waits for the consent of white , the Advocate.')
+    expect(said).toContain('Refuse your consent')
+    expect(said).toContain('Consent to the deal')
+    expect(drawn(asked)).not.toContain('sm-take')
+  })
+
+  it('prices one forced in the Call to Order both ways', () => {
+    const asking = text(drawn(forcing(0)))
+    expect(asking).toContain('Arms Union 2 Favors if white consents')
+    expect(asking).not.toContain('and 1 of white')
+    const paying = text(drawn(forcing(1)))
+    expect(paying).toContain('Arms Union 2 Favors if white consents')
+    expect(paying).toContain('Arms Union 2 Favors and 1 of white')
+  })
+
+  it('and shows the Advocate the card, what is paid for it, and that a refusal costs nothing', () => {
+    const force = choose(forcing(0), 'blue gives yellow Arms Union (2 Favors, if white consents)')
+    expect(ask(force).faction).toBe('white')
+    expect(drawn(force)).toContain('alt="Arms Union"')
+    const said = text(drawn(force))
+    expect(said).toContain('yellow would return 2 Favors to blue , who would have to give up this card.')
+    expect(said).toContain('Nothing is paid if you refuse.')
+  })
+})
+
+describe("the Advocate's Demand", () => {
+  /** The question of the edict itself, off the same table: white has no Guild card but its own. */
+  const demand = (state: GameState): RuleResult =>
+    advance(state, { type: 'campaign/advocates-demand', then: { type: 'round/end' } }, registry)
+
+  it("draws every rival's Guild card, each with its button or with why it is closed", () => {
+    const state = guildTable()
+    const r = demand(state)
+    expect(surfaceFor(r.continue)).toBe('modal')
+    const names = ask(r).actions.filter((a) => a.type === 'campaign/advocate-name')
+    const cards = demandCards(state, 'white')
+    const html = renderToStaticMarkup(createElement(DemandCards, { state, advocate: 'white', names }))
+    expect(names.length).toBeGreaterThan(1)
+    expect(buttons(html)).toBe(names.length)
+    expect(html.split('class="am-card-slot').length - 1).toBe(cards.length)
+    expect(html.split('am-closed').length - 1).toBe(cards.filter((c) => c.closed !== undefined || c.only !== undefined).length)
+    // Under a protected one, what it is sure to get. Of blue's other cards nothing is said: blue would choose.
+    const sure = (said: string): number => said.split('Can only give you a Favor').length - 1
+    expect(sure(text(html))).toBe(cards.filter((c) => c.closed === undefined && isProtected(c.card)).length)
+    for (const { card } of cards) expect(html).toContain(`alt="${courtCard(card).name}"`)
+
+    const spent = (...of: FactionId[]): GameState => {
+      let figures = register(state.figures, 'test:spent')
+      for (const f of of) {
+        for (const id of contentsOf(figures, Location.reserve(f))) if (parseFigureId(id).piece === 'Agent') figures = move(figures, id, 'test:spent')
+      }
+      return { ...state, figures }
+    }
+    const drawnFor = (s: GameState): string => {
+      const open = ask(demand(s)).actions.filter((a) => a.type === 'campaign/advocate-name')
+      return text(renderToStaticMarkup(createElement(DemandCards, { state: s, advocate: 'white', names: open })))
+    }
+    // White wants the card, and is told beforehand where it cannot come, and where it must.
+    expect(sure(drawnFor(spent('white')))).toBe(names.length)
+    expect(drawnFor(spent('blue'))).toContain('Demand Must give you the card')
+
+    // With an agent of nobody's to give, each is closed, and says so.
+    const closed = renderToStaticMarkup(createElement(DemandCards, { state: spent(...SEATS), advocate: 'white', names: [] }))
+    expect(buttons(closed)).toBe(0)
+    expect(text(closed)).toContain('Neither white nor blue has an agent to give as a Favor')
+  })
+
+  it('then the card, with its holder\'s two answers', () => {
+    const state = guildTable()
+    const r = choose(demand(state), 'Demand Arms Union from blue')
+    expect(ask(r).faction).toBe('blue')
+    expect(surfaceFor(r.continue)).toBe('modal')
+    const html = renderToStaticMarkup(createElement(DemandAnswer, { state: r.state, answers: ask(r).actions }))
+    expect(html).toContain('alt="Arms Union"')
+    expect(buttons(html)).toBe(2)
+    expect(text(html)).toMatch(/Give white Arms Union, and take 1 Favor from them .*Keep Arms Union, and give white 1 Favor/)
+  })
+})
+
 describe('what a Negotiation action gives', () => {
   const state = table()
   const from: FactionId = 'yellow'
@@ -318,6 +450,9 @@ describe('what a Negotiation action gives', () => {
     // The Magnate's Merchant League: the one way its frozen resources leave it.
     expect(phrase({ kind: 'resource', from, to, resource: 'Relic', league: true })).toBe('Relic, from the Merchant League')
     expect(giftArt({ kind: 'resource', from, to, resource: 'Relic', league: true })).toContain('icon/relic.webp')
+    // A kept Advocate's Transfer Guild Support: the card by name, drawn as its suit.
+    expect(phrase({ kind: 'guild', from, to, card: 'bc11' })).toBe('Arms Union')
+    expect(giftArt({ kind: 'guild', from, to, card: 'bc11' })).toContain('icon/weapon.webp')
   })
 
   it('says when a piece goes home to its own player', () => {

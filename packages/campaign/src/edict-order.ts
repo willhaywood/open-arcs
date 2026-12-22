@@ -13,6 +13,7 @@ import { Continue as C } from '@arcs/engine'
 import type { Action, GameState, RuleResult } from '@arcs/engine'
 
 import { foundriesInForce } from './admiral.js'
+import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { edictInForce } from './state.js'
 
@@ -31,6 +32,13 @@ const EDICTS: readonly Edict[] = [
   { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
   // Govern the Imperial Reach (`edicts.ts`).
   { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
+  // Advocate's Demand, the Advocate's in Act II (`advocates-demand.ts`): "Scrap this if the Advocate
+  // is not in play."
+  {
+    number: 45,
+    inForce: (state) => edictInForce(state, ADVOCATES_DEMAND) && advocateOf(state) !== undefined,
+    step: 'campaign/advocates-demand',
+  },
   // Use Imperial Foundries, the Admiral's (`admiral.ts`).
   { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
 ]

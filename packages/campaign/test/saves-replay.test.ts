@@ -51,6 +51,7 @@ import {
   planetResource,
   replayGame,
   rules,
+  securedCards,
   slotsInCourt,
   system,
 } from '@arcs/engine'
@@ -58,8 +59,10 @@ import type { Action, ColorId, GameState, NewGameOptions, RuleResult, SystemId }
 import { describe, expect, it } from 'vitest'
 
 import {
+  ADVOCATES_DEMAND,
   EVENT_CONTINUE,
   FEUDAL_LAW,
+  GUILD_NEGOTIATIONS,
   IMPERIAL_QUORUM,
   SEATS_AND_FIEFS,
   WARDEN_OBJECTIVE,
@@ -72,6 +75,7 @@ import {
   fragmentsOnMap,
   campaignRegistry,
   campaignState,
+  demandCards,
   edictInForce,
   heroOutrages,
   PARTISAN_SEIZING_LAW,
@@ -676,6 +680,53 @@ describe('the Magnate\'s saves', () => {
     expect(heroOutrages(hero.state, 'red').filter((o) => !o.open && o.mine > 0).length).toBeGreaterThan(0)
     const cleared = applyExternal(hero.result, hero.actions[0]!, registry)
     expect([objectiveOf(hero.state, 'red'), objectiveOf(cleared.state, 'red')]).toEqual([4, 1])
+  })
+
+  it("five of an Advocate kept for Act II: the choice, the Demand, a rival's answer, a deal waiting for consent, and one to force", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-advocate-')).sort()).toEqual([
+      'kept-advocate-answer.json',
+      'kept-advocate-choose.json',
+      'kept-advocate-consent.json',
+      'kept-advocate-demand.json',
+      'kept-advocate-force.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const choice = parked('kept-advocate-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['advocate', 'pathfinder'])
+
+    const demand = parked('kept-advocate-demand.json')
+    expect(demand.faction).toBe('red')
+    expect(edictInForce(demand.state, ADVOCATES_DEMAND)).toBe(true)
+    expect(lawInForce(demand.state, GUILD_NEGOTIATIONS)).toBe(true)
+    const named = demand.actions.filter((a) => a.type === 'campaign/advocate-name')
+    expect(new Set(named.map((a) => a['rival'])).size).toBe(2)
+    expect(demandCards(demand.state, 'red').length).toBe(named.length + 1)
+
+    const answer = parked('kept-advocate-answer.json')
+    expect(answer.actions.map((a) => a.type)).toEqual(['campaign/advocate-give', 'campaign/advocate-keep'])
+    const card = String(answer.actions[0]!['card'])
+    const [given, kept] = answer.actions.map((a) => applyExternal(answer.result, a, registry).state)
+    expect([securedCards(given!, 'red').includes(card), securedCards(kept!, answer.faction).includes(card)]).toEqual([true, true])
+
+    const consent = parked('kept-advocate-consent.json')
+    expect(consent.faction).toBe('red')
+    const deal = campaignState(consent.state).summit!.deal!
+    expect([deal.by, deal.with]).not.toContain('red')
+    expect(deal).toMatchObject({ offered: true, waiting: ['red'] })
+    expect(consent.actions.map((a) => a.type)).toEqual(['campaign/summit-consent', 'campaign/summit-withhold'])
+
+    const force = parked('kept-advocate-force.json')
+    expect(force.faction).not.toBe('red')
+    const guild = force.actions.filter((a) => a['consent'] === 'red')
+    expect(guild.map((a) => a['paid'] === true).sort()).toEqual([false, true])
+    const paid = applyExternal(force.result, guild.find((a) => a['paid'] === true)!, registry)
+    const moved = (guild[0]!['item'] as { card: string }).card
+    expect(securedCards(paid.state, force.faction)).toContain(moved)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

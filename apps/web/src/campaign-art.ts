@@ -132,7 +132,7 @@ export function campaignArtFiles(): string[] {
     const cards = (info: FateActInfo): string[] =>
       [
         ...info.cards,
-        ...[info.abilities, info.laws, info.titles, info.edicts, info.gained, info.toCourt].flatMap(
+        ...[info.abilities, info.laws, info.titles, info.edicts, info.summits, info.gained, info.toCourt].flatMap(
           (named) => named?.map(({ id }) => id) ?? [],
         ),
       ].map((id) => `f${set}/${id}.webp`)

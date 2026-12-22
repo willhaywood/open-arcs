@@ -15,9 +15,10 @@ import { named, playerName } from './names.js'
 import { figureArt } from './theme.js'
 
 /**
- * The five Negotiation actions, in the rulebook's order: the headings a list of them is grouped
- * under, each with the kinds of thing it gives. `lone` marks the two a player can take only one
- * way for a given rival, which need no list under them.
+ * The five Negotiation actions, in the rulebook's order, and the sixth that a kept Advocate's Guild
+ * Negotiations adds: the headings a list of them is grouped under, each with the kinds of thing it
+ * gives. `lone` marks the two a player can take only one way for a given rival, which need no list
+ * under them.
  */
 export const NEGOTIATION_ACTIONS: readonly {
   readonly name: string
@@ -29,6 +30,7 @@ export const NEGOTIATION_ACTIONS: readonly {
   { name: 'Promise Favor', kinds: ['promise'], lone: true },
   { name: 'Transfer Asset', kinds: ['favor', 'captive', 'trophy', 'resource'], lone: false },
   { name: 'Invite to Empire', kinds: ['invite'], lone: true },
+  { name: 'Transfer Guild Support', kinds: ['guild'], lone: false },
 ]
 
 /** What a Negotiation action gives, without who gives it or who gets it. */
@@ -57,10 +59,15 @@ export function giftPhrase(state: Pick<GameState, 'courtCards'>, item: SummitIte
     case 'resource':
       // The Merchant League's are frozen, and this is the one way they leave it.
       return item.league === true ? `${item.resource}, from the Merchant League` : item.resource
+    case 'guild':
+      return courtCard(item.card).name
   }
 }
 
-/** The piece or token a Negotiation action moves, as art. Null where there is none to show. */
+/**
+ * The piece or token a Negotiation action moves, as art. Null where there is none to show. A Guild
+ * card is its suit: the card itself could not be read at this size.
+ */
 export function giftArt(item: SummitItem): string | null {
   switch (item.kind) {
     case 'invite':
@@ -77,5 +84,9 @@ export function giftArt(item: SummitItem): string | null {
       return figureArt(item.of, item.piece.toLowerCase())
     case 'resource':
       return asset(`game-assets/icon/${item.resource.toLowerCase()}.webp`)
+    case 'guild': {
+      const { suit } = courtCard(item.card)
+      return suit === undefined ? null : asset(`game-assets/icon/${suit.toLowerCase()}.webp`)
+    }
   }
 }

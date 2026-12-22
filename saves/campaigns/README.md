@@ -218,6 +218,16 @@ says, by provoking an Outrage and not by discarding a card. In `kept-partisan-he
 declared an ambition, and People's Hero shows each Outrage red has: one it may clear, which is
 worth 1 to the objective for each Guild card red has, and one it may not, with the reason.
 
+The `kept-advocate-` games are games of three with red the Advocate, who recovers and uses Guild
+cards until they complete the objective, and then on into Act II with red keeping the fate and
+everyone securing where they can and dealing in Guild cards. `kept-advocate-choose.json` is the
+choice itself, the Advocate beside the fate drawn. In `kept-advocate-demand.json` red may demand a
+Guild card, and each card that is closed says why. In `kept-advocate-answer.json` a rival has been
+asked for one: they give it and take a Favor, or keep it and give one. In
+`kept-advocate-consent.json` a deal with a Guild card in it has been accepted, and waits for red.
+In `kept-advocate-force.json` a player holding Favors may force a Guild card out of a rival in the
+Call to Order: ask for red's consent, or pay for it with one of red's own Favors.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -352,6 +362,11 @@ where the Hull is open once its Armor is gone.
 | `kept-partisan-lead.json` | red Partisan, yellow Magnate, blue Advocate | red, the Partisan, has the initiative in Act II, chapter 1: a card led advances the objective 1, with 14 to go | 19 | 412 |
 | `kept-partisan-seize.json` | red Partisan, yellow Magnate, blue Advocate | yellow in Act II, chapter 1: whether to seize by provoking an Outrage, as the Partisan Seizing law has every player | 19 | 423 |
 | `kept-partisan-hero.json` | red Partisan, yellow Magnate, blue Advocate | red has declared in Act II, chapter 2, and People's Hero may clear their Material Outrage, not their Fuel or Weapon or Psionic: worth 3 to the objective, with 4 to go | 215 | 598 |
+| `kept-advocate-choose.json` | red Advocate, yellow Magnate, blue Steward | red, who completed the Advocate's objective, choosing a fate for Act II: the Advocate to keep, or the Pathfinder | 58 | 540 |
+| `kept-advocate-demand.json` | red Advocate, yellow Magnate, blue Steward | the Advocate's Demand in Act II, chapter 3: red may demand 3 of the 4 Guild cards yellow and blue have | 58 | 894 |
+| `kept-advocate-answer.json` | red Advocate, yellow Magnate, blue Steward | yellow's answer to the Advocate's Demand in Act II, chapter 3: give red Fuel Liaisons for a Favor, or keep it and give red one | 58 | 895 |
+| `kept-advocate-consent.json` | red Advocate, yellow Magnate, blue Steward | a Summit in Act II, chapter 2: yellow accepted blue's deal, which moves Elder Broker, so it waits for red's consent | 58 | 707 |
+| `kept-advocate-force.json` | red Advocate, yellow Magnate, blue Steward | a Call to Order in Act II, chapter 3: yellow may force a Guild card out of blue, with red's consent asked for, or paid for with 1 of red's Favors | 58 | 930 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

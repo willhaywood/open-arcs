@@ -125,6 +125,13 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
       art: fateCardArt(edict.id)!,
       note: `an edict in the rules booklet${edict.until === undefined ? '' : ` until ${edict.until}`}` as string | undefined,
     })),
+    // The cards it adds to the Summit's rules: the kept Advocate's Guild Negotiations.
+    ...(info.summits ?? []).map((card) => ({
+      key: card.id,
+      label: card.name,
+      art: fateCardArt(card.id)!,
+      note: 'a rule of the Summit, for every player' as string | undefined,
+    })),
     // The cards it gains in play, not at its setup.
     ...(info.gained ?? []).map((card) => ({
       key: card.id,

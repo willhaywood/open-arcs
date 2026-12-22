@@ -9,11 +9,13 @@
 import {
   ACT_TWO_FATES,
   ADMIRAL_OBJECTIVE,
+  ADVOCATES_DEMAND,
   ADVOCATE_OBJECTIVE,
   FATE,
   FATES,
   IMPERIAL_QUORUM,
   FOUNDER_OBJECTIVE,
+  GUILD_NEGOTIATIONS,
   MAGNATE_OBJECTIVE,
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
@@ -266,8 +268,9 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act II, as the development option deals it: fates kept from Act I and not built for it.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 2 }, { fates: { ...campaignState(base).fates, red: 'founder', blue: 'magnate' }, objectives: {} })
-    for (const f of ['red', 'blue'] as const) {
+    const unbuilt = { red: 'founder', yellow: 'caretaker', blue: 'magnate', white: 'believer' } as const
+    const state = withCampaignState({ ...base, act: 2 }, { fates: unbuilt, objectives: {} })
+    for (const f of FOUR) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
       expect(sheet.start, f).toBeUndefined()
@@ -420,6 +423,44 @@ describe('the Partisan kept for Act II', () => {
     const sheetHtml = renderToStaticMarkup(createElement(EmpireSheetBody, { state: partisan(), onArt: noop, onFate: noop }))
     expect(sheetHtml).toContain('Partisan Seizing')
     expect(sheetHtml).toContain('f06/f06-16.webp')
+  })
+})
+
+describe('the Advocate kept for Act II', () => {
+  /** White the Advocate, kept for Act II, with the edict and the card for the Summit in play. */
+  const advocate = (): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const { fates } = campaignState(base)
+    return withCampaignState(
+      { ...base, act: 2 },
+      { laws: [GUILD_NEGOTIATIONS], edicts: [ADVOCATES_DEMAND], fates: { ...fates, white: 'advocate' }, objectives: { white: 7 } },
+    )
+  }
+
+  it("has the act's objective, and reads the edict and the Summit card after it", () => {
+    const sheet = fateSheet(advocate(), 'white')
+    expect(sheet).toMatchObject({ act: 2, objective: 'Connect with the Guilds', left: 7, start: 12 })
+    const faces = fateFaces('advocate', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
+    expect(faces.slice(0, 5)).toEqual([
+      ['Objective', 'f04/f04-12b.webp', undefined],
+      ['Fate card', 'fate/fate04.webp', undefined],
+      ['Setup', 'f04/f04-12a.webp', undefined],
+      ["Advocate's Demand", 'f04/f04-13.webp', 'an edict in the rules booklet'],
+      ['Guild Negotiations', 'f04/f04-14.webp', 'a rule of the Summit, for every player'],
+    ])
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state: advocate(), current: 'white' }))
+    expect(html).toContain('5/12')
+    // Neither is an Act I Advocate's.
+    expect(fateFaces('advocate', undefined, 1).map((f) => f.label)).not.toContain('Guild Negotiations')
+  })
+
+  it('is on the Empire sheet: the edict among the edicts, and the Summit card as one', () => {
+    const html = renderToStaticMarkup(createElement(EmpireSheetBody, { state: advocate(), onArt: noop, onFate: noop }))
+    expect(html).toContain('f04/f04-13.webp')
+    expect(html).toContain('f04/f04-14.webp')
+    expect(html).toContain('Guild Negotiations')
+    const without = withCampaignState(advocate(), { laws: undefined, edicts: undefined })
+    expect(renderToStaticMarkup(createElement(EmpireSheetBody, { state: without, onArt: noop, onFate: noop }))).not.toContain('f04-1')
   })
 })
 

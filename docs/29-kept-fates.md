@@ -130,6 +130,12 @@ step today: a deal is between two players, and a force is the caller's alone.
   at the Call to Order's choices. A force the caller cannot pay for in full is not offered. No
   consent is asked of a player forced to give their own card or resource (both cards' FAQ).
 
+**As built (PR K4)**: `consentOf` in `summit.ts` says whose consent one action needs, and
+`consentsOf` a whole deal's, so the Magnate adds a case to the first. An accepted deal is held with
+the players it still waits for (`Deal.waiting`), and nothing in it moves until the last has
+consented. A caller who holds one of that player's Favors is offered the action twice: with the
+consent asked for, and with it paid.
+
 ### 1.5 The rules the rulings rest on
 
 - **Attaching** (p27). A card is attached to a Court card that has none attached. Securing a card
@@ -439,6 +445,26 @@ Rulings, each a default. The reference does the same unless a ruling says otherw
 is; a card that cannot be demanded is closed with the reason. The rival's answer is a question with
 the two choices. In a Summit the Guild cards join the assets a deal can list, and the deal shows
 whose consent it waits for.
+
+**As built (PR K4)**, at rules version 26: `advocates-demand.ts` in the campaign package holds the
+act's entry (`ADVOCATE_ACT_TWO`), the objective and the Demand, and Transfer Guild Support is one
+more Negotiation action in `summit.ts`. It is built as ruled above. What the building settled:
+
+- **Guild Negotiations is held with the campaign's laws**, by its card, as nothing takes it out of
+  play in Act II. The Empire sheet lists it there as a Summit card. A Summit that needs a consent
+  finds nobody to ask at a table with no Advocate, and goes on without it.
+- **With no card to demand, nothing is asked**, and the log says so.
+- **A card with the rival's one answer** is answered for them, and the log says why it was the one.
+  The dialog says so under the card before it is demanded, as the Advocate may want the card and not
+  the Favor.
+- **The rules of holding a card** (ruling 4) needed no code. The sweep that buries a card its holder
+  may not keep runs after every step and reads whoever holds it. In a deal that also makes its
+  receiver a Regent, the card stays, as the sweep sees the deal done.
+- **The Demand is a dialog** and not asked on the boards: it draws every Guild card the rivals have,
+  a row to a rival, and each closed one with its reason. The boards show a held card by its name
+  alone.
+- **The Advocate answers a deal on the sheet its two players drew up**, and one forced in the Call
+  to Order under the card itself, with what the caller pays for it.
 
 ## 6. The Caretaker (F5)
 
