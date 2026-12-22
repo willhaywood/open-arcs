@@ -78,6 +78,7 @@ export {
   FAITHFUL_IDS,
   FAITHFUL_STACK,
   believer,
+  believerAdvance,
   citySuits,
   faithfulInPlay,
   faithfulStack,

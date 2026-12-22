@@ -13,7 +13,10 @@ import {
   BELIEVER_OBJECTIVE,
   BLIGHT_SPEAKER_OBJECTIVE,
   CARETAKER_OBJECTIVE,
+  FAITHFUL_STACK,
   FATE,
+  believer,
+  believerAdvance,
   commonwealthInPlay,
   faithInForce,
   faithfulStack,
@@ -42,6 +45,7 @@ import {
   membersOf,
   monopolist,
   objectiveOf,
+  resolutionOf,
   standing,
 } from '@arcs/campaign'
 import type { FateId, Standing } from '@arcs/campaign'
@@ -204,6 +208,29 @@ export function objectiveMoves(lines: readonly string[]): ObjectiveMove[] {
     const m = ADVANCED.exec(line)
     return m === null ? [] : [{ faction: m[1] as FactionId, by: Number(m[2]), why: m[3]!, left: Number(m[4]) }]
   })
+}
+
+/** The two laws Faithful cards are played by, in force from the Believer's Act I setup. */
+export const FAITHFUL_LAWS = FATE.believer.laws!
+
+/** What the board shows of the Faithful stack: whose it is, its cards, and what a win is worth. */
+export interface FaithfulDisplay {
+  readonly believer: FactionId
+  /** The cards left, top first. */
+  readonly stack: readonly string[]
+  /** How far an ambition the Believer wins would advance their objective now. */
+  readonly worth: number
+}
+
+/**
+ * The Faithful stack while it matters: from the Believer's Act I setup until their Resolution card
+ * sends what is left of it to the Court deck. Undefined at any other time and in any other game.
+ */
+export function faithfulDisplay(state: GameState): FaithfulDisplay | undefined {
+  const faction = believer(state)
+  if (faction === undefined || state.act !== 1 || !state.courtCards.contents.has(FAITHFUL_STACK)) return undefined
+  if (resolutionOf(state, faction, 1) !== undefined) return undefined
+  return { believer: faction, stack: faithfulStack(state), worth: believerAdvance(state).by }
 }
 
 /** The Believer's Faithful stack in words: how many cards are left, and which is on top. */

@@ -1352,6 +1352,71 @@ button {
   max-height: 296px;
   min-height: 0;
 }
+/*
+ * Campaign: the Believer's Faithful stack, in Act I. Its top card lies as the played ones do. The
+ * played cards come first for the height: on a short window this slot gives way before they are
+ * cut off, down to the top band of its card, which has the number and the pips.
+ */
+.play-slot.stack {
+  flex: 0 1000 calc(var(--card-h) + 16px);
+  min-height: 42px;
+}
+/* The slots above it are held to their cards, so none of the column's height stands empty. */
+.play-slot:has(~ .stack) {
+  min-height: calc(var(--card-h) + 16px);
+}
+.play-slot.tall:has(~ .stack) {
+  min-height: 0;
+  max-height: calc(3 * var(--card-h) + 26px);
+}
+.play-slot:has(~ .stack) .slot-empty {
+  min-height: var(--card-h);
+}
+.faith-top {
+  position: relative;
+  align-self: stretch;
+  width: var(--card-w);
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 1px solid var(--gold);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.faith-top:hover {
+  filter: brightness(1.12);
+}
+.faith-top .slot-card-rot {
+  top: calc(var(--card-h) / 2);
+}
+/* How many are left, and what a win is worth, in the corner away from the number and pips. */
+.faith-tags {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.faith-tags span {
+  padding: 0 5px;
+  color: var(--gold);
+  background: rgba(9, 11, 16, 0.92);
+  border-radius: 0 3px 0 0;
+}
+/* Up to nine cards and two laws: one line each. */
+.faith-faces .fate-face {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4px 9px;
+}
 /* Campaign: the Doctrine card's heading, in the card's color and its gold edge. */
 .doctrine {
   flex: 0 0 auto;
@@ -3052,11 +3117,24 @@ button {
     order: -1;
   }
   .play-slot,
-  .play-slot.tall {
+  .play-slot.tall,
+  .play-slot.tall:has(~ .stack) {
     flex: 0 1 auto;
     max-height: none;
     min-height: 0;
     min-width: 0;
+  }
+  /* The Faithful stack stands upright too, whole, at the end of the row. */
+  .play-slot.stack {
+    order: 1;
+    flex: 0 0 auto;
+    max-height: none;
+  }
+  .faith-top {
+    height: var(--card-h);
+  }
+  .faith-top .slot-card-rot {
+    top: 0;
   }
   .slot-cards,
   .play-slot.tall .slot-cards {
