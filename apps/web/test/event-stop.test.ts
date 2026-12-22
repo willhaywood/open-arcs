@@ -7,9 +7,17 @@
  * whole game stops at every step with no screen opening over the board.
  */
 
-import { EVENT_CONTINUE, POLICY_NAME, campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
+import {
+  EVENT_CONTINUE,
+  IMPERIAL_QUORUM,
+  POLICY_NAME,
+  campaignOptions,
+  campaignState,
+  fatesForSeats,
+  withCampaignState,
+} from '@arcs/campaign'
 import type { EventRoll, EventStep } from '@arcs/campaign'
-import { applyExternal, startGame } from '@arcs/engine'
+import { Location, OATH_OF_PEACE, applyExternal, contentsOf, move, parseFigureId, startGame } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -527,6 +535,59 @@ describe('the Edicts on the panel', () => {
     expect(said).toContain('red , the First Regent, changed the Imperial Policy rather than enforce it.')
     expect(said).toContain('A Policy of War is on top now, and nothing more happens until the Edicts next resolve.')
     expect(said).not.toContain('What happened')
+  })
+
+  describe('under the Imperial Quorum', () => {
+    /** The table in Act II with the Quorum in force, `more` starports of blue's built and yellow's cities. */
+    const quorum = (step: Partial<Extract<EventStep, { kind: 'edict' }>>): GameState => {
+      const state = table()
+      let figures = state.figures
+      const [here] = state.board.systems
+      for (const [color, piece] of [['blue', 'Starport'], ['yellow', 'City']] as const) {
+        const spare = contentsOf(figures, Location.reserve(color)).find((id) => parseFigureId(id).piece === piece)!
+        figures = move(figures, spare, Location.system(here!))
+      }
+      return withCampaignState({ ...state, act: 2, figures }, { edicts: [IMPERIAL_QUORUM], step: { ...EDICT, by: 'red', ...step } })
+    }
+
+    it('counts three parts, and the Demand says who takes the two to come, and why', () => {
+      const state = quorum({})
+      expect(headOf({ ...EDICT, by: 'red' }).sub).toBe('1 of 3')
+      expect(headOf({ ...EDICT, part: 'action', by: 'blue' }).sub).toBe('2 of 3')
+      expect(headOf({ ...EDICT, part: 'change', by: 'yellow' }).sub).toBe('3 of 3')
+      const said = text(drawn(state, stop('red')))
+      expect(said).toContain('The Imperial Quorum The Demand. red , the First Regent, collects it.')
+      expect(said).toMatch(/The Imperial Action\. blue has the most starports built, and may take it \( blue \d, /)
+      expect(said).toMatch(/The Policy\. yellow has the most cities built, and may change it \( yellow \d, /)
+    })
+
+    it('says when a tie skips a part, and when the Oath of Peace bars the Action', () => {
+      // Red and white have the same cities from setup, and no starport.
+      const tied = text(drawn(withCampaignState(quorum({}), { regents: ['red', 'white'] }), stop('red')))
+      expect(tied).toContain('The Imperial Action. Skipped, as no Regent has any')
+      expect(tied).toContain('The Policy. Skipped, as the most is a tie')
+      const war = quorum({ policy: 'war' })
+      const oath = { ...war, lores: { ...war.lores, blue: [OATH_OF_PEACE] } }
+      expect(text(drawn(oath, stop('red')))).toContain('blue has the most starports built, but the Oath of Peace bars them from it')
+    })
+
+    it('names who took the Action and who changed the Policy, not the First Regent', () => {
+      const action = text(drawn(quorum({ part: 'action', by: 'blue', lines: [] }), stop('blue')))
+      expect(action).toContain('blue sends the game on')
+      expect(action).toContain('blue took the Action.')
+      const change = text(drawn(quorum({ part: 'change', by: 'yellow', policy: 'war' }), stop('yellow')))
+      expect(change).toContain('yellow changed the Imperial Policy. A Policy of War is on top now')
+      expect(change).not.toContain('rather than enforce it')
+    })
+
+    it('is what the dice say follows, in place of the First Regent governing alone', () => {
+      const state = withCampaignState(at({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] }, { outcome: 'edicts' }), {
+        edicts: [IMPERIAL_QUORUM],
+      })
+      const said = text(drawn(state))
+      expect(said).toContain('Under the Imperial Quorum red , the First Regent, collects the Demand of')
+      expect(said).not.toContain('or changes the Policy')
+    })
   })
 })
 

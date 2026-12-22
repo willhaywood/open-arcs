@@ -1,0 +1,45 @@
+/**
+ * The Edicts in order: "Resolve all Edicts in order from lowest number to highest" (campaign
+ * rulebook p20, docs/29 section 1.3).
+ *
+ * The rules booklet always has Govern the Imperial Reach (03), and at two players Guild Envoys
+ * Depart (00). A fate's cards add the rest, each with its number. This list says which are in force
+ * and in what order, and each edict's own file says what it does.
+ *
+ * `campaign/foundries` keeps its name and shape, as the questions of old journals hold it.
+ */
+
+import { Continue as C } from '@arcs/engine'
+import type { Action, GameState, RuleResult } from '@arcs/engine'
+
+import { foundriesInForce } from './admiral.js'
+import { IMPERIAL_QUORUM } from './edicts.js'
+import { edictInForce } from './state.js'
+
+interface Edict {
+  /** The number on its card, which is its place in the order. */
+  readonly number: number
+  readonly inForce: (state: GameState) => boolean
+  /** The step that resolves it, and then goes on to `then`. */
+  readonly step: string
+}
+
+const EDICTS: readonly Edict[] = [
+  // Guild Envoys Depart, the two-player edict (`court.ts`).
+  { number: 0, inForce: (state) => state.factions.length === 2, step: 'campaign/envoys' },
+  // Imperial Quorum, the Steward's in Act II (`quorum.ts`), which takes Edict 03's place.
+  { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
+  // Govern the Imperial Reach (`edicts.ts`).
+  { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
+  // Use Imperial Foundries, the Admiral's (`admiral.ts`).
+  { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
+]
+
+/** Resolve the Edicts: each in force, lowest number first, and then what play was about to do. */
+export function performEdicts(state: GameState, action: Action): RuleResult {
+  const first = EDICTS.filter((edict) => edict.inForce(state)).reduceRight<Action>(
+    (then, edict) => ({ type: edict.step, then }),
+    action['then'] as Action,
+  )
+  return { state, continue: C.then(first) }
+}

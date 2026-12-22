@@ -14,11 +14,20 @@
  * until docs/23 section 57, and covered up to two fifths of the map. Laid out wide, in three
  * columns: what the step is, what happened, and the way on. Every seat sees it, and the player
  * who rolled the dice sends the game on; at the Edicts' stops, the First Regent (docs/23
- * section 58).
+ * section 58), or whoever took the part under the Imperial Quorum.
  */
 
-import { ACT_NAME, POLICY_NAME, campaignState } from '@arcs/campaign'
-import type { BlightStrike, EventRoll, EventStep, Policy } from '@arcs/campaign'
+import {
+  ACT_NAME,
+  IMPERIAL_ACTION_NAME,
+  IMPERIAL_QUORUM,
+  POLICY_NAME,
+  campaignState,
+  edictInForce,
+  oathForbidsWar,
+  quorumCount,
+} from '@arcs/campaign'
+import type { BlightStrike, EventRoll, EventStep, Policy, QuorumCount } from '@arcs/campaign'
 import { courtCard, rulesOf } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment } from 'react'
@@ -118,6 +127,12 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
           <p className="es-next">
             {firstRegent === undefined ? (
               'The Edicts. The Empire has no First Regent to govern it, so they do nothing.'
+            ) : edictInForce(state, IMPERIAL_QUORUM) ? (
+              <>
+                The Edicts. Under the Imperial Quorum <Who faction={firstRegent} />, the First Regent, collects the
+                Demand of {POLICY_NAME[policy]}. Then the Regent with the most starports built may take its Action, and
+                the Regent with the most cities built may change the Policy.
+              </>
             ) : (
               <>
                 The Edicts. <Who faction={firstRegent} />, the First Regent, enforces {POLICY_NAME[policy]} or changes
@@ -318,16 +333,73 @@ const EDICT_RULE: Readonly<Record<'demand' | 'action', Readonly<Record<Policy, s
   action: {
     peace: 'Celebrate Regency: each regent gains the city Power its player board shows, 2 with one city left to build and 5 with none.',
     escalation:
-      "Requisition Ships: two Imperial ships in a system the Empire controls, or at one of the First Regent's starports if it controls none.",
+      'Requisition Ships: two Imperial ships in a system the Empire controls, or at a starport of whoever takes the Action if it controls none.',
     war: 'Distribute Arms: a Weapon to each regent, from the supply, then from the Imperial Trust.',
   },
 }
 
-/** The Imperial Action of each Policy, by name. */
-const ACTION_NAME: Readonly<Record<Policy, string>> = {
-  peace: 'Celebrate Regency',
-  escalation: 'Requisition Ships',
-  war: 'Distribute Arms',
+/** How the Regents stand for one of the Quorum's last two parts: "red 3, blue 2". */
+function Tally({ count }: { count: QuorumCount }): JSX.Element {
+  return (
+    <span className="es-quiet">
+      {' '}
+      (
+      {count.regents.map((r, i) => (
+        <Fragment key={r.faction}>
+          {i > 0 ? ', ' : ''}
+          <Who faction={r.faction} /> {r.built}
+        </Fragment>
+      ))}
+      )
+    </span>
+  )
+}
+
+/**
+ * The Imperial Quorum's three parts, each with who takes it and why, and the one on show marked.
+ * Nothing between the Demand's stop and the last changes a count, so each stop can say all three.
+ */
+function QuorumParts({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'edict' }> }): JSX.Element {
+  const starports = quorumCount(state, 'Starport')
+  const cities = quorumCount(state, 'City')
+  // Only the Demand's stop comes before the Action, with the Policy it is taken under on top.
+  const barred =
+    step.part === 'demand' && step.policy === 'war' && starports.most !== undefined && oathForbidsWar(state, starports.most)
+  const nobody = (count: QuorumCount): string =>
+    (count.regents[0]?.built ?? 0) === 0 ? 'Skipped, as no Regent has any' : 'Skipped, as the most is a tie'
+  return (
+    <>
+      <h3 className="es-h">The Imperial Quorum</h3>
+      <ol className="es-ahead es-quorum">
+        <li className={step.part === 'demand' ? 'on' : undefined}>
+          <strong>The Demand.</strong> <Who faction={step.firstRegent} />, the First Regent, collects it.
+        </li>
+        <li className={step.part === 'action' ? 'on' : undefined}>
+          <strong>The Imperial Action.</strong>{' '}
+          {starports.most === undefined ? (
+            nobody(starports)
+          ) : (
+            <>
+              <Who faction={starports.most} /> has the most starports built
+              {barred ? ', but the Oath of Peace bars them from it' : ', and may take it'}
+            </>
+          )}
+          <Tally count={starports} />
+        </li>
+        <li className={step.part === 'change' ? 'on' : undefined}>
+          <strong>The Policy.</strong>{' '}
+          {cities.most === undefined ? (
+            nobody(cities)
+          ) : (
+            <>
+              <Who faction={cities.most} /> has the most cities built, and may change it
+            </>
+          )}
+          <Tally count={cities} />
+        </li>
+      </ol>
+    </>
+  )
 }
 
 function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'edict' }> }): JSX.Element {
@@ -343,7 +415,12 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
         }}
       />
       <div className="es-court-body">
-        {step.part === 'change' ? (
+        {step.part === 'change' && step.by !== undefined ? (
+          <p className="es-why">
+            <Who faction={step.by} /> changed the Imperial Policy. {name} is on top now, and the Edicts collect its
+            Demand when they next resolve.
+          </p>
+        ) : step.part === 'change' ? (
           <p className="es-why">
             <Who faction={step.firstRegent} />, the First Regent, changed the Imperial Policy rather than enforce it.{' '}
             {name} is on top now, and nothing more happens until the Edicts next resolve.
@@ -357,6 +434,11 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
         {step.part === 'change' ? null : (
           <>
             <h3 className="es-h">What happened</h3>
+            {step.part === 'action' && step.by !== undefined ? (
+              <p className="es-quiet">
+                <Who faction={step.by} /> took the Action.
+              </p>
+            ) : null}
             <ul className="es-lines">
               {step.lines.map((line, i) => (
                 <li key={i}>
@@ -367,6 +449,7 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
           </>
         )}
         {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p> : null}
+        {step.by === undefined ? null : <QuorumParts state={state} step={step} />}
       </div>
     </div>
   )
@@ -410,12 +493,15 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
       return { title: `Fate Crisis: ${courtCard(step.card).name}`, sub: step.of > 1 ? `${step.at} of ${step.of}` : undefined }
     case 'court':
       return { title: `Court Crisis: ${courtCard(step.card).name}`, sub: undefined }
-    case 'edict':
+    case 'edict': {
+      // The Imperial Quorum resolves all three parts, and Govern the Imperial Reach two or the change alone.
+      const parts = step.by === undefined ? 2 : 3
       return step.part === 'change'
-        ? { title: 'The Imperial Policy changed', sub: undefined }
+        ? { title: 'The Imperial Policy changed', sub: step.by === undefined ? undefined : '3 of 3' }
         : step.part === 'demand'
-          ? { title: 'The Imperial Demand', sub: '1 of 2' }
-          : { title: `The Imperial Action: ${ACTION_NAME[step.policy]}`, sub: '2 of 2' }
+          ? { title: 'The Imperial Demand', sub: `1 of ${parts}` }
+          : { title: `The Imperial Action: ${IMPERIAL_ACTION_NAME[step.policy]}`, sub: `2 of ${parts}` }
+    }
     case 'act-blight':
       return step.part === 'gates'
         ? { title: `Act ${ACT_NAME[step.act]} setup: Blight at the gates`, sub: '1 of 2' }

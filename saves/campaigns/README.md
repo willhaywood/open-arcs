@@ -198,6 +198,16 @@ agent of a rival Regent advances the objective 2. `kept-admiral-crisis.json` is 
 Court Crisis of Command Chaos, which took Imperial Officers from its holder and has it attached. In
 `kept-admiral-join.json` an Outlaw secured Command Chaos and is asked whether to become a Regent.
 
+The `kept-steward-` games are games of three with red the Steward, played as the
+`steward-resolution-` games are until red completes the objective, and then on into Act II with red
+keeping the fate, everyone building where they can and nobody leaving the Empire.
+`kept-steward-choose.json` is the choice itself, the Steward beside the fate drawn.
+`kept-steward-demand.json` is stopped on the Demand of the Imperial Quorum, which says who takes
+its Action and who may change its Policy: press Continue for each question. In
+`kept-steward-action.json` the Regent with the most starports built, who is not First Regent, is
+asked whether to take the Imperial Action, and in `kept-steward-policy.json` the Regent with the
+most cities built whether to change the Imperial Policy, with War left out by their Oath of Peace.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -324,6 +334,10 @@ where the Hull is open once its Armor is gone.
 | `kept-admiral-capture.json` | red Admiral, yellow Magnate, blue Advocate | red, the Admiral and a Regent, is at a Secure in Act II, chapter 3, with 1 agent(s) of a rival Regent's to capture | 180 | 746 |
 | `kept-admiral-crisis.json` | red Admiral, yellow Magnate, blue Advocate | the Court Crisis of Command Chaos in Act II, chapter 3: Imperial Officers taken from its holder and attached to the card | 180 | 876 |
 | `kept-admiral-join.json` | red Admiral, yellow Magnate, blue Advocate | yellow, an Outlaw who secured Command Chaos in Act II, chapter 3, may become a Regent | 501 | 1034 |
+| `kept-steward-choose.json` | red Steward, yellow Magnate, blue Advocate | red, who completed the Steward's objective, choosing a fate for Act II: the Steward to keep, or the Warden | 11 | 472 |
+| `kept-steward-demand.json` | red Steward, yellow Magnate, blue Advocate | the Imperial Quorum's Demand in Act II, chapter 3: red, the First Regent, collected it, yellow may take the Imperial Action, and blue may change the Policy | 71 | 785 |
+| `kept-steward-action.json` | red Steward, yellow Magnate, blue Advocate | red, with the most starports built, in Act II, chapter 3: whether to take the Imperial Action of A Policy of War. blue is First Regent | 11 | 892 |
+| `kept-steward-policy.json` | red Steward, yellow Magnate, blue Advocate | blue, with the most cities built, in Act II, chapter 3: whether to change A Policy of Escalation. red is First Regent | 11 | 875 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

@@ -4,7 +4,8 @@
  * The engine stops after the dice, after each Blight Crisis and after each Court Crisis, holds
  * what the step did in `CampaignState.step`, and asks the player who rolled to go on
  * (`packages/campaign/src/steps.ts`). The Edicts stop after the Imperial Demand and after the
- * Imperial Action, and the First Regent goes on. A new act's setup stops after the Blight at the
+ * Imperial Action, and the First Regent goes on, or whoever did the part under the Imperial Quorum.
+ * A new act's setup stops after the Blight at the
  * gates and after the Blight at the planets, and the player with the initiative goes on. This module turns a step into the words and the
  * marks the screen shows. Nothing here decides anything: the numbers are the engine's.
  */

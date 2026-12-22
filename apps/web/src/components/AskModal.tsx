@@ -46,8 +46,19 @@ const TILE_TYPES = [
   'campaign/liaison-take',
 ]
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give', 'campaign/overseers-take', 'campaign/struggle-give']
-/** Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. */
-const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-switch']
+/**
+ * Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. Under the
+ * Imperial Quorum the Policy is the one to leave, and its card alone is the Imperial Action to take.
+ */
+const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-leave', 'campaign/policy-switch', 'campaign/imperial-action']
+
+/** What the button under a Policy's card says, by what choosing it does. */
+const POLICY_ACT: Readonly<Record<string, string>> = {
+  'campaign/policy-enforce': 'Enforce this Policy',
+  'campaign/policy-leave': 'Leave this Policy',
+  'campaign/policy-switch': 'Change to this',
+  'campaign/imperial-action': 'Take its Imperial Action',
+}
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -59,6 +70,8 @@ const TITLES: Record<string, string> = {
   'campaign/policy-enforce': 'Govern the Imperial Reach',
   // The same question when Oath of Peace leaves the War Policy no Enforce, a change its first answer.
   'campaign/policy-switch': 'Govern the Imperial Reach',
+  'campaign/policy-leave': 'Imperial Quorum',
+  'campaign/imperial-action': 'Imperial Quorum',
   'campaign/collect': 'The Imperial Demand',
   'campaign/expel': 'The Imperial Demand',
   'campaign/arm': 'Distribute Arms',
@@ -194,10 +207,11 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {policies.length > 0 ? (
           <div className="am-cards">
             {policies.map((a, i) => {
-              const enforce = a.type === 'campaign/policy-enforce'
-              const policy = String(enforce ? a['policy'] : a['to'])
+              // Every answer but a change is about the Policy in force.
+              const current = a.type !== 'campaign/policy-switch'
+              const policy = String(current ? a['policy'] : a['to'])
               return (
-                <div key={i} className={`am-card-slot am-policy${enforce ? ' current' : ''}`}>
+                <div key={i} className={`am-card-slot am-policy${current ? ' current' : ''}`}>
                   <img
                     src={empireArt((POLICY_ART as Record<string, string>)[policy] ?? POLICY_ART.peace)}
                     alt={String(a['label'] ?? policy)}
@@ -211,7 +225,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     title={String(a['label'] ?? '')}
                     onClick={() => store.apply(a)}
                   >
-                    {enforce ? 'Enforce this Policy' : 'Change to this'}
+                    {POLICY_ACT[a.type]}
                   </button>
                 </div>
               )

@@ -23,6 +23,7 @@ import {
   PEACEKEEPER_OBJECTIVE,
   PIRATE_OBJECTIVE,
   PLANET_BREAKER_OBJECTIVE,
+  STEWARD_ACT_TWO_OBJECTIVE,
   STEWARD_OBJECTIVE,
   WARDEN_OBJECTIVE,
   fateInfo,
@@ -94,6 +95,7 @@ const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Rec
     warden: WARDEN_OBJECTIVE,
     // Kept from Act I (docs/29).
     admiral: ADMIRAL_ACT_TWO_OBJECTIVE,
+    steward: STEWARD_ACT_TWO_OBJECTIVE,
   },
 }
 

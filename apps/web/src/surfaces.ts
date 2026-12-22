@@ -425,6 +425,10 @@ const MODAL = [
    */
   'campaign/policy-enforce',
   'campaign/policy-switch',
+  // The Steward's Imperial Quorum: the Imperial Action to take or pass, and the Policy to leave.
+  'campaign/imperial-action',
+  'campaign/quorum-pass',
+  'campaign/policy-leave',
   'campaign/collect',
   'campaign/expel',
   'campaign/forgive',

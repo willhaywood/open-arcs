@@ -12,6 +12,7 @@ import {
   ADVOCATE_OBJECTIVE,
   FATE,
   FATES,
+  IMPERIAL_QUORUM,
   FOUNDER_OBJECTIVE,
   MAGNATE_OBJECTIVE,
   PIRATE_OBJECTIVE,
@@ -22,6 +23,7 @@ import {
   campaignState,
   fatesForSeats,
   isBuilt,
+  quorumCount,
   withCampaignState,
 } from '@arcs/campaign'
 import {
@@ -260,8 +262,9 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act II, as the development option deals it: four fates kept from Act I, none built for it.
-    const state = withCampaignState({ ...campaign(FOUR, 'blue'), act: 2 }, { objectives: {} })
+    // Act II, as the development option deals it: fates kept from Act I and not built for it.
+    const base = campaign(FOUR)
+    const state = withCampaignState({ ...base, act: 2 }, { fates: { ...campaignState(base).fates, red: 'founder', blue: 'magnate' }, objectives: {} })
     for (const f of ['red', 'blue'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -277,7 +280,7 @@ describe('a fate, read off the game', () => {
     const base = campaign(FOUR, 'blue')
     const state = withCampaignState(
       { ...base, act: 2, courtCards: place(base.courtCards, [SPORE_SHIPS], CourtPile.secured('red')) },
-      { fates: { ...campaignState(base).fates, red: 'blight-speaker' }, objectives: { red: 9 } },
+      { fates: { ...campaignState(base).fates, red: 'blight-speaker', blue: 'magnate' }, objectives: { red: 9 } },
     )
     expect(fateSheet(state, 'red')).toMatchObject({
       fate: 'blight-speaker',
@@ -287,7 +290,7 @@ describe('a fate, read off the game', () => {
       start: 14,
       cards: [{ id: SPORE_SHIPS, name: 'Spore Ships', kind: 'guild', holder: 'red', where: 'held by red' }],
     })
-    // The band on its board, and the kept Steward beside it, which is played inert.
+    // The band on its board, and a kept Magnate beside it, which is played inert.
     const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
     expect(html).toContain('Contact an Ancient Intelligence')
     expect(html).toContain('5/14')
@@ -356,6 +359,31 @@ describe('the Admiral kept for Act II', () => {
     expect(html).toContain('Admiral: Command Chaos')
     expect(html).toContain('from 30')
     expect(html).toContain('Expand the Navy&#x27;s Holdings')
+  })
+})
+
+describe('the Steward kept for Act II', () => {
+  /** Blue the Steward, kept for Act II, with the Quorum in force. */
+  const steward = (): GameState => {
+    const base = campaign(FOUR, 'blue')
+    return withCampaignState({ ...base, act: 2 }, { edicts: [IMPERIAL_QUORUM], objectives: { blue: 15 } })
+  }
+
+  it("has the act's objective, and reads Imperial Quorum before what it has from Act I", () => {
+    const sheet = fateSheet(steward(), 'blue')
+    expect(sheet).toMatchObject({ act: 2, objective: 'Expand the Empire', left: 15, start: 22 })
+    const faces = fateFaces('steward', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])
+    expect(faces.slice(0, 6)).toEqual([
+      ['Objective', 'f01/f01-12b.webp'],
+      ['Fate card', 'fate/fate01.webp'],
+      ['Setup', 'f01/f01-12a.webp'],
+      ['Imperial Quorum', 'f01/f01-13.webp'],
+      ['Imperial Authority', 'f01/f01-02.webp'],
+      ['Dealmakers', 'f01/f01-03.webp'],
+    ])
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state: steward(), current: 'blue' }))
+    expect(html).toContain('7/22')
+    expect(html).toContain('1 for each resource in the Imperial Trust')
   })
 })
 
@@ -504,8 +532,8 @@ describe('the fate reader', () => {
       ['Pirate Hoard', 'f12/f12-02.webp'],
       ['Pirate Fleet', 'f12/f12-03.webp'],
     ])
-    expect(readInFull('steward')).toBe(true)
-    expect(readInFull('steward', 2)).toBe(false)
+    expect(readInFull('magnate')).toBe(true)
+    expect(readInFull('magnate', 2)).toBe(false)
     for (const act of [1, 2] as const) {
       expect(fateFaces('blight-speaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
         ['Objective', 'f13/f13-01b.webp'],
@@ -525,9 +553,9 @@ describe('the fate reader', () => {
   })
 
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {
-    const faces = (fate: 'steward' | 'partisan' | 'believer') =>
+    const faces = (fate: 'magnate' | 'partisan' | 'believer') =>
       fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('steward')).toEqual(['f01/f01-12b.webp', 'fate/fate01.webp', 'f01/f01-12a.webp'])
+    expect(faces('magnate')).toEqual(['f03/f03-12b.webp', 'fate/fate03.webp', 'f03/f03-12a.webp'])
     expect(faces('partisan')).toEqual(['f06/f06-15b.webp', 'fate/fate06.webp', 'f06/f06-15a.webp'])
     expect(faces('believer')).toEqual(['f08/f08-20b.webp', 'fate/fate08.webp', 'f08/f08-20a.webp'])
     // An Act II fate reads the same for either act: its first card is its Act II card.
@@ -627,6 +655,18 @@ describe('the Empire sheet', () => {
     expect(rowOf(html, 'blue')).toContain('14 to go')
     expect(rowOf(html, 'red')).toContain('Founder')
     expect(rowOf(html, 'red')).not.toContain('Steward')
+  })
+
+  it('shows the Imperial Quorum while it is in force, with how the Regents stand', () => {
+    const started = campaign(FOUR)
+    expect(sheetOf(started)).not.toContain('Imperial Quorum')
+    const state = withCampaignState(started, { edicts: [IMPERIAL_QUORUM], regents: ['red', 'yellow'] })
+    const html = sheetOf(state)
+    expect(html).toContain('alt="Imperial Quorum"')
+    expect(html).toContain('the First Regent collects its Demand')
+    const tally = html.split('class="es-tally"')[1]!.split('</ul>')[0]!
+    for (const [f, n] of quorumCount(state, 'Starport').regents.map((r) => [r.faction, r.built])) expect(tally).toContain(`>${f} ${n}</b>`)
+    expect(tally).not.toContain('blue')
   })
 
   it('shows the Policy in force among the three, and the Trust', () => {

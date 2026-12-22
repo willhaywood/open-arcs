@@ -8,7 +8,8 @@
  *
  * The Edicts stop the same way, after the Imperial Demand and after the Imperial Action, or once
  * on a changed Policy, and the First Regent sends them on: the Council's Edicts are chosen, not
- * rolled for, so there is no roller to ask.
+ * rolled for, so there is no roller to ask. Under the Imperial Quorum the Regent who took the part
+ * does (`quorum.ts`).
  *
  * This module is the stop itself and the dice's. The Blight and Fate Crises are `events.ts`, the
  * Court's are `court.ts`, and the Edicts' are `edicts.ts`.

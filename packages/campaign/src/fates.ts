@@ -54,6 +54,7 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { IMPERIAL_PROTECTORS } from './control.js'
+import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
 import { PARTISAN_SEIZING } from './partisan.js'
@@ -159,6 +160,15 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     advances: ['the Power of each ambition won'],
     when: 'while First Regent',
+    kept: {
+      objective: 'Expand the Empire',
+      cards: [],
+      edicts: [{ id: IMPERIAL_QUORUM, name: 'Imperial Quorum' }],
+      advances: [
+        "1 for each cluster the Empire controls a system in, at each chapter's end while First Regent",
+        "1 for each resource in the Imperial Trust, at each chapter's end, whoever is First Regent",
+      ],
+    },
   },
   founder: {
     name: 'Founder',

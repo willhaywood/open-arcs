@@ -143,6 +143,7 @@ The versions so far, all named after the fact:
 | 21 | PR #182 | the same eight; the Golems law wakes every Golem at Act II's setup |
 | 22 | PR #183 | and the Admiral, for a player who keeps it |
 | 23 | PR #185 | the same nine; the resource slots are rearranged on a gain, not in the Prelude |
+| 24 | PR #190 | and the Steward, for a player who keeps it |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -197,6 +198,10 @@ turn, and a gain with room for it did not, where the rulebook (p17) has it the o
 asks a question after a gain that an older journal has no answer to, so a game recorded under 22
 or older plays to its end as it began, the Prelude's button included (`ARRANGE_ON_GAIN_FROM`,
 docs/07).
+
+Version 24 builds the second fate kept from Act I, the Steward (docs/29 section 3), for a game that
+begins under it. The Edicts are a list in the order of their numbers from here, whatever the
+version: each older game has the same edicts in the same order, and asks what it did.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

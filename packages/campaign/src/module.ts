@@ -26,7 +26,6 @@ import {
   noteImperialAttack,
   performFoundries,
   performFoundry,
-  withFoundries,
 } from './admiral.js'
 import { afterOutlawTrophies, performCommandChaos } from './command-chaos.js'
 import {
@@ -77,17 +76,18 @@ import {
   securesIntrigue,
   takesLore,
 } from './court.js'
+import { performEdicts } from './edict-order.js'
 import {
   performArm,
   performCollect,
   performDemand,
   performEdictReport,
-  performEdicts,
   performEnforce,
   performExpel,
   performFirstRegent,
   performForgive,
   performImperialAction,
+  performImperialReach,
   performLeave,
   performRequisition,
   performSwitch,
@@ -175,6 +175,13 @@ import { FOR_A_PSIONIC_SPENT, perform as performPacifist, spreadsEmpathy, wellGa
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPirate } from './pirate.js'
 import { perform as performPeacekeeper } from './peacekeeper.js'
+import {
+  performPolicyLeave,
+  performQuorum,
+  performQuorumAction,
+  performQuorumPass,
+  performQuorumPolicy,
+} from './quorum.js'
 import { perform as performReplenish } from './replenish.js'
 import {
   hammerAsk,
@@ -555,9 +562,23 @@ export const CampaignModule: RuleModule = {
         return performEventContinue(state, action)
       // The Edicts: the First Regent governs (`edicts.ts`).
       case 'campaign/edicts':
-        // At two players Guild Envoys Depart is in force too, and resolves first. With the Admiral
-        // in play, Use Imperial Foundries resolves last (`admiral.ts`).
-        return performEdicts(departEnvoys(state), { ...action, then: withFoundries(state, action['then'] as Action) })
+        // Those in force, in the order of their numbers (`edict-order.ts`).
+        return performEdicts(state, action)
+      case 'campaign/envoys':
+        return { state: departEnvoys(state), continue: C.then(action['then'] as Action) }
+      case 'campaign/imperial-reach':
+        return performImperialReach(state, action)
+      // The Steward's Imperial Quorum, in place of Govern the Imperial Reach (`quorum.ts`).
+      case 'campaign/quorum':
+        return performQuorum(state, action)
+      case 'campaign/quorum-action':
+        return performQuorumAction(state, action)
+      case 'campaign/quorum-pass':
+        return performQuorumPass(state, action)
+      case 'campaign/quorum-policy':
+        return performQuorumPolicy(state, action)
+      case 'campaign/policy-leave':
+        return performPolicyLeave(state, action)
       case 'campaign/foundries':
         return performFoundries(state, action)
       // Imperial ships placed, which the Admiral's objective counts (`admiral.ts`).

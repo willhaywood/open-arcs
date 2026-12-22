@@ -6818,6 +6818,13 @@ button {
 .es-ahead li + li {
   margin-top: 6px;
 }
+/* The Imperial Quorum's three parts: the one on show in full, the others stood back. */
+.es-quorum li + li {
+  margin-top: 2px;
+}
+.es-quorum li:not(.on) {
+  color: var(--muted);
+}
 /* The log's lines start small once the card's name is off the front. */
 .es-lines li::first-letter {
   text-transform: uppercase;
@@ -7511,6 +7518,30 @@ button {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+/* The Imperial Quorum's two counts of the Regents, the one with the most underlined. */
+.es-tally {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.es-tally span {
+  display: inline-block;
+  min-width: 104px;
+  color: var(--muted);
+}
+.es-tally b {
+  margin-right: 12px;
+}
+.es-tally b.most {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.es-tally em {
+  color: var(--muted);
+  font-size: 12px;
 }
 .es-player {
   display: flex;

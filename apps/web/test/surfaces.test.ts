@@ -100,6 +100,9 @@ describe('the campaign\'s own asks', () => {
     for (const type of [
       'campaign/policy-enforce',
       'campaign/policy-switch',
+      'campaign/imperial-action',
+      'campaign/quorum-pass',
+      'campaign/policy-leave',
       'campaign/collect',
       'campaign/expel',
       'campaign/forgive',

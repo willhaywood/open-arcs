@@ -107,6 +107,11 @@ The reference has the same eight numbers. It keeps 03 in its list beside 02 and 
 by the Quorum's steps. Nothing stands between the two numbers, so the order of play is the same as
 taking 03 out.
 
+**As built (PR K2)**: the list is `edict-order.ts` in the campaign package, and a later fate adds
+its entry there. Edict 03's own step is `campaign/imperial-reach`. The edicts a fate adds are held
+in the campaign's state by their card's id (`edictInForce`), so the Quorum stays when its Steward
+is gone.
+
 ### 1.4 Consent from a third player
 
 Two of the fates' Summit cards need the consent of a player who is no party to the deal: the
@@ -308,6 +313,20 @@ Rulings, each a default. The reference does the same unless a ruling says otherw
 built, 3"), and says when a tie skips one. The report of a step names the player who took it, where
 today it names the First Regent (`EventStep`'s `edict`). The reference shows two standings rows,
 the Regents' cities and starports, while the Quorum is in force.
+
+**As built (PR K2)**, at rules version 24: `quorum.ts` in the campaign package holds the act's
+entry (`STEWARD_ACT_TWO`), the objective and the edict. It is built as ruled above, section 10's
+ruling 8 included. What the building settled:
+
+- **The objective's two lines are one advance**, said in one line of the log with both counts.
+- **A step skipped is not a stop.** The log says why: a tie, nobody with any built, or Oath of
+  Peace. The Demand's stop shows it ahead, as it lists all three steps with who takes each and the
+  Regents' counts.
+- **The counts are taken as each step comes**, so a Regent the Demand made an Outlaw is not
+  compared for the Action.
+- **The step's `by`** names the Regent who took it, beside `firstRegent`. Only the Quorum sets it,
+  and that Regent sends its stop on.
+- **The Empire sheet** shows the Quorum's card while it is in force, with the two standings rows.
 
 ## 4. The Partisan (F6)
 
