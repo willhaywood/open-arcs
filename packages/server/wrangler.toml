@@ -35,3 +35,18 @@ class_name = "GameObject"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["GameObject"]
+
+# UAT: https://uat.open-arcs.dev, a second Worker (`open-arcs-uat`) that every push to main deploys
+# to. Everything above is production, which is only released by hand (.github/workflows/deploy.yml).
+#
+# Naming a custom domain here creates its DNS record and certificate on the first deploy, and turns
+# the Worker's workers.dev address off, so UAT has one address. Production's domain is attached to
+# the Worker outside this file, and its workers.dev address stays on for the links already shared.
+[env.uat]
+routes = [{ pattern = "uat.open-arcs.dev", custom_domain = true }]
+
+# Bindings are not inherited from the top level. The storage behind this one belongs to the UAT
+# Worker, so it shares no games with production.
+[[env.uat.durable_objects.bindings]]
+name = "GAMES"
+class_name = "GameObject"
