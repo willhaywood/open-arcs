@@ -5654,6 +5654,15 @@ button {
   border-color: var(--gold);
   background: rgba(201, 169, 97, 0.12);
 }
+.am-tile:disabled {
+  color: var(--muted);
+  background: none;
+  border-color: rgba(201, 169, 97, 0.15);
+  cursor: default;
+}
+.am-tile:disabled img {
+  opacity: 0.45;
+}
 .am-tile img {
   width: 44px;
   height: 44px;

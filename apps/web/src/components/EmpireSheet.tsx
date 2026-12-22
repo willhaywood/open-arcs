@@ -95,10 +95,11 @@ export function EmpireSheetBody({
   const roll = held.lastEvent
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
-  // Resolution card, and Seats & Fiefs and Feudal Law by the Warden's setup.
+  // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing by
+  // the setup of a Partisan kept for Act II.
   const added = (held.laws ?? []).map((id) => ({
     id,
-    name: Object.values(FATE).flatMap((f) => f.laws ?? []).find((l) => l.id === id)?.name ?? id,
+    name: Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])]).find((l) => l.id === id)?.name ?? id,
   }))
 
   const thumb = (card: ArtCard, extra = '', tag?: string): JSX.Element => (

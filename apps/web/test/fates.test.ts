@@ -15,6 +15,7 @@ import {
   IMPERIAL_QUORUM,
   FOUNDER_OBJECTIVE,
   MAGNATE_OBJECTIVE,
+  PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
   STEWARD_OBJECTIVE,
   actDrawnFor,
@@ -35,6 +36,7 @@ import {
   IMPERIAL_AUTHORITY,
   IMPERIAL_OFFICERS,
   PARADE_FLEETS,
+  PEOPLES_HERO,
   SPORE_SHIPS,
   SYCOPHANTS,
   applyExternal,
@@ -387,6 +389,40 @@ describe('the Steward kept for Act II', () => {
   })
 })
 
+describe('the Partisan kept for Act II', () => {
+  /** Red the Partisan, kept for Act II, with the law in force and People's Hero held. */
+  const partisan = (): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const { fates } = campaignState(base)
+    const state = { ...base, act: 2, lores: { ...base.lores, red: [PEOPLES_HERO] } }
+    return withCampaignState(state, { laws: [PARTISAN_SEIZING_LAW], fates: { ...fates, red: 'partisan' }, objectives: { red: 7 } })
+  }
+
+  it("has the act's objective, and reads the law in place of its own Partisan Seizing", () => {
+    const sheet = fateSheet(partisan(), 'red')
+    expect(sheet).toMatchObject({ act: 2, objective: 'Show Your Leadership', left: 7, start: 12 })
+    const faces = fateFaces('partisan', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
+    expect(faces.slice(0, 6)).toEqual([
+      ['Objective', 'f06/f06-15b.webp', undefined],
+      ['Fate card', 'fate/fate06.webp', undefined],
+      ['Setup', 'f06/f06-15a.webp', undefined],
+      ["People's Hero", 'f06/f06-17.webp', 'held by red'],
+      ['Partisan Seizing', 'f06/f06-16.webp', 'a law in force for every player'],
+      ['Informants', 'f06/f06-02.webp', 'out of the game'],
+    ])
+    expect(faces.filter(([label]) => label === 'Partisan Seizing')).toHaveLength(1)
+    // In Act I it is the Partisan's own ability.
+    expect(fateFaces('partisan', undefined, 1).map((f) => f.art.replace(/^.*game-assets\//, ''))).toContain('f06/f06-03.webp')
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state: partisan(), current: 'red' }))
+    expect(html).toContain('5/12')
+    expect(html).toContain('1 for each action card played while they have the initiative')
+    // The Empire sheet names the law beside the campaign's own.
+    const sheetHtml = renderToStaticMarkup(createElement(EmpireSheetBody, { state: partisan(), onArt: noop, onFate: noop }))
+    expect(sheetHtml).toContain('Partisan Seizing')
+    expect(sheetHtml).toContain('f06/f06-16.webp')
+  })
+})
+
 describe("a fate's own ability card, named off the table", () => {
   it('is named by its id, for the card actions it offers; any other card is none', () => {
     expect(abilityName('f11-03a')).toBe('Hammer Fragments')
@@ -553,10 +589,10 @@ describe('the fate reader', () => {
   })
 
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {
-    const faces = (fate: 'magnate' | 'partisan' | 'believer') =>
+    const faces = (fate: 'magnate' | 'founder' | 'believer') =>
       fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
+    expect(faces('founder')).toEqual(['f02/f02-12b.webp', 'fate/fate02.webp', 'f02/f02-12a.webp'])
     expect(faces('magnate')).toEqual(['f03/f03-12b.webp', 'fate/fate03.webp', 'f03/f03-12a.webp'])
-    expect(faces('partisan')).toEqual(['f06/f06-15b.webp', 'fate/fate06.webp', 'f06/f06-15a.webp'])
     expect(faces('believer')).toEqual(['f08/f08-20b.webp', 'fate/fate08.webp', 'f08/f08-20a.webp'])
     // An Act II fate reads the same for either act: its first card is its Act II card.
     expect(actTwoArt('pirate')).toEqual(fateArt('pirate'))

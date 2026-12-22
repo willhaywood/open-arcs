@@ -409,8 +409,8 @@ builds and the save script.
 Under rule 3 a player who completed an unbuilt fate has one card and no choice, where the printed
 rule gives them a choice. Dealing them a second card would restore a choice by inventing a rule.
 **Default taken:** one card. It lasts only until the kept fates are built, which
-[29](29-kept-fates.md) designs. The Admiral is the first (rules version 22) and the Steward the
-second (24).
+[29](29-kept-fates.md) designs. The Admiral is the first (rules version 22), the Steward the
+second (24) and the Partisan the third (25).
 
 ## 8. The PRs
 

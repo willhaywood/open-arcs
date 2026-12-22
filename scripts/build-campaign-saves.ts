@@ -64,6 +64,7 @@ import {
   freshBoardStarports,
   FRAGMENTS,
   hammerToken,
+  heroOutrages,
   harmProvokes,
   POLICY_NAME,
   golemGate,
@@ -127,6 +128,7 @@ import {
   recoverSlots,
   rules,
   rulesOf,
+  securedCards,
   serializeGame,
   slotsInCourt,
   slotsOf,
@@ -1579,7 +1581,9 @@ function partisanResolution(): Parked[] {
         crisis = { file: 'partisan-resolution-crisis.json', what: `the Court Crisis of Outrage Spreads in Act II, chapter ${r.state.chapter}`, seed, options, result: r }
         break
       }
-      r = applyExternal(r, summiteer(ask, seed, i), registry)
+      // Blue gives the Partisan up for the fate drawn: these saves are its cards in Act II without it.
+      const drawn = ask.actions.find((a) => a.type === 'campaign/choose-fate' && ask.faction === 'blue' && a['fate'] !== 'partisan')
+      r = applyExternal(r, drawn ?? summiteer(ask, seed, i), registry)
     }
   }
   if (completed === undefined) throw new Error(`no Partisan in ${PARTISAN_SEEDS} games of three completed their objective`)
@@ -2316,6 +2320,85 @@ function keptSteward(): Parked[] {
 }
 
 /**
+ * The Partisan kept for Act II (docs/29 PR K3), in games of three with red the Partisan, recorded as
+ * a new game records them. Red completes the objective and keeps the fate. Four saves: the choice,
+ * the Partisan beside the fate drawn; red with the initiative, at the lead that advances the
+ * objective; a rival asked whether to seize by provoking an Outrage, as the law has them; and
+ * People's Hero, with an Outrage it may clear and one it may not.
+ *
+ * Act II is played on from one Act I with other answers, as `keptAdmiral` does, with everyone
+ * securing where they can and red declaring and seizing.
+ */
+function keptPartisan(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', yellow: 'magnate', blue: 'advocate' }
+  const keys = ['choose', 'lead', 'seize', 'hero'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const appealing = (ask: Ask, seed: number, i: number): Action => {
+    const of = (type: string, action?: string): Action[] =>
+      ask.actions.filter((a) => a.type === type && (action === undefined || a['action'] === action))
+    const picks = [
+      ...(ask.faction === 'red' ? [of('ambition/declare'), of('turn/bards-declare'), of('campaign/partisan-seize')] : [of('turn/skip-seize')]),
+      of('action/secure'),
+      of('action/take', 'Secure'),
+      of('action/take', 'Influence'),
+    ].find((some) => some.length > 0)
+    return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+  }
+  for (let seed = 1; seed <= PARTISAN_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-partisan-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'partisan')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Partisan's objective, choosing a fate for Act II: the Partisan to keep, or the ${drawn.join(' or the ')}`)
+        }
+        if (r.state.act === 2) {
+          const left = String(objectiveOf(r.state, 'red'))
+          if (ask.faction === 'red' && ask.actions.some((a) => a.type === 'turn/lead')) {
+            park('lead', `red, the Partisan, has the initiative in ${chapter}: a card led advances the objective 1, with ${left} to go`)
+          }
+          const [seize] = ask.actions
+          if (ask.faction !== 'red' && seize?.type === 'campaign/partisan-seize' && securedCards(r.state, ask.faction).length > 0) {
+            park('seize', `${ask.faction} in ${chapter}: whether to seize by provoking an Outrage, as the Partisan Seizing law has every player`)
+          }
+          if (ask.actions[0]!.type === 'campaign/hero-clear') {
+            const outrages = heroOutrages(r.state, ask.faction)
+            const [open, closed] = [true, false].map((is) => outrages.filter((o) => o.open === is).map((o) => o.resource).join(' or '))
+            const cards = securedCards(r.state, 'red').length
+            // Worth taking, and with a rival level with red or ahead of them for a type.
+            if (cards >= 3 && outrages.some((o) => !o.open && o.mine > 0)) {
+              park('hero', `red has declared in ${chapter}, and People's Hero may clear their ${open} Outrage, not their ${closed}: worth ${cards} to the objective, with ${left} to go`)
+            }
+          }
+        }
+        r = applyExternal(r, kept ?? appealing(ask, seed + 1000 * again, i), registry)
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Partisan kept in ${PARTISAN_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -2884,7 +2967,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3108,6 +3191,16 @@ const readme = [
   '`kept-steward-action.json` the Regent with the most starports built, who is not First Regent, is',
   'asked whether to take the Imperial Action, and in `kept-steward-policy.json` the Regent with the',
   'most cities built whether to change the Imperial Policy, with War left out by their Oath of Peace.',
+  '',
+  'The `kept-partisan-` games are games of three with red the Partisan, played as the',
+  '`partisan-resolution-` games are until red completes the objective, and then on into Act II with',
+  'red keeping the fate, everyone securing where they can, and red declaring and seizing.',
+  '`kept-partisan-choose.json` is the choice itself, the Partisan beside the fate drawn. In',
+  '`kept-partisan-lead.json` red has the initiative, and the card they lead advances the objective 1.',
+  'In `kept-partisan-seize.json` a rival has played a card and may seize the initiative as the law',
+  'says, by provoking an Outrage and not by discarding a card. In `kept-partisan-hero.json` red has',
+  'declared an ambition, and People\'s Hero shows each Outrage red has: one it may clear, which is',
+  'worth 1 to the objective for each Guild card red has, and one it may not, with the reason.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

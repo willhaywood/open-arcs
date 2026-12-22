@@ -10,7 +10,7 @@
  *     card of highest number, then take theirs.
  *   - **Partisan Seizing** (ability): no seizing by discarding a second card. Instead the Partisan
  *     may seize when they play a card by Provoking Outrage with a resource type they are not yet
- *     Outraged at.
+ *     Outraged at. A Partisan kept for Act II makes it a law, for every player (`peoples-hero.ts`).
  *
  * Rulings and readings, each in docs/23 section 24:
  *   - Getting the initiative is the marker coming to the Partisan from another player: at a
@@ -50,7 +50,7 @@ import type { Action, Ambition, FactionId, GameState, Resource, RuleResult, Suit
 
 import { list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
-import { campaignState, withCampaignState } from './state.js'
+import { campaignState, lawInForce, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by the number of players. */
 export const PARTISAN_OBJECTIVE: Readonly<Record<number, number>> = { 2: 12, 3: 11, 4: 10 }
@@ -64,6 +64,9 @@ export const FOR_A_CLEAN_WIN = 2
 /** Partisan Seizing, the Partisan's ability card. It is not a Court card: the fate holds it. */
 export const PARTISAN_SEIZING = 'f06-03'
 
+/** Partisan Seizing, the law, for every player: a Partisan kept for Act II brings it into force. */
+export const PARTISAN_SEIZING_LAW = 'f06-16'
+
 type Advance = (state: GameState, faction: FactionId, by: number, why: string) => GameState
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
@@ -73,7 +76,12 @@ export function partisan(state: GameState): FactionId | undefined {
   return state.factions.find((f) => fates[f] === 'partisan')
 }
 
-const isPartisan = (state: GameState, faction: FactionId): boolean => campaignState(state).fates[faction] === 'partisan'
+export const isPartisan = (state: GameState, faction: FactionId): boolean =>
+  campaignState(state).fates[faction] === 'partisan'
+
+/** Whether `faction` seizes by Partisan Seizing: by the Partisan's own, or by the law on every player. */
+const seizesByOutrage = (state: GameState, faction: FactionId): boolean =>
+  isPartisan(state, faction) || lawInForce(state, PARTISAN_SEIZING_LAW)
 
 // --- setup ---------------------------------------------------------------------------------------
 
@@ -165,19 +173,20 @@ export function afterInitiative(before: GameState, result: RuleResult, advance: 
 
 // --- Partisan Seizing --------------------------------------------------------------------------
 
-/** The types the Partisan may Provoke Outrage with to seize: any not yet Outraged. */
+/** The types a player may Provoke Outrage with to seize: any not yet Outraged. */
 export function provokable(state: GameState, faction: FactionId): readonly Resource[] {
   return RESOURCES.filter((r) => !isOutraged(state, faction, r))
 }
 
 /**
- * The seize check, for the Partisan. The base rules ask first (Galactic Bards, a seize already
- * made, Lattice Spies); this takes away the seize by discarding a card and offers the seize by
- * Provoking Outrage in its place. Undefined for anyone else, who seizes as the base rules say.
+ * The seize check, for the Partisan, and for every player once the law is in force. The base rules
+ * ask first (Galactic Bards, a seize already made, Lattice Spies); this takes away the seize by
+ * discarding a card and offers the seize by Provoking Outrage in its place. Undefined for anyone
+ * else, who seizes as the base rules say.
  */
 export function partisanCheckSeize(state: GameState, action: Action): RuleResult | undefined {
   const faction = action['faction'] as FactionId
-  if (!isPartisan(state, faction)) return undefined
+  if (!seizesByOutrage(state, faction)) return undefined
   const pips = action['pips'] as number
   const suit = action['suit'] as Suit
   const base = TurnModule.perform(state, action)
@@ -211,7 +220,7 @@ export function partisanCheckSeize(state: GameState, action: Action): RuleResult
 export function performPartisanSeize(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const resource = action['resource'] as Resource
-  if (!isPartisan(state, faction)) throw new Error(`${faction} is not the Partisan`)
+  if (!seizesByOutrage(state, faction)) throw new Error(`${faction} does not seize by Partisan Seizing`)
   if (state.seized !== undefined) throw new Error('the initiative has already been seized')
   if (isOutraged(state, faction, resource)) throw new Error(`${faction} is already Outraged at ${resource}`)
   const provoked = provokeOutrage(state, faction, resource)

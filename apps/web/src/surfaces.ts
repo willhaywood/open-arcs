@@ -126,7 +126,8 @@ const HAND = [
   'turn/seize',
   'turn/skip-seize',
   'turn/lattice-seize',
-  // Campaign: the Partisan's seize by Provoking Outrage, in place of a discard (`partisan.ts`).
+  // Campaign: Partisan Seizing, a seize by Provoking Outrage in place of a discard: the Partisan's
+  // own in Act I, and every player's once a Partisan kept for Act II makes it a law (`partisan.ts`).
   'campaign/partisan-seize',
   'turn/mulligan',
   'turn/keep-hand',
@@ -458,6 +459,8 @@ const MODAL = [
    * drawn as the tokens, the way Outrage Spreads and Press Gang are.
    */
   'campaign/league-gain',
+  // Campaign: the Outrage People's Hero clears, drawn as the holder's Outrage (`peoples-hero.ts`).
+  'campaign/hero-clear',
   /*
    * Campaign: the Harvester Golem's resource, drawn as the tokens like the League's, and which
    * rival a spent or discarded Golem goes to, a short list of players.

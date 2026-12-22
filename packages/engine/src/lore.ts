@@ -125,6 +125,12 @@ export const PLANET_HAMMER = 'f11-04'
 export const BOOK_OF_LIBERATION = 'f02-04'
 
 /**
+ * People's Hero, the lore of a Partisan kept for Act II. The Outrage it clears when its holder
+ * declares an ambition is the campaign's to resolve (docs/29 section 4).
+ */
+export const PEOPLES_HERO = 'f06-17'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -139,6 +145,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(SONG_OF_THE_BANNER, 'Song of the Banner', 'fate'),
   lore(PLANET_HAMMER, 'Planet Hammer', 'fate'),
   lore(BOOK_OF_LIBERATION, 'Book of Liberation', 'fate'),
+  lore(PEOPLES_HERO, "People's Hero", 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

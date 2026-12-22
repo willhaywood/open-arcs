@@ -204,6 +204,7 @@ import {
   performSpyReturn,
   takesSpy,
 } from './partisan.js'
+import { afterCardPlayed, performHeroClear, performPeoplesHero } from './peoples-hero.js'
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
@@ -545,6 +546,11 @@ export const CampaignModule: RuleModule = {
       case 'turn/pass':
         if (partisan(state) === undefined) return unhandled(state)
         return afterInitiative(state, TurnModule.perform(state, action), advance)
+      // A card led is one played with the initiative, which the Partisan's Act II objective counts
+      // (`peoples-hero.ts`).
+      case 'turn/lead':
+        if (partisan(state) === undefined) return unhandled(state)
+        return afterCardPlayed(state, action, TurnModule.perform(state, action), advance)
       case 'campaign/event-roll':
         return performEventRoll(state, action)
       case 'campaign/crises':
@@ -744,6 +750,11 @@ export const CampaignModule: RuleModule = {
         return partisanCheckSeize(state, action) ?? unhandled(state)
       case 'campaign/partisan-seize':
         return performPartisanSeize(state, action)
+      // The Partisan's People's Hero, which the declare hook leads to (`peoples-hero.ts`).
+      case 'campaign/peoples-hero':
+        return performPeoplesHero(state, action)
+      case 'campaign/hero-clear':
+        return performHeroClear(state, action, advance)
       case 'campaign/stone-speakers':
         return performStoneSpeakers(state, action)
       case 'campaign/stone-end':

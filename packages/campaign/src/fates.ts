@@ -34,6 +34,7 @@ import {
   PARADE_FLEETS,
   ARSENAL_KEEPERS,
   OATH_OF_PEACE,
+  PEOPLES_HERO,
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
@@ -57,7 +58,7 @@ import { IMPERIAL_PROTECTORS } from './control.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
-import { PARTISAN_SEIZING } from './partisan.js'
+import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
@@ -283,6 +284,16 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     advances: ['1 each time they get the initiative', '2 for each ambition won without its Outrage'],
     when: 'at any time',
+    kept: {
+      objective: 'Show Your Leadership',
+      cards: [PEOPLES_HERO],
+      laws: [{ id: PARTISAN_SEIZING_LAW, name: 'Partisan Seizing' }],
+      advances: [
+        '1 for each action card played while they have the initiative',
+        "1 for each Guild card they have, when they return an Outrage with People's Hero",
+      ],
+      when: 'at any time',
+    },
   },
   admiral: {
     name: 'Admiral',

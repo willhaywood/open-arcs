@@ -169,6 +169,8 @@ describe('the campaign\'s own asks', () => {
       expect(lone(type), type).toBe('modal')
     }
     expect(lone('campaign/partisan-seize')).toBe('hand')
+    // Kept for Act II, its People's Hero: which Outrage to clear, drawn as the player's Outrage.
+    expect(lone('campaign/hero-clear')).toBe('modal')
     // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
     expect(lone('campaign/foundry')).toBe('modal')
     // Setup's drawn fates: which of two Fate cards to keep, drawn as the cards. And the

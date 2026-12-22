@@ -21,6 +21,7 @@ import {
   ARSENAL_KEEPERS,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
+  CardLocation,
   CourtPile,
   GUILD_OVERSEERS,
   IMPERIAL_OFFICERS,
@@ -72,6 +73,8 @@ import {
   campaignRegistry,
   campaignState,
   edictInForce,
+  heroOutrages,
+  PARTISAN_SEIZING_LAW,
   flagshipOf,
   flagshipSites,
   flagshipSystem,
@@ -107,6 +110,7 @@ import {
 
 import { UNSTABLE as UNSTABLE_OF, golemKind } from '../src/caretaker.js'
 import { COURT_SCRAP } from '../src/effects.js'
+import { lawInForce } from '../src/state.js'
 
 import { chooseOn } from './read-on.js'
 import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
@@ -637,6 +641,41 @@ describe('the Magnate\'s saves', () => {
     ])
     expect(quorumCount(policy.state, 'City').most).toBe(policy.faction)
     expect(campaignState(policy.state).firstRegent).not.toBe(policy.faction)
+  })
+
+  it("four of a Partisan kept for Act II: the choice, a lead with the initiative, a rival's seize under the law, and People's Hero", () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-partisan-')).sort()).toEqual([
+      'kept-partisan-choose.json',
+      'kept-partisan-hero.json',
+      'kept-partisan-lead.json',
+      'kept-partisan-seize.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const choice = parked('kept-partisan-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['partisan', 'pathfinder'])
+
+    const lead = parked('kept-partisan-lead.json')
+    expect(lead.faction).toBe('red')
+    expect(lawInForce(lead.state, PARTISAN_SEIZING_LAW)).toBe(true)
+    const led = applyExternal(lead.result, lead.actions.find((a) => a.type === 'turn/lead')!, registry)
+    expect([objectiveOf(lead.state, 'red'), objectiveOf(led.state, 'red')]).toEqual([14, 13])
+
+    const seize = parked('kept-partisan-seize.json')
+    expect(seize.faction).toBe('yellow')
+    expect([...new Set(seize.actions.map((a) => a.type))]).toEqual(['campaign/partisan-seize', 'turn/skip-seize'])
+    expect(contentsOf(seize.state.cards, CardLocation.hand('yellow')).length).toBeGreaterThan(0)
+
+    const hero = parked('kept-partisan-hero.json')
+    expect(hero.faction).toBe('red')
+    expect(hero.actions.map((a) => a['label'])).toEqual(['Clear Material Outrage', 'Clear none'])
+    expect(heroOutrages(hero.state, 'red').filter((o) => !o.open && o.mine > 0).length).toBeGreaterThan(0)
+    const cleared = applyExternal(hero.result, hero.actions[0]!, registry)
+    expect([objectiveOf(hero.state, 'red'), objectiveOf(cleared.state, 'red')]).toEqual([4, 1])
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {
