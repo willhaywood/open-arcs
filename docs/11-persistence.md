@@ -247,6 +247,11 @@ and under Feudal Law only an attack was read as harm, not a Martyr, a Warrior Go
 older game keeps its own. The shuffle draws on the game's random numbers as it did before. The base
 game's rules are the same.
 
+Version 32 changes the base game. Under 31 a gain did not open the slot board while everything held
+was of one kind and in the dearest slots. It now does whenever a slot is open. Like version 23 it
+asks a question an older journal has no answer to, so a game recorded under 31 or older plays to its
+end as it began (`ARRANGE_WITH_ROOM_FROM`, docs/07).
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

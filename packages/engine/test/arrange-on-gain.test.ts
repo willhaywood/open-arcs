@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ARRANGE_MOVE_CAP,
   ARRANGE_ON_GAIN_FROM,
+  ARRANGE_WITH_ROOM_FROM,
   Continue as C,
   Location,
   Prelude,
@@ -127,8 +128,29 @@ describe('a resource taken', () => {
     expect(slotKeys(slotOf(r.state, 'red', 'Relic')!)).toBe(2)
   })
 
-  it('asks nothing when the slots hold one kind, in the dearest slots already', () => {
-    const one = advance(table(), Take('red', 'Fuel'), registry)
+  it('opens for the first resource a player holds, which may go to any open slot', () => {
+    const r = advance(table(ARRANGE_WITH_ROOM_FROM), Take('red', 'Fuel'), registry)
+    expect([askedOf(r), isBoard(r)]).toEqual(['red', true])
+    expect(slotKeys(slotOf(r.state, 'red', 'Fuel')!)).toBe(3)
+    const cheaper = actions(r).find((a) => a['to'] !== undefined && slotKeys(a['to'] as never) === 1)!
+    const moved = applyExternal(r, cheaper, registry)
+    expect(slotKeys(slotOf(moved.state, 'red', 'Fuel')!)).toBe(1)
+    const done = answered(moved, 'resources/arrange-done')
+    expect(stopped(done)).toBe(true)
+    expect(done.state.arrangeOwed).toBeUndefined()
+  })
+
+  it('opens for another of a kind while a slot is open, and not once a row of one kind is full', () => {
+    const two = given(table(ARRANGE_WITH_ROOM_FROM), 'red', 'Fuel')
+    const r = advance(two, Take('red', 'Fuel'), registry)
+    expect(isBoard(r)).toBe(true)
+    const three = advance(answered(r, 'resources/arrange-done').state, Take('red', 'Fuel'), registry)
+    expect(openSlots(three.state.resources, slotsOf(three.state, 'red'))).toEqual([])
+    expect(stopped(three)).toBe(true)
+  })
+
+  it('asked nothing of one kind in the dearest slots, in a game begun before that', () => {
+    const one = advance(table(ARRANGE_WITH_ROOM_FROM - 1), Take('red', 'Fuel'), registry)
     expect(stopped(one)).toBe(true)
     expect(one.state.arrangeOwed).toBeUndefined()
     const two = advance(one.state, Take('red', 'Fuel'), registry)
@@ -199,6 +221,13 @@ describe('a city home that covers a slot', () => {
     expect([askedOf(r), isBoard(r), r.state.chapter]).toEqual(['red', true, 1])
     expect(contentsOf(r.state.resources, after[1]!)).toHaveLength(1)
     expect(actions(r).every((a) => (a['then'] as Action).type === StartChapter().type)).toBe(true)
+  })
+
+  it('asks nothing of an owner who took nothing and holds one kind, in the dearest slots', () => {
+    const state = { ...scored(1, ['Fuel']), rulesVersion: ARRANGE_WITH_ROOM_FROM }
+    const r = advance(state, { type: 'ambition/score' }, registry)
+    expect(isBoard(r)).toBe(false)
+    expect(r.state.chapter).toBe(2)
   })
 
   it('asks nothing when the scoring ends the game', () => {

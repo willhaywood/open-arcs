@@ -24,7 +24,14 @@ import { openSlots, slotKeys, slotOwner, tokenName } from '../resources.js'
 import type { GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 import type { EntityId, Tracker } from '../tracker.js'
-import { ARRANGE_ON_GAIN_FROM, arrangePlaces, arrangeThen, placeHolds, slotsSettled } from './standard-actions.js'
+import {
+  ARRANGE_ON_GAIN_FROM,
+  ARRANGE_WITH_ROOM_FROM,
+  arrangePlaces,
+  arrangeThen,
+  placeHolds,
+  slotsSettled,
+} from './standard-actions.js'
 
 /**
  * Steps the board does not open before. The win check may end the game, and a player whose city
@@ -87,7 +94,7 @@ export function owedArrange(state: GameState, then: Action): RuleResult | undefi
   const landed = land(state, faction, owed[faction]!)
   const asked = landed.hooks.beforeSettle?.(landed, faction, then)
   if (asked !== undefined) return { state: landed, continue: asked }
-  return hasChoice(landed, faction)
+  return hasChoice(landed, faction, owed[faction]!)
     ? { state: landed, continue: arrangeThen(landed, faction, then) }
     : { state: arranged(landed, faction), continue: C.then(then) }
 }
@@ -124,14 +131,21 @@ function land(state: GameState, faction: FactionId, taken: readonly EntityId[]):
 const dearest = (slots: readonly LocationId[]): LocationId[] => [...slots].sort((a, b) => slotKeys(b) - slotKeys(a))
 
 /**
- * Whether there is anything to decide: something to make room for, two kinds to choose between, or
- * a card that holds resources beside the slots. Tokens all of one kind are not a choice once they
- * sit in the dearest slots.
+ * Whether there is anything to decide: something to make room for, an open slot to move what was
+ * `taken` or another token to, two kinds to choose between, or a card that holds resources beside
+ * the slots. A full row of one kind is no choice, as every order of it is the same.
+ *
+ * An open slot counts from `ARRANGE_WITH_ROOM_FROM`, and only for a gain: a city that covers a slot
+ * brings nothing to place, so tokens of one kind already in the dearest slots are left alone.
  */
-function hasChoice(state: GameState, faction: FactionId): boolean {
+function hasChoice(state: GameState, faction: FactionId, taken: readonly EntityId[]): boolean {
   if (!slotsSettled(state, faction)) return true
   const usable = slotsOf(state, faction)
   const full = usable.filter((s) => contentsOf(state.resources, s).length > 0)
+  if (state.rulesVersion >= ARRANGE_WITH_ROOM_FROM && full.length < usable.length) {
+    // What was taken may be spent already, by a question the same step went on to.
+    if (taken.some((t) => usable.includes(state.resources.at.get(t)!))) return true
+  }
   const held = full.flatMap((s) => [...contentsOf(state.resources, s)])
   const places = arrangePlaces(state, faction)
   if (places.some((p) => held.some((t) => placeHolds(p, t)))) return true
