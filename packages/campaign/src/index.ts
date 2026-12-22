@@ -108,6 +108,7 @@ export {
   isAwake,
   isGolem,
   loreDeck,
+  warriorProvokes,
 } from './caretaker.js'
 export type { GolemKind } from './caretaker.js'
 export { CARETAKERS_EVENT, CARETAKER_ACT_TWO_OBJECTIVE, KNOWLEDGE_SET_FREE } from './librarians.js'
@@ -277,6 +278,7 @@ export {
   claimSlots,
   fiefCities,
   fiefsOf,
+  harmOutsideProvokes,
   harmProvokes,
   inFiefOf,
   isVassal,
@@ -301,6 +303,7 @@ export {
   SYCOPHANT_SHIPS,
   UNDER_BREAKING_WORLDS,
   breakDisgraces,
+  breakProvokes,
   breakReady,
   brokenWorlds,
   fragmentsOnMap,

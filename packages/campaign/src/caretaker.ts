@@ -91,6 +91,7 @@ import type { FateAct } from './fate-acts.js'
 import { boardPieces, flagshipOf, flagshipSystem, slotLabel } from './flagship.js'
 import { ACT_NAME, campaignState, withCampaignState } from './state.js'
 import type { Act } from './state.js'
+import { harmOutside, harmOutsideProvokes } from './warden.js'
 
 /** Where the objective marker starts: the clock on the objective card, the same at any count. */
 export const CARETAKER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 18, 3: 18, 4: 18 }
@@ -591,14 +592,19 @@ export function performWarrior(state: GameState, action: Action): RuleResult {
   }
   const colors = doomed.map((id) => parseFigureId(id).color)
   const counted = [...new Set(colors)].map((c) => `${colors.filter((x) => x === c).length} ${c}`)
-  return {
-    state: said(
-      { ...state, figures, damaged: state.damaged.filter((id) => !doomed.includes(id)) },
-      `${faction}'s Warrior Golem destroyed every damaged ship in ${s}: ${counted.join(', ')}`,
-    ),
-    continue: C.then(then),
-  }
+  const struck = said(
+    { ...state, figures, damaged: state.damaged.filter((id) => !doomed.includes(id)) },
+    `${faction}'s Warrior Golem destroyed every damaged ship in ${s}: ${counted.join(', ')}`,
+  )
+  return { state: harmOutside(state, struck, faction, colors, s), continue: C.then(then) }
 }
+
+/**
+ * What a Warrior Golem in `s` would Provoke Outrage with under Feudal Law, for a table that warns
+ * of it.
+ */
+export const warriorProvokes = (state: GameState, faction: FactionId, s: SystemId): Resource[] | undefined =>
+  harmOutsideProvokes(state, faction, damagedShipsIn(state, s).map((id) => parseFigureId(id).color), s)
 
 /**
  * Protector: "Repair any ships of your choice." One at a time, back to the list, until done. One

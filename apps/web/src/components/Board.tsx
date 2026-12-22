@@ -37,6 +37,7 @@ import {
   harmDisgraces,
   portalSearch,
   seatsOnMap,
+  warriorProvokes,
 } from '@arcs/campaign'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -961,6 +962,13 @@ export function Board({ state, cont }: Props): JSX.Element {
       harmDisgraces(state, a['faction'] as FactionId, a['enemy'] as ColorId),
     )
 
+  // Campaign: the systems on offer where a Warrior Golem's destruction would provoke Outrage under
+  // Feudal Law. The hint is cut short to name them, so it stays on one line.
+  const warriorFeudal =
+    placeType === 'campaign/golem-warrior'
+      ? [...uprising.map].filter(([s, a]) => warriorProvokes(state, a['faction'] as FactionId, s) !== undefined).map(([s]) => s)
+      : []
+
   /** What a click on this system does right now, if anything. */
   function roleOf(id: string): 'origin' | 'dest' | 'onward' | null {
     if (onward.has(id)) return 'onward'
@@ -1472,7 +1480,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ) : null}
         </div>
       ) : uprising.map.size > 0 ? (
-        <div className="board-hint battle">
+        <div className={`board-hint battle${warriorFeudal.length > 0 ? ' wide' : ''}`}>
           {uprising.kind === 'cluster'
             ? [...uprising.map.values()][0]?.['card'] === 'cc15'
               ? 'Blight Looms — click a cluster to destroy the damaged Blight in it'
@@ -1490,7 +1498,9 @@ export function Board({ state, cont }: Props): JSX.Element {
                     : placeType === 'campaign/parade-place'
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
                       : placeType === 'campaign/golem-warrior'
-                        ? 'Warrior Golem — click a system to destroy every damaged ship in it'
+                        ? warriorFeudal.length > 0
+                          ? `Warrior Golem — click a system. Outrage in ${warriorFeudal.join(', ')}`
+                          : 'Warrior Golem — click a system to destroy every damaged ship in it'
                         : placeType === 'campaign/blight-speaker-replenish' || placeType === 'campaign/replenish'
                           ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                           : placeType === 'campaign/blight-speaker-spawn'

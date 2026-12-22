@@ -35,10 +35,12 @@ import {
   drawCourtCard,
   locationOf,
   move,
+  moveAll,
   parseFigureId,
   place,
   recordRulesVersion,
   register,
+  rng,
   startGame,
   unhandled,
 } from '@arcs/engine'
@@ -49,7 +51,7 @@ import { FAITHFUL_IDS, FAITHFUL_STACK, campaignOptions, campaignRegistry, campai
 import type { FateId } from '../src/index.js'
 import { COURT_SCRAP } from '../src/effects.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
-import { PLACED } from '../src/young-light.js'
+import { PLACED, kidnapSecured } from '../src/young-light.js'
 
 import { readOn } from './read-on.js'
 
@@ -343,5 +345,26 @@ describe('Plot to Kidnap (f08-17)', () => {
     expect([...after].sort()).toEqual(pile.filter((id) => id !== 'Faithful-8').sort())
     expect(out.log).toContain('Plot to Kidnap: red drew the highest Faithful card in the action discard pile')
     expect(out.log).toContain('Plot to Kidnap: the action discard pile was shuffled')
+  })
+
+  it('When Secured: the shuffle changes the pile\'s order, and before rules version 31 left it as it was', () => {
+    const pile = ['Construction-2', 'Mobilization-3', 'Administration-4', 'Aggression-5', 'Construction-6', 'Mobilization-6']
+    const base = afterSetup()
+    const discard = CardLocation.discard()
+    const cards = moveAll(base.cards, contentsOf(base.cards, discard), CardLocation.deck())
+    const state: GameState = { ...base, cards: moveAll(cards, [...pile, 'Faithful-8'].filter((id) => cards.at.has(id)), discard) }
+    const before = contentsOf(state.cards, discard)
+    expect(before.length).toBeGreaterThan(4)
+    const orders = Array.from({ length: 12 }, (_, i) => {
+      const out = kidnapSecured({ ...state, rng: rng(i + 1) }, 'red')
+      const after = contentsOf(out.cards, discard)
+      expect([...after].sort()).toEqual(before.filter((id) => id !== 'Faithful-8').sort())
+      return after.join()
+    })
+    expect(new Set(orders).size).toBeGreaterThan(6)
+    // The random state moves the same either way, so nothing after it differs but the pile.
+    const old = kidnapSecured({ ...state, rulesVersion: 30 }, 'red')
+    expect(contentsOf(old.cards, discard)).toEqual(before.filter((id) => id !== 'Faithful-8'))
+    expect(old.rng).toEqual(kidnapSecured(state, 'red').rng)
   })
 })

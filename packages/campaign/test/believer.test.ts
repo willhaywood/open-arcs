@@ -300,6 +300,20 @@ describe('the Faithful Cards and Pluralistic Faith laws', () => {
     expect(CAMPAIGN_HOOKS.declaresAny?.(state, 'Construction-2')).toBe(false)
   })
 
+  it('it still may once the Believer has taken another fate, from rules version 31', () => {
+    const led = leading(withHand(set(), 'yellow', ['Faithful-2']), 'yellow')
+    const changed = withCampaignState(led, { fates: { ...campaignState(led).fates, yellow: 'pirate' } })
+    const state: GameState = { ...changed, rulesVersion: 31 }
+    const declared = (from: GameState): unknown[] =>
+      optionsOf(run(from, { type: 'turn/lead', faction: 'yellow', card: 'Faithful-2', suit: 'Wisdom' }))
+        .filter((a) => a.type !== 'ambition/skip-declare' && String(a['label']).startsWith('Declare'))
+        .map((a) => a['ambition'])
+    expect(declared(state)).toEqual(['Tycoon', 'Tyrant', 'Warlord', 'Keeper', 'Empath'])
+    expect(CAMPAIGN_HOOKS.declaresAny?.(state, 'Construction-2')).toBe(false)
+    // A game begun before keeps what it was played under: a 2 declares by its number.
+    expect(declared({ ...state, rulesVersion: 30 })).toEqual(['Tycoon'])
+  })
+
   it('only a Faithful card on the same side surpasses a Faithful card, and either side may pivot', () => {
     const base = set()
     const following = (hand: string[], lead: Lead): GameState => ({

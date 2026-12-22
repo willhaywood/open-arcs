@@ -55,6 +55,7 @@ import {
   fiefCities,
   fiefsOf,
   fleetOnMap,
+  harmOutsideProvokes,
   harmProvokes,
   isBuilt,
   isVassal,
@@ -637,6 +638,90 @@ describe('Feudal Law: harm', () => {
     // With no city or Flagship in the Fief blue is no Vassal, and razing provokes as it always does.
     const outsider = { ...rivals, figures: move(rivals.figures, cityAt(rivals, third, 'blue'), Location.reserve('blue')) }
     expect(isOutraged(razed(outsider).state, 'blue', planetResource(state, vassal)!)).toBe(true)
+  })
+})
+
+describe('Feudal Law: harm outside a battle', () => {
+  const typesOf = (state: GameState, ...at: SystemId[]): string[] => [...new Set(at.map((s) => planetResource(state, s)!))].sort()
+  const provoked = (state: GameState, faction: FactionId): string[] => [...outragedResources(state, faction)].sort()
+  const harmLines = (state: GameState): string[] => state.log.filter((l) => l.startsWith('Feudal Law'))
+  /** The Fief with two ships of red's and of yellow's at yellow's city, and nobody a regent. */
+  function near(): ReturnType<typeof fief> {
+    const at = fief()
+    const state = put(put(at.state, at.vassal, 'yellow', 'Ship', 2), at.vassal, 'red', 'Ship', 2)
+    return { ...at, state: withCampaignState(state, { regents: [], firstRegent: undefined }) }
+  }
+  const shipAt = (state: GameState, s: SystemId, color: ColorId): FigureId => figures(state, Location.system(s), color, 'Ship')[0]!
+  const martyr = (state: GameState, faction: FactionId, victim: ColorId, s: SystemId): GameState =>
+    run(state, { type: 'action/martyr', faction, system: s, martyr: shipAt(state, s, faction), victim: shipAt(state, s, victim), then: STOP }).state
+  const warrior = (state: GameState, faction: FactionId, s: SystemId): GameState =>
+    run(state, { type: 'campaign/golem-warrior', faction, system: s, then: STOP }).state
+
+  it("is a Martyr's, a Lord's of their Vassal and a Vassal's of their Lord", () => {
+    const { state, seat, vassal } = near()
+    const lord = martyr(state, 'red', 'yellow', vassal)
+    expect(figures(lord, Location.trophies('red'), 'yellow', 'Ship')).toHaveLength(1)
+    expect(provoked(lord, 'red')).toEqual(typesOf(state, seat, vassal))
+    expect(provoked(lord, 'yellow')).toEqual([])
+    expect(harmLines(lord)).toHaveLength(1)
+    expect(provoked(martyr(state, 'yellow', 'red', vassal), 'yellow')).toEqual(typesOf(state, seat, vassal))
+  })
+
+  it("is not a Martyr's against anyone else, or outside the Fief", () => {
+    const { state, third, vassal } = near()
+    const blue = put(state, vassal, 'blue', 'Ship')
+    expect(harmLines(martyr(blue, 'red', 'blue', vassal))).toEqual([])
+    expect(harmLines(martyr(blue, 'yellow', 'blue', vassal))).toEqual([])
+    expect(harmLines(martyr(put(blue, vassal, 'empire', 'Ship'), 'red', 'empire', vassal))).toEqual([])
+    // Two Vassals of red's: neither is the other's Lord.
+    const two = put(blue, third, 'blue', 'City')
+    expect(harmLines(martyr(two, 'yellow', 'blue', vassal))).toEqual([])
+    const out = planetsOf(state, clustersOf(state)[1]!)[0]!
+    expect(harmLines(martyr(put(put(state, out, 'yellow', 'Ship'), out, 'red', 'Ship'), 'red', 'yellow', out))).toEqual([])
+  })
+
+  it("is a Warrior Golem's, once however many Vassals it reaches, and not where only others are struck", () => {
+    const { state, seat, vassal, third } = near()
+    const two = put(put(state, vassal, 'blue', 'Ship'), third, 'blue', 'City')
+    const worn = { ...two, damaged: [shipAt(two, vassal, 'yellow'), shipAt(two, vassal, 'blue'), shipAt(two, vassal, 'red')] }
+    const done = warrior(worn, 'red', vassal)
+    expect(provoked(done, 'red')).toEqual(typesOf(state, seat, vassal, third))
+    expect(harmLines(done)).toHaveLength(1)
+    expect(harmLines(done)[0]).toContain('red harmed yellow and blue in the Fief')
+    // Red's own ship alone is damaged: destroying it harms no Vassal.
+    expect(harmLines(warrior({ ...two, damaged: [shipAt(two, vassal, 'red')] }, 'red', vassal))).toEqual([])
+  })
+
+  it('is Break World\'s, read as Lord and Vassal stood before the buildings went', () => {
+    const { state, seat, vassal } = near()
+    // Yellow's one city in the Fief is on the planet that breaks, so breaking it ends their
+    // Vassalage.
+    const set = withCampaignState({ ...state, initiativeOrder: ['red', 'yellow', 'blue', 'white'] }, { hammer: { token: vassal, repaired: [] } as never })
+    const strong = put(set, vassal, 'red', 'Ship', 1)
+    const r = run(strong, { type: 'campaign/planet-breaker-rivals', faction: 'red', system: vassal, rivals: [], then: STOP })
+    expect(figures(r.state, Location.system(vassal), 'yellow', 'City')).toEqual([])
+    expect(isVassal(r.state, 'yellow', system(vassal).cluster)).toBe(false)
+    expect(harmLines(r.state)).toHaveLength(1)
+    // The planet's own type is every player's to provoke; the Fief's cities left add red's.
+    expect(provoked(r.state, 'red')).toEqual(typesOf(state, seat, vassal))
+    expect(provoked(r.state, 'yellow')).toEqual(typesOf(state, vassal))
+  })
+
+  it('is none of these before rules version 31', () => {
+    const { state, vassal } = near()
+    const old: GameState = { ...state, rulesVersion: 30 }
+    expect(harmLines(martyr(old, 'red', 'yellow', vassal))).toEqual([])
+    expect(harmLines(warrior({ ...old, damaged: [shipAt(old, vassal, 'yellow')] }, 'red', vassal))).toEqual([])
+    // An attack was harm already.
+    expect(harmLines(finished(rolled(old, 'red', 'yellow', vassal)).state)).toHaveLength(1)
+  })
+
+  it('is warned of, with the types it would provoke', () => {
+    const { state, seat, vassal, third } = near()
+    expect(harmOutsideProvokes(state, 'red', ['yellow', 'empire'], vassal)?.slice().sort()).toEqual(typesOf(state, seat, vassal))
+    expect(harmOutsideProvokes(state, 'red', ['blue', 'red'], vassal)).toBeUndefined()
+    expect(harmOutsideProvokes(state, 'yellow', ['blue'], third)).toBeUndefined()
+    expect(harmOutsideProvokes({ ...state, rulesVersion: 30 }, 'red', ['yellow'], vassal)).toBeUndefined()
   })
 })
 

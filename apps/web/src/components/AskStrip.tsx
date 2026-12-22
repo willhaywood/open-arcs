@@ -11,7 +11,9 @@
  * dismissed: the result line, New game, and View summary.
  */
 
-import type { Continue } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, GameState, SystemId } from '@arcs/engine'
+import { parseFigureId } from '@arcs/engine'
+import { harmOutsideProvokes } from '@arcs/campaign'
 
 import { playerName } from '../names.js'
 import { store } from '../store.js'
@@ -29,10 +31,21 @@ function categoryClass(type: string): string {
   return ''
 }
 
+/** Campaign: what a Martyr on offer would provoke under Feudal Law, to read before it is taken. */
+export function martyrWarning(state: GameState | undefined, action: Action): string {
+  if (state === undefined || action.type !== 'action/martyr') return ''
+  const owner: ColorId = parseFigureId(String(action['victim'])).color
+  const types = harmOutsideProvokes(state, action['faction'] as FactionId, [owner], action['system'] as SystemId)
+  return types === undefined ? '' : ` — Outrage: ${types.join(', ')}`
+}
+
 export function AskStrip({
+  state,
   cont,
   onNewGame,
 }: {
+  /** The table, for what an option would provoke. None is needed once the game is over. */
+  state?: GameState
   cont: Continue
   onNewGame: () => void
 }): JSX.Element | null {
@@ -110,13 +123,14 @@ export function AskStrip({
         </div>
         <div className="strip-actions">
           {options.map((a, i) => {
-            const label = String(a['label'] ?? a.type)
+            const warning = martyrWarning(state, a)
+            const label = `${String(a['label'] ?? a.type)}${warning}`
             return (
               <button
                 key={`${a.type}-${i}`}
                 type="button"
                 className={`strip-btn${categoryClass(a.type)}`}
-                title={label}
+                title={warning === '' ? label : `${label} (Feudal Law)`}
                 onClick={() => store.apply(a)}
               >
                 {label}

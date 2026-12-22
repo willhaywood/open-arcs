@@ -460,8 +460,13 @@ Court deck. Seats on the map, their titles and both laws stay either way.
      the battle itself (`performFinish`, `battle.ts`; `afterVolley`), so the Outrage waits for
      that battle's finish.
    - *Galactic Rifles* hits and finishes through that step, and harms its target too.
-   - *For section 5:* the rule's other harms, a hit or a destruction outside battle (a Golem
-     Warrior, Break World, Ruthless, a Martyr), are not wrapped in the first build.
+   - *Harm outside battle*, from rules version 31. The first build left it out. A Martyr (Survival
+     Overrides), a Warrior Golem and Break World each destroy pieces of a rival's, and are harm to
+     every one of them who is the actor's Lord or Vassal there. Lord and Vassal are read before the
+     pieces go, the Fief's cities after, and one action provokes once, however many Vassals it
+     reaches (`harmOutside`, `warden.ts`). Ruthless is a leader's trait, and the campaign has no
+     leaders. The screens say so before each: on the Martyr's button, in the Golem's hint and on
+     Break World's row.
 10. *"Outrage with all the Fief's cities"* is `provokeOutrage` once for each resource type of a
     planet with a city in the Fief, as the raze reads a city's type. *Inference.*
 11. *The Vassals' exemption* is a new engine hook, read where a raze provokes Outrage
@@ -538,8 +543,9 @@ settled by the project owner on 2026-12-21 as its default.
    says "take", the FAQ reads a gain from the supply as taking, and the base rule names taking
    and being given side by side, which leans the other way. The alternative: not the War
    Policy's Weapon, nor a Summit's transfer.
-5. **Feudal harm is the battle's attacker and Galactic Rifles** (Warden 9), with the rule's other
-   harms left for later. The alternative: every harm now, at the cost of wrapping each.
+5. **Feudal harm in an attack is the attacker's** (Warden 9), Galactic Rifles' among them. The
+   hits a defender deals back, by intercepting or with Railgun Arrays, are not the defender
+   harming. The rule's other harms were left for later, and count from rules version 31.
 
 Settled by the rules since the first draft, and no longer open:
 
