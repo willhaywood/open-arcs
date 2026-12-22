@@ -31,10 +31,15 @@ import type { Tracker } from './tracker.js'
  * the toolbar and the log line that flags a take-back can share it.
  */
 export function takeBackLock(before: GameState, after: GameState, actor: FactionId): string | undefined {
-  // A Battle sets `lastRoll`; it is the common case, so it gets the plainest words.
-  if (after.lastRoll !== undefined && after.lastRoll !== before.lastRoll) return 'the dice were rolled'
-
   const shuffled = after.rng.seed !== before.rng.seed
+  /*
+   * A Battle's roll is the common case, so it gets the plainest words. The dice stay in `lastRoll`
+   * until the hits are confirmed, so what tells a roll from a hit placed after it is that a roll
+   * draws on the random state. Comparing the two `lastRoll`s would not do: `before` is often a
+   * replay, where the same dice are another object.
+   */
+  if (shuffled && after.lastRoll !== undefined) return 'the dice were rolled'
+
   const deck = left(before.cards, after.cards, (at) => at === CardLocation.deck())
   const discard = left(before.cards, after.cards, (at) => at === CardLocation.discard())
   // The end of a chapter, most often: the action cards are gathered, shuffled and dealt.
