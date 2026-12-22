@@ -48,7 +48,7 @@ import { SystemTip } from './SystemTip.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
 import { named } from '../names.js'
-import { SEAT_ART, colorOf, figureArt } from '../theme.js'
+import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
 import type { HitCircle } from '../hit-areas.js'
@@ -69,7 +69,7 @@ function battleSystems(cont: Continue): Map<string, Action> {
 }
 
 /**
- * Galactic Rifles, both steps, as system -> action.
+ * Galactic Rifles, both steps, as system -> actions.
  *
  * The card is a *spatial* decision twice over — which of your systems fires, then which adjacent
  * system it hits — and both were lists of labelled buttons ("Fire from 5-Gate", "Fire at red in
@@ -79,18 +79,20 @@ function battleSystems(cont: Continue): Map<string, Action> {
  * `rifles/target` is the *first* step despite the name — it carries `from`, the system that fires.
  * `rifles/roll` is the second and carries `at`, the system struck. Keyed off the field rather than
  * the type name, so the naming quirk cannot mislead.
+ *
+ * A struck system has an action for each color that may be fired at there, so it can hold several,
+ * and the popover offers them.
  */
-function riflesSystems(cont: Continue): { map: Map<string, Action>; kind: 'from' | 'at' } {
-  const map = new Map<string, Action>()
+export function riflesSystems(cont: Continue): { map: Map<string, Action[]>; kind: 'from' | 'at' } {
+  const map = new Map<string, Action[]>()
   if (cont.kind !== 'ask') return { map, kind: 'from' }
+  const kind = cont.actions.some((a) => a.type === 'rifles/target') ? 'from' : 'at'
   for (const a of cont.actions) {
-    if (a.type === 'rifles/target') map.set(a['from'] as string, a)
+    if (a.type !== (kind === 'from' ? 'rifles/target' : 'rifles/roll')) continue
+    const s = String(a[kind])
+    map.set(s, [...(map.get(s) ?? []), a])
   }
-  if (map.size > 0) return { map, kind: 'from' }
-  for (const a of cont.actions) {
-    if (a.type === 'rifles/roll') map.set(a['at'] as string, a)
-  }
-  return { map, kind: 'at' }
+  return { map, kind }
 }
 
 /**
@@ -337,6 +339,11 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
     m.set(s, [...(m.get(s) ?? []), a])
   }
   return m
+}
+
+/** A volley at one color: "Fire at yellow", and with its system for the hover text. */
+function fireLabel(a: Action, withSystem = false): string {
+  return `Fire at ${colorName(String(a['enemy']))}${withSystem ? ` in ${String(a['at'])}` : ''}`
 }
 
 /** The option's label without the system the popover is already standing on. */
@@ -811,6 +818,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   useEffect(() => {
     setFrom(null)
     setBuildAt(null)
+    setStrikeAt(null)
   }, [askKey])
 
   const picking = origins.size > 0 || onward.size > 0
@@ -834,6 +842,8 @@ export function Board({ state, cont }: Props): JSX.Element {
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
   // Which system's build popover is open. Reset with the ask, like `from`.
   const [buildAt, setBuildAt] = useState<string | null>(null)
+  // The same for a system Galactic Rifles may strike, where more than one color can be fired at.
+  const [strikeAt, setStrikeAt] = useState<string | null>(null)
   // Campaign: the Golem actions that borrow the move and the repair gestures name themselves.
   const seeking = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-seek')
   const protecting = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/golem-repair')
@@ -943,10 +953,13 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && rifles.map.size > 0
       ? cont.actions.find((a) => a.type === 'battle/cancel' || isWayOut(a))
       : undefined
-  // Campaign: whether a volley on offer would end the player's Commonwealth membership.
+  // Campaign: whether a volley on offer would end the player's Commonwealth membership. Once a
+  // system is picked, only the volleys there count.
   const riflesDisgrace =
     rifles.kind === 'at' &&
-    [...rifles.map.values()].some((a) => harmDisgraces(state, a['faction'] as FactionId, a['enemy'] as ColorId))
+    (strikeAt === null ? [...rifles.map.values()].flat() : (rifles.map.get(strikeAt) ?? [])).some((a) =>
+      harmDisgraces(state, a['faction'] as FactionId, a['enemy'] as ColorId),
+    )
 
   /** What a click on this system does right now, if anything. */
   function roleOf(id: string): 'origin' | 'dest' | 'onward' | null {
@@ -1127,24 +1140,50 @@ export function Board({ state, cont }: Props): JSX.Element {
               </g>
             ))}
 
-        {/* Galactic Rifles — pick the firing system, then the system it strikes. */}
+        {/*
+          Galactic Rifles: pick the firing system, then the system it strikes. The popover asks who
+          is fired at where more than one color could be.
+        */}
         {rifles.map.size > 0 &&
-          [...rifles.map.entries()].map(([id, action]) => {
+          [...rifles.map.entries()].map(([id, opts]) => {
             const { cx, cy, r } = centreOf(state, id)
             return (
               <g
                 key={`rifles-${id}`}
-                className="sys-hit battle"
-                onClick={() => store.apply(action)}
+                className={`sys-hit battle${strikeAt === id ? ' selected' : ''}`}
+                onClick={() => {
+                  if (opts.length === 1) {
+                    setStrikeAt(null)
+                    store.apply(opts[0]!)
+                  } else {
+                    setStrikeAt(strikeAt === id ? null : id)
+                  }
+                }}
               >
                 <title>
-                  {rifles.kind === 'from' ? `Fire Rifles from ${id}` : String(action['label'])}
+                  {rifles.kind === 'from'
+                    ? `Fire Rifles from ${id}`
+                    : opts.length === 1
+                      ? fireLabel(opts[0]!, true)
+                      : `Fire Rifles into ${id}…`}
                 </title>
-                <Reticle cx={cx} cy={cy} kind="battle" />
+                <Reticle cx={cx} cy={cy} kind={strikeAt === id ? 'locked' : 'battle'} />
                 <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
             )
           })}
+        {strikeAt !== null && rifles.kind === 'at' && rifles.map.has(strikeAt) ? (
+          <ChoicePopover
+            state={state}
+            system={strikeAt}
+            options={rifles.map.get(strikeAt)!.map((a) => ({ label: fireLabel(a), full: fireLabel(a, true), action: a }))}
+            scale={unitsPerPx}
+            onPick={(a) => {
+              setStrikeAt(null)
+              store.apply(a)
+            }}
+          />
+        ) : null}
 
         {/* Repair — the damaged pieces themselves, ringed: click one to fix it. */}
         {repairs.map((t) => (
@@ -1493,9 +1532,9 @@ export function Board({ state, cont }: Props): JSX.Element {
         <div className={`board-hint battle${riflesDisgrace ? ' wide' : ''}`}>
           {rifles.kind === 'from'
             ? 'Galactic Rifles — click one of your systems to fire from'
-            : riflesDisgrace
-              ? 'Galactic Rifles — click a system. Firing at a Free building ends your membership'
-              : 'Galactic Rifles — click an adjacent system to strike'}
+            : `Galactic Rifles — ${
+                strikeAt !== null ? 'pick who to fire at' : riflesDisgrace ? 'click a system' : 'click an adjacent system to strike'
+              }${riflesDisgrace ? '. Firing at a Free building ends your membership' : ''}`}
           {riflesOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(riflesOut)}>
               {String(riflesOut['label'] ?? 'Cancel')}
@@ -1533,7 +1572,8 @@ export function Board({ state, cont }: Props): JSX.Element {
  * *is* the detachment you are leaving behind.
  */
 /**
- * A short menu pinned to a system — Build's "which piece goes up here?".
+ * A short menu pinned to a system: Build's "which piece goes up here?", and Galactic Rifles' "at
+ * whom?".
  *
  * The FleetPicker's shape (a fixed-CSS-size panel beside the system, rows you click) with
  * labelled chips instead of ship rows: build options are heterogeneous (City, Starport, a Cloud
