@@ -12,6 +12,7 @@ import {
   GUILD_NEGOTIATIONS,
   HEARTH,
   KNOWLEDGE_SET_FREE,
+  MONOPOLY_CONSENT,
   campaignOptions,
   demandCards,
   fatesForSeats,
@@ -40,7 +41,7 @@ import {
   register,
   startGame,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, GameState, RuleResult } from '@arcs/engine'
+import type { Action, Continue, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -353,7 +354,7 @@ describe("a Guild card in a Summit, with an Advocate's Guild Negotiations", () =
 
   it("says that the Advocate will be asked, only while there is a Guild card in the deal", () => {
     const empty = choose(floor(), 'Offer blue a deal')
-    const line = "A Guild card needs the Advocate’s consent. If blue accepts, white is asked for it."
+    const line = 'If blue accepts, the deal needs the consent of: white , the Advocate, for the Guild card'
     expect(text(drawn(empty))).not.toContain('consent')
     expect(text(drawn(drafted()))).toContain(line)
     expect(text(drawn(answer()))).toContain(line)
@@ -364,7 +365,7 @@ describe("a Guild card in a Summit, with an Advocate's Guild Negotiations", () =
     expect(ask(asked).faction).toBe('white')
     const said = text(drawn(asked))
     expect(said).toMatch(/yellow gives blue A Favor blue gives yellow Arms Union/)
-    expect(said).toContain('blue has accepted. The deal has a Guild card in it, so it waits for the consent of white , the Advocate.')
+    expect(said).toContain('blue has accepted. The deal waits for the consent of: white , the Advocate, for the Guild card')
     expect(said).toContain('Refuse your consent')
     expect(said).toContain('Consent to the deal')
     expect(drawn(asked)).not.toContain('sm-take')
@@ -386,6 +387,55 @@ describe("a Guild card in a Summit, with an Advocate's Guild Negotiations", () =
     const said = text(drawn(force))
     expect(said).toContain('yellow would return 2 Favors to blue , who would have to give up this card.')
     expect(said).toContain('Nothing is paid if you refuse.')
+  })
+})
+
+describe('a resource in a Summit, with a kept Magnate\'s Monopoly Consent', () => {
+  /** The table above, with blue holding a Relic and a Fuel too, and these Monopolies held. */
+  const goods = (monopolies: Partial<Record<Resource, FactionId>>, whites = 0): GameState => {
+    const state = guildTable(whites)
+    let { resources } = state
+    for (const s of slotsOf(state, 'blue')) for (const id of contentsOf(resources, s)) resources = move(resources, id, ResourceSlot.supply(parseResourceToken(id).resource))
+    const slots = slotsOf(state, 'blue')
+    // The Relic in the slot that is cheaper to take from, which yellow's two Favors of blue's
+    // cover.
+    resources = move(resources, supplyOf(resources, 'Fuel')[0]!, slots[0]!)
+    resources = move(resources, supplyOf(resources, 'Relic')[0]!, slots[1]!)
+    return withCampaignState({ ...state, resources }, { monopolies, laws: [GUILD_NEGOTIATIONS, MONOPOLY_CONSENT] })
+  }
+  const sheet = (state: GameState): RuleResult => choose(choose(choose(offered(state), 'Call a Summit'), 'Open the Negotiations'), 'Offer blue a deal')
+
+  it('names each player whose consent the deal needs, and what each has a say over', () => {
+    let r = choose(choose(sheet(goods({ Relic: 'white', Fuel: 'red' })), /^blue gives yellow .*Relic/), /^blue gives yellow .*Fuel/)
+    expect(text(drawn(r))).toContain(
+      'If blue accepts, the deal needs the consent of: white , who has the Relic Monopoly, for the Relic red , who has the Fuel Monopoly, for the Fuel',
+    )
+    // And white as the Advocate too, once there is a Guild card in it.
+    r = choose(r, 'blue gives yellow Arms Union')
+    expect(text(drawn(r))).toContain('white , the Advocate, for the Guild card, and who has the Relic Monopoly, for the Relic')
+    r = choose(choose(choose(r, 'Offer the deal to blue'), 'Accept the deal'), 'Consent to the deal')
+    expect(ask(r).faction).toBe('red')
+    expect(text(drawn(r))).toContain('blue has accepted. The deal waits for the consent of: red , who has the Fuel Monopoly, for the Fuel')
+    expect(buttons(drawn(r))).toBe(ask(r).actions.length)
+  })
+
+  it('says nothing of a resource nobody has the Monopoly of, or that a player to the deal has', () => {
+    for (const monopolies of [{}, { Relic: 'blue' }, { Relic: 'yellow' }] as const) {
+      expect(text(drawn(choose(sheet(goods(monopolies)), /^blue gives yellow .*Relic/)))).not.toContain('consent')
+    }
+  })
+
+  it('shows its holder the Monopoly and what is paid, for one forced in the Call to Order', () => {
+    const forcing = choose(choose(offered(goods({ Relic: 'white' }, 1)), 'Call a Summit'), /^Return Favors to blue/)
+    const said = text(drawn(forcing))
+    expect(said).toMatch(/Relic \d Favors? if white consents/)
+    expect(said).toMatch(/Relic \d Favors? and 1 of white/)
+    const force = choose(forcing, /^blue gives yellow .*Relic.*if white consents/)
+    expect(ask(force).faction).toBe('white')
+    expect(surfaceFor(force.continue)).toBe('summit')
+    expect(drawn(force)).toContain('alt="Relic Monopoly"')
+    expect(text(drawn(force))).toContain('who would have to give up 1 Relic. It needs your consent, as you have the Relic Monopoly.')
+    expect(buttons(drawn(force))).toBe(ask(force).actions.length)
   })
 })
 

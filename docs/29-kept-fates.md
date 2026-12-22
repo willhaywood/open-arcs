@@ -683,6 +683,37 @@ nobody has it. The War Profiteer marker on the Warlord box. The Warlord count, w
 the ambition panel. The reference draws the supply's tokens faded while someone has its Monopoly,
 which says at a glance that they are spoken for.
 
+**As built (PR K7)**, at rules version 29: `monopolies.ts` in the campaign package holds the act's
+entry (`MAGNATE_ACT_TWO`), the objective, the edict and who has each Monopoly. It is built as ruled
+above, with section 10's ruling 5 at its default. What the building settled:
+
+- **Two hooks in the engine**, both unset in a base game. `keepsSupply` makes a supply one player's,
+  and `cartelSupply` asks it after the Cartels, so every reader of a Cartel's supply has a
+  Monopoly's too. `warlordCountsWeapons` adds Weapons to `metric`'s Warlord.
+- **What a player has of a type is one count**, `resourcesHad` (`control.ts`): their slots, what
+  their cards and tiles hold, and a supply that is theirs. The edict and the screens read it, and
+  `hasResource` is that count above 0.
+- **What is in play leaves out two piles**: the two-player ambition boxes, and the Pacifist's four
+  Psionic until the Witnesses turn them. Nothing else in this code is out of the game.
+- **The edict asks nothing and stops for nothing.** The log says who took what, from whom and with
+  how many, or that nothing changed hands.
+- **A consent may now be several players'.** Each is asked in turn order from whoever drew the deal
+  up, and one refusal ends it. A player who is the Advocate and has a Monopoly is asked once.
+- **At two players nobody is ever asked.** Whoever has a Monopoly is a party to every deal.
+- **Reconcile with the Outraged is not built**, and nothing in play brings it. The FAQ has its
+  Negotiation action need the consent of whoever has the Psionic Monopoly, so the PR that builds it
+  must add it to `consentOf` (`summit.ts`).
+- **The supply under the ambition track is where a Monopoly nobody has is shown.** Each count there
+  opens its card, and says on hover who has it, what each player has of what is in play, and who
+  would take it now. One that is held is faded, in its holder's color.
+- **The War Profiteer marker's hover gives each player's Warlord count**, Weapons apart from
+  Trophies. The panel shows no player's count for any ambition, so this adds none to its face.
+- **The chapter's report counts what was scored.** It listed the resources in a player's slots
+  alone, which left out a supply they had, the Trust and the Merchant League. It reads the one count
+  now, for a Cartel's holder in a base game too.
+- **The event dice's stop names a fate's edicts.** With no First Regent it said the Edicts do
+  nothing, which was already wrong for the Advocate's Demand and Set Doctrine.
+
 ## 9. The Founder (F2)
 
 **Setup.** The Founder gains the title Founder of the Commonwealth and the Commonwealth Ambition

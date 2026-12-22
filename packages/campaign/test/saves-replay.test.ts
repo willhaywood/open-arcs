@@ -51,12 +51,13 @@ import {
   parseFigureId,
   planetResource,
   replayGame,
+  resourcesHad,
   rules,
   securedCards,
   slotsInCourt,
   system,
 } from '@arcs/engine'
-import type { Action, Ambition, ColorId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Ambition, ColorId, GameState, NewGameOptions, Resource, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -82,6 +83,8 @@ import {
   edictInForce,
   faithInForce,
   heroOutrages,
+  monopoliesOf,
+  monopolist,
   PARTISAN_SEIZING_LAW,
   flagshipOf,
   flagshipSites,
@@ -823,6 +826,50 @@ describe('the Magnate\'s saves', () => {
     const win = parked('kept-believer-win.json')
     expect(win.actions).toHaveLength(1)
     expect(objectiveOf(applyExternal(win.result, win.actions[0]!, registry).state, 'red')).toBe(objectiveOf(win.state, 'red')! - 5)
+  })
+
+  it('five of a Magnate kept for Act II: the choice, a Monopoly gained, a chapter that pays for them, a consent, and one forced', () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-magnate-')).sort()).toEqual([
+      'kept-magnate-choose.json',
+      'kept-magnate-consent.json',
+      'kept-magnate-force.json',
+      'kept-magnate-gain.json',
+      'kept-magnate-score.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const choice = parked('kept-magnate-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['magnate', 'pacifist'])
+
+    const gain = parked('kept-magnate-gain.json')
+    expect(gain.actions).toHaveLength(1)
+    const gained = applyExternal(gain.result, gain.actions[0]!, registry).state
+    expect([monopolist(gain.state, 'Weapon'), monopolist(gained, 'Weapon')]).toEqual([undefined, 'red'])
+    expect(objectiveOf(gained, 'red')).toBe(objectiveOf(gain.state, 'red')! - 1)
+
+    const score = parked('kept-magnate-score.json')
+    expect(score.actions).toHaveLength(1)
+    const held = monopoliesOf(score.state, 'red').length
+    expect(held).toBeGreaterThan(0)
+    expect(objectiveOf(applyExternal(score.result, score.actions[0]!, registry).state, 'red')).toBe(objectiveOf(score.state, 'red')! - held)
+
+    const consent = parked('kept-magnate-consent.json')
+    expect(consent.faction).toBe('red')
+    expect(consent.actions.map((a) => a.type)).toEqual(['campaign/summit-consent', 'campaign/summit-withhold'])
+    const given = applyExternal(consent.result, consent.actions[0]!, registry).state
+    expect(given.resources).not.toEqual(consent.state.resources)
+    expect(applyExternal(consent.result, consent.actions[1]!, registry).state.resources).toEqual(consent.state.resources)
+
+    const force = parked('kept-magnate-force.json')
+    const paid = force.actions.find((a) => a['consent'] === 'red' && a['paid'] === true)!
+    const { resource } = paid['item'] as { resource: Resource }
+    expect(monopolist(force.state, resource)).toBe('red')
+    const taken = applyExternal(force.result, paid, registry).state
+    expect(resourcesHad(taken, force.faction, resource)).toBe(resourcesHad(force.state, force.faction, resource) + 1)
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

@@ -16,6 +16,7 @@ import { foundriesInForce } from './admiral.js'
 import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
+import { GAIN_MONOPOLIES } from './monopolies.js'
 import { edictInForce } from './state.js'
 
 interface Edict {
@@ -33,6 +34,8 @@ const EDICTS: readonly Edict[] = [
   { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
   // Govern the Imperial Reach (`edicts.ts`).
   { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
+  // Gain Monopolies, the Magnate's in Act II (`monopolies.ts`).
+  { number: 20, inForce: (state) => edictInForce(state, GAIN_MONOPOLIES), step: 'campaign/monopolies' },
   // Advocate's Demand, the Advocate's in Act II (`advocates-demand.ts`): "Scrap this if the Advocate
   // is not in play."
   {

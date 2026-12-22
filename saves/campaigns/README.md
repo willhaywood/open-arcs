@@ -247,6 +247,15 @@ closed: declare one with no Ideal, and it gets one. `kept-believer-doctrine.json
 asked of red, who has The Young Light. In `kept-believer-win.json` the next click ends the chapter, and
 red wins an ambition with an Ideal on it, which advances the objective by the Power it pays.
 
+The `kept-magnate-` games are games of three with red the Magnate, who deals and exports until
+they complete the objective, and then on into Act II with red keeping the fate and everyone
+dealing in resources. `kept-magnate-choose.json` is the choice itself, the Magnate beside the fate
+drawn. In `kept-magnate-gain.json` the next click ends the Edicts, and Gain Monopolies gives red a
+Monopoly from the supply. In `kept-magnate-score.json` it ends the chapter, and the objective
+advances 1 for each Monopoly red has. In `kept-magnate-consent.json` a deal with a resource in it
+has been accepted, and waits for red, who has its Monopoly. In `kept-magnate-force.json` a player
+holding Favors may force a resource out of a rival, with red's consent asked for or paid for.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -397,6 +406,11 @@ where the Hull is open once its Armor is gone.
 | `kept-believer-declare.json` | red Believer, yellow Magnate, blue Steward | red's declaration in Act II, chapter 2, with a Faithful card led as Wisdom: Tycoon and Tyrant closed by the other side's Ideal | 21 | 436 |
 | `kept-believer-doctrine.json` | red Believer, yellow Magnate, blue Steward | Set Doctrine in Act II, chapter 2: red has The Young Light, and may turn the Doctrine from Zeal | 21 | 434 |
 | `kept-believer-win.json` | red Believer, yellow Magnate, blue Steward | the end of Act II, chapter 2: the one answer left scores it, and red advances their objective 5 for the Power of winning Empath, with its Ideal of Wisdom: 10 to go | 21 | 593 |
+| `kept-magnate-choose.json` | red Magnate, yellow Advocate, blue Steward | red, who completed the Magnate's objective, choosing a fate for Act II: the Magnate to keep, or the Pacifist | 13 | 366 |
+| `kept-magnate-gain.json` | red Magnate, yellow Advocate, blue Steward | the Edicts in Act II, chapter 3, with the one answer left before Gain Monopolies: red took the Weapon Monopoly from the supply, with 3 of the 5 Weapon in play | 13 | 862 |
+| `kept-magnate-score.json` | red Magnate, yellow Advocate, blue Steward | the end of Act II, chapter 3: the one answer left ends it, and red advances their objective 1 for their Monopoly: 10 to go | 13 | 773 |
+| `kept-magnate-consent.json` | red Magnate, yellow Advocate, blue Steward | a Summit in Act II, chapter 3: blue accepted yellow's deal, which moves Material, so it waits for red's consent | 13 | 649 |
+| `kept-magnate-force.json` | red Magnate, yellow Advocate, blue Steward | a Call to Order in Act II, chapter 3: blue may force 1 Material out of yellow, with red's consent asked for, or paid for with 1 of red's Favors | 313 | 888 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

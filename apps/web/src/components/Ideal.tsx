@@ -17,7 +17,7 @@ const LOBES = Array.from({ length: 8 }, (_, i) => {
   return { cx: 50 + 33 * Math.cos(turn), cy: 50 + 33 * Math.sin(turn) }
 })
 
-const Disc = ({ fill, lobe, middle }: { fill: string; lobe: number; middle: number }): JSX.Element => (
+export const Disc = ({ fill, lobe, middle }: { fill: string; lobe: number; middle: number }): JSX.Element => (
   <g fill={fill}>
     <circle cx="50" cy="50" r={middle} />
     {LOBES.map((at, i) => (

@@ -331,6 +331,19 @@ than each Rival (other player). On a tie, no one controls the system."* Ships on
   Cloud Cities counts card-placed cities, Gate Ports uses a per-faction count.
 - **`multiAsk` is a placeholder** — nothing emits it. Summits were built asking one player at a
   time (docs/23 section 16).
+- **The Believer's Faithful stack is too hidden (campaign, Act I).** Raised by the project owner on
+  2026-12-22: the stack matters too much to be seen only in the fate reader. Not started.
+  - **Today:** the reader shows its top card, and the fate band on the Believer's board gives the
+    count and the top card on hover (docs/23 section 27). Nothing about it is on the board itself.
+  - **Why it matters to every player:** the top card is the next one Teach attaches to the Court.
+    Its action pips are also what each ambition the Believer wins is worth to their objective: 1
+    with the 9 or the 8 on top, up to 4 with the 2 or the 1, and 10 once the stack is empty.
+  - **To show at all times:** the top card, how many are left, and what a win is worth now. A click
+    reads the cards. All of it is public, so nothing needs hiding from other players.
+  - **Where, not decided:** under the played cards, where Act II puts the Doctrine plate; beside the
+    Court, where Teach sends the cards; or on the Believer's own board. The first looks best: the
+    stack is gone by Act II, so the two never want the space at once, and Faithful cards keep one
+    place through both acts.
 - **Piece badges overlap** in busy systems.
 - **`assets/images/arcs-bg.png`** (2.8 MB) is unused. The deploy strips it, so it costs the live
   site nothing; it is still copied by a local `npm run build`.

@@ -8,7 +8,9 @@
  */
 
 import {
+  ADVOCATES_DEMAND,
   EVENT_CONTINUE,
+  GAIN_MONOPOLIES,
   IMPERIAL_QUORUM,
   POLICY_NAME,
   campaignOptions,
@@ -345,6 +347,12 @@ describe('the panel', () => {
 
     const none = text(drawn(withCampaignState(edicts, { firstRegent: undefined })))
     expect(none).toContain('The Empire has no First Regent to govern it, so they do nothing.')
+
+    // A fate's edicts resolve all the same, and are named.
+    const market = text(drawn(withCampaignState(edicts, { firstRegent: undefined, edicts: [GAIN_MONOPOLIES] })))
+    expect(market).toContain('The Empire has no First Regent to govern it. Gain Monopolies resolves with them.')
+    const both = text(drawn(withCampaignState(edicts, { edicts: [ADVOCATES_DEMAND, GAIN_MONOPOLIES] })))
+    expect(both).toContain('or changes the Policy. Gain Monopolies and Advocate&#x27;s Demand resolve with them.')
   })
 
   it('a Blight Crisis: the sum, a row for each color that stood there, and the rules that ordered it', () => {
@@ -521,7 +529,7 @@ describe('the Edicts on the panel', () => {
     expect(said).toContain('Marked on the map: 6-Arrow.')
   })
 
-  it('a changed Policy: the new card, and that nothing more happens', () => {
+  it('a changed Policy: the new card, and that nothing comes of it yet', () => {
     const step: EventStep = {
       ...EDICT,
       part: 'change',
@@ -533,7 +541,7 @@ describe('the Edicts on the panel', () => {
     expect(html).toContain('aid03.webp')
     expect(said).toContain('The Imperial Policy changed')
     expect(said).toContain('red , the First Regent, changed the Imperial Policy rather than enforce it.')
-    expect(said).toContain('A Policy of War is on top now, and nothing more happens until the Edicts next resolve.')
+    expect(said).toContain('A Policy of War is on top now, and nothing comes of it until the Edicts next resolve.')
     expect(said).not.toContain('What happened')
   })
 

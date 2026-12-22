@@ -19,6 +19,7 @@
 
 import {
   ACT_NAME,
+  FATE,
   IMPERIAL_ACTION_NAME,
   IMPERIAL_QUORUM,
   POLICY_NAME,
@@ -86,8 +87,18 @@ function Dice({ roll, from }: { roll: EventRoll; from: 'event' | 'council' | 'st
   )
 }
 
+/**
+ * The edicts a fate brought in, by name, but for the Imperial Quorum, which is the Policy's own.
+ */
+const addedEdicts = (state: GameState): readonly string[] =>
+  Object.values(FATE)
+    .flatMap((fate) => [...(fate.edicts ?? []), ...(fate.kept?.edicts ?? [])])
+    .filter(({ id }) => id !== IMPERIAL_QUORUM && edictInForce(state, id))
+    .map(({ name }) => name)
+
 function RollStep({ state, step, roll }: { state: GameState; step: Extract<EventStep, { kind: 'roll' }>; roll: EventRoll }): JSX.Element {
   const { firstRegent, policy } = campaignState(state)
+  const added = addedEdicts(state)
   const why =
     step.from === 'event' ? (
       <>
@@ -126,7 +137,7 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
           <h3 className="es-h">What follows</h3>
           <p className="es-next">
             {firstRegent === undefined ? (
-              'The Edicts. The Empire has no First Regent to govern it, so they do nothing.'
+              `The Edicts. The Empire has no First Regent to govern it${added.length === 0 ? ', so they do nothing' : ''}.`
             ) : edictInForce(state, IMPERIAL_QUORUM) ? (
               <>
                 The Edicts. Under the Imperial Quorum <Who faction={firstRegent} />, the First Regent, collects the
@@ -139,6 +150,7 @@ function RollStep({ state, step, roll }: { state: GameState; step: Extract<Event
                 the Policy.
               </>
             )}
+            {added.length === 0 ? null : ` ${added.join(' and ')} resolve${added.length === 1 ? 's' : ''} with them.`}
           </p>
         </div>
       </div>
@@ -423,7 +435,7 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
         ) : step.part === 'change' ? (
           <p className="es-why">
             <Who faction={step.firstRegent} />, the First Regent, changed the Imperial Policy rather than enforce it.{' '}
-            {name} is on top now, and nothing more happens until the Edicts next resolve.
+            {name} is on top now, and nothing comes of it until the Edicts next resolve.
           </p>
         ) : (
           <p className="es-why">

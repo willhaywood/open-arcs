@@ -411,7 +411,7 @@ rule gives them a choice. Dealing them a second card would restore a choice by i
 **Default taken:** one card. It lasts only until the kept fates are built, which
 [29](29-kept-fates.md) designs. The Admiral is the first (rules version 22), the Steward the
 second (24), the Partisan the third (25), the Advocate the fourth (26), the Caretaker the fifth
-(27) and the Believer the sixth (28).
+(27), the Believer the sixth (28) and the Magnate the seventh (29).
 
 ## 8. The PRs
 

@@ -14,15 +14,18 @@ import {
   DOCTRINAL_FAITH,
   FATE,
   FATES,
+  GAIN_MONOPOLIES,
   IMPERIAL_QUORUM,
   FOUNDER_OBJECTIVE,
   GUILD_NEGOTIATIONS,
   KNOWLEDGE_SET_FREE,
   MAGNATE_OBJECTIVE,
+  MONOPOLY_CONSENT,
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
   SET_DOCTRINE,
   STEWARD_OBJECTIVE,
+  WAR_PROFITEERING,
   actDrawnFor,
   advance,
   campaignOptions,
@@ -50,8 +53,9 @@ import {
   place,
   register,
   startGame,
+  supplyOf,
 } from '@arcs/engine'
-import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
+import type { FactionId, FaithfulSide, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -272,9 +276,9 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act II, as the development option deals it: fates kept from Act I and not built for it.
     const base = campaign(FOUR)
-    const unbuilt = { red: 'founder', blue: 'magnate' } as const
+    const unbuilt = { red: 'founder' } as const
     const state = withCampaignState({ ...base, act: 2 }, { fates: unbuilt, objectives: {} })
-    for (const f of ['red', 'blue'] as const) {
+    for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
       expect(sheet.start, f).toBeUndefined()
@@ -289,7 +293,7 @@ describe('a fate, read off the game', () => {
     const base = campaign(FOUR, 'blue')
     const state = withCampaignState(
       { ...base, act: 2, courtCards: place(base.courtCards, [SPORE_SHIPS], CourtPile.secured('red')) },
-      { fates: { ...campaignState(base).fates, red: 'blight-speaker', blue: 'magnate' }, objectives: { red: 9 } },
+      { fates: { ...campaignState(base).fates, red: 'blight-speaker', blue: 'founder' }, objectives: { red: 9 } },
     )
     expect(fateSheet(state, 'red')).toMatchObject({
       fate: 'blight-speaker',
@@ -299,7 +303,7 @@ describe('a fate, read off the game', () => {
       start: 14,
       cards: [{ id: SPORE_SHIPS, name: 'Spore Ships', kind: 'guild', holder: 'red', where: 'held by red' }],
     })
-    // The band on its board, and a kept Magnate beside it, which is played inert.
+    // The band on its board, and a kept Founder beside it, which is played inert.
     const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
     expect(html).toContain('Contact an Ancient Intelligence')
     expect(html).toContain('5/14')
@@ -566,6 +570,72 @@ describe('the Believer kept for Act II', () => {
   })
 })
 
+describe('the Magnate kept for Act II', () => {
+  /** White the Magnate, kept for Act II, with the laws and the edict, and these Monopolies held. */
+  const magnate = (monopolies: Partial<Record<Resource, FactionId>> = { Fuel: 'red', Relic: 'white' }): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const { fates } = campaignState(base)
+    return withCampaignState(
+      { ...base, act: 2 },
+      {
+        laws: [MONOPOLY_CONSENT, WAR_PROFITEERING],
+        edicts: [GAIN_MONOPOLIES],
+        monopolies,
+        fates: { ...fates, white: 'magnate' },
+        objectives: { white: 9 },
+      },
+    )
+  }
+  const art = (path: string): string => path.replace(/^.*game-assets\//, '')
+
+  it("has the act's objective, and reads its law, its edict, its Summit card and the Monopolies", () => {
+    const sheet = fateSheet(magnate(), 'white')
+    expect(sheet).toMatchObject({ act: 2, objective: 'Corner the Market', left: 9, start: 12 })
+    const open = 'for whoever has more than half of its resource in play, as the Edicts resolve'
+    const faces = fateFaces('magnate', sheet).map((f) => [f.label, art(f.art), f.note])
+    expect(faces.slice(0, 11)).toEqual([
+      ['Objective', 'f03/f03-12b.webp', undefined],
+      ['Fate card', 'fate/fate03.webp', undefined],
+      ['Setup', 'f03/f03-12a.webp', undefined],
+      ['War Profiteering', 'f03/f03-20.webp', 'a law in force for every player'],
+      ['Gain Monopolies', 'f03/f03-18.webp', 'an edict in the rules booklet'],
+      ['Monopoly Consent', 'f03/f03-19.webp', 'a rule of the Summit, for every player'],
+      ['Material Monopoly', 'f03/f03-13.webp', open],
+      ['Fuel Monopoly', 'f03/f03-14.webp', 'held by red'],
+      ['Relic Monopoly', 'f03/f03-15.webp', 'held by white'],
+      ['Psionic Monopoly', 'f03/f03-16.webp', open],
+      ['Weapon Monopoly', 'f03/f03-17.webp', open],
+    ])
+    // Act I's card is still theirs, and is read after them.
+    expect(faces.slice(11).map(([label]) => label)).toEqual(['Merchant League'])
+    expect(fateFaces('magnate', undefined, 2).map((f) => f.note).filter((n) => n === open)).toHaveLength(5)
+    const actOne = fateFaces('magnate', undefined, 1).map((f) => f.label)
+    expect(actOne).toContain('Merchant League')
+    expect(actOne.filter((name) => name.endsWith('Monopoly'))).toEqual([])
+  })
+
+  it('has each Monopoly on its holder\'s board, with what is left in its supply', () => {
+    const state = magnate()
+    const html = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'white' })).replaceAll('&#x27;', "'")
+    const pills = [...html.matchAll(/class="pb-guild pb-drafted lore pb-monopoly" title="([^"]*)".*?<b>(\d+)<\/b>/g)].map((m) => [m[1], Number(m[2])])
+    const left = (r: Resource): number => supplyOf(state.resources, r).length
+    // The board in play comes first.
+    expect(pills).toEqual([
+      [`Relic Monopoly — the ${left('Relic')} Relic in the supply count as white's, and cannot be spent. Click to read`, left('Relic')],
+      [`Fuel Monopoly — the ${left('Fuel')} Fuel in the supply count as red's, and cannot be spent. Click to read`, left('Fuel')],
+    ])
+    expect(html).toContain('3/12')
+    expect(renderToStaticMarkup(createElement(PlayerBoards, { state: magnate({}), current: 'white' }))).not.toContain('pb-monopoly')
+  })
+
+  it('has its edict, its law and its Summit card on the Empire sheet', () => {
+    const sheet = (state: GameState): string => renderToStaticMarkup(createElement(EmpireSheetBody, { state, onArt: noop, onFate: noop }))
+    const html = sheet(magnate())
+    for (const card of ['f03-18', 'f03-19', 'f03-20']) expect(html).toContain(`f03/${card}.webp`)
+    expect(sheet(withCampaignState(magnate(), { laws: undefined, edicts: undefined, monopolies: undefined }))).not.toContain('f03-')
+  })
+})
+
 describe("a fate's own ability card, named off the table", () => {
   it('is named by its id, for the card actions it offers; any other card is none', () => {
     expect(abilityName('f11-03a')).toBe('Hammer Fragments')
@@ -711,8 +781,8 @@ describe('the fate reader', () => {
       ['Pirate Hoard', 'f12/f12-02.webp'],
       ['Pirate Fleet', 'f12/f12-03.webp'],
     ])
-    expect(readInFull('magnate')).toBe(true)
-    expect(readInFull('magnate', 2)).toBe(false)
+    expect(readInFull('founder')).toBe(true)
+    expect(readInFull('founder', 2)).toBe(false)
     for (const act of [1, 2] as const) {
       expect(fateFaces('blight-speaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
         ['Objective', 'f13/f13-01b.webp'],
@@ -732,18 +802,17 @@ describe('the fate reader', () => {
   })
 
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {
-    const faces = (fate: 'magnate' | 'founder') =>
+    const faces = (fate: 'founder') =>
       fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
     expect(faces('founder')).toEqual(['f02/f02-12b.webp', 'fate/fate02.webp', 'f02/f02-12a.webp'])
-    expect(faces('magnate')).toEqual(['f03/f03-12b.webp', 'fate/fate03.webp', 'f03/f03-12a.webp'])
     // An Act II fate reads the same for either act: its first card is its Act II card.
     expect(actTwoArt('pirate')).toEqual(fateArt('pirate'))
     const html = renderToStaticMarkup(
-      createElement(FateReaderBody, { fate: 'magnate', act: 2, face: 'setup', onFace: noop, onClose: noop }),
+      createElement(FateReaderBody, { fate: 'founder', act: 2, face: 'setup', onFace: noop, onClose: noop }),
     )
-    expect(html).toContain('f03/f03-12a.webp')
+    expect(html).toContain('f02/f02-12a.webp')
     expect(html).toContain('Fate for Act II')
-    expect(html).not.toContain('Close Deals with Rivals')
+    expect(html).not.toContain(FATE.founder.objective!)
   })
 
   it("draws a player's Fate card and Act II objective card at the act's end", () => {

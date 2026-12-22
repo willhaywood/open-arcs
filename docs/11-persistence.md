@@ -148,6 +148,7 @@ The versions so far, all named after the fact:
 | 26 | PR #192 | and the Advocate, for a player who keeps it |
 | 27 | PR #193 | and the Caretaker, for a player who keeps it; Plot to Kidnap's Crisis takes The Young Light past another attached card |
 | 28 | PR #194 | and the Believer, for a player who keeps it |
+| 29 | PR #195 | and the Magnate, for a player who keeps it |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -225,6 +226,11 @@ does in a game that has the card, so a game begun under 26 or older keeps the ol
 Version 28 builds the sixth, the Believer (docs/29 section 7), for a game that begins under it. A
 Faithful card is kept to one side, an ambition may be closed, and an edict is added, only once its
 own setup has brought its law into force, so an older game's Faithful cards play as they did.
+
+Version 29 builds the seventh, the Magnate (docs/29 section 8), for a game that begins under it. A
+supply counts as a player's by a Monopoly, Warlord counts Weapons, a Summit asks for a consent more,
+and an edict is added, only once its own setup has brought them into play. What the engine reads of
+a Cartel's supply is what it read before, so a base game's journal replays as it did.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

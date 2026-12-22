@@ -143,6 +143,8 @@ describe('campaign art', () => {
     expect(asked.filter((f) => /^f0\d\/f0\d-(12|15|20)[ab]\.webp$/.test(f))).toEqual([
       'f01/f01-12a.webp',
       'f01/f01-12b.webp',
+      'f03/f03-12a.webp',
+      'f03/f03-12b.webp',
       'f04/f04-12a.webp',
       'f04/f04-12b.webp',
       'f05/f05-12a.webp',
@@ -157,6 +159,8 @@ describe('campaign art', () => {
     const kept = ['f01/f01-13', 'f04/f04-13', 'f04/f04-14', 'f05/f05-13', 'f05/f05-14', 'f06/f06-16', 'f06/f06-17']
     // The Believer's: Set Doctrine, both sides of the Doctrine card, and Doctrinal Faith.
     kept.push('f08/f08-21', 'f08/f08-22a', 'f08/f08-22b', 'f08/f08-23')
+    // The Magnate's: the five Monopolies, Gain Monopolies, Monopoly Consent and War Profiteering.
+    kept.push(...[13, 14, 15, 16, 17, 18, 19, 20].map((n) => `f03/f03-${n}`))
     for (const card of kept.map((f) => `${f}.webp`)) {
       expect(asked).toContain(card)
     }

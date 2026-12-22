@@ -64,6 +64,7 @@ import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
+import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
@@ -94,8 +95,8 @@ export interface FateActInfo {
   readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string }[]
   /**
    * The cards the fate's setup adds to the Summit's rules, printed as cards of its set: the kept
-   * Advocate's Guild Negotiations and the kept Caretaker's Knowledge Set Free. Absent for a fate
-   * that adds none.
+   * Advocate's Guild Negotiations, the kept Caretaker's Knowledge Set Free and the kept Magnate's
+   * Monopoly Consent. Absent for a fate that adds none.
    */
   readonly summits?: readonly { readonly id: string; readonly name: string }[]
   /**
@@ -118,6 +119,11 @@ export interface FateActInfo {
    * on the Court deck when a planet of its type is broken. Absent for a fate with none.
    */
   readonly toCourt?: readonly { readonly id: string; readonly name: string; readonly when: string }[]
+  /**
+   * Cards of its set in play from its setup that any player may come to have, by an edict of its
+   * own: the kept Magnate's five Monopolies. Absent for a fate with none.
+   */
+  readonly shared?: readonly { readonly id: string; readonly name: string }[]
   /**
    * What moves the objective marker, one short line each, in this project's words: a table's
    * summary of the objective card, which stays the rule. `when` is the condition on all of them.
@@ -225,6 +231,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     advances: ['2 for each Favor or resource a rival gives', '2 for each export of 3 resources'],
     when: 'in a Summit\'s Negotiations',
+    kept: {
+      objective: 'Corner the Market',
+      cards: [],
+      shared: MONOPOLIES,
+      laws: [{ id: WAR_PROFITEERING, name: 'War Profiteering' }],
+      edicts: [{ id: GAIN_MONOPOLIES, name: 'Gain Monopolies' }],
+      summits: [{ id: MONOPOLY_CONSENT, name: 'Monopoly Consent' }],
+      advances: [
+        '1 for each Monopoly gained from the supply, and none for one taken from a rival',
+        "1 for each Monopoly they have, at each chapter's end",
+      ],
+      when: 'at any time',
+    },
   },
   advocate: {
     name: 'Advocate',
