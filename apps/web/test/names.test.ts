@@ -8,7 +8,14 @@
  */
 
 import { MemoryStore, handle } from '@arcs/server'
-import { applyExternal, decodeAction, encodeAction, startGame } from '@arcs/engine'
+import {
+  UNRECORDED_RULES_VERSION,
+  applyExternal,
+  decodeAction,
+  encodeAction,
+  recordRulesVersion,
+  startGame,
+} from '@arcs/engine'
 import type { Continue, FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -268,11 +275,16 @@ describe("a named player's color", () => {
   }
 
   type Played = { options: NewGameOptions; journal: readonly string[] }
-  const saved = (file: string): Played => JSON.parse(readFileSync(file, 'utf8')) as Played
+  /** A save, under the rules loading it gives it: `store.start` would record the newest. */
+  function saved(file: string): Played {
+    const { options, journal } = JSON.parse(readFileSync(file, 'utf8')) as Played
+    return { options: { rulesVersion: UNRECORDED_RULES_VERSION, ...options }, journal }
+  }
 
   /** A base game played to its end by a walk through its options: no checked-in save has one. */
   function finished(): Played {
-    let r = startGame(OPTIONS, registry)
+    const played = recordRulesVersion(OPTIONS)
+    let r = startGame(played, registry)
     let pick = 17
     for (let i = 0; i < 20_000 && r.continue.kind === 'ask'; i++) {
       const onward = r.continue.actions.filter((a) => !['action/back', 'battle/cancel', 'action/skip'].includes(a.type))
@@ -280,7 +292,7 @@ describe("a named player's color", () => {
       pick = (Math.imul(pick, 1103515245) + 12345) >>> 0
       r = applyExternal(r, options[(pick >>> 8) % options.length]!, registry)
     }
-    return { options: OPTIONS, journal: r.state.journal }
+    return { options: played, journal: r.state.journal }
   }
 
   /** The app at each kind of question in a game, and at each scoring screen, once per kind. */

@@ -97,12 +97,13 @@ function afterSetup(players = 4, seed = 5): RuleResult {
 function breaker(players = 4, seed = 5): GameState {
   const { state } = afterSetup(players, seed)
   const table = withCampaignState(
-    { ...state, act: 2, chapter: 1, ruleChain: [...state.ruleChain, 'test-terminal'] },
+    // An act is set up before its first chapter, when a slot covered or a resource dealt asks nothing.
+    { ...state, act: 2, chapter: 0, ruleChain: [...state.ruleChain, 'test-terminal'] },
     { fates: { ...campaignState(state).fates, red: 'planet-breaker' }, objectives: {} },
   )
   const r = answered(FATE_ACTS['planet-breaker'][2]!.setUp(table, 'red', STOP), ofType('campaign/flagship-place'))
   expect(stopped(r)).toBe(true)
-  return r.state
+  return { ...r.state, chapter: 1 }
 }
 
 /** The Planet Breaker with every Fragment taken: the Planet Hammer held, as the sixth Fragment gives it. */
@@ -191,6 +192,9 @@ function settled(r: RuleResult): RuleResult {
   while (offered(next).includes(DECLINE)) next = answered(next, ofType(DECLINE))
   return next
 }
+
+/** The board that a gain opened left as it is, and play run on. */
+const kept = (r: RuleResult): RuleResult => (offered(r).includes('resources/arrange-done') ? answered(r, ofType('resources/arrange-done')) : r)
 
 /** A Court slot made to hold `card`, which comes out of the deck. The card that was there goes back to the deck. */
 function inSlot(state: GameState, n: number, card: string): GameState {
@@ -473,7 +477,7 @@ describe('the Refugees', () => {
     const { state, p, card, type } = refugee()
     const empty = slotsOf(state, 'yellow').filter((s) => contentsOf(state.resources, s).length === 0).length
     expect(empty).toBeGreaterThan(0)
-    const r = answered(answered(taking(state, 'Build', 'yellow'), alt(`resettle-${card}`)), ofType(RESETTLE, at(p)))
+    const r = kept(answered(answered(taking(state, 'Build', 'yellow'), alt(`resettle-${card}`)), ofType(RESETTLE, at(p))))
     expect(stopped(r)).toBe(true)
     expect(inSystem(r.state, p, 'free', 'City')).toHaveLength(1)
     expect(r.state.outraged['yellow'] ?? []).not.toContain(type)
@@ -490,7 +494,7 @@ describe('the Refugees', () => {
 
   it('a card tucked back goes on the Court deck again at the next break of its type', () => {
     const { state, p, card } = refugee()
-    const r = answered(answered(taking(state, 'Build', 'yellow'), alt(`resettle-${card}`)), ofType(RESETTLE, at(p)))
+    const r = kept(answered(answered(taking(state, 'Build', 'yellow'), alt(`resettle-${card}`)), ofType(RESETTLE, at(p))))
     const q = planetFor(r.state, [p])
     const same = r.state.board.systems.find(
       (s) => s !== p && !systemInfo(s).isGate && planetResource(r.state, s) === courtCard(card).suit && s !== q,

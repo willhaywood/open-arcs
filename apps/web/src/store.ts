@@ -45,7 +45,7 @@ import type { GameLink } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
-import { buildChapterReport, buildGameHistory, chapterEnded } from './chapter-report.js'
+import { buildGameHistory, chapterFollows, scoringReport } from './chapter-report.js'
 import { playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
@@ -330,16 +330,14 @@ class GameStore {
   private boundaryCrossed(prev: RuleResult, next: RuleResult): Interlude | null {
     if (next.state.isOver && !prev.state.isOver) return { kind: 'gameOver' }
     if (betweenActs(next.continue) && !betweenActs(prev.continue)) return { kind: 'actOver' }
-    /*
-     * `prev.chapter >= 1` guards the draft: a Leaders & Lore game sits at chapter 0 until the
-     * last pick, so the 0 -> 1 bump is the game *starting*, not a chapter ending.
-     */
-    if (prev.state.chapter >= 1 && chapterEnded(prev.state, next.state)) {
+    // An act's last chapter is told with the act's end, after what the Intermission asks.
+    const report = scoringReport(prev.state, next.state)
+    if (report !== null && chapterFollows(prev.state, next)) {
       // The hold is enforced by the caller, not left to chance: any timer already armed when
       // the boundary is crossed would play a move under the screen.
       return {
         kind: 'chapter',
-        report: buildChapterReport(prev.state, next.state),
+        report,
         prevState: prev.state,
       }
     }
@@ -499,7 +497,7 @@ class GameStore {
    * position it was not scheduled for — the bug that turns a paced bot into one that plays a move
    * you already took back.
    */
-  private scheduleBot(delay: number = BOT_PACE): void {
+  private scheduleBot(delay: number = this.botPace()): void {
     this.cancelBotStep()
     // See `botsAvailable` — a bot seat in a joined game would diverge silently.
     if (!this.botsAvailable()) return
@@ -508,6 +506,12 @@ class GameStore {
       this.timer = null
       this.takeBotStep(true)
     }, delay)
+  }
+
+  /** No wait before a bot sees to its resource slots: nothing on the map moves for it. */
+  private botPace(): number {
+    const c = this.result?.continue
+    return c?.kind === 'ask' && c.actions.some((a) => a.type.startsWith('resources/arrange-')) ? 0 : BOT_PACE
   }
 
   /**

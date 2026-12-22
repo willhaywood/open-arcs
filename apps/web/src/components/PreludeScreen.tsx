@@ -115,6 +115,7 @@ export function PreludeScreen({
 
   const asked = cont.kind === 'ask' ? cont.actions : []
   const done = asked.find((a) => a.type === 'turn/prelude-done')
+  // Offered in games begun before the board opened on a gain (`ARRANGE_ON_GAIN_FROM`).
   const arrange = asked.find((a) => a.type === 'turn/prelude-arrange')
   // The campaign's Lesser Regent is discarded to declare, and Rogue Admirals to place Imperial
   // ships, as a Guild card's Prelude is (`steward-cards.ts`, `admiral-cards.ts`).

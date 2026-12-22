@@ -25,16 +25,16 @@ Kept here because two findings from it are worth not losing:
   token in a now-unusable slot is stranded — invisible to `slotsOf`, so uncountable, unspendable
   and unraidable. `strandedTokens` makes the row illegal until it is settled.
 
-Still open, and deliberately not built:
+Since closed:
 
-- **Rearranging outside a gain.** The forced case runs itself; the optional case is a door in the
-  **Prelude** menu (`turn/prelude-arrange`), which returns you to the Prelude having spent nothing.
-  Offering it after every gain instead was tried and reverted: it puts a modal between every tax
-  and everything downstream, and reorders every trait that hangs off taxing. Truly free-form
-  rearranging — at any moment on your own turn — needs a `Continue` variant meaning "state changed,
-  keep waiting", which is a wider change than it is worth today.
-- **Trophy return at cleanup — done** (section 4). It was also the other way capacity shrinks, and
-  needed no new machinery: the next gain settles the row.
+- ~~**Rearranging outside a gain.**~~ **Not a rule, and closed in PR #185.** This entry had it the
+  wrong way round. The rulebook (p17) allows rearranging on a gain and when a city covers a slot,
+  and at no other time, and the Prelude offered it every turn. Opening the board after every gain
+  had been tried and reverted, because it came between a tax and every trait that hangs off taxing.
+  It now opens before the *next* step instead, from the dispatcher (docs/07, "When the board
+  opens").
+- **Trophy return at cleanup — done** (section 4). It was also the other way capacity shrinks. The
+  next gain used to settle the row; from PR #185 the city's owner is asked at once.
 
 ## 2. Screens
 

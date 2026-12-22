@@ -137,6 +137,8 @@ const registry = campaignRegistry()
 const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 const SEEDS = 60
+/** For the Pacifist and the Warden, which look for four and six positions in games of two. */
+const RARE_SEEDS = 400
 const STEPS = 3000
 /** Games tried for the Partisan's Resolution saves: about one in thirty completes the objective. */
 const PARTISAN_SEEDS = 600
@@ -223,6 +225,10 @@ function summiteer(ask: Ask, seed: number, i: number): Action {
   }
   const accept = of('campaign/summit-accept')[0]
   if (accept !== undefined) return roll(3, 7) === 0 ? of('campaign/summit-refuse')[0]! : accept
+
+  // The slots a gain opens are left as they are. Older rules always offer a discard there.
+  const arranged = of('resources/arrange-done')[0]
+  if (arranged !== undefined && of('resources/arrange-discard').length === 0) return arranged
 
   const real = ask.actions.filter((a) => !ESCAPEY.test(a.type))
   const pool = roll(5, 8) !== 0 && real.length > 0 ? real : ask.actions
@@ -1169,7 +1175,7 @@ function pacifist(): Parked[] {
   const keys = ['setup', 'carry', 'flip', 'well'] as const
   const found: Partial<Record<(typeof keys)[number], Parked>> = {}
   const all = (): boolean => keys.every((key) => found[key] !== undefined)
-  for (let seed = 1; seed <= SEEDS && !all(); seed++) {
+  for (let seed = 1; seed <= RARE_SEEDS && !all(); seed++) {
     const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair, fates) }))
     let r = startGame(options, registry)
     for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
@@ -1220,7 +1226,7 @@ function warden(): Parked[] {
   const keys = ['setup', 'claim', 'seat', 'crisis', 'tax', 'harm'] as const
   const found: Partial<Record<(typeof keys)[number], Parked>> = {}
   const all = (): boolean => keys.every((key) => found[key] !== undefined)
-  for (let seed = 1; seed <= SEEDS && !all(); seed++) {
+  for (let seed = 1; seed <= RARE_SEEDS && !all(); seed++) {
     const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair, fates) }))
     let r = startGame(options, registry)
     for (let i = 0; i < 2 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {

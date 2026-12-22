@@ -3761,3 +3761,28 @@ so the store's cap is still exercised.
   with every pass, say. None is known, and the web app's stuck cap is still there.
 - **Two positions sharing a hash** would cost a bot one option for the rest of one turn, at odds
   of one in 2^53.
+
+## 29. The board after every gain, and what the bots do with it (#185)
+
+From rules version 23 the slot board opens after a gain and never in the Prelude (docs/07, "When
+the board opens"). The bots needed one change.
+
+**A candidate is settled past the board it opens.** A Tax that gains now ends on a question, where
+it used to end on the next pip. Compared as they stand, a move that gains would be scored in the
+middle of the board and the rest after it. `settle` therefore answers any board a gain opens with
+`Done`, whoever's it is, and scores what follows (`arrangeDone`, `ai/play.ts`). The bot still
+decides the board itself when it is asked.
+
+**Measured**, versions 22 and 23 side by side, at two to four players, 55 seconds of games in each
+cell:
+
+| | 22 | 23 |
+| --- | --- | --- |
+| Boards opened, per player per game | 0.4 to 4 | easy and normal 9 to 11, hard 3 to 5 |
+| Turns that never ended | 0 | 0 |
+
+- The mix of actions, the number of chapters and the winning Power are alike on both.
+- A board takes a bot 5 to 11 ms at the median, and up to 1.1 s at the worst.
+- The ladder stands at two players: hard beat normal in 9 games of 14, and normal beat easy in 16
+  of 22. The samples are small and say no more than that nothing collapsed.
+- **Not measured**: strength against version 22's bots, which play by other rules.

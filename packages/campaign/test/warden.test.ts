@@ -700,6 +700,9 @@ describe('whole games with a Warden', () => {
     if (steered !== undefined) return steered
     const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
     const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
+    // The board a gain opens is left as it is, so that a game goes on to what these are for.
+    const done = ask.actions.find((a) => a.type === 'resources/arrange-done')
+    if (done !== undefined) return done
     const call = of('campaign/summit-call')[0]
     if (call !== undefined) return of('action/skip')[0] ?? call
     const fate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'warden')

@@ -17,6 +17,7 @@ import { shuffle } from '../rng.js'
 import { observe } from '../observe.js'
 import { refuses } from './heuristic.js'
 import { standardBot } from './goal.js'
+import { ARRANGE_ON_GAIN_FROM } from '../rules/standard-actions.js'
 
 import type { RuleRegistry, RuleResult } from '../dispatch.js'
 import type { FactionId } from '../ids.js'
@@ -375,6 +376,12 @@ function finishes(action: Action): boolean {
   )
 }
 
+/** `Done` on a board that a gain opened, or undefined at any other ask. */
+function arrangeDone({ state, continue: c }: RuleResult): Action | undefined {
+  if (state.rulesVersion < ARRANGE_ON_GAIN_FROM || c.kind !== 'ask') return undefined
+  return c.actions.find((a) => a.type === 'resources/arrange-done')
+}
+
 /**
  * How far `settle` will go before giving up and scoring where it got to.
  *
@@ -626,6 +633,17 @@ function settle(
   for (let i = 0; i < SETTLE_LIMIT; i++) {
     // Before the horizon below, which a reroll ask would otherwise be read as.
     if (opts.keepDice === true) current = diceKept(current, faction, reg)
+    /*
+     * The board a gain opens (`rules/gains.ts`), whoever took it, is passed with `Done`. The tokens
+     * have landed in their dearest slots, and candidates are compared on what they gained, not on
+     * how each would set it out. The arranging is decided when the board is asked for real.
+     */
+    const passed = arrangeDone(current)
+    if (passed !== undefined) {
+      if (shared !== undefined && shared !== null) shared.path.push(optionKey(passed, false))
+      current = advance(current.state, passed, reg)
+      continue
+    }
     const c = current.continue
     if (c.kind !== 'ask' || c.faction !== faction) return current
     /*

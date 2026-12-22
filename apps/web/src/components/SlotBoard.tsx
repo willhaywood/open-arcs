@@ -17,7 +17,7 @@
  *   - onto an **occupied** slot, from another slot — the two **swap**, and nothing is lost;
  *   - onto an **occupied** slot, from the arrivals tray — the occupant is **ejected** to the
  *     supply, which is what "you must discard resources you cannot hold" looks like when you do it
- *     with your hands.
+ *     with your hands. Offered only to a player who holds more than fits, and so is the bin.
  *
  * And a fourth in the campaign: onto the Pacifist's Well of Empathy, a card that holds any number
  * of Psionic beside the row, and from it back into an open slot (`RuleHooks.arrangePlaces`). Its
@@ -260,18 +260,21 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
               </div>
             ))}
 
-            {/* Hard right, away from the row: dropping here is losing the resource, not moving it. */}
-            <div
-              className={`sb-bin${held !== null && discardFor(held) !== undefined ? ' legal' : ''}`}
-              data-drop="discard"
-              onClick={() => {
-                if (held !== null) release(held, 'discard')
-              }}
-              title="Return this resource to the supply"
-            >
-              <div className="sb-well bin" />
-              <span className="sb-bin-label">Return to supply</span>
-            </div>
+            {/* Hard right, away from the row: dropping here is losing the resource, not moving it.
+                Only for a player with more than they can hold, who has to lose one. */}
+            {discards.length === 0 ? null : (
+              <div
+                className={`sb-bin${held !== null && discardFor(held) !== undefined ? ' legal' : ''}`}
+                data-drop="discard"
+                onClick={() => {
+                  if (held !== null) release(held, 'discard')
+                }}
+                title="Return this resource to the supply"
+              >
+                <div className="sb-well bin" />
+                <span className="sb-bin-label">Return to supply</span>
+              </div>
+            )}
           </div>
         </section>
 

@@ -14,9 +14,11 @@
  * because it was the main argument for how the cap had to be shaped. `Done` is gated on the row
  * being legal, so the worry was that capping the moves which *settle* a row would leave a faction
  * with nothing playable. It cannot: `offerArrange` pushes an `arrange-discard` for every movable
- * token outside the slot loop, ungated, so there is always a way to make the row legal no matter
- * what the cap withholds. Mutating the cap to ration settling moves does not break the tests below,
- * and that is correct rather than a hole in them — the invariant survives it.
+ * token outside the slot loop whenever there is more than fits (and before rules version 23,
+ * always), so there is always a way to make the row legal no matter what the cap withholds. What
+ * fits only on a card beside the slots may go there past the cap. Mutating the cap to ration
+ * settling moves does not break the tests below, and that is correct rather than a hole in them —
+ * the invariant survives it.
  *
  * The cap is still drawn around repositioning only, because rationing the settling moves would
  * restrict real choices (forcing a discard where landing was legal) for no benefit.

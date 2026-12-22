@@ -12,6 +12,7 @@ import { encodeAction } from './action.js'
 import type { Continue } from './continue.js'
 import { UNHANDLED, isWaiting } from './continue.js'
 import { settleOwedAgents } from './outrage.js'
+import { noteGains, owedArrange } from './rules/gains.js'
 import type { GameState, RuleModuleId } from './state.js'
 
 export interface RuleResult {
@@ -83,6 +84,7 @@ export function advance(
 ): RuleResult {
   const maxSteps = options.maxSteps ?? 10_000
   let result = perform(state, action, registry)
+  let seen = state
   let steps = 0
 
   for (;;) {
@@ -93,6 +95,11 @@ export function advance(
     // An Outrage slot left empty for want of an agent takes the next one back in supply.
     const owed = settleOwedAgents(result.state)
     if (owed !== result.state) result = { ...result, state: owed }
+
+    // A player who took a resource or lost a slot is owed a look at their slots.
+    const noted = noteGains(seen, result.state)
+    if (noted !== result.state) result = { ...result, state: noted }
+    seen = result.state
 
     // A mode may need something settled before the rules go on (`RuleHooks.interrupt`).
     if (result.continue.kind !== 'gameOver') {
@@ -109,6 +116,11 @@ export function advance(
       continue
     }
     if (c.kind === 'then' || c.kind === 'milestone') {
+      const arrange = owedArrange(result.state, c.action)
+      if (arrange !== undefined) {
+        result = arrange
+        continue
+      }
       result = perform(result.state, c.action, registry)
       continue
     }

@@ -21,7 +21,7 @@ import type { Suit } from './cards.js'
 import type { ColorId, FactionId, FigureId, LocationId, SystemId } from './ids.js'
 import type { Resource } from './resources.js'
 import type { Rng } from './rng.js'
-import type { Tracker } from './tracker.js'
+import type { EntityId, Tracker } from './tracker.js'
 
 export type RuleModuleId = string
 
@@ -605,6 +605,13 @@ export interface GameState {
    * and no way to make it legal — a dead end, which is worse than a loop. See `ARRANGE_MOVE_CAP`.
    */
   readonly arrangeMoves?: number
+
+  /**
+   * The players owed a look at their resource slots, because they took a resource or a returned
+   * city covered a slot, each with the tokens they took (`rules/gains.ts`). Undefined when nobody
+   * is, and always in a game begun before `ARRANGE_ON_GAIN_FROM`.
+   */
+  readonly arrangeOwed?: Readonly<Partial<Record<FactionId, readonly EntityId[]>>> | undefined
 
   /** Every external action applied so far — the save format. */
   readonly journal: readonly string[]

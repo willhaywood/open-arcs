@@ -11,6 +11,7 @@
  * construction. The cap is for whatever livelocks next.
  */
 
+import { ARRANGE_ON_GAIN_FROM } from '@arcs/engine'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BOT_TURN_CAP, store, stuckExit } from '../src/store.js'
@@ -61,6 +62,8 @@ describe('the bot stuck cap', () => {
       factions: ['red', 'yellow', 'blue'],
       seed: 126,
       bots: ['red', 'yellow', 'blue'],
+      // The last rules whose Prelude offers the board, which is what this loop goes round by.
+      rulesVersion: ARRANGE_ON_GAIN_FROM - 1,
     })
     // A finished game here takes under a thousand decisions; the loop adds the cap and its exits.
     for (let i = 0; i < 3_000 && store.getSnapshot()?.state.isOver !== true; i++) store.stepBotOnce()

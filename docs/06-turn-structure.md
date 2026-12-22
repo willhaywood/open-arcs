@@ -125,7 +125,11 @@ Tongues steals into empty slots, Mining Interest fills them, and the official FA
 Ambition works at zero Material and Fuel (docs/21 A4). `performPrelude` used to skip the Prelude
 whenever a player held nothing and no mode added an option of its own, so none of these could be
 used from empty slots. Now it asks whenever anything is on offer, and goes straight to the pips
-only when nothing is. "Arrange your resource slots" is offered only with something in the slots.
+only when nothing is.
+
+**The Prelude does not offer the slots for rearranging**, from rules version 23. The rulebook (p17)
+allows that on a gain and when a city covers a slot, and the board opens then (docs/07, "When the
+board opens"). A game begun under an older version still has "Arrange your resource slots" here.
 
 Not implemented: HRF's `PreludeHold`, which parks spent tokens until the phase ends so they
 can be un-spent — ours go straight back to supply, and undo covers the same ground.

@@ -142,6 +142,7 @@ The versions so far, all named after the fact:
 | 20 | PR #180 | and the Warden |
 | 21 | PR #182 | the same eight; the Golems law wakes every Golem at Act II's setup |
 | 22 | PR #183 | and the Admiral, for a player who keeps it |
+| 23 | PR #185 | the same nine; the resource slots are rearranged on a gain, not in the Prelude |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -190,6 +191,12 @@ keeps its Golems as they were (`GOLEMS_WAKE_AT_SETUP_FROM`).
 Version 22 builds the first fate kept from Act I, the Admiral (docs/29 section 2). Its engine hook
 (`agentsCaptured`) answers nothing in a game without one. A player who completed as the Admiral in
 a game recorded under 21 or older is not offered the fate, and takes the one they drew as before.
+
+Version 23 changes the base game. Under 22 the Prelude offered the slots for rearranging every
+turn, and a gain with room for it did not, where the rulebook (p17) has it the other way round. It
+asks a question after a gain that an older journal has no answer to, so a game recorded under 22
+or older plays to its end as it began, the Prelude's button included (`ARRANGE_ON_GAIN_FROM`,
+docs/07).
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

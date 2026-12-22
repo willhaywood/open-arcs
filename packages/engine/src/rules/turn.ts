@@ -76,6 +76,7 @@ import {
   takeAmbitionMarker,
 } from './ambitions.js'
 import {
+  ARRANGE_ON_GAIN_FROM,
   TakeAction,
   arrangePlaces,
   arrangeThen,
@@ -942,8 +943,12 @@ function performPrelude(
    * Offered only with something in the slots, or in a place a mode keeps beside them: a player may
    * now reach this menu holding nothing, on a card's ability alone, and then there is nothing to
    * arrange.
+   *
+   * And only in a game begun before `ARRANGE_ON_GAIN_FROM`. The rule is for a player who has just
+   * taken a resource, not for every turn, and from that version the board opens on the gain.
    */
   const arrange: Action[] =
+    state.rulesVersion >= ARRANGE_ON_GAIN_FROM ||
     heldTokens(state.resources, slotsOf(state, faction)).length === 0 &&
     arrangePlaces(state, faction).every((p) => contentsOf(state.resources, p.at).length === 0)
       ? []

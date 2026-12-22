@@ -613,6 +613,9 @@ describe('whole games with an Admiral kept for Act II', () => {
   function player(ask: { readonly actions: readonly Action[] }, random: () => number): Action {
     const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
     const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
+    // The board a gain opens is left as it is, so that a game goes on to what these are for.
+    const done = ask.actions.find((a) => a.type === 'resources/arrange-done')
+    if (done !== undefined) return done
     const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'admiral')
     if (kept !== undefined) return kept
     const call = of('campaign/summit-call')[0]
@@ -637,13 +640,14 @@ describe('whole games with an Admiral kept for Act II', () => {
   /** What each line that moves the marker may be for. */
   const WHY = /^yellow advanced their objective (\d+) for (planets the Empire controls|Outlaw pieces taken as Trophies|Regent agents captured): \d+ to go$/
 
+  // From a seed whose games reach every count below: an Outlaw joins by the card in about 1 in 100.
   it.each([
-    [2, 80],
-    [3, 80],
-    [4, 80],
-  ])("%i players: the marker moves for Act II's reasons alone, an Outlaw keeps no Officers, and each game replays", (players, games) => {
+    [2, 1, 80],
+    [3, 125, 80],
+    [4, 140, 80],
+  ])("%i players: the marker moves for Act II's reasons alone, an Outlaw keeps no Officers, and each game replays", (players, first, games) => {
     const seen = { planets: 0, trophies: 0, captures: 0, crises: 0, secured: 0, joined: 0 }
-    for (let seed = 1; seed <= games; seed++) {
+    for (let seed = first; seed < first + games; seed++) {
       const seats = SEATS.slice(0, players)
       const options = recordRulesVersion(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats, { red: 'partisan', yellow: 'admiral' }) }))
       const random = randomOf(seed)

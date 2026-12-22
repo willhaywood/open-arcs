@@ -3,9 +3,8 @@
  *
  * The engine keeps no structured scoring record: `performScore` folds power into `state.power`,
  * narrates everything into `state.log`, and the same step wipes the declarations and the
- * trophy/captive piles it scored. The chapter transition never even surfaces as a continue —
- * `advance` swallows the milestone — so the only observable is a `state.chapter` bump between
- * two snapshots.
+ * trophy/captive piles it scored. The scoring never surfaces as a continue either, so what can be
+ * seen of it is `state.ambitionWins`, written anew between two snapshots (`scoringReport`).
  *
  * This module turns that into data: the log lines appended between the snapshots are parsed
  * against the engine's exact formats (`rules/ambitions.ts`), and the *previous* snapshot supplies
@@ -21,12 +20,14 @@ import { actPowerOf } from '@arcs/campaign'
 import {
   AMBITIONS,
   FACTION_IDS,
+  StartChapter,
   applyExternal,
   decodeAction,
   metric,
   startGame,
 } from '@arcs/engine'
 import type {
+  Action,
   Ambition,
   FactionId,
   GameState,
@@ -86,9 +87,14 @@ export interface GameHistory {
   readonly standings: readonly { faction: FactionId; power: number }[]
 }
 
-/** A chapter boundary between two snapshots. */
-export function chapterEnded(prev: GameState, next: GameState): boolean {
-  return next.chapter > prev.chapter
+/**
+ * Whether the next chapter has begun since `prev`, or begins once players have seen to their slots:
+ * a trophy city home from the scoring can cover one, and its owner is asked before the next deal.
+ */
+export function chapterFollows(prev: GameState, { state, continue: c }: RuleResult): boolean {
+  if (state.chapter > prev.chapter) return true
+  const next = StartChapter().type
+  return c.kind === 'ask' && c.actions.some((a) => (a['then'] as Action | undefined)?.type === next)
 }
 
 const F = `(${FACTION_IDS.join('|')})`
@@ -110,7 +116,8 @@ const DEAL = /^Chapter \d+: dealt \d+ cards each$/
 
 /**
  * The report for the boundary between `prev` (the state before the action that ended the
- * chapter) and `next` (after it — scoring, cleanup and the next deal have all happened).
+ * chapter) and `next` (after it: the scoring and the cleanup have happened, and mostly the next
+ * deal).
  */
 export function buildChapterReport(prev: GameState, next: GameState): ChapterReport {
   const awards = new Map<Ambition, AmbitionAward[]>()
@@ -192,12 +199,14 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
 }
 
 /**
- * The last chapter's scoring, which never bumps the chapter counter: the game ends instead, or in
- * a campaign the act's Intermission begins, and the questions it asks can come before the end.
- * So the boundary is the scoring itself, told by `ambitionWins`, which every scoring writes anew
- * and nothing else replaces. `null` when nothing was scored between the snapshots.
+ * The report of the chapter scored between two snapshots, or `null` when none was.
+ *
+ * The scoring is the boundary, not the chapter counter. The last chapter never bumps it: the game
+ * ends instead, or in a campaign the act's Intermission begins. And before any other bump a player
+ * may be asked to arrange their slots. `ambitionWins` tells it: every scoring writes it anew, and
+ * nothing else replaces it.
  */
-export function finalChapterReport(prev: GameState, next: GameState): ChapterReport | null {
+export function scoringReport(prev: GameState, next: GameState): ChapterReport | null {
   if (next.ambitionWins === prev.ambitionWins) return null
   return buildChapterReport(prev, next)
 }
@@ -220,13 +229,8 @@ export function buildGameHistory(
   for (const encoded of journal) {
     const prev = result
     result = applyExternal(prev, decodeAction(encoded), registry)
-    // `chapter >= 1`: a Leaders & Lore draft ends with the 0 -> 1 bump, which is no chapter.
-    if (prev.state.chapter >= 1 && chapterEnded(prev.state, result.state)) {
-      chapters.push(buildChapterReport(prev.state, result.state))
-    } else {
-      const last = finalChapterReport(prev.state, result.state)
-      if (last !== null) chapters.push(last)
-    }
+    const scored = scoringReport(prev.state, result.state)
+    if (scored !== null) chapters.push(scored)
   }
 
   const state = result.state

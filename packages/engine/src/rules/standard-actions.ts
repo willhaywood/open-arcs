@@ -55,6 +55,7 @@ import {
 } from '../resources.js'
 import type { ArrangePlace, GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
+import { arranged } from './gains.js'
 import { CourtPile, courtCard, drawCourtCard, hasGuild, slotsInCourt, takeAttached } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
@@ -2266,7 +2267,8 @@ const ExecuteOne = (faction: FactionId, then: PipReturn): Action => ({
  *   2. **Capacity shrank.** A building returning to its owner's reserve raises cities-in-reserve
  *      and lowers `slotCapacity`, so a token can end up in a slot that is no longer usable. It is
  *      "a resource you cannot hold" and must be moved or discarded.
- *   3. **You simply want to rearrange**, which the rule allows whenever a resource lands.
+ *   3. **You simply want to rearrange**, which the rule allows whenever a resource lands, and at
+ *      no other time (`gains.ts`).
  *
  * The first two are forced — `arrange-done` is not offered until the board is legal. The third is
  * free, and is why `Done` exists at all.
@@ -2288,8 +2290,26 @@ function strandedTokens(state: GameState, faction: FactionId): string[] {
     .flatMap((slot) => contentsOf(state.resources, slot))
 }
 
+/**
+ * The rules version from which the slots may be rearranged on a gain or when a city covers one, and
+ * at no other time (rulebook p17; `gains.ts`). Before it the Prelude offered the board every turn,
+ * a gain with room for it opened nothing, and a resource there was room for could be discarded. A
+ * game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+export const ARRANGE_ON_GAIN_FROM = 23
+
+/**
+ * Whether `faction` has more than they can hold, and so may discard: "you must discard resources
+ * you cannot hold", and no others. What a mode's card holds beside the slots needs none.
+ */
+function mustDiscard(state: GameState, faction: FactionId, tokens: readonly string[]): boolean {
+  if (state.rulesVersion < ARRANGE_ON_GAIN_FROM) return true
+  const places = arrangePlaces(state, faction)
+  return tokens.filter((t) => !places.some((p) => placeHolds(p, t))).length > slotsOf(state, faction).length
+}
+
 /** Is the board legal to leave? Nothing waiting to land, nothing in a slot you cannot use. */
-function slotsSettled(state: GameState, faction: FactionId): boolean {
+export function slotsSettled(state: GameState, faction: FactionId): boolean {
   return (
     overflowTokens(state.resources, faction).length === 0 &&
     strandedTokens(state, faction).length === 0
@@ -2356,6 +2376,9 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
   // stranded, and everything you are holding.
   const movable = [...waiting, ...stranded, ...held]
   const places = arrangePlaces(state, faction)
+  const discards = mustDiscard(state, faction, movable)
+  // A held token may have to make way on a mode's card for one that only a slot can hold.
+  const mustPlace = state.rulesVersion >= ARRANGE_ON_GAIN_FROM && !discards && !slotsSettled(state, faction)
 
   for (const token of movable) {
     const from = state.resources.at.get(token)
@@ -2379,6 +2402,8 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
           then,
           label: `Put the ${r} in a ${slotKeys(slot)}-key slot`,
         })
+      } else if (arriving && !discards) {
+        // There is room elsewhere, so nothing has to go to land this one.
       } else if (arriving) {
         // No room, so something has to go: the occupant is ejected as this one lands.
         options.push({
@@ -2405,7 +2430,7 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
     // Capped as a reposition is, and as freely open to an arriving token, which is settled there.
     const inSlot = from !== undefined && usable.includes(from)
     for (const place of places) {
-      if (!placeHolds(place, token) || (inSlot && repositioned >= ARRANGE_MOVE_CAP)) continue
+      if (!placeHolds(place, token) || (inSlot && repositioned >= ARRANGE_MOVE_CAP && !mustPlace)) continue
       options.push({
         type: 'resources/arrange-move',
         faction,
@@ -2415,13 +2440,15 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
         label: `Put the ${r} on the ${place.name}`,
       })
     }
-    options.push({
-      type: 'resources/arrange-discard',
-      faction,
-      token,
-      then,
-      label: `Discard the ${r}`,
-    })
+    if (discards) {
+      options.push({
+        type: 'resources/arrange-discard',
+        faction,
+        token,
+        then,
+        label: `Discard the ${r}`,
+      })
+    }
   }
 
   // And back: one of each kind in a place, since alike ones there are one choice, to an open slot.
@@ -2452,9 +2479,11 @@ function offerArrange(state: GameState, faction: FactionId, then: PipReturn): Co
 
   const prompt =
     waiting.length > 0
-      ? `${faction} has no room for a ${tokenName(waiting[0]!)} — make room or let it go`
+      ? `${faction} has no room for a ${tokenName(waiting[0]!)} — make room${discards ? ' or let it go' : ''}`
       : stranded.length > 0
-        ? `${faction} can no longer hold every resource — discard down to ${usable.length}`
+        ? discards
+          ? `${faction} can no longer hold every resource — discard down to ${usable.length}`
+          : `${faction} — a city covers a slot, so move what it held to an open one`
         : `${faction} — arrange your resource slots`
   return C.ask(faction, options, prompt)
 }
@@ -2465,7 +2494,7 @@ export function arrangePlaces(state: GameState, faction: FactionId): readonly Ar
   return places.filter((p) => state.resources.contents.has(p.at))
 }
 
-const placeHolds = (place: ArrangePlace, token: string): boolean =>
+export const placeHolds = (place: ArrangePlace, token: string): boolean =>
   isResourceToken(token) && place.accepts.includes(parseResourceToken(token).resource)
 
 function performArrangeMove(
@@ -3187,7 +3216,10 @@ export const StandardActionsModule: RuleModule = {
         )
       case 'resources/arrange-done':
         // The step is over, so the repositioning budget resets for the next one.
-        return { state: { ...state, arrangeMoves: 0 }, continue: C.then(action['then'] as Action) }
+        return {
+          state: arranged({ ...state, arrangeMoves: 0 }, action['faction'] as FactionId),
+          continue: C.then(action['then'] as Action),
+        }
       /*
        * No longer offered — the arrange step above replaced it. Still handled, because journals
        * recorded before that change contain it and a save is only a journal: dropping the case
