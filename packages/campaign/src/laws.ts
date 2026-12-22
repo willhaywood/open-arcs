@@ -58,6 +58,7 @@ import { advance } from './fates.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
+import { monopolyKeeps, warProfiteering } from './monopolies.js'
 import {
   onlyWitnesses,
   wellHolding,
@@ -194,6 +195,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     ].filter((n) => n !== undefined)
     return held.length === 0 ? undefined : held.reduce((a, b) => a + b, 0)
   },
+
+  // Not a law: a Monopoly keeps the supply of its resource for its holder, as a Cartel does. And
+  // War Profiteering: "The Warlord ambition now counts the total of Trophies and Weapons icons from
+  // resources and cards" (`monopolies.ts`).
+  keepsSupply: monopolyKeeps,
+  warlordCountsWeapons: warProfiteering,
 
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
   // (`caretaker.ts`), Informants' Spy once a turn with a numbered card in hand (`partisan.ts`), and

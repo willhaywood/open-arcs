@@ -100,7 +100,8 @@ export interface MetricView extends SlotView {
  *     an attacker spends to steal the card — and is unrelated to scoring. A comment in `court.ts`
  *     previously asserted the opposite, that secured cards do not score at all.
  *   - **Weapon guilds score nothing**, exactly as Weapon tokens do not: the rulebook says so
- *     outright, and it falls out here because no ambition asks for Weapons.
+ *     outright, and it falls out here because no ambition asks for Weapons. In a campaign with War
+ *     Profiteering in force, Warlord asks for both (`RuleHooks.warlordCountsWeapons`).
  */
 export function metric(state: MetricView, faction: FactionId, ambition: Ambition): number {
   const slots = slotsOf(state, faction)
@@ -126,8 +127,7 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
    * authority (the docs/09 p14 trophy fix, again). `cartelSupply` reads it, for Keeper's cards too.
    *
    * The Magnate's Psionic and Relic Cartels count toward Empath and Keeper. Its Weapon Cartel
-   * counts toward Warlord only while War Profiteering is in force (its errata), which no game
-   * has yet, so toward nothing here.
+   * counts toward Warlord only while War Profiteering is in force (its errata).
    */
   switch (ambition) {
     case 'Tycoon':
@@ -143,8 +143,11 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
       return held('Psionic') + cartelSupply(state, faction, 'Psionic')
     case 'Tyrant':
       return contentsOf(state.figures, Location.captives(faction)).length
-    case 'Warlord':
-      return contentsOf(state.figures, Location.trophies(faction)).length
+    case 'Warlord': {
+      const trophies = contentsOf(state.figures, Location.trophies(faction)).length
+      const armed = (state as Partial<GameState>).hooks?.warlordCountsWeapons?.(state as GameState) === true
+      return armed ? trophies + held('Weapon') + cartelSupply(state, faction, 'Weapon') : trophies
+    }
   }
 }
 

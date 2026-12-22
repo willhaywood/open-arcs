@@ -125,6 +125,7 @@ import {
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { performDoctrine, performSetDoctrine } from './doctrine.js'
+import { performMonopolies } from './monopolies.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, overseersSearch } from './fate-acts.js'
 import { advance, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
@@ -593,6 +594,9 @@ export const CampaignModule: RuleModule = {
         return performQuorumPolicy(state, action)
       case 'campaign/policy-leave':
         return performPolicyLeave(state, action)
+      // Gain Monopolies, which asks nothing and moves the Magnate's objective (`monopolies.ts`).
+      case 'campaign/monopolies':
+        return performMonopolies(state, action, advance)
       // The Advocate's Demand, and the rival's two answers to it (`advocates-demand.ts`).
       case 'campaign/advocates-demand':
         return performAdvocatesDemand(state, action)

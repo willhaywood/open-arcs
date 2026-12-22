@@ -7,11 +7,16 @@
  * a line that matches nothing is ignored, and the section ends at the next chapter's deal.
  */
 
-import { StartChapter, startGame, defaultRegistry } from '@arcs/engine'
+import { WAR_PROFITEERING, campaignOptions, fatesForSeats, withCampaignState } from '@arcs/campaign'
+import { Location, StartChapter, contentsOf, defaultRegistry, move, parseFigureId, slotsOf, startGame, supplyOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { buildChapterReport, chapterFollows, scoringReport } from '../src/chapter-report.js'
+import { Holdings } from '../src/components/ChapterInterlude.js'
+import { gameRegistry } from '../src/registry.js'
 
 const registry = defaultRegistry()
 const THREE: readonly FactionId[] = ['red', 'yellow', 'blue']
@@ -189,5 +194,41 @@ describe('parsing the scoring prose', () => {
       { faction: 'yellow', before: 2, after: 2 },
       { faction: 'blue', before: 2, after: 2 },
     ])
+  })
+})
+
+describe('what each player held as an ambition was counted', () => {
+  /**
+   * Red with two Trophies and a Weapon, in a campaign, with a declaration of each ambition named.
+   */
+  const table = (warProfiteering: boolean): GameState => {
+    const seats = [...THREE]
+    const start = startGame(campaignOptions({ factions: seats, seed: 1, fates: fatesForSeats(seats, {}) }), gameRegistry()).state
+    let { figures, resources } = start
+    const ships = contentsOf(figures, Location.reserve('blue')).filter((id) => parseFigureId(id).piece === 'Ship')
+    for (const id of ships.slice(0, 2)) figures = move(figures, id, Location.trophies('red'))
+    const slot = slotsOf(start, 'red').find((s) => contentsOf(resources, s).length === 0)!
+    resources = move(resources, supplyOf(resources, 'Weapon')[0]!, slot)
+    const declared = (['Warlord', 'Keeper'] as const).map((ambition) => ({ ambition, marker: { high: 5, low: 3 }, round: 1 }))
+    const state = { ...start, act: 2, figures, resources, declared }
+    return withCampaignState(state, warProfiteering ? { laws: [WAR_PROFITEERING], monopolies: { Relic: 'yellow' } } : {})
+  }
+  const rows = (prev: GameState, ambition: string): string[] => {
+    const r = buildChapterReport(prev, prev).results.find((x) => x.ambition === ambition)!
+    const html = renderToStaticMarkup(createElement(Holdings, { r, prev }))
+    return [...html.matchAll(/class="il-holding" title="([^"]*)">(.*?)(?=<span class="il-holding"|<\/div>$)/g)].map(
+      (m) => `${m[1]} | ${m[2]!.replace(/<img[^>]*alt="(\w+)"[^>]*>/g, '$1 ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`,
+    )
+  }
+
+  it('says Weapons apart from Trophies under War Profiteering, and only then', () => {
+    expect(rows(table(true), 'Warlord')).toEqual(['red: 3 | 2 trophies Weapon ×1'])
+    expect(rows(table(false), 'Warlord')).toEqual(['red: 2 | 2 trophies'])
+  })
+
+  it("counts a Monopoly's supply as its holder's", () => {
+    const state = table(true)
+    const left = supplyOf(state.resources, 'Relic').length
+    expect(rows(state, 'Keeper').find((row) => row.startsWith('yellow'))).toMatch(new RegExp(`^yellow: \\d \\| Relic ×${left}`))
   })
 })

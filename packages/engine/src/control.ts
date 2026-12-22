@@ -208,29 +208,38 @@ export function slotsOf(state: SlotView, faction: FactionId): LocationId[] {
  * ambitions and for Keeper's cards, and cannot be spent or stolen. Which ambition each counts
  * toward is `metric`'s: the Weapon Cartel's counts toward none, by its errata, but its holder has
  * those Weapons wherever a rule counts Weapons held (`weaponReach`).
+ *
+ * A mode may have a player keep a supply in the same way with no Cartel (`RuleHooks.keepsSupply`):
+ * the campaign's Monopolies. Only a full game state carries hooks; an observed one has none.
  */
 export function cartelSupply(
   state: Pick<GameState, 'resources' | 'courtCards'>,
   faction: FactionId,
   r: Resource,
 ): number {
-  const held = CARTELS.some(([cartel, resource]) => resource === r && hasGuild(state, faction, cartel))
+  const held =
+    CARTELS.some(([cartel, resource]) => resource === r && hasGuild(state, faction, cartel)) ||
+    (state as Partial<GameState>).hooks?.keepsSupply?.(state as GameState, faction, r) === true
   return held ? supplyOf(state.resources, r).length : 0
 }
 
 /**
- * Whether `faction` has a resource of kind `r`, as Keeper's cards read it: anywhere in their play
- * area. That is their slots, what a mode keeps for them outside the slots (`RuleHooks.alsoHolds`,
- * the hook the ambitions read; the official FAQ counts frozen resources as had), and the supply on
- * a Cartel they hold (`cartelSupply`).
+ * How many resources of kind `r` `faction` has, anywhere in their play area. That is their slots,
+ * what a mode keeps for them outside the slots (`RuleHooks.alsoHolds`, the hook the ambitions read;
+ * the official FAQ counts frozen resources as had), and the supply on a Cartel they hold
+ * (`cartelSupply`). Their Guild cards are not resources.
  */
-export function hasResource(state: GameState, faction: FactionId, r: Resource): boolean {
+export function resourcesHad(state: GameState, faction: FactionId, r: Resource): number {
   return (
     countResource(state.resources, slotsOf(state, faction), r) +
-      (state.hooks?.alsoHolds?.(state, faction, r) ?? 0) +
-      cartelSupply(state, faction, r) >
-    0
+    (state.hooks?.alsoHolds?.(state, faction, r) ?? 0) +
+    cartelSupply(state, faction, r)
   )
+}
+
+/** Whether `faction` has a resource of kind `r`, as Keeper's cards read it (`resourcesHad`). */
+export function hasResource(state: GameState, faction: FactionId, r: Resource): boolean {
+  return resourcesHad(state, faction, r) > 0
 }
 
 /**

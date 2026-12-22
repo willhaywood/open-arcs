@@ -62,7 +62,7 @@ export type {
 export { actPowerOf } from './intermission.js'
 export { notApplied, resolutionOf } from './resolution.js'
 export { EVENT_CONTINUE } from './steps.js'
-export { DEAL_LIMIT, consentsOf, forcedFrom, itemsFrom } from './summit.js'
+export { DEAL_LIMIT, consentOf, consentsOf, forcedFrom, itemsFrom } from './summit.js'
 export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'
 export {
   ADMIRAL_ACT_TWO_OBJECTIVE,
@@ -140,6 +140,19 @@ export {
 export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
+export {
+  GAIN_MONOPOLIES,
+  MAGNATE_ACT_TWO_OBJECTIVE,
+  MONOPOLIES,
+  MONOPOLY_CONSENT,
+  WAR_PROFITEERING,
+  hasTheMost,
+  inPlay,
+  monopoliesInPlay,
+  monopoliesOf,
+  monopolist,
+  warProfiteering,
+} from './monopolies.js'
 export {
   BANNERS,
   BANNERS_OF_HEGEMONY,

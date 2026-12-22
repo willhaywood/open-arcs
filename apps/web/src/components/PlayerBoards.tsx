@@ -32,6 +32,7 @@ import {
   parseResourceToken,
   securedCards,
   slotCapacity,
+  supplyOf,
 } from '@arcs/engine'
 import { named, playerName } from '../names.js'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
@@ -41,6 +42,7 @@ import {
   arsenalOf,
   HEARTH,
   LORD_TITLES,
+  MONOPOLIES,
   POLICY_NAME,
   campaignState,
   fateInfo,
@@ -49,6 +51,7 @@ import {
   leagueHolder,
   hoardTokens,
   leagueTokens,
+  monopolist,
   portalSearch,
   standing,
   trustTokens,
@@ -132,6 +135,8 @@ interface FactionBoard {
   clues: FactionId | undefined
   /** Campaign only: the clusters this player is Lord of, by their Seats, each with its Vassals. */
   fiefs: readonly Fief[]
+  /** Campaign only: the Monopolies this player has, each with what is left in that supply. */
+  monopolies: readonly HeldMonopoly[]
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -168,6 +173,20 @@ interface Fief {
   cluster: number
   vassals: readonly FactionId[]
 }
+
+/** A Monopoly a player has, and the supply it counts as theirs (`monopolies.ts`). */
+interface HeldMonopoly {
+  id: string
+  name: string
+  resource: Resource
+  supply: number
+}
+
+const monopoliesHeld = (state: GameState, faction: FactionId): readonly HeldMonopoly[] =>
+  MONOPOLIES.filter(({ resource }) => monopolist(state, resource) === faction).map((m) => ({
+    ...m,
+    supply: supplyOf(state.resources, m.resource).length,
+  }))
 
 /** The Pathfinder whose Clues to the Portal `faction` holds, if they hold it and the Portal is unfound. */
 function cluesHeld(state: GameState, faction: FactionId): FactionBoard['clues'] {
@@ -215,6 +234,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     well: wellTokens(state, faction).map((id) => tokenArt(state, id)),
     clues: cluesHeld(state, faction),
     fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
+    monopolies: monopoliesHeld(state, faction),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     flagship: flagshipOn(state, faction),
@@ -724,7 +744,8 @@ function hearthOnCard(golems: readonly TokenArt[]): OnCard {
  * cannot be identified — and clicking opens the same reader the draft used.
  */
 function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element | null {
-  if (board.leader === undefined && board.lore.length === 0 && board.fate === undefined && board.fiefs.length === 0) {
+  const held = board.lore.length + board.fiefs.length + board.monopolies.length
+  if (board.leader === undefined && board.fate === undefined && held === 0) {
     return null
   }
 
@@ -754,6 +775,10 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
       {board.fiefs.map((fief) => (
         <TitlePill key={fief.cluster} fief={fief} lord={board.faction} />
       ))}
+      {/* Campaign: the Monopolies they have, by the kept Magnate's Gain Monopolies. */}
+      {board.monopolies.map((monopoly) => (
+        <MonopolyPill key={monopoly.id} monopoly={monopoly} holder={board.faction} />
+      ))}
     </div>
   )
 }
@@ -777,6 +802,30 @@ function TitlePill({ fief, lord }: { fief: Fief; lord: FactionId }): JSX.Element
         <span className="pb-guild-name">{title.name}</span>
       </button>
       {open ? <FateReader fate="warden" act={2} first={title.id} onClose={() => setOpen(false)} /> : null}
+    </>
+  )
+}
+
+/**
+ * Campaign: a Monopoly, on the board of the player who has it, with the count of its supply. The
+ * tokens stay where everyone gains from, so the count is all the card has to show.
+ */
+function MonopolyPill({ monopoly, holder }: { monopoly: HeldMonopoly; holder: FactionId }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const { id, name, resource, supply } = monopoly
+  return (
+    <>
+      <button
+        type="button"
+        className="pb-guild pb-drafted lore pb-monopoly"
+        title={`${name} — the ${supply} ${resource} in the supply count as ${playerName(holder)}'s, and cannot be spent. Click to read`}
+        onClick={() => setOpen(true)}
+      >
+        <img className="pb-guild-suit" src={asset(`game-assets/icon/${resource.toLowerCase()}.webp`)} alt="" />
+        <span className="pb-guild-name">{name}</span>
+        <b>{supply}</b>
+      </button>
+      {open ? <FateReader fate="magnate" act={2} first={id} onClose={() => setOpen(false)} /> : null}
     </>
   )
 }

@@ -75,6 +75,8 @@ import {
   hoardTokens,
   inFiefOf,
   leagueTokens,
+  monopoliesOf,
+  monopolist,
   oathForbidsWar,
   objectiveOf,
   openSlots,
@@ -130,6 +132,7 @@ import {
   planetResource,
   recordRulesVersion,
   recoverSlots,
+  resourcesHad,
   rules,
   rulesOf,
   securedCards,
@@ -139,7 +142,7 @@ import {
   startGame,
   system,
 } from '@arcs/engine'
-import type { Action, ColorId, Continue, FactionId, GameState, NewGameOptions, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, GameState, NewGameOptions, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 const registry = campaignRegistry()
 const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
@@ -2685,6 +2688,105 @@ function keptBeliever(): Parked[] {
 }
 
 /**
+ * The Magnate kept for Act II (docs/29 section 8), in games of three with red the Magnate, who
+ * closes deals and exports in Act I until they complete the objective. The search plays on from
+ * each such choice as the other kept fates' does, with red declaring for the Merchant League's
+ * gain, of whatever they have most of, and everyone dealing in resources. Five saves, each from the
+ * first game that reaches it: the choice of the Magnate to keep; the one answer left before Gain
+ * Monopolies gives red one from the supply; the one before a chapter's end that pays red for those
+ * they have; a deal in resources that waits for red's consent; and a Call to Order in which a
+ * resource may be forced with that consent asked for or paid.
+ */
+function keptMagnate(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'magnate', yellow: 'advocate', blue: 'steward' }
+  const keys = ['choose', 'gain', 'score', 'consent', 'force'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const cornering = (ask: Ask, state: GameState, seed: number, i: number): Action => {
+    const gains = ask.actions.filter((a) => a.type === 'campaign/league-gain' && a['resource'] !== undefined)
+    if (gains.length > 0) {
+      const had = (a: Action): number => resourcesHad(state, ask.faction, a['resource'] as Resource)
+      return gains.reduce((best, a) => (had(a) > had(best) ? a : best))
+    }
+    // One of each to a deal: a resource, and a Favor from each side.
+    const drafted = campaignState(state).summit?.deal?.items ?? []
+    const adding = (kind: string): Action[] =>
+      ask.actions.filter((a) => {
+        const item = a['item'] as { kind: string; from: FactionId } | undefined
+        if (a.type !== 'campaign/summit-add' || item?.kind !== kind) return false
+        return !drafted.some((d) => d.kind === kind && (kind === 'resource' || d.from === item.from))
+      })
+    const picks = [
+      ask.actions.filter((a) => a.type === 'ambition/declare'),
+      adding('promise'),
+      adding('resource'),
+      drafted.length > 0 ? ask.actions.filter((a) => a.type === 'campaign/summit-propose' || a.type === 'campaign/summit-accept') : [],
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Tax'),
+    ].find((some) => some.length > 0)
+    return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+  }
+  for (let seed = 1; seed <= MAGNATE_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      const ask = act.continue
+      const trade = ask.faction === 'red' ? ask.actions.find((a) => a.type === 'campaign/summit-export') : undefined
+      act = applyExternal(act, trade ?? summiteer(ask, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-magnate-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'magnate')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Magnate's objective, choosing a fate for Act II: the Magnate to keep, or the ${drawn.join(' or the ')}`)
+        }
+        const first = ask.actions[0]!
+        const { state } = r
+        const deal = campaignState(state).summit?.deal
+        if (first.type === 'campaign/summit-consent' && ask.faction === 'red' && deal !== undefined && deal.items.length > 1) {
+          const goods = deal.items.flatMap((item) => (item.kind === 'resource' && monopolist(state, item.resource) === 'red' ? [item.resource] : []))
+          park('consent', `a Summit in ${chapter}: ${deal.with} accepted ${deal.by}'s deal, which moves ${goods.join(' and ')}, so it waits for red's consent`)
+        }
+        const dear = ask.actions.find(
+          (a) => a.type === 'campaign/summit-force' && a['consent'] === 'red' && a['paid'] === true && (a['item'] as { kind: string }).kind === 'resource',
+        )
+        if (dear !== undefined) {
+          const item = dear['item'] as { from: FactionId; resource: Resource }
+          park('force', `a Call to Order in ${chapter}: ${ask.faction} may force 1 ${item.resource} out of ${item.from}, with red's consent asked for, or paid for with 1 of red's Favors`)
+        }
+        const next = applyExternal(r, kept ?? cornering(ask, state, seed + 1000 * again, i), registry)
+        // One answer alone, so that any player's next click reaches it.
+        if (ask.actions.length === 1) {
+          const lines = next.state.log.slice(state.log.length)
+          const took = lines.find((l) => l.startsWith('Gain Monopolies: red took') && l.includes('from the supply'))
+          if (took !== undefined) park('gain', `the Edicts in ${chapter}, with the one answer left before Gain Monopolies: ${took.slice('Gain Monopolies: '.length)}`)
+          const paid = lines.find((l) => l.startsWith('red advanced their objective') && l.includes(' for their '))
+          if (paid !== undefined && monopoliesOf(state, 'red').length > 0) {
+            park('score', `the end of ${chapter}: the one answer left ends it, and ${paid.replace('advanced', 'advances')}`)
+          }
+        }
+        r = next
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Magnate kept in ${MAGNATE_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -3253,7 +3355,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3516,6 +3618,15 @@ const readme = [
   'closed: declare one with no Ideal, and it gets one. `kept-believer-doctrine.json` is Set Doctrine,',
   'asked of red, who has The Young Light. In `kept-believer-win.json` the next click ends the chapter, and',
   'red wins an ambition with an Ideal on it, which advances the objective by the Power it pays.',
+  '',
+  'The `kept-magnate-` games are games of three with red the Magnate, who deals and exports until',
+  'they complete the objective, and then on into Act II with red keeping the fate and everyone',
+  'dealing in resources. `kept-magnate-choose.json` is the choice itself, the Magnate beside the fate',
+  'drawn. In `kept-magnate-gain.json` the next click ends the Edicts, and Gain Monopolies gives red a',
+  'Monopoly from the supply. In `kept-magnate-score.json` it ends the chapter, and the objective',
+  'advances 1 for each Monopoly red has. In `kept-magnate-consent.json` a deal with a resource in it',
+  'has been accepted, and waits for red, who has its Monopoly. In `kept-magnate-force.json` a player',
+  'holding Favors may force a resource out of a rival, with red\'s consent asked for or paid for.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

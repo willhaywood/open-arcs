@@ -44,6 +44,11 @@
  * or force it with one of that player's own Favors. Nothing is paid until it is given, and a refusal
  * goes back to the Call to Order.
  *
+ * **The kept Magnate** (`monopolies.ts`) adds none. Transfer Asset gives a resource only with the
+ * consent of the player who has its Monopoly, asked for or forced as the Advocate's is. A deal may
+ * so need the consent of more than one player who is no party to it, and each is asked in turn
+ * order.
+ *
  * **The kept Caretaker** (`librarians.ts`) adds two more, which need nobody else's consent. Transfer
  * Lore gives a lore card, and what is on it goes with it. It cannot be forced, and a deal gives each
  * lore card once, so one it hands over cannot be passed on in the same deal. Transfer Golem gives a
@@ -51,8 +56,8 @@
  * whose text says who may not have it leaves the hands it has come to (`afterLore`).
  *
  * This file imports `advocates-demand.ts`, `caretaker.ts`, `court.ts`, `edicts.ts`, `fates.ts`,
- * `flagship.ts`, `librarians.ts`, `magnate.ts`, `peacekeeper.ts` and `steward.ts`; none of them
- * imports it.
+ * `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`, `peacekeeper.ts` and `steward.ts`;
+ * none of them imports it.
  */
 
 import {
@@ -97,6 +102,7 @@ import {
   isMagnate,
   leagueOf,
 } from './magnate.js'
+import { monopolist } from './monopolies.js'
 import { scrapStrayOath } from './peacekeeper.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 import type { Deal, Summit, SummitItem } from './state.js'
@@ -267,13 +273,15 @@ function toOffer(state: GameState, items: readonly SummitItem[]): SummitItem[] {
 }
 
 /**
- * Whose consent `item` needs beside that of its own two players: the Advocate's, for a Guild card. A
- * player it is between has given theirs by agreeing to it, or has had it forced.
+ * Whose consent `item` needs beside that of its own two players: the Advocate's, for a Guild card,
+ * and for a resource that of the player who has its Monopoly. A player it is between has given
+ * theirs by agreeing to it, or has had it forced: one made to give a resource they have the
+ * Monopoly of costs what any other does (the FAQ).
  */
 export function consentOf(state: GameState, item: SummitItem): FactionId | undefined {
-  if (item.kind !== 'guild') return undefined
-  const advocate = advocateOf(state)
-  return advocate === item.from || advocate === item.to ? undefined : advocate
+  const whose =
+    item.kind === 'guild' ? advocateOf(state) : item.kind === 'resource' ? monopolist(state, item.resource) : undefined
+  return whose === item.from || whose === item.to ? undefined : whose
 }
 
 /** The players who are no party to `deal` whose consent it needs, in turn order from who drew it up. */
@@ -822,7 +830,9 @@ export function performForce(state: GameState, action: Action): RuleResult {
         { type: 'campaign/summit-allow', ...answer, label: 'Consent' },
         { type: 'campaign/summit-forbid', ...answer, label: 'Refuse your consent' },
       ],
-      `The Summit: ${faction} would force ${item.from} to give up a Guild card, and needs your consent`,
+      `The Summit: ${faction} would force ${item.from} to give up ${
+        item.kind === 'resource' ? `1 ${item.resource}` : 'a Guild card'
+      }, and needs your consent`,
     ),
   }
 }

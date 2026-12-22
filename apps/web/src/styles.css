@@ -1621,6 +1621,27 @@ button {
   width: 15px;
   height: 15px;
 }
+/* Campaign: a supply that is a Monopoly's place too, edged in the color of whoever has it. */
+.supply-chip.monopoly {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: none;
+  font-family: inherit;
+  line-height: 13px;
+  cursor: pointer;
+}
+/* With its edge, as tall as a plain count, so the panel does not grow. */
+.supply-chip.monopoly img {
+  width: 13px;
+  height: 13px;
+}
+.supply-chip.monopoly:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.supply-chip.monopoly.held img {
+  opacity: 0.45;
+}
 /* Running a type dry changes what taxing does, so it should not look like just another number. */
 .supply-chip.out {
   color: rgba(230, 120, 120, 0.95);
@@ -6022,6 +6043,14 @@ button {
 .sm-consent {
   margin: 12px 0 0;
 }
+.sm-consent ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sm-consent li + li {
+  margin-top: 4px;
+}
 .sm-gift img {
   width: 20px;
   height: 20px;
@@ -7401,6 +7430,13 @@ button {
   font-weight: 800;
   color: var(--gold);
   white-space: nowrap;
+}
+/* Campaign: what is left in a Monopoly's supply, in its pill. */
+.pb-monopoly b {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gold);
 }
 .pb-fate.done .pb-fate-left {
   color: #8fd18f;

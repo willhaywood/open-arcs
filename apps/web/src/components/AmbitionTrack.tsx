@@ -14,12 +14,39 @@
  * In a campaign whose Believer kept their fate, an ambition may have an Ideal in its box, and one
  * closed by its Ideal is flagged with the reason as the others are offered (docs/29 section 7).
  *
+ * In one whose Magnate kept theirs, a Monopoly's supply is a count in the box it goes toward, as a
+ * Cartel's is, the Warlord box has the War Profiteer marker, and the supply under the panel says
+ * who has each Monopoly, or how near anyone is to one (docs/29 section 8).
+ *
  * If the artwork is missing the panel falls back to a plain readable list.
  */
 
-import { believer, closedByIdeal, faithInForce } from '@arcs/campaign'
-import { AMBITIONS, CARTELS, RESOURCES, ResourceSlot, contentsOf, courtCard, hasGuild, phantomHolding, supplyOf } from '@arcs/engine'
-import type { Action, Ambition, AmbitionMarker, Continue, GameState, Resource } from '@arcs/engine'
+import {
+  MONOPOLIES,
+  believer,
+  closedByIdeal,
+  faithInForce,
+  hasTheMost,
+  inPlay,
+  monopoliesInPlay,
+  monopolist,
+  warProfiteering,
+} from '@arcs/campaign'
+import {
+  AMBITIONS,
+  CARTELS,
+  Location,
+  RESOURCES,
+  ResourceSlot,
+  contentsOf,
+  courtCard,
+  hasGuild,
+  metric,
+  phantomHolding,
+  resourcesHad,
+  supplyOf,
+} from '@arcs/engine'
+import type { Action, Ambition, AmbitionMarker, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -28,7 +55,9 @@ import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
+import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
+import { WarProfiteer } from './WarProfiteer.js'
 
 /** Vertical centre of each ambition box, as a fraction of the panel height. */
 const ROW_Y: Record<Ambition, string> = {
@@ -56,6 +85,72 @@ const CARTEL_ROW: Readonly<Partial<Record<Resource, Ambition>>> = {
   Fuel: 'Tycoon',
   Psionic: 'Empath',
   Relic: 'Keeper',
+}
+
+/** A supply that counts toward an ambition for one player: a Cartel's, or a Monopoly's. */
+interface SupplyClaim {
+  readonly card: string
+  readonly name: string
+  readonly resource: Resource
+  readonly row: Ambition
+  readonly holder: FactionId
+}
+
+/**
+ * Every Cartel and Monopoly someone has whose supply counts toward an ambition. The Weapon
+ * Monopoly's counts toward Warlord, under War Profiteering, where the Weapon Cartel's counts toward
+ * none. A game has no resource with both cards.
+ */
+export function supplyClaims(state: GameState): readonly SupplyClaim[] {
+  const claims = [
+    ...CARTELS.map(([card, resource]) => ({
+      card,
+      name: courtCard(card).name,
+      resource,
+      row: CARTEL_ROW[resource],
+      holder: state.factions.find((f) => hasGuild(state, f, card)),
+    })),
+    ...MONOPOLIES.map(({ id, name, resource }) => ({
+      card: id,
+      name,
+      resource,
+      row: resource === 'Weapon' && warProfiteering(state) ? ('Warlord' as const) : CARTEL_ROW[resource],
+      holder: monopolist(state, resource),
+    })),
+  ]
+  return claims.flatMap(({ row, holder, ...rest }) => (row === undefined || holder === undefined ? [] : [{ ...rest, row, holder }]))
+}
+
+/** The War Profiteer marker's words: the law, and what each player's Warlord comes to by it. */
+export function warlordTip(state: GameState): string {
+  const counts = state.factions.map((f) => {
+    const all = metric(state, f, 'Warlord')
+    const trophies = contentsOf(state.figures, Location.trophies(f)).length
+    const weapons = all - trophies
+    return `${playerName(f)} ${all} (${trophies} ${trophies === 1 ? 'Trophy' : 'Trophies'}, ${weapons} Weapon${weapons === 1 ? '' : 's'})`
+  })
+  return `War Profiteering: Warlord counts the Weapons a player has with their Trophies, Guild cards among them. Now: ${counts.join(', ')}.`
+}
+
+/** A resource's Monopoly in words: who has it, or how near anyone is to it. */
+export function monopolyTip(state: GameState, resource: Resource): string {
+  const holder = monopolist(state, resource)
+  const shares = state.factions.flatMap((f) => {
+    const n = resourcesHad(state, f, resource)
+    return n === 0 ? [] : [`${playerName(f)} has ${n}`]
+  })
+  const next = hasTheMost(state, resource)
+  const all = inPlay(state, resource)
+  return [
+    holder === undefined
+      ? `Nobody has the ${resource} Monopoly.`
+      : `${playerName(holder)} has the ${resource} Monopoly: what is left in the supply counts as theirs, and they cannot spend it.`,
+    `Of the ${all} ${resource} in play, ${shares.length === 0 ? 'nobody has any' : shares.join(', ')}.`,
+    next === undefined || next === holder
+      ? `More than half takes it when the Edicts resolve.`
+      : `${playerName(next)} takes it when the Edicts resolve, with more than half.`,
+    'Click to read the card.',
+  ].join(' ')
 }
 
 /** How far above its box's middle an Ideal is drawn, as a fraction of the panel height. */
@@ -309,33 +404,28 @@ export function AmbitionTrack({
           * The Cartels' supply claim (docs/13): while secured, the holder counts the entire token
           * supply of that resource toward an ambition (`CARTEL_ROW`). On a table the tokens sit on
           * the card; here the claim would be invisible, so it gets the phantom's treatment: a
-          * count on the row. Tycoon's two Cartels sit side by side.
+          * count on the row. Tycoon's two Cartels sit side by side. A Monopoly's is the same claim.
           *
           * Shown whenever the card is held, **including at zero**, unlike the phantom: a phantom
           * at 0 is no phantom, but a held Cartel at 0 supply is still the standing claim that
           * rivals' scoring discards will land on.
           */}
-        {CARTELS.map(([card, resource]) => {
-          const row = CARTEL_ROW[resource]
-          if (row === undefined) return null
-          const holder = state.factions.find((f) => hasGuild(state, f, card))
-          if (holder === undefined) return null
+        {supplyClaims(state).map(({ card, name, resource, row, holder }) => {
           const n = supplyOf(state.resources, resource).length
-          const i = CARTELS.filter(([, r]) => CARTEL_ROW[r] === row).findIndex(([c]) => c === card)
           return (
             <span
               key={`cartel-${card}`}
               className="amb-cartel"
               style={{
                 top: ROW_Y[row],
-                left: i === 0 ? '48%' : '62%',
+                left: resource === 'Fuel' ? '62%' : '48%',
                 borderColor: colorOf(holder),
                 // Same hover-vs-claim-click rule as the phantom chip below.
                 pointerEvents: declarable.size > 0 ? 'none' : 'auto',
               }}
               onMouseEnter={showTip}
               onMouseLeave={hideTip}
-              data-tip={`${playerName(holder)}'s ${courtCard(card).name}: the ${n} ${resource} in the supply count toward ${playerName(holder)}'s ${row} — held on the card, and ${playerName(holder)} can't spend them`}
+              data-tip={`${playerName(holder)}'s ${name}: the ${n} ${resource} in the supply count toward ${playerName(holder)}'s ${row} — held on the card, and ${playerName(holder)} can't spend them`}
             >
               {n}
             </span>
@@ -362,6 +452,22 @@ export function AmbitionTrack({
             </span>
           )
         })}
+
+        {/* The War Profiteer marker, in the same corner of Warlord's box, or beside its Ideal. */}
+        {warProfiteering(state) ? (
+          <span
+            className="amb-ideal"
+            style={{
+              top: `${(ROW_FRAC.Warlord - IDEAL_LIFT) * 100}%`,
+              ...(ideals.Warlord === undefined ? {} : { left: '70%' }),
+            }}
+            onMouseEnter={showTip}
+            onMouseLeave={hideTip}
+            data-tip={warlordTip(state)}
+          >
+            <WarProfiteer />
+          </span>
+        ) : null}
 
         {/* Declared markers sit in their ambition's box. */}
         {AMBITIONS.map((a) => {
@@ -397,7 +503,7 @@ export function AmbitionTrack({
         </div>
       )}
 
-      <Supply state={state} />
+      <Supply state={state} showTip={showTip} hideTip={hideTip} />
       {empire}
     </div>
   )
@@ -413,12 +519,45 @@ export function AmbitionTrack({
  *
  * Rendered as a compact strip under the chapter marker rather than as tokens: at this width the
  * rail has room for a glyph and a number, and the number is the part that matters.
+ *
+ * With the Monopolies in play each row is its Monopoly's place too, as on a table each supply sits
+ * on its card. One somebody has is in their color with its glyph faded, as it is spoken for. A
+ * click opens the card.
  */
-function Supply({ state }: { state: GameState }): JSX.Element {
+function Supply({
+  state,
+  showTip,
+  hideTip,
+}: {
+  state: GameState
+  showTip: (e: React.MouseEvent<HTMLElement>) => void
+  hideTip: () => void
+}): JSX.Element {
+  const [open, setOpen] = useState<string | null>(null)
+  const monopolies = monopoliesInPlay(state)
   return (
-    <div className="supply-row" title="Resources left in the supply">
+    <div className="supply-row" title={monopolies ? undefined : 'Resources left in the supply'}>
       {RESOURCES.map((r) => {
         const left = contentsOf(state.resources, ResourceSlot.supply(r)).length
+        if (monopolies) {
+          const holder = monopolist(state, r)
+          return (
+            <button
+              key={r}
+              type="button"
+              className={`supply-chip monopoly${holder === undefined ? '' : ' held'}${left === 0 ? ' out' : ''}`}
+              style={holder === undefined ? undefined : { borderColor: colorOf(holder) }}
+              onMouseEnter={showTip}
+              onMouseLeave={hideTip}
+              onClick={() => setOpen(MONOPOLIES.find((m) => m.resource === r)!.id)}
+              data-tip={monopolyTip(state, r)}
+              aria-label={`${left} ${r} in the supply. ${monopolyTip(state, r)}`}
+            >
+              <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt="" />
+              <span>{left}</span>
+            </button>
+          )
+        }
         return (
           <span key={r} className={`supply-chip${left === 0 ? ' out' : ''}`}>
             <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt={r} />
@@ -426,6 +565,7 @@ function Supply({ state }: { state: GameState }): JSX.Element {
           </span>
         )
       })}
+      {open === null ? null : <FateReader fate="magnate" act={2} first={open} onClose={() => setOpen(null)} />}
     </div>
   )
 }
@@ -448,9 +588,13 @@ function AmbitionFallback({
       {AMBITIONS.map((a) => {
         const m = declared.get(a)
         const ideal = faithInForce(state)?.ideals[a]
+        const notes = [
+          ...(ideal === undefined ? [] : [`Ideal of ${ideal}`]),
+          ...(a === 'Warlord' && warProfiteering(state) ? ['War Profiteering'] : []),
+        ]
         return (
           <div key={a} className={`ambition${m ? ' declared' : ''}`}>
-            <span>{ideal === undefined ? a : `${a} (Ideal of ${ideal})`}</span>
+            <span>{notes.length === 0 ? a : `${a} (${notes.join(', ')})`}</span>
             <span>{m ? `${m.high}/${m.low}` : '—'}</span>
           </div>
         )

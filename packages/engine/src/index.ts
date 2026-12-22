@@ -236,8 +236,9 @@ export interface NewGameOptions {
  * 27. The Caretaker is built for Act II, for a player who keeps it, and the Plot to Kidnap's Crisis
  *     attaches The Young Light beside a card already attached to it (K5 of docs/29, PR #193).
  * 28. The Believer is built for Act II, for a player who keeps it (K6 of docs/29, PR #194).
+ * 29. The Magnate is built for Act II, for a player who keeps it (K7 of docs/29, PR #195).
  */
-export const RULES_VERSION = 28
+export const RULES_VERSION = 29
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

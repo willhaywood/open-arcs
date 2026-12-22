@@ -77,10 +77,17 @@ describe("the Magnate's Resolution card (f03-03)", () => {
     // No Interest was in the discard pile, so there is no step to return one.
     expect(out.log.filter((l) => l.startsWith("yellow's Resolution"))).toHaveLength(2)
 
-    // No Act I fate can be kept for Act II yet: taking another scraps the rest of the Fate Set.
-    const chosen = chooseOn(ended, registry).state
-    for (const card of CARTELS) expect(at(chosen, card)).toBe(COURT_SCRAP)
-    for (const card of BROKER_FENCE_WARDENS) expect(at(chosen, card)).toBe(CourtPile.deck())
+    // Taking another fate for Act II scraps the rest of the Fate Set. Keeping the Magnate leaves
+    // the Cartels where they are, for Act II's own Resolution card.
+    for (const [kept, pile] of [[false, COURT_SCRAP], [true, SET_ASIDE('magnate')]] as const) {
+      let r = ended
+      while (r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate') {
+        const pick = r.continue.actions.find((a) => r.continue.kind === 'ask' && r.continue.faction === 'yellow' && (a['fate'] === 'magnate') === kept)
+        r = applyExternal(r, pick ?? r.continue.actions[0], registry)
+      }
+      for (const card of CARTELS) expect(at(r.state, card), `kept: ${kept}`).toBe(pile)
+      for (const card of BROKER_FENCE_WARDENS) expect(at(r.state, card)).toBe(CourtPile.deck())
+    }
   })
 
   /**

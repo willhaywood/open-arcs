@@ -6,19 +6,28 @@
  * the app does for a game with an Empire, so a base game has no panel.
  *
  * And the Cartels' supply, drawn as a count on the row of the ambition it counts toward, and the
- * Ideals of a Believer kept for Act II, with the ambitions they close.
+ * Ideals of a Believer kept for Act II, with the ambitions they close. And a kept Magnate's: a
+ * Monopoly's supply on its row, the War Profiteer marker, and who has each in the supply below.
  *
  * Rendered to markup, with no browser.
  */
 
-import { DOCTRINAL_FAITH, campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
-import { AMBITIONS, Continue, CourtPile, place, startGame } from '@arcs/engine'
-import type { GameState } from '@arcs/engine'
+import {
+  DOCTRINAL_FAITH,
+  TRUST,
+  WAR_PROFITEERING,
+  campaignOptions,
+  campaignState,
+  fatesForSeats,
+  withCampaignState,
+} from '@arcs/campaign'
+import { AMBITIONS, Continue, CourtPile, ResourceSlot, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
+import type { FactionId, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { AmbitionTrack, closedAmbitions } from '../src/components/AmbitionTrack.js'
+import { AmbitionTrack, closedAmbitions, monopolyTip, supplyClaims, warlordTip } from '../src/components/AmbitionTrack.js'
 import { hasEmpire } from '../src/components/EmpireSheet.js'
 import { gameRegistry } from '../src/registry.js'
 
@@ -112,5 +121,76 @@ describe("the kept Believer's Ideals", () => {
     // Witnesses declares Empath and nothing else, so it says nothing of the rest.
     const witnesses = Continue.ask('yellow', [{ type: 'campaign/witness-declare', faction: 'yellow', ambition: 'Empath' }], 'declare')
     expect(closedAmbitions(played('Faithful-5'), witnesses)).toEqual([])
+  })
+})
+
+describe("the kept Magnate's Monopolies", () => {
+  /** Act II with yellow the Magnate, everything back in the supply, and these Monopolies held. */
+  const market = (monopolies: Partial<Record<Resource, FactionId>>): GameState => {
+    const base = campaign()
+    let { resources } = base
+    for (const [id, at] of base.resources.at) {
+      if (isResourceToken(id) && !at.startsWith('supply:')) resources = move(resources, id, ResourceSlot.supply(id.split('-')[0] as Resource))
+    }
+    return withCampaignState(
+      { ...base, act: 2, resources },
+      { laws: [WAR_PROFITEERING], monopolies, fates: { ...campaignState(base).fates, yellow: 'magnate' } },
+    )
+  }
+  const having = (state: GameState, faction: FactionId, ...kinds: Resource[]): GameState => {
+    let { resources } = state
+    for (const r of kinds) resources = move(resources, supplyOf(resources, r)[0]!, slotsOf(state, faction).find((s) => contentsOf(resources, s).length === 0)!)
+    return { ...state, resources }
+  }
+  const drawn = (state: GameState): string => renderToStaticMarkup(createElement(AmbitionTrack, { state })).replaceAll('&#x27;', "'")
+
+  it("draws each held one's supply on the row it counts toward, the Weapon Monopoly's on Warlord by the law", () => {
+    const state = market({ Material: 'red', Fuel: 'red', Weapon: 'blue', Psionic: 'white' })
+    const counts = [...drawn(state).matchAll(/<span class="amb-cartel" style="top:([\d.]+%);left:(\d+%)[^"]*" data-tip="([^"]*)">(\d+)</g)]
+    expect(counts.map((m) => [m[1], m[2], m[3]!.slice(0, m[3]!.indexOf(':')), m[4]])).toEqual([
+      ['27.5%', '48%', "red's Material Monopoly", '5'],
+      ['27.5%', '62%', "red's Fuel Monopoly", '5'],
+      ['93.5%', '48%', "white's Psionic Monopoly", '5'],
+      ['60.5%', '48%', "blue's Weapon Monopoly", '5'],
+    ])
+    expect(supplyClaims(withCampaignState(state, { laws: undefined })).map((c) => c.resource)).toEqual(['Material', 'Fuel', 'Psionic'])
+    expect(supplyClaims(market({}))).toEqual([])
+  })
+
+  it("puts the War Profiteer marker on the Warlord box, with each player's count, Weapons apart", () => {
+    const state = having(market({ Weapon: 'blue' }), 'red', 'Weapon')
+    expect(drawn(state)).toContain('aria-label="War Profiteer"')
+    expect(warlordTip(state)).toContain(
+      'Now: red 1 (0 Trophies, 1 Weapon), yellow 0 (0 Trophies, 0 Weapons), blue 4 (0 Trophies, 4 Weapons), white 0 (0 Trophies, 0 Weapons).',
+    )
+    expect(drawn(campaign())).not.toContain('War Profiteer')
+  })
+
+  it('stands the marker beside an Ideal in the same box', () => {
+    const both = withCampaignState(market({}), { laws: [WAR_PROFITEERING, DOCTRINAL_FAITH], faith: { doctrine: 'Zeal', ideals: { Warlord: 'Zeal' } } })
+    const places = [...drawn(both).matchAll(/class="amb-ideal" style="([^"]*)"/g)].map((m) => m[1])
+    expect(places).toHaveLength(2)
+    expect(new Set(places).size).toBe(2)
+  })
+
+  it('says by each supply who has its Monopoly, or how near anyone is to it', () => {
+    const state = having(market({ Relic: 'blue' }), 'red', 'Fuel', 'Fuel')
+    expect(monopolyTip(state, 'Fuel')).toBe(
+      'Nobody has the Fuel Monopoly. Of the 5 Fuel in play, red has 2. More than half takes it when the Edicts resolve. Click to read the card.',
+    )
+    expect(monopolyTip(state, 'Material')).toContain('nobody has any')
+    expect(monopolyTip(state, 'Relic')).toContain('blue has the Relic Monopoly: what is left in the supply counts as theirs, and they cannot spend it.')
+    expect(monopolyTip(state, 'Relic')).toContain('blue has 5')
+    // Someone past half of it is told of before the Edicts give it to them.
+    let { resources } = state
+    for (const id of supplyOf(resources, 'Material').slice(0, 3)) resources = move(resources, id, TRUST)
+    const { firstRegent } = campaignState(state)
+    expect(monopolyTip({ ...state, resources }, 'Material')).toContain(`${firstRegent} takes it when the Edicts resolve, with more than half.`)
+    const html = drawn(state)
+    expect(html.match(/class="supply-chip monopoly held"/g)).toHaveLength(1)
+    expect(html.match(/class="supply-chip monopoly"/g)).toHaveLength(4)
+    // A game without them has the plain counts, which are no buttons.
+    expect(drawn(campaign())).not.toContain('monopoly')
+    expect(drawn(campaign()).match(/<span class="supply-chip/g)).toHaveLength(5)
   })
 })

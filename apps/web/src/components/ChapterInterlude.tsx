@@ -15,7 +15,7 @@
 
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { heldTokens, parseResourceToken, slotsOf } from '@arcs/engine'
+import { Location, contentsOf, resourcesHad } from '@arcs/engine'
 import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 
 import { asset } from '../assets.js'
@@ -154,9 +154,11 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
 /**
  * What the count was made over: the resource icons an ambition scores, per faction that held
  * any, or the trophy/captive tallies for Warlord and Tyrant (no icon art exists for those —
- * the number is the figure).
+ * the number is the figure). A resource is counted wherever the player had it, on their cards and
+ * in a supply that was theirs too. Under War Profiteering, what Warlord counts past the Trophies is
+ * Weapons.
  */
-function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Element | null {
+export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Element | null {
   if (r.holdings.length === 0) return null
   const resources = AMBITION_RESOURCES[r.ambition]
   return (
@@ -164,25 +166,33 @@ function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Elem
       {r.holdings.map((h) => (
         <span key={h.faction} className="il-holding" title={`${playerName(h.faction)}: ${h.value}`}>
           <i className="il-dot" style={{ background: colorOf(h.faction) }} />
-          {resources === undefined ? (
-            <span>{h.value} {r.ambition === 'Warlord' ? 'trophies' : 'captives'}</span>
+          {r.ambition === 'Warlord' ? (
+            <WarlordHolding value={h.value} trophies={contentsOf(prev.figures, Location.trophies(h.faction)).length} />
+          ) : resources === undefined ? (
+            <span>{h.value} captives</span>
           ) : (
-            resources.map((res) => {
-              const n = heldTokens(prev.resources, slotsOf(prev, h.faction)).filter(
-                (t) => parseResourceToken(t).resource === res,
-              ).length
-              if (n === 0) return null
-              return (
-                <span key={res} className="il-res">
-                  <img src={asset(`game-assets/icon/${res.toLowerCase()}.webp`)} alt={res} />
-                  ×{n}
-                </span>
-              )
-            })
+            resources.map((res) => <Counted key={res} resource={res} n={resourcesHad(prev, h.faction, res)} />)
           )}
         </span>
       ))}
     </div>
+  )
+}
+
+const Counted = ({ resource, n }: { resource: Resource; n: number }): JSX.Element | null =>
+  n === 0 ? null : (
+    <span className="il-res">
+      <img src={asset(`game-assets/icon/${resource.toLowerCase()}.webp`)} alt={resource} />×{n}
+    </span>
+  )
+
+/** What a player's Warlord count was made of: Trophies, and by a kept Magnate's law Weapons. */
+function WarlordHolding({ value, trophies }: { value: number; trophies: number }): JSX.Element {
+  return (
+    <>
+      {trophies === 0 && value > 0 ? null : <span>{trophies} trophies</span>}
+      <Counted resource="Weapon" n={value - trophies} />
+    </>
   )
 }
 

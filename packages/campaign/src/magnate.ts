@@ -47,6 +47,7 @@ import {
 import type { Action, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
 
 import { list } from './effects.js'
+import type { Effect } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { SummitItem } from './state.js'
@@ -100,28 +101,34 @@ export const MAGNATE_ACT_ONE: FateAct = {
         { kind: 'to-court-deck', cards: ['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'], named: 'the 5 Cartels' },
       ]
     }
-    // Mining Interest and Shipping Interest come back only from the discard pile; a step with
-    // nothing to move is left out. Resolve Fate runs before Clear Court scraps the discard.
-    const discard = contentsOf(state.courtCards, CourtPile.discard())
-    const back = [MINING_INTEREST, SHIPPING_INTEREST].filter((id) => discard.includes(id))
     return [
       { kind: 'to-court-deck', cards: ['f03-04', 'f03-05', 'f03-06'], named: 'Elder Broker, Relic Fence and Prison Wardens' },
       { kind: 'set-aside', cards: ['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'], named: 'the 5 Cartels', forAct: 2 },
-      ...(back.length === 0
-        ? []
-        : [
-            {
-              kind: 'custom' as const,
-              text: `return ${list(back.map((id) => courtCard(id).name))} from the Court discard pile to the Court deck`,
-              cards: back,
-              apply: (s: GameState): GameState => ({
-                ...s,
-                courtCards: back.reduce((cards, id) => move(cards, id, CourtPile.deck()), s.courtCards),
-              }),
-            },
-          ]),
+      ...interestsBack(state),
     ]
   },
+}
+
+/**
+ * The step of a completed Resolution card, Act I's and Act II's, that brings Mining Interest and
+ * Shipping Interest back. They come back only from the discard pile, and a step with nothing to
+ * move is left out. Resolve Fate runs before Clear Court scraps the discard.
+ */
+export function interestsBack(state: GameState): readonly Effect[] {
+  const discard = contentsOf(state.courtCards, CourtPile.discard())
+  const back = [MINING_INTEREST, SHIPPING_INTEREST].filter((id) => discard.includes(id))
+  if (back.length === 0) return []
+  return [
+    {
+      kind: 'custom',
+      text: `return ${list(back.map((id) => courtCard(id).name))} from the Court discard pile to the Court deck`,
+      cards: back,
+      apply: (s) => ({
+        ...s,
+        courtCards: back.reduce((cards, id) => move(cards, id, CourtPile.deck()), s.courtCards),
+      }),
+    },
+  ]
 }
 
 /** Whether `faction` plays the Magnate. */

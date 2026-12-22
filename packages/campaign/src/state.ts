@@ -447,11 +447,11 @@ export interface CampaignState {
    * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
    * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and by their
    * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`), the kept Partisan's Partisan
-   * Seizing (`peoples-hero.ts`) and the kept Believer's Doctrinal Faith (`doctrine.ts`). The two
-   * cards for the Summit are held here too: the kept Advocate's Guild Negotiations
-   * (`advocates-demand.ts`) and the kept Caretaker's Knowledge Set Free (`librarians.ts`). Undefined
-   * while there are none, as in every game begun before the first was built, so that their state is
-   * as it was.
+   * Seizing (`peoples-hero.ts`), the kept Believer's Doctrinal Faith (`doctrine.ts`) and the kept
+   * Magnate's War Profiteering (`monopolies.ts`). The three cards for the Summit are held here too:
+   * the kept Advocate's Guild Negotiations (`advocates-demand.ts`), the kept Caretaker's Knowledge
+   * Set Free (`librarians.ts`) and the kept Magnate's Monopoly Consent. Undefined while there are
+   * none, as in every game begun before the first was built, so that their state is as it was.
    */
   readonly laws: readonly string[] | undefined
   /**
@@ -493,6 +493,12 @@ export interface CampaignState {
    * then, as in every game begun before it was built, so that their state is as it was.
    */
   readonly faith: Faith | undefined
+  /**
+   * Who has each Monopoly, by its resource, from a kept Magnate's setup on (`monopolies.ts`): empty
+   * while nobody has one. Undefined until then, as in every game begun before it was built, so that
+   * their state is as it was.
+   */
+  readonly monopolies: Readonly<Partial<Record<Resource, FactionId>>> | undefined
 }
 
 /** The faith a kept Believer develops in Act II (`doctrine.ts`). */
@@ -629,6 +635,7 @@ const NOT_STARTED: CampaignState = {
   seats: undefined,
   feudal: undefined,
   faith: undefined,
+  monopolies: undefined,
 }
 
 /**

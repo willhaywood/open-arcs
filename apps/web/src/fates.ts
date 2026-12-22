@@ -22,7 +22,9 @@ import {
   PARTISAN_OBJECTIVE,
   FOUNDER_OBJECTIVE,
   HEGEMON_OBJECTIVE,
+  MAGNATE_ACT_TWO_OBJECTIVE,
   MAGNATE_OBJECTIVE,
+  MONOPOLIES,
   PACIFIST_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
   PEACEKEEPER_OBJECTIVE,
@@ -35,6 +37,7 @@ import {
   fateOf,
   fatesForSeats,
   isBuilt,
+  monopolist,
   objectiveOf,
   standing,
 } from '@arcs/campaign'
@@ -74,6 +77,10 @@ export interface FateSheet {
   readonly stack?: readonly string[]
   /** The side of the Doctrine card that is up, for a Believer kept for Act II. Absent for any other fate. */
   readonly doctrine?: FaithfulSide
+  /**
+   * Who has each Monopoly, by its card, for a Magnate kept for Act II. Absent for any other fate.
+   */
+  readonly monopolies?: Readonly<Record<string, FactionId | undefined>>
 }
 
 /**
@@ -107,6 +114,7 @@ const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Rec
     advocate: ADVOCATE_ACT_TWO_OBJECTIVE,
     caretaker: CARETAKER_ACT_TWO_OBJECTIVE,
     believer: BELIEVER_ACT_TWO_OBJECTIVE,
+    magnate: MAGNATE_ACT_TWO_OBJECTIVE,
   },
 }
 
@@ -152,6 +160,9 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     }),
     ...(fate === 'believer' ? { stack: faithfulStack(state) } : {}),
     ...(faith === undefined ? {} : { doctrine: faith.doctrine }),
+    ...(info.shared === undefined
+      ? {}
+      : { monopolies: Object.fromEntries(MONOPOLIES.map((m) => [m.id, monopolist(state, m.resource)])) }),
   }
 }
 

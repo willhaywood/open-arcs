@@ -148,6 +148,18 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
       art: fateCardArt(card.id)!,
       note: 'a rule of the Summit, for every player' as string | undefined,
     })),
+    // The cards of its set that any player may come to have: the kept Magnate's Monopolies.
+    ...(info.shared ?? []).map((card) => {
+      const holder = sheet?.monopolies?.[card.id]
+      return {
+        key: card.id,
+        label: card.name,
+        art: fateCardArt(card.id)!,
+        note: (holder === undefined
+          ? 'for whoever has more than half of its resource in play, as the Edicts resolve'
+          : `held by ${holder}`) as string | undefined,
+      }
+    }),
     // The cards it gains in play, not at its setup.
     ...(info.gained ?? []).map((card) => ({
       key: card.id,

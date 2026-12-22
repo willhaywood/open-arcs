@@ -17,6 +17,7 @@ import {
   ADVOCATES_DEMAND,
   CAMPAIGN_MODULE,
   FATE,
+  GAIN_MONOPOLIES,
   IMPERIAL_QUORUM,
   POLICIES,
   POLICY_NAME,
@@ -100,10 +101,10 @@ export function EmpireSheetBody({
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
   const doctrine = faithInForce(state)?.doctrine
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
-  // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing and
-  // Doctrinal Faith by the setups of a Partisan and a Believer kept for Act II. A kept Advocate's
-  // Guild Negotiations and a kept Caretaker's Knowledge Set Free are held with them, and are cards
-  // for the Summit.
+  // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing,
+  // Doctrinal Faith and War Profiteering by the setups of a Partisan, a Believer and a Magnate kept
+  // for Act II. A kept Advocate's Guild Negotiations, a kept Caretaker's Knowledge Set Free and a
+  // kept Magnate's Monopoly Consent are held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
   const added = (held.laws ?? []).map((id) => {
@@ -227,6 +228,18 @@ export function EmpireSheetBody({
                   name: 'Imperial Quorum',
                   kind: 'Edict',
                   note: "The Steward's, resolved in place of Govern the Imperial Reach.",
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, GAIN_MONOPOLIES)
+            ? thumb(
+                {
+                  art: fateCardArt(GAIN_MONOPOLIES)!,
+                  name: 'Gain Monopolies',
+                  kind: 'Edict',
+                  note: "The Magnate's, resolved after the Policy. A player with more than half of a resource takes its Monopoly.",
                 },
                 ' on',
                 'in force',

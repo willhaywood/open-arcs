@@ -126,6 +126,18 @@ export interface RuleHooks {
    */
   readonly alsoHolds?: (state: GameState, faction: FactionId, resource: Resource) => number | undefined
   /**
+   * Whether `faction` keeps the supply of `resource` as a Cartel's holder does (`cartelSupply`):
+   * its tokens stay in the supply for everyone to gain, and count as theirs. The campaign's
+   * Monopolies. With no answer, only a Cartel keeps one.
+   */
+  readonly keepsSupply?: (state: GameState, faction: FactionId, resource: Resource) => boolean | undefined
+  /**
+   * Whether Warlord counts Weapons with the Trophies: each Weapon a player has and each Weapon
+   * Guild card, as the other ambitions count their own. The campaign's War Profiteering. With no
+   * answer, Trophies alone.
+   */
+  readonly warlordCountsWeapons?: (state: GameState) => boolean | undefined
+  /**
    * Power a mode gives `faction` as `ambition` is scored, beside what its place pays and whether or
    * not it placed: the campaign's Banners of Hegemony, 2 for each Banner in a player's Trophies as
    * Warlord is scored. `why` finishes the log's line, after "for". With no answer, none.

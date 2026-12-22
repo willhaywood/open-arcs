@@ -13,9 +13,10 @@
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
  *     a cross to take it back out, and what could be added. The rival answers the same sheet,
  *     with Accept and Refuse under it.
- *   - **A consent.** A deal with a Guild card in it needs the Advocate's, where they are no party
- *     to it. The sheet says so while the deal is drawn up, and the Advocate answers the same sheet
- *     once the rival has. For one forced in the Call to Order, they are shown the card.
+ *   - **A consent.** A deal with a Guild card in it needs the Advocate's, and one with a resource
+ *     in it that of the player who has its Monopoly, where they are no party to it. The sheet says
+ *     so while the deal is drawn up, and each answers the same sheet once the rival has. For one
+ *     forced in the Call to Order, they are shown the card.
  *
  * The engine words every option in full ("yellow cedes a ship in 1-Arrow to blue"). On the sheet
  * the side says who gives, so an option there is only what is given (`summit.ts`).
@@ -27,7 +28,7 @@
  * view draws is a labelled button, not a dead game. Draggable, to see the map a deal is about.
  */
 
-import { campaignState, consentsOf, favorsOf, standing } from '@arcs/campaign'
+import { MONOPOLIES, campaignState, consentOf, consentsOf, favorsOf, standing } from '@arcs/campaign'
 import type { Deal, SummitItem } from '@arcs/campaign'
 import { courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
@@ -37,6 +38,7 @@ import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { asset } from '../assets.js'
+import { fateCardArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { NEGOTIATION_ACTIONS, giftArt, giftPhrase } from '../summit.js'
 import { ESCAPES, owns } from '../surfaces.js'
@@ -283,38 +285,62 @@ function Sheet({
   )
 }
 
+/**
+ * What gives `consenter` a say in the deal: the Advocate over a Guild card, a Monopoly over its
+ * resource.
+ */
+function sayOver(state: GameState, deal: Deal, consenter: FactionId): string {
+  const over = deal.items.filter((item) => consentOf(state, item) === consenter)
+  const resources = [...new Set(over.flatMap((item) => (item.kind === 'resource' ? [item.resource] : [])))]
+  return [
+    ...(over.some((item) => item.kind === 'guild') ? ['the Advocate, for the Guild card'] : []),
+    ...resources.map((r) => `who has the ${r} Monopoly, for the ${r}`),
+  ].join(', and ')
+}
+
 /** Whose consent the deal needs beside its two players', and where that stands. Null for nobody's. */
 function Consents({ state, deal }: { state: GameState; deal: Deal }): JSX.Element | null {
-  const [consent] = deal.waiting ?? consentsOf(state, deal)
-  if (consent === undefined) return null
+  const needed = deal.waiting ?? consentsOf(state, deal)
+  if (needed.length === 0) return null
   return (
-    <p className="sm-note sm-consent">
+    <div className="sm-note sm-consent">
       {deal.waiting === undefined ? (
         <>
-          A Guild card needs the Advocate&rsquo;s consent. If <Who faction={deal.with} /> accepts, <Who faction={consent} /> is
-          asked for it.
+          If <Who faction={deal.with} /> accepts, the deal needs the consent of:
         </>
       ) : (
         <>
-          <Who faction={deal.with} /> has accepted. The deal has a Guild card in it, so it waits for the consent of{' '}
-          <Who faction={consent} />, the Advocate.
+          <Who faction={deal.with} /> has accepted. The deal waits for the consent of:
         </>
       )}
-    </p>
+      <ul>
+        {needed.map((f) => (
+          <li key={f}>
+            <Who faction={f} />, {sayOver(state, deal, f)}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
-/** A Guild card the caller would force out of a rival, for the player whose consent it needs. */
+/** What the caller would force out of a rival, for the player whose consent it needs. */
 function Forced({ state, action }: { state: GameState; action: Action }): JSX.Element | null {
   const item = action['item'] as SummitItem
-  if (item.kind !== 'guild') return null
+  if (item.kind !== 'guild' && item.kind !== 'resource') return null
   const cost = Number(action['cost'])
+  const monopoly = item.kind === 'resource' ? MONOPOLIES.find((m) => m.resource === item.resource) : undefined
   return (
     <div className="sm-forced">
-      <img src={courtArt(item.card, state)} alt={courtCard(item.card).name} />
+      {item.kind === 'guild' ? (
+        <img src={courtArt(item.card, state)} alt={courtCard(item.card).name} />
+      ) : (
+        <img src={fateCardArt(monopoly!.id)!} alt={monopoly!.name} />
+      )}
       <p className="sm-note">
         <Who faction={item.to} /> would return {cost} Favor{cost === 1 ? '' : 's'} to <Who faction={item.from} />, who would
-        have to give up this card. It needs your consent, as the Advocate. Nothing is paid if you refuse.
+        have to give up {item.kind === 'guild' ? 'this card' : `1 ${item.resource}`}. It needs your consent, as{' '}
+        {item.kind === 'guild' ? 'the Advocate' : `you have the ${monopoly!.name}`}. Nothing is paid if you refuse.
       </p>
     </div>
   )

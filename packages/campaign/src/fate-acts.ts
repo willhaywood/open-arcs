@@ -8,9 +8,9 @@
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I and the eight "B" fates for Act II. The Admiral, the
- * Steward, the Partisan, the Advocate, the Caretaker and the Believer, "A" fates, are built for Act
- * II too, for a player who completes their objective and keeps it (docs/29). Any other fate dealt
- * for Act II or Act III is inert (`fateActOf`).
+ * Steward, the Partisan, the Advocate, the Caretaker, the Believer and the Magnate, "A" fates, are
+ * built for Act II too, for a player who completes their objective and keeps it (docs/29). Any
+ * other fate dealt for Act II or Act III is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -29,6 +29,7 @@ import { FOUNDER_ACT_ONE } from './founder.js'
 import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { CARETAKER_ACT_TWO } from './librarians.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
+import { MAGNATE_ACT_TWO } from './monopolies.js'
 import { PACIFIST_ACT_TWO } from './pacifist.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
 import { PATHFINDER_ACT_TWO } from './pathfinder.js'
@@ -71,7 +72,7 @@ export interface FateAct {
 export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
   steward: { 1: STEWARD_ACT_ONE, 2: STEWARD_ACT_TWO },
   founder: { 1: FOUNDER_ACT_ONE },
-  magnate: { 1: MAGNATE_ACT_ONE },
+  magnate: { 1: MAGNATE_ACT_ONE, 2: MAGNATE_ACT_TWO },
   advocate: { 1: ADVOCATE_ACT_ONE, 2: ADVOCATE_ACT_TWO },
   caretaker: { 1: CARETAKER_ACT_ONE, 2: CARETAKER_ACT_TWO },
   partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO },
@@ -115,6 +116,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   advocate: { 2: 26 },
   caretaker: { 2: 27 },
   believer: { 2: 28 },
+  magnate: { 2: 29 },
 }
 
 /**
