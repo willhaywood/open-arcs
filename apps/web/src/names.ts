@@ -33,6 +33,15 @@ export function cleanNames(raw: unknown, factions: readonly FactionId[]): Player
   return names
 }
 
+/** The first seat whose typed name another seat already has, or has as its color. */
+export function repeatedName(typed: PlayerNames, seats: readonly FactionId[]): FactionId | undefined {
+  const kept = Object.fromEntries(seats.map((f) => [f, cleanName(typed[f] ?? '')]))
+  return seats.find((f, i) => {
+    const before = Object.fromEntries(seats.slice(0, i).map((s) => [s, kept[s]!]))
+    return kept[f] !== '' && isTaken(kept[f]!, f, seats, before)
+  })
+}
+
 /** `options` with these names, and without the field at all when nobody has one. */
 export function withNames(options: NewGameOptions, names: PlayerNames): NewGameOptions {
   const { names: _old, ...rest } = options

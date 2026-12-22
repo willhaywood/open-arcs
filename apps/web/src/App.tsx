@@ -24,6 +24,7 @@ import { RaidModal } from './components/RaidModal.js'
 import { Hand } from './components/Hand.js'
 import { LogPanel, TakeBackTally } from './components/LogPanel.js'
 import { TakeBackCallout } from './components/TakeBackCallout.js'
+import { NamesForm } from './components/NamesForm.js'
 import { NewGame } from './components/NewGame.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
@@ -65,12 +66,15 @@ export function App(): JSX.Element {
    */
   const [menuOpen, setMenuOpen] = useState(false)
   const toolbar = useRef<HTMLDivElement>(null)
+  /** Local games: the form that names the players, under the toolbar. */
+  const [namesOpen, setNamesOpen] = useState(false)
   // Leaving a game closes them, so the next game does not open with the last one's sheet up.
   const inGame = result !== null
   useEffect(() => {
     if (!inGame) {
       setEmpireOpen(false)
       setMenuOpen(false)
+      setNamesOpen(false)
     }
   }, [inGame])
   // An open menu closes on a click anywhere else, or on Escape.
@@ -113,6 +117,8 @@ export function App(): JSX.Element {
     if (file === undefined) return
     try {
       store.load(await file.text())
+      // It holds the last game's names.
+      setNamesOpen(false)
     } catch (e) {
       alert(`Could not load: ${(e as Error).message}`)
     }
@@ -200,7 +206,10 @@ export function App(): JSX.Element {
             aria-label="Menu"
             aria-expanded={menuOpen}
             aria-controls="game-menu"
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => {
+              setMenuOpen((v) => !v)
+              setNamesOpen(false)
+            }}
           >
             <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">
               <path d="M0 1h14M0 6h14M0 11h14" stroke="currentColor" strokeWidth="1.6" />
@@ -214,11 +223,23 @@ export function App(): JSX.Element {
             <button className="ghost" onClick={() => setLogOpen((v) => !v)}>
               Log
             </button>
+            {seatView.kind === 'hotseat' ? (
+              <button className="ghost" aria-expanded={namesOpen} onClick={() => setNamesOpen((v) => !v)}>
+                Names
+              </button>
+            ) : null}
             {loadControl}
             <button className="ghost" onClick={() => store.reset()}>
               New game
             </button>
           </div>
+          {namesOpen && seatView.kind === 'hotseat' ? (
+            <NamesForm
+              seats={state.factions}
+              onSave={(typed) => store.setNames(typed)}
+              onClose={() => setNamesOpen(false)}
+            />
+          ) : null}
         </div>
       </header>
 

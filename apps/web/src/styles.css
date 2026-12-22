@@ -619,6 +619,7 @@ button {
 }
 
 .toolbar {
+  position: relative;
   flex: 1 1 0;
   display: flex;
   justify-content: flex-end;
@@ -667,9 +668,6 @@ button {
   display: contents;
 }
 @media (max-width: 1150px) {
-  .toolbar {
-    position: relative;
-  }
   .topbar .menu-toggle {
     display: inline-flex;
     align-items: center;
@@ -692,6 +690,38 @@ button {
   .toolbar-menu.open {
     display: flex;
   }
+}
+/*
+ * Where the buttons are in the row and it has little to spare. A local game has one more of them
+ * than a joined one, and no seat badge to cut the name on the turn badge.
+ */
+@media (min-width: 1151px) and (max-width: 1400px) {
+  .toolbar {
+    gap: 6px;
+  }
+  .topbar .ghost {
+    padding-inline: 8px;
+    letter-spacing: 0.06em;
+  }
+  .turn-badge-who {
+    max-width: 128px;
+  }
+}
+/* A local game's names, where the menu opens on a small screen. */
+.names-form {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 210px;
+  padding: 10px;
+  background: #0b0d13;
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
 }
 .newgame-wrap {
   display: flex;
