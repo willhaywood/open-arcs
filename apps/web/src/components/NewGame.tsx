@@ -23,7 +23,6 @@ import { FATE, FATES, campaignOptions } from '@arcs/campaign'
 import type { FateId } from '@arcs/campaign'
 import { boardsFor, leaderPool, lorePool, maxLorePerPlayer, recordRulesVersion } from '@arcs/engine'
 import type { BotLevel, FactionId, NewGameOptions } from '@arcs/engine'
-import { NAME_MAX, cleanName, isTaken } from '@arcs/server'
 import { useState } from 'react'
 
 import { giveFate, seatedFates } from '../fates.js'
@@ -31,12 +30,13 @@ import type { FatePicks } from '../fates.js'
 import { SETUP_CARDS } from '../setups.js'
 import { store } from '../store.js'
 import { FateReader } from './FateReader.js'
+import { NameBoxes } from './NamesForm.js'
 import { ShareGame } from './ShareGame.js'
 import { MultiplayerClient } from '../multiplayer/client.js'
 import type { CreatedGame } from '../multiplayer/client.js'
 import { MULTIPLAYER_URL, multiplayerEnabled } from '../multiplayer/config.js'
 import { hashFor } from '../multiplayer/link.js'
-import { cleanNames, withNames } from '../names.js'
+import { cleanNames, repeatedName, withNames } from '../names.js'
 import type { PlayerNames } from '../names.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
@@ -83,15 +83,6 @@ function shuffled<T>(items: readonly T[]): T[] {
 export function sharedOptions(options: NewGameOptions): NewGameOptions {
   const { bots: _bots, names: _names, ...rest } = options
   return recordRulesVersion(rest)
-}
-
-/** The first seat whose typed name another seat already has, or has as its color. */
-export function repeatedName(typed: PlayerNames, seats: readonly FactionId[]): FactionId | undefined {
-  const kept = Object.fromEntries(seats.map((f) => [f, cleanName(typed[f] ?? '')]))
-  return seats.find((f, i) => {
-    const before = Object.fromEntries(seats.slice(0, i).map((s) => [s, kept[s]!]))
-    return kept[f] !== '' && isTaken(kept[f]!, f, seats, before)
-  })
 }
 
 export function NewGame(): JSX.Element {
@@ -362,23 +353,12 @@ export function NewGame(): JSX.Element {
 
         <div className="ng-field">
           <span className="ng-label">Names</span>
-          <div className="ng-names">
-            {seats.map((f) => (
-              <input
-                key={f}
-                className="ng-name"
-                style={{ borderColor: colorOf(f), color: colorOf(f) }}
-                value={typed[f] ?? ''}
-                placeholder={f}
-                aria-label={`Name for ${f}`}
-                aria-invalid={repeated === f}
-                maxLength={NAME_MAX}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setTyped((cur) => ({ ...cur, [f]: e.target.value }))}
-              />
-            ))}
-          </div>
+          <NameBoxes
+            seats={seats}
+            typed={typed}
+            repeated={repeated}
+            onType={(f, text) => setTyped((cur) => ({ ...cur, [f]: text }))}
+          />
           {repeated === undefined ? null : (
             <em className="ng-name-note">Two players can't have the same name. Change {repeated}'s to start.</em>
           )}

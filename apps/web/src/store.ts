@@ -46,7 +46,7 @@ import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
 import { buildGameHistory, chapterFollows, scoringReport } from './chapter-report.js'
-import { playerName, showNames, shownNames, withNames } from './names.js'
+import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
 import { gameRegistry } from './registry.js'
@@ -899,6 +899,17 @@ class GameStore {
   async rename(name: string): Promise<RenameOutcome> {
     if (this.session === null) throw new Error('No joined game to set a name in')
     return this.session.rename(name)
+  }
+
+  /**
+   * Set every player's name in a local game: the whole table, and a seat left out goes by its color.
+   * The names go into the options, and so into the save. A joined game's go through `rename`.
+   */
+  setNames(typed: PlayerNames): void {
+    if (this.session !== null || this.options === null) return
+    this.play(withNames(this.options, cleanNames(typed, this.options.factions)))
+    this.emit()
+    this.persist()
   }
 
   private emit(): void {

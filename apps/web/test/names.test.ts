@@ -24,12 +24,22 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../src/App.js'
-import { repeatedName, sharedOptions } from '../src/components/NewGame.js'
+import { NamesForm } from '../src/components/NamesForm.js'
+import { sharedOptions } from '../src/components/NewGame.js'
 import { SeatBadge } from '../src/components/SeatBadge.js'
 import { MultiplayerClient } from '../src/multiplayer/client.js'
 import { POLL_MS } from '../src/multiplayer/session.js'
 import type { SeatView } from '../src/multiplayer/seat.js'
-import { cleanNames, named, namedAsk, playerName, showNames, shownNames, withNames } from '../src/names.js'
+import {
+  cleanNames,
+  named,
+  namedAsk,
+  playerName,
+  repeatedName,
+  showNames,
+  shownNames,
+  withNames,
+} from '../src/names.js'
 import type { PlayerNames } from '../src/names.js'
 import { gameRegistry } from '../src/registry.js'
 import { store } from '../src/store.js'
@@ -143,6 +153,57 @@ describe('names and the game they are in', () => {
     expect(shownNames()).toEqual({ red: 'Alex' })
   })
 
+  it('can be set, changed and cleared during a local game, which goes on where it was', () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    })
+    // A game from before names, some moves in.
+    store.start(OPTIONS)
+    for (let i = 0; i < 12; i++) {
+      const c = store.getSnapshot()!.continue
+      if (c.kind === 'ask') void store.apply(c.actions[0]!)
+    }
+    const before = store.getSnapshot()!
+
+    store.setNames({ red: ' Alex ', blue: 'Sam' })
+    expect(shownNames()).toEqual({ red: 'Alex', blue: 'Sam' })
+    // Red changes, blue goes back to the color, yellow gets one.
+    store.setNames({ red: 'Kim', yellow: 'Jo', blue: '' })
+    expect(shownNames()).toEqual({ red: 'Kim', yellow: 'Jo' })
+    expect(store.getSnapshot()).toBe(before)
+
+    // A refresh, and then an undo, which replays from the options.
+    store.load([...kept.values()][0]!)
+    expect(shownNames()).toEqual({ red: 'Kim', yellow: 'Jo' })
+    expect(store.getSnapshot()!.state.log).toEqual(before.state.log)
+    expect(store.getSnapshot()!.state.journal).toEqual(before.state.journal)
+    store.undo()
+    expect(store.getSnapshot()!.state.journal).toHaveLength(before.state.journal.length - 1)
+    expect(shownNames()).toEqual({ red: 'Kim', yellow: 'Jo' })
+
+    store.setNames({})
+    expect(shownNames()).toEqual({})
+    expect(JSON.parse(store.toJSON()!).options).not.toHaveProperty('names')
+  })
+
+  it('are set in a local game by a form with a box a seat, filled in', () => {
+    const app = (): string => renderToStaticMarkup(createElement(App))
+    expect(app()).not.toContain('>Names</button>')
+    store.start(OPTIONS)
+    expect(app()).toContain('>Names</button>')
+    show({ red: 'Alex', blue: 'Sam' })
+    const form = renderToStaticMarkup(createElement(NamesForm, { seats: SEATS, onSave: () => {}, onClose: () => {} }))
+    expect([...form.matchAll(/aria-label="Name for (\w+)"[^>]*? value="(.*?)"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['red', 'Alex'],
+      ['yellow', ''],
+      ['blue', 'Sam'],
+      ['white', ''],
+    ])
+  })
+
   it('change nothing in the journal, the log or the state', () => {
     const play = (options: NewGameOptions): RuleResult => {
       store.start(options)
@@ -191,6 +252,11 @@ describe('names in a joined game', () => {
     expect((await server.read(game.gameId, 0))?.options).toEqual(OPTIONS)
 
     expect(await store.rename('')).toMatchObject({ ok: true })
+    expect(shownNames()).toEqual({ red: 'Alex' })
+
+    // The whole table's names are a local game's to set: here each seat sets its own.
+    expect(renderToStaticMarkup(createElement(App))).not.toContain('>Names</button>')
+    store.setNames({ red: 'Sam' })
     expect(shownNames()).toEqual({ red: 'Alex' })
   })
 
