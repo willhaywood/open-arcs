@@ -302,6 +302,16 @@ capability every host has. The Node + Postgres pivot in 4b serves `dist` from `e
 CDN in front of it, and rule 2 is untouched either way, because the client asks for `/games/...`
 without an opinion about who answers.
 
+### UAT and production
+
+A push to main deploys to https://uat.open-arcs.dev. Production, which is https://open-arcs.dev and
+GitHub Pages, is released by hand: Actions > Deploy > Run workflow, on main. Until PR #187 every
+push to main went straight to production.
+
+UAT is a second Worker with its own storage, so a game started on one does not exist on the other,
+and a rules change can be played on UAT before any stored game in production replays under it. To
+try a production game there, save it to a file and load the file on UAT as a local game.
+
 ### Unset, empty, and set
 
 `VITE_MULTIPLAYER_URL` has three states, and the distinction that matters is unset versus empty:

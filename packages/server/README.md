@@ -82,8 +82,16 @@ deliberate act.
 
 ## Deploying
 
-```bash
-npm run deploy --workspace @arcs/server
-```
+Both by `.github/workflows/deploy.yml`:
 
-Needs a Cloudflare account and `wrangler login`. Not done yet.
+| | Address | Deployed by |
+| --- | --- | --- |
+| UAT | https://uat.open-arcs.dev | every push to main |
+| Production | https://open-arcs.dev | Actions > Deploy > Run workflow, on main |
+
+They are two Workers with separate games (`[env.uat]` in `wrangler.toml`). A release takes main as
+it stands. To go back to an earlier release, re-run its run in Actions, or roll the Worker back in
+the Cloudflare dashboard.
+
+`npm run deploy` from the root still releases to production from a laptop. It needs `wrangler login`
+and skips the workflow's art trim, so prefer the workflow.

@@ -1,4 +1,13 @@
-# Publish the site to two places, from one push.
+# Publish the site: to UAT on every push to main, to production only by hand.
+#
+#   - **A push to main** deploys to https://uat.open-arcs.dev and nowhere else.
+#   - **Actions > Deploy > Run workflow**, on main, releases main to production: the Worker behind
+#     https://open-arcs.dev, and GitHub Pages. From any other branch it does nothing.
+#
+# UAT is a Worker of its own (`[env.uat]` in packages/server/wrangler.toml) with its own games, so
+# nothing done there reaches a game in production.
+#
+# Production is two places, from one release:
 #
 #   - **Cloudflare** — one Worker serving the client *and* the multiplayer API on the same origin.
 #     This is the real deployment: docs/17 section 4c. Served from the domain root, so no
@@ -12,10 +21,13 @@
 # is ever misconfigured. The two builds differ in both environment variables, so they cannot share a
 # build step; they are separate jobs and run in parallel.
 name: Deploy
+run-name: ${{ github.event_name == 'push' && 'Deploy to UAT' || 'Release to production' }}
 
 on:
+  # UAT.
   push:
     branches: [main]
+  # Production.
   workflow_dispatch:
 
 # Least privilege: the deploy needs to publish Pages and prove its identity, nothing else.
@@ -24,15 +36,21 @@ permissions:
   pages: write
   id-token: write
 
-# Let a running deploy finish rather than cancelling it half-published.
+# Let a running deploy finish rather than cancelling it half-published. UAT and production queue
+# apart: a group holds one waiting run, so in a shared one a push would drop a waiting release.
 concurrency:
-  group: deploy
+  group: deploy-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   # --- Cloudflare: the client and the API, one origin -------------------------------------------
   cloudflare:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Records which commit is on each, under Deployments on the repo's front page.
+    environment:
+      name: ${{ github.event_name == 'push' && 'uat' || 'production' }}
+      url: ${{ github.event_name == 'push' && 'https://uat.open-arcs.dev' || 'https://open-arcs.dev' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -111,6 +129,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Empty is the top level of wrangler.toml, which is production.
+          WRANGLER_ENV: ${{ github.event_name == 'push' && 'uat' || '' }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::notice::CLOUDFLARE_API_TOKEN is not set — skipping the Worker deploy."
@@ -124,10 +144,11 @@ jobs:
           if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             unset CLOUDFLARE_ACCOUNT_ID
           fi
-          npx wrangler deploy --config packages/server/wrangler.toml
+          npx wrangler deploy --config packages/server/wrangler.toml --env "$WRANGLER_ENV"
 
-  # --- GitHub Pages: the same client, hotseat only ----------------------------------------------
+  # --- GitHub Pages: the same client, hotseat only. Production only -----------------------------
   build:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
