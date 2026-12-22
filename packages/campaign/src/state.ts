@@ -447,8 +447,9 @@ export interface CampaignState {
    * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
    * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and by their
    * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`), the kept Partisan's Partisan
-   * Seizing (`peoples-hero.ts`), the kept Believer's Doctrinal Faith (`doctrine.ts`) and the kept
-   * Magnate's War Profiteering (`monopolies.ts`). The three cards for the Summit are held here too:
+   * Seizing (`peoples-hero.ts`), the kept Believer's Doctrinal Faith (`doctrine.ts`), the kept
+   * Magnate's War Profiteering (`monopolies.ts`) and the kept Founder's Commonwealth Ambition and
+   * Membership (`commonwealth.ts`). The three cards for the Summit are held here too:
    * the kept Advocate's Guild Negotiations (`advocates-demand.ts`), the kept Caretaker's Knowledge
    * Set Free (`librarians.ts`) and the kept Magnate's Monopoly Consent. Undefined while there are
    * none, as in every game begun before the first was built, so that their state is as it was.
@@ -499,6 +500,22 @@ export interface CampaignState {
    * their state is as it was.
    */
   readonly monopolies: Readonly<Partial<Record<Resource, FactionId>>> | undefined
+  /**
+   * The Commonwealth, from a kept Founder's setup on (`commonwealth.ts`). Undefined until then, as
+   * in every game begun before it was built, so that their state is as it was.
+   */
+  readonly commonwealth: Commonwealth | undefined
+}
+
+/** The Commonwealth a kept Founder leads in Act II (`commonwealth.ts`). */
+export interface Commonwealth {
+  /** Its Members, in seat order. One who harms a Free building leaves it for good. */
+  readonly members: readonly FactionId[]
+  /**
+   * The ambition whose box has the Commonwealth Ambition marker, or undefined while the Founder has
+   * it.
+   */
+  readonly marker: Ambition | undefined
 }
 
 /** The faith a kept Believer develops in Act II (`doctrine.ts`). */
@@ -636,6 +653,7 @@ const NOT_STARTED: CampaignState = {
   feudal: undefined,
   faith: undefined,
   monopolies: undefined,
+  commonwealth: undefined,
 }
 
 /**

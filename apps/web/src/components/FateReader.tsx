@@ -14,7 +14,7 @@
  * cards. One whose Act II is not built is read by its Fate card and its Act II objective card alone.
  */
 
-import { DOCTRINAL_FAITH, FATE, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
+import { DOCTRINAL_FAITH, FATE, MEMBER_TITLES, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
 import type { FateActInfo, FateId } from '@arcs/campaign'
 import { SPREADING_THE_FAITH, courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
@@ -112,13 +112,13 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
               : `${sheet.doctrine}, until Set Doctrine turns it over`) as string | undefined,
           },
         ]),
-    // The titles one of its laws gives: the Warden's six Lords, each held with its cluster's Seat.
-    ...(info.titles ?? []).map((title) => ({
-      key: title.id,
-      label: title.name,
-      art: fateCardArt(title.id)!,
-      note: 'held by the player whose city has the Seat of its cluster' as string | undefined,
-    })),
+    // The titles one of its laws gives: the Warden's six Lords, each held with its cluster's Seat,
+    // and the kept Founder's two, of which a player may lose the Member's.
+    ...(info.titles ?? []).map((title) => {
+      const members = title.id === MEMBER_TITLES[0] ? sheet?.members : undefined
+      const held = members === undefined ? title.held : `by ${members.length === 0 ? 'nobody now' : members.join(', ')}`
+      return { key: title.id, label: title.name, art: fateCardArt(title.id)!, note: `held ${held}` as string | undefined }
+    }),
     // The Believer's Faithful stack, by its top card: the next one Spreading the Faith's Teach
     // attaches. Before a game it is all nine, the 9 on top; once empty there is nothing to show.
     ...(info.abilities?.some((ability) => ability.id === SPREADING_THE_FAITH) !== true || sheet?.stack?.length === 0

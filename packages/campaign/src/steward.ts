@@ -42,6 +42,7 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { armisticeAt } from './commonwealth.js'
 import type { FateAct } from './fate-acts.js'
 import { campaignState, isFirstRegent, isRegent, withCampaignState } from './state.js'
 
@@ -177,7 +178,8 @@ export function bargainAsk(state: GameState, action: Action): Continue {
  *
  * The rival secures through the rules, whatever the card is, so a Vox card resolves for them and
  * the Council is theirs. Every other player's agents are sent home first, which leaves the rival
- * nothing to capture.
+ * nothing to capture. An Armistice there has the rival move every agent to other cards before they
+ * take the card (`commonwealth.ts`), so they would capture nobody and none goes home.
  */
 export function performBargain(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
@@ -190,7 +192,8 @@ export function performBargain(state: GameState, action: Action): RuleResult {
 
   let figures = state.figures
   let returned = 0
-  for (const id of contentsOf(state.figures, Location.court(slot))) {
+  const captured = armisticeAt(state, slot) === undefined ? contentsOf(state.figures, Location.court(slot)) : []
+  for (const id of captured) {
     const owner = parseFigureId(id).color
     if (owner === rival) continue
     figures = move(figures, id, Location.reserve(owner))

@@ -27,7 +27,7 @@
  * anticipated is just the shelf staying open.
  */
 
-import { seatCities } from '@arcs/campaign'
+import { armisticeAt, seatCities } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useState } from 'react'
@@ -115,6 +115,19 @@ const COPY: Record<string, { title: string; note: string }> = {
     title: 'Attach',
     note: 'Librarians is attached to the card you choose, and whoever secures that card takes both.',
   },
+  // Campaign: the kept Founder's Call for Armistice, and the agents on a card secured with one.
+  'campaign/armistice-attach': {
+    title: 'Call for Armistice',
+    note:
+      'An Armistice is attached to the card you choose. While it is in the Court, Members of the ' +
+      'Commonwealth cannot harm each other or Free buildings.',
+  },
+  'campaign/armistice-move': {
+    title: 'Armistice',
+    note:
+      'Every agent on the card you are securing goes to another Court card, one at a time, and you ' +
+      'capture nobody. Then you take the card, and the Armistice goes back under its edict.',
+  },
 }
 
 /**
@@ -160,6 +173,19 @@ export function noSeatNote(state: GameState, action: Action): string {
   return open ? '' : ' You control no city now that can take a Seat, so none would be placed.'
 }
 
+/**
+ * Securing or ransacking a card with an Armistice captures nobody, so where one is offered the
+ * shelf says what happens first.
+ */
+export function armisticeNote(state: GameState, actions: readonly Action[]): string {
+  const warned = actions.some(
+    (a) => (a.type === 'action/secure' || a.type === 'action/ransack') && armisticeAt(state, a['slot'] as number) !== undefined,
+  )
+  return warned
+    ? ' From a card with an Armistice you capture nobody: you move its agents to other Court cards first.'
+    : ''
+}
+
 export function CardShelf({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const [reading, setReading] = useState<string | null>(null)
   const drag = useModalDrag()
@@ -197,15 +223,18 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                 <button
                   className="shelf-item"
                   title={
-                    // A Bargain's label names who secures and how often you then influence, and a
-                    // Recover's, a Teach's or Librarians' names the card it attaches.
+                    // A Bargain's label names who secures and how often you then influence, a
+                    // Recover's, a Teach's or Librarians' the card it attaches, and an Armistice's
+                    // whose agent moves.
                     action.type === 'campaign/bargain' ||
                     action.type === 'campaign/recover' ||
                     action.type === 'campaign/liaison-attach' ||
                     action.type === 'campaign/teach' ||
                     action.type === 'campaign/claim-fief' ||
                     action.type === 'campaign/librarians-draw' ||
-                    action.type === 'campaign/librarians-attach'
+                    action.type === 'campaign/librarians-attach' ||
+                    action.type === 'campaign/armistice-attach' ||
+                    action.type === 'campaign/armistice-move'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }
@@ -266,7 +295,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
 
         <p className="da-note">
           {copy.note}
-          {noSeatNote(state, items[0]!.action)} Use the magnifier to read a card without acting on it.
+          {noSeatNote(state, items[0]!.action)}
+          {armisticeNote(state, items.map((i) => i.action))} Use the magnifier to read a card without acting on it.
         </p>
       </div>
 

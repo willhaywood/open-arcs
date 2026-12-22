@@ -69,10 +69,13 @@ import {
   IMPERIAL_QUORUM,
   SEATS_AND_FIEFS,
   WARDEN_OBJECTIVE,
+  armisticeAt,
+  armisticeStands,
   bannerSystems,
   bannersInSupply,
   bannersOnMap,
   boardPieces,
+  callerForArmistice,
   brokenWorlds,
   FRAGMENTS,
   fragmentsOnMap,
@@ -117,6 +120,9 @@ import {
   witnessSystems,
   witnessesAt,
   witnessesOnMap,
+  commonwealthOn,
+  freedCities,
+  membersOf,
 } from '../src/index.js'
 
 import { UNSTABLE as UNSTABLE_OF, golemKind, golemsHeld } from '../src/caretaker.js'
@@ -870,6 +876,64 @@ describe('the Magnate\'s saves', () => {
     expect(monopolist(force.state, resource)).toBe('red')
     const taken = applyExternal(force.result, paid, registry).state
     expect(resourcesHad(taken, force.faction, resource)).toBe(resourcesHad(force.state, force.faction, resource) + 1)
+  })
+
+  it('seven of a Founder kept for Act II: the choice, the marker, an Armistice attached and one secured, a Disgrace, and two scorings', () => {
+    expect(readdirSync(DIR).filter((f) => f.startsWith('kept-founder-')).sort()).toEqual([
+      'kept-founder-attach.json',
+      'kept-founder-beaten.json',
+      'kept-founder-choose.json',
+      'kept-founder-disgrace.json',
+      'kept-founder-mark.json',
+      'kept-founder-move.json',
+      'kept-founder-score.json',
+    ])
+    const parked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, state: result.state, faction: result.continue.faction, actions: result.continue.actions }
+    }
+    const answered = ({ result, actions }: ReturnType<typeof parked>, i = 0) => applyExternal(result, actions[i]!, registry)
+    const choice = parked('kept-founder-choose.json')
+    expect(choice.faction).toBe('red')
+    expect(choice.actions.map((a) => a['fate'])).toEqual(['founder', 'planet-breaker'])
+
+    const mark = parked('kept-founder-mark.json')
+    expect([mark.faction, mark.actions.map((a) => a.type)]).toEqual(['red', ['campaign/commonwealth-mark', 'action/skip']])
+    expect([commonwealthOn(mark.state), commonwealthOn(answered(mark).state)]).toEqual([undefined, 'Tycoon'])
+
+    const attach = parked('kept-founder-attach.json')
+    expect(attach.faction).toBe(callerForArmistice(attach.state))
+    expect([armisticeStands(attach.state), armisticeStands(answered(attach).state)]).toEqual([false, true])
+
+    const moving = parked('kept-founder-move.json')
+    const slot = (moving.actions[0]!['then'] as Action)['slot'] as number
+    expect(armisticeAt(moving.state, slot)).toBeDefined()
+    const agents = contentsOf(moving.state.figures, Location.court(slot)).length
+    let after = moving.result
+    for (let i = 0; i < agents; i++) {
+      if (after.continue.kind !== 'ask') throw new Error('the agents stopped being asked about')
+      after = applyExternal(after, after.continue.actions[0]!, registry)
+    }
+    expect(contentsOf(after.state.figures, Location.court(slot))).toEqual([])
+    expect(armisticeAt(after.state, slot)).toBeUndefined()
+
+    const disgrace = parked('kept-founder-disgrace.json')
+    expect(disgrace.actions.every((a) => a.type !== 'battle/roll' || a['enemy'] === 'free')).toBe(true)
+    expect(membersOf(disgrace.state)).toContain(disgrace.faction)
+
+    const score = parked('kept-founder-score.json')
+    expect(score.actions).toHaveLength(1)
+    expect(commonwealthOn(score.state)).toBe('Warlord')
+    // 6 for the Commonwealth's three Members, and the Free cities as the chapter ends.
+    const scored = answered(score).state
+    expect(objectiveOf(scored, 'red')).toBe(objectiveOf(score.state, 'red')! - 6 - freedCities(scored))
+
+    const beaten = parked('kept-founder-beaten.json')
+    expect(beaten.actions).toHaveLength(1)
+    expect(membersOf(beaten.state)).not.toContain('blue')
+    // The act ends with it, and halves everyone's Power.
+    expect(answered(beaten).state.log).toContain('blue won Empath against the Commonwealth for 26 power')
   })
 
   it('two for the Admiral, blue: Use Imperial Foundries with a ship to replace, and Imperial ships to move alone', () => {

@@ -256,6 +256,18 @@ advances 1 for each Monopoly red has. In `kept-magnate-consent.json` a deal with
 has been accepted, and waits for red, who has its Monopoly. In `kept-magnate-force.json` a player
 holding Favors may force a resource out of a rival, with red's consent asked for or paid for.
 
+The `kept-founder-` games are games of three with red the Founder, who plays until they complete
+the objective, and then on into Act II with red keeping the fate and everyone attaching Armistices,
+securing, and battling the Free States. `kept-founder-choose.json` is the choice itself, the Founder
+beside the fate drawn. In `kept-founder-mark.json` red has declared Tycoon: click its flag on the
+ambition track to put the Commonwealth Ambition marker there. `kept-founder-attach.json` is Call for
+Armistice, asked of the Member with the least Power. In `kept-founder-move.json` a card with an
+Armistice is being secured, and each agent on it goes to another Court card. In
+`kept-founder-disgrace.json` a Member is at the dice of a battle with the Free States, which ends
+their membership. In `kept-founder-score.json` the next click ends the chapter, the Commonwealth
+wins the marked ambition, and its Power is split; in `kept-founder-beaten.json` a player outside it
+wins, for twice the Power.
+
 The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a
 Flagship at the act's setup. `flagship-place.json` is on the question that asks: click a system
 with red's pieces. `flagship-board.json` is the same game at Act II's first chapter, with the
@@ -411,6 +423,13 @@ where the Hull is open once its Armor is gone.
 | `kept-magnate-score.json` | red Magnate, yellow Advocate, blue Steward | the end of Act II, chapter 3: the one answer left ends it, and red advances their objective 1 for their Monopoly: 10 to go | 13 | 773 |
 | `kept-magnate-consent.json` | red Magnate, yellow Advocate, blue Steward | a Summit in Act II, chapter 3: blue accepted yellow's deal, which moves Material, so it waits for red's consent | 13 | 649 |
 | `kept-magnate-force.json` | red Magnate, yellow Advocate, blue Steward | a Call to Order in Act II, chapter 3: blue may force 1 Material out of yellow, with red's consent asked for, or paid for with 1 of red's Favors | 313 | 888 |
+| `kept-founder-choose.json` | red Founder, yellow Magnate, blue Steward | red, who completed the Founder's objective, choosing a fate for Act II: the Founder to keep, or the Planet Breaker | 14 | 381 |
+| `kept-founder-mark.json` | red Founder, yellow Magnate, blue Steward | red's declaration of Tycoon in Act II, chapter 1: the Commonwealth Ambition marker may go on it | 14 | 450 |
+| `kept-founder-attach.json` | red Founder, yellow Magnate, blue Steward | Call for Armistice in Act II, chapter 1: yellow, the Member with the least Power, may attach an Armistice to a Court card | 14 | 447 |
+| `kept-founder-move.json` | red Founder, yellow Magnate, blue Steward | yellow securing Political Intrigue in Act II, chapter 3, with an Armistice attached: each of the 4 agents on it goes to another Court card | 14 | 859 |
+| `kept-founder-disgrace.json` | red Founder, yellow Magnate, blue Steward | yellow, a Member of the Commonwealth, choosing dice against the Free States in 6-Arrow in Act II, chapter 3: the battle ends their membership | 14 | 751 |
+| `kept-founder-score.json` | red Founder, yellow Magnate, blue Steward | the end of Act II, chapter 1: the one answer left scores it, and red advances their objective 6 for the Commonwealth winning Warlord, with 3 in it: 8 to go | 14 | 519 |
+| `kept-founder-beaten.json` | red Founder, yellow Magnate, blue Steward | the end of Act II, chapter 3: the one answer left scores it, and blue wins Empath against the Commonwealth for 26 power | 59 | 872 |
 | `flagship-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, the Pathfinder, at its Act II setup: a system with their pieces for its Flagship (4 offered) | 443 | 803 |
 | `flagship-board.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act II's first chapter, red's first question: red's Flagship in 2-Arrow, with a starport on the Slipstream Drive and a city on the Hull on its board | 443 | 817 |
 | `flagship-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red at a Build, their Flagship in 2-Arrow, a Psionic planet: the Control Array and the Hull Armor open on its board, a ship at the Flagship and one at a Free starport | 443 | 824 |

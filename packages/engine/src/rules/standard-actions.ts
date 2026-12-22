@@ -1669,7 +1669,8 @@ function performBuild(
   // "Anyone other than you" is every color, not only the players; in a base game they are the same.
   const contested =
     state.colors.some((c) => c !== faction && rules(state, c, system)) &&
-    !(piece === 'Ship' && hasLore(state, faction, HIDDEN_HARBORS))
+    !(piece === 'Ship' && hasLore(state, faction, HIDDEN_HARBORS)) &&
+    state.hooks.buildsFresh?.(state, faction, piece, system, starport) !== true
   // The Starport that produced this Ship is spent for the rest of the turn.
   const workedThisTurn =
     starport === undefined ? state.workedThisTurn : [...state.workedThisTurn, starport]

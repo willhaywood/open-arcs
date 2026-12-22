@@ -98,6 +98,7 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId, Tracker } from '@arcs/engine'
 
+import { disgrace, harmDisgraces } from './commonwealth.js'
 import { COURT_SCRAP } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { gainFlagship } from './flagship.js'
@@ -418,6 +419,15 @@ export function breakReady(state: GameState, faction: FactionId): boolean {
   )
 }
 
+/**
+ * Whether Break World would now cost `faction` their title as a Member of the Commonwealth, for a
+ * table that warns of it: a Free building is on the Hammer token's planet.
+ */
+export function breakDisgraces(state: GameState, faction: FactionId): boolean {
+  const token = hammerToken(state)
+  return token !== undefined && breakable(state, token).some((id) => harmDisgraces(state, faction, parseFigureId(id).color))
+}
+
 /** The Refugees card that `alt` resettles with, or undefined for any other alt. */
 const resettleCard = (alt: string): string | undefined =>
   alt.startsWith('resettle-') ? alt.slice('resettle-'.length) : undefined
@@ -580,7 +590,10 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
   )
   // 1. "All players Provoke Outrage of this planet's type", from the Planet Breaker in turn order.
   for (const f of [faction, ...rivalsAfter(next, faction)]) next = provokeOutrage(next, f, type)
+  // A Free building destroyed is one harmed, which a Member of the Commonwealth is Disgraced for.
+  const freeStood = breakable(next, system).some((id) => parseFigureId(id).color === 'free')
   next = buildingsOntoCard(next, system)
+  if (freeStood) next = disgrace(next, faction)
   next = refugeesToCourt(next, type)
   next = scrapGuilds(next, type)
   // The holder of the Hammer who breaks the planet is the Planet Breaker unless they gave it away.

@@ -50,6 +50,7 @@ import { join } from 'node:path'
 import {
   EVENT_CONTINUE,
   FATE,
+  armisticeAt,
   bannersOnMap,
   boardPieces,
   campaignOptions,
@@ -68,6 +69,7 @@ import {
   FRAGMENTS,
   hammerToken,
   heroOutrages,
+  harmDisgraces,
   harmProvokes,
   POLICY_NAME,
   golemGate,
@@ -75,6 +77,7 @@ import {
   hoardTokens,
   inFiefOf,
   leagueTokens,
+  membersOf,
   monopoliesOf,
   monopolist,
   oathForbidsWar,
@@ -157,7 +160,10 @@ const PARTISAN_SEEDS = 600
 /** Games tried for the Magnate's Resolution saves (`magnateResolution`). */
 const MAGNATE_SEEDS = 600
 
-/** Games tried for the Founder's Resolution saves (`founderResolution`). */
+/**
+ * Games tried for the Founder's Resolution saves, and for the ones that keep it
+ * (`founderResolution`).
+ */
 const FOUNDER_SEEDS = 600
 
 /** Games tried for the Caretaker's Resolution saves (`caretakerResolution`). */
@@ -2787,6 +2793,98 @@ function keptMagnate(): Parked[] {
 }
 
 /**
+ * The Founder kept for Act II (docs/29 section 9), in games of three with red the Founder. The
+ * search plays on from each Act I in which red completes the objective, as the other kept fates'
+ * does, with red declaring and putting the Commonwealth Ambition marker down at each chance, and
+ * everyone attaching Armistices, securing, and battling the Free States. Seven saves, each from the
+ * first game that reaches it: the choice of the Founder to keep; the marker's question; Call for
+ * Armistice; a card secured with an Armistice, with agents of two players to move; the dice of a
+ * Member about to battle the Free States; and the one answer left before a chapter's end that the
+ * Commonwealth wins, and before one that a player outside it does.
+ */
+function keptFounder(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'founder', yellow: 'magnate', blue: 'steward' }
+  const keys = ['choose', 'mark', 'attach', 'move', 'disgrace', 'score', 'beaten'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const uniting = (ask: Ask, state: GameState, seed: number, i: number): Action => {
+    const secures = ask.actions.filter((a) => a.type === 'action/secure')
+    const picks = [
+      ask.actions.filter((a) => a.type === 'campaign/commonwealth-mark'),
+      ask.actions.filter((a) => a.type === 'ambition/declare'),
+      ask.actions.filter((a) => a.type === 'campaign/armistice-attach'),
+      secures.filter((a) => armisticeAt(state, a['slot'] as number) !== undefined),
+      secures,
+      ask.actions.filter((a) => a.type === 'battle/target' && a['enemy'] === 'free'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+    ].find((some) => some.length > 0)
+    return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+  }
+  for (let seed = 1; seed <= FOUNDER_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const { state } = r
+        const chapter = `Act II, chapter ${state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-founder-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'founder')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Founder's objective, choosing a fate for Act II: the Founder to keep, or the ${drawn.join(' or the ')}`)
+        }
+        const first = ask.actions[0]!
+        if (first.type === 'campaign/commonwealth-mark') {
+          park('mark', `red's declaration of ${String(first['ambition'])} in ${chapter}: the Commonwealth Ambition marker may go on it`)
+        }
+        if (first.type === 'campaign/armistice-attach' && ask.actions.length > 2) {
+          park('attach', `Call for Armistice in ${chapter}: ${ask.faction}, the Member with the least Power, may attach an Armistice to a Court card`)
+        }
+        if (first.type === 'campaign/armistice-move' && ask.actions.length > 1) {
+          const slot = (first['then'] as Action)['slot'] as number
+          const on = contentsOf(state.figures, Location.court(slot)).map((id) => parseFigureId(id).color)
+          if (new Set(on).size > 1) {
+            const card = courtCard(contentsOf(state.courtCards, CourtPile.slot(slot))[0]!).name
+            park('move', `${ask.faction} securing ${card} in ${chapter}, with an Armistice attached: each of the ${on.length} agents on it goes to another Court card`)
+          }
+        }
+        const roll = ask.actions.find((a) => a.type === 'battle/roll')
+        if (roll !== undefined && harmDisgraces(state, ask.faction, roll['enemy'] as ColorId) && membersOf(state).length === 3) {
+          park('disgrace', `${ask.faction}, a Member of the Commonwealth, choosing dice against the Free States in ${String(roll['system'])} in ${chapter}: the battle ends their membership`)
+        }
+        const next = applyExternal(r, kept ?? uniting(ask, state, seed + 1000 * again, i), registry)
+        // One answer alone, so that any player's next click reaches it.
+        if (ask.actions.length === 1) {
+          const lines = next.state.log.slice(state.log.length)
+          const paid = lines.find((l) => l.startsWith('red advanced their objective') && l.includes('the Commonwealth winning'))
+          if (paid !== undefined) park('score', `the end of ${chapter}: the one answer left scores it, and ${paid.replace('advanced', 'advances')}`)
+          const beat = lines.find((l) => l.includes(' against the Commonwealth for '))
+          if (beat !== undefined) park('beaten', `the end of ${chapter}: the one answer left scores it, and ${beat.replace(' won ', ' wins ')}`)
+        }
+        r = next
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Founder kept in ${FOUNDER_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
  * The Planet Breaker's Breaking Worlds (docs/26 PR H5), in games of three as for its Fragments,
  * walked by a player who hurries the Planet Breaker on to the Planet Hammer, Prepares and Breaks,
  * and sends a rival after the Refugees card the break brings into the Court. Five saves, each from
@@ -3355,7 +3453,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3627,6 +3725,18 @@ const readme = [
   'advances 1 for each Monopoly red has. In `kept-magnate-consent.json` a deal with a resource in it',
   'has been accepted, and waits for red, who has its Monopoly. In `kept-magnate-force.json` a player',
   'holding Favors may force a resource out of a rival, with red\'s consent asked for or paid for.',
+  '',
+  'The `kept-founder-` games are games of three with red the Founder, who plays until they complete',
+  'the objective, and then on into Act II with red keeping the fate and everyone attaching Armistices,',
+  'securing, and battling the Free States. `kept-founder-choose.json` is the choice itself, the Founder',
+  'beside the fate drawn. In `kept-founder-mark.json` red has declared Tycoon: click its flag on the',
+  'ambition track to put the Commonwealth Ambition marker there. `kept-founder-attach.json` is Call for',
+  'Armistice, asked of the Member with the least Power. In `kept-founder-move.json` a card with an',
+  'Armistice is being secured, and each agent on it goes to another Court card. In',
+  '`kept-founder-disgrace.json` a Member is at the dice of a battle with the Free States, which ends',
+  'their membership. In `kept-founder-score.json` the next click ends the chapter, the Commonwealth',
+  'wins the marked ambition, and its Power is split; in `kept-founder-beaten.json` a player outside it',
+  'wins, for twice the Power.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

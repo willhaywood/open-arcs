@@ -18,12 +18,18 @@ import type { RuleResult } from './dispatch.js'
 import type { DieRoll } from './dice.js'
 import type { LeadersAndLoreOptions } from './leaders.js'
 import type { Suit } from './cards.js'
-import type { ColorId, FactionId, FigureId, LocationId, SystemId } from './ids.js'
+import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from './ids.js'
 import type { Resource } from './resources.js'
 import type { Rng } from './rng.js'
 import type { EntityId, Tracker } from './tracker.js'
 
 export type RuleModuleId = string
+
+/** Players an ambition is scored for as one (`RuleHooks.scoresAsOne`), and what they are called. */
+export interface ScoringGroup {
+  readonly name: string
+  readonly members: readonly FactionId[]
+}
 
 /**
  * The places a mode other than the base game changes a base rule (docs/23 section 3).
@@ -98,6 +104,18 @@ export interface RuleHooks {
    * Base: no; a Build needs a Loyal piece in the system (rulebook 7.2.1).
    */
   readonly mayBuildIn?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
+  /**
+   * Whether a `piece` that `faction` builds in `system` is fresh even where another color controls
+   * it, `starport` being the one a ship is built at. The campaign's Commonwealth Membership, by a
+   * Free building. With no answer, it is damaged there (rulebook 7.2.2).
+   */
+  readonly buildsFresh?: (
+    state: GameState,
+    faction: FactionId,
+    piece: Piece,
+    system: SystemId,
+    starport?: FigureId,
+  ) => boolean | undefined
   /** Whether `faction` may tax a city it does not own. Base: a rival's, in a system it rules. */
   readonly mayTax?: (
     state: GameState,
@@ -153,6 +171,13 @@ export interface RuleHooks {
    * Peace, on Warlord. With no answer, a place pays.
    */
   readonly scoresPower?: (state: GameState, faction: FactionId, ambition: Ambition) => boolean | undefined
+  /**
+   * The players `ambition` is scored for as if they were one (`scoreAsOne`): the campaign's
+   * Commonwealth, where its marker is. Their counts are put together to rank them, only an untied
+   * first place pays, and what the group wins is split evenly among `members`. With no answer,
+   * every player ranks and is paid alone.
+   */
+  readonly scoresAsOne?: (state: GameState, ambition: Ambition) => ScoringGroup | undefined
   /**
    * Whether `faction` may declare `ambition`, wherever a declaration is offered: a played card,
    * a card that declares, or a Prelude that does. `false` leaves it out. The campaign's Oath of

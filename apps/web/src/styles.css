@@ -6808,6 +6808,22 @@ button {
   font-size: 12.5px;
   color: var(--muted);
 }
+/* Campaign: how an ambition with the Commonwealth Ambition marker came out, above its awards. */
+.il-commonwealth {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.il-commonwealth b {
+  color: var(--gold);
+}
+.il-commonwealth-mark {
+  width: 26px;
+}
 /*
  * Campaign: an event's stop (`EventStop`). The board is half of what it shows, so the panel is
  * docked in the band under the map, over the hand and the player boards, and no part of the

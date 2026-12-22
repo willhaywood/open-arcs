@@ -126,6 +126,7 @@ import {
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
+import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, overseersSearch } from './fate-acts.js'
 import { advance, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
@@ -358,6 +359,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performWarden,
   performLibrarians,
   performCommandChaos,
+  performCommonwealth,
   performWitnessMoves,
   performReplenish,
   performFlagship,
@@ -396,9 +398,12 @@ export const CampaignModule: RuleModule = {
       case 'campaign/fill-free':
         return performFillFreeCities(state)
       // A chapter's ambitions are about to be scored, which an objective may read the table before.
+      // The Commonwealth Ambition marker goes back once they are, and its win moves the Founder's
+      // (`commonwealth.ts`).
       case 'ambition/score': {
         const before = advanceBeforeScoring(state)
-        return before === state ? unhandled(state) : AmbitionsModule.perform(before, action)
+        const scored = scoreCommonwealth(before, action, advance)
+        return scored ?? (before === state ? unhandled(state) : AmbitionsModule.perform(before, action))
       }
       case 'ambition/check-win':
         return performCheckAct(state)
@@ -493,9 +498,13 @@ export const CampaignModule: RuleModule = {
       }
       case 'battle/target':
         return performTarget(state, action)
-      // Feudal Law is resolved with the hits dealt, before the raid (`warden.ts`).
-      case 'battle/finish':
-        return finishFeudal(state, action) ?? afterVolley(state, action)
+      // A Member of the Commonwealth who attacked the Free States is Disgraced (`commonwealth.ts`),
+      // and Feudal Law is resolved (`warden.ts`), with the hits dealt and before the raid.
+      case 'battle/finish': {
+        const after = disgraceByAttack(state, action)
+        const result = finishFeudal(after, action) ?? afterVolley(after, action)
+        return result.continue === UNHANDLED && after !== state ? BattleModule.perform(after, action) : result
+      }
       case 'battle/cancel':
       case BACK: {
         // A Cancel that would go on to a Liaison's gain goes back to its pip (`liaisons.ts`).
@@ -644,11 +653,12 @@ export const CampaignModule: RuleModule = {
       // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards (`court.ts`).
       // Guild Overseers, taken by either in Act II, searches before play goes on (`liaisons.ts`),
       // and Librarians, held by the taker, may add lore to the card that refilled the slot
-      // (`librarians.ts`).
+      // (`librarians.ts`). An Armistice there has its agents moved before either
+      // (`commonwealth.ts`).
       case 'action/secure':
-        return withLibrarians(state, action, (s, a) => overseen(s, a, secure(s, a)), advance)
+        return beforeSecure(state, action) ?? withLibrarians(state, action, (s, a) => overseen(s, a, secure(s, a)), advance)
       case 'action/ransack':
-        return withLibrarians(state, action, (s, a) => overseen(s, a, ransack(s, a)), advance)
+        return beforeSecure(state, action) ?? withLibrarians(state, action, (s, a) => overseen(s, a, ransack(s, a)), advance)
       // The Advocate's Liaisons: the gain a Copy earns, and the Prelude's attach (`liaisons.ts`).
       case 'action/take': {
         const taken = withLiaisonGain(state, action)

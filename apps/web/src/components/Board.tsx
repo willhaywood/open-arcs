@@ -25,7 +25,7 @@ import {
   system as systemInfo,
   withArticle,
 } from '@arcs/engine'
-import type { Action, ColorId, Continue, GameState, SystemInfo } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, GameState, SystemInfo } from '@arcs/engine'
 import {
   FLEET_REPLENISHED,
   brokenWorlds,
@@ -34,6 +34,7 @@ import {
   golemGate,
   golemsInPlay,
   hammerToken,
+  harmDisgraces,
   portalSearch,
   seatsOnMap,
 } from '@arcs/campaign'
@@ -901,8 +902,12 @@ export function Board({ state, cont }: Props): JSX.Element {
         a.type === 'ambition/declare' ||
         a.type === 'turn/bards-declare' ||
         a.type === 'campaign/lesser-regent-declare' ||
-        a.type === 'campaign/witness-declare',
+        a.type === 'campaign/witness-declare' ||
+        a.type === 'campaign/commonwealth-mark',
     )
+  /** The row the kept Founder may put the Commonwealth Ambition marker on, as they declare it. */
+  const markable =
+    cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/commonwealth-mark')?.['ambition'] : undefined
   // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip.
   const declareOut =
     cont.kind === 'ask' && declareAsk
@@ -938,6 +943,10 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && rifles.map.size > 0
       ? cont.actions.find((a) => a.type === 'battle/cancel' || isWayOut(a))
       : undefined
+  // Campaign: whether a volley on offer would end the player's Commonwealth membership.
+  const riflesDisgrace =
+    rifles.kind === 'at' &&
+    [...rifles.map.values()].some((a) => harmDisgraces(state, a['faction'] as FactionId, a['enemy'] as ColorId))
 
   /** What a click on this system does right now, if anything. */
   function roleOf(id: string): 'origin' | 'dest' | 'onward' | null {
@@ -1276,7 +1285,9 @@ export function Board({ state, cont }: Props): JSX.Element {
             flagsInset === null ? undefined : ({ '--flags-clear': `${flagsInset}px` } as CSSProperties)
           }
         >
-          Declare an ambition — click its row on the track
+          {markable === undefined
+            ? 'Declare an ambition — click its row on the track'
+            : `Commonwealth Ambition — click ${String(markable)} on the track to put the marker there`}
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
               {String(declareOut['label'] ?? 'Do not declare')}
@@ -1479,10 +1490,12 @@ export function Board({ state, cont }: Props): JSX.Element {
          * target — the same shape of trap as the Railgun deadlock, one surface stepping back and
          * the other not covering everything it took on.
          */
-        <div className="board-hint battle">
+        <div className={`board-hint battle${riflesDisgrace ? ' wide' : ''}`}>
           {rifles.kind === 'from'
             ? 'Galactic Rifles — click one of your systems to fire from'
-            : 'Galactic Rifles — click an adjacent system to strike'}
+            : riflesDisgrace
+              ? 'Galactic Rifles — click a system. Firing at a Free building ends your membership'
+              : 'Galactic Rifles — click an adjacent system to strike'}
           {riflesOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(riflesOut)}>
               {String(riflesOut['label'] ?? 'Cancel')}

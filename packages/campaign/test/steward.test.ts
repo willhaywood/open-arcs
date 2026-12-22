@@ -26,6 +26,8 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
+  place,
+  register,
   replayGame,
   rules,
   slotsOf,
@@ -37,10 +39,12 @@ import type { Action, ColorId, FactionId, GameState, Resource, RuleResult, Syste
 import { describe, expect, it } from 'vitest'
 
 import {
+  ARMISTICES,
   COUNCIL_SLOT,
   FATE,
   FATES,
   STEWARD_OBJECTIVE,
+  UNDER_CALL_FOR_ARMISTICE,
   campaignOptions,
   campaignRegistry,
   campaignState,
@@ -586,6 +590,25 @@ describe('Dealmakers', () => {
     // so: the turn goes straight on.
     expect(asked(r).some((a) => a.type === 'action/secure')).toBe(false)
     expect(r.continue.kind === 'ask' ? r.continue.prompt : '').not.toContain('controls no court card')
+  })
+
+  it('leaves every agent on a card with an Armistice for the rival to move', () => {
+    const before = withCampaignState(court({ blue: 2, red: 1, yellow: 1 }), { commonwealth: { members: [...SEATS], marker: undefined } })
+    const piled = register(register(before.courtCards, CourtPile.attached(1)), UNDER_CALL_FOR_ARMISTICE)
+    const state = { ...before, courtCards: place(piled, [ARMISTICES[0]!], CourtPile.attached(1)) }
+    let r = bargained(state)
+    // Blue is asked where each goes, all four of them, and none has gone home.
+    for (let left = 4; left > 0; left--) {
+      expect(r.continue.kind === 'ask' && [r.continue.faction, asked(r)[0]!.type]).toEqual(['blue', 'campaign/armistice-move'])
+      expect(contentsOf(r.state.figures, Location.court(1))).toHaveLength(left)
+      r = advance(r.state, asked(r)[0]!, registry)
+    }
+    expect(captivesOf(r.state, 'blue')).toEqual([])
+    expect(agentsLeft(r.state, 'red')).toBe(agentsLeft(state, 'red'))
+    expect(securedBy(r.state, 'blue')).toContain('bc02')
+    // Yellow then influences twice, for the agents blue had.
+    expect(r.continue.kind === 'ask' && r.continue.faction).toBe('yellow')
+    expect(asked(r).some((a) => a.type === 'action/influence')).toBe(true)
   })
 
   it('with no agent left to place, the Influences are passed over and the Secure still comes', () => {

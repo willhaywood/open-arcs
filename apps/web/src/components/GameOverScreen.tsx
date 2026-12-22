@@ -39,6 +39,12 @@ import type { GameHistory } from '../chapter-report.js'
 
 const RESOURCES = ['Material', 'Fuel', 'Weapon', 'Relic', 'Psionic'] as const
 
+/**
+ * What a player did in an ambition that paid them. `share` is a Member's part of the Commonwealth's
+ * win.
+ */
+const WORDS = { first: 'won', second: 'second in', tied: 'tied', share: 'shared' } as const
+
 export function GameOverScreen({
   state,
   cont,
@@ -311,7 +317,7 @@ function ChapterWins({
         .filter((a) => a.faction === faction)
         .map((a) => ({
           chapter: ch.chapter,
-          text: `${a.place === 'first' ? 'won' : a.place === 'second' ? 'second in' : 'tied'} ${r.ambition} (+${a.power})`,
+          text: `${WORDS[a.place]} ${r.ambition} (+${a.power})`,
         })),
     ),
   )

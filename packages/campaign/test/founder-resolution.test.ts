@@ -88,11 +88,18 @@ describe("the Founder's Resolution card (f02-03)", () => {
       "yellow's Resolution: set the 2 Construction Unions and 2 Admin Unions aside for the Founder's Act II Resolution card",
     )
 
-    // No Act I fate can be kept for Act II yet: taking another scraps the rest of the Fate Set.
-    // The Book is the player's lore, and stays with them.
-    const chosen = chooseOn(ended, registry).state
-    for (const card of UNIONS) expect(at(chosen, card)).toBe(COURT_SCRAP)
-    expect(chosen.lores.yellow).toEqual([BOOK_OF_LIBERATION])
+    // Taking another fate for Act II scraps the rest of the Fate Set. Keeping the Founder leaves
+    // the Unions where they are, for Act II's own Resolution card. The Book is the player's lore,
+    // and stays with them.
+    for (const [kept, pile] of [[false, COURT_SCRAP], [true, SET_ASIDE('founder')]] as const) {
+      let r = ended
+      while (r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate') {
+        const pick = r.continue.actions.find((a) => r.continue.kind === 'ask' && r.continue.faction === 'yellow' && (a['fate'] === 'founder') === kept)
+        r = applyExternal(r, pick ?? r.continue.actions[0], registry)
+      }
+      for (const card of UNIONS) expect(at(r.state, card), `kept: ${kept}`).toBe(pile)
+      expect(r.state.lores.yellow).toEqual([BOOK_OF_LIBERATION])
+    }
   })
 
   it('failed: the Book and the Intrigues are scrapped, and the Unions go to the Court deck', () => {

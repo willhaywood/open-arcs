@@ -57,6 +57,14 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { IMPERIAL_PROTECTORS } from './control.js'
 import { ADVOCATES_DEMAND, GUILD_NEGOTIATIONS } from './advocates-demand.js'
+import {
+  ARMISTICES,
+  CALL_FOR_ARMISTICE,
+  COMMONWEALTH_AMBITION,
+  COMMONWEALTH_MEMBERSHIP,
+  FOUNDER_OF_THE_COMMONWEALTH,
+  MEMBER_TITLES,
+} from './commonwealth.js'
 import { DOCTRINAL_FAITH, SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
@@ -85,9 +93,10 @@ export interface FateActInfo {
   readonly laws?: readonly { readonly id: string; readonly name: string; readonly when?: string }[]
   /**
    * The title cards of its set, which a law of it gives to whichever player meets it: the Warden's
-   * six Lords, one for each cluster. Absent for a fate with none.
+   * six Lords, one for each cluster, and the kept Founder's two. `held` says who has it. Absent for
+   * a fate with none.
    */
-  readonly titles?: readonly { readonly id: string; readonly name: string }[]
+  readonly titles?: readonly { readonly id: string; readonly name: string; readonly held: string }[]
   /**
    * The edicts the fate's setup adds to the rules booklet, printed as cards of its set, and until
    * when, where a Resolution card scraps one. Absent for a fate that adds none.
@@ -209,6 +218,26 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     advances: ['3 for each ambition won', '1 for each system controlled at a chapter\'s end'],
     when: 'while an Outlaw',
+    kept: {
+      objective: 'Distribute Power Fairly',
+      cards: [],
+      laws: [
+        { id: COMMONWEALTH_AMBITION, name: 'Commonwealth Ambition' },
+        { id: COMMONWEALTH_MEMBERSHIP, name: 'Commonwealth Membership' },
+      ],
+      titles: [
+        { id: FOUNDER_OF_THE_COMMONWEALTH, name: 'Founder of the Commonwealth', held: 'by the Founder' },
+        // One for each player. The four are the same card.
+        { id: MEMBER_TITLES[0]!, name: 'Member of the Commonwealth', held: 'by every player until they harm a Free building' },
+      ],
+      edicts: [{ id: CALL_FOR_ARMISTICE, name: 'Call for Armistice' }],
+      toCourt: ARMISTICES.map((id) => ({ id, name: courtCard(id).name, when: 'when a Member attaches it, by Call for Armistice' })),
+      advances: [
+        '2 for each Member of the Commonwealth, when it wins the ambition with its marker',
+        "1 for each Free city the Empire does not control, at each chapter's end",
+      ],
+      when: 'at any time',
+    },
   },
   magnate: {
     name: 'Magnate',
@@ -522,7 +551,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       { id: SEATS_AND_FIEFS, name: 'Seats & Fiefs' },
       { id: FEUDAL_LAW, name: 'Feudal Law' },
     ],
-    titles: Object.values(LORD_TITLES),
+    titles: Object.values(LORD_TITLES).map((title) => ({ ...title, held: 'by the player whose city has the Seat of its cluster' })),
     advances: ['2 for each Seat they control', '1 for each city on the map in the Fiefs they are Lord of'],
     when: 'at the end of each chapter',
   },

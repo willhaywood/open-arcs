@@ -807,6 +807,33 @@ the ambition panel. A Member's title on each board, and its loss. The Armistice 
 A warning before a Member's first harm to a Free building, as Feudal Law warns before the dice. The
 chapter report with the split.
 
+**As built (PR K8)**, at rules version 30: `commonwealth.ts` in the campaign package holds the act's
+entry (`FOUNDER_ACT_TWO`), the objective, the marker, the Membership and the edict. It is built as
+ruled above, with section 10's rulings 6 and 9 at their defaults. What the building settled:
+
+- **Two hooks in the engine**, both unset in a base game. `scoresAsOne` names, for an ambition, the
+  players paid as one, and `scoreAsOne` (`ambitions.ts`) works out who is paid and who has won by
+  their own count. `buildsFresh` keeps what is built at a Free building undamaged where a rival
+  controls the system.
+- **An `onWin` is given what its player was paid**, which is 0 for one who won by their own count
+  and whom the Commonwealth beat. So a Believer there advances by nothing, and an objective that
+  pays for the win itself still pays.
+- **Vow of Survival is not built** (ruling 5), as no lore card in this code has it. The PR that
+  builds it must have a player outside the Commonwealth paid second place alone.
+- **An Armistice's agents are not offered a decided Council**, as nobody can put an agent there. The
+  edict still offers to attach an Armistice to it, by ruling 14.
+- **The marker is asked for on the ambition track**, by the row of the ambition just declared, and
+  both Armistice questions by the Court card picker. None of them is in the action pane.
+- **Harm is warned of in three places**: at the dice of a battle with the Free States, at a Galactic
+  Rifles volley, and in Break World's cost where the planet has a Free building.
+- **The marker's hover gives each player's count and the Commonwealth's total**, and says who it
+  would pay as things stand. The panel shows no player's count for any ambition, so its face has
+  none here either.
+- **The chapter's report has a line for the Commonwealth**, with its total, what it split or who
+  beat it. A win by a player's own count is named there when it is not who was paid.
+- **The Resolution's reward is recorded and not applied** (`f02-23`), as every Act II Resolution is
+  until Act III is built.
+
 ## 10. Rulings for the project owner
 
 These are the ones the rules leave open, or where the default is simpler than the rule. Each has a
@@ -903,7 +930,7 @@ new question.
 | K7 | **The Magnate** (section 8). | Same-seed against main, none changed, as Warlord's count and the Cartels' supply change. A Monopoly taken from the supply and from a rival. The two-player boxes left out of the count, and the Trust counted for the First Regent. Warlord with Weapons, in the scoring and in who is winning. Consent for each resource in a deal of several. |
 | K8 | **The Founder** (section 9), and the hook that pays several players as one. | Same-seed against main, none changed. The Commonwealth winning, tied and beaten, at two to four players, with a Member lost, and against the two-player boxes. A Member's own win counted for their objective, and a rival's. The marker back after an ambition that scored nothing, and kept in its box when the ambition's marker is taken off. Each harm Disgracing, and each stopped by an Armistice. A build beside a Free city in a system a rival controls. An Armistice secured on its card, on the Council and alone in a slot. |
 
-With K8 the draw is the printed rule at every table.
+With K8 built, the draw is the printed rule at every table.
 
 ## 12. Not covered
 
