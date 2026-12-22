@@ -145,6 +145,7 @@ The versions so far, all named after the fact:
 | 23 | PR #185 | the same nine; the resource slots are rearranged on a gain, not in the Prelude |
 | 24 | PR #190 | and the Steward, for a player who keeps it |
 | 25 | PR #191 | and the Partisan, for a player who keeps it |
+| 26 | PR #192 | and the Advocate, for a player who keeps it |
 
 Version 6 is the first that builds no fate. Under 5 the Planet Hammer did nothing, so a
 Construction pip with nothing to build was lost; Prepare opens an action there, a question an
@@ -207,6 +208,10 @@ version: each older game has the same edicts in the same order, and asks what it
 Version 25 builds the third, the Partisan (docs/29 section 4), for a game that begins under it.
 Its law changes how every player seizes, and only its own setup brings it into force, so no older
 game has it.
+
+Version 26 builds the fourth, the Advocate (docs/29 section 5), for a game that begins under it. A
+Summit may move Guild cards, and an edict is added, only once its own setup has run, so an older
+game's Summits and Edicts ask what they did.
 
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the

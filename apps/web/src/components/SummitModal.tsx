@@ -13,6 +13,9 @@
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
  *     a cross to take it back out, and what could be added. The rival answers the same sheet,
  *     with Accept and Refuse under it.
+ *   - **A consent.** A deal with a Guild card in it needs the Advocate's, where they are no party
+ *     to it. The sheet says so while the deal is drawn up, and the Advocate answers the same sheet
+ *     once the rival has. For one forced in the Call to Order, they are shown the card.
  *
  * The engine words every option in full ("yellow cedes a ship in 1-Arrow to blue"). On the sheet
  * the side says who gives, so an option there is only what is given (`summit.ts`).
@@ -24,9 +27,9 @@
  * view draws is a labelled button, not a dead game. Draggable, to see the map a deal is about.
  */
 
-import { campaignState, favorsOf, standing } from '@arcs/campaign'
+import { campaignState, consentsOf, favorsOf, standing } from '@arcs/campaign'
 import type { Deal, SummitItem } from '@arcs/campaign'
-import { parseFigureId } from '@arcs/engine'
+import { courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { createPortal } from 'react-dom'
 
@@ -34,6 +37,7 @@ import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { asset } from '../assets.js'
+import { courtArt } from '../court-slot.js'
 import { NEGOTIATION_ACTIONS, giftArt, giftPhrase } from '../summit.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
@@ -127,9 +131,13 @@ function Table({ state }: { state: GameState }): JSX.Element {
   )
 }
 
-/** One Negotiation action on offer: what it gives, and its price in Favors where it is forced. */
+/**
+ * One Negotiation action on offer: what it gives, and its price in Favors where it is forced. One
+ * that needs another player's consent too says how it would be had, by asking or for a Favor.
+ */
 function Offer({ state, action, name }: { state: GameState; action: Action; name?: string }): JSX.Element {
   const cost = action['cost'] === undefined ? undefined : Number(action['cost'])
+  const consent = action['consent'] === undefined ? undefined : String(action['consent'])
   return (
     <button
       type="button"
@@ -141,6 +149,17 @@ function Offer({ state, action, name }: { state: GameState; action: Action; name
       {cost !== undefined ? (
         <span className="sm-cost">
           {cost} Favor{cost === 1 ? '' : 's'}
+          {consent === undefined ? null : action['paid'] === true ? (
+            <>
+              {' '}
+              and 1 of <Who faction={consent} />
+            </>
+          ) : (
+            <>
+              {' '}
+              if <Who faction={consent} /> consents
+            </>
+          )}
         </span>
       ) : null}
     </button>
@@ -264,6 +283,43 @@ function Sheet({
   )
 }
 
+/** Whose consent the deal needs beside its two players', and where that stands. Null for nobody's. */
+function Consents({ state, deal }: { state: GameState; deal: Deal }): JSX.Element | null {
+  const [consent] = deal.waiting ?? consentsOf(state, deal)
+  if (consent === undefined) return null
+  return (
+    <p className="sm-note sm-consent">
+      {deal.waiting === undefined ? (
+        <>
+          A Guild card needs the Advocate&rsquo;s consent. If <Who faction={deal.with} /> accepts, <Who faction={consent} /> is
+          asked for it.
+        </>
+      ) : (
+        <>
+          <Who faction={deal.with} /> has accepted. The deal has a Guild card in it, so it waits for the consent of{' '}
+          <Who faction={consent} />, the Advocate.
+        </>
+      )}
+    </p>
+  )
+}
+
+/** A Guild card the caller would force out of a rival, for the player whose consent it needs. */
+function Forced({ state, action }: { state: GameState; action: Action }): JSX.Element | null {
+  const item = action['item'] as SummitItem
+  if (item.kind !== 'guild') return null
+  const cost = Number(action['cost'])
+  return (
+    <div className="sm-forced">
+      <img src={courtArt(item.card, state)} alt={courtCard(item.card).name} />
+      <p className="sm-note">
+        <Who faction={item.to} /> would return {cost} Favor{cost === 1 ? '' : 's'} to <Who faction={item.from} />, who would
+        have to give up this card. It needs your consent, as the Advocate. Nothing is paid if you refuse.
+      </p>
+    </div>
+  )
+}
+
 type Ask = Extract<Continue, { kind: 'ask' }>
 
 /**
@@ -290,6 +346,11 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const propose = one('campaign/summit-propose')
   const accept = one('campaign/summit-accept')
   const refuse = one('campaign/summit-refuse')
+  // A consent the deal needs, and one a forced action does.
+  const consent = one('campaign/summit-consent')
+  const withhold = one('campaign/summit-withhold')
+  const allow = one('campaign/summit-allow')
+  const forbid = one('campaign/summit-forbid')
   const escapes = cont.actions.filter((a) => ESCAPES.includes(a.type))
   const deal = summit?.deal
   // The crosses on the sheet, by the place in the deal of the action each takes back.
@@ -313,13 +374,17 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     propose,
     accept,
     refuse,
+    consent,
+    withhold,
+    allow,
+    forbid,
     ...escapes,
   ])
   // The total partition's remainder: whatever else the engine offered, drawn rather than lost.
   const others = cont.actions.filter((a) => !drawn.has(a))
 
   // The commit of whichever view this is. At most one is ever offered.
-  const commit = call ?? negotiate ?? propose ?? accept
+  const commit = call ?? negotiate ?? propose ?? accept ?? consent ?? allow
   const seats = state.factions.length
 
   return (
@@ -407,9 +472,14 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
         </div>
       ) : null}
 
-      {deal !== undefined && (drop !== undefined || accept !== undefined || refuse !== undefined) ? (
-        <Sheet state={state} deal={deal} adds={adds} takes={takes} />
+      {deal !== undefined && [drop, accept, refuse, consent, withhold].some((a) => a !== undefined) ? (
+        <>
+          <Sheet state={state} deal={deal} adds={adds} takes={takes} />
+          <Consents state={state} deal={deal} />
+        </>
       ) : null}
+
+      {allow !== undefined ? <Forced state={state} action={allow} /> : null}
 
       {others.length > 0 ? (
         <div className="am-others">
@@ -427,7 +497,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
             {String(a['label'] ?? 'Cancel')}
           </button>
         ))}
-        {[drop, refuse, pass].map((a) =>
+        {[drop, refuse, withhold, forbid, pass].map((a) =>
           a === undefined ? null : (
             <button key={a.type} className="da-ghost" onClick={() => store.apply(a)}>
               {String(a['label'] ?? a.type)}

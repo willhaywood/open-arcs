@@ -14,6 +14,7 @@ import {
   CARETAKER_OBJECTIVE,
   FATE,
   faithfulStack,
+  ADVOCATE_ACT_TWO_OBJECTIVE,
   PARTISAN_ACT_TWO_OBJECTIVE,
   PARTISAN_OBJECTIVE,
   FOUNDER_OBJECTIVE,
@@ -98,6 +99,7 @@ const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Rec
     admiral: ADMIRAL_ACT_TWO_OBJECTIVE,
     steward: STEWARD_ACT_TWO_OBJECTIVE,
     partisan: PARTISAN_ACT_TWO_OBJECTIVE,
+    advocate: ADVOCATE_ACT_TWO_OBJECTIVE,
   },
 }
 

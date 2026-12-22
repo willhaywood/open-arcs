@@ -242,6 +242,11 @@ export type SummitItem =
     }
   /** Invite to Empire: `from`, the First Regent, makes the outlaw `to` a regent. */
   | { readonly kind: 'invite'; readonly from: FactionId; readonly to: FactionId }
+  /**
+   * Transfer Guild Support: a Guild card `from` has. Only with Guild Negotiations in play, a kept
+   * Advocate's (`advocates-demand.ts`), and it needs the Advocate's consent.
+   */
+  | { readonly kind: 'guild'; readonly from: FactionId; readonly to: FactionId; readonly card: string }
 
 /** A deal in a Summit's Negotiations: what one player puts to one rival. */
 export interface Deal {
@@ -253,6 +258,12 @@ export interface Deal {
   readonly items: readonly SummitItem[]
   /** True once it is offered: from then it waits on the rival's answer and cannot be changed. */
   readonly offered: boolean
+  /**
+   * Once the rival has accepted, the players who are no party to it whose consent it still waits
+   * for, in the order they are asked (`consentsOf`). Absent until then, and for a deal that needs
+   * nobody's.
+   */
+  readonly waiting?: readonly FactionId[]
 }
 
 /** A Summit in progress (`summit.ts`). */
@@ -414,8 +425,9 @@ export interface CampaignState {
    * The laws a fate's cards brought into force, by card, beyond the three every campaign plays
    * under: the Steward's Imperial Protectors, by its Resolution card (`effects.ts`), and by their
    * setups the Warden's Seats & Fiefs and Feudal Law (`warden.ts`) and the kept Partisan's Partisan
-   * Seizing (`peoples-hero.ts`). Undefined while there are none, as in every game begun before the
-   * first was built, so that their state is as it was.
+   * Seizing (`peoples-hero.ts`). The kept Advocate's Guild Negotiations, a card for the Summit, is
+   * held here too (`advocates-demand.ts`). Undefined while there are none, as in every game begun
+   * before the first was built, so that their state is as it was.
    */
   readonly laws: readonly string[] | undefined
   /**

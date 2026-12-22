@@ -462,6 +462,13 @@ const MODAL = [
   // Campaign: the Outrage People's Hero clears, drawn as the holder's Outrage (`peoples-hero.ts`).
   'campaign/hero-clear',
   /*
+   * Campaign: the Advocate's Demand, drawn as every Guild card the rivals have, each closed one with
+   * the reason; and the rival's answer, under the card demanded (`advocates-demand.ts`).
+   */
+  'campaign/advocate-name',
+  'campaign/advocate-give',
+  'campaign/advocate-keep',
+  /*
    * Campaign: the Harvester Golem's resource, drawn as the tokens like the League's, and which
    * rival a spent or discarded Golem goes to, a short list of players.
    */
@@ -531,6 +538,11 @@ const SUMMIT = [
   'campaign/summit-drop',
   'campaign/summit-accept',
   'campaign/summit-refuse',
+  // The consent of a player who is no party: to a deal, and to an action forced in the Call to Order.
+  'campaign/summit-consent',
+  'campaign/summit-withhold',
+  'campaign/summit-allow',
+  'campaign/summit-forbid',
   // The Magnate's export at the floor, and the three resources it discards.
   'campaign/summit-export',
 ]

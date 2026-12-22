@@ -55,6 +55,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  demandCards,
   fatesForSeats,
   favorsOf,
   flagshipSites,
@@ -1945,8 +1946,10 @@ function advocateResolution(): Parked[] {
       if (of('campaign/struggle-give').length > 1) {
         park('struggle', `Guild Struggle's Crisis in ${chapter}: ${ask.faction} chooses which of ${of('campaign/struggle-give').length} Guild cards to give`)
       }
+      // Blue gives the Advocate up for the fate drawn: these saves are its cards in Act II without it.
+      const drawn = ask.actions.find((a) => a.type === 'campaign/choose-fate' && ask.faction === 'blue' && a['fate'] !== 'advocate')
       const pick = r.state.act === 1 ? (ask.faction === 'blue' ? advocating(ask, seed, i) : summiteer(ask, seed, i)) : liaising(ask, seed, i)
-      r = applyExternal(r, pick, registry)
+      r = applyExternal(r, drawn ?? pick, registry)
     }
   }
   const keys = ['completed', 'failed', 'attach', 'gain', 'overseers', 'struggle'] as const
@@ -2394,6 +2397,97 @@ function keptPartisan(): Parked[] {
   return keys.map((key) => {
     const parked = found[key]
     if (parked === undefined) throw new Error(`no Partisan kept in ${PARTISAN_SEEDS} games of three reached the ${key} save`)
+    return parked
+  })
+}
+
+/**
+ * The Advocate kept for Act II (docs/29 PR K4), in games of three with red the Advocate, recorded as
+ * a new game records them. Red plays Act I as `advocating` has it, completes the objective and keeps
+ * the fate. Five saves: the choice, the Advocate beside the fate drawn; the Advocate's Demand, with
+ * cards of both rivals open to it, one whose holder would choose, and one closed; a rival's answer to it, with both open; a deal
+ * with a Guild card in it, accepted and waiting for red's consent; and a Call to Order where a Guild
+ * card may be forced out of a rival with red's consent asked for, or paid for.
+ *
+ * Act II is played on from one Act I with other answers, as `keptAdmiral` does, with everyone
+ * securing where they can, and putting Guild cards and Favors into their deals.
+ */
+function keptAdvocate(): Parked[] {
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'advocate', yellow: 'magnate', blue: 'steward' }
+  const keys = ['choose', 'demand', 'answer', 'consent', 'force'] as const
+  const found: Partial<Record<(typeof keys)[number], Parked>> = {}
+  const all = (): boolean => keys.every((key) => found[key] !== undefined)
+  const dealing = (ask: Ask, state: GameState, seed: number, i: number): Action => {
+    // One of each to a deal: a Guild card, and a Favor from each side.
+    const drafted = campaignState(state).summit?.deal?.items ?? []
+    const adding = (kind: string): Action[] =>
+      ask.actions.filter((a) => {
+        const item = a['item'] as { kind: string; from: FactionId } | undefined
+        if (a.type !== 'campaign/summit-add' || item?.kind !== kind) return false
+        return !drafted.some((d) => d.kind === kind && (kind === 'guild' || d.from === item.from))
+      })
+    const picks = [
+      ask.actions.filter((a) => a.type === 'campaign/advocate-name'),
+      adding('promise'),
+      adding('guild'),
+      drafted.length > 0 ? ask.actions.filter((a) => a.type === 'campaign/summit-propose' || a.type === 'campaign/summit-accept') : [],
+      ask.actions.filter((a) => a.type === 'action/secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+    ].find((some) => some.length > 0)
+    return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+  }
+  for (let seed = 1; seed <= ADVOCATE_SEEDS && !all(); seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let act = startGame(options, registry)
+    const choosing = (r: RuleResult): boolean => r.continue.kind === 'ask' && r.continue.actions[0]?.type === 'campaign/choose-fate'
+    for (let i = 0; i < STEPS && act.state.act === 1 && act.continue.kind === 'ask' && !choosing(act); i++) {
+      act = applyExternal(act, act.continue.faction === 'red' ? advocating(act.continue, seed, i) : summiteer(act.continue, seed, i), registry)
+    }
+    if (!choosing(act) || resolutionOf(act.state, 'red')?.completed !== true) continue
+    for (let again = 0; again < KEPT_TRIES && !all(); again++) {
+      let r = act
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !all(); i++) {
+        const ask = r.continue
+        if (r.state.act > 2) break
+        const chapter = `Act II, chapter ${r.state.chapter}`
+        const park = (key: (typeof keys)[number], what: string): void => {
+          found[key] ??= { file: `kept-advocate-${key}.json`, what, seed, options, result: r }
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'advocate')
+        if (kept !== undefined) {
+          const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+          park('choose', `red, who completed the Advocate's objective, choosing a fate for Act II: the Advocate to keep, or the ${drawn.join(' or the ')}`)
+        }
+        const first = ask.actions[0]!
+        if (first.type === 'campaign/advocate-name') {
+          const cards = demandCards(r.state, 'red')
+          const open = cards.filter((c) => c.closed === undefined)
+          if (new Set(open.map((c) => c.rival)).size === 2 && open.some((c) => c.only === undefined) && open.length < cards.length) {
+            park('demand', `the Advocate's Demand in ${chapter}: red may demand ${open.length} of the ${cards.length} Guild cards yellow and blue have`)
+          }
+        }
+        if (first.type === 'campaign/advocate-give' && ask.actions.length === 2) {
+          const card = courtCard(String(first['card'])).name
+          park('answer', `${ask.faction}'s answer to the Advocate's Demand in ${chapter}: give red ${card} for a Favor, or keep it and give red one`)
+        }
+        const deal = campaignState(r.state).summit?.deal
+        if (first.type === 'campaign/summit-consent' && deal !== undefined && deal.items.length > 1) {
+          const cards = deal.items.flatMap((item) => (item.kind === 'guild' ? [courtCard(item.card).name] : []))
+          park('consent', `a Summit in ${chapter}: ${deal.with} accepted ${deal.by}'s deal, which moves ${cards.join(' and ')}, so it waits for red's consent`)
+        }
+        if (ask.actions.some((a) => a.type === 'campaign/summit-force' && a['consent'] === 'red' && a['paid'] === true)) {
+          const { from } = ask.actions.find((a) => a['consent'] === 'red')!['item'] as { from: FactionId }
+          park('force', `a Call to Order in ${chapter}: ${ask.faction} may force a Guild card out of ${from}, with red's consent asked for, or paid for with 1 of red's Favors`)
+        }
+        r = applyExternal(r, kept ?? dealing(ask, r.state, seed + 1000 * again, i), registry)
+      }
+    }
+  }
+  return keys.map((key) => {
+    const parked = found[key]
+    if (parked === undefined) throw new Error(`no Advocate kept in ${ADVOCATE_SEEDS} games of three reached the ${key} save`)
     return parked
   })
 }
@@ -2967,7 +3061,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3201,6 +3295,16 @@ const readme = [
   'says, by provoking an Outrage and not by discarding a card. In `kept-partisan-hero.json` red has',
   'declared an ambition, and People\'s Hero shows each Outrage red has: one it may clear, which is',
   'worth 1 to the objective for each Guild card red has, and one it may not, with the reason.',
+  '',
+  'The `kept-advocate-` games are games of three with red the Advocate, who recovers and uses Guild',
+  'cards until they complete the objective, and then on into Act II with red keeping the fate and',
+  'everyone securing where they can and dealing in Guild cards. `kept-advocate-choose.json` is the',
+  'choice itself, the Advocate beside the fate drawn. In `kept-advocate-demand.json` red may demand a',
+  'Guild card, and each card that is closed says why. In `kept-advocate-answer.json` a rival has been',
+  'asked for one: they give it and take a Favor, or keep it and give one. In',
+  '`kept-advocate-consent.json` a deal with a Guild card in it has been accepted, and waits for red.',
+  'In `kept-advocate-force.json` a player holding Favors may force a Guild card out of a rival in the',
+  'Call to Order: ask for red\'s consent, or pay for it with one of red\'s own Favors.',
   '',
   'The `flagship-` games reach Act II with no option, red taking the Pathfinder, which gains a',
   'Flagship at the act\'s setup. `flagship-place.json` is on the question that asks: click a system',

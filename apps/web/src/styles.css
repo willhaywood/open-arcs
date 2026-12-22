@@ -5684,6 +5684,53 @@ button {
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
+/* The Advocate's Demand: the rivals' Guild cards, a row to a rival, a closed one faded with why, and
+   under an open one the answer it is sure to get. */
+.am-demand {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.am-demand section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.am-demand .am-card-slot,
+.am-demand .am-card-slot img {
+  width: 120px;
+}
+.am-card-slot.closed img {
+  opacity: 0.4;
+}
+.am-closed {
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--muted);
+}
+/* And the card demanded, with its holder's two answers beside it. */
+.am-answer {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.am-answer img {
+  width: 210px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.am-answer > div {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.am-answer .am-act {
+  font-size: 13px;
+  padding: 10px 14px;
+}
 /* The two drawn Fate cards, one or the other, in the middle of the dialog. */
 .am-fates {
   display: flex;
@@ -5914,6 +5961,21 @@ button {
   height: 16px;
   vertical-align: middle;
   margin-left: 4px;
+}
+/* A Guild card forced out of a rival, for the player whose consent it needs. */
+.sm-forced {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.sm-forced img {
+  width: 150px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+/* Under the deal's sheet, whose consent it waits for. */
+.sm-consent {
+  margin: 12px 0 0;
 }
 .sm-gift img {
   width: 20px;

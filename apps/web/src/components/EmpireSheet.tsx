@@ -14,6 +14,7 @@
  */
 
 import {
+  ADVOCATES_DEMAND,
   CAMPAIGN_MODULE,
   FATE,
   IMPERIAL_QUORUM,
@@ -96,11 +97,14 @@ export function EmpireSheetBody({
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing by
-  // the setup of a Partisan kept for Act II.
-  const added = (held.laws ?? []).map((id) => ({
-    id,
-    name: Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])]).find((l) => l.id === id)?.name ?? id,
-  }))
+  // the setup of a Partisan kept for Act II. A kept Advocate's Guild Negotiations is held with them,
+  // and is a card for the Summit.
+  const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])])
+  const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
+  const added = (held.laws ?? []).map((id) => {
+    const summit = summitCards.find((l) => l.id === id)
+    return { id, name: summit?.name ?? lawCards.find((l) => l.id === id)?.name ?? id, kind: summit === undefined ? 'Law' : 'Summit' }
+  })
 
   const thumb = (card: ArtCard, extra = '', tag?: string): JSX.Element => (
     <button
@@ -223,6 +227,18 @@ export function EmpireSheetBody({
                 'in force',
               )
             : null}
+          {edictInForce(state, ADVOCATES_DEMAND)
+            ? thumb(
+                {
+                  art: fateCardArt(ADVOCATES_DEMAND)!,
+                  name: "Advocate's Demand",
+                  kind: 'Edict',
+                  note: "The Advocate's, resolved after the Policy.",
+                },
+                ' on',
+                'in force',
+              )
+            : null}
         </div>
       </section>
 
@@ -257,7 +273,7 @@ export function EmpireSheetBody({
         </p>
         <div className="es-cards">
           {LAW_CARDS.map((l) => thumb({ art: empireArt(l.id), name: l.name, kind: 'Law' }))}
-          {added.map((l) => thumb({ art: fateCardArt(l.id)!, name: l.name, kind: 'Law' }))}
+          {added.map((l) => thumb({ art: fateCardArt(l.id)!, name: l.name, kind: l.kind }))}
           {thumb(titleCard('Regent'))}
           {thumb(titleCard('Outlaw'))}
         </div>

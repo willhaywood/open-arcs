@@ -62,7 +62,7 @@ export type {
 export { actPowerOf } from './intermission.js'
 export { notApplied, resolutionOf } from './resolution.js'
 export { EVENT_CONTINUE } from './steps.js'
-export { DEAL_LIMIT, forcedFrom, itemsFrom } from './summit.js'
+export { DEAL_LIMIT, consentsOf, forcedFrom, itemsFrom } from './summit.js'
 export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'
 export {
   ADMIRAL_ACT_TWO_OBJECTIVE,
@@ -101,6 +101,8 @@ export {
 export type { GolemKind } from './caretaker.js'
 export { FOUNDER_OBJECTIVE } from './founder.js'
 export { BLOCKED_BY, PARTISAN_OBJECTIVE, PARTISAN_SEIZING, PARTISAN_SEIZING_LAW, highest, provokable } from './partisan.js'
+export { ADVOCATES_DEMAND, ADVOCATE_ACT_TWO_OBJECTIVE, GUILD_NEGOTIATIONS, demandCards } from './advocates-demand.js'
+export type { DemandCard } from './advocates-demand.js'
 export { PARTISAN_ACT_TWO_OBJECTIVE, heroOutrages } from './peoples-hero.js'
 export type { HeroOutrage } from './peoples-hero.js'
 export {

@@ -140,6 +140,10 @@ describe('the campaign\'s own asks', () => {
       'campaign/summit-drop',
       'campaign/summit-accept',
       'campaign/summit-refuse',
+      'campaign/summit-consent',
+      'campaign/summit-withhold',
+      'campaign/summit-allow',
+      'campaign/summit-forbid',
       'campaign/summit-export',
     ]) {
       expect(lone(type), type).toBe('summit')
@@ -171,6 +175,10 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/partisan-seize')).toBe('hand')
     // Kept for Act II, its People's Hero: which Outrage to clear, drawn as the player's Outrage.
     expect(lone('campaign/hero-clear')).toBe('modal')
+    // The Advocate's Demand: the rivals' Guild cards, then the answer of the rival it is of.
+    for (const type of ['campaign/advocate-name', 'campaign/advocate-give', 'campaign/advocate-keep']) {
+      expect(lone(type), type).toBe('modal')
+    }
     // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
     expect(lone('campaign/foundry')).toBe('modal')
     // Setup's drawn fates: which of two Fate cards to keep, drawn as the cards. And the

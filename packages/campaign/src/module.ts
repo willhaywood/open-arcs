@@ -37,6 +37,7 @@ import {
   recoverAsk,
   takesRecover,
 } from './advocate.js'
+import { performAdvocateGive, performAdvocateKeep, performAdvocateName, performAdvocatesDemand } from './advocates-demand.js'
 import { perform as performBlightSpeaker, spawnAsk, takesSpawn } from './blight-speaker.js'
 import { perform as performFlagship } from './flagship.js'
 import {
@@ -215,12 +216,15 @@ import { bargainAsk, performBargain, performBargainInfluence, takesBargain } fro
 import {
   performAccept,
   performAdd,
+  performAllow,
   performCall,
   performCompose,
+  performConsent,
   performDeal,
   performDrop,
   performExport,
   performFloor,
+  performForbid,
   performForce,
   performNegotiate,
   performOffer,
@@ -234,6 +238,7 @@ import {
   performSettle,
   performSummitLeave,
   performUnadd,
+  performWithhold,
 } from './summit.js'
 import {
   offerWitnessesAlone,
@@ -585,6 +590,15 @@ export const CampaignModule: RuleModule = {
         return performQuorumPolicy(state, action)
       case 'campaign/policy-leave':
         return performPolicyLeave(state, action)
+      // The Advocate's Demand, and the rival's two answers to it (`advocates-demand.ts`).
+      case 'campaign/advocates-demand':
+        return performAdvocatesDemand(state, action)
+      case 'campaign/advocate-name':
+        return performAdvocateName(state, action)
+      case 'campaign/advocate-give':
+        return performAdvocateGive(state, action)
+      case 'campaign/advocate-keep':
+        return performAdvocateKeep(state, action)
       case 'campaign/foundries':
         return performFoundries(state, action)
       // Imperial ships placed, which the Admiral's objective counts (`admiral.ts`).
@@ -781,6 +795,10 @@ export const CampaignModule: RuleModule = {
         return performReturn(state, action)
       case 'campaign/summit-force':
         return performForce(state, action)
+      case 'campaign/summit-allow':
+        return performAllow(state, action)
+      case 'campaign/summit-forbid':
+        return performForbid(state, action)
       case 'campaign/summit-petition':
         return performPetition(state, action)
       case 'campaign/summit-leave':
@@ -811,6 +829,10 @@ export const CampaignModule: RuleModule = {
         return performAccept(state, action)
       case 'campaign/summit-refuse':
         return performRefuse(state, action)
+      case 'campaign/summit-consent':
+        return performConsent(state, action)
+      case 'campaign/summit-withhold':
+        return performWithhold(state, action)
       case 'campaign/summit-settle':
         return performSettle(state, action)
       case 'campaign/council-steal':

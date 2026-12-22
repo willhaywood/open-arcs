@@ -55,6 +55,7 @@ import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { IMPERIAL_PROTECTORS } from './control.js'
+import { ADVOCATES_DEMAND, GUILD_NEGOTIATIONS } from './advocates-demand.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
@@ -88,6 +89,11 @@ export interface FateActInfo {
    * when, where a Resolution card scraps one. Absent for a fate that adds none.
    */
   readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string }[]
+  /**
+   * The cards the fate's setup adds to the Summit's rules, printed as cards of its set: the kept
+   * Advocate's Guild Negotiations. Absent for a fate that adds none.
+   */
+  readonly summits?: readonly { readonly id: string; readonly name: string }[]
   /**
    * The fate's own ability cards, which are not Court cards: the fate holds them, so nothing can
    * take them. Printed as cards of its set. Absent for a fate with none.
@@ -235,6 +241,14 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     advances: ['3 for each Guild card Prelude that discards the card', '2 for each Recover'],
     when: 'while holding Guild Overseers',
+    kept: {
+      objective: 'Connect with the Guilds',
+      cards: [],
+      edicts: [{ id: ADVOCATES_DEMAND, name: "Advocate's Demand" }],
+      summits: [{ id: GUILD_NEGOTIATIONS, name: 'Guild Negotiations' }],
+      advances: ['1 for each different suit of Guild card they have', '1 for each rival with fewer Guild cards'],
+      when: "at each chapter's end",
+    },
   },
   caretaker: {
     name: 'Caretaker',
