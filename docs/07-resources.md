@@ -238,9 +238,12 @@ differed until rules version 23 (`ARRANGE_ON_GAIN_FROM`, `rules/gains.ts`):
   rival's turn, and the turn waits for them.
 - **What arrives is put in the open slot that costs a raider most**, as is a token whose slot was
   covered. That is nearly always where its holder wants it, so Done is usually the only click.
-- **It is passed over when there is nothing to decide**: with nothing held, or with every token of
-  one kind and already in the dearest slots. A card of the campaign that holds resources beside
-  the slots makes a choice of its own.
+- **It is passed over when there is nothing to decide.** After a gain that is only a full row of
+  one kind, where every order is the same. With an open slot the board opens, whatever is held.
+  Before rules version 32 (`ARRANGE_WITH_ROOM_FROM`) it was also passed over while every token was
+  of one kind and in the dearest slots. That is most gains early in a game, and players took it
+  for the board failing to open. A covered slot brings nothing to place, so there the older test
+  stands. A card of the campaign that holds resources beside the slots makes a choice of its own.
 - **Setup opens nothing**, and nor does the last chapter's scoring when it ends the game.
 
 The reference implementation opens its board after every gain too.

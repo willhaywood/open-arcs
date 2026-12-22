@@ -13,6 +13,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ARRANGE_WITH_ROOM_FROM } from '@arcs/engine'
 import type { NewGameOptions } from '@arcs/engine'
 
 import { decide } from '../src/bot-decision.js'
@@ -99,6 +100,8 @@ const GENEROUS: NewGameOptions = {
   bots: ['red', 'yellow'],
   botLevel: 'hard',
   leadersAndLore: { expansion: true, lorePerPlayer: 1 },
+  // The rules this game's 140th decision was found under. Later ones ask more, and it plays apart.
+  rulesVersion: ARRANGE_WITH_ROOM_FROM - 1,
 }
 
 function start(options: NewGameOptions = THREE_PLAYERS): void {

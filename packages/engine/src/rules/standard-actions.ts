@@ -2300,6 +2300,13 @@ function strandedTokens(state: GameState, faction: FactionId): string[] {
 export const ARRANGE_ON_GAIN_FROM = 23
 
 /**
+ * The rules version from which a gain opens the board whenever a token could go to another slot.
+ * Before it the board was passed over while everything held was of one kind and in the dearest
+ * slots, which is most gains early in a game, and read as the board failing to open.
+ */
+export const ARRANGE_WITH_ROOM_FROM = 32
+
+/**
  * Whether `faction` has more than they can hold, and so may discard: "you must discard resources
  * you cannot hold", and no others. What a mode's card holds beside the slots needs none.
  */

@@ -62,6 +62,7 @@ export { BARDS_SURPASS_OR_PIVOT_FROM, CheckSeize, StartChapter, StartRound, Turn
 export {
   ARRANGE_MOVE_CAP,
   ARRANGE_ON_GAIN_FROM,
+  ARRANGE_WITH_ROOM_FROM,
   StandardActionsModule,
   arrangePlaces,
   arrangeThen,
@@ -243,8 +244,10 @@ export interface NewGameOptions {
  *     order (`KIDNAP_SHUFFLES_FROM`), a Faithful card declares any ambition whoever the Believer is
  *     now (`FAITH_OUTLASTS_BELIEVER_FROM`), and harm outside a battle counts under Feudal Law
  *     (`HARM_OUTSIDE_BATTLE_FROM`).
+ * 32. A resource taken opens the slot board whenever there is an open slot to move one to
+ *     (`ARRANGE_WITH_ROOM_FROM`). Under 31 it did not while everything held was of one kind.
  */
-export const RULES_VERSION = 31
+export const RULES_VERSION = 32
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an
