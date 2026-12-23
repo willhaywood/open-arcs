@@ -315,6 +315,12 @@ export function AmbitionTrack({
    * printed text. The flags need to escape the track's `overflow-y: auto` clipping, so they are
    * fixed-position portals anchored to the panel's live rect, the same trick the chip tooltips
    * use (see the note above) — re-measured on render, resize and scroll.
+   *
+   * And whenever the panel or its column changes size. A page loaded on a declare question is
+   * measured before the display font arrives, and the font then makes the bar above and the player
+   * boards below taller. That moves the panel down, and a column left too short for its contents
+   * gets a scrollbar, which narrows the panel. The column is watched as well as the panel because a
+   * panel that only moves keeps its size.
    */
   const panelRef = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -325,12 +331,16 @@ export function AmbitionTrack({
     measure()
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
+    const ro = new ResizeObserver(measure)
+    for (const el of [panelRef.current, panelRef.current?.parentElement]) if (el) ro.observe(el)
     return () => {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
+      ro.disconnect()
     }
-    // Re-measure when the ask changes: the flags only exist during a declare moment.
-  }, [cont])
+    // Re-measure when the ask changes: the flags only exist during a declare moment. And when the
+    // art fails, which swaps the panel for the plain list.
+  }, [cont, artBroken])
 
   const declaredByAmbition = new Map<Ambition, AmbitionMarker[]>()
   for (const d of state.declared) {
