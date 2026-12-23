@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C4 are built, on their defaults (4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C5 are built, on their defaults (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -650,6 +650,37 @@ In every PR, beside the full test run and the typecheck:
   `naturalist-crises.json`, `naturalist-chapter.json` and `naturalist-wins.json`, games of four with
   no option.
 
+**PR C5** (rules version 39), the Survivalist, in `survivalist.ts`:
+
+- **A Bunker is one of Build's own answers**, beside the city, starport and ship of its system, and
+  the first Bunker of the supply is the one built. It is offered only with an agent in supply to
+  scrap. The capture is asked only where more than one Rival has an agent in supply.
+- **It is no building, and takes hits as one.** So a Bunker opens no raid dice. Nor does it save a
+  player with no other building from being raided for that. Its two hits are one step: the engine
+  offers it as a target with 2 hits left or more, and takes 2 from the pool. A hit left over is
+  lost, and the damage panel says that a Bunker takes 2.
+- **The Captive is scrapped once the damage is confirmed**, one for each Bunker destroyed, by the
+  player who destroyed it. The Bunker itself goes to that player's Trophies.
+- **Who won is read from each player's own count**, so a Member who wins an ambition alone advances
+  whatever their Commonwealth does, and one whose Commonwealth wins does not advance by that alone.
+  Ruling 6 of section 6.2 said otherwise in its last sentence, against section 9 of
+  [29](29-kept-fates.md) and the other four "C" fates, and is corrected.
+- **Paid as second place** is a hook, `firstPaysSecond`, asked as the winner is paid. It pays the
+  second-place values and no city bonus, and the players below are paid as they were.
+- **The kept Captives are asked for before anything is scored**, one at a time, and only where there
+  is a choice. They stay as the rest are returned, and the log line of the return says how many.
+- **The resources Green Vault leaves in Captives count as Captives** for the objective, can be kept
+  and can be scrapped, as they count for Tyrant.
+- **On the screen:** a Bunker is drawn as a round token, like a Banner. Naming one in Captive
+  Release is a click on its system. The other questions are on the map's hint bar, as buttons, with
+  the board in view: whose agent to capture, which Captive to scrap or keep, and what to do about
+  the Bunker named, which the map marks. The bar moves to the top of the map where it would cover
+  the Bunkers asked about. The report at a chapter's end says when a win was paid as second, and how
+  many Captives were kept.
+- **Saves:** `survivalist-setup.json`, `survivalist-bunker.json`, `survivalist-scrap.json`,
+  `survivalist-keep.json`, `survivalist-release.json`, `survivalist-chapter.json` and
+  `survivalist-wins.json`.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -815,8 +846,8 @@ at a planet with a Bunker.
    scored (section 4.5), a damaged Bunker counting. With no Bunker on the map they keep none. The
    reference lets them keep all, against the card.
 6. **The objective counts Captives on the table as scoring began**, before any are returned. A
-   Member whose Commonwealth wins the Commonwealth ambition has not won it (FAQ), and advances
-   nothing.
+   Member of a Commonwealth has won what they win by their own count, as for every fate (section 9
+   of [29](29-kept-fates.md)).
 7. **A Blight Crisis counts at each planet with Blight and a Bunker**, whether or not a hit lands,
    each time the Crises resolve. One that the Naturalist prevents does not happen.
 8. **Captive Release is in turn order** (the reference asks in reverse), needs strictly more

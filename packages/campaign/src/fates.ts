@@ -52,6 +52,7 @@ import {
   SPREADING_THE_FAITH,
   THE_PRODIGAL_ONE,
   THE_YOUNG_LIGHT,
+  VOW_OF_SURVIVAL,
   PLOT_TO_KIDNAP,
   STONE_SPEAKERS,
   SYCOPHANTS,
@@ -88,6 +89,7 @@ import { BLIGHTKIN_AMBITION } from './naturalist.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
+import { BUILDING_BUNKERS, BUNKERS_LAW, CAPTIVE_RELEASE } from './survivalist.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
 /** What the table reads of a fate in one act, off its cards for that act. */
@@ -598,7 +600,20 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     when: 'at the end of each chapter',
   },
-  survivalist: { name: 'Survivalist', set: 18, cards: [] },
+  survivalist: {
+    name: 'Survivalist',
+    objective: 'Keep the People Safe and Protect Against the Blight',
+    set: 18,
+    cards: [VOW_OF_SURVIVAL],
+    abilities: [{ id: BUILDING_BUNKERS, name: 'Building Bunkers' }],
+    laws: [{ id: BUNKERS_LAW, name: 'Bunkers' }],
+    edicts: [{ id: CAPTIVE_RELEASE, name: 'Captive Release' }],
+    advances: [
+      'the lower of the Captives they have and the Bunkers on the map, for each ambition they win',
+      '1 for each Blight Crisis at a planet with a Bunker',
+    ],
+    when: 'as each chapter is scored, and as a Blight Crisis happens',
+  },
   redeemer: {
     name: 'Redeemer',
     objective: 'Subdue the Keepers and Shatter the Relics',

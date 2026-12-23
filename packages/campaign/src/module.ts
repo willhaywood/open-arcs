@@ -139,6 +139,16 @@ import {
   settleBlightHarmed,
   takesSeed,
 } from './naturalist.js'
+import {
+  breaksBunker,
+  crisesBegun,
+  crisisResolved,
+  forgetKept,
+  keepAsk,
+  noteBunkerBroken,
+  perform as performSurvivalist,
+  settleBunkerBroken,
+} from './survivalist.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
@@ -391,6 +401,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performRedeemer,
   performGuardian,
   performNaturalist,
+  performSurvivalist,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
@@ -436,11 +447,14 @@ export const CampaignModule: RuleModule = {
       // A chapter's ambitions are about to be scored, which an objective may read the table before.
       // The Commonwealth Ambition marker goes back once they are, and its win moves the Founder's
       // (`commonwealth.ts`). A final objective counts the table as it is now, with the wins and
-      // places it comes out with, and its fate may have more to do before the act is checked.
+      // places it comes out with, and its fate may have more to do before the act is checked. Vow
+      // of Survival's holder first picks the Captives they keep (`survivalist.ts`).
       case 'ambition/score': {
+        const keep = keepAsk(state, action)
+        if (keep !== undefined) return { state, continue: keep }
         const before = advanceBeforeScoring(state)
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
-        return afterScoring({ ...scored, state: advanceAtScoring(before, scored.state) })
+        return afterScoring({ ...scored, state: advanceAtScoring(before, forgetKept(scored.state)) })
       }
       case 'ambition/check-win':
         return performCheckAct(state)
@@ -543,8 +557,11 @@ export const CampaignModule: RuleModule = {
         return performTarget(state, action)
       // A Member of the Commonwealth who attacked the Free States is Disgraced (`commonwealth.ts`),
       // and Feudal Law is resolved (`warden.ts`), with the hits dealt and before the raid. And one
-      // of Blight Society who harmed Blight scraps an agent for it (`naturalist.ts`).
+      // of Blight Society who harmed Blight scraps an agent for it (`naturalist.ts`). One who
+      // destroyed a Bunker scraps a Captive before all of it (`survivalist.ts`).
       case 'battle/finish': {
+        const broken = settleBunkerBroken(state, action)
+        if (broken !== undefined) return broken
         const after = settleBlightHarmed(disgraceByAttack(state, action), action)
         const result = finishFeudal(after, action) ?? afterVolley(after, action)
         return result.continue === UNHANDLED && after !== state ? BattleModule.perform(after, action) : result
@@ -584,13 +601,16 @@ export const CampaignModule: RuleModule = {
         return noted === state ? unhandled(state) : BattleModule.perform(noted, action)
       }
       // The Well of Empathy counts the pieces it sends home as they are destroyed (`pacifist.ts`),
-      // and a hit on Blight by Blight Society's holder is noted (`naturalist.ts`).
+      // and a hit on Blight by Blight Society's holder is noted (`naturalist.ts`), and one that
+      // destroys a Bunker (`survivalist.ts`).
       case 'battle/hit': {
         const well = state.factions.some((f) => wellReturns(state, f) === true)
         const blight = hitsBlight(state, action)
-        if (admiral(state) === undefined && !well && !blight) return unhandled(state)
+        const bunker = breaksBunker(state, action)
+        if (admiral(state) === undefined && !well && !blight && !bunker) return unhandled(state)
         const dealt = wellGains(state, action, BattleModule.perform(state, action))
-        const hit = blight ? { ...dealt, state: noteBlightHarmed(dealt.state, action) } : dealt
+        const noted = blight ? noteBlightHarmed(dealt.state, action) : dealt.state
+        const hit = { ...dealt, state: bunker ? noteBunkerBroken(noted, action) : noted }
         return admiral(state) === undefined ? hit : trophiesTaken(state, action, hit)
       }
       // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
@@ -622,10 +642,10 @@ export const CampaignModule: RuleModule = {
       case 'campaign/event-roll':
         return performEventRoll(state, action)
       case 'campaign/crises':
-        return performCrises(state, action)
+        return crisesBegun(performCrises(state, action), advance)
       // The event's stops: the dice, each Blight, Fate and Court Crisis (`steps.ts`).
       case 'campaign/blight-crisis':
-        return performBlightCrisis(state, action)
+        return crisisResolved(performBlightCrisis(state, action), action, advance)
       case 'campaign/fate-crises':
         return performFateCrises(state, action)
       case 'campaign/fate-report':

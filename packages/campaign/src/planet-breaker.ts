@@ -378,8 +378,11 @@ export const FOR_A_BREAK = 6
  */
 export const BREAKING_WORLDS_FROM = 6
 
-/** What a break destroys: every building, and the Banners (FAQ). A Flagship board's are not on the planet. */
-const BREAKS = ['City', 'Starport', 'Banner']
+/**
+ * What a break destroys: every building, and the Banners and Bunkers (FAQ). A Flagship board's are
+ * not on the planet.
+ */
+const BREAKS = ['City', 'Starport', 'Banner', 'Bunker']
 
 /** The planet the Hammer token stands at, if Prepared. */
 export function hammerToken(state: Pick<GameState, 'ext'>): SystemId | undefined {

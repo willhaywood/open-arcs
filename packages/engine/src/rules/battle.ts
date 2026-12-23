@@ -27,7 +27,7 @@
  *
  * A mode may have something fight that is not a ship (`RuleHooks.battleDice`, `interceptHits`) and
  * pieces that are no ship and no building take its hits (`alsoHit`): the campaign's Flagship and
- * its board, and the campaign's Banners.
+ * its board, and the campaign's Banners and Bunkers.
  */
 
 import type { Action } from '../action.js'
@@ -1128,11 +1128,12 @@ function offerAssign(state: GameState, ctx: Resolve): Continue {
     return hitAsk(state, ctx, 'ships', within, `${ctx.faction} — assign ${ctx.ships} hit(s) to ${sideName(ctx.enemy)}`)
   }
 
-  // Enemy buildings.
+  // Enemy buildings, and a mode's pieces hit like them. As with ships, one that takes more hits
+  // than are left cannot be harmed by them.
   if (ctx.buildings > 0) {
     const targets = [
       ...standing(state, ctx.system, ctx.enemy, isBuilding),
-      ...alsoHit(state, ctx.system, ctx.enemy, 'defender'),
+      ...alsoHit(state, ctx.system, ctx.enemy, 'defender').filter((id) => hitsPerStep(state, 'buildings', id) <= ctx.buildings),
     ]
     if (targets.length > 0) {
       return hitAsk(state, ctx, 'buildings', targets, `${ctx.faction} — assign ${ctx.buildings} building hit(s)`)
@@ -1181,6 +1182,18 @@ function hitName(state: GameState, id: string): string {
   const { color, piece } = parseFigureId(id)
   const label = state.hooks.pieceLabel?.(state, id)
   return label === undefined ? pieceName(color, piece) : `${sideName(color)}'s ${label}`
+}
+
+/**
+ * The hits of `phase` it takes to damage a fresh piece, or to destroy a damaged one: one, unless a
+ * mode says this piece takes more (`RuleHooks.hitsToHarm`, `RuleHooks.buildingHitsToHarm`). The
+ * base rule for a ship or a building is not the hooks' to change.
+ */
+function hitsPerStep(state: GameState, phase: 'self' | 'ships' | 'buildings', id: string): number {
+  const { piece } = parseFigureId(id)
+  if (isShip(piece) || isBuilding(piece) || phase === 'self') return 1
+  const more = phase === 'ships' ? state.hooks.hitsToHarm : state.hooks.buildingHitsToHarm
+  return more?.(state, id) ?? 1
 }
 
 /** Apply one assigned hit: damage a fresh piece, or destroy a damaged one. */
@@ -1255,9 +1268,7 @@ function performHit(
    * off. Losing your own ships is not that.
    */
   const tookTrophies = ctx.tookTrophies === true || (wasDamaged && phase !== 'self')
-  // One hit, unless a mode says this piece takes more (see `shipHitTargets`).
-  const cost =
-    phase === 'ships' && !isShip(p.piece) ? (state.hooks.hitsToHarm?.(state, target) ?? 1) : 1
+  const cost = hitsPerStep(state, phase, target)
   const next = { ...ctx, razed, tookTrophies, ...(cityHome ? { cityHome: true } : {}), [phase]: ctx[phase] - cost }
   // A destroyed piece leaves the board, so it must stop counting as a Cloud City — otherwise the
   // stale id would make the *next* city built from that same piece unslotted by accident.

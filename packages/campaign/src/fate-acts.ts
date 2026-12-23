@@ -9,8 +9,8 @@
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the Overlord, the Redeemer, the Guardian and the Naturalist are: any other fate dealt
- * for it is inert (`fateActOf`).
+ * docs/30, the Overlord, the Survivalist, the Redeemer, the Guardian and the Naturalist are: any
+ * other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -46,6 +46,7 @@ import { REDEEMER_ACT_THREE } from './redeemer.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { STEWARD_ACT_ONE, STEWARD_RESOLVED_FROM } from './steward.js'
+import { SURVIVALIST_ACT_THREE } from './survivalist.js'
 import { WARDEN_ACT_TWO } from './warden.js'
 
 /** A move of the objective marker: by how many spaces, and what for, as the log says it. */
@@ -112,7 +113,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
   warden: { 2: WARDEN_ACT_TWO },
   overlord: { 3: OVERLORD_ACT_THREE },
-  survivalist: {},
+  survivalist: { 3: SURVIVALIST_ACT_THREE },
   redeemer: { 3: REDEEMER_ACT_THREE },
   guardian: { 3: GUARDIAN_ACT_THREE },
   naturalist: { 3: NATURALIST_ACT_THREE },
@@ -147,6 +148,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   redeemer: { 3: 36 },
   guardian: { 3: 37 },
   naturalist: { 3: 38 },
+  survivalist: { 3: 39 },
 }
 
 /**

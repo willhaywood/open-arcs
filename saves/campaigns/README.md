@@ -337,6 +337,16 @@ whether to spend a Psionic to prevent the Blight Crises in the systems marked. I
 `naturalist-chapter.json` and `naturalist-wins.json` the answer the table names ends the chapter.
 The first advances their objective, with Blightkin won, and the second wins them the campaign.
 
+The `survivalist-` games are games of four, with a player who took the Survivalist. In
+`survivalist-setup.json` the next click sets them up. In `survivalist-bunker.json` they Build:
+click a planet for a Bunker, and then pick on the map's hint bar whose agent it captures. In
+`survivalist-scrap.json` a Rival has destroyed a Bunker and picks the Captive to scrap, and in
+`survivalist-keep.json` the Survivalist picks the Captives to keep before Tyrant is scored, both
+on the hint bar. `survivalist-release.json` is Captive Release: click a Bunker to name it, or Name
+none, and the Survivalist answers. In `survivalist-chapter.json` and `survivalist-wins.json` the
+answer the table names ends the chapter. The first advances their objective for an ambition won,
+and the second wins them the campaign.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -511,6 +521,13 @@ The first advances their objective, with Blightkin won, and the second wins them
 | `naturalist-crises.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Crises in Act III, chapter 4: red, the Naturalist, may spend a Psionic to prevent 2 of the 7 Blight Crises | 37 | 1618 |
 | `naturalist-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: blue's Repair Ship in 6-Gate scores it, and yellow, the Naturalist, advances their objective 2 for controlling 2 systems with fresh Blight, with Blightkin won, with 10 to go | 1 | 1745 |
 | `naturalist-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 4: white's Repair Ship in 2-Hex scores it, and yellow, the Naturalist, wins the campaign with their final objective complete | 6 | 2284 |
+| `survivalist-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III's setup in a game of four: white's Keep your Flagship sets up white, the Survivalist, among the four fates | 1 | 1194 |
+| `survivalist-bunker.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: white, the Survivalist, may build a Bunker on any of 3 planets, and then captures an agent from a Rival of their choice | 1 | 1687 |
+| `survivalist-scrap.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: blue destroyed a Bunker, and picks which of the Captives of red, the Survivalist, to scrap | 16 | 1650 |
+| `survivalist-keep.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: yellow, the Survivalist, keeps 2 of their Captives before Tyrant is scored | 4 | 1547 |
+| `survivalist-release.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Edicts in Act III, chapter 3: red may name a Bunker they control, for their agents back from yellow, the Survivalist | 4 | 1704 |
+| `survivalist-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: white's End turn (forfeit 1) scores it, and white, the Survivalist, advances their objective 3 for winning 1 ambition with 3 Captives and 3 Bunkers on the map, with 11 to go | 1 | 1735 |
+| `survivalist-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: blue's Confirm scores it, and red, the Survivalist, wins the campaign with their final objective complete | 5 | 1828 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

@@ -292,6 +292,12 @@ Naturalist's setup alone. Everything else the Naturalist changes, a move's Bligh
 Blight, the agent it costs to harm and the Crises prevented, is asked of the holder of Blight
 Society, which no older game has. The base game's rules are the same.
 
+Version 39 builds the fifth "C" fate, the Survivalist ([30](30-act-three.md) section 6.2), for a
+game that begins under it: no older game can draw it, for Act III or as one of the two cards to
+choose from. The engine's scoring and battle ask three more questions of a mode: whether a win is
+paid as second place, which Captives stay with a player when they are returned, and how many hits
+harm a building. No older game has a card that answers them. The base game's rules are the same.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

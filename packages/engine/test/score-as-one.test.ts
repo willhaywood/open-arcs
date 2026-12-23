@@ -1,8 +1,13 @@
 /**
- * Two hooks a mode may answer, first for the campaign's kept Founder (docs/29 section 9):
+ * Hooks a mode may answer. Two were first for the campaign's kept Founder (docs/29 section 9):
  *
  *   - `scoresAsOne`, by which an ambition is scored for several players as one (`scoreAsOne`);
  *   - `buildsFresh`, by which what a player builds is fresh where a rival controls the system.
+ *
+ * And two for the Survivalist (docs/30 section 6.2):
+ *
+ *   - `firstPaysSecond`, by which first place pays a player what second does;
+ *   - `keepsCaptives`, by which a player keeps some of their Captives as Tyrant is scored.
  *
  * With no answer, each leaves the base game as it was.
  */
@@ -201,6 +206,71 @@ describe('scoresAsOne', () => {
     let state = declared(declared(having(bare(), 'red', 'Fuel', 1), 'Tycoon', five), 'Keeper', three)
     state = group(having(having(state, 'blue', 'Relic', 2), 'white', 'Relic', 1), ['red', 'yellow'])
     expect(gains(state, score(state))).toEqual({ red: 4, yellow: 4, blue: 3, white: 2 })
+  })
+})
+
+describe('firstPaysSecond', () => {
+  const vow = (state: GameState, who: FactionId): GameState => hooked(state, { firstPaysSecond: (_s, f) => (f === who ? true : undefined) })
+
+  it("pays first place the markers' second, with no city bonus, and second place to the next as ever", () => {
+    const state = built(declared(having(having(bare(), 'red', 'Fuel', 2), 'yellow', 'Fuel', 1), 'Tycoon', five, three), 'red')
+    expect(gains(state, score(state))).toEqual({ red: 13, yellow: 5 })
+    const after = score(vow(state, 'red'))
+    expect(gains(state, after)).toEqual({ red: 5, yellow: 5 })
+    expect(since(state, after).slice(0, 2)).toEqual([
+      'red won Tycoon but takes only 5 power, as second place does',
+      'yellow placed second in Tycoon for 5 power',
+    ])
+    // They have won it, for whatever pays for a win.
+    expect(after.ambitionWins).toEqual([{ faction: 'red', ambition: 'Tycoon', power: 5 }])
+  })
+
+  it('leaves second place and a tie as they are', () => {
+    const state = declared(having(having(bare(), 'red', 'Fuel', 2), 'yellow', 'Fuel', 1), 'Tycoon', five)
+    expect(gains(state, score(vow(state, 'yellow')))).toEqual({ red: 5, yellow: 3 })
+    const tied = declared(having(having(bare(), 'red', 'Fuel', 1), 'yellow', 'Fuel', 1), 'Tycoon', five)
+    expect(gains(tied, score(vow(tied, 'red')))).toEqual({ red: 3, yellow: 3 })
+  })
+
+  it('pays one who beats a group second place, once, and a member their share', () => {
+    const state = built(group(declared(having(bare(), 'blue', 'Fuel', 1), 'Tycoon', five), ['red', 'yellow']), 'blue')
+    expect(gains(state, score(state))).toEqual({ blue: 21 })
+    expect(gains(state, score(vow(state, 'blue')))).toEqual({ blue: 3 })
+    const member = group(declared(having(bare(), 'red', 'Fuel', 1), 'Tycoon', five), ['red', 'yellow'])
+    expect(gains(member, score(vow(member, 'red')))).toEqual({ red: 4, yellow: 4 })
+  })
+})
+
+describe('keepsCaptives', () => {
+  /** Red with three of yellow's agents captive and blue with one of red's, Tyrant declared. */
+  function captive(): { state: GameState; held: readonly string[] } {
+    const base = declared(bare(), 'Tyrant', five)
+    const agents = (f: FactionId): string[] => contentsOf(base.figures, Location.reserve(f)).filter((id) => parseFigureId(id).piece === 'Agent')
+    const held = agents('yellow').slice(0, 3)
+    let { figures } = base
+    for (const id of held) figures = move(figures, id, Location.captives('red'))
+    figures = move(figures, agents('red')[0]!, Location.captives('blue'))
+    return { state: { ...base, figures }, held }
+  }
+
+  it('keeps those a mode names, returns the rest, and says so', () => {
+    const { state, held } = captive()
+    expect(contentsOf(score(state).figures, Location.captives('red'))).toEqual([])
+    const keep = [held[0]!, held[2]!]
+    const after = score(hooked(state, { keepsCaptives: (_s, f) => (f === 'red' ? keep : undefined) }))
+    expect(contentsOf(after.figures, Location.captives('red'))).toEqual(keep)
+    expect(contentsOf(after.figures, Location.captives('blue'))).toEqual([])
+    expect(contentsOf(after.figures, Location.reserve('yellow'))).toContain(held[1])
+    expect(since(state, after)).toContain('Chapter cleanup: all captives returned, except 2 captives red kept')
+    expect(gains(state, after)).toEqual({ red: 5, blue: 3 })
+  })
+
+  it('is asked nothing while Tyrant is not scored', () => {
+    const { state, held } = captive()
+    const other = { ...state, declared: [] }
+    const after = score(hooked(declared(other, 'Tycoon', five), { keepsCaptives: () => [held[0]!] }))
+    expect(contentsOf(after.figures, Location.captives('red'))).toEqual(held)
+    expect(since(other, after).join()).not.toContain('kept')
   })
 })
 

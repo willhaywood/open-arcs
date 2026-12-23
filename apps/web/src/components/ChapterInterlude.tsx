@@ -85,7 +85,10 @@ export function ChapterInterlude(): JSX.Element | null {
               {[report.cleanup.trophies ? 'trophies' : null, report.cleanup.captives ? 'captives' : null]
                 .filter(Boolean)
                 .join(' and ')}{' '}
-              returned to their owners.
+              returned to their owners
+              {report.cleanup.kept === undefined
+                ? '.'
+                : `, except ${report.cleanup.kept.n} that ${playerName(report.cleanup.kept.faction)} kept (Vow of Survival).`}
             </p>
           ) : null}
 
@@ -181,6 +184,7 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
               <span className="il-place">{PLACE_LABEL[a.place]}</span>
               <span className="il-power">+{a.power}</span>
               {a.demoted ? <span className="il-demoted">(their leader)</span> : null}
+              {a.asSecond ? <span className="il-demoted">(Vow of Survival)</span> : null}
             </span>
           )
         })}

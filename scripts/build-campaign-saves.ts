@@ -66,6 +66,7 @@ import {
   flagshipSites,
   flagshipSystem,
   brokenWorlds,
+  bunkerPlanets,
   fragmentsOnMap,
   freshBoardStarports,
   FRAGMENTS,
@@ -82,6 +83,7 @@ import {
   greenPlanets,
   guardedNow,
   isWinning,
+  keptSafeNow,
   leagueTokens,
   membersOf,
   monopoliesOf,
@@ -1499,6 +1501,98 @@ function naturalist(): Parked[] {
     }
   }
   throw new Error(`not every stop of the Naturalist's was found, of: ${[setup, along, seeds, crises, chapter, wins].map((s) => s?.file).join(', ')}`)
+}
+
+/** The Survivalist, in Act III. */
+const survivalistOf = (state: GameState): FactionId | undefined =>
+  state.act === 3 ? state.factions.find((f) => campaignState(state).fates[f] === 'survivalist') : undefined
+
+/**
+ * What a position is worth to the Survivalist: Bunkers and Captives, a chapter's advance, wins and
+ * Power.
+ */
+function sheltering(state: GameState, faction: FactionId): number {
+  const winning = state.declared.filter((d) => isWinning(state, faction, d.ambition)).length
+  const captives = contentsOf(state.figures, Location.captives(faction)).length
+  return bunkerPlanets(state).length * 10 + captives * 4 + winning * 15 + (keptSafeNow(state, faction)?.by ?? 0) * 6 + (state.power[faction] ?? 0)
+}
+
+/**
+ * The seeded player, but the Survivalist plays for more as `gathering` does, and their Rivals
+ * battle for a Bunker where they can: in its system, with the most assault dice, and hitting it
+ * first.
+ */
+function bunkering(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const who = survivalistOf(r.state)
+  if (who === undefined) return summiteer(ask, seed, i)
+  const plays = who === ask.faction && ask.actions.length > 1 && !/^(battle|vox|court)/.test(ask.actions[0]!.type)
+  if (plays) return ruling(ask, r, seed, i, sheltering, 10, 1)
+  const at = (a: Action): boolean => bunkerPlanets(r.state).includes(a['system'] as SystemId) && (a['enemy'] ?? who) === who
+  const rolls = ask.actions.filter((a) => a.type === 'battle/roll' && at(a))
+  return (
+    ask.actions.find((a) => a.type === 'battle/hit' && parseFigureId(a['target'] as string).piece === 'Bunker') ??
+    [...rolls].sort((a, b) => Number(b['assault'] ?? 0) - Number(a['assault'] ?? 0))[0] ??
+    ask.actions.find((a) => (a.type === 'battle/system' || a.type === 'battle/target') && at(a)) ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * The Survivalist (docs/30 PR C5), in games of four. They play for Bunkers and Captives. The stops
+ * are the answer that sets them up; a Build with a Bunker on offer and several Rivals to capture
+ * from; a Captive for a Rival who destroyed a Bunker to scrap; the Captives to keep before Tyrant
+ * is scored; a Bunker to name in Captive Release; the end of a chapter that advances the objective
+ * for an ambition won; and the end of one that wins the campaign.
+ */
+function survivalist(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'bunker', 'scrap', 'keep', 'release', 'chapter', 'wins'].map((stop) => `survivalist-${stop}.json`)
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = survivalistOf(r.state)
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `survivalist-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      const agents = (f: FactionId): number =>
+        contentsOf(r.state.figures, Location.reserve(f)).filter((id) => parseFigureId(id).piece === 'Agent').length
+      if (of('campaign/bunker-build').length > 1 && r.state.factions.filter((f) => f !== who && agents(f) > 0).length > 1) {
+        park('bunker', `${when}: ${who}, the Survivalist, may build a Bunker on any of ${of('campaign/bunker-build').length} planets, and then captures an agent from a Rival of their choice`)
+      }
+      if (of('campaign/bunker-scrap').length > 1) {
+        park('scrap', `${when}: ${ask.faction} destroyed a Bunker, and picks which of the Captives of ${who}, the Survivalist, to scrap`)
+      }
+      const [keep] = of('campaign/keep-captive')
+      if (keep !== undefined) {
+        park('keep', `the end of ${when}: ${who}, the Survivalist, keeps ${Number(keep['more'])} of their Captives before Tyrant is scored`)
+      }
+      if (of('campaign/release-name').length > 0) {
+        park('release', `the Edicts in ${when}: ${ask.faction} may name a Bunker they control, for their agents back from ${who}, the Survivalist`)
+      }
+      const answer = bunkering(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const next = said.map((line) => /^(\w+) is the Survivalist: /.exec(line)?.[1]).find((x) => x !== undefined)
+      if (next !== undefined) park('setup', `Act III's setup in a game of four: ${press} sets up ${next}, the Survivalist, among the four fates`)
+      const advanced = said.map((line) => /advanced their objective (\d+) for (winning .* on the map): (\d+) to go$/.exec(line)).find((x) => x != null)
+      if (advanced != null && r.continue.kind !== 'gameOver') {
+        const [, by, why, left] = advanced
+        park('chapter', `the end of ${when}: ${press} scores it, and ${who}, the Survivalist, advances their objective ${by} for ${why}, with ${left} to go`)
+      }
+      if (r.continue.kind === 'gameOver' && r.continue.reason.includes('final objective') && r.continue.winners.includes(who!)) {
+        park('wins', `the end of ${when}: ${press} scores it, and ${who}, the Survivalist, wins the campaign with their final objective complete`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the Survivalist's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -3953,7 +4047,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4306,6 +4400,16 @@ const readme = [
   'whether to spend a Psionic to prevent the Blight Crises in the systems marked. In',
   '`naturalist-chapter.json` and `naturalist-wins.json` the answer the table names ends the chapter.',
   'The first advances their objective, with Blightkin won, and the second wins them the campaign.',
+  '',
+  'The `survivalist-` games are games of four, with a player who took the Survivalist. In',
+  '`survivalist-setup.json` the next click sets them up. In `survivalist-bunker.json` they Build:',
+  'click a planet for a Bunker, and then pick on the map\'s hint bar whose agent it captures. In',
+  '`survivalist-scrap.json` a Rival has destroyed a Bunker and picks the Captive to scrap, and in',
+  '`survivalist-keep.json` the Survivalist picks the Captives to keep before Tyrant is scored, both',
+  'on the hint bar. `survivalist-release.json` is Captive Release: click a Bunker to name it, or Name',
+  'none, and the Survivalist answers. In `survivalist-chapter.json` and `survivalist-wins.json` the',
+  'answer the table names ends the chapter. The first advances their objective for an ambition won,',
+  'and the second wins them the campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

@@ -947,6 +947,37 @@ describe('rule hooks: where a mode changes a base rule', () => {
           expect(spilled.every(([phase]) => phase === 'buildings')).toBe(true)
         })
 
+        it('takes as many building hits as a mode says, and none it cannot be harmed by', () => {
+          // A yellow agent at home beside yellow's ship and city, which takes 2 for each step.
+          const agent = reserveOf(state, 'yellow', 'Agent')
+          const town = reserveOf(state, 'yellow', 'City')
+          const st: GameState = {
+            ...crowd,
+            figures: move(move(crowd.figures, agent, Location.system(home)), town, Location.system(home)),
+            hooks: {
+              alsoHit: (_s, color, _at, role) => (color === 'yellow' && role === 'defender' ? [agent] : []),
+              buildingHitsToHarm: (_s, piece) => (piece === agent ? 2 : undefined),
+            },
+          }
+          const opened = (n: { ships?: number; buildings?: number }) => placed(st, ctx('red', 'yellow', { self: 1, ...n }), 'self', mine[0]!)
+          const names = (r: ReturnType<typeof placed>) => offers(r).map((a) => [a['phase'], a['target']])
+          // One hit leaves it alone, and a ship hit is not one of its hits while a ship is there.
+          expect(names(opened({ buildings: 1 }))).toEqual([['buildings', town]])
+          expect(names(opened({ ships: 2 }))).toEqual([['ships', yellowShip]])
+          const two = opened({ buildings: 3 })
+          expect(names(two)).toEqual([['buildings', town], ['buildings', agent]])
+          // It takes 2 of the 3, and the one left is the city's alone.
+          const hurt = advance(two.state, offers(two)[1]!, defaultRegistry())
+          expect(hurt.state.damaged).toContain(agent)
+          expect(names(hurt)).toEqual([['buildings', town]])
+          const gone = placed(hurt.state, ctx('red', 'yellow', { buildings: 2 }), 'buildings', agent)
+          expect(contentsOf(gone.state.figures, Location.trophies('red'))).toContain(agent)
+          expect(offers(gone)).toEqual([])
+          // A building's cost is the base game's, whatever the mode says.
+          const all: GameState = { ...st, hooks: { ...st.hooks, buildingHitsToHarm: () => 2 } }
+          expect(names(placed(all, ctx('red', 'yellow', { self: 1, buildings: 1 }), 'self', mine[0]!))).toEqual([['buildings', town]])
+        })
+
         it('a city that stood in no system is a trophy, and provokes no Outrage', () => {
           // At a planet, as a gate has no resource to be outraged over.
           const world = crowd.board.systems.find((s) => planetResource(crowd, s) !== undefined)!

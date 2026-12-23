@@ -38,6 +38,7 @@ import {
   SPORE_GUIDES,
   SPORE_SHIPS,
   SYCOPHANTS,
+  VOW_OF_SURVIVAL,
   WELL_OF_EMPATHY,
   applyExternal,
   attachedCards,
@@ -62,11 +63,13 @@ import {
   slotsInCourt,
   system,
 } from '@arcs/engine'
-import type { Action, Ambition, ColorId, GameState, NewGameOptions, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Ambition, ColorId, FactionId, GameState, NewGameOptions, Resource, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
   ADVOCATES_DEMAND,
+  BUNKERS_LAW,
+  CAPTIVE_RELEASE,
   EVENT_CONTINUE,
   FATE_SETS,
   FEUDAL_LAW,
@@ -80,6 +83,8 @@ import {
   bannerSystems,
   bannersInSupply,
   bannersOnMap,
+  bunkerPlanets,
+  bunkersInSupply,
   boardPieces,
   callerForArmistice,
   brokenWorlds,
@@ -182,7 +187,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1793,6 +1798,65 @@ describe('the Magnate\'s saves', () => {
 
     const wins = asked('naturalist-wins.json')
     const over = wins.actions.map((a) => applyExternal(wins.result, a, registry)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+  })
+
+  it('the Survivalist in Act III: the setup, a Bunker, Captives to scrap and to keep, the edict, and a chapter and a campaign to score', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'survivalist')!
+      expect([result.state.factions.length, campaignState(result.state).dealUnbuiltFates]).toEqual([4, false])
+      return { result, who, actions: result.continue.actions, asks: result.continue.faction, left: objectiveOf(result.state, who) }
+    }
+    const take = (at: { result: RuleResult }, a: Action): RuleResult => applyExternal(at.result, a, registry)
+    const captives = (state: GameState, who: FactionId): number => contentsOf(state.figures, Location.captives(who)).length
+    const agentsIn = (state: GameState, loc: string): number => contentsOf(state.figures, loc).filter((id) => parseFigureId(id).piece === 'Agent').length
+
+    const setup = asked('survivalist-setup.json')
+    expect([setup.result.state.act, setup.result.state.chapter, setup.left]).toEqual([3, 0, undefined])
+    const begun = take(setup, setup.actions.find((a) => a.type === 'campaign/flagship-keep')!).state
+    expect([objectiveOf(begun, setup.who), hasLore(begun, setup.who, VOW_OF_SURVIVAL), bunkersInSupply(begun, setup.who).length]).toEqual([14, true, 9])
+    expect(campaignState(begun).laws).toContain(BUNKERS_LAW)
+    expect(campaignState(begun).edicts).toContain(CAPTIVE_RELEASE)
+
+    // A Bunker, for an agent out of the game and another captured.
+    const bunker = asked('survivalist-bunker.json')
+    const builds = bunker.actions.filter((a) => a.type === 'campaign/bunker-build')
+    expect([bunker.asks, builds.length]).toEqual([bunker.who, 3])
+    const built = take(bunker, builds[0]!)
+    expect(new Set(bunkerPlanets(built.state))).toEqual(new Set([...bunkerPlanets(bunker.result.state), builds[0]!['system']]))
+    if (built.continue.kind !== 'ask') throw new Error('no Rival to pick')
+    expect(new Set(built.continue.actions.map((a) => a.type))).toEqual(new Set(['campaign/bunker-capture']))
+    const taken = applyExternal(built, built.continue.actions[0]!, registry).state
+    const home = Location.reserve(bunker.who)
+    expect(agentsIn(taken, home)).toBe(agentsIn(bunker.result.state, home) - 1)
+    expect(captives(taken, bunker.who)).toBe(captives(bunker.result.state, bunker.who) + 1)
+
+    const scrap = asked('survivalist-scrap.json')
+    expect(scrap.asks).not.toBe(scrap.who)
+    expect(scrap.actions.map((a) => a.type)).toEqual(['campaign/bunker-scrap', 'campaign/bunker-scrap'])
+    expect(captives(take(scrap, scrap.actions[0]!).state, scrap.who)).toBe(captives(scrap.result.state, scrap.who) - 1)
+
+    // As many Captives left once Tyrant is scored as there are Bunkers on the map.
+    const keep = asked('survivalist-keep.json')
+    let r = keep.result
+    while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'campaign/keep-captive') r = applyExternal(r, r.continue.actions[0]!, registry)
+    expect(captives(keep.result.state, keep.who)).toBeGreaterThan(2)
+    expect([bunkerPlanets(keep.result.state).length, captives(r.state, keep.who)]).toEqual([2, 2])
+
+    const release = asked('survivalist-release.json')
+    expect(release.asks).not.toBe(release.who)
+    const answer = take(release, release.actions.find((a) => a.type === 'campaign/release-name')!)
+    if (answer.continue.kind !== 'ask') throw new Error('no answer to give')
+    expect([answer.continue.faction, answer.continue.actions.map((a) => a.type)]).toEqual([release.who, ['campaign/release-return', 'campaign/release-outrage']])
+
+    const chapter = asked('survivalist-chapter.json')
+    const scored = chapter.actions.map((a) => take(chapter, a).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+    expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([14, 11])
+
+    const wins = asked('survivalist-wins.json')
+    const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
   })
 

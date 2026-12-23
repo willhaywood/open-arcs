@@ -154,6 +154,13 @@ export const IRE_OF_THE_TYCOONS = 'f20-03'
 export const BLIGHT_SOCIETY = 'f21-02'
 
 /**
+ * Vow of Survival, the Survivalist's lore for Act III. That its holder cannot declare Tyrant, is
+ * paid as second for first place and keeps some of their Captives are the campaign's to say
+ * (docs/30 section 6.2).
+ */
+export const VOW_OF_SURVIVAL = 'f18-02'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -173,6 +180,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(GREEN_VAULT, 'Green Vault', 'fate'),
   lore(IRE_OF_THE_TYCOONS, 'Ire of the Tycoons', 'fate'),
   lore(BLIGHT_SOCIETY, 'Blight Society', 'fate'),
+  lore(VOW_OF_SURVIVAL, 'Vow of Survival', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

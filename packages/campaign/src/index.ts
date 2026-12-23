@@ -164,6 +164,20 @@ export {
   guardedNow,
   vaultHolder,
 } from './guardian.js'
+export {
+  BUILDING_BUNKERS,
+  BUNKERS,
+  BUNKERS_LAW,
+  BUNKER_TOUGHNESS,
+  CAPTIVE_RELEASE,
+  SURVIVALIST_ACT_THREE,
+  SURVIVALIST_OBJECTIVE,
+  bunkerAt,
+  bunkerPlanets,
+  bunkersInSupply,
+  keptSafeNow,
+  survivalist,
+} from './survivalist.js'
 export { BLIGHTKIN_AMBITION, NATURALIST_ACT_THREE, NATURALIST_OBJECTIVE, gardens, tendedNow } from './naturalist.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
