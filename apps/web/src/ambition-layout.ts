@@ -24,7 +24,7 @@ const HEX_CENTER = 144.43
 interface Tile {
   readonly ambition: Ambition
   readonly src: string
-  /** The gap in the art, under the box it goes with, that it is put into. */
+  /** The gap in the art, under the box it goes with, that it is put into. Empath's is its foot. */
   readonly under: number
   readonly height: number
 }
@@ -32,6 +32,7 @@ interface Tile {
 /** The ambitions that have a tile. */
 const TILES: readonly Tile[] = [
   { ambition: 'Edenguard', src: 'game-assets/ambition-edenguard.webp', under: 425, height: 199 },
+  { ambition: 'Blightkin', src: 'game-assets/ambition-blightkin.webp', under: ART_HEIGHT, height: 199 },
 ]
 
 export interface AmbitionLayout {
@@ -68,7 +69,7 @@ export function ambitionLayout(ambitions: readonly Ambition[]): AmbitionLayout {
   return {
     height,
     width: ART_HEIGHT / height,
-    slices: cuts.slice(1).map((to, i) => ({ from: cuts[i]!, to, down: down(i) })),
+    slices: cuts.slice(1).flatMap((to, i) => (to === cuts[i]! ? [] : [{ from: cuts[i]!, to, down: down(i) }])),
     tiles: here.map((t, i) => ({ ambition: t.ambition, src: t.src, top: t.under + down(i), height: t.height })),
     row: (ambition) => middle(ambition) / height,
     hex: HEX_CENTER / height,

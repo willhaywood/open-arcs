@@ -122,6 +122,12 @@ export function edenguardTip(state: GameState): string {
   return `Edenguard: control the most Material and Fuel planets. Any card that declares Tycoon may declare it instead. Now: ${counts.join(', ')}.`
 }
 
+/** The Blightkin tile's words, as the Edenguard's are. */
+export function blightkinTip(state: GameState): string {
+  const counts = state.factions.map((f) => `${playerName(f)} ${metric(state, f, 'Blightkin')}`)
+  return `Blightkin: control the most systems with fresh Blight. Any card that declares Empath may declare it instead. Now: ${counts.join(', ')}.`
+}
+
 /** The War Profiteer marker's words: the law, and what each player's Warlord comes to by it. */
 export function warlordTip(state: GameState): string {
   const counts = state.factions.map((f) => {
@@ -449,7 +455,7 @@ export function AmbitionTrack({
             style={{ top: percent(top / layout.height), height: percent(height / layout.height) }}
             onMouseEnter={showTip}
             onMouseLeave={hideTip}
-            data-tip={edenguardTip(state)}
+            data-tip={ambition === 'Blightkin' ? blightkinTip(state) : edenguardTip(state)}
           />
         ))}
 

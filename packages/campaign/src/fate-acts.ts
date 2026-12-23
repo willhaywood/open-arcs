@@ -9,8 +9,8 @@
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the Overlord, the Redeemer and the Guardian are: any other fate dealt for it is inert
- * (`fateActOf`).
+ * docs/30, the Overlord, the Redeemer, the Guardian and the Naturalist are: any other fate dealt
+ * for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -32,6 +32,7 @@ import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { CARETAKER_ACT_TWO } from './librarians.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { MAGNATE_ACT_TWO } from './monopolies.js'
+import { NATURALIST_ACT_THREE } from './naturalist.js'
 import { OVERLORD_ACT_THREE } from './overlord.js'
 import { PACIFIST_ACT_TWO } from './pacifist.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
@@ -114,7 +115,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   survivalist: {},
   redeemer: { 3: REDEEMER_ACT_THREE },
   guardian: { 3: GUARDIAN_ACT_THREE },
-  naturalist: {},
+  naturalist: { 3: NATURALIST_ACT_THREE },
   'gate-wraith': {},
   conspirator: {},
   judge: {},
@@ -145,6 +146,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   overlord: { 3: 35 },
   redeemer: { 3: 36 },
   guardian: { 3: 37 },
+  naturalist: { 3: 38 },
 }
 
 /**

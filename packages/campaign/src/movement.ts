@@ -43,6 +43,7 @@ import {
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { escortsAny } from './admiral.js'
+import { blightAlone, performWithBlight } from './blight-move.js'
 import { flagshipSystem } from './flagship.js'
 import { FLAGSHIP_MOVE, performFlagshipMove } from './flagship-move.js'
 import { isRegent, withCampaignState } from './state.js'
@@ -200,11 +201,15 @@ export function escortAsk(state: GameState, moving: Action): Continue | undefine
 }
 
 /**
- * A player's own pieces moved, a Flagship or the Pacifist's Witnesses among them or not: what a
- * regent's escort goes with.
+ * A player's own pieces moved, a Flagship or the Pacifist's Witnesses among them or not, and the
+ * Blight that goes with them: what a regent's escort goes with.
  */
-function performOwnMove(state: GameState, moving: Action): RuleResult {
-  return performFlagshipMove(state, moving) ?? performWithWitnesses(state, moving) ?? StandardActionsModule.perform(state, moving)
+export function performOwnMove(state: GameState, moving: Action): RuleResult {
+  return performWithBlight(
+    state,
+    moving,
+    (s) => performFlagshipMove(s, moving) ?? performWithWitnesses(s, moving) ?? StandardActionsModule.perform(s, moving),
+  )
 }
 
 /**
@@ -346,8 +351,9 @@ const ImperialPick = (faction: FactionId, from: SystemId, to: SystemId, then: Ac
  * For the `moveExtras` hook: the holder's moves of Imperial ships alone, from each system with
  * Imperial ships and none of the holder's own. Where the holder has ships, the same move is offered
  * in that fleet's "how many?" question instead (`withImperialOnly`), so the map has one move for
- * each system and destination. Where their Flagship stands alone, or Witnesses they may move, it is
- * offered in that piece's question, for the same reason (`flagship-move.ts`, `witness-move.ts`).
+ * each system and destination. Where their Flagship stands alone, or Witnesses or Blight they may
+ * move, it is offered in that piece's question, for the same reason (`flagship-move.ts`,
+ * `witness-move.ts`, `blight-move.ts`).
  */
 export function imperialMoves(state: GameState, faction: FactionId, then: Action): Action[] {
   if (!escortsAny(state, faction)) return []
@@ -355,7 +361,7 @@ export function imperialMoves(state: GameState, faction: FactionId, then: Action
   for (const from of state.board.systems) {
     const n = imperialShipsAt(state, from).length
     if (n === 0 || ownShipsAt(state, faction, from).length > 0 || flagshipSystem(state, faction) === from) continue
-    if (witnessesAlone(state, faction, from)) continue
+    if (witnessesAlone(state, faction, from) || blightAlone(state, faction, from)) continue
     for (const to of connectedSystems(state.board, from)) {
       options.push({
         ...ImperialPick(faction, from, to, then),

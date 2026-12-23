@@ -52,6 +52,7 @@ export const AMBITION_STRENGTH: Readonly<Record<Ambition, number>> = {
   Warlord: 4,
   Keeper: 5,
   Empath: 6,
+  Blightkin: 6,
 }
 
 /**
@@ -156,6 +157,7 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
       return armed ? trophies + held('Weapon') + cartelSupply(state, faction, 'Weapon') : trophies
     }
     case 'Edenguard':
+    case 'Blightkin':
       return (state as Partial<GameState>).hooks?.ambitionCount?.(state as GameState, faction, ambition) ?? 0
   }
 }

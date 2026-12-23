@@ -47,6 +47,10 @@ export type StepMark = 'struck' | 'changed' | 'ahead'
 
 /** The systems a step is about, for the map, and how they are marked. */
 export function stepMarks(state: GameState, cont: Continue): { systems: readonly string[]; mark: StepMark } | undefined {
+  // And the Crises Blight Society's holder may prevent, before the first of them (`naturalist.ts`):
+  // locked on, as the question is about them.
+  const prevent = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/blight-prevent') : undefined
+  if (prevent !== undefined) return { systems: prevent['spared'] as readonly string[], mark: 'changed' }
   const step = stepShown(state, cont)
   if (step === undefined) return undefined
   switch (step.kind) {

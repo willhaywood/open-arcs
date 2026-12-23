@@ -11,6 +11,7 @@ import {
   ADMIRAL_OBJECTIVE,
   ADVOCATES_DEMAND,
   ADVOCATE_OBJECTIVE,
+  BLIGHTKIN_AMBITION,
   CALL_FOR_ARMISTICE,
   COMMONWEALTH_AMBITION,
   COMMONWEALTH_MEMBERSHIP,
@@ -37,6 +38,7 @@ import {
   campaignOptions,
   campaignState,
   fatesForSeats,
+  gardens,
   greenPlanets,
   isBuilt,
   overlordScore,
@@ -44,6 +46,7 @@ import {
   withCampaignState,
 } from '@arcs/campaign'
 import {
+  BLIGHT_SOCIETY,
   COMMAND_CHAOS,
   CourtPile,
   DEALMAKERS,
@@ -58,15 +61,18 @@ import {
   LIBRARIANS,
   PARADE_FLEETS,
   PEOPLES_HERO,
+  SPORE_GUIDES,
   SPORE_SHIPS,
   OVERLORD_SYCOPHANTS,
   ResourceSlot,
   SYCOPHANTS,
   applyExternal,
+  contentsOf,
   gain,
   isResourceToken,
   move,
   moveAll,
+  parseFigureId,
   parseResourceToken,
   place,
   register,
@@ -1297,6 +1303,44 @@ describe('objective moves, read off the log', () => {
       { faction: 'red', by: 16, why: 'a Guild card that discarded itself', left: 0 },
     ])
     expect(objectiveMoves(state.log)).toEqual([])
+  })
+})
+
+describe('the Naturalist in Act III', () => {
+  it('reads its marker, its two cards and its law, and what the chapter would be worth now', () => {
+    const base = campaign(FOUR, 'blue')
+    const blight = contentsOf(base.figures, Location.reserve('blights'))[0]!
+    // The First Regent, who controls what the Empire does.
+    const who = campaignState(base).firstRegent!
+    const beside = base.board.systems.map((s) => move(base.figures, blight, Location.system(s)))
+    const figures = beside.find((x) => gardens({ ...base, figures: x }, who).length > gardens(base, who).length)!
+    const state = withCampaignState(
+      {
+        ...base,
+        act: 3,
+        declared: [],
+        figures,
+        lores: { ...base.lores, [who]: [BLIGHT_SOCIETY] },
+        courtCards: place(base.courtCards, [SPORE_GUIDES], CourtPile.secured(who)),
+      },
+      { fates: { ...campaignState(base).fates, [who]: 'naturalist' }, objectives: { [who]: 14 }, laws: [BLIGHTKIN_AMBITION] },
+    )
+    const sheet = fateSheet(state, who)!
+    expect(sheet).toMatchObject({ act: 3, left: 14, start: 14 })
+    expect(sheet.cards.map((c) => [c.name, c.kind, c.holder])).toEqual([
+      ['Blight Society', 'lore', who],
+      ['Spore Guides', 'guild', who],
+    ])
+    expect(readInFull('naturalist', 3)).toBe(true)
+    expect(fateFaces('naturalist', sheet).map((f) => f.label)).toEqual(
+      expect.arrayContaining(['Blight Society', 'Spore Guides', 'Blightkin Ambition']),
+    )
+    const n = gardens(state, who).length
+    expect(sheet.now).toBe(`As things stand, ${n} at the chapter's end: controlling ${n} system${n === 1 ? '' : 's'} with fresh Blight, with Blightkin not declared`)
+    // With every Blight damaged, Blightkin is won by nobody.
+    const damaged = [...base.figures.at.keys()].filter((id) => parseFigureId(id).piece === 'Blight')
+    const bare = { ...state, damaged, declared: [{ ambition: 'Blightkin' as const, marker: { high: 5, low: 3 }, round: 1 }] }
+    expect(fateSheet(bare, who)!.now).toBe("As things stand, nothing at the chapter's end")
   })
 })
 

@@ -9,7 +9,8 @@
 import { Location, contentsOf, parseFigureId } from '@arcs/engine'
 import type { FactionId, FigureId, GameState } from '@arcs/engine'
 
-const blightIn = (figures: GameState['figures'], at: string): FigureId[] =>
+/** The Blight at a place: a system, a supply or a Trophies box. */
+export const blightIn = (figures: GameState['figures'], at: string): FigureId[] =>
   contentsOf(figures, at).filter((id) => parseFigureId(id).piece === 'Blight')
 
 /**

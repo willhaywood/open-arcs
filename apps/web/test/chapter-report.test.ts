@@ -7,9 +7,9 @@
  * a line that matches nothing is ignored, and the section ends at the next chapter's deal.
  */
 
-import { EDENGUARD_AMBITION, WAR_PROFITEERING, campaignOptions, fatesForSeats, greenPlanets, withCampaignState } from '@arcs/campaign'
+import { BLIGHTKIN_AMBITION, EDENGUARD_AMBITION, WAR_PROFITEERING, campaignOptions, fatesForSeats, gardens, greenPlanets, withCampaignState } from '@arcs/campaign'
 import { Location, StartChapter, contentsOf, defaultRegistry, move, moveAll, parseFigureId, register, slotsOf, startGame, supplyOf } from '@arcs/engine'
-import type { Ambition, Continue, FactionId, GameState } from '@arcs/engine'
+import type { Ambition, Continue, FactionId, GameState, SystemId } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -245,6 +245,24 @@ describe('what each player held as an ambition was counted', () => {
     expect(planets).toBeGreaterThan(0)
     expect(rows(state, 'Edenguard')).toContain(`red: ${planets} | ${planets === 1 ? '1 planet' : `${planets} planets`}`)
     expect(rows(state, 'Tyrant')).toEqual(['red: 2 | 2 captives'])
+  })
+
+  it('counts Blightkin in systems', () => {
+    const base = table(false)
+    const blight = contentsOf(base.figures, Location.reserve('blights'))[0]!
+    const beside = (s: SystemId): GameState =>
+      withCampaignState(
+        {
+          ...base,
+          ambitions: [...base.ambitions, 'Blightkin'],
+          figures: move(base.figures, blight, Location.system(s)),
+          declared: [{ ambition: 'Blightkin', marker: { high: 5, low: 3 }, round: 1 }],
+        },
+        { laws: [BLIGHTKIN_AMBITION] },
+      )
+    const state = base.board.systems.map(beside).find((x) => gardens(x, 'red').length > gardens(base, 'red').length)!
+    const n = gardens(state, 'red').length
+    expect(rows(state, 'Blightkin')).toContain(`red: ${n} | ${n === 1 ? '1 system' : `${n} systems`}`)
   })
 
   it("counts a Monopoly's supply as its holder's", () => {

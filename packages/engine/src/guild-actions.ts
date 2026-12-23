@@ -35,6 +35,7 @@ import {
   HAMMER_FRAGMENTS,
   INFORMANTS,
   REFUGEES,
+  SPORE_GUIDES,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   attachedTo,
@@ -477,6 +478,15 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Spawn — damage a fresh Blight you control to place a damaged Blight with it',
     on: 'Build',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'spawn') === true,
+  },
+  // Spore Guides, "Seed (Build)": roll the number die, and place a damaged Blight in a system of
+  // that cluster. Whether there is a Blight to place, and anywhere for one, is the mode's to say.
+  {
+    id: 'seed',
+    card: SPORE_GUIDES,
+    label: 'Seed — roll the number die to place a damaged Blight in that cluster',
+    on: 'Build',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'seed') === true,
   },
   // Song of the Banner — "Call Spirits (Tax)": once per turn, gain 2 resources of a planet with a
   // Banner. Where the Banners are, and whether it is used this turn, is the mode's to say.

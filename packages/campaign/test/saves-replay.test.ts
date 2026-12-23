@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import {
   AMBITIONS,
   ARSENAL_KEEPERS,
+  BLIGHT_SOCIETY,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
   CardLocation,
@@ -34,6 +35,7 @@ import {
   PIRATE_FLEET,
   PIRATE_HOARD,
   SONG_OF_THE_BANNER,
+  SPORE_GUIDES,
   SPORE_SHIPS,
   SYCOPHANTS,
   WELL_OF_EMPATHY,
@@ -180,7 +182,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1744,6 +1746,52 @@ describe('the Magnate\'s saves', () => {
     expect(captiveTokens(scored.resources, chapter.who)).toEqual([])
 
     const wins = asked('guardian-wins.json')
+    const over = wins.actions.map((a) => applyExternal(wins.result, a, registry)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+  })
+
+  it('the Naturalist in Act III: the setup, Blight to bring, a Seed, the Crises, and a chapter and a campaign to score', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'naturalist')!
+      // Games of four with no development option, which go on into Act III.
+      expect([result.state.factions.length, campaignState(result.state).dealUnbuiltFates]).toEqual([4, false])
+      return { result, who, actions: result.continue.actions, left: objectiveOf(result.state, who) }
+    }
+    const setup = asked('naturalist-setup.json')
+    expect([setup.result.state.act, setup.result.state.chapter, setup.left]).toEqual([3, 0, undefined])
+    const begun = applyExternal(setup.result, setup.actions.find((a) => a.type === 'campaign/flagship-keep')!, registry).state
+    expect([objectiveOf(begun, setup.who), hasLore(begun, setup.who, BLIGHT_SOCIETY), hasGuild(begun, setup.who, SPORE_GUIDES)]).toEqual([14, true, true])
+    expect(begun.ambitions.slice(-2)).toEqual(['Empath', 'Blightkin'])
+
+    // Every way to split two Blight, and none.
+    const along = asked('naturalist-move.json')
+    expect(along.result.continue).toMatchObject({ faction: along.who })
+    expect(along.actions.map((a) => a.type)).toEqual(along.actions.map(() => 'campaign/blight-along'))
+    expect(along.actions.map((a) => Number(a['fresh']) + Number(a['damaged']))).toEqual(expect.arrayContaining([2, 1, 0]))
+    const to = Location.system(along.actions[0]!['to'] as SystemId)
+    const blight = (state: GameState): number => contentsOf(state.figures, to).filter((id) => parseFigureId(id).piece === 'Blight').length
+    const had = blight(along.result.state)
+    expect(along.actions.map((a) => blight(applyExternal(along.result, a, registry).state) - had)).toEqual(along.actions.map((a) => Number(a['fresh']) + Number(a['damaged'])))
+
+    const seed = asked('naturalist-seed.json')
+    expect(new Set(seed.actions.map((a) => a.type))).toEqual(new Set(['campaign/seed-place', 'campaign/seed-change']))
+    const place = seed.actions.find((a) => a.type === 'campaign/seed-place')!
+    expect(applyExternal(seed.result, place, registry).state.log).toContainEqual(expect.stringContaining(`${seed.who} placed a damaged Blight in ${String(place['system'])}`))
+
+    const crises = asked('naturalist-crises.json')
+    const [spend, leave] = crises.actions
+    expect(crises.actions).toHaveLength(2)
+    expect([(spend!['spared'] as unknown[]).length, (spend!['struck'] as unknown[]).length]).toEqual([2, 7])
+    const steps = (a: Action): number => (campaignState(applyExternal(crises.result, a, registry).state).step as { of: number }).of
+    expect([steps(spend!), steps(leave!)]).toEqual([5, 7])
+
+    const chapter = asked('naturalist-chapter.json')
+    const scored = chapter.actions.map((a) => applyExternal(chapter.result, a, registry).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+    expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([12, 10])
+
+    const wins = asked('naturalist-wins.json')
     const over = wins.actions.map((a) => applyExternal(wins.result, a, registry)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
   })

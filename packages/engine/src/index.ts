@@ -258,8 +258,9 @@ export interface NewGameOptions {
  *     the campaign at a chapter's end (docs/30 PR T3). Under 34 no fate was built for Act III.
  * 36. The Redeemer is built for Act III (docs/30 PR C2).
  * 37. The Guardian is built for Act III, with an ambition of its own (docs/30 PR C3).
+ * 38. The Naturalist is built for Act III, with an ambition of its own (docs/30 PR C4).
  */
-export const RULES_VERSION = 37
+export const RULES_VERSION = 38
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

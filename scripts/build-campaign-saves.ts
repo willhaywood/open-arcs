@@ -69,6 +69,7 @@ import {
   fragmentsOnMap,
   freshBoardStarports,
   FRAGMENTS,
+  gardens,
   hammerToken,
   heroOutrages,
   harmDisgraces,
@@ -100,6 +101,7 @@ import {
   spawnSystems,
   subduedNow,
   takeableFragments,
+  tendedNow,
   teachSlots,
   WELL,
   wellTokens,
@@ -1410,6 +1412,93 @@ function guardian(): Parked[] {
     }
   }
   throw new Error(`no Guardian won by the final objective, after: ${[declare, vault, chapter].map((s) => s?.file).join(', ')}`)
+}
+
+/** The Naturalist, in Act III. */
+const naturalistOf = (state: GameState): FactionId | undefined =>
+  state.act === 3 ? state.factions.find((f) => campaignState(state).fates[f] === 'naturalist') : undefined
+
+/**
+ * What a position is worth to the Naturalist: their fresh Blight, a chapter's advance, wins and
+ * Power.
+ */
+function gardened(state: GameState, faction: FactionId): number {
+  const winning = state.declared.filter((d) => isWinning(state, faction, d.ambition)).length
+  const here = gardens(state, faction).length
+  return here * 10 + winning * 15 + (tendedNow(state, faction)?.by ?? 0) * 6 + (state.power[faction] ?? 0)
+}
+
+/**
+ * The seeded player, but the Naturalist brings Blight along and prevents its Crises, and plays for
+ * more as `gathering` does.
+ */
+function tending(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const [first] = ask.actions
+  if (first!.type === 'campaign/blight-along' || first!.type === 'campaign/blight-prevent') return first!
+  const plays = naturalistOf(r.state) === ask.faction && ask.actions.length > 1 && !/^(battle|vox|court)/.test(first!.type)
+  return plays ? ruling(ask, r, seed, i, gardened, 10, 1) : summiteer(ask, seed, i)
+}
+
+/**
+ * The Naturalist (docs/30 PR C4), in games of four, which go on into Act III with no option once
+ * four "C" fates are built. The Naturalist plays for systems with fresh Blight. The stops are the
+ * answer that sets them up; ships about to move with several Blight to take along; a Seed
+ * rolled, with an agent in the Court to change it; the Blight Crises, to prevent in some of the
+ * systems struck; the end of a chapter that advances the objective with Blightkin won; and the end
+ * of one that wins the campaign.
+ */
+function naturalist(): Parked[] {
+  let setup: Parked | undefined
+  let along: Parked | undefined
+  let wins: Parked | undefined
+  let seeds: Parked | undefined
+  let crises: Parked | undefined
+  let chapter: Parked | undefined
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = naturalistOf(r.state)
+      const last = r
+      const parked = (file: string, what: string): Parked => ({ file, what, seed, options, result: last })
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      const carries = of('campaign/blight-along')
+      if (carries.length > 2) {
+        along ??= parked('naturalist-move.json', `${when}: ships of ${who}, the Naturalist, are about to move to ${String(carries[0]!['to'])}, and may bring any of ${Number(carries[0]!['fresh']) + Number(carries[0]!['damaged'])} Blight`)
+      }
+      const [place] = of('campaign/seed-place')
+      if (place !== undefined && of('campaign/seed-change').length > 0) {
+        seeds ??= parked('naturalist-seed.json', `${when}: ${who}, the Naturalist, has rolled ${String(place['cluster'])} for Seed, and may return an agent from the Court to change it`)
+      }
+      const [prevent] = of('campaign/blight-prevent')
+      const [spared, struck] = ['spared', 'struck'].map((key) => (prevent?.[key] ?? []) as readonly SystemId[])
+      if (spared!.length > 0 && spared!.length < struck!.length) {
+        crises ??= parked('naturalist-crises.json', `the Crises in ${when}: ${who}, the Naturalist, may spend a Psionic to prevent ${spared!.length} of the ${struck!.length} Blight Crises`)
+      }
+      const answer = tending(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const next = said.map((line) => /^(\w+) is the Naturalist: /.exec(line)?.[1]).find((x) => x !== undefined)
+      if (next !== undefined) {
+        setup ??= parked('naturalist-setup.json', `Act III's setup in a game of four: ${press} sets up ${next}, the Naturalist, among the four fates`)
+      }
+      const advanced = said.map((line) => /advanced their objective (\d+) for (controlling .* Blightkin won): (\d+) to go$/.exec(line)).find((x) => x != null)
+      if (advanced != null && r.continue.kind !== 'gameOver') {
+        const [, by, why, left] = advanced
+        chapter ??= parked('naturalist-chapter.json', `the end of ${when}: ${press} scores it, and ${who}, the Naturalist, advances their objective ${by} for ${why}, with ${left} to go`)
+      }
+      if (r.continue.kind === 'gameOver' && r.continue.reason.includes('final objective') && r.continue.winners.includes(who!)) {
+        wins ??= parked('naturalist-wins.json', `the end of ${when}: ${press} scores it, and ${who}, the Naturalist, wins the campaign with their final objective complete`)
+      }
+      if (setup !== undefined && along !== undefined && seeds !== undefined && crises !== undefined && chapter !== undefined && wins !== undefined) {
+        return [setup, along, seeds, crises, chapter, wins]
+      }
+    }
+  }
+  throw new Error(`not every stop of the Naturalist's was found, of: ${[setup, along, seeds, crises, chapter, wins].map((s) => s?.file).join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -3864,7 +3953,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4208,6 +4297,15 @@ const readme = [
   'Material they took in their Captives, or keep it. In `guardian-chapter.json` and',
   '`guardian-wins.json` the next click scores the chapter. The first advances the Guardian\'s objective',
   'by both its counts, and the second wins them the campaign.',
+  '',
+  'The `naturalist-` games are games of four, which go on into Act III with no option, and have a',
+  'player who took the Naturalist. In `naturalist-setup.json` the next click sets them up. In',
+  '`naturalist-move.json` their ships are about to move, and the rows on the map are how much of the',
+  'Blight goes too. `naturalist-seed.json` is Seed\'s roll: click a system of the cluster on the map, or',
+  'return an agent from the Court to change it. `naturalist-crises.json` asks, on the map\'s hint bar,',
+  'whether to spend a Psionic to prevent the Blight Crises in the systems marked. In',
+  '`naturalist-chapter.json` and `naturalist-wins.json` the answer the table names ends the chapter.',
+  'The first advances their objective, with Blightkin won, and the second wins them the campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

@@ -53,6 +53,7 @@ import { faithfulInPlay, scrapped } from './believer.js'
 import { hearthCrisis } from './caretaker.js'
 import { boardPieces, crisisOrder, flagshipSystem, slotLabel } from './flagship.js'
 import type { BoardPiece } from './flagship.js'
+import { preventAsk } from './naturalist.js'
 import { CARETAKERS_EVENT, knowledgeFreed, librariansCrisis } from './librarians.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
@@ -568,12 +569,18 @@ export function performFateReport(state: GameState, action: Action): RuleResult 
  *
  * The Blight Crises are every system where a ship or a Flagship stands with Blight, in board
  * order, one at a time. A system with Blight and no ship beside it has nothing to hit and is
- * passed by.
+ * passed by. Blight Society's holder may first prevent those in the systems with their ships
+ * (`naturalist.ts`), and their answer comes back here with the ones that are left, `struck`.
  */
 export function performCrises(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
-  const { struck } = blightGround(state)
+  const answered = action['struck'] as readonly SystemId[] | undefined
+  const struck = answered ?? blightGround(state).struck
+  const ask = answered === undefined ? preventAsk(state, struck, action) : undefined
+  if (ask !== undefined) return { state, continue: ask }
   const next =
-    struck.length > 0 ? state : { ...state, log: [...state.log, 'Blight crises: no ships stood with the Blight'] }
+    struck.length > 0 || answered !== undefined
+      ? state
+      : { ...state, log: [...state.log, 'Blight crises: no ships stood with the Blight'] }
   return { state: next, continue: C.then(BlightCrisis(struck, 1, struck.length, then)) }
 }

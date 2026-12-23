@@ -120,6 +120,7 @@ import {
   performEscort,
   performImperialLeg,
   performImperialMove,
+  performOwnMove,
   performRegentMove,
   performRunOn,
   withImperialOnly,
@@ -130,6 +131,14 @@ import { performMonopolies } from './monopolies.js'
 import { perform as performOverlord } from './overlord.js'
 import { perform as performRedeemer } from './redeemer.js'
 import { perform as performGuardian } from './guardian.js'
+import {
+  hitsBlight,
+  noteBlightHarmed,
+  perform as performNaturalist,
+  performSeed,
+  settleBlightHarmed,
+  takesSeed,
+} from './naturalist.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
@@ -249,6 +258,7 @@ import {
   performUnadd,
   performWithhold,
 } from './summit.js'
+import { blightAsk, offerBlightAlone, perform as performBlightMoves, withBlightOnly } from './blight-move.js'
 import {
   offerWitnessesAlone,
   perform as performWitnessMoves,
@@ -380,10 +390,12 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performOverlord,
   performRedeemer,
   performGuardian,
+  performNaturalist,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
   performWitnessMoves,
+  performBlightMoves,
   performReplenish,
   performFlagship,
   performFlagshipMoves,
@@ -471,15 +483,13 @@ export const CampaignModule: RuleModule = {
         // So is a fleet leaving Witnesses its player controls, how many go (`witness-move.ts`).
         const witnesses = witnessAsk(state, action)
         if (witnesses !== undefined) return { state, continue: witnesses }
+        // And one leaving Blight its player may move, how much goes (`blight-move.ts`).
+        const blight = blightAsk(state, action)
+        if (blight !== undefined) return { state, continue: blight }
         // A regent leaving Imperial ships behind is asked whether they come; else the move is
-        // made, by the base rules or, where it takes a Flagship or Witnesses, with those set down
-        // beside it.
-        return (
-          performRegentMove(state, action) ??
-          performFlagshipMove(state, action) ??
-          performWithWitnesses(state, action) ??
-          unhandled(state)
-        )
+        // made, by the base rules or, where it takes a Flagship, Witnesses or Blight, with those
+        // set down beside it.
+        return performRegentMove(state, action) ?? performOwnMove(state, action)
       }
       // Sprinter Drives' further move of a fleet, which Witnesses may go with too.
       case 'action/lore-sprint': {
@@ -487,9 +497,13 @@ export const CampaignModule: RuleModule = {
         if (witnesses !== undefined) return { state, continue: witnesses }
         return performWithWitnesses(state, action) ?? unhandled(state)
       }
-      // A Flagship moved alone is a Loyal ship moved: a regent's may bring an Imperial ship.
-      case FLAGSHIP_MOVE:
-        return performRegentMove(state, action) ?? performFlagshipMove(state, action) ?? unhandled(state)
+      // A Flagship moved alone is a Loyal ship moved: it may bring Blight, and a regent's an
+      // Imperial ship.
+      case FLAGSHIP_MOVE: {
+        const blight = blightAsk(state, action)
+        if (blight !== undefined) return { state, continue: blight }
+        return performRegentMove(state, action) ?? performOwnMove(state, action)
+      }
       // A regent's catapult run names the Imperial ships still with it to each leg (`movement.ts`),
       // a run a Flagship is with may send it on alone, and the Pacifist's names their Witnesses.
       case 'action/move-more': {
@@ -502,14 +516,18 @@ export const CampaignModule: RuleModule = {
       case 'campaign/escort':
         return performEscort(state, action)
       // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`), a
-      // Flagship's player their Flagship with none of their ships (`flagship-move.ts`), and the
-      // Pacifist their Witnesses (`witness-move.ts`).
+      // Flagship's player their Flagship with none of their ships (`flagship-move.ts`), the
+      // Pacifist their Witnesses (`witness-move.ts`), and Blight Society's holder Blight
+      // (`blight-move.ts`).
       case 'action/move-pick': {
         const base = withWitnessesOnly(state, action, StandardActionsModule.perform(state, action))
-        return withFlagshipOnly(state, action, withImperialOnly(state, action, base))
+        const mine = withFlagshipOnly(state, action, withImperialOnly(state, action, base))
+        return withBlightOnly(state, action, mine)
       }
       case 'campaign/flagship-pick':
-        return withImperialOnly(state, action, offerFlagshipAlone(state, action))
+        return withBlightOnly(state, action, withImperialOnly(state, action, offerFlagshipAlone(state, action)))
+      case 'campaign/blight-pick':
+        return withImperialOnly(state, action, offerBlightAlone(state, action))
       case 'campaign/witness-pick':
         return withImperialOnly(state, action, offerWitnessesAlone(state, action))
       case 'campaign/imperial-pick':
@@ -524,9 +542,10 @@ export const CampaignModule: RuleModule = {
       case 'battle/target':
         return performTarget(state, action)
       // A Member of the Commonwealth who attacked the Free States is Disgraced (`commonwealth.ts`),
-      // and Feudal Law is resolved (`warden.ts`), with the hits dealt and before the raid.
+      // and Feudal Law is resolved (`warden.ts`), with the hits dealt and before the raid. And one
+      // of Blight Society who harmed Blight scraps an agent for it (`naturalist.ts`).
       case 'battle/finish': {
-        const after = disgraceByAttack(state, action)
+        const after = settleBlightHarmed(disgraceByAttack(state, action), action)
         const result = finishFeudal(after, action) ?? afterVolley(after, action)
         return result.continue === UNHANDLED && after !== state ? BattleModule.perform(after, action) : result
       }
@@ -564,11 +583,14 @@ export const CampaignModule: RuleModule = {
         const noted = noteFeudal(state, action['faction'] as FactionId, action['enemy'] as ColorId, action['at'] as SystemId)
         return noted === state ? unhandled(state) : BattleModule.perform(noted, action)
       }
-      // The Well of Empathy counts the pieces it sends home as they are destroyed (`pacifist.ts`).
+      // The Well of Empathy counts the pieces it sends home as they are destroyed (`pacifist.ts`),
+      // and a hit on Blight by Blight Society's holder is noted (`naturalist.ts`).
       case 'battle/hit': {
         const well = state.factions.some((f) => wellReturns(state, f) === true)
-        if (admiral(state) === undefined && !well) return unhandled(state)
-        const hit = wellGains(state, action, BattleModule.perform(state, action))
+        const blight = hitsBlight(state, action)
+        if (admiral(state) === undefined && !well && !blight) return unhandled(state)
+        const dealt = wellGains(state, action, BattleModule.perform(state, action))
+        const hit = blight ? { ...dealt, state: noteBlightHarmed(dealt.state, action) } : dealt
         return admiral(state) === undefined ? hit : trophiesTaken(state, action, hit)
       }
       // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
@@ -744,6 +766,7 @@ export const CampaignModule: RuleModule = {
         if (takesBreak(action)) return startBreak(state, action)
         if (takesResettle(action)) return { state, continue: resettleAsk(state, action) }
         if (takesClaim(action)) return { state, continue: claimAsk(state, action) }
+        if (takesSeed(action)) return performSeed(state, action)
         return unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':

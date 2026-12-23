@@ -199,7 +199,7 @@ export function typesFromElsewhere(state: Pick<GameState, 'board'>, system: Syst
 }
 
 /** The tokens `faction` may spend: their slots', then what a mode keeps for them (`alsoSpendable`). */
-function spendableTokens(state: GameState, faction: FactionId): string[] {
+export function spendableTokens(state: GameState, faction: FactionId): string[] {
   return [...heldTokens(state.resources, slotsOf(state, faction)), ...(state.hooks.alsoSpendable?.(state, faction) ?? [])]
 }
 

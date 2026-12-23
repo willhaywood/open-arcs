@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 and C3 are built, on the defaults (section 4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C4 are built, on their defaults (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -610,6 +610,45 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `guardian-setup.json`, a game of two, and `guardian-declare.json`,
   `guardian-vault.json`, `guardian-chapter.json` and `guardian-wins.json`, games of three with no
   option.
+
+**PR C4** (rules version 38), the Naturalist, in `naturalist.ts` and `blight-move.ts`:
+
+- **A game of four now plays Act III**, with no option, as four "C" fates are built. So every new
+  campaign goes on to its end. A game of four begun under 37 or before still ends after Act II.
+- **Blight goes with ships, or alone.** As ships are about to leave a system whose Blight the
+  Naturalist controls, or their Flagship is, they are asked how much goes too. Fresh and damaged are
+  different things to take, so each mix is an answer. Blight alone is one more answer to a fleet's
+  "how many?", or a move of its own where they command a system with no ship of theirs in it.
+- **Never by Catapult is read as the FAQ has it**: a move with Blight in it is no Catapult move, so
+  its ships stop at the gate they reach. The question says so where they could have gone on. To send
+  ships on and Blight one system is two Moves.
+- **It is asked of a Move's first leg alone.** Not of a catapult's later legs, a launch with no
+  starport (the Slipstream Drive's, the Seeker Golem's) or a sprint. **Nor of Imperial ships moved
+  alone** by the holder of Imperial Officers: from there the Blight can move by itself, for its own
+  Move.
+- **`blight-move.ts` is written for Blight Fury too** (section 7.5): `tendsBlight` is the one place
+  that names the card.
+- **Repair** offers damaged Blight the Naturalist controls, wherever a Repair is offered.
+- **The scrap** is noted as a hit on Blight is dealt, and paid once when the damage is confirmed.
+  So a battle's many hits cost one agent, and taking an assignment back costs none. A volley from
+  the Railgun before a battle is the same action as the battle. Galactic Rifles, a Spawn and Blight
+  Looms pay too, as ruling 4 has it. The agent goes to the scrap pile and does not come back.
+- **The Crises are asked about once**, before the first is resolved, naming the systems a Psionic
+  would spare. With Loyal Empaths any resource pays, as it does for anything else that costs
+  Psionic.
+- **Seed** asks after the roll for a system, or for an agent to return, as often as they have agents
+  in the Court. Changing the roll to a full cluster is allowed, and it can be changed again. Seed is
+  not offered where there is no Blight to place, in the supply or in Trophies, or no system without
+  Blight. Where two Court cards share a name, the answers say which Court slot they mean.
+- **On the screen:** the Blightkin tile is at the foot of the ambitions panel, under Empath. Blight
+  is drawn as tokens in the rows of the map's ship picker, damaged ones with their damaged art.
+  Seed rings the systems of the cluster. Its hint bar has the roll, a button for each cluster an
+  agent changes it to, which asks whose agent only where several cards have one, and Place nothing.
+  For clusters 3, 4 and 5 the bar is at the top of the map, so that it covers none of the rings.
+  The Crises' question is on the hint bar too, as the map marks the systems that would be spared.
+- **Saves:** `naturalist-setup.json`, `naturalist-move.json`, `naturalist-seed.json`,
+  `naturalist-crises.json`, `naturalist-chapter.json` and `naturalist-wins.json`, games of four with
+  no option.
 
 ## 5. The Act II Resolution cards
 

@@ -168,7 +168,9 @@ function uprisingSystems(
       a.type === 'campaign/planet-breaker-prepare' ||
       a.type === 'campaign/planet-breaker-resettle' ||
       // The Overlord's setup: the planet whose type's Outrage they provoke, and place ships at.
-      a.type === 'campaign/overlord-outrage'
+      a.type === 'campaign/overlord-outrage' ||
+      // The Naturalist's Seed: a system of the cluster rolled, to place a damaged Blight in.
+      a.type === 'campaign/seed-place'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -358,6 +360,60 @@ function fireLabel(a: Action, withSystem = false): string {
   return `Fire at ${colorName(String(a['enemy']))}${withSystem ? ` in ${String(a['at'])}` : ''}`
 }
 
+/** The Court card an agent comes back from to change a Seed's roll, by the option's label. */
+const seedCard = (a: Action): string => String(a['label']).replace(/^Return an agent from (.*): cluster \d$/, '$1')
+
+/** A button of Seed's hint bar: an answer, or the cluster to show the Court cards of (or null). */
+interface SeedButton {
+  readonly label: string
+  readonly title?: string
+  readonly answer?: Action
+  readonly to?: number | null
+}
+
+/**
+ * Campaign: the Naturalist's Seed, for the hint bar: the roll, with a button for each cluster that
+ * an agent of theirs comes back from the Court to change it to. Where agents on several Court cards
+ * would, `to` is the cluster picked and the bar asks which. All of it at once is up to ten buttons,
+ * and those covered the systems to click. Nor does the bar lie over them: for the clusters of the
+ * map's lower half, it goes to the `top`.
+ */
+export function seedBar(cont: Continue, to: number | null): { text: string; buttons: SeedButton[]; top: boolean } | null {
+  if (cont.kind !== 'ask') return null
+  const changes = cont.actions.filter((a) => a.type === 'campaign/seed-change')
+  const nothing = cont.actions.find((a) => a.type === 'campaign/seed-nothing')
+  const place = cont.actions.find((a) => a.type === 'campaign/seed-place')
+  if (nothing === undefined && place === undefined) return null
+  const top = [3, 4, 5].includes(Number(place?.['cluster']))
+  const cards = changes.filter((a) => a['to'] === to)
+  if (cards.length > 0) {
+    return {
+      top,
+      text: `Seed: cluster ${to}, for your agent on`,
+      buttons: [
+        ...cards.map((a) => ({ label: seedCard(a), title: String(a['label']), answer: a })),
+        { label: 'Back', to: null },
+      ],
+    }
+  }
+  // "Seed: you rolled 4, now 5. Place…", cut to keep the bar to one line.
+  const prompt = (cont.prompt ?? 'Seed').replace('you rolled', 'rolled')
+  return {
+    top,
+    text: place === undefined ? prompt : `${prompt.split('. ')[0]} — click a system of cluster ${String(place['cluster'])}`,
+    buttons: [
+      ...[...new Set(changes.map((a) => Number(a['to'])))].map((cluster) => {
+        const ways = changes.filter((a) => a['to'] === cluster)
+        const label = `Agent for cluster ${cluster}`
+        return ways.length === 1
+          ? { label, title: String(ways[0]!['label']), answer: ways[0]! }
+          : { label, title: `Return an agent from the Court: cluster ${cluster}`, to: cluster }
+      }),
+      ...(nothing === undefined ? [] : [{ label: String(nothing['label']), answer: nothing }]),
+    ],
+  }
+}
+
 /** The option's label without the system the popover is already standing on. */
 function buildChipLabel(a: Action): string {
   /*
@@ -394,12 +450,12 @@ function moveGraph(cont: Continue): {
   for (const a of cont.actions) {
     // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is, and so are
     // Imperial ships moved alone, except the one a fleet's own question offers (`only`). So are
-    // a Flagship's move with none of its player's ships, its Slipstream Drive's catapult, and the
-    // Pacifist's Witnesses moved from where they have no ship.
+    // a Flagship's move with none of its player's ships, its Slipstream Drive's catapult, the
+    // Pacifist's Witnesses moved from where they have no ship, and the Naturalist's Blight.
     const imperial = a.type === 'campaign/imperial-pick' && a['only'] !== true
     const flagship = a.type === 'campaign/flagship-pick' || a.type === 'campaign/slipstream-pick'
-    const witnesses = a.type === 'campaign/witness-pick'
-    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship || witnesses) {
+    const tokens = a.type === 'campaign/witness-pick' || a.type === 'campaign/blight-pick'
+    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship || tokens) {
       const from = a['from'] as string
       const to = a['to'] as string
       const dests = origins.get(from) ?? new Map<string, Action>()
@@ -427,6 +483,8 @@ interface FleetRow {
   flagship: boolean
   /** Campaign: how many of the Pacifist's Witnesses are in the row, after the ships or by themselves. */
   witnesses: number
+  /** Campaign: the Blight in the row, after the ships or by itself. */
+  blight?: { readonly fresh: number; readonly damaged: number }
   /** What clicking the row does, in words. */
   title: string
   action: Action
@@ -441,6 +499,12 @@ interface FleetChoice {
   counted: boolean
   options: FleetRow[]
 }
+
+/** Campaign: the Blight an answer moves. */
+const blightOf = (a: Action): { fresh: number; damaged: number } => ({
+  fresh: a['fresh'] as number,
+  damaged: a['damaged'] as number,
+})
 
 /** Campaign: a move of a Flagship by itself, on an opening leg or as the one piece of a catapult leg. */
 function flagshipAlone(a: Action): boolean {
@@ -529,12 +593,35 @@ function fleetChoice(cont: Continue): FleetChoice | null {
       })),
     }
   }
+  /*
+   * Campaign: "how much Blight goes with them?" is the same again, for a holder of Blight Society:
+   * a row for each mix of fresh and damaged, and one for none. It may go with a Flagship alone.
+   */
+  const tended = cont.actions.filter((a) => a.type === 'campaign/blight-along')
+  if (tended.length > 0) {
+    return {
+      to: tended[0]!['to'] as string,
+      faction: tended[0]!['faction'] as string,
+      hint: prompt,
+      counted: false,
+      options: tended.map((a) => ({
+        count: a['count'] as number,
+        damaged: 0,
+        flagship: a['flagship'] === true,
+        witnesses: 0,
+        blight: blightOf(a),
+        title: said(a),
+        action: a,
+      })),
+    }
+  }
   const opts = cont.actions.filter(
     (a) =>
       a.type === 'action/move-ships' ||
       a.type === 'action/move-more-go' ||
       a.type === 'campaign/flagship-move' ||
-      a.type === 'campaign/witness-move',
+      a.type === 'campaign/witness-move' ||
+      a.type === 'campaign/blight-move',
   )
   if (opts.length === 0) return null
   const options = opts
@@ -544,6 +631,10 @@ function fleetChoice(cont: Continue): FleetChoice | null {
       // Campaign: "Only 2 Witnesses", in the same two places.
       if (a.type === 'campaign/witness-move') {
         return { count: 0, damaged: 0, flagship: false, witnesses: a['count'] as number, title: said(a), action: a }
+      }
+      // Campaign: "Only 1 fresh Blight", in the same two places again.
+      if (a.type === 'campaign/blight-move') {
+        return { count: 0, damaged: 0, flagship: false, witnesses: 0, blight: blightOf(a), title: said(a), action: a }
       }
       const count = a['count'] as number
       return {
@@ -563,12 +654,14 @@ function fleetChoice(cont: Continue): FleetChoice | null {
     // moved alone by Imperial Officers' holder.
     faction: shipColor(opts[0]!),
     // Campaign: a picker holding the Flagship and no ships is its own move, to be confirmed, and so
-    // is one holding Witnesses, which says how many.
+    // is one holding Witnesses or Blight, which says how many.
     hint: options.some((o) => o.count > 0)
       ? `Click the ships that carry on to ${to} — the rest stay behind`
       : options.some((o) => o.witnesses > 0)
         ? `Click the Witnesses to move to ${to} — the rest stay behind`
-        : `Click your Flagship to move it to ${to}`,
+        : options.some((o) => o.flagship)
+          ? `Click your Flagship to move it to ${to}`
+          : `Click the Blight to move to ${to} — the rest stays behind`,
     counted: true,
     options,
   }
@@ -825,12 +918,16 @@ export function Board({ state, cont }: Props): JSX.Element {
     return () => ro.disconnect()
   }, [])
 
+  // The cluster a Seed's roll is to be changed to, while the hint bar asks for whose agent.
+  const [seedTo, setSeedTo] = useState<number | null>(null)
+
   // A new decision invalidates any half-made selection.
   const askKey = cont.kind === 'ask' ? `${cont.faction}:${cont.actions.length}` : cont.kind
   useEffect(() => {
     setFrom(null)
     setBuildAt(null)
     setStrikeAt(null)
+    setSeedTo(null)
   }, [askKey])
 
   const picking = origins.size > 0 || onward.size > 0
@@ -972,6 +1069,10 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && uprising.map.size > 0
       ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || DECLINES.includes(a.type))
       : undefined
+  const seeding = seedBar(cont, seedTo)
+  // And whether they spend a Psionic to prevent the Blight Crises in the systems the map marks.
+  const prevents = cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/blight-prevent') : []
+  const spared = (prevents[0]?.['spared'] as readonly string[] | undefined) ?? []
   const riflesOut =
     cont.kind === 'ask' && rifles.map.size > 0
       ? cont.actions.find((a) => a.type === 'battle/cancel' || isWayOut(a))
@@ -1135,7 +1236,8 @@ export function Board({ state, cont }: Props): JSX.Element {
         {/*
           * Campaign: where an event's step happened (`EventStop`). A mark and not a choice, so
           * there is no hit area: struck by the Blight in the battle kit, changed by a Vox card
-          * locked on, and the systems the dice point at ahead of time as bare rings.
+          * or about to be spared a Crisis locked on, and the systems the dice point at ahead of
+          * time as bare rings.
           */}
         {eventMarks?.systems.map((id) => {
           const { cx, cy } = centreOf(state, id)
@@ -1520,6 +1622,34 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
+      ) : prevents.length > 0 ? (
+        // Not optional: letting them happen is one of the answers.
+        <div className="board-hint wide">
+          {`Blight Society — prevent ${spared.length === 1 ? 'the Crisis' : `the ${spared.length} Crises`} marked?`}
+          {prevents.map((a) => (
+            <button key={String(a['label'])} className="hint-out" title={String(a['label'])} onClick={() => store.apply(a)}>
+              {a['resource'] === undefined ? String(a['label']) : `Spend ${String(a['resource'])}`}
+            </button>
+          ))}
+        </div>
+      ) : seeding !== null ? (
+        <div className={`board-hint wide${seeding.top ? ' top' : ''}`}>
+          {seeding.text}
+          {seeding.buttons.map(({ label, title, answer, to }) => (
+            <button
+              key={title ?? label}
+              className="hint-out"
+              title={title}
+              onClick={() => {
+                // An answer may lead to a question just like this one, so it ends the pick itself.
+                setSeedTo(to ?? null)
+                if (answer !== undefined) store.apply(answer)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       ) : uprising.map.size > 0 ? (
         <div className={`board-hint battle${warriorFeudal.length > 0 ? ' wide' : ''}`}>
           {uprising.kind === 'cluster'
@@ -1700,6 +1830,13 @@ function ChoicePopover({
   )
 }
 
+/** The art of a row's round tokens: the Witnesses, or the fresh Blight and then the damaged. */
+const tokensOf = (o: FleetRow): readonly (string | null)[] => [
+  ...Array.from({ length: o.witnesses }, () => figureArt('white', 'witness')),
+  ...Array.from({ length: o.blight?.fresh ?? 0 }, () => figureArt('blight', 'blight')),
+  ...Array.from({ length: o.blight?.damaged ?? 0 }, () => figureArt('blight', 'blight', true)),
+]
+
 function FleetPicker({
   state,
   choice,
@@ -1713,7 +1850,6 @@ function FleetPicker({
   const art = figureArt(choice.faction, 'ship')
   const hurtArt = figureArt(choice.faction, 'ship', true)
   const flagshipArt = figureArt(choice.faction, 'flagship')
-  const witnessArt = figureArt(choice.faction, 'witness')
   const target = centreOf(state, choice.to)
 
   // Sizes below are CSS pixels, converted to map units so they do not shrink with the board.
@@ -1725,17 +1861,20 @@ function FleetPicker({
   const anyFlagship = choice.options.some((o) => o.flagship)
   const FLAG_W = px(24)
   const FLAG_H = px(33)
-  // A Witness is a round token, taller than a ship lies too.
-  const anyWitness = choice.options.some((o) => o.witnesses > 0)
+  // A Witness or a Blight is a round token, taller than a ship lies too.
+  const anyToken = choice.options.some((o) => tokensOf(o).length > 0)
   const TOKEN = px(26)
-  const TALLEST = anyFlagship ? FLAG_H : anyWitness ? TOKEN : ICON_H
+  const TALLEST = anyFlagship ? FLAG_H : anyToken ? TOKEN : ICON_H
   const ROW_H = TALLEST + px(12)
   const PAD = px(9)
 
-  /** How wide a row's pieces are: its ships, then its Flagship or its Witnesses. */
+  /**
+   * How wide a row's pieces are: its ships, then its Flagship, then its Witnesses or its Blight.
+   */
   const rowWidth = (o: FleetRow): number => {
-    const pieces = o.count + (o.flagship ? 1 : 0) + o.witnesses
-    return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + o.witnesses * TOKEN + Math.max(0, pieces - 1) * GAP
+    const tokens = tokensOf(o).length
+    const pieces = o.count + (o.flagship ? 1 : 0) + tokens
+    return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + tokens * TOKEN + Math.max(0, pieces - 1) * GAP
   }
   const widestRow = Math.max(...choice.options.map(rowWidth))
   // The count sits in its own column. Leaving it out of the box width put the widest row's
@@ -1771,7 +1910,7 @@ function FleetPicker({
         const rowX = left + PAD
         return (
           <g
-            key={`${o.count}/${o.damaged}/${o.flagship ? 'flagship' : ''}/${o.witnesses}`}
+            key={`${o.count}/${o.damaged}/${o.flagship ? 'flagship' : ''}/${o.witnesses}/${o.blight?.fresh ?? 0}/${o.blight?.damaged ?? 0}`}
             className="fp-row"
             onClick={() => store.apply(o.action)}
           >
@@ -1809,20 +1948,20 @@ function FleetPicker({
                 preserveAspectRatio="xMidYMid meet"
               />
             ) : null}
-            {Array.from({ length: o.witnesses }, (_, k) => (
+            {tokensOf(o).map((art, k) => (
               <image
-                key={`w${k}`}
-                className="fp-ship fp-witness"
-                href={witnessArt ?? undefined}
-                x={rowX + o.count * (ICON_W + GAP) + k * (TOKEN + GAP)}
+                key={`t${k}`}
+                className="fp-ship fp-token"
+                href={art ?? undefined}
+                x={rowX + o.count * (ICON_W + GAP) + (o.flagship ? FLAG_W + GAP : 0) + k * (TOKEN + GAP)}
                 y={rowY + (TALLEST - TOKEN) / 2}
                 width={TOKEN}
                 height={TOKEN}
                 preserveAspectRatio="xMidYMid meet"
               />
             ))}
-            {/* The ships in the row, counted: 0 marks an empty one. A Flagship or Witnesses alone need no number. */}
-            {choice.counted && (o.count > 0 || (!o.flagship && o.witnesses === 0)) ? (
+            {/* The ships in the row, counted: 0 marks an empty one. A Flagship or tokens alone need no number. */}
+            {choice.counted && (o.count > 0 || (!o.flagship && tokensOf(o).length === 0)) ? (
               <text
                 className="fp-n"
                 x={left + PAD + widestRow + NUM_GAP}
