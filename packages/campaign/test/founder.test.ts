@@ -15,6 +15,7 @@ import {
   CourtPile,
   Location,
   PARADE_FLEETS,
+  RULES_VERSION,
   ResourceSlot,
   advance,
   applyExternal,
@@ -598,8 +599,19 @@ describe('leaving the Empire', () => {
     expect(campaignState(run(state, Leave('red')).state).firstRegent).toBe('blue')
   })
 
-  it('regents tied for the most Power: the one leaving chooses among them', () => {
-    const state = powered(founded(), { red: 0, yellow: 4, blue: 1, white: 4 })
+  it('regents tied for the most Power: the first in turn order takes the tile (base rulebook p22)', () => {
+    const state = { ...powered(founded(), { red: 0, yellow: 4, blue: 1, white: 4 }), rulesVersion: RULES_VERSION }
+    const heir = (initiativeOrder: readonly FactionId[]): FactionId | undefined => {
+      const left = run({ ...state, initiativeOrder }, Leave('red'))
+      expect(stopped(left)).toBe(true)
+      return campaignState(left.state).firstRegent
+    }
+    expect(heir(['red', 'yellow', 'blue', 'white'])).toBe('yellow')
+    expect(heir(['blue', 'white', 'red', 'yellow'])).toBe('white')
+  })
+
+  it('under the rules before, the one leaving chooses among the tied', () => {
+    const state = { ...powered(founded(), { red: 0, yellow: 4, blue: 1, white: 4 }), rulesVersion: 41 }
     const tied = run(state, Leave('red'))
     expect(prompt(tied)).toBe('Regents are tied for the most Power: who takes the First Regent tile?')
     expect(tied.continue.kind === 'ask' && tied.continue.faction).toBe('red')
@@ -612,7 +624,7 @@ describe('leaving the Empire', () => {
     expect(campaignState(given.state).firstRegent).toBe('white')
   })
 
-  it('at the start of a game every rival regent is tied, and all are offered', () => {
+  it('and at the start of a game every rival regent is tied, and all are offered', () => {
     const tied = run(founded(), Leave('red'))
     expect(labels(tied).map((l) => l.split(' ').at(-1))).toEqual(['yellow', 'blue', 'white'])
   })

@@ -240,8 +240,8 @@ export interface RuleHooks {
   readonly takesNoTrophies?: (state: GameState, defender: FactionId) => boolean | undefined
   /**
    * Where a destroyed piece goes instead of its owner's supply, one spent or returned from Trophies
-   * included (`destroyedHome`): the campaign's The Dead Live, for a player's ship. With no answer,
-   * the supply.
+   * included (`destroyedHome`): the campaign's The Dead Live, for a ship. With no answer, the
+   * supply.
    */
   readonly destroyedTo?: (state: GameState, piece: FigureId) => LocationId | undefined
   /**

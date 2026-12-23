@@ -159,6 +159,19 @@ export function destroyedHome(state: GameState, piece: FigureId): LocationId {
   return state.hooks.destroyedTo?.(state, piece) ?? Location.reserve(parseFigureId(piece).color)
 }
 
+/**
+ * The first of `tied` in turn order from the player with the initiative: the tiebreaker wherever a
+ * rule names none (base rulebook p22, Tiebreakers & Choice Order).
+ */
+export function firstInTurnOrder(
+  state: Pick<GameState, 'initiativeOrder'>,
+  tied: readonly FactionId[],
+): FactionId {
+  const first = state.initiativeOrder.find((f) => tied.includes(f))
+  if (first === undefined) throw new Error('nobody in turn order is tied')
+  return first
+}
+
 /** Re-exported for callers building move/build option lists. */
 export function connectedSystems(board: BoardVariant, from: SystemId): readonly SystemId[] {
   return connected(board, from)

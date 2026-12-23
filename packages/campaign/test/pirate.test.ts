@@ -13,6 +13,7 @@ import {
   PIRATE_FLEET,
   PIRATE_HOARD,
   RAIDER_EXOSUITS,
+  RULES_VERSION,
   ResourceSlot,
   SILVER_TONGUES,
   advance as engineAdvance,
@@ -29,6 +30,7 @@ import {
   openSlots,
   parseFigureId,
   parseResourceToken,
+  place,
   preludeOffers,
   provokeOutrage,
   register,
@@ -188,6 +190,35 @@ function pirate(players = 4): GameState {
   while (!stopped(r)) r = answered(r, () => true)
   return r.state
 }
+
+describe("a rival's Cartel, after scoring", () => {
+  /** Two Material on red's Hoard and one in their slots, and one with blue. Yellow has the Cartel. */
+  const held = (rulesVersion: number): GameState => {
+    const bare = { ...SEATS.reduce((s, f) => stripped(s, f), pirate()), rulesVersion, declared: [] }
+    const state = given(given(hoarded(bare, 'Material', 2), 'red', 'Material'), 'blue', 'Material')
+    const cartel = CourtPile.secured('yellow')
+    const { courtCards } = state
+    return { ...state, courtCards: courtCards.at.has('bc03') ? move(courtCards, 'bc03', cartel) : place(courtCards, ['bc03'], cartel) }
+  }
+  const scored = (state: GameState): GameState => advance(state, { type: 'ambition/score' }).state
+  const material = (state: GameState): number[] => [
+    hoardTokens(state, 'red').length,
+    countResource(state.resources, slotsOf(state, 'red'), 'Material'),
+    countResource(state.resources, slotsOf(state, 'blue'), 'Material'),
+  ]
+
+  it('takes what is on the Hoard with what is in the slots, as a card that holds resources has slots for them (FAQ)', () => {
+    const state = held(RULES_VERSION)
+    expect(material(state)).toEqual([2, 1, 1])
+    const after = scored(state)
+    expect(material(after)).toEqual([0, 0, 0])
+    expect(after.log).toContain('red discarded 3 Material (Material Cartel)')
+  })
+
+  it('leaves the Hoard alone in a game begun under the rules before', () => {
+    expect(material(scored(held(41)))).toEqual([2, 0, 0])
+  })
+})
 
 describe('the Pirate is built for Act II', () => {
   it('has an entry for Act II and none for Act I or III, and a table to read', () => {

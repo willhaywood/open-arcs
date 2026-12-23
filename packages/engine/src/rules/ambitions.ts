@@ -17,7 +17,7 @@ import type { Action } from '../action.js'
 import type { Suit } from '../cards.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
-import { cartelSupply, citiesInReserve, destroyedHome, slotsOf } from '../control.js'
+import { cartelSupply, citiesInReserve, destroyedHome, firstInTurnOrder, slotsOf } from '../control.js'
 import type { Resource } from '../resources.js'
 import type { SlotView } from '../control.js'
 import { CARTELS, CourtPile, FARSEERS, SECRET_ORDER, courtCard, hasGuild, securedCards } from '../court.js'
@@ -543,7 +543,8 @@ const AfterDeclare = (faction: FactionId, suit: Suit, pips: number): Action => (
  *
  * First place pays the second-place value and forfeits the city bonus; second place pays
  * nothing. Both cards word it identically, and HRF implements them as two lines in the same
- * place, so they share one predicate here.
+ * place, so they share one predicate here. A tie for first is second place (rulebook p18), and
+ * pays nothing too (`TIED_FIRST_IS_SECOND_FROM`).
  */
 function demotesFirst(state: GameState, faction: FactionId, ambition: Ambition): boolean {
   if (ambition === 'Tyrant' && hasTrait(state, faction, 'Just')) return true
@@ -553,6 +554,28 @@ function demotesFirst(state: GameState, faction: FactionId, ambition: Ambition):
   if (ambition === 'Tycoon' && hasTrait(state, faction, 'Academic')) return true
   return false
 }
+
+/**
+ * The rules version from which a leader whose card gives no Power for second place takes none for a
+ * tie for first, in which "all tied players get second place" (rulebook p18). Before it they took
+ * the second-place Power. A game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+const TIED_FIRST_IS_SECOND_FROM = 42
+
+/**
+ * The rules version from which a Cartel's discard after scoring also takes what a mode keeps for a
+ * player as if in their slots (`RuleHooks.alsoSpendable`): "cards that hold resources" have slots
+ * for them (the official FAQ). Frozen resources are not discarded (campaign rulebook p21). Before
+ * it the discard read the slots alone, and a game begun then keeps that (`RULES_VERSION`).
+ */
+const CARTEL_READS_CARDS_FROM = 42
+
+/**
+ * The rules version from which a game tied on Power is won by the tied player earliest in turn
+ * order (rulebook p18, Step 3). Before it the first of them by seat won, and a game begun then
+ * keeps that (`RULES_VERSION`).
+ */
+const WIN_TIE_BY_TURN_ORDER_FROM = 42
 
 /**
  * Lavish (Fuel Drinker): all your Fuel is discarded once Tycoon has been declared this scoring.
@@ -617,7 +640,8 @@ function discardToCartels(state: GameState, cartels: typeof CARTELS): GameState 
     if (holder === undefined) continue
     for (const faction of state.factions) {
       if (faction === holder) continue
-      const tokens = heldTokens(resources, slotsOf(state, faction)).filter(
+      const onCards = state.rulesVersion >= CARTEL_READS_CARDS_FROM ? state.hooks.alsoSpendable?.(state, faction) : undefined
+      const tokens = [...heldTokens(resources, slotsOf(state, faction)), ...(onCards ?? [])].filter(
         (t) => parseResourceToken(t).resource === resource,
       )
       if (tokens.length === 0) continue
@@ -926,14 +950,17 @@ function performScore(state: GameState): RuleResult {
         }
         // Proud (Noble): "you only gain Power if you get first place (not tied)". A tie is
         // explicitly not first place, so a Proud faction takes nothing from one — the trait's
-        // whole cost, since tying is the common outcome it now refuses.
-        const proud = hasTrait(state, f, 'Proud')
+        // whole cost, since tying is the common outcome it now refuses. Nor does a leader whose
+        // card gives nothing for second place, which a tie for first is.
+        const zeroed =
+          hasTrait(state, f, 'Proud') ||
+          (state.rulesVersion >= TIED_FIRST_IS_SECOND_FROM && demotesFirst(state, f, ambition))
         const unpaid = !scoresPower(state, f, ambition)
-        power[f] = (power[f] ?? 0) + (proud || unpaid ? 0 : low)
+        power[f] = (power[f] ?? 0) + (zeroed || unpaid ? 0 : low)
         log.push(
           unpaid
             ? `${f} tied ${ambition} but takes no power`
-            : proud
+            : zeroed
               ? `${f} tied ${ambition} but takes no power (their leader)`
               : `${f} tied ${ambition} for ${low} power`,
         )
@@ -994,13 +1021,15 @@ function performCheckWin(state: GameState): RuleResult {
   const finalChapter = state.chapter >= 5
 
   if (maxPower >= threshold || finalChapter) {
-    const winner = state.factions.reduce((a, b) =>
-      (state.power[b] ?? 0) > (state.power[a] ?? 0) ? b : a,
-    )
+    const level = state.factions.filter((f) => (state.power[f] ?? 0) === maxPower)
+    const byTurn = state.rulesVersion >= WIN_TIE_BY_TURN_ORDER_FROM
+    const winner = byTurn ? firstInTurnOrder(state, level) : level[0]!
+    const others = level.filter((f) => f !== winner)
+    const tie = byTurn && others.length > 0 ? `, level with ${others.join(' and ')} and ahead in turn order` : ''
     const reason =
       maxPower >= threshold
-        ? `${winner} reached ${maxPower} power (threshold ${threshold})`
-        : `game ended after 5 chapters; ${winner} leads with ${maxPower} power`
+        ? `${winner} reached ${maxPower} power (threshold ${threshold})${tie}`
+        : `game ended after 5 chapters; ${winner} leads with ${maxPower} power${tie}`
     return {
       state: { ...state, isOver: true, winners: [winner] },
       continue: C.gameOver([winner], reason),

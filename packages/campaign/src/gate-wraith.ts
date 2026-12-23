@@ -79,7 +79,7 @@ import {
   NO_LAUNCH,
   PASSAGES_LAW,
   THE_DEAD_LIVE,
-  isLoyalShip,
+  isDeadLiveShip,
   passagesOnMap,
   withPassages,
 } from './passages.js'
@@ -454,13 +454,13 @@ export function throughPassages(
 // --- The Dead Live -------------------------------------------------------------------------------
 
 /**
- * Once all is scored, every player's ship on The Dead Live, and in anyone's Trophies, goes fresh to
- * the Twisted Passage.
+ * Once all is scored, every ship on The Dead Live, and in anyone's Trophies, goes fresh to the
+ * Twisted Passage.
  */
 export function deadReturn(state: GameState): GameState {
   if (campaignState(state).passages === undefined) return state
   const piles = [DEAD_LIVE, ...state.factions.map(Location.trophies)]
-  const ships = piles.flatMap((pile) => contentsOf(state.figures, pile).filter(isLoyalShip))
+  const ships = piles.flatMap((pile) => contentsOf(state.figures, pile).filter((id) => isDeadLiveShip(state, id)))
   if (ships.length === 0) return state
   let { figures } = state
   for (const id of ships) figures = move(figures, id, CENTER)
@@ -468,6 +468,8 @@ export function deadReturn(state: GameState): GameState {
     .map((f) => ({ f, n: ships.filter((id) => parseFigureId(id).color === f).length }))
     .filter(({ n }) => n > 0)
     .map(({ f, n }) => `${count(n, 'ship')} of ${f}'s`)
+  const imperial = ships.filter((id) => parseFigureId(id).color === 'empire').length
+  if (imperial > 0) owned.push(count(imperial, 'Imperial ship'))
   return said(
     { ...state, figures, damaged: state.damaged.filter((id) => !ships.includes(id)) },
     `The Dead Live: back fresh in the Twisted Passage, ${owned.join(', ')}`,

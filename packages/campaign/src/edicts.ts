@@ -39,6 +39,7 @@ import {
   captiveTokens,
   citiesInReserve,
   contentsOf,
+  firstInTurnOrder,
   gain,
   heldTokens,
   isFaction,
@@ -532,6 +533,14 @@ export function performCollect(state: GameState, action: Action): RuleResult {
 }
 
 /**
+ * The rules version from which the First Regent tile goes to the first in turn order of the Regents
+ * tied for the most Power (`firstInTurnOrder`): the campaign rulebook names no tiebreaker, so the
+ * base one stands. Before it the one leaving chose, and a game begun then keeps that so its journal
+ * replays (`RULES_VERSION`).
+ */
+const HEIR_BY_TURN_ORDER_FROM = 42
+
+/**
  * A regent becomes an Outlaw, however it comes about: an edict's expulsion, a card, or the Call
  * to Order of a Summit. From here the laws treat them as an outlaw (`laws.ts`).
  *
@@ -541,8 +550,7 @@ export function performCollect(state: GameState, action: Action): RuleResult {
  * Imperial Trust to the supply, lose 1 Power per resource returned, and place the First Regent
  * tile in the supply."
  *
- * Regents tied for the most Power: the rulebook does not say, and the one leaving chooses among
- * them, as the reference has it (docs/23).
+ * Of Regents tied for the most Power the first in turn order takes it (`HEIR_BY_TURN_ORDER_FROM`).
  */
 export function leaveEmpire(state: GameState, faction: FactionId, then: Action): RuleResult {
   const campaign = campaignState(state)
@@ -561,8 +569,8 @@ export function leaveEmpire(state: GameState, faction: FactionId, then: Action):
   if (regents.length === 0) return { state: dissolveTrust(left, faction), continue: C.then(then) }
 
   const most = Math.max(...regents.map((f) => left.power[f] ?? 0))
-  const heirs: Action[] = regents
-    .filter((f) => (left.power[f] ?? 0) === most)
+  const tied = regents.filter((f) => (left.power[f] ?? 0) === most)
+  const heirs: Action[] = (left.rulesVersion >= HEIR_BY_TURN_ORDER_FROM ? [firstInTurnOrder(left, tied)] : tied)
     .map((to) => ({ type: 'campaign/first-regent', faction, to, then, label: `Give the First Regent tile to ${to}` }))
   if (heirs.length === 1) return { state: left, continue: C.then(heirs[0]!) }
   return {

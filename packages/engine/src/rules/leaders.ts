@@ -39,7 +39,7 @@ import { leadersNeeded, loreCard, lorePool, loreNeeded } from '../lore.js'
 import { Prelude } from '../prelude.js'
 import { RESOURCES, ResourceSlot, gain, slotCapacity, supplyOf } from '../resources.js'
 import type { Resource } from '../resources.js'
-import { citiesInReserve, slotsOf } from '../control.js'
+import { citiesInReserve, firstInTurnOrder, slotsOf } from '../control.js'
 import type { StandardAction, Suit } from '../cards.js'
 import { ARRANGE_ON_GAIN_FROM, TakeAction, canTake } from './standard-actions.js'
 import type { PipReturn } from './standard-actions.js'
@@ -455,6 +455,13 @@ function offerBold(
 }
 
 /**
+ * The rules version from which Generous gives to one Rival where several are tied for the least
+ * Power, the first in turn order (`firstInTurnOrder`): the card names no tiebreaker. Before it the
+ * giver chose among them. A game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+const GENEROUS_TIE_BY_TURN_ORDER_FROM = 42
+
+/**
  * Generous (Feastbringer): "To declare an ambition, you must give 1 Guild card to your Rival with
  * the least Power."
  *
@@ -465,7 +472,8 @@ function offerBold(
  * option (HRF's `withExtras(then.as("Forfeit declaring", a))`), and it is the only one left when
  * you hold no Guild cards, which is how the card's "must" is enforced.
  *
- * The recipient is every rival tied for the least Power, so the giver chooses among them.
+ * The recipient is the rival with the least Power, and of those tied the first in turn order
+ * (`GENEROUS_TIE_BY_TURN_ORDER_FROM`). The giver chooses the card.
  */
 function offerGenerous(
   state: GameState,
@@ -475,7 +483,8 @@ function offerGenerous(
 ): Continue {
   const rivals = state.factions.filter((f) => f !== faction)
   const least = Math.min(...rivals.map((f) => state.power[f] ?? 0))
-  const poorest = rivals.filter((f) => (state.power[f] ?? 0) === least)
+  const tied = rivals.filter((f) => (state.power[f] ?? 0) === least)
+  const poorest = state.rulesVersion >= GENEROUS_TIE_BY_TURN_ORDER_FROM ? [firstInTurnOrder(state, tied)] : tied
   const paid: Action = { ...declare, generous: 'paid' }
 
   const options: Action[] = []

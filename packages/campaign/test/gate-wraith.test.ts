@@ -22,6 +22,7 @@ import {
   connectedSystems,
   contentsOf,
   courtSlots,
+  destroyedHome,
   isResourceToken,
   mayBattle,
   locationOf,
@@ -51,6 +52,7 @@ import {
   campaignOptions,
   campaignRegistry,
   campaignState,
+  controls,
   deadReturn,
   exits,
   fatesForSeats,
@@ -64,6 +66,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { StartingPieces } from '../src/index.js'
+import { empireFalls } from '../src/steward-cards.js'
 import type { PlanetSymbol } from '../src/state.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -467,25 +470,47 @@ describe('a piece placed where a gate was broken', () => {
 })
 
 describe('The Dead Live', () => {
-  it("holds a player's ship a Crisis destroys, and gives it back fresh with those in Trophies", () => {
+  it('holds the ships a Crisis destroys, Imperial ones too, and gives them back fresh with those in Trophies', () => {
     let state = put(put(put(broken(), '2-Arrow', 'yellow', 'Ship', 1, true), '2-Arrow', 'empire', 'Ship', 1, true), '2-Arrow', 'blights', 'Blight')
     const imperial = pieces(state, Location.reserve('empire'), 'empire', 'Ship').length
     state = withCampaignState(state, {
       lastEvent: { chapter: 1, round: 1, roller: 'red', outcome: 'crises', cluster: 2, symbol: 'Arrow' },
     })
     const { state: hit } = step(state, { type: 'campaign/blight-crisis', systems: ['2-Arrow'], at: 1, of: 1, then: STOP })
-    expect(contentsOf(hit.figures, DEAD_LIVE)).toHaveLength(1)
-    expect(pieces(hit, Location.reserve('empire'), 'empire', 'Ship')).toHaveLength(imperial + 1)
-    // In anyone's Trophies too. An Imperial ship and a building there stay.
+    expect(contentsOf(hit.figures, DEAD_LIVE)).toHaveLength(2)
+    expect(pieces(hit, Location.reserve('empire'), 'empire', 'Ship')).toHaveLength(imperial)
+    // In anyone's Trophies too. A building there stays.
     let held = sent(sent(hit, Location.trophies('red'), 'blue', 'Ship', 2), Location.trophies('white'), 'red', 'Ship')
     held = sent(sent(held, Location.trophies('red'), 'empire', 'Ship'), Location.trophies('red'), 'blue', 'City')
     const back = deadReturn(held)
-    expect([inCenter(back, 'yellow'), inCenter(back, 'blue'), inCenter(back, 'red'), inCenter(back, 'empire')]).toEqual([1, 2, 1, 0])
-    expect(contentsOf(back.figures, Location.trophies('red'))).toHaveLength(2)
+    expect([inCenter(back, 'yellow'), inCenter(back, 'blue'), inCenter(back, 'red'), inCenter(back, 'empire')]).toEqual([1, 2, 1, 2])
+    expect(contentsOf(back.figures, Location.trophies('red'))).toHaveLength(1)
     expect(back.damaged.filter((id) => locationOf(back.figures, id) === Location.system(TWISTED_PASSAGE))).toEqual([])
     expect(said(held, back)).toEqual([
-      "The Dead Live: back fresh in the Twisted Passage, 1 ship of red's, 1 ship of yellow's, 2 ships of blue's",
+      "The Dead Live: back fresh in the Twisted Passage, 1 ship of red's, 1 ship of yellow's, 2 ships of blue's, 2 Imperial ships",
     ])
+  })
+
+  it("holds the Imperial ships Empire Falls destroys, and back in the center they are the Empire's hold on it", () => {
+    let state = put(put(broken(), '2-Arrow', 'empire', 'Ship', 1, true), TWISTED_PASSAGE, 'red')
+    expect(controls(state, 'red', TWISTED_PASSAGE)).toBe(true)
+    state = withCampaignState(state, {
+      lastEvent: { chapter: 1, round: 1, roller: 'red', outcome: 'crises', cluster: 2, symbol: 'Arrow' },
+    })
+    const { state: fallen } = empireFalls(state)
+    expect(pieces(fallen, DEAD_LIVE, 'empire', 'Ship')).toHaveLength(1)
+    const back = deadReturn(fallen)
+    expect(inCenter(back, 'empire')).toBe(1)
+    expect(controls(back, 'red', TWISTED_PASSAGE)).toBe(false)
+  })
+
+  it('sends an Imperial ship to its supply in a game begun under the rules before', () => {
+    const old = { ...broken(), rulesVersion: 41 }
+    const [ship] = pieces(old, Location.reserve('empire'), 'empire', 'Ship')
+    expect(destroyedHome(old, ship!)).toBe(Location.reserve('empire'))
+    expect(destroyedHome({ ...old, rulesVersion: 42 }, ship!)).toBe(DEAD_LIVE)
+    const trophy = sent(old, Location.trophies('red'), 'empire', 'Ship')
+    expect(deadReturn(trophy)).toBe(trophy)
   })
 
   it('gives them back once the ambitions are scored, after the Trophies were counted', () => {

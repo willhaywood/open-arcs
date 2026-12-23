@@ -16,6 +16,9 @@ import { describe, expect, it } from 'vitest'
 import {
   CourtPile,
   Location,
+  RANSACK_DUE_FROM,
+  RULES_VERSION,
+  ResourceSlot,
   advance,
   citiesInReserve,
   connectedSystems,
@@ -29,9 +32,11 @@ import {
   slotsOf,
   isOutraged,
   leaderCard,
+  move,
   rules,
   slotCapacity,
   startGame,
+  system as systemInfo,
 } from '../src/index.js'
 import type { Action, Continue, FactionId, GameState, Resource, SystemId } from '../src/index.js'
 
@@ -465,6 +470,23 @@ describe('Just (Elder) on Tyrant and Violent (Warrior) on Empath', () => {
     const power = scored(tyrantRace('red'), 'Tyrant', { high: 6, low: 3 })
     expect(power['red']).toBe(3)
     expect(power['yellow']).toBe(3)
+  })
+
+  it('pays the Elder and the Warrior nothing for a tie for first, which is second place (rulebook p18)', () => {
+    const pays = (ambition: 'Tyrant' | 'Empath', leader: string, rulesVersion: number): number[] => {
+      let s: GameState = { ...fresh(), rulesVersion }
+      for (const f of THREE) s = stripSlots(s, f)
+      s = captives(captives(s, 'red', 'blue', 2), 'yellow', 'blue', 2)
+      s = give(give(s, 'red', 'Psionic', 2), 'yellow', 'Psionic', 2)
+      const power = scored(withLeader(s, 'red', leader), ambition, { high: 6, low: 3 })
+      return [power['red']!, power['yellow']!]
+    }
+    expect(pays('Tyrant', 'leader01', RULES_VERSION)).toEqual([0, 3])
+    expect(pays('Empath', 'leader06', RULES_VERSION)).toEqual([0, 3])
+    // Each card names one ambition, and a tie in another pays as it does anyone.
+    expect(pays('Empath', 'leader01', RULES_VERSION)).toEqual([3, 3])
+    // A game begun under the rules before keeps the second-place Power.
+    expect(pays('Tyrant', 'leader01', 41)).toEqual([3, 3])
   })
 
   it('pays the Elder nothing for placing second in Tyrant', () => {
@@ -1011,6 +1033,19 @@ describe('Bold (Demagogue) and Generous (Feastbringer) — the declare-time trai
       expect(given.some((l) => l.endsWith('to yellow'))).toBe(false)
     })
 
+    it('gives to the first in turn order of the rivals tied for the least Power', () => {
+      const base = variant('leader07')
+      const held = { ...secured(base, 'red', aGuildCard(base)), power: { red: 0, yellow: 2, blue: 2 } }
+      const to = (order: readonly FactionId[], rulesVersion = RULES_VERSION): string[] =>
+        ask(advance({ ...held, initiativeOrder: order, rulesVersion }, DECLARE, registry).continue).actions
+          .filter((a) => a.type === 'leaders/generous-give')
+          .map((a) => String(a['to']))
+      expect(to(['red', 'yellow', 'blue'])).toEqual(['yellow'])
+      expect(to(['blue', 'red', 'yellow'])).toEqual(['blue'])
+      // A game begun under the rules before lets the giver choose.
+      expect(to(['red', 'yellow', 'blue'], 41)).toEqual(['yellow', 'blue'])
+    })
+
     it('hands the card over and then declares for real', () => {
       const base = variant('leader07')
       const card = aGuildCard(base)
@@ -1181,7 +1216,7 @@ describe('Ransack the Court, and Beloved (Elder)', () => {
   }
 
   function siege(opts: { elder?: boolean } = {}) {
-    const base = opts.elder === true ? variantBase() : fresh()
+    const base = { ...(opts.elder === true ? variantBase() : fresh()), rulesVersion: RULES_VERSION }
     const system = base.board.systems[0]!
     let s = opts.elder === true ? withLeader(base, 'yellow', 'leader01') : base
     s = clearSystem(s, system)
@@ -1225,8 +1260,105 @@ describe('Ransack the Court, and Beloved (Elder)', () => {
     const { state, system, slot } = siege()
     const out = raze(state, system)
     const c = ask(out.continue)
-    expect(c.actions.some((a) => a.type === 'action/ransack' && a['slot'] === slot)).toBe(true)
-    expect(c.actions.map((a) => String(a['label']))).toContain('Ransack nothing')
+    expect(c.actions.map((a) => [a.type, a['slot']])).toEqual([['action/ransack', slot]])
+  })
+
+  /** A second damaged city of yellow's beside the first, and a yellow agent on the next card. */
+  function siegeOfTwo() {
+    const one = siege()
+    let state = place(one.state, 'yellow', one.system, 'City', 1)
+    const cities = contentsOf(state.figures, Location.system(one.system)).filter((id) => id.startsWith('yellow/City/'))
+    const agent = contentsOf(state.figures, Location.reserve('yellow')).find((id) => id.includes('/Agent/'))!
+    const second = courtSlots(state.factions.length).find((n) => n !== one.slot)!
+    state = { ...state, damaged: [...new Set([...state.damaged, ...cities])], figures: move(state.figures, agent, Location.court(second)) }
+    return { ...one, state, second, cities }
+  }
+
+  /** Both cities destroyed with `keys` rolled, and the hits confirmed. */
+  function razeBoth(state: GameState, system: SystemId, cities: readonly string[], keys: number) {
+    const ctx = {
+      faction: 'red', system, enemy: 'yellow',
+      self: 0, intercepted: 0, ships: 0, buildings: 2, keys, razed: false,
+      then: STOP,
+    }
+    const first = advance(state, { type: 'battle/hit', ctx, phase: 'buildings', target: cities[0]! }, registry)
+    const second = ask(first.continue).actions.find((a) => a['target'] === cities[1])!
+    const dealt = advance(first.state, second, registry)
+    return advance(dealt.state, ask(dealt.continue).actions.find((a) => a.type === 'battle/finish')!, registry)
+  }
+
+  /** Yellow with one resource, in a slot one key opens. */
+  const lootable = (state: GameState): GameState => ({
+    ...state,
+    resources: move(state.resources, contentsOf(state.resources, ResourceSlot.supply('Fuel'))[0]!, ResourceSlot.citySlot('yellow', 1)),
+  })
+
+  it('is once for each city destroyed, after one Outrage and before the raid (rulebook p16 and its FAQ)', () => {
+    const { state, system, cities } = siegeOfTwo()
+    const start = lootable(stripSlots(state, 'yellow'))
+    let r = razeBoth(start, system, cities, 1)
+    expect(ask(r.continue).actions.map((a) => a.type)).toEqual(['action/ransack', 'action/ransack'])
+    r = advance(r.state, ask(r.continue).actions[0]!, registry)
+    // The other card is still there to take, and nothing passes it by.
+    expect(ask(r.continue).actions.map((a) => a.type)).toEqual(['action/ransack'])
+    r = advance(r.state, ask(r.continue).actions[0]!, registry)
+    expect(ask(r.continue).actions.map((a) => a.type)).toEqual(['battle/raid-take', 'battle/settle'])
+    r = advance(r.state, ask(r.continue).actions[0]!, registry)
+    const story = r.state.log.slice(state.log.length).filter((l) => /provoked|ransacked|raided/.test(l))
+    expect(story.map((l) => l.split(' ')[1])).toEqual(['provoked', 'ransacked', 'ransacked', 'raided'])
+    expect(contentsOf(r.state.figures, Location.trophies('red')).filter((id) => id.includes('yellow/Agent'))).toHaveLength(2)
+  })
+
+  it('goes on to the raid when the agents in court run out before the cities do', () => {
+    const { state, system, cities, second } = siegeOfTwo()
+    const agent = contentsOf(state.figures, Location.court(second)).find((id) => id.startsWith('yellow/'))!
+    const start = lootable(stripSlots({ ...state, figures: move(state.figures, agent, Location.reserve('yellow')) }, 'yellow'))
+    let r = razeBoth(start, system, cities, 1)
+    r = advance(r.state, ask(r.continue).actions[0]!, registry)
+    expect(ask(r.continue).actions.map((a) => a.type)).toEqual(['battle/raid-take', 'battle/settle'])
+  })
+
+  it('places no attackers: ships Mass Uprising brings do not raid for a fleet that was wiped out (its FAQ)', () => {
+    const { state, system, slot, agent } = siege()
+    const held = contentsOf(state.courtCards, CourtPile.slot(slot))[0]!
+    const swapped = move(move(state.courtCards, held, CourtPile.discard()), 'bc26', CourtPile.slot(slot))
+    const ships = contentsOf(state.figures, Location.system(system)).filter((id) => id.startsWith('red/Ship/'))
+    let figures: GameState['figures'] = state.figures
+    for (const id of ships) figures = move(figures, id, Location.reserve('red'))
+    const wiped = lootable(stripSlots({ ...state, courtCards: swapped, figures }, 'yellow'))
+    expect(contentsOf(wiped.figures, Location.court(slot))).toContain(agent)
+    const city = contentsOf(wiped.figures, Location.system(system)).find((id) => id.startsWith('yellow/City/'))!
+    const ctx = {
+      faction: 'red', system, enemy: 'yellow',
+      self: 0, intercepted: 0, ships: 0, buildings: 1, keys: 1, razed: false,
+      then: STOP,
+    }
+    let r = advance(wiped, { type: 'battle/hit', ctx, phase: 'buildings', target: city }, registry)
+    const { cluster } = systemInfo(system)
+    for (let i = 0; i < 20 && r.continue.kind === 'ask'; i++) {
+      const { actions } = r.continue
+      const next =
+        actions.find((a) => a.type === 'battle/finish' || a.type === 'action/ransack') ??
+        actions.find((a) => a.type === 'vox/uprising' && a['cluster'] === cluster) ??
+        actions.find((a) => a.type === 'vox/uprising-place')
+      if (next === undefined) break
+      r = advance(r.state, next, registry)
+    }
+    expect(contentsOf(r.state.figures, Location.system(system)).filter((id) => id.startsWith('red/Ship/')).length).toBeGreaterThan(0)
+    expect(r.state.log).toContain('red has no attacking ships left to raid with')
+    expect(r.state.log.some((l) => l.startsWith('red raided'))).toBe(false)
+  })
+
+  it('stays as it was in a game begun under the rules before: once, after the raid, and passed if they like', () => {
+    const { state, system, cities } = siegeOfTwo()
+    const start = lootable(stripSlots({ ...state, rulesVersion: RANSACK_DUE_FROM - 1 }, 'yellow'))
+    let r = razeBoth(start, system, cities, 1)
+    expect(ask(r.continue).actions.map((a) => a.type)).toEqual(['battle/raid-take', 'battle/settle'])
+    r = advance(r.state, ask(r.continue).actions.find((a) => a.type === 'battle/settle')!, registry)
+    expect(labels(r.continue)).toContain('Ransack nothing')
+    r = advance(r.state, ask(r.continue).actions[0]!, registry)
+    expect(r.state.log.filter((l) => l.startsWith('red ransacked'))).toHaveLength(1)
+    expect(r.continue.kind === 'ask' && r.continue.actions.some((a) => a.type === 'action/ransack')).toBe(false)
   })
 
   it('takes the card and the agents on it as trophies, not captives', () => {
@@ -1693,6 +1825,13 @@ describe('Academic (Archivist) — the Tycoon twin of Just and Violent', () => {
 
   it('pays the Archivist the second-place value for winning Tycoon', () => {
     expect(scored(race('red'), 'Tycoon', { high: 6, low: 3 })['red']).toBe(3)
+  })
+
+  it('pays the Archivist nothing for a tie for first', () => {
+    let s: GameState = { ...fresh(), rulesVersion: RULES_VERSION }
+    for (const f of THREE) s = stripSlots(s, f)
+    s = withLeader(give(give(s, 'red', 'Material', 2), 'yellow', 'Material', 2), 'red', 'leader09')
+    expect(scored(s, 'Tycoon', { high: 6, low: 3 })).toMatchObject({ red: 0, yellow: 3 })
   })
 
   it('pays the Archivist nothing for placing second', () => {

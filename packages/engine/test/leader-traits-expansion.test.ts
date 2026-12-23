@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AGENTS_PER_FACTION,
   Location,
+  RANSACK_DUE_FROM,
   RESOURCES,
   advance,
   citiesInReserve,
@@ -1239,6 +1240,9 @@ describe('Ruthless (Overseer, leader10) — hit a building to use it twice', () 
     const after = advance(first.state, hit, registry)
     expect(labels(after.continue).some((l) => l.startsWith('Ransack'))).toBe(true)
     expect(labels(after.continue)).toContain('Ransack nothing')
+    // From `RANSACK_DUE_FROM` it is not passed.
+    const due = advance({ ...first.state, rulesVersion: RANSACK_DUE_FROM }, hit, registry)
+    expect(ask(due.continue).actions.map((a) => a.type)).toEqual(['action/ransack'])
 
     /*
      * Beloved does NOT shield this ransack (docs/21 B7): the Elder's card reads "Rivals cannot

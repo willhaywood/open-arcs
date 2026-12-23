@@ -977,9 +977,10 @@ expulsion and Parade Fleets both go through and a Summit will.
   place. The card joins its halves with "Then", and the reference offers the second only after
   ships are placed. The objective card describes the card as the way to become an Outlaw when
   declaring, with no mention of ships, which is why the second half is read as standing alone.
-- **Regents tied for the most Power** when the First Regent leaves: the rulebook does not say.
-  The one leaving chooses among them, as the reference has it. At the start of a game every
-  regent is tied on 0.
+- **Regents tied for the most Power** when the First Regent leaves: the first of them in turn
+  order takes the tile, as the base rulebook breaks a tie a rule does not settle (p22). At the start
+  of a game every regent is tied on 0. Before rules version 42 the one leaving chose among them, as
+  the reference has it.
 - **Power lost for the Trust** goes below 0 if need be. The rulebook does not say what a regent
   with less Power than the Trust holds tokens loses. It stopped at 0 until 2026-12-06, when the
   project owner chose the rulebook's own example of a failed objective (p28), which goes below

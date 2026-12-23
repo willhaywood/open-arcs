@@ -27,7 +27,8 @@
  *     discarded for nothing (FAQ), which the engine offers.
  *   - Empire Falls: the Regents leave the Empire before the First Regent, so nobody is asked who
  *     takes the First Regent tile, and the last to leave returns the Imperial Trust. A fresh
- *     Imperial ship is damaged and a damaged one destroyed; it goes back to the Empire's reserve.
+ *     Imperial ship is damaged and a damaged one destroyed, which goes where a destroyed ship goes
+ *     (`destroyedHome`).
  *
  * This file imports none of `laws.ts`, `court.ts` or `module.ts`: they import it.
  */
@@ -44,6 +45,7 @@ import {
   afterDeclarePeek,
   contentsOf,
   courtCard,
+  destroyedHome,
   hasGuild,
   heldCard,
   heldTokens,
@@ -271,7 +273,7 @@ function hitImperialShips(state: GameState): GameState {
     if (ships.length > 0) hit.push(s)
     for (const id of ships) {
       if (state.damaged.includes(id)) {
-        figures = move(figures, id, Location.reserve('empire'))
+        figures = move(figures, id, destroyedHome(state, id))
         damaged = damaged.filter((d) => d !== id)
         destroyed += 1
       } else {

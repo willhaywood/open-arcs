@@ -76,6 +76,7 @@ export {
   offerMoveMore,
   offerSprint,
   overflowThen,
+  RANSACK_DUE_FROM,
 } from './rules/standard-actions.js'
 export {
   AmbitionsModule,
@@ -263,8 +264,15 @@ export interface NewGameOptions {
  * 39. The Survivalist is built for Act III (docs/30 PR C5).
  * 40. The Judge is built for Act III (docs/30 PR C6).
  * 41. The Gate Wraith is built for Act III, with gates that go out of play (docs/30 PR C7).
+ * 42. Nine rules put right (docs/09 section 4b). Each city destroyed in a battle is ransacked for,
+ *     before the raid, and no ransack is passed (`RANSACK_DUE_FROM`). A tie for first pays a leader
+ *     whose card gives nothing for second place nothing. Generous gives, and a First Regent leaving
+ *     the Empire hands on the tile, to the first in turn order of those tied. A Cartel's discard
+ *     after scoring takes what a card like the Pirate Hoard holds. The Dead Live has the Imperial
+ *     ships too. A game tied on Power goes to the first in turn order, not the first seat. And
+ *     Galactic Rifles ransacks for a city it destroys.
  */
-export const RULES_VERSION = 41
+export const RULES_VERSION = 42
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

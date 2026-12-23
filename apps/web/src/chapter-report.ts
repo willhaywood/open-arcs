@@ -133,9 +133,9 @@ export interface GameHistory {
   readonly winner: FactionId
   readonly reason: string
   /**
-   * Final power, best first; seating order breaks ties, matching the engine's winner pick. In a
-   * campaign it is the act's result, before the Intermission halves it, and at the campaign's end
-   * its own ranking, the winner first (`finalRanking`).
+   * Final power, best first: the winner, then the others with ties in seating order. In a campaign
+   * it is the act's result, before the Intermission halves it, and at the campaign's end its own
+   * ranking, the winner first (`finalRanking`).
    */
   readonly standings: readonly { faction: FactionId; power: number }[]
 }
@@ -347,16 +347,18 @@ export function buildGameHistory(
   const final = actPowerOf(state) ?? state.power
   if (state.act >= 1) acts.push(actResult(state))
   const standing = (faction: FactionId): { faction: FactionId; power: number } => ({ faction, power: final[faction] ?? 0 })
-  const standings = campaignOver(state)
+  const ranked = campaignOver(state)
     ? finalRanking(state).map(standing)
     : state.factions.map(standing).sort((a, b) => b.power - a.power) // Array.sort is stable: seating order breaks ties.
   const over = result.continue
+  // The continue is authoritative; `state.winners` holds chapter winners mid-game.
+  const winner = over.kind === 'gameOver' ? over.winners[0]! : ranked[0]!.faction
   return {
     chapters,
     acts,
-    // The continue is authoritative; `state.winners` holds chapter winners mid-game.
-    winner: over.kind === 'gameOver' ? over.winners[0]! : standings[0]!.faction,
+    winner,
     reason: over.kind === 'gameOver' ? over.reason : '',
-    standings,
+    // The rules break a tie for the win in turn order, so the winner may not be the first by seat.
+    standings: [...ranked.filter((s) => s.faction === winner), ...ranked.filter((s) => s.faction !== winner)],
   }
 }

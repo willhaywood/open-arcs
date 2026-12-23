@@ -547,7 +547,7 @@ function rolledFrom(state: GameState, root: GameState): number | undefined {
 /** Which battle a shared path belongs to: its context, less everything the roll decides. */
 const battleKey = (ctx: Record<string, unknown>): string =>
   JSON.stringify(
-    ['faction', 'system', 'enemy', 'razed', 'tookTrophies', 'rifles', 'railgun', 'then'].map(
+    ['faction', 'system', 'enemy', 'razed', 'cities', 'tookTrophies', 'rifles', 'railgun', 'then'].map(
       (k) => ctx[k],
     ),
   )

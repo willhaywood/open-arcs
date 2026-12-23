@@ -36,11 +36,11 @@
  * rotate the assignment, and a run whose game count is not a multiple of the seat count is reported
  * as unbalanced rather than quietly averaged.
  *
- * **Ties are broken by faction order.** `performCheckWin` reduces over `state.factions` keeping the
- * first on equality, so when nobody scores — precisely today's case — the first seat "wins" every
- * game. That would read as a 25%-baseline bot at 100%. Outcomes therefore carry `tied`, and the
- * report separates outright wins from tie-break wins. A run whose wins are all tie-break wins is
- * telling you the bots did nothing, not who is better.
+ * **Ties are broken by order, not play.** `performCheckWin` gives a tie to the first in turn order,
+ * or the first seat in a game before rules version 42, so when nobody scores a seat that did
+ * nothing "wins". That would read as a 25%-baseline bot at more. Outcomes therefore carry `tied`,
+ * and the report separates outright wins from tie-break wins. A run whose wins are all tie-break
+ * wins is telling you the bots did nothing, not who is better.
  */
 
 import { defaultRegistry, startGame } from '../index.js'
@@ -66,7 +66,7 @@ export interface GameOutcome {
   readonly finished: boolean
   readonly reason: string
   readonly winner?: FactionId
-  /** The winner's power was matched by someone — the win came from the faction-order tie-break. */
+  /** The winner's power was matched by someone — the win came from the turn-order tie-break. */
   readonly tied: boolean
   readonly power: Readonly<Partial<Record<FactionId, number>>>
   readonly chapters: number
@@ -545,7 +545,7 @@ export function formatReport(report: ArenaReport): string {
     )
   }
   if (report.meanTotalPower === 0 && report.finished > 0) {
-    warnings.push('nobody scored in any game — the wins below are all faction-order tie-breaks')
+    warnings.push('nobody scored in any game — the wins below are all turn-order tie-breaks')
   } else if (report.records.every((r) => r.outrightWins === 0) && report.finished > 0) {
     warnings.push('every win was a tie-break — this run ranks nothing')
   }

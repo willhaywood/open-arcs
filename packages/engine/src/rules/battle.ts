@@ -90,13 +90,12 @@ import {
   GATEKEEPERS,
   hasGuild,
   securedCards,
-  slotsInCourt,
 } from '../court.js'
 import type { GameState } from '../state.js'
 import type { PipReturn } from './standard-actions.js'
 // Value import back into standard-actions is a cycle, but both sides only touch the other's
 // exports inside function bodies, so neither hits a half-evaluated module.
-import { overflowThen } from './standard-actions.js'
+import { RANSACK_DUE_FROM, offerRansackOf, overflowThen } from './standard-actions.js'
 import { cancelOr, underWay } from './cancel.js'
 import { contentsOf, move } from '../tracker.js'
 
@@ -682,6 +681,16 @@ interface Resolve {
   dice?: readonly DieRoll[]
   /** A City has been razed, so the attacker is outraged once the hits are dealt, before the raid. */
   razed: boolean
+  /**
+   * How many cities have been razed, each a ransack still owed before the raid. Only from
+   * `RANSACK_DUE_FROM`: under the rules before it `razed` alone says a ransack follows the raid.
+   */
+  cities?: number
+  /**
+   * Whether an attacking ship was left once the hits were dealt, read before a ransack: ships that
+   * a ransacked card places are not attacking ships (the official FAQ on Mass Uprising).
+   */
+  raiders?: boolean
   /** The attacker destroyed something of the enemy's, which is what Beloved keys off. */
   tookTrophies?: boolean
   /**
@@ -1218,7 +1227,7 @@ function performHit(
   let figures = state.figures
   let damaged = state.damaged
   const log = [...state.log]
-  let razed = ctx.razed
+  let { razed, cities } = ctx
   let cityHome = false
 
   if (wasDamaged) {
@@ -1264,7 +1273,10 @@ function performHit(
     )
     // Only a city that stood in a system is razed. A mode's that stands in none provokes no
     // Outrage and no ransack.
-    if (p.piece === 'City' && state.figures.at.get(target)?.startsWith('system:') === true) razed = true
+    if (p.piece === 'City' && state.figures.at.get(target)?.startsWith('system:') === true) {
+      razed = true
+      if (state.rulesVersion >= RANSACK_DUE_FROM) cities = (cities ?? 0) + 1
+    }
     if (p.piece === 'City' && taker === undefined) cityHome = true
   } else {
     damaged = [...damaged, target]
@@ -1278,7 +1290,14 @@ function performHit(
    */
   const tookTrophies = ctx.tookTrophies === true || (wasDamaged && phase !== 'self')
   const cost = hitsPerStep(state, phase, target)
-  const next = { ...ctx, razed, tookTrophies, ...(cityHome ? { cityHome: true } : {}), [phase]: ctx[phase] - cost }
+  const next = {
+    ...ctx,
+    razed,
+    ...(cities === undefined ? {} : { cities }),
+    tookTrophies,
+    ...(cityHome ? { cityHome: true } : {}),
+    [phase]: ctx[phase] - cost,
+  }
   // A destroyed piece leaves the board, so it must stop counting as a Cloud City — otherwise the
   // stale id would make the *next* city built from that same piece unslotted by accident.
   const state2: GameState = {
@@ -1291,7 +1310,7 @@ function performHit(
   return { state: state2, continue: offerAssign(state2, next) }
 }
 
-/** After every hit is assigned: outrage, then raid, then hand back the turn. */
+/** After every hit is assigned: outrage, the ransacks, the raid, then hand back the turn. */
 function performFinish(state: GameState, ctx: Resolve): RuleResult {
   // The pre-battle volley is not a battle: no raid, no outrage, no post-battle repair. It has
   // done its one hit, and what follows is the battle it preceded.
@@ -1307,14 +1326,40 @@ function performFinish(state: GameState, ctx: Resolve): RuleResult {
   // "You must discard resources you cannot hold", so the attacker sees to a slot the hits covered
   // before a raid can fill another.
   // A limited raid learns how much it may take now that the hits are dealt (`RuleHooks.raidCap`).
-  const raid: Resolve =
-    ctx.limited === true && ctx.cap === undefined
-      ? { ...ctx, cap: cleared.hooks.raidCap?.(cleared, ctx.faction, ctx.enemy, ctx.system) ?? 0 }
-      : ctx
+  const raid: Resolve = {
+    ...ctx,
+    ...(ctx.limited === true && ctx.cap === undefined
+      ? { cap: cleared.hooks.raidCap?.(cleared, ctx.faction, ctx.enemy, ctx.system) ?? 0 }
+      : {}),
+    ...(ctx.cities === undefined ? {} : { raiders: stillAttacking(state, ctx.system, ctx.faction) }),
+  }
   if (raid.cityHome === true) {
     return { state: cleared, continue: overflowThen(cleared, raid.faction, { type: 'battle/raid-resume', ctx: raid }) }
   }
-  return { state: cleared, continue: offerRaid(cleared, raid) }
+  return { state: cleared, continue: offerSpoils(cleared, raid) }
+}
+
+/**
+ * What the attacker takes once the hits are dealt and the Outrage provoked: a ransack for each city
+ * razed, and then the raid (`RANSACK_DUE_FROM`).
+ *
+ * The FAQ has each city's Outrage come just before its own ransack. A battle's cities stand in one
+ * system, so they provoke the same types, and an Outrage discards nothing ransacked in the same
+ * battle (the FAQ again). A second one would find nothing to do, and `razeOutrage` provokes it
+ * once.
+ *
+ * Galactic Rifles' ransack is here too: a city destroyed "even outside battle" is ransacked for
+ * (p16), and what follows has no keys to raid with.
+ */
+function offerSpoils(state: GameState, ctx: Resolve): Continue {
+  const owed = ctx.cities ?? 0
+  const victim = defendingFaction(state, ctx.enemy)
+  if (owed <= 0 || victim === undefined) return offerRaid(state, ctx)
+  // "When they battle you" (Beloved), and Galactic Rifles is no battle.
+  if (ctx.rifles !== true && hasTrait(state, victim, 'Beloved')) {
+    return C.log(`${victim} cannot be ransacked (their leader)`, offerRaid(state, { ...ctx, cities: 0 }))
+  }
+  return offerRansack(state, ctx, victim, { type: 'battle/raid-resume', ctx: { ...ctx, cities: owed - 1 } })
 }
 
 /**
@@ -1363,15 +1408,15 @@ function razeOutrage(state: GameState, ctx: Resolve): GameState {
  *
  * **Only with an attacking ship left.** The base rulebook raids only while at least one attacking
  * ship survives the hits (p14, the battle's fifth step; p16, Raiding), so keys rolled by a fleet
- * the hits wiped out buy nothing. The fleet is `battleFleet`'s, so a mode's ships that joined the
- * attack count, as HRF counts the Imperial ships a regent chose to attack with
- * (game-battle.scala:393).
+ * the hits wiped out buy nothing. Where a ransack comes first it was read before that (`raiders`).
+ * The fleet is `battleFleet`'s, so a mode's ships that joined the attack count, as HRF counts the
+ * Imperial ships a regent chose to attack with (game-battle.scala:393).
  */
 function offerRaid(state: GameState, ctx: Resolve): Continue {
   const settle = { type: 'battle/settle', ctx } as Action
   const victim = defendingFaction(state, ctx.enemy)
   if (ctx.keys <= 0 || victim === undefined) return C.then(settle)
-  if (!stillAttacking(state, ctx.system, ctx.faction)) {
+  if (!(ctx.raiders ?? stillAttacking(state, ctx.system, ctx.faction))) {
     return C.log(`${ctx.faction} has no attacking ships left to raid with`, C.then(settle))
   }
   /*
@@ -1590,40 +1635,22 @@ function performRaidTake(
  * rival agent on that card as **Trophies, not Captives**.
  *
  * It hangs off razing a city, which is the same event as the outrage above and why it runs after
- * it. Exactly one card is taken, and only cards the defender has an agent on are eligible; a
- * defender with no agents anywhere in court simply gives nothing up. A ransack is a secure, so it
- * reads the slots a Secure reads (`slotsInCourt`): a mode's own, such as the campaign's Council.
+ * it. Exactly one card is taken for each city, and only cards the defender has an agent on are
+ * eligible; a defender with no agents anywhere in court simply gives nothing up.
  *
  * **Beloved (Elder) forbids it**: "Rivals cannot Ransack the Court when they battle you."
  */
-function offerRansack(state: GameState, ctx: Resolve, then: Action): Continue {
-  if (!ctx.razed) return C.then(then)
+const offerRansack = (state: GameState, ctx: Resolve, victim: FactionId, then: Action): Continue =>
+  offerRansackOf(state, ctx.faction, victim, then, `${ctx.faction} razed a city — ransack the court`)
+
+/** The one ransack of the rules before `RANSACK_DUE_FROM`, once the raid is over. */
+function offerLateRansack(state: GameState, ctx: Resolve, then: Action): Continue {
   const victim = defendingFaction(state, ctx.enemy)
-  if (victim === undefined) return C.then(then)
+  if (state.rulesVersion >= RANSACK_DUE_FROM || !ctx.razed || victim === undefined) return C.then(then)
   if (hasTrait(state, victim, 'Beloved')) {
     return C.log(`${victim} cannot be ransacked (their leader)`, C.then(then))
   }
-
-  const options: Action[] = slotsInCourt(state)
-    .filter((n) => contentsOf(state.courtCards, CourtPile.slot(n))[0] !== undefined)
-    .filter((n) =>
-      contentsOf(state.figures, Location.court(n)).some(
-        (id) => parseFigureId(id).color === victim,
-      ),
-    )
-    .map((n) => ({
-      type: 'action/ransack',
-      faction: ctx.faction,
-      slot: n,
-      then,
-      label: `Ransack ${courtCard(contentsOf(state.courtCards, CourtPile.slot(n))[0]!).name}`,
-    }))
-  if (options.length === 0) return C.then(then)
-  return C.ask(
-    ctx.faction,
-    [...options, { ...then, faction: ctx.faction, label: 'Ransack nothing' }],
-    `${ctx.faction} razed a city — ransack the court?`,
-  )
+  return offerRansack(state, ctx, victim, then)
 }
 
 /**
@@ -1632,7 +1659,7 @@ function offerRansack(state: GameState, ctx: Resolve, then: Action): Continue {
  *
  * Handed to the **defender**, which is why it is a separate step rather than part of the
  * attacker's resolution — the ask belongs to someone who is not taking the turn. It comes after
- * the ransack so the Elder acts on the board as the battle finally left it.
+ * the ransack and the raid so the Elder acts on the board as the battle finally left it.
  */
 function belovedThen(state: GameState, ctx: Resolve): Action {
   const defender = defendingFaction(state, ctx.enemy)
@@ -1659,7 +1686,7 @@ function performSettle(state: GameState, ctx: Resolve): RuleResult {
 
   // The defender's own step comes last, so it sees the board as the battle left it.
   const after = belovedThen(settled, ctx)
-  return { state: settled, continue: offerRansack(settled, ctx, after) }
+  return { state: settled, continue: offerLateRansack(settled, ctx, after) }
 }
 
 /**
@@ -1764,7 +1791,8 @@ function parseResource(token: string): (typeof RESOURCES)[number] {
  * it.
  *
  * What it borrows is the assignment: hits land ship-first and overflow to buildings exactly as a
- * battle's do, which is what "hit ships before buildings" asks for.
+ * battle's do, which is what "hit ships before buildings" asks for. A city it destroys provokes
+ * Outrage and is ransacked for, as one destroyed outside battle is (rulebook p16, `offerSpoils`).
  *
  * The pool is one skirmish die per **fresh** ship in the firing system, capped at six — HRF's
  * `min(f.at(s).ships.fresh.num, 6)` (game-lore.scala:284), the same six-of-a-kind limit the
@@ -1998,8 +2026,9 @@ export const BattleModule: RuleModule = {
           action['cost'] as number,
         )
       case 'battle/raid-resume':
-        // Back from the arrange board after a stolen resource overflowed: keep shopping.
-        return { state, continue: offerRaid(state, action['ctx'] as Resolve) }
+        // Back from a ransack, or from the arrange board after a stolen resource overflowed: the
+        // next ransack owed, or keep shopping.
+        return { state, continue: offerSpoils(state, action['ctx'] as Resolve) }
       case 'battle/settle':
         return performSettle(state, action['ctx'] as Resolve)
       case 'battle/finish':
