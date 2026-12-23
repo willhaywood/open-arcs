@@ -1268,6 +1268,12 @@ button {
   filter: drop-shadow(0 26px 46px rgba(0, 0, 0, 0.85))
     drop-shadow(0 0 90px rgba(0, 0, 0, 0.6));
 }
+/* Campaign: a way out of the Twisted Passage, in the gold of the board's own arrows beside it. */
+.passage-exit {
+  fill: #dcc35c;
+  stroke: rgba(10, 12, 18, 0.75);
+  stroke-width: 3;
+}
 /*
  * Heavy gold brackets at the corners, opening into two parallel rails along each edge — the
  * ambition track's way of framing a panel. The rails sit on the bracket's own two edges, so the

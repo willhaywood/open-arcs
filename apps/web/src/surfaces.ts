@@ -219,6 +219,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
  * `campaign/armistice-attach` (the kept Founder's Call for Armistice) picks a court card to attach
  * an Armistice to, and `campaign/armistice-move` the card each agent of a secured Armistice goes
  * to. Same `slot` field for both, and the agents on each card are what the second turns on.
+ *
+ * `campaign/storms-attach` (the Gate Wraith's Passage Storms, as it is drawn) picks a court card to
+ * attach it to, by the player with the initiative. Same `slot` field.
  */
 export const SHELF = [
   'action/influence',
@@ -234,6 +237,7 @@ export const SHELF = [
   'campaign/librarians-attach',
   'campaign/armistice-attach',
   'campaign/armistice-move',
+  'campaign/storms-attach',
 ]
 
 /**
@@ -457,6 +461,14 @@ const MAP = [
   'campaign/agenda-marker',
   'campaign/judge-sets-agenda',
   'campaign/agenda-chosen',
+  /*
+   * Campaign: the Gate Wraith (`gate-wraith.ts`). The gate for the first Passage is a system pick.
+   * What launches a Catapult that breaks a gate is lost with it, so it is asked, on the hint bar
+   * with the board in view. Passage Storms' moves are a move's own, with Done moving on that bar.
+   */
+  'campaign/passage-place',
+  'campaign/launch',
+  'campaign/storms-done',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

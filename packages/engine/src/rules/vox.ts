@@ -16,7 +16,7 @@
  */
 
 import type { Action } from '../action.js'
-import { system as systemInfo } from '../board.js'
+import { clusterPlaces, placesLeft } from '../board.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
 import { honorGuardBars, rules } from '../control.js'
@@ -133,9 +133,9 @@ function populistDemands(state: GameState, faction: FactionId, card: string, the
  */
 function massUprising(state: GameState, faction: FactionId, card: string, then: unknown): Continue {
   if (shipsInReserve(state, faction).length === 0) return C.then(Done(faction, card, then))
-  const clusters = [...new Set(state.board.systems.map((s) => systemInfo(s).cluster))].sort()
+  const clusters = [...state.board.clusters].sort()
   const options: Action[] = clusters.map((n) => {
-    const size = state.board.systems.filter((s) => systemInfo(s).cluster === n).length
+    const size = clusterPlaces(state.board, n).length
     const ships = Math.min(size, shipsInReserve(state, faction).length)
     return {
       type: 'vox/uprising',
@@ -172,9 +172,7 @@ function uprisingPlacement(
   then: unknown,
   placed: readonly string[] = [],
 ): Continue {
-  const remaining = state.board.systems.filter(
-    (s) => systemInfo(s).cluster === cluster && !placed.includes(s),
-  )
+  const remaining = placesLeft(clusterPlaces(state.board, cluster), placed)
   const ships = shipsInReserve(state, faction).length
   if (left <= 0 || ships === 0 || remaining.length === 0) {
     return C.then(Done(faction, card, then))

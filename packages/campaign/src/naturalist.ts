@@ -44,6 +44,7 @@ import {
   CourtPile,
   Location,
   SPORE_GUIDES,
+  clusterPlaces,
   contentsOf,
   courtCard,
   hasGuild,
@@ -253,9 +254,12 @@ export function seedReady(state: GameState, _faction: FactionId, alt: string): b
 
 const isClear = (state: GameState, s: SystemId): boolean => blightIn(state.figures, Location.system(s)).length === 0
 
-/** The systems of a cluster with no Blight, its gate one of them. */
+/**
+ * The systems of a cluster with no Blight: its gate one of them, or the map's center for a broken
+ * one.
+ */
 const clearIn = (state: GameState, cluster: number): readonly SystemId[] =>
-  state.board.systems.filter((s) => systemInfo(s).cluster === cluster && isClear(state, s))
+  clusterPlaces(state.board, cluster).filter((s) => isClear(state, s))
 
 /** Whether a Guild alternative is Spore Guides' Seed. */
 export function takesSeed(action: Action): boolean {

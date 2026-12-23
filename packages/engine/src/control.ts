@@ -10,7 +10,7 @@
  * function.
  */
 
-import { connected, system as systemInfo } from './board.js'
+import { TWISTED_PASSAGE, connected, system as systemInfo } from './board.js'
 import type { BoardVariant } from './board.js'
 import { Location, parseFigureId } from './ids.js'
 import type { ColorId, FactionId, FigureId, LocationId, Piece, SystemId } from './ids.js'
@@ -151,6 +151,14 @@ export function citiesInReserve(state: SlotView, faction: FactionId): number {
   ).length
 }
 
+/**
+ * Where a destroyed piece goes when it is nobody's Trophy, or is one no longer: its owner's supply,
+ * unless a mode says otherwise (`RuleHooks.destroyedTo`).
+ */
+export function destroyedHome(state: GameState, piece: FigureId): LocationId {
+  return state.hooks.destroyedTo?.(state, piece) ?? Location.reserve(parseFigureId(piece).color)
+}
+
 /** Re-exported for callers building move/build option lists. */
 export function connectedSystems(board: BoardVariant, from: SystemId): readonly SystemId[] {
   return connected(board, from)
@@ -169,10 +177,14 @@ export function connectedSystems(board: BoardVariant, from: SystemId): readonly 
  *
  * Empty for anything that is not a gate, and empty when nobody holds the card — so every caller
  * can ask unconditionally and a base game is unaffected.
+ *
+ * The map's center is in no cluster. A city there is Psionic, by the campaign's law that opens it,
+ * whether or not anyone still holds the card.
  */
 export function gateCityTypes(state: GameState, s: SystemId): readonly Resource[] {
   const info = systemInfo(s)
   if (!info.isGate) return []
+  if (s === TWISTED_PASSAGE) return ['Psionic']
   if (!state.factions.some((f) => hasLore(state, f, GATE_STATIONS))) return []
 
   const types = new Set<Resource>()

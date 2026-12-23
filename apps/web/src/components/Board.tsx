@@ -15,6 +15,7 @@
 import {
   IMPERIAL_DEFECTORS,
   Location,
+  TWISTED_PASSAGE,
   MAP_SIZE,
   colorWord,
   contentsOf,
@@ -29,8 +30,10 @@ import {
 import type { Action, ColorId, Continue, FactionId, GameState, SystemId, SystemInfo } from '@arcs/engine'
 import {
   FLEET_REPLENISHED,
+  NO_LAUNCH,
   brokenWorlds,
   campaignState,
+  exits,
   fragmentsOnMap,
   golemGate,
   golemsInPlay,
@@ -49,7 +52,7 @@ import { modeOf } from './Hand.js'
 import { SystemTip } from './SystemTip.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
-import { named, playerName } from '../names.js'
+import { named, playerName, systemName } from '../names.js'
 import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
@@ -173,7 +176,9 @@ function uprisingSystems(
       // The Naturalist's Seed: a system of the cluster rolled, to place a damaged Blight in.
       a.type === 'campaign/seed-place' ||
       // The Survivalist's Captive Release: a Bunker a player controls, to name.
-      a.type === 'campaign/release-name'
+      a.type === 'campaign/release-name' ||
+      // The Gate Wraith's setup: the gate the first Passage goes on.
+      a.type === 'campaign/passage-place'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -265,8 +270,11 @@ function stackPosition(
 /** The ways out of a system pick that decline an offer rather than give a pip back. */
 const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline', 'campaign/release-pass']
 
-/** An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. */
-const isWayOut = (a: Action): boolean => a.type === 'action/skip' || a.type === 'action/back'
+/**
+ * An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. And
+ * the end of Passage Storms' moves.
+ */
+const isWayOut = (a: Action): boolean => ['action/skip', 'action/back', 'campaign/storms-done'].includes(a.type)
 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
 const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', ...Object.keys(SCRAPS)]
@@ -423,8 +431,9 @@ const underBar = (systems: readonly SystemId[]): boolean =>
   systems.length > 0 && systems.every((s) => [3, 4, 5].includes(systemInfo(s).cluster))
 
 /**
- * The questions with nothing on the map to click: the Survivalist's (`survivalist.ts`), and the
- * marker and the title of Judge Sets Agenda (`judge.ts`).
+ * The questions with nothing on the map to click: the Survivalist's (`survivalist.ts`), the marker
+ * and the title of Judge Sets Agenda (`judge.ts`), and what launches the Gate Wraith's Catapult
+ * into a gate it breaks (`gate-wraith.ts`).
  */
 const BAR_ASKS = [
   'campaign/bunker-capture',
@@ -434,11 +443,18 @@ const BAR_ASKS = [
   'campaign/release-outrage',
   'campaign/agenda-marker',
   'campaign/agenda-chosen',
+  'campaign/launch',
 ]
 
 /** A bar's button, where the whole label is too long for a row of them: it is the title too. */
 const barLabel = (a: Action): string => {
   if (a.type === 'campaign/agenda-chosen') return String(a['rival'])
+  if (a.type === 'campaign/launch') {
+    if (a['launch'] === NO_LAUNCH) return 'Only move there'
+    // "Catapult from your starport, lose it, and break 4-Gate": what is lost is the choice.
+    const [, lost] = /^Catapult (?:from|by) (.+), lose it/.exec(String(a['label'])) ?? []
+    return lost === undefined ? 'Break it' : `Lose ${lost}`
+  }
   const marker = a.type === 'campaign/agenda-marker' ? (a['marker'] as { high: number; low: number }) : undefined
   return marker === undefined ? String(a['label']) : `${marker.high}/${marker.low}: lose ${marker.low} Power`
 }
@@ -446,6 +462,9 @@ const barLabel = (a: Action): string => {
 /** A bar's words: the engine's own, or fewer for the Judge's, whose buttons say the rest. */
 function barText(a: Action, prompt: string): string {
   if (a.type === 'campaign/agenda-marker') return `Judge Sets Agenda — which marker for ${String(a['ambition'])}?`
+  if (a.type === 'campaign/launch') {
+    return `Breaking Gates — break ${String(a['to'])}? Your ships stop in the Twisted Passage`
+  }
   if (a.type !== 'campaign/agenda-chosen') return prompt.replace(': ', ' — ')
   const [, held = ''] = /\.( \w+ had it)$/.exec(prompt) ?? []
   return `Judge's Chosen — who may act with your ships?${held}`
@@ -454,13 +473,15 @@ function barText(a: Action, prompt: string): string {
 /**
  * Campaign: a question the hint bar asks whole, with a button for each answer: whose agent a Bunker
  * captures, which Captive its destroyer scraps, which Captives Vow of Survival keeps, what the
- * Survivalist does about a Bunker named, which marker the Judge declares with, and who has Judge's
- * Chosen. Most are asked of a player on another's turn, or on nobody's, so the bar says whom. A
- * Bunker named low on the map is marked, so the bar for it goes to the `top`.
+ * Survivalist does about a Bunker named, which marker the Judge declares with, who has Judge's
+ * Chosen, and what a Catapult that breaks a gate loses. Most are asked of a player on another's
+ * turn, or on nobody's, so the bar says whom. A Bunker named low on the map is marked, so the bar
+ * for it goes to the `top`, and so does one for a low gate.
  */
 export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[]; top: boolean } | null {
   if (cont.kind !== 'ask' || !cont.actions.some((a) => BAR_ASKS.includes(a.type))) return null
-  const at = cont.actions[0]!['system'] as SystemId | undefined
+  const first = cont.actions[0]!
+  const at = (first.type === 'campaign/launch' ? first['to'] : first['system']) as SystemId | undefined
   return {
     who: cont.faction,
     text: named(barText(cont.actions[0]!, cont.prompt ?? '')),
@@ -1111,6 +1132,8 @@ export function Board({ state, cont }: Props): JSX.Element {
    * second place to leave from.
    */
   const slipping = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/slipstream-pick')
+  // And Passage Storms' moves, which leave from the Twisted Passage alone.
+  const storming = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/storms-done')
   const dests = from === null ? undefined : origins.get(from)
   const fleet = fleetChoice(state, cont)
   const battleSys = battleSystems(cont)
@@ -1373,6 +1396,8 @@ export function Board({ state, cont }: Props): JSX.Element {
           />
         ))}
 
+        <PassagesOnMap state={state} />
+
         {/*
           The board's frame, drawn after the out-of-play overlays so it sits on the board proper.
 
@@ -1425,7 +1450,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           const { cx, cy } = centreOf(state, id)
           return (
             <g key={`step-${id}`} className={`sys-mark ${eventMarks.mark}`}>
-              <title>{id}</title>
+              <title>{systemName(id)}</title>
               <Reticle
                 cx={cx}
                 cy={cy}
@@ -1476,10 +1501,10 @@ export function Board({ state, cont }: Props): JSX.Element {
               >
                 <title>
                   {rifles.kind === 'from'
-                    ? `Fire Rifles from ${id}`
+                    ? `Fire Rifles from ${systemName(id)}`
                     : opts.length === 1
                       ? fireLabel(opts[0]!, true)
-                      : `Fire Rifles into ${id}…`}
+                      : `Fire Rifles into ${systemName(id)}…`}
                 </title>
                 <Reticle cx={cx} cy={cy} kind={strikeAt === id ? 'locked' : 'battle'} />
                 <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
@@ -1510,7 +1535,7 @@ export function Board({ state, cont }: Props): JSX.Element {
             <title>
               {protecting
                 ? named(`Repair ${withArticle(`${colorWord(t.color as ColorId)} ship`)} in ${t.system}`)
-                : `Repair ${t.piece} in ${t.system}`}
+                : `Repair ${t.piece} in ${systemName(t.system)}`}
             </title>
             <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
             <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
@@ -1536,7 +1561,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               <title>
                 {opts.length === 1
                   ? String(opts[0]!['label'])
-                  : `${placing || resettled.length > 0 ? 'Place' : 'Build'} in ${id}…`}
+                  : `${placing || resettled.length > 0 ? 'Place' : 'Build'} in ${systemName(id)}…`}
               </title>
               <Reticle cx={cx} cy={cy} kind={buildAt === id ? 'locked' : 'dest'} />
               <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
@@ -1575,7 +1600,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                 className="sys-hit battle"
                 onClick={() => store.apply(action)}
               >
-                <title>{`Battle in ${id}`}</title>
+                <title>{`Battle in ${systemName(id)}`}</title>
                 <Reticle cx={cx} cy={cy} kind="battle" />
                 <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
@@ -1593,15 +1618,15 @@ export function Board({ state, cont }: Props): JSX.Element {
             return (
               <g
                 key={`hit-${s.id}`}
-                className={`sys-hit ${role}${selected ? ' selected' : slipping && from === null ? ' sole' : ''}`}
+                className={`sys-hit ${role}${selected ? ' selected' : (slipping || storming) && from === null ? ' sole' : ''}`}
                 onClick={() => onSystem(s.id)}
               >
                 <title>
                   {role === 'origin'
-                    ? `Move from ${s.id}`
+                    ? `Move from ${systemName(s.id)}`
                     : role === 'onward'
-                      ? `Continue to ${s.id}`
-                      : `Move to ${s.id}`}
+                      ? `Continue to ${systemName(s.id)}`
+                      : `Move to ${systemName(s.id)}`}
                 </title>
                 <Reticle
                   cx={cx}
@@ -1769,7 +1794,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               ? 'Place a building and 3 ships — click a system the Empire holds'
               : `Placing in ${buildAt} — City or Starport`
             : buildAt !== null
-              ? `Building in ${buildAt} — pick what goes up`
+              ? `Building in ${systemName(buildAt)} — pick what goes up`
               : !boardBuilds
                 ? 'Build — click a system'
                 : builds.size > 0
@@ -1909,6 +1934,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                     ? 'Overlord — click a planet to provoke Outrage of its type and place 2 ships there'
                                                     : placeType === 'campaign/release-name'
                                                       ? `Captive Release — ${playerName(cont.kind === 'ask' ? cont.faction : '')}, click a Bunker you control to name it`
+                                                      : placeType === 'campaign/passage-place'
+                                                        ? 'Placing Passages — click a gate to break it'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -1944,8 +1971,10 @@ export function Board({ state, cont }: Props): JSX.Element {
                 ? 'Seeker Golem — click a system to catapult from'
                 : slipping
                   ? 'Slipstream Drive — click your Flagship to catapult from it'
-                  : 'Click a system to move from'
-              : `${slipping ? 'Slipstream Drive' : 'Moving'} from ${from} — click a destination`}
+                  : storming
+                    ? 'Passage Storms — click the center to move from it'
+                    : 'Click a system to move from'
+              : `${slipping ? 'Slipstream Drive' : 'Moving'} from ${systemName(from)} — click a destination`}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}
@@ -2305,6 +2334,59 @@ const GOLEM_SIZE = 84
 
 /** A Clue or the Portal token on the map, a little smaller than a Golem. */
 const CLUE_SIZE = 70
+
+/** Where the ring of gates starts and ends on the map, from its center, in map units. */
+const RING = { inner: 325, outer: 555 }
+
+/**
+ * Campaign: the Gate Wraith's Passages (`packages/campaign/src/passages.ts`), in the board's own
+ * art. Each gate with one has an overlay the size of the map, by the symbol on the event die: an
+ * arrow into the center from each system beside the gate, with a head at both ends where the die
+ * leads out as well. The die leads out to its planet in every cluster, so where no overlay shows
+ * that one an arrow is drawn here, from the center to the planet. Nothing takes clicks.
+ */
+function PassagesOnMap({ state }: { state: GameState }): JSX.Element | null {
+  const exit = campaignState(state).passages?.exit
+  if (exit === undefined) return null
+  const broken = (state.board.broken ?? []).map((gate) => systemInfo(gate).cluster)
+  const [cx, cy] = systemInfo(TWISTED_PASSAGE).render.anchor
+  return (
+    <g className="passages" pointerEvents="none">
+      {['map-twisted-passage', ...broken.map((n) => `map-broken-gate-${n}-${exit.toLowerCase()}`)].map((layer) => (
+        <image
+          key={layer}
+          href={asset(`game-assets/${layer}.webp`)}
+          x={0}
+          y={0}
+          width={MAP_SIZE.width}
+          height={MAP_SIZE.height}
+        />
+      ))}
+      {exits(state)
+        .map(systemInfo)
+        .filter((s) => !broken.includes(s.cluster))
+        .map((s) => {
+          const [x, y] = s.render.planet ?? s.render.anchor
+          const len = Math.hypot(x - cx, y - cy)
+          const [ux, uy] = [(x - cx) / len, (y - cy) / len]
+          const at = (along: number, aside: number): string =>
+            `${cx + ux * along - uy * aside} ${cy + uy * along + ux * aside}`
+          return (
+            <path
+              key={s.id}
+              className="passage-exit"
+              data-system={s.id}
+              d={
+                `M ${at(RING.inner, -9)} L ${at(RING.outer - 40, -9)} L ${at(RING.outer - 40, -25)} ` +
+                `L ${at(RING.outer, 0)} L ${at(RING.outer - 40, 25)} L ${at(RING.outer - 40, 9)} ` +
+                `L ${at(RING.inner, 9)} Z`
+              }
+            />
+          )
+        })}
+    </g>
+  )
+}
 
 /**
  * Campaign: the Pathfinder's Clue tokens, each at the planet it was placed at, and the Portal once

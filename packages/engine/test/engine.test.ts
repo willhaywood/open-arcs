@@ -19,6 +19,7 @@ import {
   battleFleet,
   boardsFor,
   canBattle,
+  catapultPorts,
   colorWord,
   connected,
   contentsOf,
@@ -731,6 +732,9 @@ describe('rule hooks: where a mode changes a base rule', () => {
       }
       expect(shipAt(withPort)).toBeUndefined()
       expect(shipAt({ ...withPort, hooks: { mayUseStarport: (_st, _f, starport) => starport === port } })).toBeDefined()
+      // For one use and not the other, if it says so.
+      const catapults: GameState = { ...withPort, hooks: { mayUseStarport: (_st, _f, _port, _s, use) => use === 'catapult' } }
+      expect([shipAt(catapults), catapultPorts(catapults, 'red', home), catapultPorts(withPort, 'red', home)]).toEqual([undefined, [port], []])
     })
 
     it('mayBuildIn: a mode may let a faction build where it has no piece', () => {

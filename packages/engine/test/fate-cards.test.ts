@@ -18,6 +18,7 @@ import {
   BASE_COURT,
   BOOK_OF_LIBERATION,
   CAMPAIGN_VOX,
+  CATAPULT_OVERDRIVE,
   CLAIMS_OF_NOBILITY,
   Continue as C,
   CourtPile,
@@ -45,6 +46,7 @@ import {
   MERCHANT_LEAGUE,
   MINING_INTEREST,
   PARADE_FLEETS,
+  PASSAGE_STORMS,
   ResourceSlot,
   STONE_SPEAKERS,
   IMPERIAL_OFFICERS,
@@ -288,6 +290,12 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(loreCard(VOW_OF_FAIRNESS)).toEqual({ id: 'f24-02', name: 'Vow of Fairness', set: 'fate' })
   })
 
+  it("the Gate Wraith's cards: Catapult Overdrive, lore, and Passage Storms, a Vox card", () => {
+    expect(loreCard(CATAPULT_OVERDRIVE)).toEqual({ id: 'f22-02', name: 'Catapult Overdrive', set: 'fate' })
+    expect(courtCard(CATAPULT_OVERDRIVE)).toEqual({ id: CATAPULT_OVERDRIVE, name: 'Catapult Overdrive', kind: 'lore' })
+    expect(courtCard(PASSAGE_STORMS)).toMatchObject({ id: 'f22-06', name: 'Passage Storms', kind: 'vox' })
+  })
+
   it("the Pirate's cards: the Pirate Fleet, a protected Weapon Guild card, and the Pirate Hoard, lore", () => {
     expect(courtCard(PIRATE_FLEET)).toMatchObject({ id: 'f12-03', name: 'Pirate Fleet', kind: 'guild', suit: 'Weapon', keys: 0 })
     expect(isProtected(PIRATE_FLEET)).toBe(true)
@@ -347,6 +355,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       IRE_OF_THE_TYCOONS,
       BLIGHT_SOCIETY,
       VOW_OF_SURVIVAL,
+      CATAPULT_OVERDRIVE,
       VOW_OF_FAIRNESS,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })

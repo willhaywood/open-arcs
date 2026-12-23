@@ -21,12 +21,14 @@ import {
   RESOURCES,
   ResourceSlot,
   STONE_SPEAKERS,
+  TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
   advance,
   applyExternal,
+  breakGate,
   contentsOf,
   courtSlots,
   heldTokens,
@@ -406,6 +408,14 @@ describe('the Unstable cards, their Crises (f05-08 to f05-11)', () => {
     expect(out.log).toContain(
       'Unstable Seeker: blue, who has the Seeker Golem, placed 3 ships from 1-Arrow and 6-Arrow at 1-Gate, the gate of cluster 1',
     )
+  })
+
+  it("Seeker: with a Passage on that gate, they go to the map's center", () => {
+    let state = holding(afterSetup(), 'blue', SEEKER)
+    state = bring(cleared(cleared(state, '1-Arrow'), '1-Gate'), 'blue', '1-Arrow', 2)
+    const figures = register(state.figures, Location.system(TWISTED_PASSAGE))
+    const out = crises(rowWith({ ...state, figures, board: breakGate(state.board, '1-Gate') }, UNSTABLE_SEEKER, 'Arrow', 1)).state
+    expect(shipsOf(out, 'blue', TWISTED_PASSAGE)).toHaveLength(2)
   })
 
   it('Seeker: a Flagship is a Loyal ship, and goes with them', () => {

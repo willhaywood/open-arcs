@@ -13,7 +13,7 @@ import type { GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
 import { tokenArt } from './golems.js'
-import { named, playerName } from './names.js'
+import { named, playerName, systemName } from './names.js'
 import { figureArt } from './theme.js'
 
 /**
@@ -43,7 +43,7 @@ export function giftPhrase(state: Pick<GameState, 'courtCards' | 'ext'>, item: S
     case 'invite':
       return 'An invitation into the Empire'
     case 'cede':
-      return `A ${item.damaged ? 'damaged ' : ''}${item.piece.toLowerCase()} in ${item.system}`
+      return `A ${item.damaged ? 'damaged ' : ''}${item.piece.toLowerCase()} in ${systemName(item.system)}`
     case 'delegate': {
       const card = contentsOf(state.courtCards, CourtPile.slot(item.slot))[0]
       return `An agent's place on ${card === undefined ? `court slot ${item.slot}` : courtCard(card).name}`

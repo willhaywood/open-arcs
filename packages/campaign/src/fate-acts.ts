@@ -9,8 +9,8 @@
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the Overlord, the Survivalist, the Redeemer, the Guardian, the Naturalist and the Judge
- * are: any other fate dealt for it is inert (`fateActOf`).
+ * docs/30, the Overlord, the Survivalist, the Redeemer, the Guardian, the Naturalist, the Gate
+ * Wraith and the Judge are: any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -27,6 +27,7 @@ import { FOUNDER_ACT_TWO } from './commonwealth.js'
 import { BELIEVER_ACT_TWO } from './doctrine.js'
 import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
+import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
 import { GUARDIAN_ACT_THREE } from './guardian.js'
 import { JUDGE_ACT_THREE } from './judge.js'
 import { HEGEMON_ACT_TWO } from './hegemon.js'
@@ -118,7 +119,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   redeemer: { 3: REDEEMER_ACT_THREE },
   guardian: { 3: GUARDIAN_ACT_THREE },
   naturalist: { 3: NATURALIST_ACT_THREE },
-  'gate-wraith': {},
+  'gate-wraith': { 3: GATE_WRAITH_ACT_THREE },
   conspirator: {},
   judge: { 3: JUDGE_ACT_THREE },
 }
@@ -151,6 +152,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   naturalist: { 3: 38 },
   survivalist: { 3: 39 },
   judge: { 3: 40 },
+  'gate-wraith': { 3: 41 },
 }
 
 /**

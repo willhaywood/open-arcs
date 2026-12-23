@@ -9,7 +9,7 @@ import { parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from '../assets.js'
-import { playerName } from '../names.js'
+import { playerName, systemName } from '../names.js'
 import { store } from '../store.js'
 import { figureArt } from '../theme.js'
 
@@ -127,7 +127,7 @@ export function FlagshipPanel({
       className={`pb-flagship${mini ? ' mini' : ''}`}
       role="group"
       aria-label={`${playerName(faction)}'s Flagship board`}
-      title={`${playerName(faction)}'s Flagship, in ${flagship.system}: ${built === 0 ? 'nothing built on its board' : `${built} of 12 slots built`}`}
+      title={`${playerName(faction)}'s Flagship, in ${systemName(flagship.system)}: ${built === 0 ? 'nothing built on its board' : `${built} of 12 slots built`}`}
     >
       <img className="pb-flagship-art" src={asset('game-assets/flagship-panel.webp')} alt="" />
       {flagship.pieces.map((p) => {

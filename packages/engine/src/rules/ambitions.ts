@@ -17,7 +17,7 @@ import type { Action } from '../action.js'
 import type { Suit } from '../cards.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
-import { cartelSupply, citiesInReserve, slotsOf } from '../control.js'
+import { cartelSupply, citiesInReserve, destroyedHome, slotsOf } from '../control.js'
 import type { Resource } from '../resources.js'
 import type { SlotView } from '../control.js'
 import { CARTELS, CourtPile, FARSEERS, SECRET_ORDER, courtCard, hasGuild, securedCards } from '../court.js'
@@ -634,19 +634,21 @@ function discardToCartels(state: GameState, cartels: typeof CARTELS): GameState 
  *
  * Trophies and captives are Rival pieces, so the holder is not the owner — the figure id carries
  * the colour that has to get it back (`parseFigureId`), exactly as Press Gang does when it releases
- * a captive (`standard-actions.ts:2061`). What the holder has `kept` stays.
+ * a captive (`standard-actions.ts:2061`). What the holder has `kept` stays. A destroyed piece may
+ * have somewhere else to go than its supply (`home`).
  */
 function returnPile(
   figures: GameState['figures'],
   factions: readonly FactionId[],
   pile: (f: FactionId) => LocationId,
   kept: (f: FactionId) => readonly string[] = () => [],
+  home: (id: string) => LocationId = (id) => Location.reserve(parseFigureId(id).color),
 ): GameState['figures'] {
   let next = figures
   for (const faction of factions) {
     const stays = kept(faction)
     for (const id of contentsOf(next, pile(faction)).filter((id) => !stays.includes(id))) {
-      next = move(next, id, Location.reserve(parseFigureId(id).color))
+      next = move(next, id, home(id))
     }
   }
   return next
@@ -960,7 +962,9 @@ function performScore(state: GameState): RuleResult {
    */
   let figures = state.figures
   let resources = state.resources
-  if (scored.has('Warlord')) figures = returnPile(figures, state.factions, Location.trophies)
+  if (scored.has('Warlord')) {
+    figures = returnPile(figures, state.factions, Location.trophies, () => [], (id) => destroyedHome(state, id))
+  }
   const kept = (f: FactionId): readonly string[] => state.hooks.keepsCaptives?.(state, f) ?? []
   if (scored.has('Tyrant')) {
     figures = returnPile(figures, state.factions, Location.captives, kept)

@@ -38,6 +38,7 @@ import {
   courtCard,
   courtSlots,
   deckFor,
+  destroyedHome,
   move,
   moveAll,
   parseFigureId,
@@ -51,11 +52,13 @@ import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, Syste
 
 import { faithfulInPlay, scrapped } from './believer.js'
 import { hearthCrisis } from './caretaker.js'
+import { COUNCIL_SLOT } from './court.js'
 import { boardPieces, crisisOrder, flagshipSystem, slotLabel } from './flagship.js'
 import type { BoardPiece } from './flagship.js'
 import { preventAsk } from './naturalist.js'
 import { CARETAKERS_EVENT, knowledgeFreed, librariansCrisis } from './librarians.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
+import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
 import { blightGround, pause, pauseOnRoll } from './steps.js'
@@ -293,7 +296,7 @@ export function performEventRoll(state: GameState, action: Action): RuleResult {
   }
   const next = withCampaignState(
     {
-      ...state,
+      ...dieShows(state, symbol),
       rng,
       log: [
         ...state.log,
@@ -344,7 +347,7 @@ interface Struck {
 /**
  * Deal up to `hits` to a color's ships in a system, "fresh ships take hits before damaged
  * ships": every fresh ship is damaged before any ship is destroyed. A destroyed ship goes home
- * to its reserve, and nobody takes it as a trophy.
+ * (`destroyedHome`), and nobody takes it as a trophy.
  *
  * `board` is a Flagship's that stands there, in the order it is hit (`crisisOrder`). "Your
  * Flagship only takes hits if no other fresh Loyal ships remain in the system" (p24), and it is a
@@ -370,7 +373,7 @@ function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number
   for (const [id, n] of struck) {
     const wasDamaged = state.damaged.includes(id)
     if (wasDamaged || n >= 2) {
-      figures = move(figures, id, Location.reserve(color))
+      figures = move(figures, id, destroyedHome(state, id))
       damaged = damaged.filter((d) => d !== id)
       nowDestroyed.add(id)
     } else {
@@ -450,7 +453,14 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   const at = action['at'] as number
   const of = action['of'] as number
   if (s === undefined) {
-    const court: Action = { type: 'campaign/court-crises', slots: courtSlots(state.factions.length), then }
+    // Passage Storms has its Crisis where it is attached, the Imperial Council among the hosts.
+    const council = stormsAttachedAt(state) === COUNCIL_SLOT ? [COUNCIL_SLOT] : []
+    const court: Action = {
+      type: 'campaign/court-crises',
+      slots: [...council, ...courtSlots(state.factions.length)],
+      then,
+      ...(stormsAt(state) === undefined ? {} : { storms: true }),
+    }
     const crises = fateCrises(state)
     // The Crisis of either of these takes the card from its holder, so its list is kept from the start.
     const kept = crises.some((c) => c.card === CLAIMS_OF_NOBILITY || c.card === LIBRARIANS) ? crises : undefined

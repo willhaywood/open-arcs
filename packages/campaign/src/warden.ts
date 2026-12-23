@@ -249,7 +249,8 @@ export function seatCities(state: GameState, faction: FactionId, forced = false)
   const { seats } = campaignState(state)
   if (seats === undefined) return []
   return state.board.systems.flatMap((s) => {
-    if (seats[clusterOf(s)] !== undefined) return []
+    // The Twisted Passage is in no cluster, and has no Lord (`passages.ts`).
+    if (LORD_TITLES[clusterOf(s)] === undefined || seats[clusterOf(s)] !== undefined) return []
     if (!(forced ? controls(state, faction, s) : rules(state, faction, s))) return []
     const mine = contentsOf(state.figures, Location.system(s)).filter((id) => isCity(id) && parseFigureId(id).color === faction)
     const fresh = mine.find((id) => !state.damaged.includes(id))

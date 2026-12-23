@@ -47,6 +47,11 @@ export interface BoardVariant {
   /** Per seat: [city, starport, [fleet systems]]. */
   readonly starting: readonly (readonly [SystemId, SystemId, readonly SystemId[]])[]
   readonly campaignOnly: boolean
+  /**
+   * The gates a mode has taken out of play, in the order it did (`breakGate`). Absent on a printed
+   * board. The map's center is in play from the first of them.
+   */
+  readonly broken?: readonly SystemId[]
 }
 
 const SYSTEMS: ReadonlyMap<SystemId, SystemInfo> = new Map(
@@ -121,6 +126,77 @@ export function connected(variant: BoardVariant, from: SystemId): readonly Syste
 
 export function areConnected(variant: BoardVariant, a: SystemId, b: SystemId): boolean {
   return connected(variant, a).includes(b)
+}
+
+// --- gates taken out of play ----------------------------------------------
+
+/*
+ * The campaign's Gate Wraith breaks gates: each goes out of play, and the map's center is a gate in
+ * its place, the Twisted Passage. A base game never calls `breakGate`, and for a printed board each
+ * of the others is what the systems and clusters in play already say.
+ */
+
+/** The map's center, a gate of its own once a gate has been broken. It is in no cluster. */
+export const TWISTED_PASSAGE: SystemId = '7-Gate'
+
+const brokenGates = (variant: BoardVariant): readonly SystemId[] => variant.broken ?? []
+
+/**
+ * The board with `gate` out of play and the map's center in it. Nothing is adjacent to the broken
+ * gate, so the ring is cut there, and the center is adjacent to nothing: only a move goes in or
+ * out of it, and the mode says which may (`RuleHooks.alsoAdjacent`).
+ */
+export function breakGate(variant: BoardVariant, gate: SystemId): BoardVariant {
+  if (!variant.systems.includes(gate) || !system(gate).isGate || gate === TWISTED_PASSAGE) {
+    throw new Error(`${gate} is not a gate to break on board ${variant.name}`)
+  }
+  const adjacency = new Map<SystemId, readonly SystemId[]>()
+  for (const [from, to] of variant.adjacency) {
+    if (from !== gate) adjacency.set(from, to.includes(gate) ? to.filter((s) => s !== gate) : to)
+  }
+  adjacency.set(TWISTED_PASSAGE, [])
+  return { ...variant, systems: [...adjacency.keys()].sort(), adjacency, broken: [...brokenGates(variant), gate] }
+}
+
+/** The systems in play that the printed board puts next to a broken gate, in the board's order. */
+export function besideBroken(variant: BoardVariant): readonly SystemId[] {
+  const broken = brokenGates(variant)
+  if (broken.length === 0) return []
+  const printed = board(variant.name).adjacency
+  return variant.systems.filter((s) => printed.get(s)?.some((next) => broken.includes(next)) === true)
+}
+
+/** Where a piece placed in `s` goes: the map's center, when `s` is a broken gate. */
+export const placedAt = (variant: BoardVariant, s: SystemId): SystemId =>
+  brokenGates(variant).includes(s) ? TWISTED_PASSAGE : s
+
+/**
+ * Where "one at each gate" puts its pieces: every gate in play, the center among them, and the
+ * center once more for each broken gate.
+ */
+export const gatePlaces = (variant: BoardVariant): readonly SystemId[] => [
+  ...variant.systems.filter((s) => system(s).isGate),
+  ...brokenGates(variant).map(() => TWISTED_PASSAGE),
+]
+
+/**
+ * Where "one in each system of a cluster" puts its pieces: the center, for a cluster's broken gate.
+ */
+export const clusterPlaces = (variant: BoardVariant, cluster: number): readonly SystemId[] => [
+  ...variant.systems.filter((s) => system(s).cluster === cluster),
+  ...brokenGates(variant).flatMap((gate) => (system(gate).cluster === cluster ? [TWISTED_PASSAGE] : [])),
+]
+
+/**
+ * What of `places` is left once each of `placed` has been given its piece. A place may come twice.
+ */
+export function placesLeft(places: readonly SystemId[], placed: readonly SystemId[]): readonly SystemId[] {
+  const left = [...places]
+  for (const s of placed) {
+    const at = left.indexOf(s)
+    if (at !== -1) left.splice(at, 1)
+  }
+  return left
 }
 
 export const MAP_SIZE = topology.mapSize as { readonly width: number; readonly height: number }

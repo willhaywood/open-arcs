@@ -69,6 +69,7 @@ export {
   canCatapult,
   canTake,
   captured,
+  catapultPorts,
   endsCatapult,
   gatePortsCapture,
   moveDestinations,
@@ -261,8 +262,9 @@ export interface NewGameOptions {
  * 38. The Naturalist is built for Act III, with an ambition of its own (docs/30 PR C4).
  * 39. The Survivalist is built for Act III (docs/30 PR C5).
  * 40. The Judge is built for Act III (docs/30 PR C6).
+ * 41. The Gate Wraith is built for Act III, with gates that go out of play (docs/30 PR C7).
  */
-export const RULES_VERSION = 40
+export const RULES_VERSION = 41
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

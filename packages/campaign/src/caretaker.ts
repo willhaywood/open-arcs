@@ -61,8 +61,8 @@ import {
   ResourceSlot,
   STONE_SPEAKERS,
   colorWord,
-  connectedSystems,
   contentsOf,
+  destroyedHome,
   gain,
   hasLore,
   lorePool,
@@ -89,6 +89,7 @@ import { escortsAny } from './admiral.js'
 import { applyEffects, list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { boardPieces, flagshipOf, flagshipSystem, slotLabel } from './flagship.js'
+import { lanesFrom } from './passages.js'
 import { ACT_NAME, campaignState, withCampaignState } from './state.js'
 import type { Act } from './state.js'
 import { harmOutside, harmOutsideProvokes } from './warden.js'
@@ -588,7 +589,7 @@ export function performWarrior(state: GameState, action: Action): RuleResult {
   let figures = state.figures
   for (const id of doomed) {
     const color = parseFigureId(id).color
-    figures = move(figures, id, color === faction ? Location.reserve(faction) : Location.trophies(faction))
+    figures = move(figures, id, color === faction ? destroyedHome(state, id) : Location.trophies(faction))
   }
   const colors = doomed.map((id) => parseFigureId(id).color)
   const counted = [...new Set(colors)].map((c) => `${colors.filter((x) => x === c).length} ${c}`)
@@ -699,7 +700,7 @@ function seekerOptions(state: GameState, faction: FactionId, then: Action): Acti
     const n = mine + imperial.length
     if (n === 0) continue
     const ships = `${n}${imperial.length > 0 ? ' Imperial' : ''} ship${n === 1 ? '' : 's'}`
-    for (const to of connectedSystems(state.board, from)) {
+    for (const to of lanesFrom(state, from)) {
       options.push({
         type: 'campaign/golem-seek',
         faction,

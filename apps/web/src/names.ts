@@ -11,7 +11,8 @@
  * engine's own.
  */
 
-import type { Action, Continue, FactionId, NewGameOptions } from '@arcs/engine'
+import { TWISTED_PASSAGE } from '@arcs/engine'
+import type { Action, Continue, FactionId, NewGameOptions, SystemId } from '@arcs/engine'
 import { NAME_MAX, cleanName, isTaken } from '@arcs/server'
 
 /** The seats that have a name. */
@@ -63,6 +64,18 @@ export function playerName(color: string): string {
   return shown[color as FactionId] ?? color
 }
 
+/**
+ * What to call a system: its label on the map, or the map's center, which has none, by its name.
+ */
+export const systemName = (id: SystemId): string => (id === TWISTED_PASSAGE ? 'the Twisted Passage' : id)
+
+const PASSAGE = new RegExp(TWISTED_PASSAGE, 'g')
+
+/**
+ * The engine's text with the map's center by its name, for a surface that draws players as chips.
+ */
+export const withPlaces = (text: string): string => text.replace(PASSAGE, systemName(TWISTED_PASSAGE))
+
 /*
  * A color where the engine writes one, with what decides how a name reads there: the article or the
  * number before it, and the piece after it. The engine writes a player's color in lowercase and
@@ -73,9 +86,11 @@ const COLORS =
 
 /**
  * The engine's text with each named player's name in place of their color. A color before a piece
- * says whose it is: "a red ship" is "Alex's ship", and "2 red ships" is "2 ships of Alex's".
+ * says whose it is: "a red ship" is "Alex's ship", and "2 red ships" is "2 ships of Alex's". And
+ * the map's center by its name (`systemName`), whoever is playing.
  */
-export function named(text: string): string {
+export function named(raw: string): string {
+  const text = withPlaces(raw)
   if (Object.keys(shown).length === 0) return text
   return text.replace(COLORS, (all: string, before: string | undefined, color: FactionId, piece: string | undefined) => {
     const name = shown[color]
@@ -85,6 +100,10 @@ export function named(text: string): string {
   })
 }
 
+/** Whether a question names the map's center, which only a game with a gate broken does. */
+const tellsOfPassage = (cont: Continue): boolean =>
+  cont.kind === 'ask' && [cont.prompt, ...cont.actions.map((a) => a['label'])].some((s) => String(s).includes(TWISTED_PASSAGE))
+
 /**
  * What the engine is asking, in names: its prompt, its options' labels, and why a game ended.
  *
@@ -92,7 +111,7 @@ export function named(text: string): string {
  * the engine as it was offered: a label is for reading and is never journaled (`encodeAction`).
  */
 export function namedAsk(cont: Continue): Continue {
-  if (Object.keys(shown).length === 0) return cont
+  if (Object.keys(shown).length === 0 && !tellsOfPassage(cont)) return cont
   if (cont.kind === 'gameOver') return { ...cont, reason: named(cont.reason) }
   if (cont.kind !== 'ask') return cont
   return {

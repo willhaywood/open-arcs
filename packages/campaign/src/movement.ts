@@ -31,7 +31,6 @@ import {
   Location,
   StandardActionsModule,
   cancelOr,
-  connectedSystems,
   contentsOf,
   move,
   offerMoveMore,
@@ -47,6 +46,7 @@ import { blightAlone, performWithBlight } from './blight-move.js'
 import { performWithJudges } from './chosen-move.js'
 import { flagshipSystem } from './flagship.js'
 import { FLAGSHIP_MOVE, performFlagshipMove } from './flagship-move.js'
+import { lanesFrom, overdrivePort, passageEnds } from './passages.js'
 import { isRegent, withCampaignState } from './state.js'
 import { performWithWitnesses, witnessesAlone } from './witness-move.js'
 
@@ -302,9 +302,12 @@ export function performRunOn(state: GameState, action: Action): RuleResult | und
 /**
  * Whether gate `gate` ends a regent's catapult run with Imperial ships in it, mixed or alone:
  * Blight in the gate, or an outlaw's control of it ("Outlaw control of gates ends Catapult moves of
- * Regent and/or Imperial pieces"). Neither the Empire's control nor a rival regent's stops it.
+ * Regent and/or Imperial pieces"). Neither the Empire's control nor a rival regent's stops it. The
+ * Gate Wraith's cards have their say first, as for any run (`passages.ts`).
  */
 export function endsImperialRun(state: GameState, faction: FactionId, gate: SystemId): boolean {
+  const passage = passageEnds(state, faction, gate)
+  if (passage !== undefined) return passage
   if (present(state, 'blights', gate)) return true
   return state.factions.some((e) => e !== faction && !isRegent(state, e) && rules(state, e, gate))
 }
@@ -323,19 +326,23 @@ function ownShipsAt(state: GameState, faction: FactionId, s: SystemId): FigureId
 }
 
 /**
- * Whether Imperial ships moved alone from `from` to `to` may carry on as a catapult: the holder
- * launches from a starport they may use, their own or a Free one in a system they control (the
- * base rule and `laws.ts`), into a gate their run is not stopped at.
+ * The starports in `from` that Imperial ships moved alone launch from: the holder's own, a Free one
+ * in a system they control (the base rule and `laws.ts`), or a Rival's by Catapult Overdrive.
  */
-function launches(state: GameState, faction: FactionId, from: SystemId, to: SystemId): boolean {
-  if (!systemInfo(to).isGate) return false
-  const port = contentsOf(state.figures, Location.system(from)).some((id) => {
+export function imperialPorts(state: GameState, faction: FactionId, from: SystemId): readonly FigureId[] {
+  return contentsOf(state.figures, Location.system(from)).filter((id) => {
     const f = parseFigureId(id)
     if (f.piece !== 'Starport') return false
-    return f.color === faction || (f.color === 'free' && rules(state, faction, from))
+    return f.color === faction || (f.color === 'free' && rules(state, faction, from)) || overdrivePort(state, faction, id, from)
   })
-  return port && !endsImperialRun(state, faction, to)
 }
+
+/**
+ * Whether Imperial ships moved alone from `from` to `to` may carry on as a catapult: the holder
+ * launches from a starport they may use, into a gate their run is not stopped at.
+ */
+const launches = (state: GameState, faction: FactionId, from: SystemId, to: SystemId): boolean =>
+  systemInfo(to).isGate && imperialPorts(state, faction, from).length > 0 && !endsImperialRun(state, faction, to)
 
 /**
  * Where and to: a move of Imperial ships alone. `only` marks the one offered inside a fleet's "how
@@ -365,7 +372,7 @@ export function imperialMoves(state: GameState, faction: FactionId, then: Action
     const n = imperialShipsAt(state, from).length
     if (n === 0 || ownShipsAt(state, faction, from).length > 0 || flagshipSystem(state, faction) === from) continue
     if (witnessesAlone(state, faction, from) || blightAlone(state, faction, from)) continue
-    for (const to of connectedSystems(state.board, from)) {
+    for (const to of lanesFrom(state, from)) {
       options.push({
         ...ImperialPick(faction, from, to, then),
         label:

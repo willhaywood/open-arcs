@@ -21,8 +21,8 @@
  * campaign's `controls` and `commandersOf`.
  */
 
-import { CAMPAIGN_MODULE, commandersOf, controls, flagshipSystem, lordOf, vassalsIn } from '@arcs/campaign'
-import { Location, contentsOf, isFaction, parseFigureId, present, rules, system } from '@arcs/engine'
+import { CAMPAIGN_MODULE, DEAD_LIVE, campaignState, commandersOf, controls, flagshipSystem, lordOf, vassalsIn } from '@arcs/campaign'
+import { Location, TWISTED_PASSAGE, contentsOf, isFaction, parseFigureId, present, rules, system } from '@arcs/engine'
 import type { ColorId, FactionId, GameState, SystemId } from '@arcs/engine'
 
 export interface SystemControl {
@@ -49,6 +49,13 @@ export interface SystemControl {
   readonly scoring: FactionId | null | undefined
   /** In a campaign with the Warden, in a cluster with a Seat: its Lord, and their Vassals there. */
   readonly fief: { readonly lord: FactionId; readonly vassals: readonly FactionId[] } | undefined
+  /**
+   * For the map's center once a gate is broken: the symbol on the event die, whose planets it leads
+   * to, and the ships on The Dead Live, which come back to it after the ambitions are scored.
+   */
+  readonly passage:
+    | { readonly exit: string; readonly dead: ReadonlyArray<{ readonly color: ColorId; readonly count: number }> }
+    | undefined
 }
 
 export function systemControl(state: GameState, s: SystemId): SystemControl {
@@ -76,6 +83,8 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
   const controller = state.colors.find((c) => rules(state, c, s))
   const { cluster } = system(s)
   const lord = lordOf(state, cluster)
+  const { passages } = campaignState(state)
+  const dead = passages === undefined ? [] : contentsOf(state.figures, DEAD_LIVE).map((id) => parseFigureId(id).color)
   return {
     system: s,
     controller,
@@ -86,5 +95,14 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     commanders: campaign && present(state, 'empire', s) ? commandersOf(state, s) : undefined,
     scoring: imperial ? (state.factions.find((f) => controls(state, f, s)) ?? null) : undefined,
     fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster) },
+    passage:
+      passages === undefined || s !== TWISTED_PASSAGE
+        ? undefined
+        : {
+            exit: passages.exit,
+            dead: state.factions
+              .map((color) => ({ color, count: dead.filter((c) => c === color).length }))
+              .filter((d) => d.count > 0),
+          },
   }
 }

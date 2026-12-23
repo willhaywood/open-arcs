@@ -46,6 +46,7 @@ import {
   clearOutrage,
   contentsOf,
   countResource,
+  destroyedHome,
   hasGuild,
   hasLore,
   heldTokens,
@@ -302,7 +303,7 @@ export function keepOath(state: GameState, next: Continue): RuleResult | undefin
   const owners = [...(waiting?.owners ?? [])]
   for (const id of trophies) {
     const { color, piece } = parseFigureId(id)
-    figures = move(figures, id, Location.reserve(color))
+    figures = move(figures, id, destroyedHome(state, id))
     if (piece === 'City' && isFaction(color) && !owners.includes(color)) owners.push(color)
   }
   const names = trophies.map((id) => {

@@ -191,6 +191,17 @@ export {
   tiedForFirst,
 } from './judge.js'
 export { attackingFlagships, judgesPieces } from './chosen.js'
+export {
+  BREAKING_GATES,
+  GATE_WRAITH_ACT_THREE,
+  GATE_WRAITH_OBJECTIVE,
+  PASSAGE_TOKENS,
+  deadReturn,
+  gateWraith,
+  launchAsk,
+  passageControlled,
+} from './gate-wraith.js'
+export { DEAD_LIVE, NO_LAUNCH, PASSAGES_LAW, THE_DEAD_LIVE, exits, passageLanes, passagesOnMap, stormsAt } from './passages.js'
 export { BLIGHTKIN_AMBITION, NATURALIST_ACT_THREE, NATURALIST_OBJECTIVE, gardens, tendedNow } from './naturalist.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {

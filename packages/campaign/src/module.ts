@@ -64,6 +64,7 @@ import {
   performCouncilStealDone,
   performCourtCrises,
   performCourtReport,
+  performStormsCrisis,
   performFiasco,
   performFiascoDiscard,
   performFreeCity,
@@ -130,6 +131,7 @@ import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
 import { perform as performOverlord } from './overlord.js'
 import { perform as performRedeemer } from './redeemer.js'
+import { deadReturn, perform as performGateWraith, throughPassages } from './gate-wraith.js'
 import { perform as performGuardian } from './guardian.js'
 import {
   hitsBlight,
@@ -150,6 +152,7 @@ import {
   settleBunkerBroken,
 } from './survivalist.js'
 import { arbiterAsk, perform as performJudge } from './judge.js'
+import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
   judgesAsk,
   offerJudgesRun,
@@ -356,6 +359,7 @@ function orBase(state: GameState, action: Action, result: RuleResult): RuleResul
 function secure(state: GameState, action: Action): RuleResult {
   if (securesCouncil(action)) return performSecureCouncil(state, action)
   if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
+  if (securesStorms(state, action)) return performSecureStorms(state, action)
   if (takesLore(state, action)) return performTakeLore(state, action)
   return StandardActionsModule.perform(state, action)
 }
@@ -367,6 +371,7 @@ function secure(state: GameState, action: Action): RuleResult {
  */
 function ransack(state: GameState, action: Action): RuleResult {
   if (securesCouncil(action)) return trophiesTaken(state, action, performSecureCouncil(state, action))
+  if (securesStorms(state, action)) return trophiesTaken(state, action, performSecureStorms(state, action))
   const lore = takesLore(state, action)
   if (!lore && admiral(state) === undefined) return StandardActionsModule.perform(state, action)
   const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
@@ -412,6 +417,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performNaturalist,
   performSurvivalist,
   performJudge,
+  performGateWraith,
+  performPassageStorms,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
@@ -426,6 +433,12 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
 
 export const CampaignModule: RuleModule = {
   id: CAMPAIGN_MODULE,
+  // Once a gate has a Passage, each move is asked of and settled for it (`gate-wraith.ts`).
+  perform: (state: GameState, action: Action): RuleResult => throughPassages(state, action, ACTIONS.perform),
+}
+
+/** Every action the campaign has a part in. */
+const ACTIONS = {
   perform(state: GameState, action: Action): RuleResult {
     switch (action.type) {
       case 'setup/start':
@@ -468,7 +481,9 @@ export const CampaignModule: RuleModule = {
         if (keep !== undefined) return { state, continue: keep }
         const before = advanceBeforeScoring(state)
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
-        return afterScoring({ ...scored, state: advanceAtScoring(before, forgetKept(scored.state)) })
+        // The ships on The Dead Live come back, now that every ambition is scored
+        // (`gate-wraith.ts`).
+        return afterScoring({ ...scored, state: deadReturn(advanceAtScoring(before, forgetKept(scored.state))) })
       }
       case 'ambition/check-win':
         return performCheckAct(state)
@@ -747,15 +762,22 @@ export const CampaignModule: RuleModule = {
         return afterPlacing(state, performRequisition(state, action), advance)
       case 'campaign/arm':
         return performArm(state, action)
-      // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards (`court.ts`).
-      // Guild Overseers, taken by either in Act II, searches before play goes on (`liaisons.ts`),
-      // and Librarians, held by the taker, may add lore to the card that refilled the slot
-      // (`librarians.ts`). An Armistice there has its agents moved before either
-      // (`commonwealth.ts`).
+      // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards
+      // (`court.ts`). Guild Overseers, taken by either in Act II, searches before play goes on
+      // (`liaisons.ts`), and Librarians, held by the taker, may add lore to the card that refilled
+      // the slot (`librarians.ts`). An Armistice there has its agents moved before either
+      // (`commonwealth.ts`). Passage Storms, there or attached to the card, gives its moves once
+      // the rest is done (`passage-storms.ts`).
       case 'action/secure':
-        return beforeSecure(state, action) ?? withLibrarians(state, action, (s, a) => overseen(s, a, secure(s, a)), advance)
+        return (
+          beforeSecure(state, action) ??
+          withStorms(state, action, (t, b) => withLibrarians(t, b, (s, a) => overseen(s, a, secure(s, a)), advance))
+        )
       case 'action/ransack':
-        return beforeSecure(state, action) ?? withLibrarians(state, action, (s, a) => overseen(s, a, ransack(s, a)), advance)
+        return (
+          beforeSecure(state, action) ??
+          withStorms(state, action, (t, b) => withLibrarians(t, b, (s, a) => overseen(s, a, ransack(s, a)), advance))
+        )
       // The Advocate's Liaisons: the gain a Copy earns, and the Prelude's attach (`liaisons.ts`).
       case 'action/take': {
         const taken = withLiaisonGain(state, action)
@@ -967,6 +989,8 @@ export const CampaignModule: RuleModule = {
         return performCouncilEdicts(state, action)
       case 'campaign/court-crises':
         return performCourtCrises(state, action)
+      case 'campaign/storms-crisis':
+        return performStormsCrisis(state, action)
       case 'campaign/bury-slot':
         return performBurySlot(state, action)
       case 'campaign/fiasco':

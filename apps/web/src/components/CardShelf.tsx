@@ -128,6 +128,14 @@ const COPY: Record<string, { title: string; note: string }> = {
       'Every agent on the card you are securing goes to another Court card, one at a time, and you ' +
       'capture nobody. Then you take the card, and the Armistice goes back under its edict.',
   },
+  // Campaign: the Gate Wraith's Passage Storms, drawn into the Court.
+  'campaign/storms-attach': {
+    title: 'Attach',
+    note:
+      'Passage Storms is attached to the card you choose. Whoever secures that card may move ships ' +
+      'from the Twisted Passage to any planets, and in a Court Crisis there it hits each piece in the ' +
+      'Twisted Passage.',
+  },
 }
 
 /**
@@ -234,7 +242,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                     action.type === 'campaign/librarians-draw' ||
                     action.type === 'campaign/librarians-attach' ||
                     action.type === 'campaign/armistice-attach' ||
-                    action.type === 'campaign/armistice-move'
+                    action.type === 'campaign/armistice-move' ||
+                    action.type === 'campaign/storms-attach'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }

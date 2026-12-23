@@ -92,6 +92,8 @@ import {
   oathForbidsWar,
   objectiveOf,
   openSlots,
+  passageControlled,
+  passagesOnMap,
   planetBreakerOf,
   portalSearch,
   quorumCount,
@@ -107,6 +109,8 @@ import {
   tendedNow,
   teachSlots,
   WELL,
+  NO_LAUNCH,
+  stormsAt,
   wellTokens,
   witnessSystems,
   witnessesAt,
@@ -121,11 +125,13 @@ import {
   IMPERIAL_DEFECTORS,
   Location,
   MATERIAL_LIAISONS,
+  PASSAGE_STORMS,
   PLANET_HAMMER,
   PLOT_TO_KIDNAP,
   PSIONIC_LIAISONS,
   REFUGEES,
   RELIC_LIAISONS,
+  TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
@@ -136,6 +142,7 @@ import {
   attachedCards,
   attachedTo,
   canCatapult,
+  catapultPorts,
   connectedSystems,
   contentsOf,
   courtCard,
@@ -1684,6 +1691,133 @@ function judge(): Parked[] {
     }
   }
   throw new Error(`not every stop of the Judge's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/** The Gate Wraith, in Act III. */
+const gateWraithOf = (state: GameState): FactionId | undefined =>
+  state.act === 3 ? state.factions.find((f) => campaignState(state).fates[f] === 'gate-wraith') : undefined
+
+/**
+ * What a position is worth to the Gate Wraith: the Passages, the Twisted Passage and ships there,
+ * starports to break gates from, wins, and Power.
+ */
+function haunting(state: GameState, faction: FactionId): number {
+  const own = (at: string, piece: string): number =>
+    contentsOf(state.figures, at).filter((id) => parseFigureId(id).color === faction && parseFigureId(id).piece === piece).length
+  const ports = state.board.systems.reduce((n, s) => n + own(Location.system(s), 'Starport'), 0)
+  const winning = state.declared.filter((d) => isWinning(state, faction, d.ambition)).length
+  return (
+    passagesOnMap(state) * 40 +
+    (passageControlled(state, faction)?.by ?? 0) * 8 +
+    (passagesOnMap(state) === 0 ? 0 : own(Location.system(TWISTED_PASSAGE), 'Ship')) * 3 +
+    ports * 4 +
+    winning * 12 +
+    (state.power[faction] ?? 0)
+  )
+}
+
+const gateBeside = (s: SystemId): SystemId => `${system(s).cluster}-Gate`
+
+/**
+ * Whether a player has a ship and a starport at a planet, and its cluster's gate is still to break.
+ */
+const mayBreak = (state: GameState, who: FactionId, s: SystemId): boolean =>
+  s !== gateBeside(s) && s !== TWISTED_PASSAGE && !(state.board.broken ?? []).includes(gateBeside(s)) &&
+  shipsBeside(state, who, s) > 0 && catapultPorts(state, who, s).length > 0
+
+/**
+ * The seeded player, but the Gate Wraith breaks a gate whenever it may, and plays for more as
+ * `gathering` does. Everyone secures Passage Storms, and moves by it, where they can.
+ */
+function collapsing(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const breaks = ask.actions.find((a) => a.type === 'campaign/launch' && a['launch'] !== NO_LAUNCH)
+  if (breaks !== undefined) return breaks
+  const storming = ask.actions.find((a) => a.type === 'campaign/storms-done')
+  if (storming !== undefined && ask.actions.length > 1) return ask.actions[0]!
+  const who = gateWraithOf(r.state)
+  if (who === ask.faction) {
+    const ready = r.state.board.systems.filter((s) => mayBreak(r.state, who, s))
+    const breaking = (a: Action): boolean =>
+      ready.includes(a['from'] as SystemId) && a['to'] === gateBeside(a['from'] as SystemId)
+    const into = ask.actions.find((a) => /^action\/move-(pick|ships)$/.test(a.type) && breaking(a))
+    const take = ready.length === 0 ? undefined : ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Move')
+    if (into !== undefined || take !== undefined) return (into ?? take)!
+  }
+  const slot = stormsAt(r.state)
+  const secure = ask.actions.find((a) => a.type === 'action/secure' && slot !== undefined && a['slot'] === slot)
+  if (secure !== undefined) return secure
+  const plays = who === ask.faction && ask.actions.length > 1 && !/^(battle|vox|court)/.test(ask.actions[0]!.type)
+  return plays ? ruling(ask, r, seed, i, haunting, 10, 1) : summiteer(ask, seed, i)
+}
+
+/**
+ * The Gate Wraith (docs/30 PR C7), in games of four. They play for Passages and the center of the
+ * map. The stops are the gate their setup breaks; what a Catapult that breaks another loses; ships
+ * in the Twisted Passage with a move to make and two gates broken; Passage Storms to attach to a
+ * Court card; its moves, once secured; its Crisis; the end of a chapter that advances the objective
+ * for both an ambition and the Twisted Passage; and the end of one that wins the campaign.
+ */
+function gateWraith(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'launch', 'passage', 'attach', 'storms', 'crisis', 'chapter', 'wins'].map((stop) => `gate-wraith-${stop}.json`)
+  // Of the Catapults that may break a gate, the one with the most to choose from is kept.
+  let most = 1
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = gateWraithOf(r.state)
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `gate-wraith-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      const broken = r.state.board.broken ?? []
+      if (of('campaign/passage-place').length > 0) {
+        park('setup', `Act III's setup in a game of four: ${who}, the Gate Wraith, picks the gate their first Passage goes on`)
+      }
+      const [launch] = of('campaign/launch')
+      if (launch !== undefined && of('campaign/launch').length > most) {
+        most = of('campaign/launch').length
+        found.delete('gate-wraith-launch.json')
+        park('launch', `${when}: ${who}, the Gate Wraith, moves from ${String(launch['from'])} into ${String(launch['to'])}, and picks what the Catapult that breaks it loses, or to break nothing`)
+      }
+      const out = of('action/move-pick').filter((a) => a['from'] === TWISTED_PASSAGE)
+      if (out.length > 0 && broken.length > 1 && of('campaign/storms-done').length === 0) {
+        park('passage', `${when}: ${ask.faction} moves, with ships in the Twisted Passage and Passages on ${broken.length} gates`)
+      }
+      if (of('campaign/storms-attach').length > 0) {
+        park('attach', `${when}: Passage Storms was drawn into the Court, and ${ask.faction}, with the initiative, picks the card to attach it to`)
+      }
+      if (out.length > 0 && of('campaign/storms-done').length > 0) {
+        park('storms', `${when}: ${ask.faction} secured the card with Passage Storms, and may move ships from the Twisted Passage to any planets`)
+      }
+      const step = campaignState(r.state).step
+      if (of(EVENT_CONTINUE).length > 0 && step?.kind === 'court' && step.card === PASSAGE_STORMS && step.systems.length > 0) {
+        park('crisis', `the Crises in ${when}: the Court Crisis of Passage Storms has hit each piece in the Twisted Passage`)
+      }
+      const answer = collapsing(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const advanced = said.flatMap((line) => {
+        const [, by, why, left] = /advanced their objective (\d+) for (winning|controlling) .* Passages? on the map: (\d+) to go$/.exec(line) ?? []
+        return by === undefined ? [] : [{ by: Number(by), why, left }]
+      })
+      if (new Set(advanced.map((a) => a.why)).size === 2 && r.continue.kind !== 'gameOver') {
+        const by = advanced.reduce((n, a) => n + a.by, 0)
+        park('chapter', `the end of ${when}: ${press} scores it, and ${who}, the Gate Wraith, advances their objective ${by} for ambitions won and for controlling the Twisted Passage, with ${advanced.at(-1)!.left} to go`)
+      }
+      if (r.continue.kind === 'gameOver' && r.continue.reason.includes('final objective') && r.continue.winners.includes(who!)) {
+        park('wins', `the end of ${when}: ${press} scores it, and ${who}, the Gate Wraith, wins the campaign with their final objective complete`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the Gate Wraith's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4138,7 +4272,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4512,6 +4646,17 @@ const readme = [
   'window says which ambitions are tied. In `judge-chapter.json` and `judge-wins.json` the answer the',
   'table names ends the chapter. The first advances their objective, and the second wins them the',
   'campaign.',
+  '',
+  'The `gate-wraith-` games are games of four, with a player who took the Gate Wraith. In',
+  '`gate-wraith-setup.json` click the gate their first Passage goes on. In `gate-wraith-launch.json`',
+  'ships are about to Catapult into another: the map\'s hint bar asks what is lost to break it, or to',
+  'break nothing. In `gate-wraith-passage.json` two gates are broken and ships are in the Twisted',
+  'Passage, the center of the map: the gold arrows are the ways in and out, and the event die says',
+  'which planets it leads to. `gate-wraith-attach.json` is Passage Storms, just drawn: click the',
+  'Court card to attach it to. In `gate-wraith-storms.json` it has been secured: move ships from the',
+  'Twisted Passage to any planets, or press Done moving. `gate-wraith-crisis.json` is stopped on its',
+  'Crisis. In `gate-wraith-chapter.json` and `gate-wraith-wins.json` the answer the table names ends',
+  'the chapter. The first advances their objective, and the second wins them the campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

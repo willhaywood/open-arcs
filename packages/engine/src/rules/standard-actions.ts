@@ -13,7 +13,7 @@
  */
 
 import type { Action } from '../action.js'
-import { system as systemInfo } from '../board.js'
+import { TWISTED_PASSAGE, system as systemInfo } from '../board.js'
 import type { StandardAction } from '../cards.js'
 import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
@@ -24,6 +24,7 @@ import {
   hasCloudCity,
   hasFreshStarport,
   connectedSystems,
+  destroyedHome,
   freeSlots,
   planetResource,
   present,
@@ -198,12 +199,7 @@ export function canCatapult(
   from: SystemId,
   to: SystemId,
 ): boolean {
-  // Empath's Bond catapults from *any* starport, on the same "like they are Loyal" grant.
-  const anyPort = loreActive(state, faction, EMPATHS_BOND)
-  const hasStarport = contentsOf(state.figures, Location.system(from)).some((id) => {
-    const f = parseFigureId(id)
-    return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, from))
-  })
+  const hasStarport = catapultPorts(state, faction, from).length > 0
   /*
    * Ancient (Shaper, leader14): "You cannot Catapult **move** from starports, but you can
    * Catapult **move** from gates." It swaps what launches a catapult rather than adding to it —
@@ -216,12 +212,31 @@ export function canCatapult(
 }
 
 /**
- * May this faction build a ship at, and catapult from, this starport? The base rule: its own.
- * A mode may open others (`RuleHooks.mayUseStarport`).
+ * The starports in `from` a fleet of this faction's may catapult from. Exported for a mode where
+ * the one that is used matters: the campaign's Gate Wraith, who loses it breaking a gate.
  */
-function usesStarport(state: GameState, faction: FactionId, starport: string, s: SystemId): boolean {
+export function catapultPorts(state: GameState, faction: FactionId, from: SystemId): readonly FigureId[] {
+  // Empath's Bond catapults from *any* starport, on the same "like they are Loyal" grant.
+  const anyPort = loreActive(state, faction, EMPATHS_BOND)
+  return contentsOf(state.figures, Location.system(from)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, from, 'catapult'))
+  })
+}
+
+/**
+ * May this faction build a ship at this starport, or catapult from it? The base rule: its own.
+ * A mode may open others, for either use (`RuleHooks.mayUseStarport`).
+ */
+function usesStarport(
+  state: GameState,
+  faction: FactionId,
+  starport: string,
+  s: SystemId,
+  use: 'build' | 'catapult',
+): boolean {
   if (parseFigureId(starport).color === faction) return true
-  return state.hooks.mayUseStarport?.(state, faction, starport, s) === true
+  return state.hooks.mayUseStarport?.(state, faction, starport, s, use) === true
 }
 
 /**
@@ -240,9 +255,8 @@ export function endsCatapult(state: GameState, faction: FactionId, gate: SystemI
 }
 
 /**
- * Where a fleet may go from `from` on a Move's opening leg, and on Sprinter Drives' further moves:
- * the systems adjacent to it, and any a mode lets `faction` move to as if they were
- * (`RuleHooks.alsoAdjacent`). A catapult's onward legs leave a gate and read the lanes alone.
+ * Where a fleet may go from `from`: the systems adjacent to it, and any a mode lets `faction` move
+ * to as if they were (`RuleHooks.alsoAdjacent`).
  *
  * Exported for a mode that moves a piece of its own as a ship moves: the campaign's Flagship.
  */
@@ -598,7 +612,7 @@ function performMartyr(
     return { state, continue: C.then(then as Action) }
   }
   const v = parseFigureId(victim)
-  let figures = move(state.figures, martyr, Location.reserve(faction))
+  let figures = move(state.figures, martyr, destroyedHome(state, martyr))
   figures = move(figures, victim, Location.trophies(faction))
   const next: GameState = {
     ...state,
@@ -818,7 +832,7 @@ export function offerMoveMore(
   if (alive.length === 0) return C.then(then as Action)
 
   const options: Action[] = []
-  for (const dest of connectedSystems(state.board, from)) {
+  for (const dest of moveDestinations(state, faction, from)) {
     // The must-Battle rider re-checks every catapult leg from the fleet's current position.
     if (mustFollowBattle(then) && !mustBattleLegOk(state, faction, from, dest)) continue
     const onward = systemInfo(dest).isGate && !endsCatapult(state, faction, dest)
@@ -1097,6 +1111,8 @@ function offerTax(state: GameState, faction: FactionId, then: PipReturn): Contin
     // offers one option per type rather than the single printed resource a planet has.
     for (const city of taxableAt(state, faction, s)) {
       const types = gateCityTypes(state, s)
+      // The map's center is Psionic by a law of the campaign's, not by the card.
+      const stations = s === TWISTED_PASSAGE ? '' : ', Gate Stations'
       for (const r of types) {
         if (taxGainsNothing(state, faction, s, city, r)) continue
         options.push({
@@ -1106,8 +1122,8 @@ function offerTax(state: GameState, faction: FactionId, then: PipReturn): Contin
           faction,
           label:
             cityOwner(state, faction, city) === undefined
-              ? `Tax ${s} (+${r}, Gate Stations)`
-              : `Tax ${cityOwner(state, faction, city)!}'s city in ${s} (+${r}, Gate Stations)`,
+              ? `Tax ${s} (+${r}${stations})`
+              : `Tax ${cityOwner(state, faction, city)!}'s city in ${s} (+${r}${stations})`,
         })
       }
       /*
@@ -1437,7 +1453,7 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
       const anyPort = loreActive(state, faction, EMPATHS_BOND)
       const starports = contentsOf(state.figures, Location.system(s)).filter((id) => {
         const f = parseFigureId(id)
-        return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, s))
+        return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, s, 'build'))
       })
       const available = starports.filter((id) => !state.workedThisTurn.includes(id))
       if (available.length > 0) {

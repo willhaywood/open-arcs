@@ -536,7 +536,7 @@ describe('a Member by a Free building', () => {
   it('launches a catapult from a Free starport a rival controls', () => {
     const { state, s } = town()
     const starport = at(state, s, 'free', 'Starport')[0]!
-    const uses = (from: GameState): boolean | undefined => from.hooks.mayUseStarport!(from, 'red', starport, s)
+    const uses = (from: GameState): boolean | undefined => from.hooks.mayUseStarport!(from, 'red', starport, s, 'catapult')
     expect([uses(state), uses(notMember(state)), uses(imperial(state, s))]).toEqual([true, false, false])
   })
 })

@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C6 are built, on their defaults (4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C7 are built, on their defaults (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -722,6 +722,50 @@ In every PR, beside the full test run and the typecheck:
   `judge-agenda.json`, `judge-gifts.json`, `judge-chapter.json` and `judge-wins.json`, games of
   four with no option.
 
+**PR C7** (rules version 41), the Gate Wraith, in `gate-wraith.ts`, with the law and the lore in
+`passages.ts` and Passage Storms in `passage-storms.ts`:
+
+- **The board says which gates are broken** (`BoardVariant.broken`, by `breakGate`). A broken gate
+  leaves the systems in play and the map's center joins them, as `7-Gate`, in no cluster and next
+  to nothing. What puts one piece at each gate, or one in each system of a cluster, reads
+  `gatePlaces` or `clusterPlaces`, which name the center once for each broken gate.
+- **Every move goes through one wrapper**, `throughPassages`: the question before a launch, the
+  break after it, and the reroll after a move out. In a game with no Passage it hands the action on
+  untouched.
+- **Breaking is what a Catapult does, and a plain move is not one.** A starport lets a move be a
+  Catapult and does not make it one (base rulebook p13), so the Gate Wraith may still move one step
+  into their cluster's gate, stop there and break nothing. The question before the move offers each
+  piece that could launch it, and that.
+- **A gate that a run would end at may be broken**: one a Rival controls, or one with Blight. A
+  move that brings Blight along is no Catapult, so it breaks nothing, and how much Blight goes is
+  asked first. A Seeker Golem's Catapult used no building, and costs none.
+- **The Dead Live is a hook**, `destroyedTo`, asked wherever a destroyed piece would go to a
+  supply: a loss that is no Trophy, a Trophy spent, given back or returned at a chapter's end. It
+  takes players' ships alone.
+- **Control is tested before scoring and the ships come back after it**, Trophies included, whether
+  or not Warlord was declared.
+- **Passage Storms may be attached to any Court card**, the Imperial Council too, and is asked
+  about as soon as it is drawn, of whoever has the initiative marker then: a player who seized it
+  this round has it already. It slides down into the slot of a card that leaves from under it, and
+  stays attached to the Council, which does not leave. Drawn while Crises are being resolved, it
+  waits for the next ones.
+- **In its Crisis each piece takes one hit.** That does nothing to Blight or a Bunker, and a
+  Flagship takes it on its board. Its secure asks for one move at a time until the player is done.
+- **Not tested: The Dead Live with Blight Hunger**, which no PR has built. It is the Blight
+  Speaker's (section 7.5), whose PR tests the two together.
+- **Not changed: three places that read the gates in an act before any Passage**,
+  `gatesWithoutShips` in `pirate.ts`, `imperialClusters` in `quorum.ts` and `placeGolems` in
+  `caretaker.ts`. A setup for Act III that uses one of them must read `gatePlaces`.
+- **On the screen:** the center and each broken gate are the board's own overlays, and gold arrows
+  lead to the exit planets in the clusters that have none. No die is drawn: the arrows and the
+  center's hover say which planets it leads to, and the hover has the ships on The Dead Live. The
+  setup's gate, the launch and Passage Storms' moves are asked on the map, and what Passage Storms
+  is attached to on a shelf of the Court. Text for a player says "the Twisted Passage" for the
+  center.
+- **Saves:** `gate-wraith-setup.json`, `gate-wraith-launch.json`, `gate-wraith-passage.json`,
+  `gate-wraith-attach.json`, `gate-wraith-storms.json`, `gate-wraith-crisis.json`,
+  `gate-wraith-chapter.json` and `gate-wraith-wins.json`, games of four with no option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1069,8 +1113,9 @@ before The Dead Live returns any ship.
 1. **The setup's gate** loses its ships and tokens to the center and its buildings to their
    owners. The setup card points at a step number the errata moved.
 2. **Breaking is not a choice.** The card says "do the following" of every such Catapult, so the
-   Gate Wraith cannot Catapult out through their own cluster's gate and keep it. The game shows
-   what the move will cost before it is made. The reference makes Break Gate an action of its own.
+   Gate Wraith cannot Catapult out through their own cluster's gate and keep it. They may still
+   make a plain move into it, which is no Catapult. The game shows what the move will cost before
+   it is made. The reference makes Break Gate an action of its own.
 3. **Blight on the gate is a token** and moves with its side.
 4. **For the project owner: the ring is cut at a broken gate.** The systems adjacent to it are its
    three planets and the two gates beside it, and those two gates are not adjacent to each other.
@@ -1300,6 +1345,10 @@ Broken World token makes each player Provoke Outrage of that planet's type. No c
 4. **Six tokens, six broken planets** across Acts II and III, as the tokens are two-sided. The
    fate's PR checks that the Act II build holds to six. The reference does not.
 5. **Break World is harm at its planet**, for Empathy for All (the FAQ) and for Ceasefires.
+6. **A bug until this PR applies the failed side**: a player who failed the Planet Breaker keeps
+   Repair Hammer in Act III, and each Hammer Fragment they take advances their new fate's objective
+   by 1 (`performRepair` in `planet-breaker.ts`). Seen in a random game for PR C7. The card takes
+   the Fragments and the Hammer from them (section 5.2).
 
 **Screens.** Nothing new beyond the grand ambition rows.
 

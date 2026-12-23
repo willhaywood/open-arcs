@@ -304,6 +304,13 @@ mode's extra ships and dice are on, and asks which Trophies and Captives a raid 
 may declare with a marker it picks. No older game has the title or the lore that answer them. The
 base game's rules are the same.
 
+Version 41 builds the seventh "C" fate, the Gate Wraith ([30](30-act-three.md) section 6.6), for a
+game that begins under it, as version 40 did the Judge. The board in the state may now say which
+gates are out of play, a destroyed piece may have somewhere to go other than its owner's supply,
+and the later legs of a Move read the same extra lanes as its first. A board with no broken gate
+has no such field, and no older game has the cards that answer the rest. The base game's rules are
+the same.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

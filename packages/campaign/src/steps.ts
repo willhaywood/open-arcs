@@ -23,6 +23,7 @@ import {
   CourtPile,
   FATE_VOX,
   Location,
+  PASSAGE_STORMS,
   contentsOf,
   courtSlots,
   parseFigureId,
@@ -32,6 +33,7 @@ import type { Action, FactionId, GameState, RuleResult, SystemId } from '@arcs/e
 
 import { sparedBlightCrisis } from './control.js'
 import { fateCrises } from './magnate.js'
+import { stormsAttachedAt } from './passages.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { EventStep } from './state.js'
 
@@ -94,11 +96,15 @@ export function hasCrisis(card: string): boolean {
   return [CAMPAIGN_VOX, CARRIED_VOX, FATE_VOX].some((cards) => cards.some((c) => c.id === card))
 }
 
-/** The Vox cards in the Court, left to right. */
+/**
+ * The Vox cards in the Court, left to right, and Passage Storms after the card it is attached to.
+ */
 function voxInCourt(state: GameState): string[] {
-  return courtSlots(state.factions.length).flatMap((slot) =>
-    contentsOf(state.courtCards, CourtPile.slot(slot)).slice(0, 1).filter(hasCrisis),
-  )
+  const storms = stormsAttachedAt(state)
+  return [0, ...courtSlots(state.factions.length)].flatMap((slot) => [
+    ...contentsOf(state.courtCards, CourtPile.slot(slot)).slice(0, 1).filter(hasCrisis),
+    ...(storms === slot ? [PASSAGE_STORMS] : []),
+  ])
 }
 
 /**

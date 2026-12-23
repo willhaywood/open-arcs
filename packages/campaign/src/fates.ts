@@ -17,6 +17,7 @@
 import {
   BLIGHT_SOCIETY,
   BOOK_OF_LIBERATION,
+  CATAPULT_OVERDRIVE,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
   Continue as C,
@@ -37,6 +38,7 @@ import {
   LIBRARIANS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
+  PASSAGE_STORMS,
   ARSENAL_KEEPERS,
   OATH_OF_PEACE,
   PEOPLES_HERO,
@@ -82,9 +84,11 @@ import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
+import { BREAKING_GATES } from './gate-wraith.js'
 import { EDENGUARD_AMBITION } from './guardian.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
+import { PASSAGES_LAW, THE_DEAD_LIVE } from './passages.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
 import { BLIGHTKIN_AMBITION } from './naturalist.js'
@@ -651,7 +655,23 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     advances: ['1 for each system they control that has fresh Blight, if they win Blightkin, or it is not declared'],
     when: 'at the end of each chapter',
   },
-  'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
+  'gate-wraith': {
+    name: 'Gate Wraith',
+    objective: 'Collapse the Gates of the Reach and Control the Twisted Passage',
+    set: 22,
+    cards: [CATAPULT_OVERDRIVE],
+    abilities: [{ id: BREAKING_GATES, name: 'Breaking Gates & Placing Passages' }],
+    laws: [
+      { id: PASSAGES_LAW, name: 'Passages & The Twisted Passage' },
+      { id: THE_DEAD_LIVE, name: 'The Dead Live' },
+    ],
+    toCourt: [{ id: PASSAGE_STORMS, name: 'Passage Storms', when: 'at the setup of Act III, on top of the deck' }],
+    advances: [
+      '1 for each Passage on the map, for each ambition they win',
+      '1 for each Passage on the map, if they control the Twisted Passage',
+    ],
+    when: 'at the end of each chapter',
+  },
   conspirator: { name: 'Conspirator', set: 23, cards: [] },
   judge: {
     name: 'Judge',

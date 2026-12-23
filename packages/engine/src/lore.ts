@@ -167,6 +167,12 @@ export const VOW_OF_SURVIVAL = 'f18-02'
 export const VOW_OF_FAIRNESS = 'f24-02'
 
 /**
+ * Catapult Overdrive, the Gate Wraith's lore for Act III. Which starports its holder may catapult
+ * from, and where their catapults go on, are the campaign's to say (docs/30 section 6.6).
+ */
+export const CATAPULT_OVERDRIVE = 'f22-02'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -187,6 +193,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(IRE_OF_THE_TYCOONS, 'Ire of the Tycoons', 'fate'),
   lore(BLIGHT_SOCIETY, 'Blight Society', 'fate'),
   lore(VOW_OF_SURVIVAL, 'Vow of Survival', 'fate'),
+  lore(CATAPULT_OVERDRIVE, 'Catapult Overdrive', 'fate'),
   lore(VOW_OF_FAIRNESS, 'Vow of Fairness', 'fate'),
 ]
 
