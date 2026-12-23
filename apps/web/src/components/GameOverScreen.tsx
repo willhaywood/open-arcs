@@ -16,18 +16,19 @@
  *
  * A campaign uses it between two acts as well: the act's result is the same screen, and its
  * footer begins the next act in place of a new game. Dismissed, the next act is begun from the
- * strip (`surfaces.ts`).
+ * strip (`surfaces.ts`). A campaign played to its end has a winner, as a base game has, and tells
+ * each player's three acts in place of the last act's objective.
  */
 
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CHAPTERS_IN_ACT, FATE, actPowerOf, nextFateOf, notApplied, resolutionOf } from '@arcs/campaign'
-import type { FateId } from '@arcs/campaign'
+import { ACT_NAME, CHAPTERS_IN_ACT, FATE, actPowerOf, nextFateOf, notApplied, resolutionOf } from '@arcs/campaign'
+import type { Act, FateId } from '@arcs/campaign'
 import { courtCard, heldTokens, parseResourceToken, securedCards, slotsOf } from '@arcs/engine'
 import type { Continue, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from '../assets.js'
-import { actTwoArt } from '../campaign-art.js'
+import { fateArt } from '../campaign-art.js'
 import { fateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
 import { betweenActs, store, useInterlude } from '../store.js'
@@ -35,6 +36,7 @@ import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
 import { FateReader } from './FateReader.js'
 import { FactionChip, roman } from './ChapterInterlude.js'
+import { campaignOver } from '../chapter-report.js'
 import type { GameHistory } from '../chapter-report.js'
 
 const RESOURCES = ['Material', 'Fuel', 'Weapon', 'Relic', 'Psionic'] as const
@@ -79,6 +81,7 @@ export function GameOverScreen({
         : named(history.reason)
   // Campaign: the act's result is ranked; the Intermission then halved the Power for the next act.
   const intermission = actPowerOf(state) !== undefined
+  const ended = campaignOver(state)
 
   return createPortal(
     <div className="draft interlude gos" role="dialog" aria-label={begin.length > 0 ? 'Act over' : 'Game over'}>
@@ -87,7 +90,7 @@ export function GameOverScreen({
         <header className="gos-banner">
           {/* An act that ends is not a win: the campaign carries on from it. Base games sit at act 0. */}
           <h1 className="draft-title">
-            {state.act >= 1 ? `Act ${roman(state.act)} complete` : 'Victory'}
+            {state.act >= 1 && !ended ? `Act ${roman(state.act)} complete` : 'Victory'}
           </h1>
           <span className="il-sub">{reason}</span>
           {intermission ? (
@@ -107,7 +110,7 @@ export function GameOverScreen({
               {numberText(history.standings[0]!.power)} <em>power</em>
             </span>
             {intermission ? <NextAct state={state} faction={winner} /> : null}
-            <FateOutcome state={state} faction={winner} open />
+            {ended ? <ThreeActs history={history} faction={winner} /> : <FateOutcome state={state} faction={winner} open />}
             <ChapterWins history={history} faction={winner} act={state.act} />
             <FinalHoldings state={state} faction={winner} />
           </div>
@@ -122,7 +125,7 @@ export function GameOverScreen({
                 <FactionChip faction={s.faction} />
                 <span className="gos-runner-power">{numberText(s.power)} power</span>
                 {intermission ? <NextAct state={state} faction={s.faction} /> : null}
-                <FateOutcome state={state} faction={s.faction} />
+                {ended ? <ThreeActs history={history} faction={s.faction} /> : <FateOutcome state={state} faction={s.faction} />}
                 <ChapterWins history={history} faction={s.faction} act={state.act} compact />
               </div>
             ))}
@@ -192,8 +195,7 @@ function LeaderPortrait({
 /**
  * Campaign: the fate a player chose for the next act at the Intermission, and the Power they start
  * it with once the Intermission has halved it. Every player chooses one, so a player without one
- * has not reached the choice yet and shows nothing. An Act II fate is shown by its cards; an Act
- * III fate by its name alone (docs/24 decision 3).
+ * has not reached the choice yet and shows nothing.
  */
 function NextAct({ state, faction }: { state: GameState; faction: FactionId }): JSX.Element | null {
   const fate = nextFateOf(state, faction)
@@ -204,29 +206,29 @@ function NextAct({ state, faction }: { state: GameState; faction: FactionId }): 
         Act {roman(state.act + 1)} as the {FATE[fate].name}, from {numberText(state.power[faction] ?? 0)} power
         {state.initiativeOrder[0] === faction ? ', with the initiative' : ''}
       </span>
-      {state.act === 1 ? <ActTwoCards fate={fate} /> : null}
+      {/* A game that ends after Act II plays no Act III: the fate chosen for it is a name alone. */}
+      {state.isOver && state.act === 2 ? null : <NextActCards fate={fate} act={(state.act + 1) as Act} />}
     </>
   )
 }
 
-const ACT_TWO_FACES = [
-  { key: 'fate', label: 'Fate card' },
-  { key: 'setup', label: 'Act II setup' },
-  { key: 'objective', label: 'Act II objective' },
-] as const
-
 /**
- * Campaign: the cards a player sets up and plays Act II with, the Fate card and both sides of its
- * Act II objective card, each opening the fate's reader on that face. A kept Act I fate shows its
- * own Act II card.
+ * Campaign: the cards a player sets up and plays the next act with, the Fate card and both sides of
+ * its objective card for that act, each opening the fate's reader on that face. A kept fate shows
+ * its own card for the act.
  */
-export function ActTwoCards({ fate }: { fate: FateId }): JSX.Element {
-  const [reading, setReading] = useState<(typeof ACT_TWO_FACES)[number]['key'] | null>(null)
-  const art = actTwoArt(fate)
+export function NextActCards({ fate, act }: { fate: FateId; act: Act }): JSX.Element {
+  const faces = [
+    { key: 'fate', label: 'Fate card' },
+    { key: 'setup', label: `Act ${ACT_NAME[act]} setup` },
+    { key: 'objective', label: `Act ${ACT_NAME[act]} objective` },
+  ] as const
+  const [reading, setReading] = useState<(typeof faces)[number]['key'] | null>(null)
+  const art = fateArt(fate, act)
   const name = FATE[fate].name
   return (
     <div className="gos-act-two">
-      {ACT_TWO_FACES.map((face) => (
+      {faces.map((face) => (
         <button
           key={face.key}
           type="button"
@@ -238,7 +240,7 @@ export function ActTwoCards({ fate }: { fate: FateId }): JSX.Element {
           <span>{face.label}</span>
         </button>
       ))}
-      {reading === null ? null : <FateReader fate={fate} act={2} first={reading} onClose={() => setReading(null)} />}
+      {reading === null ? null : <FateReader fate={fate} act={act} first={reading} onClose={() => setReading(null)} />}
     </div>
   )
 }
@@ -295,6 +297,34 @@ export function FateOutcome({
         </details>
       )}
     </>
+  )
+}
+
+/**
+ * Campaign, at its end: a player's three acts, each with the fate they played, how its objective
+ * came out and the Power they ended it on. Power is one total, halved between acts, so the last is
+ * the player's own and the three are not a sum.
+ */
+export function ThreeActs({ history, faction }: { history: GameHistory; faction: FactionId }): JSX.Element {
+  return (
+    <ul className="gos-acts">
+      {history.acts.map(({ act, parts }) => {
+        const part = parts.find((p) => p.faction === faction)
+        if (part === undefined) return null
+        const outcome =
+          part.short === undefined ? undefined : part.short === 0 ? 'objective complete' : `objective failed by ${part.short}`
+        return (
+          <li key={act}>
+            <span className="gos-ch">Act {ACT_NAME[act]}</span>
+            <span className="gos-act-fate">
+              {FATE[part.fate].name}
+              {outcome === undefined ? null : <em className={part.short === 0 ? 'done' : ''}>{outcome}</em>}
+            </span>
+            <span className="gos-act-power">{numberText(part.power)} power</span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

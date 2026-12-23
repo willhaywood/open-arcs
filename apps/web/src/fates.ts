@@ -48,7 +48,7 @@ import {
   resolutionOf,
   standing,
 } from '@arcs/campaign'
-import type { FateId, Standing } from '@arcs/campaign'
+import type { Act, FateId, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 
@@ -67,7 +67,7 @@ export interface FateSheet {
   readonly faction: FactionId
   readonly fate: FateId
   /** The act the sheet is read for: in Act II, a fate kept from Act I has that act's cards. */
-  readonly act: 1 | 2
+  readonly act: Act
   readonly name: string
   readonly objective: string
   /**
@@ -96,7 +96,7 @@ export interface FateSheet {
  * Where the objective marker starts, in each act a fate is built for. Each act's objective card
  * prints its own three spaces.
  */
-const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>>> = {
+const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Record<number, number>>>>>>> = {
   1: {
     steward: STEWARD_OBJECTIVE,
     founder: FOUNDER_OBJECTIVE,
@@ -126,6 +126,7 @@ const START: Readonly<Record<1 | 2, Readonly<Partial<Record<FateId, Readonly<Rec
     magnate: MAGNATE_ACT_TWO_OBJECTIVE,
     founder: FOUNDER_ACT_TWO_OBJECTIVE,
   },
+  3: {},
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {
@@ -148,10 +149,10 @@ function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where
 export function fateSheet(state: GameState, faction: FactionId): FateSheet | undefined {
   const fate = fateOf(state, faction)
   if (fate === undefined) return undefined
-  const act = state.act === 1 ? 1 : 2
+  const act = state.act as Act
   const info = fateInfo(fate, act)
   // A fate is played inert in an act it is not built for, which only a development game deals.
-  const built = isBuilt(fate, state.act === 3 ? 3 : act)
+  const built = isBuilt(fate, act)
   const start = built ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
   const faith = fate === 'believer' ? faithInForce(state) : undefined
   return {

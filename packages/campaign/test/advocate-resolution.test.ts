@@ -334,6 +334,11 @@ describe("Guild Overseers' When Secured (f04-03)", () => {
     expect(taken.state.rng).not.toEqual(r.state.rng)
   })
 
+  it('goes on searching in Act III, as only the Act I setup leaves the search out', () => {
+    const r = run({ ...overseersInRow(), act: 3 }, { type: 'action/secure', faction: 'blue', slot, then: STOP })
+    expect(asked(r).some((a) => a.type === 'campaign/overseers-take')).toBe(true)
+  })
+
   it('searches when ransacked too', () => {
     const r = run(overseersInRow(), { type: 'action/ransack', faction: 'blue', slot, then: STOP })
     expect(asked(r).some((a) => a.type === 'campaign/overseers-take')).toBe(true)

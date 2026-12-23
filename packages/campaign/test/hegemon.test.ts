@@ -337,9 +337,9 @@ describe('Planting Banners', () => {
     expect(plantable(sent(base, 'red', 'Ship', HERE, 2), 'red')).toBe(HERE)
   })
 
-  it("is the Hegemon's alone, in Act II", () => {
+  it("is the Hegemon's alone, and goes on in Act III for who plays the fate on", () => {
     const base = alone()
-    expect(plantable({ ...base, act: 3 }, 'red')).toBeUndefined()
+    expect(plantable({ ...base, act: 3 }, 'red')).toBe(HERE)
     expect(plantable(withCampaignState(base, { fates: { ...campaignState(base).fates, red: 'pirate' } }), 'red')).toBeUndefined()
     expect(() => advance(base, { type: PLANT, faction: 'red', system: THERE, then: STOP })).toThrow(/cannot plant a Banner at/)
   })

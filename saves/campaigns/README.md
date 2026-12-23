@@ -29,6 +29,11 @@ played inert: no setup and no objective. `act-two-begin.json` is stopped
 between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II's first
 chapter.
 
+The `act-three-` games are one game, set up with the same option: no fate is built for Act III, so
+each is played inert. `act-three-choose.json` is a choice of a fate for Act III, with the fate the
+player completed to keep. `act-three-begin.json` is stopped between the acts, on Begin Act III. In
+`act-three-end.json` Act III's fourth chapter is about to be scored: any choice ends the campaign.
+
 The `blight-speaker-` games are set up with the same option, and a player dealt the Blight
 Speaker, a fate built for Act II, chose it. The table's fates are Act I's: the "Parked
 on" column names who plays the Blight Speaker. `blight-speaker-setup.json` is its Act II setup,
@@ -324,6 +329,9 @@ where the Hull is open once its Armor is gone.
 | `act-choose-fate.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the choice of fate for Act II, blue's first | 1 | 681 |
 | `act-two-begin.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | the stop between Acts I and II, with red the Warden, yellow the Planet Breaker, blue the Pirate, white the Hegemon | 1 | 685 |
 | `act-two-chapter-one.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | Act II's first chapter, blue's first question, with red the Warden, yellow the Planet Breaker, blue the Pirate, white the Hegemon | 1 | 695 |
+| `act-three-choose.json` | red Partisan, yellow Believer, blue Magnate, white Founder | white, who completed the Founder's objective in Act II, choosing a fate for Act III: to keep it, or the Overlord | 43 | 964 |
+| `act-three-begin.json` | red Partisan, yellow Believer, blue Magnate, white Founder | the stop between Acts II and III, with red the Naturalist, yellow the Conspirator, blue the Survivalist, white the Founder | 43 | 968 |
+| `act-three-end.json` | red Partisan, yellow Believer, blue Magnate, white Founder | the last question of the campaign, with red the Naturalist, yellow the Conspirator, blue the Survivalist, white the Founder: any choice ends it, and white wins | 43 | 1730 |
 | `blight-speaker-setup.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | blue, the Blight Speaker, is at its Act II setup: 2 ships to scrap, then the fleet to replenish | 1 | 688 |
 | `blight-speaker-spawn.json` | red Steward, yellow Magnate, blue Advocate, white Admiral | yellow, the Blight Speaker, is at a Build with Spore Ships' Spawn on offer (7 system(s) to Spawn in, 14 to go) | 12 | 722 |
 | `pirate-setup.json` | red Steward, yellow Founder | red, the Pirate, is at its Act II setup: a system for its Flagship (6 offered) | 1 | 294 |

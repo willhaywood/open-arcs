@@ -16,7 +16,8 @@
  * Presentation-only throughout: nothing here writes state or touches the journal.
  */
 
-import { COMMONWEALTH, actPowerOf, commonwealthOn } from '@arcs/campaign'
+import { COMMONWEALTH, actPowerOf, commonwealthOn, finalRanking, fateOf, resolutionOf } from '@arcs/campaign'
+import type { Act, FateId } from '@arcs/campaign'
 import {
   AMBITIONS,
   FACTION_IDS,
@@ -102,15 +103,50 @@ export interface ChapterReport {
   readonly factions: readonly FactionId[]
 }
 
+/** Campaign: one player's part in one act, as the act ended. */
+export interface ActPart {
+  readonly faction: FactionId
+  readonly fate: FateId
+  /**
+   * How far short of its objective the fate fell, 0 for one completed. Undefined for a fate with
+   * none: one played inert, and an "A" or a "B" fate in Act III.
+   */
+  readonly short: number | undefined
+  /** The act's result, before the Intermission halves it. */
+  readonly power: number
+}
+
 export interface GameHistory {
   readonly chapters: readonly ChapterReport[]
+  /** Campaign: each act that has ended, in order, with every player's part in it. */
+  readonly acts: readonly { readonly act: Act; readonly parts: readonly ActPart[] }[]
   readonly winner: FactionId
   readonly reason: string
   /**
    * Final power, best first; seating order breaks ties, matching the engine's winner pick. In a
-   * campaign it is the act's result, before the Intermission halves it.
+   * campaign it is the act's result, before the Intermission halves it, and at the campaign's end
+   * its own ranking, the winner first (`finalRanking`).
    */
   readonly standings: readonly { faction: FactionId; power: number }[]
+}
+
+/** Campaign: whether the game played Act III to its end, which ends the campaign. */
+export function campaignOver(state: Pick<GameState, 'act' | 'isOver'>): boolean {
+  return state.isOver && state.act === 3
+}
+
+/** The act that has ended, as it stands between it and the next, or as the game ends on it. */
+function actResult(state: GameState): GameHistory['acts'][number] {
+  const act = state.act as Act
+  const power = actPowerOf(state) ?? state.power
+  return {
+    act,
+    parts: state.factions.flatMap((faction) => {
+      const fate = fateOf(state, faction)
+      if (fate === undefined) return []
+      return [{ faction, fate, short: resolutionOf(state, faction, act)?.short, power: power[faction] ?? 0 }]
+    }),
+  }
 }
 
 /**
@@ -278,22 +314,28 @@ export function buildGameHistory(
 ): GameHistory {
   let result: RuleResult = startGame(options, registry)
   const chapters: ChapterReport[] = []
+  const acts: GameHistory['acts'][number][] = []
   for (const encoded of journal) {
     const prev = result
     result = applyExternal(prev, decodeAction(encoded), registry)
     const scored = scoringReport(prev.state, result.state)
     if (scored !== null) chapters.push(scored)
+    // The stop between two acts is the last the state holds of the first. A base game is act 0.
+    if (prev.state.act >= 1 && result.state.act !== prev.state.act) acts.push(actResult(prev.state))
   }
 
   const state = result.state
   // Campaign: the act's result is the Power before the Intermission halved it for the next act.
   const final = actPowerOf(state) ?? state.power
-  const standings = state.factions
-    .map((faction) => ({ faction, power: final[faction] ?? 0 }))
-    .sort((a, b) => b.power - a.power) // Array.sort is stable: seating order breaks ties.
+  if (state.act >= 1) acts.push(actResult(state))
+  const standing = (faction: FactionId): { faction: FactionId; power: number } => ({ faction, power: final[faction] ?? 0 })
+  const standings = campaignOver(state)
+    ? finalRanking(state).map(standing)
+    : state.factions.map(standing).sort((a, b) => b.power - a.power) // Array.sort is stable: seating order breaks ties.
   const over = result.continue
   return {
     chapters,
+    acts,
     // The continue is authoritative; `state.winners` holds chapter winners mid-game.
     winner: over.kind === 'gameOver' ? over.winners[0]! : standings[0]!.faction,
     reason: over.kind === 'gameOver' ? over.reason : '',

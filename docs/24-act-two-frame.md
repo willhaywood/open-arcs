@@ -279,16 +279,16 @@ As built (PR F3):
 As built (PR F4):
 
 - **Steps 7 to 14** are in `choose-fate.ts` (the draw) and `next-act.ts` (the rest), routed by
-  `module.ts`. The chapters per act are `CHAPTERS_IN_ACT`, and `LAST_ACT_PLAYED` is 2: Act III's
-  four chapters have their markers (`chapterMarkers`), but no game enters Act III yet.
+  `module.ts`. The chapters per act are `CHAPTERS_IN_ACT`. Act III's four chapters have their
+  markers (`chapterMarkers`), but no game entered Act III until [30](30-act-three.md) PR T1.
 - **Step 8 is an ask, not a milestone.** `campaign/act-over` asks the player with the initiative
   for `campaign/act-setup`, labeled "Begin Act II". The web opens the act's screen on it, with
   that button in place of New game. Closed, the screen leaves the button on the strip.
 - **Whether the next act is played is decided at step 8**, from the fates chosen
-  (`nextActPlayable`): the act is at most `LAST_ACT_PLAYED`, and the option is on or every fate
-  chosen is built for it. This differs from rule 4 of section 7 in one case: when too few fates
-  are built and the whole set is dealt, but every fate chosen happens to be built, the game goes
-  on. Nothing in the rule needs the game to stop then.
+  (`nextActPlayable`): the game's rules have the act (`ACT_THREE_FROM`), and the option is on or
+  every fate chosen is built for it. This differs from rule 4 of section 7 in one case: when too
+  few fates are built and the whole set is dealt, but every fate chosen happens to be built, the
+  game goes on. Nothing in the rule needs the game to stop then.
 - **Step 12 is named `campaign/act-fate-setup`**, to read as one of the act's setup steps beside
   `campaign/act-setup`, `campaign/act-blight`, `campaign/act-ambitions` and
   `campaign/act-arrange`.

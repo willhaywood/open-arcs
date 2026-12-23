@@ -7,8 +7,13 @@
 
 import { readFileSync } from 'node:fs'
 
+import { FATE, actPowerOf, finalRanking } from '@arcs/campaign'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { campaignOver } from '../src/chapter-report.js'
+import { ThreeActs } from '../src/components/GameOverScreen.js'
 import { store } from '../src/store.js'
 
 beforeEach(() => vi.useFakeTimers())
@@ -171,5 +176,52 @@ describe("a campaign's history", () => {
     // Act I's last chapter is the scoring the Intermission follows, not an empty report.
     const last = history.chapters.at(-1)!
     expect(last.results.length + last.power.filter((p) => p.after !== p.before).length).toBeGreaterThan(0)
+  })
+})
+
+describe("the campaign's end", () => {
+  const save = (name: string): string =>
+    readFileSync(new URL(`../../../saves/campaigns/${name}`, import.meta.url), 'utf8')
+
+  it("tells each player's three acts, and ranks the winner first", () => {
+    store.load(save('act-three-end.json'))
+    const ask = store.getSnapshot()?.continue
+    if (ask?.kind !== 'ask') throw new Error('not on the last question')
+    void store.apply(ask.actions[0]!)
+    const over = store.getSnapshot()!
+    expect(over.continue.kind).toBe('gameOver')
+    expect(campaignOver(over.state)).toBe(true)
+
+    const history = store.history()!
+    expect(history.chapters.map((c) => `${c.act}.${c.chapter}`)).toEqual(
+      ['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '3.4'],
+    )
+    expect(history.standings[0]!.faction).toBe(history.winner)
+    expect(history.standings.map((s) => s.faction)).toEqual(finalRanking(over.state))
+    for (const s of history.standings) expect(s.power).toBe(over.state.power[s.faction] ?? 0)
+
+    expect(history.acts.map((a) => a.act)).toEqual([1, 2, 3])
+    const white = history.acts.map((a) => a.parts.find((p) => p.faction === 'white')!)
+    expect(white.map((p) => p.fate)).toEqual(['founder', 'founder', 'founder'])
+    // Completed twice to be kept twice; Act III, played inert, has no objective to count.
+    expect(white.map((p) => p.short)).toEqual([0, 0, undefined])
+    expect(white[2]!.power).toBe(over.state.power.white ?? 0)
+
+    const html = renderToStaticMarkup(createElement(ThreeActs, { history, faction: 'white' }))
+    expect(html.match(/objective complete/g)).toHaveLength(2)
+    expect(html).toContain('Act III')
+    // Red played three fates, each named beside its act.
+    const red = renderToStaticMarkup(createElement(ThreeActs, { history, faction: 'red' }))
+    for (const a of history.acts) expect(red).toContain(FATE[a.parts.find((p) => p.faction === 'red')!.fate].name)
+  })
+
+  it('at the stop before Act III is the act over, with two acts told so far', () => {
+    store.load(save('act-three-begin.json'))
+    expect(store.interlude?.kind).toBe('actOver')
+    const history = store.history()!
+    expect(history.acts.map((a) => a.act)).toEqual([1, 2])
+    // Act II's result, before the Intermission halved it.
+    const power = actPowerOf(store.getSnapshot()!.state)!
+    for (const s of history.standings) expect(s.power).toBe(power[s.faction])
   })
 })

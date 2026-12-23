@@ -158,6 +158,8 @@ export interface FateInfo extends FateActInfo {
    * for a "C" fate, which is drawn after Act II. Read off the cards.
    */
   readonly actTwo?: number
+  /** The same for Act III, further on again. Absent for a "C" fate, which plays its first. */
+  readonly actThree?: number
   /** Act II's, for an "A" fate built for a player who keeps it (docs/29). Absent for any other. */
   readonly kept?: FateActInfo
 }
@@ -168,6 +170,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Consolidate Your Imperial Power',
     set: 1,
     actTwo: 12,
+    actThree: 22,
     cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
     // What its Act I Resolution card carries into Act II (`steward-cards.ts`). Dealmakers goes to
     // the Court deck too, with the objective failed, while the Steward holds it.
@@ -201,6 +204,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Inspire Confidence in the Cause',
     set: 2,
     actTwo: 12,
+    actThree: 25,
     cards: [PARADE_FLEETS],
     // What its Act I Resolution card carries into Act II (`founder.ts`).
     gained: [{ id: BOOK_OF_LIBERATION, name: 'Book of Liberation', when: 'at the end of Act I, with the objective complete' }],
@@ -244,6 +248,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Close Deals with Rivals',
     set: 3,
     actTwo: 12,
+    actThree: 25,
     cards: [MERCHANT_LEAGUE],
     // What its Act I Resolution card carries into Act II (`magnate.ts`).
     toCourt: [
@@ -279,6 +284,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Prove Yourself to the Overseers',
     set: 4,
     actTwo: 12,
+    actThree: 23,
     cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
     // What its Act I Resolution card carries into Act II (`advocate.ts`, `liaisons.ts`). Guild
     // Overseers goes to the Court deck too, whichever the outcome.
@@ -307,6 +313,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Find the Golems',
     set: 5,
     actTwo: 12,
+    actThree: 20,
     cards: [GOLEM_BEACON, GOLEM_HEARTH, STONE_SPEAKERS],
     laws: [
       { id: 'f05-05', name: 'Golems' },
@@ -337,6 +344,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Sow Division in the Reach',
     set: 6,
     actTwo: 15,
+    actThree: 24,
     cards: [INFORMANTS],
     abilities: [{ id: PARTISAN_SEIZING, name: 'Partisan Seizing' }],
     // What its Act I Resolution card carries into Act II (`partisan.ts`).
@@ -377,6 +385,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Prove Yourself as a New Admiral',
     set: 7,
     actTwo: 12,
+    actThree: 19,
     cards: [IMPERIAL_OFFICERS],
     edicts: [{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries', until: 'the end of Act I, with the objective failed' }],
     // What its Act I Resolution card carries into Act II (`admiral-cards.ts`). The Court Enforcers
@@ -421,6 +430,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Spread the Good Word',
     set: 8,
     actTwo: 20,
+    actThree: 29,
     cards: [FAITHFUL_DISCIPLES],
     abilities: [{ id: SPREADING_THE_FAITH, name: 'Spreading the Faith' }],
     laws: [
@@ -456,6 +466,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Find the Portal',
     set: 9,
     actTwo: 1,
+    actThree: 7,
     cards: [],
     abilities: [
       { id: UNCOVERING_CLUES, name: 'Uncovering Clues' },
@@ -469,6 +480,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Plant Banners of the New Order',
     set: 10,
     actTwo: 1,
+    actThree: 11,
     cards: [SONG_OF_THE_BANNER],
     laws: [{ id: BANNERS_OF_HEGEMONY, name: 'Banners of Hegemony' }],
     abilities: [{ id: PLANTING_BANNERS, name: 'Planting Banners' }],
@@ -480,6 +492,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Repair the Planet Hammer',
     set: 11,
     actTwo: 1,
+    actThree: 12,
     cards: [SYCOPHANTS],
     abilities: [
       { id: HAMMER_FRAGMENTS, name: 'Hammer Fragments' },
@@ -500,6 +513,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Grow Your Hoard of Resources',
     set: 12,
     actTwo: 1,
+    actThree: 8,
     cards: [PIRATE_HOARD, PIRATE_FLEET],
     advances: [
       '1 for each resource on their Pirate Hoard',
@@ -512,6 +526,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Contact an Ancient Intelligence',
     set: 13,
     actTwo: 1,
+    actThree: 12,
     cards: [SPORE_SHIPS],
     advances: [
       '1 for each Blight in a system with their ships, on each ambition won',
@@ -524,6 +539,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Commit to Pacifism and Spread Empathy',
     set: 14,
     actTwo: 1,
+    actThree: 8,
     cards: [WELL_OF_EMPATHY],
     abilities: [{ id: WITNESSES_ABILITY, name: 'Witnesses' }],
     advances: [
@@ -537,6 +553,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: 'Restrict the Weapons Supply and Control the Arms Manufacturers',
     set: 15,
     actTwo: 1,
+    actThree: 7,
     cards: [OATH_OF_PEACE, ARSENAL_KEEPERS],
     advances: ['1 for each Weapon they have', '1 for each Weapons planet they control'],
     when: 'at the end of each chapter',
@@ -546,6 +563,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     objective: "Control the Fiefs' Seats and Lord Over the Fiefs",
     set: 16,
     actTwo: 1,
+    actThree: 17,
     cards: [CLAIMS_OF_NOBILITY],
     laws: [
       { id: SEATS_AND_FIEFS, name: 'Seats & Fiefs' },
@@ -575,21 +593,22 @@ export function actDrawnFor(fate: FateId): Act {
 
 /**
  * What the table reads of a fate in `act`: Act II's own for an "A" fate kept and built for it, and
- * for any other what is read of it in the act it is drawn for.
+ * for any other what is read of it in the act it is drawn for. Nothing is read yet of Act III for a
+ * fate drawn before it, as none is built.
  */
 export function fateInfo(fate: FateId, act: Act): FateActInfo {
   const info = FATE[fate]
+  if (act === 3 && actDrawnFor(fate) !== 3) return { cards: [] }
   return act === 2 ? (info.kept ?? info) : info
 }
 
 /**
- * The number in its set of the objective card a fate plays Act II with: its own Act II card for an
- * "A" fate kept, and the first card of the set for a "B" fate.
+ * The number in its set of the objective card a fate plays `act` with: the first card of the set in
+ * the act the fate is drawn for, and one further on in an act it is kept for.
  */
-export function actTwoCard(fate: FateId): number {
-  const card = FATE[fate].actTwo
-  if (card === undefined) throw new Error(`the ${FATE[fate].name} does not play Act II`)
-  return card
+export function objectiveCard(fate: FateId, act: Act): number {
+  if (act <= actDrawnFor(fate)) return 1
+  return (act === 2 ? FATE[fate].actTwo : FATE[fate].actThree)!
 }
 
 /** The fate a player plays, or undefined before setup has given them one (or in a base game). */

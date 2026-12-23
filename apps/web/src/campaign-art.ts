@@ -11,8 +11,8 @@
  * is a broken image nobody sees locally.
  */
 
-import { ACT_TWO_FATES, DOCTRINE_CARD, FATE, FATES, FATE_SETS, actTwoCard, isBuilt } from '@arcs/campaign'
-import type { FateActInfo, FateId, Policy } from '@arcs/campaign'
+import { ACT_TWO_FATES, DOCTRINE_CARD, FATE, FATES, FATE_SETS, isBuilt, objectiveCard } from '@arcs/campaign'
+import type { Act, FateActInfo, FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
 import type { FaithfulSide } from '@arcs/engine'
 
@@ -34,24 +34,13 @@ export function fateCardArt(id: string): string | undefined {
 const two = (n: number): string => String(n).padStart(2, '0')
 
 /**
- * A fate's own three faces: the Fate card, and the two sides of its objective card. Act II's fates
- * are laid out as Act I's, their objective card first in the set.
+ * A fate's own three faces for an act: the Fate card, and the two sides of its objective card. That
+ * is the first card of the set in the act the fate is drawn for, and one further on in an act it is
+ * kept for. With no act given, the act it is drawn for.
  */
-export function fateArt(fate: FateId): { card: string; setup: string; objective: string } {
-  return facesOf(fate, 1)
-}
-
-/**
- * The same three faces for the fate a player plays Act II with: an Act I fate kept turns to its
- * Act II objective card, further on in its set.
- */
-export function actTwoArt(fate: FateId): { card: string; setup: string; objective: string } {
-  return facesOf(fate, actTwoCard(fate))
-}
-
-function facesOf(fate: FateId, objective: number): { card: string; setup: string; objective: string } {
+export function fateArt(fate: FateId, act: Act = 1): { card: string; setup: string; objective: string } {
   const set = two(FATE[fate].set)
-  const card = `f${set}/f${set}-${two(objective)}`
+  const card = `f${set}/f${set}-${two(objectiveCard(fate, act))}`
   return {
     card: asset(`game-assets/fate/fate${set}.webp`),
     setup: asset(`game-assets/${card}a.webp`),
@@ -149,14 +138,18 @@ export function campaignArtFiles(): string[] {
       // The Believer's Faithful action cards, which are drawn wherever an action card is.
       ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
       // An "A" fate built for a player who keeps it: its Act II objective card, and that act's cards.
-      ...(kept === undefined ? [] : [...objective(actTwoCard(fate)), ...cards(kept)]),
+      ...(kept === undefined ? [] : [...objective(objectiveCard(fate, 2)), ...cards(kept)]),
       // And the kept Believer's Doctrine card, both sides.
       ...(fate === 'believer' ? Object.values(DOCTRINE_CARD).map((id) => `f${set}/${id}.webp`) : []),
     ]
   })
-  // The fates drawn for Act III, chosen by name after Act II: the choice shows each one's Fate card
-  // and nothing more (`AskModal`).
-  const actThree = FATE_SETS.C.map((fate) => `fate/fate${two(FATE[fate].set)}.webp`)
+  // The choice of a fate for Act III reads any fate by its Act III objective card, built or not
+  // (`AskModal`): the "C" fates with their Fate cards, and the sixteen others, which may be kept.
+  const actThree = [...FATE_SETS.C, ...FATES, ...ACT_TWO_FATES].flatMap((fate) => {
+    const set = two(FATE[fate].set)
+    const card = `f${set}/f${set}-${two(objectiveCard(fate, 3))}`
+    return [...(objectiveCard(fate, 3) === 1 ? [`fate/fate${set}.webp`] : []), `${card}a.webp`, `${card}b.webp`]
+  })
   const empire = [
     ...Object.values(COUNCIL_ART),
     ENVOYS_ART,

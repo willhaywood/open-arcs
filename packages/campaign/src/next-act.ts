@@ -4,8 +4,9 @@
  *
  * Once every fate for the next act is chosen (`choose-fate.ts`), the act is over. If the next act
  * can be played, the player with the initiative is asked to begin it, and the table reads the act's
- * result on the screen between acts while they do. If it cannot, the game ends there. Then the
- * setup, a step at a time, in the rulebook's order:
+ * result on the screen between acts while they do. If it cannot, the game ends there. Act III has
+ * no Intermission after it, and ends the campaign (`campaign-end.ts`). Then the setup, a step at a
+ * time, in the rulebook's order:
  *
  *   - **The turn.** The act moves on, the chapter goes back to 0, and each player's fate is the
  *     one they chose. The objective markers come off: each fate's setup places its own. The
@@ -56,7 +57,7 @@ import { actOf, fateActOf, isBuilt } from './fate-acts.js'
 import { FATE } from './fates.js'
 import { isShiplike } from './flagship.js'
 import { clusterResources } from './setup.js'
-import { ACT_NAME, CHAPTERS_IN_ACT, LAST_ACT_PLAYED, PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
+import { ACT_NAME, CHAPTERS_IN_ACT, PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { Act, EventStep } from './state.js'
 import { pause } from './steps.js'
 
@@ -92,14 +93,20 @@ export function nextAct(state: Pick<GameState, 'act'>): Act {
 }
 
 /**
- * Whether the next act can be played once its fates are chosen: this preview plays it, and every
- * player's fate is built for it, or may be played inert under the development option. When the
- * draw had too few built fates for the table it dealt from the whole set (`choose-fate.ts`), so
- * here a fate that is not built ends the game.
+ * The rules version Act III is played from (docs/30 section 4.1). A game begun before it ends after
+ * Act II, one begun with the development option too, which the fates' own versions would let in.
+ */
+export const ACT_THREE_FROM = 33
+
+/**
+ * Whether the next act can be played once its fates are chosen: the game's rules have the act, and
+ * every player's fate is built for it, or may be played inert under the development option. When
+ * the draw had too few built fates for the table it dealt from the whole set (`choose-fate.ts`),
+ * so here a fate that is not built ends the game.
  */
 export function nextActPlayable(state: GameState): boolean {
   const next = nextAct(state)
-  if (next > LAST_ACT_PLAYED) return false
+  if (next === 3 && state.rulesVersion < ACT_THREE_FROM) return false
   const { nextFates, dealUnbuiltFates } = campaignState(state)
   return dealUnbuiltFates || state.factions.every((f) => isBuilt(nextFates[f]!, next, state.rulesVersion))
 }
@@ -154,7 +161,7 @@ export function performActSetup(state: GameState): RuleResult {
   const fates = state.initiativeOrder.map((f) => `${f} the ${FATE[nextFates[f]!].name}`)
   const turned = withCampaignState(
     said({ ...state, act, chapter: 0 }, `Act ${ACT_NAME[act]} begins. The fates: ${list(fates)}`),
-    { fates: { ...nextFates }, nextFates: {}, nextFateDraw: {}, objectives: {} },
+    { fates: { ...nextFates }, nextFates: {}, nextFateDraw: {}, objectives: {}, actPower: {} },
   )
   return { state: dealActCourt(wakeAtSetup(turned, act)), continue: C.then(ActBlight('gates')) }
 }

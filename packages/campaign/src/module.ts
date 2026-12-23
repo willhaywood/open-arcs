@@ -127,6 +127,7 @@ import { performDisciples, performTeach, takesTeach, teachAsk } from './believer
 import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
+import { endCampaign } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, overseersSearch } from './fate-acts.js'
 import { advance, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
@@ -276,16 +277,17 @@ export const ACT_ONE_CHAPTERS = CHAPTERS_IN_ACT[1]
  * The base check ends the game at a power threshold or after chapter five. An act has no power
  * threshold, and is three chapters, three or four by act, so both halves differ. After the act's
  * last comes the Intermission, a step at a time (`intermission.ts`), and then the next act's setup
- * or the game's end (`next-act.ts`).
+ * or the game's end (`next-act.ts`). After Act III's last the campaign ends (`campaign-end.ts`).
  */
 function performCheckAct(scored: GameState): RuleResult {
   // The chapter has just been scored: each first place moves its winner's objective marker, and
   // then the objectives that read the map at the end of a chapter read it.
   const state = advanceForChapterEnd(advanceForWins(scored))
-  if (state.chapter < CHAPTERS_IN_ACT[actOf(state)]) {
+  const act = actOf(state)
+  if (state.chapter < CHAPTERS_IN_ACT[act]) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
-  return beginIntermission(state)
+  return act === 3 ? endCampaign(state) : beginIntermission(state)
 }
 
 /**

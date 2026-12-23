@@ -5945,15 +5945,11 @@ button {
   cursor: zoom-in;
   transition: transform 0.15s ease;
 }
-.am-fate-card:hover:not(:disabled),
+.am-fate-card:hover,
 .am-fate-card:focus-visible {
   transform: translateY(-3px);
   outline: 2px solid var(--gold);
   outline-offset: 2px;
-}
-/* An Act III fate is chosen by name only: there is nothing to read. */
-.am-fate-card:disabled {
-  cursor: default;
 }
 .am-act {
   font-family: inherit;
@@ -6831,6 +6827,11 @@ button {
   height: auto;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
 }
+.il-act-art {
+  width: 150px;
+  height: auto;
+  margin-left: auto;
+}
 .il-sub {
   display: block;
   margin-top: 4px;
@@ -7505,7 +7506,45 @@ button {
 .gos-runner .gos-next-act {
   text-align: center;
 }
-/* Campaign: the Fate card and the Act II objective card's two sides each player goes on with.
+/* Campaign, at its end: a player's three acts, a row each: the act, the fate, the Power. */
+.gos-acts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.gos-acts li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.gos-act-fate em {
+  display: block;
+  font-size: 11.5px;
+  font-style: normal;
+  color: #c9b8f5;
+}
+.gos-act-fate em.done {
+  color: #8fd18f;
+}
+.gos-act-power {
+  color: var(--gold);
+  text-align: right;
+  white-space: nowrap;
+}
+.gos-runner .gos-acts {
+  align-self: stretch;
+  gap: 4px 8px;
+  font-size: 11px;
+}
+.gos-runner .gos-act-fate em {
+  font-size: 10.5px;
+}
+/* Campaign: the Fate card and the next act's objective card's two sides each player goes on with.
    The Fate card is the taller, so the cards stand on one line and their names sit level. */
 .gos-act-two {
   display: flex;

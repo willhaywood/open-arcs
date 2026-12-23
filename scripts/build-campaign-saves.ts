@@ -1001,7 +1001,68 @@ function actTwo(): Parked[] {
   throw new Error('no game reached Act II under the development option')
 }
 
-/** "red the Pirate, yellow the Blight Speaker, ...": the fates of Act II, chosen or being played. */
+/**
+ * Act III, under the development option, as none of its fates is built (docs/30 PR T1): a four-fate
+ * game played to the campaign's end, on a choice of a fate for Act III with a fate to keep among
+ * the cards, then on the stop between Acts II and III, then on the campaign's last question, where
+ * every choice ends it. Of the games that have all three, the one with the most objectives
+ * completed, a fate of Act I kept throughout counting as one more.
+ */
+function actThree(): Parked[] {
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', yellow: 'believer', blue: 'magnate', white: 'founder' }
+  let best: { score: number; saves: Parked[] } | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = recordRulesVersion(
+      campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS, fates), dev: { dealUnbuiltFates: true } }),
+    )
+    let r = startGame(options, registry)
+    let choosing: Parked | undefined
+    let between: RuleResult | undefined
+    let last = r
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      last = r
+      const { state } = r
+      const held = campaignState(state).fates[ask.faction]
+      const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === held)
+      if (kept !== undefined && state.act === 2 && choosing === undefined) {
+        const drawn = ask.actions.filter((a) => a !== kept).map((a) => FATE[a['fate'] as FateId].name)
+        choosing = {
+          file: 'act-three-choose.json',
+          what: `${ask.faction}, who completed the ${FATE[held!].name}'s objective in Act II, choosing a fate for Act III: to keep it, or the ${drawn.join(' or the ')}`,
+          seed,
+          options,
+          result: r,
+        }
+      }
+      if (state.act === 2 && ask.actions.some((a) => a.type === 'campaign/act-setup')) between = r
+      r = applyExternal(r, kept ?? summiteer(ask, seed, i), registry)
+    }
+    if (r.continue.kind !== 'gameOver' || r.state.act !== 3 || choosing === undefined || between === undefined) continue
+    const ends = last.continue.kind === 'ask' && last.continue.actions.every((a) => applyExternal(last, a, registry).continue.kind === 'gameOver')
+    const done = Object.values(campaignState(r.state).resolutions).flatMap((cards) => cards ?? []).filter((x) => x.completed).length
+    const score = done + (SEATS.some((f) => campaignState(r.state).fates[f] === fates[f]) ? 1 : 0)
+    if (!ends || (best !== undefined && score <= best.score)) continue
+    best = {
+      score,
+      saves: [
+        choosing,
+        { file: 'act-three-begin.json', what: `the stop between Acts II and III, with ${actTwoFates(between.state, 'nextFates')}`, seed, options, result: between },
+        {
+          file: 'act-three-end.json',
+          what: `the last question of the campaign, with ${actTwoFates(last.state, 'fates')}: any choice ends it, and ${r.continue.winners[0]} wins`,
+          seed,
+          options,
+          result: last,
+        },
+      ],
+    }
+  }
+  if (best === undefined) throw new Error('no game kept a fate for Act III and ended on a question where every choice ends the campaign')
+  return best.saves
+}
+
+/** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
 function actTwoFates(state: GameState, from: 'nextFates' | 'fates'): string {
   const fates = campaignState(state)[from]
   return state.factions.map((f) => `${f} the ${FATE[fates[f]!].name}`).join(', ')
@@ -3453,7 +3514,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3498,6 +3559,11 @@ const readme = [
   'played inert: no setup and no objective. `act-two-begin.json` is stopped',
   'between the acts, on Begin Act II; `act-two-chapter-one.json` is the same game in Act II\'s first',
   'chapter.',
+  '',
+  'The `act-three-` games are one game, set up with the same option: no fate is built for Act III, so',
+  'each is played inert. `act-three-choose.json` is a choice of a fate for Act III, with the fate the',
+  'player completed to keep. `act-three-begin.json` is stopped between the acts, on Begin Act III. In',
+  '`act-three-end.json` Act III\'s fourth chapter is about to be scored: any choice ends the campaign.',
   '',
   'The `blight-speaker-` games are set up with the same option, and a player dealt the Blight',
   'Speaker, a fate built for Act II, chose it. The table\'s fates are Act I\'s: the "Parked',

@@ -136,10 +136,20 @@ describe('campaign art', () => {
       'f16/f16-06.webp',
       'f16/f16-07.webp',
       'f16/f16-08.webp',
+      // Their Act III objective cards, which the choice after Act II reads.
+      ...['f09/f09-07', 'f10/f10-11', 'f11/f11-12', 'f12/f12-08', 'f13/f13-12', 'f14/f14-08', 'f15/f15-07', 'f16/f16-17'].flatMap(
+        (card) => [`${card}a.webp`, `${card}b.webp`],
+      ),
     ])
     // An "A" fate built for a player who keeps it has its Act II objective card and that act's
-    // cards too: the Admiral's, below its Act I set.
-    expect(asked.filter((f) => /^f07\//.test(f)).slice(-3)).toEqual(['f07/f07-12a.webp', 'f07/f07-12b.webp', 'f07/f07-13.webp'])
+    // cards too: the Admiral's, below its Act I set. Its Act III objective card comes after.
+    expect(asked.filter((f) => /^f07\//.test(f)).slice(-5)).toEqual([
+      'f07/f07-12a.webp',
+      'f07/f07-12b.webp',
+      'f07/f07-13.webp',
+      'f07/f07-19a.webp',
+      'f07/f07-19b.webp',
+    ])
     expect(asked.filter((f) => /^f0\d\/f0\d-(12|15|20)[ab]\.webp$/.test(f))).toEqual([
       'f01/f01-12a.webp',
       'f01/f01-12b.webp',
@@ -157,6 +167,9 @@ describe('campaign art', () => {
       'f07/f07-12b.webp',
       'f08/f08-20a.webp',
       'f08/f08-20b.webp',
+      // The Caretaker's Act III card has the number the Believer's Act II card has.
+      'f05/f05-20a.webp',
+      'f05/f05-20b.webp',
     ])
     const kept = ['f01/f01-13', 'f04/f04-13', 'f04/f04-14', 'f05/f05-13', 'f05/f05-14', 'f06/f06-16', 'f06/f06-17']
     // The Believer's: Set Doctrine, both sides of the Doctrine card, and Doctrinal Faith.
@@ -169,11 +182,15 @@ describe('campaign art', () => {
     for (const card of kept.map((f) => `${f}.webp`)) {
       expect(asked).toContain(card)
     }
-    // The fates drawn for Act III are chosen after Act II by their Fate cards, and nothing else of
-    // their sets is drawn.
+    // The choice after Act II reads any fate by its Act III objective card. Of the sets of the
+    // fates drawn for Act III, that and the Fate card are all that is drawn.
     expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f))).toEqual(
-      [17, 18, 19, 20, 21, 22, 23, 24].map((n) => `fate/fate${n}.webp`),
+      [17, 18, 19, 20, 21, 22, 23, 24].flatMap((n) => [`fate/fate${n}.webp`, `f${n}/f${n}-01a.webp`, `f${n}/f${n}-01b.webp`]),
     )
+    for (const card of ['f01/f01-22', 'f08/f08-29', 'f09/f09-07', 'f16/f16-17']) {
+      expect(asked).toContain(`${card}a.webp`)
+      expect(asked).toContain(`${card}b.webp`)
+    }
   })
 
   it('the deploy keeps exactly the cards the screen asks for, in both of its jobs', () => {
