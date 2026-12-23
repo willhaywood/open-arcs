@@ -15,6 +15,7 @@
  */
 
 import {
+  BLIGHT_SOCIETY,
   BOOK_OF_LIBERATION,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
@@ -46,6 +47,7 @@ import {
   REDEEMER_RELIC_FENCE,
   REFUGEES,
   SONG_OF_THE_BANNER,
+  SPORE_GUIDES,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
   THE_PRODIGAL_ONE,
@@ -82,6 +84,7 @@ import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
+import { BLIGHTKIN_AMBITION } from './naturalist.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
@@ -621,7 +624,15 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     when: 'at the end of each chapter',
   },
-  naturalist: { name: 'Naturalist', set: 21, cards: [] },
+  naturalist: {
+    name: 'Naturalist',
+    objective: 'Live in the Garden',
+    set: 21,
+    cards: [BLIGHT_SOCIETY, SPORE_GUIDES],
+    laws: [{ id: BLIGHTKIN_AMBITION, name: 'Blightkin Ambition' }],
+    advances: ['1 for each system they control that has fresh Blight, if they win Blightkin, or it is not declared'],
+    when: 'at the end of each chapter',
+  },
   'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
   conspirator: { name: 'Conspirator', set: 23, cards: [] },
   judge: { name: 'Judge', set: 24, cards: [] },

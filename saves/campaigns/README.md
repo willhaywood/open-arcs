@@ -328,6 +328,15 @@ Material they took in their Captives, or keep it. In `guardian-chapter.json` and
 `guardian-wins.json` the next click scores the chapter. The first advances the Guardian's objective
 by both its counts, and the second wins them the campaign.
 
+The `naturalist-` games are games of four, which go on into Act III with no option, and have a
+player who took the Naturalist. In `naturalist-setup.json` the next click sets them up. In
+`naturalist-move.json` their ships are about to move, and the rows on the map are how much of the
+Blight goes too. `naturalist-seed.json` is Seed's roll: click a system of the cluster on the map, or
+return an agent from the Court to change it. `naturalist-crises.json` asks, on the map's hint bar,
+whether to spend a Psionic to prevent the Blight Crises in the systems marked. In
+`naturalist-chapter.json` and `naturalist-wins.json` the answer the table names ends the chapter.
+The first advances their objective, with Blightkin won, and the second wins them the campaign.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -496,6 +505,12 @@ by both its counts, and the second wins them the campaign.
 | `guardian-vault.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue, the Guardian, has taken 3 Material, and may put any of them in their Captives | 18 | 1110 |
 | `guardian-chapter.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: blue's Build Starport in 1-Arrow scores it, and red, the Guardian, advances their objective 3 for 1 Fuel in their Captives with Tyrant won, and controlling 2 Material and Fuel planets with Edenguard not declared, with 15 to go | 2 | 1145 |
 | `guardian-wins.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 4: yellow's Confirm scores it, and blue, the Guardian, wins the campaign with their final objective complete | 34 | 1522 |
+| `naturalist-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III's setup in a game of four: yellow's Keep your Flagship sets up yellow, the Naturalist, among the four fates | 1 | 1198 |
+| `naturalist-move.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 4: ships of white, the Naturalist, are about to move to 6-Gate, and may bring any of 2 Blight | 26 | 2071 |
+| `naturalist-seed.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: white, the Naturalist, has rolled 4 for Seed, and may return an agent from the Court to change it | 2 | 1602 |
+| `naturalist-crises.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Crises in Act III, chapter 4: red, the Naturalist, may spend a Psionic to prevent 2 of the 7 Blight Crises | 37 | 1618 |
+| `naturalist-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: blue's Repair Ship in 6-Gate scores it, and yellow, the Naturalist, advances their objective 2 for controlling 2 systems with fresh Blight, with Blightkin won, with 10 to go | 1 | 1745 |
+| `naturalist-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 4: white's Repair Ship in 2-Hex scores it, and yellow, the Naturalist, wins the campaign with their final objective complete | 6 | 2284 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

@@ -92,6 +92,7 @@ export const structuralFitness: Fitness = (observed, self, ambition) => {
        */
       return 1 + metric(observed, self, ambition) * 1.2 + mine('Ship') * 0.2
     case 'Edenguard':
+    case 'Blightkin':
       // A mode's ambition, and no bot plays a mode.
       return 0
   }
@@ -169,6 +170,7 @@ const HOLDING: Readonly<Record<Ambition, string>> = {
   Warlord: 'trophies',
   Tyrant: 'captives',
   Edenguard: 'Material and Fuel planets',
+  Blightkin: 'systems with fresh Blight',
 }
 
 /** The narration seed. `because` lines build on this, so it is written for a player. */

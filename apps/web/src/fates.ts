@@ -31,6 +31,7 @@ import {
   MAGNATE_ACT_TWO_OBJECTIVE,
   MAGNATE_OBJECTIVE,
   MONOPOLIES,
+  NATURALIST_OBJECTIVE,
   OVERLORD_OBJECTIVE,
   PACIFIST_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
@@ -54,6 +55,7 @@ import {
   resolutionOf,
   standing,
   subduedNow,
+  tendedNow,
 } from '@arcs/campaign'
 import type { Act, FateId, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
@@ -146,6 +148,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
     overlord: OVERLORD_OBJECTIVE,
     redeemer: REDEEMER_OBJECTIVE,
     guardian: GUARDIAN_OBJECTIVE,
+    naturalist: NATURALIST_OBJECTIVE,
   },
 }
 
@@ -209,6 +212,7 @@ const NOW: Readonly<Partial<Record<FateId, (state: GameState, faction: FactionId
   overlord: (state, faction) => worthNow(overlordScore(state, faction)),
   redeemer: (state, faction) => worthNow(subduedNow(state, faction)) + shatterNow(state, faction),
   guardian: (state, faction) => worthNow(guardedNow(state, faction)),
+  naturalist: (state, faction) => worthNow(tendedNow(state, faction)),
 }
 
 /** What the Relics a Redeemer has would add, one by one, to what the chapter's end is worth. */

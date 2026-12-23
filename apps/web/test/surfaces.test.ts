@@ -271,6 +271,11 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/witness-pick', 'campaign/witness-move', 'campaign/witness-along']) {
       expect(lone(type), type).toBe('map')
     }
+    // The Naturalist's Blight moves the same way, and Seed's system, and what changes its roll.
+    for (const move of ['pick', 'move', 'along']) expect(lone(`campaign/blight-${move}`), move).toBe('map')
+    for (const step of ['place', 'change', 'nothing']) expect(lone(`campaign/seed-${step}`), step).toBe('map')
+    // The Crises to prevent are systems on the map.
+    expect(lone('campaign/blight-prevent')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.
     expect(lone('campaign/claim-fief')).toBe('shelf')
     // The kept Caretaker's Librarians: the card that refilled the Court, to attach a lore card to or

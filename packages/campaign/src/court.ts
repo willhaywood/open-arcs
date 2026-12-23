@@ -78,6 +78,7 @@ import {
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { blightToPlace } from './blight.js'
+import { scrapForBlight } from './naturalist.js'
 import { Favors, trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
 import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.js'
@@ -1140,12 +1141,14 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
       destroyed += 1
     }
   }
+  const cleared: GameState = {
+    ...said(state, `${faction} destroyed ${destroyed} damaged Blight in cluster ${cluster} (Blight Looms)`),
+    figures,
+    damaged,
+  }
   return {
-    state: {
-      ...said(state, `${faction} destroyed ${destroyed} damaged Blight in cluster ${cluster} (Blight Looms)`),
-      figures,
-      damaged,
-    },
+    // Which costs a holder of Blight Society an agent (`naturalist.ts`).
+    state: destroyed > 0 ? scrapForBlight(cleared, faction) : cleared,
     continue: C.then(done(faction, BLIGHT_LOOMS, action['then'])),
   }
 }

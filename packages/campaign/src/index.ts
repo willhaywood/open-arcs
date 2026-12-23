@@ -164,6 +164,7 @@ export {
   guardedNow,
   vaultHolder,
 } from './guardian.js'
+export { BLIGHTKIN_AMBITION, NATURALIST_ACT_THREE, NATURALIST_OBJECTIVE, gardens, tendedNow } from './naturalist.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
   ARMISTICES,

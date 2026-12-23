@@ -114,6 +114,7 @@ export const BLOCKED_BY: Readonly<Record<Ambition, readonly Resource[]>> = {
   Warlord: ['Weapon'],
   Keeper: ['Relic'],
   Empath: ['Psionic'],
+  Blightkin: ['Psionic'],
 }
 
 /** "Appeal to Your Supporters": 2 for a win where no Outrage blocks it, else nothing. */

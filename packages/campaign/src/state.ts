@@ -323,6 +323,11 @@ export interface CampaignState {
    * (`movement.ts`). Never true in a state a player is asked about.
    */
   readonly escorting: boolean
+  /**
+   * True only while a move that Blight goes with is being made (`blight-move.ts`), which no gate
+   * lets run on. Never set in a state a player is asked about.
+   */
+  readonly blightAlong: true | undefined
   /** The last roll of the event dice, if there has been one (`events.ts`). */
   readonly lastEvent: EventRoll | undefined
   /** The Imperial Policy: the Govern the Imperial Reach card on top. Rolled when setup ends. */
@@ -475,6 +480,11 @@ export interface CampaignState {
    */
   readonly vault: VaultKept | undefined
   /**
+   * The holder of Blight Society who has harmed Blight with the hits they are dealing, and scraps
+   * an agent for it once they confirm the damage (`naturalist.ts`). Undefined at every other time.
+   */
+  readonly blightHarmed: FactionId | undefined
+  /**
    * The players whose cities the Oath of Peace sent home, to settle their slots, and what play was
    * about to do when the first was asked (`peacekeeper.ts`). Undefined at every other time.
    */
@@ -626,6 +636,7 @@ const NOT_STARTED: CampaignState = {
   firstRegent: undefined,
   imperialClusters: [],
   escorting: false,
+  blightAlong: undefined,
   lastEvent: undefined,
   policy: 'peace',
   council: 'decided',
@@ -656,6 +667,7 @@ const NOT_STARTED: CampaignState = {
   edicts: undefined,
   arsenal: undefined,
   vault: undefined,
+  blightHarmed: undefined,
   oathSettles: undefined,
   seats: undefined,
   feudal: undefined,

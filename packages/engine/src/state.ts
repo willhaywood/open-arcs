@@ -170,8 +170,9 @@ export interface RuleHooks {
   readonly warlordCountsWeapons?: (state: GameState) => boolean | undefined
   /**
    * What `faction` counts toward an ambition the base game does not have (`ADDED_AMBITIONS`): the
-   * campaign's Edenguard, the Material and Fuel planets they control. It is declared, ranked and
-   * paid as any other. With no answer, nothing.
+   * campaign's Edenguard, the Material and Fuel planets they control, and its Blightkin, the
+   * systems with fresh Blight they do. It is declared, ranked and paid as any other. With no
+   * answer, nothing.
    */
   readonly ambitionCount?: (state: GameState, faction: FactionId, ambition: Ambition) => number | undefined
   /**
@@ -477,9 +478,10 @@ export interface Lead {
 export const AMBITIONS = ['Tycoon', 'Tyrant', 'Warlord', 'Keeper', 'Empath'] as const
 /**
  * The ambitions a mode adds, each declared in place of one of the five: the campaign's Edenguard,
- * for Tycoon. What a player counts toward one is the mode's to say (`RuleHooks.ambitionCount`).
+ * for Tycoon, and its Blightkin, for Empath. What a player counts toward one is the mode's to say
+ * (`RuleHooks.ambitionCount`).
  */
-export const ADDED_AMBITIONS = ['Edenguard'] as const
+export const ADDED_AMBITIONS = ['Edenguard', 'Blightkin'] as const
 export type Ambition = (typeof AMBITIONS)[number] | (typeof ADDED_AMBITIONS)[number]
 
 /** An ambition value box: `high` power to first place, `low` to second. */

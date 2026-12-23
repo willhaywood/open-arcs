@@ -410,6 +410,23 @@ const MAP = [
   'campaign/witness-pick',
   'campaign/witness-move',
   'campaign/witness-along',
+  /*
+   * Campaign: the Blight a holder of Blight Society moves (`blight-move.ts`), chosen as Witnesses
+   * are: by itself, or a row of the ship picker for each mix of fresh and damaged that may go.
+   */
+  'campaign/blight-pick',
+  'campaign/blight-move',
+  'campaign/blight-along',
+  /*
+   * Campaign: the Naturalist's Seed (`naturalist.ts`). The system is a pick in the cluster rolled,
+   * and the hint bar has the agents that change the roll, or a cluster with no system to pick.
+   */
+  'campaign/seed-place',
+  'campaign/seed-change',
+  'campaign/seed-nothing',
+  // Campaign: whether Blight Society's holder spends a Psionic to prevent the Blight Crises where
+  // their ships are. The map marks those systems (`event-step.ts`), and the hint bar asks.
+  'campaign/blight-prevent',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

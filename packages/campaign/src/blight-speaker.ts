@@ -52,6 +52,7 @@ import {
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { blightToPlace } from './blight.js'
+import { scrapForBlight } from './naturalist.js'
 import type { FateAct } from './fate-acts.js'
 import { FLEET_REPLENISHED, performReplenish, replenishNext as replenish } from './replenish.js'
 import { campaignState, withCampaignState } from './state.js'
@@ -292,7 +293,8 @@ function performSpawn(state: GameState, action: Action, advance: Advance): RuleR
   // The objective is the Blight Speaker's in Act II, whoever holds the card.
   const moves = state.act === 2 && campaignState(state).fates[faction] === 'blight-speaker'
   return {
-    state: moves ? advance(spawned, faction, FOR_A_SPAWN, 'Spawn') : spawned,
+    // Spawn damages a Blight, which costs a holder of Blight Society an agent (`naturalist.ts`).
+    state: scrapForBlight(moves ? advance(spawned, faction, FOR_A_SPAWN, 'Spawn') : spawned, faction),
     continue: C.then(action['then'] as Action),
   }
 }

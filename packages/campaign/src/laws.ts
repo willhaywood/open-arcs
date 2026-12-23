@@ -43,6 +43,7 @@ import {
   memberBuildsIn,
   memberUses,
 } from './commonwealth.js'
+import { blightMoves, blightTended } from './blight-move.js'
 import { campaignCourtSlots } from './court.js'
 import { doctrineSides, idealForbids, placeIdeal } from './doctrine.js'
 import { frozenOf, trustHolding } from './edicts.js'
@@ -97,6 +98,7 @@ import { imperialFighting, regentAttack } from './regent-battle.js'
 import { heroOnDeclare } from './peoples-hero.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { liaisonPreludes } from './liaisons.js'
+import { blightkinCount, seedReady } from './naturalist.js'
 import { ireForbids, ireForbidsTax, relicCartelWaits } from './redeemer.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
 import { placingPreludes } from './young-light.js'
@@ -218,8 +220,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   warlordCountsWeapons: warProfiteering,
 
   // Edenguard Ambition: "There is now a new ambition, Edenguard: control the most Fuel and Material
-  // planets" (`guardian.ts`).
-  ambitionCount: edenguardCount,
+  // planets" (`guardian.ts`). And Blightkin Ambition's, of the systems with fresh Blight
+  // (`naturalist.ts`).
+  ambitionCount: (state, faction, ambition) =>
+    edenguardCount(state, faction, ambition) ?? blightkinCount(state, faction, ambition),
 
   // Not a law: the Relic Cartel's discard after scoring is at the same time as the Redeemer's
   // scrap, and may come after it (`redeemer.ts`).
@@ -233,7 +237,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // turn each (`hegemon.ts`), and Hammer Fragments' Repair Hammer while a Fragment stands in a
   // system its holder controls, the Planet Hammer's Prepare and Break World, and the Refugees'
   // Resettle (`planet-breaker.ts`), and Claims of Nobility's Claim Fief while a Court card has none
-  // attached to it (`warden.ts`).
+  // attached to it (`warden.ts`), and Spore Guides' Seed while there is a Blight to place and a
+  // system with none (`naturalist.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
@@ -242,7 +247,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     songReady(state, faction, alt) ??
     hammerReady(state, faction, alt) ??
     worldsReady(state, faction, alt) ??
-    claimReady(state, faction, alt),
+    claimReady(state, faction, alt) ??
+    seedReady(state, faction, alt),
 
   // Not a law: "Broken World planets have no building slots" (`planet-breaker.ts`).
   slotsClosed: isBrokenWorld,
@@ -339,11 +345,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
   // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`), and
-  // so do the Pacifist's Witnesses (`witness-move.ts`).
+  // so do the Pacifist's Witnesses (`witness-move.ts`) and the Blight that Blight Society's holder
+  // controls (`blight-move.ts`).
   moveExtras: (state, faction, then) => [
     ...imperialMoves(state, faction, then),
     ...flagshipMoves(state, faction, then),
     ...witnessMoves(state, faction, then),
+    ...blightMoves(state, faction, then),
   ],
 
   // Not a law: Song of the Banner, "You may move between planets with Banners as if they were
@@ -540,7 +548,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Imperial ships where the Presence Law lets it command them (anywhere, for Imperial
    * Officers' holder on their turn), and whoever controls a system repairs the Free buildings in it.
    * So does a Member of the Commonwealth, wherever the Empire does not control them
-   * (`commonwealth.ts`).
+   * (`commonwealth.ts`). And Blight Society's holder repairs the Blight they control
+   * (`blight-move.ts`).
    */
   mayRepair(state, faction, piece) {
     const s = systemOf(state, piece)
@@ -550,6 +559,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
       return isRegent(state, faction) && (present(state, faction, s) || commandsAnywhere(state, faction))
     }
     if (owner === 'free') return rules(state, faction, s) || memberUses(state, faction, s)
+    if (owner === 'blights') return blightTended(state, faction, s).length > 0
     return undefined
   },
 
@@ -601,9 +611,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * Blight in the gate, fresh or damaged, ends anyone's run (campaign rulebook p19), except Spore
    * Ships' holder's: "When you take a Catapult move, Blight no longer ends it." The card lifts the
-   * Blight's stop and nothing else, so its holder's run still ends where a law above ends it.
+   * Blight's stop and nothing else, so its holder's run still ends where a law above ends it. A
+   * move that brings Blight along is no Catapult move, whoever makes it (`blight-move.ts`).
    */
   endsCatapult(state, faction, gate) {
+    if (campaignState(state).blightAlong === true) return true
     if (present(state, 'blights', gate) && !hasGuild(state, faction, SPORE_SHIPS)) return true
     if (!isRegent(state, faction)) return rules(state, 'empire', gate) ? true : undefined
     if (!campaignState(state).escorting) return undefined

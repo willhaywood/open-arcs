@@ -2912,6 +2912,11 @@ button {
   text-align: center;
   line-height: 2.1;
 }
+/* Over the map's top edge, for what is to be clicked at its foot (Board.tsx, `seedBar`). */
+.board-hint.top {
+  top: 10px;
+  bottom: auto;
+}
 /*
  * The declare hint where an ambition flag could cover its way out (Board.tsx, `clearOfFlags`): it
  * ends left of the flags, centered in the room that leaves, and wraps as `.wide` does if it must.

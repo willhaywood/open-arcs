@@ -9,7 +9,8 @@
  * Ideals of a Believer kept for Act II, with the ambitions they close. And a kept Magnate's: a
  * Monopoly's supply on its row, the War Profiteer marker, and who has each in the supply below.
  *
- * And the Guardian's sixth ambition, Edenguard: its tile in the art, its row, and what its lore
+ * And the ambitions added for Act III, the Guardian's Edenguard and the Naturalist's Blightkin:
+ * each one's tile in the art, its row, and what the Guardian's lore
  * closes.
  *
  * Rendered to markup, with no browser.
@@ -31,7 +32,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { ambitionLayout } from '../src/ambition-layout.js'
-import { AmbitionTrack, closedAmbitions, edenguardTip, monopolyTip, supplyClaims, warlordTip } from '../src/components/AmbitionTrack.js'
+import { AmbitionTrack, blightkinTip, closedAmbitions, edenguardTip, monopolyTip, supplyClaims, warlordTip } from '../src/components/AmbitionTrack.js'
 import { hasEmpire } from '../src/components/EmpireSheet.js'
 import { gameRegistry } from '../src/registry.js'
 
@@ -199,6 +200,43 @@ describe("the Guardian's Edenguard", () => {
     // A card that declares another ambition closes nothing, and Tycoon is open to everyone else.
     expect(closedAmbitions(state, asks('yellow', 'Tyrant'))).toEqual([])
     expect(closedAmbitions(state, asks('red', 'Tycoon', 'Edenguard'))).toEqual([])
+  })
+})
+
+describe("the Naturalist's Blightkin", () => {
+  const base = campaign()
+  const added = (...names: Ambition[]): readonly Ambition[] =>
+    AMBITIONS.flatMap((a): readonly Ambition[] => [a, ...names.filter((n) => (n === 'Edenguard' ? 'Tycoon' : 'Empath') === a)])
+  const px = (ambitions: readonly Ambition[], a: Ambition): number => {
+    const layout = ambitionLayout(ambitions)
+    return Math.round(layout.row(a) * layout.height)
+  }
+
+  it('has its tile at the foot of the art, under Empath, and moves no other box', () => {
+    const layout = ambitionLayout(added('Blightkin'))
+    const [tile] = layout.tiles
+    expect(layout.slices).toEqual([{ from: 0, to: 1224, down: 0 }])
+    expect([tile!.top, layout.height, layout.width * layout.height]).toEqual([1224, 1224 + tile!.height, 1224])
+    for (const a of AMBITIONS) expect(px(added('Blightkin'), a)).toBe(px(AMBITIONS, a))
+    expect(px(added('Blightkin'), 'Blightkin')).toBe(Math.round(1224 + tile!.height / 2))
+  })
+
+  it('goes with the Edenguard, each under its own box', () => {
+    const both = added('Edenguard', 'Blightkin')
+    const layout = ambitionLayout(both)
+    expect(layout.tiles.map((t) => [t.ambition, t.top])).toEqual([['Edenguard', 425], ['Blightkin', 1224 + layout.tiles[0]!.height]])
+    expect(layout.slices.map((s) => s.to - s.from).reduce((sum, h) => sum + h, 0)).toBe(1224)
+    const order = both.map((a) => px(both, a))
+    expect(order).toEqual([...order].sort((x, y) => x - y))
+    const markup = renderToStaticMarkup(createElement(AmbitionTrack, { state: { ...base, act: 3, ambitions: both } }))
+    expect(markup.match(/class="ambition-tile"/g)).toHaveLength(2)
+    expect(markup).toContain('data-tip="Edenguard: control the most Material and Fuel planets.')
+    expect(markup).toContain('data-tip="Blightkin: control the most systems with fresh Blight.')
+  })
+
+  it('says what it counts, and what each player has', () => {
+    const state: GameState = { ...base, ambitions: added('Blightkin') }
+    expect(blightkinTip(state)).toMatch(/^Blightkin: .* declares Empath may declare it instead\. Now: red \d, yellow \d, blue \d, white \d\.$/)
   })
 })
 

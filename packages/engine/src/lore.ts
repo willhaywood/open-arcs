@@ -148,6 +148,12 @@ export const GREEN_VAULT = 'f20-02'
 export const IRE_OF_THE_TYCOONS = 'f20-03'
 
 /**
+ * Blight Society, the Naturalist's lore for Act III. What its holder may do with the Blight, and
+ * what harming it costs them, are the campaign's to say (docs/30 section 6.5).
+ */
+export const BLIGHT_SOCIETY = 'f21-02'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -166,6 +172,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(IRE_OF_THE_KEEPERS, 'Ire of the Keepers', 'fate'),
   lore(GREEN_VAULT, 'Green Vault', 'fate'),
   lore(IRE_OF_THE_TYCOONS, 'Ire of the Tycoons', 'fate'),
+  lore(BLIGHT_SOCIETY, 'Blight Society', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

@@ -28,6 +28,7 @@ import {
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
+  BLIGHT_SOCIETY,
   GREEN_VAULT,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
@@ -47,6 +48,7 @@ import {
   IMPERIAL_OFFICERS,
   INFORMANTS,
   FAITHFUL_DISCIPLES,
+  SPORE_GUIDES,
   SPORE_SHIPS,
   OATH_OF_PEACE,
   OVERLORD_SYCOPHANTS,
@@ -149,6 +151,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       ...REFUGEES,
       OVERLORD_SYCOPHANTS,
       REDEEMER_RELIC_FENCE,
+      SPORE_GUIDES,
     ])
   })
 
@@ -260,6 +263,17 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(() => advance(holding(base(), 'red', SPORE_SHIPS), take, registry)).toThrow('Spawn is not resolved by the base rules')
   })
 
+  it("the Naturalist's cards: Spore Guides, a protected Psionic Guild card, and Blight Society, lore", () => {
+    expect(courtCard(SPORE_GUIDES)).toMatchObject({ id: 'f21-03', name: 'Spore Guides', kind: 'guild', suit: 'Psionic', keys: 0 })
+    expect(isProtected(SPORE_GUIDES)).toBe(true)
+    expect(loreCard(BLIGHT_SOCIETY)).toEqual({ id: 'f21-02', name: 'Blight Society', set: 'fate' })
+    // Seed is a Build, open where a mode has Blight to place, and the mode's to resolve.
+    expect(FATE_ALTS.find((a) => a.id === 'seed')).toMatchObject({ card: SPORE_GUIDES, on: 'Build' })
+    expect(altsFor(holding(base(), 'red', SPORE_GUIDES), 'red', 'Build').map((a) => a.id)).not.toContain('seed')
+    const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'seed', then: THEN }
+    expect(() => advance(holding(base(), 'red', SPORE_GUIDES), take, registry)).toThrow('Seed is not resolved by the base rules')
+  })
+
   it("the Pirate's cards: the Pirate Fleet, a protected Weapon Guild card, and the Pirate Hoard, lore", () => {
     expect(courtCard(PIRATE_FLEET)).toMatchObject({ id: 'f12-03', name: 'Pirate Fleet', kind: 'guild', suit: 'Weapon', keys: 0 })
     expect(isProtected(PIRATE_FLEET)).toBe(true)
@@ -317,6 +331,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       IRE_OF_THE_KEEPERS,
       GREEN_VAULT,
       IRE_OF_THE_TYCOONS,
+      BLIGHT_SOCIETY,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

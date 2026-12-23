@@ -2907,6 +2907,9 @@ function offerGuildAlt(
     // And Spore Ships' Spawn.
     case 'spawn':
       throw new Error('Spawn is not resolved by the base rules')
+    // And Spore Guides' Seed.
+    case 'seed':
+      throw new Error('Seed is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

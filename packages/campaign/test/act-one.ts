@@ -1,8 +1,8 @@
 /**
  * Where a whole game of Act I, or of Acts I and II, ends. A game goes on into the next act once as
  * many of its new fates are built as it has players (docs/24 section 7, rule 4), so its Act I is
- * over at the stop between the acts. With three of Act III's built, a game of two or three has its
- * Act II over at the next stop, in the same way, and one of four ends there (docs/30 section 4.1).
+ * over at the stop between the acts. With four of Act III's built, a game of any size has its Act
+ * II over at the next stop, in the same way (docs/30 section 4.1).
  */
 
 import type { RuleResult } from '@arcs/engine'
