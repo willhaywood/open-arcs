@@ -32,7 +32,7 @@
 
 import { FATE, demandCards, faithInForce, fateInfo, giveable, heroOutrages, tiedForFirst } from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
-import { Location, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName } from '@arcs/engine'
+import { FACTION_IDS, Location, colorWord, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName, withArticle } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -116,6 +116,9 @@ const TITLES: Record<string, string> = {
   'campaign/stone-take': 'Stone-Speakers',
   'campaign/spy-give': 'Informants',
   'campaign/spy-return': 'Informants',
+  'campaign/manipulate': 'Mind Managers',
+  'campaign/manipulate-take': 'Mind Managers',
+  'campaign/manipulate-give': 'Mind Managers',
   'campaign/pirate-stash': 'Pirate Hoard',
   'campaign/arsenal': 'Arsenal Keepers',
   'campaign/vault': 'Green Vault',
@@ -148,6 +151,12 @@ function tileResource(a: Action): string {
   if (typeof r === 'string') return r
   const token = a['token']
   return typeof token === 'string' ? parseResourceToken(token).resource : 'Material'
+}
+
+/** A Captive to return, by its owner's name: `Blue ship`, `Imperial ship`. */
+function captiveOf(id: string): string {
+  const { color, piece } = parseFigureId(id)
+  return `${(FACTION_IDS as readonly string[]).includes(color) ? playerName(color) : colorWord(color)} ${piece.toLowerCase()}`
 }
 
 /** A player's name on their color. */
@@ -351,6 +360,10 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       a !== decline,
   )
   const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
+  const captives = new Map<string, Action[]>()
+  for (const a of tiles) {
+    if (typeof a['captive'] === 'string') captives.set(a['captive'], [...(captives.get(a['captive']) ?? []), a])
+  }
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
   // People's Hero shows every Outrage the player has: these are the ones it cannot clear now.
   const hero = tiles.some((a) => a.type === 'campaign/hero-clear')
@@ -410,7 +423,22 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           </span>
         </div>
 
-        {tiles.length > 0 ? (
+        {/* Press Gang, where the player picks the Captive too: a row of resources for each kind. */}
+        {[...captives].map(([captive, forIt]) => (
+          <section key={captive} className="am-captive">
+            <span>Return {withArticle(captiveOf(captive))}</span>
+            <div className="am-tiles">
+              {forIt.map((a) => (
+                <button key={tileResource(a)} type="button" className="am-tile" title={named(String(a['label']))} onClick={() => store.apply(a)}>
+                  <img src={asset(`game-assets/icon/${tileResource(a).toLowerCase()}.webp`)} alt="" />
+                  <span>Gain {tileResource(a)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+
+        {tiles.length > 0 && captives.size === 0 ? (
           <div className="am-tiles">
             {tiles.map((a, i) => {
               const r = tileResource(a)

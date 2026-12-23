@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  AGAINST_HEGEMONY,
   ARSENAL_KEEPERS,
   BASE_COURT,
   BOOK_OF_LIBERATION,
@@ -36,6 +37,7 @@ import {
   GREEN_VAULT,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
+  HAPPY_HOSTS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_COUNCIL,
   IRE_OF_THE_KEEPERS,
@@ -45,6 +47,7 @@ import {
   LORE,
   Location,
   MERCHANT_LEAGUE,
+  MIND_MANAGERS,
   MINING_INTEREST,
   PARADE_FLEETS,
   PASSAGE_STORMS,
@@ -160,6 +163,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       CONSPIRATOR_FARSEERS,
       SPORE_GUIDES,
       THE_ARBITER,
+      HAPPY_HOSTS,
     ])
   })
 
@@ -280,6 +284,20 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(altsFor(holding(base(), 'red', SPORE_GUIDES), 'red', 'Build').map((a) => a.id)).not.toContain('seed')
     const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'seed', then: THEN }
     expect(() => advance(holding(base(), 'red', SPORE_GUIDES), take, registry)).toThrow('Seed is not resolved by the base rules')
+  })
+
+  it("the Hegemon's cards for Act III: Happy Hosts and Mind Managers, protected Guild cards, and Against Hegemony", () => {
+    expect(courtCard(HAPPY_HOSTS)).toMatchObject({ id: 'f10-12', name: 'Happy Hosts', kind: 'guild', suit: 'Weapon', keys: 0 })
+    expect(courtCard(MIND_MANAGERS)).toMatchObject({ id: 'f10-06', name: 'Mind Managers', kind: 'guild', suit: 'Psionic', keys: 0 })
+    expect([HAPPY_HOSTS, MIND_MANAGERS].map(isProtected)).toEqual([true, true])
+    expect(courtCard(AGAINST_HEGEMONY)).toMatchObject({ id: 'f10-09', name: 'Against Hegemony', kind: 'vox' })
+    // Pacify is a Secure and Manipulate an Influence, each open where a mode says so, and the mode's to resolve.
+    for (const [id, card, on] of [['pacify', HAPPY_HOSTS, 'Secure'], ['manipulate', MIND_MANAGERS, 'Influence']] as const) {
+      expect(FATE_ALTS.find((a) => a.id === id)).toMatchObject({ card, on })
+      expect(altsFor(holding(base(), 'red', card), 'red', on).map((a) => a.id)).not.toContain(id)
+      const take: Action = { type: 'action/guild-alt', faction: 'red', alt: id, then: THEN }
+      expect(() => advance(holding(base(), 'red', card), take, registry)).toThrow(/is not resolved by the base rules/)
+    }
   })
 
   it("the Survivalist's card: Vow of Survival, lore", () => {
@@ -505,7 +523,8 @@ describe('the Bargain: Dealmakers’ alternative to Secure', () => {
   const ready = (): GameState => agentsTo(holding(base(), 'red', DEALMAKERS), 'yellow', 2, 1)
 
   it('is the Fate sets\' alternative on Secure, printed on Dealmakers', () => {
-    expect(FATE_ALTS.filter((a) => a.on === 'Secure').map((a) => a.id)).toEqual(['bargain'])
+    // Pacify too, a mode's own on Happy Hosts.
+    expect(FATE_ALTS.filter((a) => a.on === 'Secure').map((a) => a.id)).toEqual(['bargain', 'pacify'])
     expect(guildAlt('bargain')).toMatchObject({ id: 'bargain', card: DEALMAKERS, on: 'Secure' })
     // A Guild card's alt: the holder is found among secured cards, not held lore.
     expect(guildAlt('bargain').source).toBeUndefined()

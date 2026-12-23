@@ -92,11 +92,13 @@ import {
   monopoliesOf,
   monopolist,
   oathForbidsWar,
+  pacifiable,
   objectiveOf,
   openSlots,
   passageControlled,
   passagesOnMap,
   placedConspiracies,
+  plantable,
   planetBreakerOf,
   portalSearch,
   quorumCount,
@@ -120,6 +122,7 @@ import {
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
+  AGAINST_HEGEMONY,
   COMMAND_CHAOS,
   CourtPile,
   DEALMAKERS,
@@ -1905,6 +1908,107 @@ function conspiracy(): Parked[] {
     }
   }
   throw new Error(`not every stop of the Conspirator's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/** The Hegemon kept into Act III. */
+const HOSTS: FateId = 'hegemon'
+
+/**
+ * What a position is worth to the Hegemon. In Act II, Banners on the map, one ready to be planted, and
+ * an ambition being won, which count them twice. In Act III, Captives, damaged ships to capture,
+ * Banners and Power.
+ */
+function heralded(state: GameState, faction: FactionId): number {
+  const banners = bannersOnMap(state)
+  const power = state.power[faction] ?? 0
+  if (state.act === 3) {
+    const captives = contentsOf(state.figures, Location.captives(faction)).length
+    return captives * 6 + pacifiable(state, faction).length * 5 + banners * 4 + power
+  }
+  const winning = state.declared.some((d) => isWinning(state, faction, d.ambition))
+  return banners * 20 + (plantable(state, faction) === undefined ? 0 : 8) + (winning ? 6 : 0) + power / 4
+}
+
+/**
+ * The seeded player, but the Hegemon plants in Act II, uses their cards in Act III, and plays for more
+ * as `gathering` does. And anyone goes after Against Hegemony while it is in the Court.
+ */
+function hosting(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const { state } = r
+  const against = slotsInCourt(state).filter((n) => contentsOf(state.courtCards, CourtPile.slot(n)).some((card) => rulesOf(card) === AGAINST_HEGEMONY))
+  const secure = ask.actions.find((a) => /^action\/(secure|influence)$/.test(a.type) && against.includes(a['slot'] as number))
+  if (secure !== undefined) return secure
+  if (against.length > 0) {
+    const take = ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Secure') ?? ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Influence')
+    if (take !== undefined && (seed + i) % 2 === 0) return take
+  }
+  if (state.act < 2 || campaignState(state).fates[ask.faction] !== HOSTS || ask.actions.length < 2) return summiteer(ask, seed, i)
+  const card = ask.actions.find((a) => a.type === 'campaign/hegemon-plant' || (a.type === 'action/guild-alt' && /^(pacify|manipulate)$/.test(String(a['alt']))))
+  if (card !== undefined) return card
+  return /^(battle|vox|court)/.test(ask.actions[0]!.type) ? summiteer(ask, seed, i) : ruling(ask, r, seed, i, heralded, 10, 1)
+}
+
+/**
+ * The Hegemon kept into Act III (docs/30 PR L1), in games of four where they complete Act II's
+ * objective. The stops are the answer that sets them up; Pacify on offer; the Captives to keep; the
+ * hand Mind Managers looks at; and the ends of a chapter that fulfills one grand ambition, and of one
+ * that fulfills both. The last stop is from a game where they failed: a Banner to take as a Trophy, by
+ * a player who secured Against Hegemony.
+ */
+function happyHosts(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'pacify', 'keep', 'minds', 'one', 'both', 'against'].map((stop) => `happy-hosts-${stop}.json`)
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
+    let r = startGame(options, registry)
+    let hegemon: FactionId | undefined
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `happy-hosts-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      if (r.state.act === 2) hegemon = r.state.factions.find((f) => campaignState(r.state).fates[f] === HOSTS)
+      // A game with nothing left to find in it.
+      if (r.state.act > 1 && hegemon === undefined && of('campaign/choose-fate').length === 0) break
+      const kept = r.state.act === 3 && campaignState(r.state).fates[hegemon!] === HOSTS
+      if (r.state.act === 3 && !kept && found.has(files.at(-1)!)) break
+      if (kept && ask.faction === hegemon) {
+        const who = `${hegemon}, the Hegemon,`
+        const ships = pacifiable(r.state, hegemon).length
+        if (ships > 1 && ask.actions.some((a) => a['alt'] === 'pacify')) {
+          park('pacify', `${when}: ${who} is at a Secure with Pacify on offer, for ${ships} damaged ships they control`)
+        }
+        if (of('campaign/keep-captive').length > 1) {
+          park('keep', `${when}: ${who} picks the Captives to keep before Tyrant is scored: ${ask.actions.map((a) => String(a['label'])).join(', ')}`)
+        }
+        if (of('campaign/manipulate').length > 0) {
+          park('minds', `${when}: ${who} picks whose hand Mind Managers looks at`)
+        }
+      }
+      if (of('campaign/hegemony-take').length > 0) {
+        park('against', `${when}: ${ask.faction} secured Against Hegemony, and may take ${of('campaign/hegemony-take').length === 1 ? 'a Banner they control as a Trophy' : `Banners at ${of('campaign/hegemony-take').length} planets as Trophies`}`)
+      }
+      const choice = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === HOSTS)
+      const answer = choice ?? hosting(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      if (said.some((line) => /is the Hegemon: Form One Body/.test(line))) {
+        park('setup', `Act III's setup in a game of four: ${press} sets up ${hegemon}, the Hegemon, whose Act II objective is complete`)
+      }
+      const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+      if (paid !== undefined && r.continue.kind !== 'gameOver') {
+        const [, how, power] = paid as unknown as [string, string, string]
+        park(how, `the end of ${when}: ${press} scores it, and ${hegemon}, the Hegemon, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the kept Hegemon's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4359,7 +4463,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4754,6 +4858,16 @@ const readme = [
   '`conspirator-chapter.json`, `conspirator-back.json` and `conspirator-wins.json` the answer the table',
   'names ends the chapter. The first advances their objective, the second moves it back, and the third',
   'wins them the campaign.',
+  '',
+  'The `happy-hosts-` games are games of four. In all but the last, the player of the Hegemon completed',
+  'their Act II objective and kept the fate for Act III. In `happy-hosts-setup.json` the next click',
+  'sets them up. In `happy-hosts-pacify.json` they are about to Secure: Pacify, the Happy Hosts chip,',
+  'captures the damaged ships. In `happy-hosts-keep.json` pick on the map\'s hint bar the Captives to',
+  'keep before Tyrant is scored. In `happy-hosts-minds.json` pick the Rival whose hand Mind Managers',
+  'looks at, then the card to take and the card to give. In `happy-hosts-one.json` and',
+  '`happy-hosts-both.json` the answer the table names ends the chapter, whose screen lists the grand',
+  'ambitions. `happy-hosts-against.json` is a game where the Hegemon failed: click a Banner on the map',
+  'to take it as a Trophy, or press Take no more Banners.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

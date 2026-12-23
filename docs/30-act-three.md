@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C8 are built, on their defaults (4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 are built, on their defaults (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -512,8 +512,9 @@ In every PR, beside the full test run and the typecheck:
   Flagship keeps the card, by p29 (`hasPlantingBanners`). Nothing else needed a rule. Uncovering
   Clues is Act II's, and both sides of its Resolution card scrap it. The Pirate's Hoard and Pirate
   Fleet name the Flagships of rivals. The Planet Breaker's cards name none.
-- **Until the Hegemon's Resolution card is applied** (PR L1), a Hegemon who failed keeps Planting
-  Banners as well, under the development option. The card's failed side scraps it.
+- **A Hegemon who failed and keeps the Flagship keeps Planting Banners too.** This document had the
+  failed side of the Resolution card scrap it, and the card does not (PR L1). It scraps the Banners
+  instead, so there is none left to plant unless one comes back.
 - **On the screen:** Resettle and Keep are over the player's own Flagship board, and the map's hint
   bar says what the trade is and carries Keep. The buildings use Build's rings and its City and
   Starport choice, with a Free building named where one is replaced. Each ship is a click on a
@@ -802,6 +803,43 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `conspirator-setup.json`, `conspirator-declare.json`, `conspirator-place.json`,
   `conspirator-refill.json`, `conspirator-guess.json`, `conspirator-chapter.json`,
   `conspirator-back.json` and `conspirator-wins.json`, games of four with no option.
+
+**PR L1** (rules version 45), the Hegemon, in `happy-hosts.ts`, with grand ambitions in
+`grand-ambitions.ts`:
+
+- **Grand ambitions are two tests on the fate's entry** (`FateAct.grandAmbitions`), each a function
+  of the table as the scoring began and of this chapter's places. `ambition/score` pays them in the
+  same action. What each came to, and why, is kept until the next scoring (`grandScored`), for the
+  chapter's screen and the end of the campaign. The two fates that fulfill theirs by choice add a
+  question of their own with their PRs.
+- **"No Rival wins"** (`noRivalWon` in `grand-tests.ts`) is met by an ambition nobody declared, by
+  one nobody was first in, by a tie, and by the player's own win.
+- **"More than the chapter's number"** is strictly more: 2 Banners in chapter 1.
+- **The Resolution card is applied on both sides.** The failed side scraps every Banner that is not
+  on the map: those in the supply, among Trophies and on Breaking Worlds.
+- **Pacify takes every such ship at once.** Control is the turn's own, so a Regent's command of
+  Imperial ships counts. It secures no card, and to capture is not to harm, so no law on harm stands
+  in the way (inference).
+- **Captives kept have one rule for both cards** (`kept-captives.ts`). Happy Hosts gives 1 for each
+  Banner in a system its holder controls or nobody does, Vow of Survival 1 for each Bunker, and a
+  player with both adds them. The most allowed are always kept. Each holder is asked in turn order,
+  and only where there is a choice.
+- **Mind Managers** (Manipulate) needs a Rival with a card in hand and a piece of theirs among the
+  Captives. The card given may be the one taken, and nothing limits its use in a turn. The look
+  cannot be taken back, and its cards are on the holder's own screen only, as Informants' are.
+- **Against Hegemony is scrapped from the Court as soon as no Banner is on the map**, by the
+  campaign's interrupt. It waits while a battle's hits may still be dealt again. When Secured it
+  takes Banners one at a time, and a Hegemon may take their own.
+- **Press Gang and Execute ask which Captive** once a ship is among them, or for a holder of Mind
+  Managers. In any other game they go on taking the first, as before.
+- **On the screen:** the board's bar reads how many of the two are fulfilled as things stand, with
+  each one's reason on hover. While the act is being set up, before a chapter is dealt, they are read
+  for chapter 1 (`grandChapter`). The reader has them as rows with the chart. The end of a chapter
+  lists them under the declared ambitions. The callout (`FateCallout`) shows a marker's moves alone
+  and did not change.
+- **Saves:** `happy-hosts-setup.json`, `happy-hosts-pacify.json`, `happy-hosts-keep.json`,
+  `happy-hosts-minds.json`, `happy-hosts-one.json`, `happy-hosts-both.json` and
+  `happy-hosts-against.json`, games of four with no option.
 
 ## 5. The Act II Resolution cards
 

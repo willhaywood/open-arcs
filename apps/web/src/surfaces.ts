@@ -83,8 +83,8 @@ export function isPublicSurface(surface: Surface): boolean {
  * Intermission, which are chosen secretly (campaign rulebook p6 and p29), and the planet where
  * the Pathfinder's Portal is, which the player to their right chooses secretly. On one screen,
  * that last is covered until the table passes the screen (`SecretCover`), and so is the color of the
- * Conspiracy the Conspirator puts face down. And Farseers' look at a rival's hand, whose labels name
- * that rival's cards and then the looker's own.
+ * Conspiracy the Conspirator puts face down. And Farseers' and Mind Managers' look at a rival's hand,
+ * whose labels name that rival's cards and then the looker's own.
  */
 const PRIVATE_ASKS: readonly string[] = [
   'ambition/farseers-take',
@@ -93,6 +93,9 @@ const PRIVATE_ASKS: readonly string[] = [
   'ambition/farseers-skip',
   'campaign/spy-give',
   'campaign/spy-return',
+  // Mind Managers' look at a rival's hand, and then the holder's own (`happy-hosts.ts`).
+  'campaign/manipulate-take',
+  'campaign/manipulate-give',
   'campaign/keep-fate',
   'campaign/choose-fate',
   // The planet where the Pathfinder's Portal is, which its chooser alone may see (`pathfinder.ts`).
@@ -376,6 +379,8 @@ const MAP = [
   'campaign/hegemon-scrap',
   'campaign/hegemon-spirits',
   'campaign/hegemon-bodies',
+  // Against Hegemony, secured: a Banner its securer controls, taken as a Trophy (`happy-hosts.ts`).
+  'campaign/hegemony-take',
   /*
    * Campaign: the Planet Breaker (`planet-breaker.ts`). Repair Hammer's Fragment, Sycophants'
    * planet, Prepare's planet and a Refugees card's Resettle are system picks, with Cancel or Decline
@@ -623,6 +628,11 @@ const MODAL = [
   // (`PRIVATE_ASKS`): the labels name hand cards.
   'campaign/spy-give',
   'campaign/spy-return',
+  // Campaign: Mind Managers' Manipulate, which rival's hand, the card taken and the card given. The
+  // last two are private as Spy's are.
+  'campaign/manipulate',
+  'campaign/manipulate-take',
+  'campaign/manipulate-give',
   // Campaign setup: which of two drawn Fate cards to keep, drawn as the cards. Private
   // (`PRIVATE_ASKS`): the choice is secret until everyone has made it.
   'campaign/keep-fate',

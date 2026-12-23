@@ -146,13 +146,14 @@ import {
   breaksBunker,
   crisesBegun,
   crisisResolved,
-  forgetKept,
-  keepAsk,
   noteBunkerBroken,
   perform as performSurvivalist,
   settleBunkerBroken,
 } from './survivalist.js'
+import { scoreGrandAmbitions } from './grand-ambitions.js'
+import { perform as performHappyHosts, performHosting } from './happy-hosts.js'
 import { arbiterAsk, perform as performJudge } from './judge.js'
+import { forgetKept, keepAsk, perform as performKeptCaptives } from './kept-captives.js'
 import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
   judgesAsk,
@@ -424,6 +425,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performGuardian,
   performNaturalist,
   performSurvivalist,
+  performKeptCaptives,
+  performHappyHosts,
   performJudge,
   performGateWraith,
   performPassageStorms,
@@ -480,9 +483,10 @@ const ACTIONS = {
       // A chapter's ambitions are about to be scored, which an objective may read the table before.
       // The Commonwealth Ambition marker goes back once they are, and its win moves the Founder's
       // (`commonwealth.ts`). A final objective counts the table as it is now, with the wins and
-      // places it comes out with, and its fate may have more to do before the act is checked. First
-      // The Arbiter's holder gives what they will (`judge.ts`), and then Vow of Survival's picks
-      // the Captives they keep (`survivalist.ts`).
+      // places it comes out with, and its fate may have more to do before the act is checked. Grand
+      // ambitions are tested on that table too, and paid (`grand-ambitions.ts`). First The Arbiter's
+      // holder gives what they will (`judge.ts`), and then the players who keep Captives pick them
+      // (`kept-captives.ts`).
       case 'ambition/score': {
         const gifts = arbiterAsk(state, action)
         if (gifts !== undefined) return { state, continue: gifts }
@@ -493,7 +497,8 @@ const ACTIONS = {
         // The ships on The Dead Live come back, now that every ambition is scored
         // (`gate-wraith.ts`). And the Conspiracies on them are revealed (`conspirator.ts`).
         const revealed = revealConspiracies(before, forgetKept(scored.state))
-        return afterScoring({ ...scored, state: deadReturn(advanceAtScoring(before, revealed)) })
+        const granted = scoreGrandAmbitions(before, revealed)
+        return afterScoring({ ...scored, state: deadReturn(advanceAtScoring(before, granted)) })
       }
       case 'ambition/check-win':
         return performCheckAct(state)
@@ -826,7 +831,8 @@ const ACTIONS = {
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
       // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, the Planet Breaker's
-      // Hammer Fragments, Planet Hammer and Refugees, and the Warden's Claims of Nobility.
+      // Hammer Fragments, Planet Hammer and Refugees, the Warden's Claims of Nobility, the
+      // Naturalist's Spore Guides, and the Hegemon's Happy Hosts and Mind Managers.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
@@ -841,7 +847,7 @@ const ACTIONS = {
         if (takesResettle(action)) return { state, continue: resettleAsk(state, action) }
         if (takesClaim(action)) return { state, continue: claimAsk(state, action) }
         if (takesSeed(action)) return performSeed(state, action)
-        return unhandled(state)
+        return performHosting(state, action) ?? unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':
         return performTeach(state, action)

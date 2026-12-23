@@ -274,8 +274,10 @@ export interface NewGameOptions {
  * 43. In Act III a player who was the Planet Breaker takes no more Hammer Fragments, and a planet
  *     they break does not advance their new fate's objective (docs/30 section 7.3).
  * 44. The Conspirator is built for Act III, who declares with no marker (docs/30 PR C8).
+ * 45. The Hegemon is built for Act III, the first fate kept for it, with two grand ambitions in place
+ *     of an objective, and its Act II Resolution card is applied (docs/30 PR L1).
  */
-export const RULES_VERSION = 44
+export const RULES_VERSION = 45
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

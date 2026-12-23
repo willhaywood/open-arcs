@@ -101,12 +101,13 @@ describe('the Fate cards', () => {
     ])
   })
 
-  it('are built for Act I if they are "A" fates, for Act II if they are "A" or "B" fates, and for Act III the "C" fates so far', () => {
+  it('are built for Act I if they are "A" fates, for Act II if they are "A" or "B" fates, and for Act III the "C" fates and the Hegemon so far', () => {
     for (const fate of FATES) expect(isBuilt(fate, 1), fate).toBe(true)
     for (const fate of [...FATE_SETS.B, ...FATE_SETS.C]) expect(isBuilt(fate, 1), fate).toBe(false)
     const all: readonly FateId[] = [...FATE_SETS.A, ...FATE_SETS.B, ...FATE_SETS.C]
     expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan', 'admiral', 'believer', ...FATE_SETS.B])
-    expect(all.filter((fate) => isBuilt(fate, 3))).toEqual(FATE_SETS.C)
+    expect(all.filter((fate) => isBuilt(fate, 3))).toEqual(['hegemon', ...FATE_SETS.C])
+    expect(all.filter((fate) => isBuilt(fate, 3, 44))).toEqual(FATE_SETS.C)
     expect(all.filter((fate) => isBuilt(fate, 3, 43))).toEqual(FATE_SETS.C.filter((fate) => fate !== 'conspirator'))
     expect(all.filter((fate) => isBuilt(fate, 3, 40))).toEqual(['overlord', 'survivalist', 'redeemer', 'guardian', 'naturalist', 'judge'])
     expect(all.filter((fate) => isBuilt(fate, 3, 39))).toEqual(['overlord', 'survivalist', 'redeemer', 'guardian', 'naturalist'])

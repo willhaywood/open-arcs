@@ -164,6 +164,8 @@ function uprisingSystems(
       // The Hegemon's Song of the Banner: the planet with a Banner it calls on.
       a.type === 'campaign/hegemon-spirits' ||
       a.type === 'campaign/hegemon-bodies' ||
+      // Against Hegemony, secured: the planet of a Banner to take as a Trophy.
+      a.type === 'campaign/hegemony-take' ||
       // The Planet Breaker's Repair Hammer, a Fragment's planet, and Sycophants' ships, a planet of
       // the type of the Outrage provoked; Prepare's planet for the Hammer token, and a Refugees
       // card's Resettle, a planet of its type.
@@ -472,7 +474,7 @@ function barText(a: Action, prompt: string): string {
 
 /**
  * Campaign: a question the hint bar asks whole, with a button for each answer: whose agent a Bunker
- * captures, which Captive its destroyer scraps, which Captives Vow of Survival keeps, what the
+ * captures, which Captive its destroyer scraps, which Captives a player keeps, what the
  * Survivalist does about a Bunker named, which marker the Judge declares with, who has Judge's
  * Chosen, and what a Catapult that breaks a gate loses. Most are asked of a player on another's
  * turn, or on nobody's, so the bar says whom. A Bunker named low on the map is marked, so the bar
@@ -1924,6 +1926,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                     ? 'Call Spirits — click a planet with a Banner to gain 2 of its resource'
                                     : placeType === 'campaign/hegemon-bodies'
                                       ? 'Call Bodies — click a Banner to place 2 fresh ships there'
+                                      : placeType === 'campaign/hegemony-take'
+                                      ? 'Against Hegemony — click a Banner you control to take it as a Trophy'
                                       : placeType === 'campaign/planet-breaker-repair'
                                         ? 'Repair Hammer — click a Hammer Fragment you control: take it and place a fresh ship'
                                         : placeType === 'campaign/planet-breaker-sycophants'

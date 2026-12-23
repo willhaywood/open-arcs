@@ -112,6 +112,14 @@ export const ARMISTICE = 'f02-16'
  * Court when it is secured. All of it is the mode's to resolve.
  */
 export const PASSAGE_STORMS = 'f22-06'
+/**
+ * The cards the Hegemon's Resolution card carries into Act III (docs/30 section 5.2). Mind Managers
+ * is the player's own, and its Manipulate the mode's to resolve. Against Hegemony is printed twice,
+ * and the other, f10-10, plays as this one: all of it turns on where the Banners are, so it is the
+ * mode's too. The two Prison Wardens (f10-07, f10-08) print the base game's.
+ */
+export const MIND_MANAGERS = 'f10-06'
+export const AGAINST_HEGEMONY = 'f10-09'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -315,6 +323,12 @@ export const SPORE_GUIDES = 'f21-03'
  */
 export const THE_ARBITER = 'f24-03'
 
+/**
+ * Happy Hosts, the Hegemon's Guild card for Act III. Its Pacify, and the Captives it keeps, are the
+ * mode's to resolve.
+ */
+export const HAPPY_HOSTS = 'f10-12'
+
 /** Pirate Fleet, the Pirate's Guild card. The raid dice it opens are the mode's to allow. */
 export const PIRATE_FLEET = 'f12-03'
 
@@ -403,6 +417,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   printing(CONSPIRATOR_FARSEERS, FARSEERS),
   guild(SPORE_GUIDES, 'Spore Guides', 'Psionic', 0),
   guild(THE_ARBITER, 'The Arbiter', 'Relic', 0),
+  guild(HAPPY_HOSTS, 'Happy Hosts', 'Weapon', 0),
 ]
 
 /** A campaign printing of a base card: its own id, and the printed card's name, kind and costs. */
@@ -416,9 +431,9 @@ const lesserRegent = guild(LESSER_REGENT, 'Lesser Regent', 'Psionic', 2)
 const rogueAdmirals = guild(ROGUE_ADMIRALS, 'Rogue Admirals', 'Weapon', 2)
 
 /**
- * Guild cards an Act I Resolution card carries into Act II (docs/27 section 2.3). A printing of a
- * base card plays by the card it prints (`rulesOf`) and keeps its own id, for its art. The rest
- * are new, with rules of their own.
+ * Guild cards a Resolution card carries into the next act (docs/27 section 2.3, docs/30 section
+ * 5.2). A printing of a base card plays by the card it prints (`rulesOf`) and keeps its own id, for
+ * its art. The rest are new, with rules of their own.
  */
 export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Partisan's (f06-04).
@@ -465,13 +480,18 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   { ...rogueAdmirals, id: 'f07-07', printingOf: ROGUE_ADMIRALS },
   printing('f07-08', 'bc14'), // Court Enforcers
   printing('f07-09', 'bc14'),
+  // The Hegemon's (f10-05), into Act III. Mind Managers has an X where its raid cost would be.
+  guild(MIND_MANAGERS, 'Mind Managers', 'Psionic', 0),
+  printing('f10-07', 'bc12'), // Prison Wardens
+  printing('f10-08', 'bc12'),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
 const imperialDefectors = vox(IMPERIAL_DEFECTORS, 'Imperial Defectors')
+const againstHegemony = vox(AGAINST_HEGEMONY, 'Against Hegemony')
 
 /**
- * Vox cards an Act I Resolution card carries into Act II. Each has a Crisis, which the campaign
+ * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
  * resolves; one that prints a base card is secured by its rules.
  */
 export const CARRIED_VOX: readonly CourtCard[] = [
@@ -500,6 +520,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Admiral's (f07-04): a card of its own, printed twice.
   imperialDefectors,
   { ...imperialDefectors, id: 'f07-11', printingOf: IMPERIAL_DEFECTORS },
+  // The Hegemon's (f10-05), into Act III: a card of its own, printed twice.
+  againstHegemony,
+  { ...againstHegemony, id: 'f10-10', printingOf: AGAINST_HEGEMONY },
 ]
 
 /**

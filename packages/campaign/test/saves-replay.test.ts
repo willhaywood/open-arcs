@@ -27,9 +27,11 @@ import {
   CardLocation,
   CourtPile,
   GUILD_OVERSEERS,
+  HAPPY_HOSTS,
   IMPERIAL_OFFICERS,
   LIBRARIANS,
   Location,
+  MIND_MANAGERS,
   OATH_OF_PEACE,
   PASSAGE_STORMS,
   PLANET_HAMMER,
@@ -107,6 +109,9 @@ import {
   fearAlone,
   keepersRebuke,
   finalRanking,
+  grandResults,
+  hostingBanners,
+  pacifiable,
   heroOutrages,
   monopoliesOf,
   monopolist,
@@ -197,7 +202,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2089,6 +2094,54 @@ describe('the Magnate\'s saves', () => {
     const wins = asked('conspirator-wins.json')
     const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+  })
+
+  it('the Hegemon in Act III: the setup, Pacify, the Captives to keep, Mind Managers, one grand ambition and both, and a Banner for a Trophy', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'hegemon')
+      expect([result.state.factions.length, campaignState(result.state).dealUnbuiltFates]).toEqual([4, false])
+      return { result, who: who!, actions: result.continue.actions, asks: result.continue.faction }
+    }
+    const take = (at: { result: RuleResult }, a: Action): RuleResult => applyExternal(at.result, a, registry)
+    const captives = (state: GameState, who: FactionId) => contentsOf(state.figures, Location.captives(who))
+
+    const setup = asked('happy-hosts-setup.json')
+    expect(securedCards(setup.result.state, setup.who)).toContain(MIND_MANAGERS)
+    expect(securedCards(setup.result.state, setup.who)).not.toContain(HAPPY_HOSTS)
+    const begun = setup.actions.map((a) => take(setup, a).state).find((state) => securedCards(state, setup.who).includes(HAPPY_HOSTS))!
+    expect([begun.act, objectiveOf(begun, setup.who)]).toEqual([3, undefined])
+
+    const pacify = asked('happy-hosts-pacify.json')
+    const ships = pacifiable(pacify.result.state, pacify.who).map((p) => p.ship)
+    expect([pacify.asks, ships.length]).toEqual([pacify.who, 3])
+    const taken = take(pacify, pacify.actions.find((a) => a['alt'] === 'pacify')!).state
+    expect(captives(taken, pacify.who)).toEqual([...captives(pacify.result.state, pacify.who), ...ships])
+
+    // One Captive more than the Banners they control, or that nobody does.
+    const keep = asked('happy-hosts-keep.json')
+    expect([keep.asks, keep.actions.length, hostingBanners(keep.result.state, keep.who)]).toEqual([keep.who, 4, 3])
+    expect(keep.actions.every((a) => a.type === 'campaign/keep-captive')).toBe(true)
+
+    const minds = asked('happy-hosts-minds.json')
+    const look = take(minds, minds.actions.find((a) => a.type === 'campaign/manipulate')!)
+    if (look.continue.kind !== 'ask') throw new Error('not asked for a card')
+    expect([look.continue.faction, look.continue.actions[0]!.type]).toEqual([minds.who, 'campaign/manipulate-take'])
+
+    for (const [file, met, power] of [['happy-hosts-one.json', 1, 3], ['happy-hosts-both.json', 2, 4]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const scored = chapter.actions.map((a) => take(chapter, a).state).find((x) => grandResults(x) !== before && grandResults(x).length > 0)!
+      const [result] = grandResults(scored)
+      expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power], file).toEqual([chapter.who, met, power])
+    }
+
+    // A game where the Hegemon failed, and somebody else secured the card.
+    const against = asked('happy-hosts-against.json')
+    expect(against.who).toBeUndefined()
+    const banner = against.actions.find((a) => a.type === 'campaign/hegemony-take')!
+    expect(bannersOnMap(take(against, banner).state)).toBe(bannersOnMap(against.result.state) - 1)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

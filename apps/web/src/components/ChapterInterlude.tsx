@@ -19,7 +19,7 @@ import { Location, contentsOf, resourcesHad } from '@arcs/engine'
 import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 
 import { asset } from '../assets.js'
-import { playerName } from '../names.js'
+import { named, playerName } from '../names.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, numberText, textOn } from '../theme.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
@@ -87,12 +87,11 @@ export function ChapterInterlude(): JSX.Element | null {
                 .filter(Boolean)
                 .join(' and ')}{' '}
               returned to their owners
-              {report.cleanup.kept === undefined
-                ? '.'
-                : `, except ${report.cleanup.kept.n} that ${playerName(report.cleanup.kept.faction)} kept (Vow of Survival).`}
+              {report.cleanup.kept.map(({ faction, n, by }) => `, except ${n} that ${playerName(faction)} kept (${by})`).join('')}.
             </p>
           ) : null}
 
+          {report.grand.length === 0 ? null : <GrandAmbitions report={report} />}
           <PowerStrip report={report} act={prevState.act} />
           <ObjectiveStrip report={report} />
         </div>
@@ -170,6 +169,48 @@ export function ConspiracyRow({ revealed }: { revealed: readonly ConspiracyResul
         </span>
       ))}
     </div>
+  )
+}
+
+/** A grand ambition's mark: fulfilled, or not. */
+export const GrandMark = ({ met }: { met: boolean }): JSX.Element => (
+  <b className={`grand-mark${met ? ' met' : ''}`} aria-label={met ? 'fulfilled' : 'not fulfilled'}>
+    {met ? '✓' : '✗'}
+  </b>
+)
+
+/**
+ * Campaign: the grand ambitions of the fates kept into Act III, under the declared ones they are
+ * scored with: each player's two, which were fulfilled and why, and the Power they paid.
+ */
+export function GrandAmbitions({ report }: { report: ChapterReport }): JSX.Element {
+  return (
+    <section className="il-ambition-row il-grand">
+      <div className="il-ambition">
+        <span className="il-ambition-name">Grand ambitions</span>
+        <img
+          className="il-grand-chart"
+          src={asset(`game-assets/grand-ambitions-${report.chapter}.webp`)}
+          alt={`What grand ambitions pay in chapter ${report.chapter}: for one, and for both`}
+        />
+      </div>
+      <div className="il-grand-players">
+        {report.grand.map(({ faction, fate, tests, power }) => (
+          <div key={faction} className="il-grand-player">
+            <span className="il-award">
+              <FactionChip faction={faction} />
+              <span className="il-objective-fate">{fate}</span>
+              <span className="il-power">+{power}</span>
+            </span>
+            {tests.map((t) => (
+              <span key={t.asks} className="il-grand-test" title={t.asks}>
+                <GrandMark met={t.met} /> {t.asks} <em>({named(t.why)})</em>
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 

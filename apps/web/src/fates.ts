@@ -52,6 +52,10 @@ import {
   fateInfo,
   fateOf,
   fatesForSeats,
+  grandAmbitionsNow,
+  grandChapter,
+  grandPower,
+  grandResults,
   guardedNow,
   isBuilt,
   keptSafeNow,
@@ -68,7 +72,7 @@ import {
   subduedNow,
   tendedNow,
 } from '@arcs/campaign'
-import type { Act, FateId, Standing } from '@arcs/campaign'
+import type { Act, FateId, GrandTest, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 
@@ -92,10 +96,11 @@ export interface FateSheet {
   readonly objective: string
   /**
    * The space the objective marker stands on. 0 is complete. Undefined for a fate not built for
-   * the act being played, which is played inert and has no objective marker (docs/24 section 7.1).
+   * the act being played, which is played inert and has no objective marker (docs/24 section 7.1),
+   * and for a fate kept into Act III, which has `grand` instead.
    */
   readonly left: number | undefined
-  /** The space it started on, by player count. Undefined for a fate played inert. */
+  /** The space it started on, by player count. Undefined where there is no marker. */
   readonly start: number | undefined
   readonly standing: Standing | undefined
   /** The cards its setup gave: the act's, and for a kept fate Act I's below them. */
@@ -116,7 +121,23 @@ export interface FateSheet {
    * rules.
    */
   readonly now?: string
+  /** The two grand ambitions of a fate kept into Act III. Absent for any other. */
+  readonly grand?: GrandSheet
 }
+
+/** A fate's two grand ambitions as the table stands, and what they pay (docs/30 section 4.6). */
+export interface GrandSheet {
+  readonly tests: readonly GrandTest[]
+  /** The chapter they would be scored in, and what one and both fulfilled pay in it. */
+  readonly chapter: number
+  readonly one: number
+  readonly both: number
+  /** The Power they paid at the last scoring. Absent before one. */
+  readonly last?: number
+}
+
+/** How a fate kept into Act III wins: by Power, which its grand ambitions pay. */
+export const GRAND_AMBITIONS_PAY = "Scored for Power at each chapter's end, with the declared ambitions."
 
 /** How a final objective wins: a "C" fate's in Act III (docs/30 section 4.7). */
 export const FINAL_OBJECTIVE_WINS = "At 0 with at least 1 Power, it wins the campaign at a chapter's end."
@@ -191,7 +212,9 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
   const info = fateInfo(fate, act)
   // A fate is played inert in an act it is not built for, which only a development game deals.
   const built = isBuilt(fate, act)
-  const start = built ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
+  // A fate kept into Act III has grand ambitions and no marker.
+  const grand = built ? grandSheet(state, faction) : undefined
+  const start = built && !(act === 3 && START[3][fate] === undefined) ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
   const faith = fate === 'believer' ? faithInForce(state) : undefined
   return {
     faction,
@@ -200,7 +223,8 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     name: FATE[fate].name,
     objective: built ? (info.objective ?? 'not built yet') : 'not built yet',
     // Before setup has placed the marker it stands where it will start.
-    left: built ? (objectiveOf(state, faction) ?? start) : undefined,
+    left: start === undefined ? undefined : (objectiveOf(state, faction) ?? start),
+    ...(grand === undefined ? {} : { grand }),
     start,
     standing: standing(state, faction),
     cards: [...new Set([...info.cards, ...FATE[fate].cards])].map((id) => {
@@ -216,6 +240,27 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     ...(objectiveOf(state, faction) === undefined || NOW[fate] === undefined ? {} : { now: NOW[fate](state, faction) }),
   }
 }
+
+function grandSheet(state: GameState, faction: FactionId): GrandSheet | undefined {
+  const tests = grandAmbitionsNow(state, faction)
+  if (tests === undefined) return undefined
+  const last = grandResults(state).find((r) => r.faction === faction)
+  const chapter = grandChapter(state)
+  return {
+    tests,
+    chapter,
+    one: grandPower(chapter, 1),
+    both: grandPower(chapter, 2),
+    ...(last === undefined ? {} : { last: last.power }),
+  }
+}
+
+/** What the grand ambitions of a chapter pay, in words. */
+export const grandPays = ({ chapter, one, both }: GrandSheet): string =>
+  `Chapter ${chapter} pays ${one} Power for one, and ${both} for both`
+
+/** How many of a fate's grand ambitions are fulfilled as the table stands. */
+export const grandMet = ({ tests }: GrandSheet): number => tests.filter((t) => t.met).length
 
 const worthNow = (score: { readonly by: number; readonly why: string } | undefined): string =>
   score === undefined ? "As things stand, nothing at the chapter's end" : `As things stand, ${score.by} at the chapter's end: ${score.why}`
@@ -338,6 +383,10 @@ export function objectiveProgress(left: number | undefined): string {
   if (left === undefined) return 'not built yet'
   return left === 0 ? 'complete' : `${left} to go`
 }
+
+/** A fate's progress in a word: its marker's, or how many of its grand ambitions are fulfilled now. */
+export const progressOf = ({ left, grand }: FateSheet): string =>
+  grand === undefined ? objectiveProgress(left) : `${grandMet(grand)}/2 now`
 
 // --- the start screen ------------------------------------------------------------------------
 

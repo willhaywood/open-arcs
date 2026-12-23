@@ -33,7 +33,9 @@ import {
   DEALMAKERS,
   GUILD_INVESTIGATORS,
   HAMMER_FRAGMENTS,
+  HAPPY_HOSTS,
   INFORMANTS,
+  MIND_MANAGERS,
   REFUGEES,
   SPORE_GUIDES,
   SPORE_SHIPS,
@@ -568,6 +570,24 @@ export const FATE_ALTS: readonly GuildAlt[] = [
       available: (state, faction) => state.hooks.altReady?.(state, faction, `resettle-${card}`) === true,
     }),
   ),
+  // Happy Hosts, "Pacify (Secure)": capture every damaged ship you control that is not Loyal. What
+  // there is to capture is the mode's to say.
+  {
+    id: 'pacify',
+    card: HAPPY_HOSTS,
+    label: 'Pacify — capture every damaged ship you control that is not yours',
+    on: 'Secure',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'pacify') === true,
+  },
+  // Mind Managers, "Manipulate (Influence)": look at the hand of a rival you have a Captive of,
+  // take 1 card, and give them any 1 back. Whose Captives there are is the mode's to say.
+  {
+    id: 'manipulate',
+    card: MIND_MANAGERS,
+    label: "Manipulate — look at a captive's player's hand, take 1 card and give 1 back",
+    on: 'Influence',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'manipulate') === true,
+  },
 ]
 
 const ALL_ALTS = [...GUILD_ALTS, ...LORE_ALTS, ...FATE_ALTS]

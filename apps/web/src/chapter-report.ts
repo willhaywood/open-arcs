@@ -16,8 +16,8 @@
  * Presentation-only throughout: nothing here writes state or touches the journal.
  */
 
-import { COMMONWEALTH, actPowerOf, commonwealthOn, finalRanking, fateOf, objectiveOf, resolutionOf } from '@arcs/campaign'
-import type { Act, FateId } from '@arcs/campaign'
+import { COMMONWEALTH, FATE, actPowerOf, commonwealthOn, finalRanking, fateOf, grandResults, keepsBy, objectiveOf, resolutionOf } from '@arcs/campaign'
+import type { Act, FateId, GrandResult } from '@arcs/campaign'
 import {
   ADDED_AMBITIONS,
   AMBITIONS,
@@ -79,6 +79,8 @@ export interface CommonwealthResult {
 export interface CaptivesKept {
   readonly faction: FactionId
   readonly n: number
+  /** The card that keeps them: Vow of Survival, or Happy Hosts. */
+  readonly by: string
 }
 
 /** Campaign: a Conspiracy that was on a scored ambition, revealed. */
@@ -112,14 +114,19 @@ export interface ChapterReport {
   readonly act: number
   /** Declared ambitions only, in the engine's fixed order. */
   readonly results: readonly AmbitionResult[]
-  /** What went back, and in a campaign the Captives Vow of Survival kept, if any. */
-  readonly cleanup: { readonly trophies: boolean; readonly captives: boolean; readonly kept?: CaptivesKept }
+  /** What went back, and in a campaign the Captives players kept, if any. */
+  readonly cleanup: { readonly trophies: boolean; readonly captives: boolean; readonly kept: readonly CaptivesKept[] }
   readonly power: readonly { faction: FactionId; before: number; after: number }[]
   /**
    * Campaign: each player's objective marker across the scoring, which is when a fate that
    * advances on ambitions moves. Empty in a base game.
    */
   readonly objectives: readonly { faction: FactionId; fate: string; before: number; after: number }[]
+  /**
+   * Campaign: what the grand ambitions of each fate kept into Act III came to, which are scored with
+   * the declared ones. Empty in any other act and in a base game.
+   */
+  readonly grand: readonly (GrandResult & { readonly fate: string })[]
   readonly factions: readonly FactionId[]
 }
 
@@ -206,7 +213,9 @@ const PHANTOM_SECOND = new RegExp(`^the out-of-play resources place second in ${
 const PHANTOM_TIE = new RegExp(`^the out-of-play resources tie ${A}$`)
 /* A Conspiracy revealed, once the ambitions are scored (`conspirator.ts`). */
 const REVEALED = new RegExp(`^The Conspiracy on ${A} named ${F}, who is .+: (right|wrong)$`)
-const CLEANUP = /^Chapter cleanup: all (trophies|captives|trophies and captives) returned(?:, except (\d+) captives? (\w+) kept)?$/
+const CLEANUP = /^Chapter cleanup: all (trophies|captives|trophies and captives) returned((?:, except \d+ captives? \w+ kept)*)$/
+/* One for each player who kept some. */
+const KEPT = /, except (\d+) captives? (\w+) kept/g
 const DEAL = /^Chapter \d+: dealt \d+ cards each$/
 
 /**
@@ -219,7 +228,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
   const phantom = new Map<Ambition, ('first' | 'second' | 'tied')[]>()
   const noOne = new Set<Ambition>()
   const revealed = new Map<Ambition, ConspiracyResult[]>()
-  const cleanup: { trophies: boolean; captives: boolean; kept?: CaptivesKept } = { trophies: false, captives: false }
+  const cleanup: { trophies: boolean; captives: boolean; kept: CaptivesKept[] } = { trophies: false, captives: false, kept: [] }
   /** The ambition with the Commonwealth Ambition marker, and what the log says of it. */
   const marked = commonwealthOn(prev)
   let shared: CommonwealthResult = {
@@ -278,7 +287,10 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
     } else if ((m = line.match(CLEANUP)) !== null) {
       cleanup.trophies ||= m[1]!.includes('trophies')
       cleanup.captives ||= m[1]!.includes('captives')
-      if (m[2] !== undefined) cleanup.kept = { faction: m[3] as FactionId, n: Number(m[2]) }
+      for (const [, n, by] of m[2]!.matchAll(KEPT)) {
+        const faction = by as FactionId
+        cleanup.kept.push({ faction, n: Number(n), by: keepsBy(prev, faction) ?? 'a card of theirs' })
+      }
     }
     // Anything else in the delta (spends, Union draws, ordinary play) is not scoring.
   }
@@ -317,6 +329,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
         ? []
         : [{ faction: sheet.faction, fate: sheet.name, before: fateSheet(prev, sheet.faction)?.left ?? sheet.left, after: sheet.left }],
     ),
+    grand: prev.act !== 3 ? [] : grandResults(next).map((r) => ({ ...r, fate: FATE[fateOf(prev, r.faction)!].name })),
     factions: prev.factions,
   }
 }

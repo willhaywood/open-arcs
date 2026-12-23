@@ -54,6 +54,8 @@ export type {
   EventRoll,
   EventStep,
   FateId,
+  GrandResult,
+  GrandTest,
   PlacedConspiracy,
   Policy,
   PortalSearch,
@@ -254,6 +256,11 @@ export {
   monopolist,
   warProfiteering,
 } from './monopolies.js'
+// Grand ambitions, and the Hegemon kept for Act III, the first fate with them.
+export { GRAND_POWER, grandAmbitionsNow, grandChapter, grandPower, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
+export type { GrandAmbition } from './grand-tests.js'
+export { HEGEMON_ACT_THREE, hostingBanners, hostsReady, manipulable, pacifiable } from './happy-hosts.js'
+export { keepsBy, keptCaptives } from './kept-captives.js'
 export {
   BANNERS,
   BANNERS_OF_HEGEMONY,

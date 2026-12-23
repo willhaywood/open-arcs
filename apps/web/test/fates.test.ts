@@ -949,7 +949,7 @@ describe('the fate reader', () => {
       ['Well of Empathy', 'f14/f14-03.webp', undefined],
       ['Witnesses', 'f14/f14-02.webp', "the Pacifist's own ability"],
     ])
-    // The Hegemon's lore, its ability and the law it brings into force.
+    // The Hegemon's lore, its ability, the law it brings into force and what its Resolution card names.
     expect(
       fateFaces('hegemon', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
@@ -959,6 +959,11 @@ describe('the fate reader', () => {
       ['Song of the Banner', 'f10/f10-04.webp', undefined],
       ['Planting Banners', 'f10/f10-02.webp', "the Hegemon's own ability"],
       ['Banners of Hegemony', 'f10/f10-03.webp', 'a law in force for every player'],
+      ['Mind Managers', 'f10/f10-06.webp', 'gained at the end of Act II, with the objective complete'],
+      ['Prison Wardens', 'f10/f10-07.webp', 'into the Court at the end of Act II'],
+      ['Prison Wardens', 'f10/f10-08.webp', 'into the Court at the end of Act II'],
+      ['Against Hegemony', 'f10/f10-09.webp', 'into the Court at the end of Act II, with the objective failed'],
+      ['Against Hegemony', 'f10/f10-10.webp', 'into the Court at the end of Act II, with the objective failed'],
     ])
     // The Pathfinder's two ability cards, one of them held by the player to its right.
     expect(

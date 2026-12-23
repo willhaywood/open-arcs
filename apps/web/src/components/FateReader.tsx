@@ -11,11 +11,12 @@
  * Also opened for Act II, from the choice of a fate for it, from the end of Act I and from a board in
  * Act II. There a fate built for Act II is read in full, as an Act I fate is at Act I. An Act I fate
  * kept turns to its Act II objective card, with what it still has from Act I below its Act II
- * cards. Act III is read the same way. A fate not built for the act is read by its Fate card and
- * its objective card for that act alone.
+ * cards. Act III is read the same way, and a fate kept for it has two grand ambitions there in place
+ * of a marker: each with whether it is fulfilled as the table stands, and what the chapter pays. A
+ * fate not built for the act is read by its Fate card and its objective card for that act alone.
  */
 
-import { ACT_NAME, DOCTRINAL_FAITH, FATE, MEMBER_TITLES, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
+import { ACT_NAME, DOCTRINAL_FAITH, FATE, FATE_ACTS, GRAND_POWER, MEMBER_TITLES, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
 import type { Act, FateActInfo, FateId } from '@arcs/campaign'
 import { SPREADING_THE_FAITH, courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
@@ -23,10 +24,11 @@ import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
 import { doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
-import { FINAL_OBJECTIVE_WINS, objectiveProgress, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, GRAND_AMBITIONS_PAY, grandPays, progressOf, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
 import { colorOf } from '../theme.js'
+import { GrandMark } from './ChapterInterlude.js'
 
 interface Face {
   readonly key: string
@@ -63,15 +65,15 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: Act 
   ]
   if (!readInFull(fate, act)) return own
   const faces = [...own, ...cardFaces(fate, fateInfo(fate, act), sheet)]
-  if (act === 1 || actDrawnFor(fate) !== 1) return faces
-  // A kept fate completed Act I's objective: what that act gave it, less the cards sent into the
-  // Court, and with its edicts in the rules booklet for good. An ability of its own that Act II
-  // makes a law gives way to the law: the Partisan's Partisan Seizing. And the Believer's Spreading
-  // the Faith is scrapped as Act I ends.
-  const { toCourt: _sent, edicts, abilities, ...actOne } = FATE[fate]
-  const laws = fateInfo(fate, 2).laws ?? []
+  if (actReadFor(fate, act) === actDrawnFor(fate)) return faces
+  // A kept fate completed the objective of the act before: what that act gave it, less the cards
+  // sent into the Court, and with its edicts in the rules booklet for good. An ability of its own
+  // that Act II makes a law gives way to the law: the Partisan's Partisan Seizing. And the
+  // Believer's Spreading the Faith is scrapped as Act I ends.
+  const { toCourt: _sent, edicts, abilities, ...before } = FATE[fate]
+  const laws = fateInfo(fate, act).laws ?? []
   const kept = {
-    ...actOne,
+    ...before,
     abilities: (abilities ?? []).filter((a) => a.id !== SPREADING_THE_FAITH && !laws.some((l) => l.name === a.name)),
     edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })),
   }
@@ -183,6 +185,45 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
   ]
 }
 
+/**
+ * The two grand ambitions of a fate kept into Act III, and the chart of what they pay. In a game,
+ * each has a mark for whether it is fulfilled as the table stands, and why. None for a "C" fate.
+ */
+function GrandRows({ fate, sheet }: { fate: FateId; sheet: FateSheet | undefined }): JSX.Element | null {
+  const both = FATE_ACTS[fate][3]?.grandAmbitions
+  if (both === undefined) return null
+  const now = sheet?.grand
+  const last = now?.last
+  return (
+    <>
+      <ul className="fate-grand">
+        {both.map(({ asks }, i) => {
+          const test = now?.tests[i]
+          return (
+            <li key={asks}>
+              {test === undefined ? <b className="grand-mark">•</b> : <GrandMark met={test.met} />}
+              <span>
+                {asks}
+                {test === undefined ? null : <em>Now: {named(test.why)}</em>}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <img
+        className="fate-grand-chart"
+        src={asset(`game-assets/grand-ambitions-${now?.chapter ?? 1}.webp`)}
+        alt={`Grand ambitions chart, one fulfilled and both, by chapter: ${Object.values(GRAND_POWER).map((p) => p.join('/')).join(', ')}`}
+      />
+      <span className="fate-now">
+        {now === undefined ? null : `${grandPays(now)}. `}
+        {GRAND_AMBITIONS_PAY}
+        {last === undefined ? null : ` The last chapter paid ${last}.`}
+      </span>
+    </>
+  )
+}
+
 /** The reader's contents, apart from the layer it floats in, so they can be drawn without a browser. */
 export function FateReaderBody({
   fate,
@@ -225,10 +266,11 @@ export function FateReaderBody({
               ? fateInfo(fate, act).objective
               : `Its Act ${ACT_NAME[readFor]} is not built yet: its rules are on the cards`}
           </span>
-          {sheet === undefined ? null : (
+          {full && readFor === 3 ? <GrandRows fate={fate} sheet={sheet} /> : null}
+          {sheet === undefined || sheet.grand !== undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
               <img src={asset('game-assets/icon/objective.webp')} alt="Objective marker" />
-              <b>{objectiveProgress(sheet.left)}</b>
+              <b>{progressOf(sheet)}</b>
               {sheet.left === 0 || sheet.start === undefined ? null : <em>from {sheet.start}</em>}
             </span>
           )}

@@ -42,8 +42,8 @@
  *     Drive's included.
  *
  * The Intermission's part of the law, Blight and damage, is in `intermission.ts`, and the battle's
- * and Warlord's in `laws.ts`. The Resolution card is `HEGEMON_ACT_TWO.resolve`. The cards it names
- * are Act III's, so neither side of it is applied yet (`effects.ts`).
+ * and Warlord's in `laws.ts`. The Resolution card is `HEGEMON_ACT_TWO.resolve`: the cards it carries
+ * into Act III, and a Hegemon kept for it, are `happy-hosts.ts`'s.
  *
  * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it.
  */
@@ -469,6 +469,19 @@ export function bannerScore(state: GameState, faction: FactionId): { by: number;
 }
 
 /**
+ * "Scrap all Banner tokens not on the map": out of every supply and every player's Trophies, and off
+ * the Breaking Worlds card. The Planting Banners card is not scrapped, but has no Banner to plant
+ * until one comes home.
+ */
+function scrapUnplanted(state: GameState): GameState {
+  const planted = new Set(bannerSystems(state).flatMap((s) => bannersAt(state, s)))
+  const off = [...state.figures.at.keys()].filter((id) => isBanner(id) && !planted.has(id))
+  let figures = state.figures.contents.has(Location.scrap()) ? state.figures : register(state.figures, Location.scrap())
+  for (const id of off) figures = move(figures, id, Location.scrap())
+  return said({ ...state, figures }, `${count(off.length, 'Banner')} not on the map ${off.length === 1 ? 'was' : 'were'} scrapped`)
+}
+
+/**
  * The Hegemon in Act II: its setup, its count at each chapter's end, and its Resolution card
  * (`f10-05`).
  */
@@ -489,7 +502,7 @@ export const HEGEMON_ACT_TWO: FateAct = {
             cards: ['f10-07', 'f10-08', 'f10-09', 'f10-10'],
             named: 'the 2 Prison Wardens and the 2 Against Hegemony cards',
           },
-          { kind: 'custom', text: 'scrap every Banner that is not on the map', cards: [] },
+          { kind: 'custom', text: 'scrap every Banner that is not on the map', cards: [], apply: scrapUnplanted },
         ],
 }
 

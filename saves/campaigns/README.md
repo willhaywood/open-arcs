@@ -379,6 +379,16 @@ marker. `conspirator-guess.json` is a Rival's guess at a Conspiracy that is face
 names ends the chapter. The first advances their objective, the second moves it back, and the third
 wins them the campaign.
 
+The `happy-hosts-` games are games of four. In all but the last, the player of the Hegemon completed
+their Act II objective and kept the fate for Act III. In `happy-hosts-setup.json` the next click
+sets them up. In `happy-hosts-pacify.json` they are about to Secure: Pacify, the Happy Hosts chip,
+captures the damaged ships. In `happy-hosts-keep.json` pick on the map's hint bar the Captives to
+keep before Tyrant is scored. In `happy-hosts-minds.json` pick the Rival whose hand Mind Managers
+looks at, then the card to take and the card to give. In `happy-hosts-one.json` and
+`happy-hosts-both.json` the answer the table names ends the chapter, whose screen lists the grand
+ambitions. `happy-hosts-against.json` is a game where the Hegemon failed: click a Banner on the map
+to take it as a Trophy, or press Take no more Banners.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -584,6 +594,13 @@ wins them the campaign.
 | `conspirator-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: red's Done giving scores it, and of the Conspiracies of yellow, the Conspirator, 1 is right and 1 wrong, which advances their objective 1, with 2 to go | 14 | 1713 |
 | `conspirator-back.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: yellow's Done giving scores it, and the objective of red, the Conspirator, goes back 1 for Conspiracies proved wrong, with 7 to go | 6 | 2021 |
 | `conspirator-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 4: yellow's Influence Elder Broker scores it, and blue, the Conspirator, wins the campaign with their final objective complete | 24 | 2012 |
+| `happy-hosts-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III's setup in a game of four: blue's Keep your Flagship sets up white, the Hegemon, whose Act II objective is complete | 30 | 1147 |
+| `happy-hosts-pacify.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 4: white, the Hegemon, is at a Secure with Pacify on offer, for 3 damaged ships they control | 30 | 1963 |
+| `happy-hosts-keep.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: white, the Hegemon, picks the Captives to keep before Tyrant is scored: Keep red's agent, Keep the Empire's ship, Keep blue's ship, Keep blue's agent | 30 | 1842 |
+| `happy-hosts-minds.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: white, the Hegemon, picks whose hand Mind Managers looks at | 30 | 1669 |
+| `happy-hosts-one.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: white's Confirm scores it, and yellow, the Hegemon, fulfills one grand ambition for 3 Power | 41 | 1319 |
+| `happy-hosts-both.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 1: red's Move 1 ship to 5-Gate scores it, and white, the Hegemon, fulfills both grand ambitions for 4 Power | 30 | 1347 |
+| `happy-hosts-against.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 2: yellow secured Against Hegemony, and may take a Banner they control as a Trophy | 67 | 1422 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

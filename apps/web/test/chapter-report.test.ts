@@ -160,10 +160,14 @@ describe('parsing the scoring prose', () => {
 
   it('cleanup kinds parse singly and together', () => {
     for (const [line, want] of [
-      ['Chapter cleanup: all trophies returned', { trophies: true, captives: false }],
-      ['Chapter cleanup: all captives returned', { trophies: false, captives: true }],
-      ['Chapter cleanup: all trophies and captives returned', { trophies: true, captives: true }],
-      ['Chapter cleanup: all captives returned, except 1 captive blue kept', { trophies: false, captives: true, kept: { faction: 'blue', n: 1 } }],
+      ['Chapter cleanup: all trophies returned', { trophies: true, captives: false, kept: [] }],
+      ['Chapter cleanup: all captives returned', { trophies: false, captives: true, kept: [] }],
+      ['Chapter cleanup: all trophies and captives returned', { trophies: true, captives: true, kept: [] }],
+      [
+        'Chapter cleanup: all captives returned, except 1 captive red kept, except 2 captives blue kept',
+        { trophies: false, captives: true, kept: [{ faction: 'red', n: 1, by: 'a card of theirs' }, { faction: 'blue', n: 2, by: 'a card of theirs' }] },
+      ],
+      ['Chapter cleanup: all captives returned, except 1 captive blue kept', { trophies: false, captives: true, kept: [{ faction: 'blue', n: 1, by: 'a card of theirs' }] }],
     ] as const) {
       const { prev, next } = boundary([line])
       expect(buildChapterReport(prev, next).cleanup).toEqual(want)
