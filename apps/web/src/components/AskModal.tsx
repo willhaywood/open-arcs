@@ -17,6 +17,8 @@
  *   - **Trade** — Elder Broker's take/give swap, one row per combination with the tokens drawn.
  *   - **Gifts**: in a campaign, The Arbiter's: a row for each thing its holder may give before the
  *     ambitions are scored, how many they have, and a button for each rival with room for it.
+ *   - **Conspiracies**: in a campaign, the Conspirator's choice of a token, by the color it names, and
+ *     a Rival's guess, a row for each token with a button for each color (`Conspiracy.tsx`).
  *   - **Doctrine**: in a campaign, the Set Doctrine edict: the two sides of the Doctrine card, each
  *     with its answer, leave it or turn it over, and the ambitions with its Ideal.
  *
@@ -43,6 +45,7 @@ import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, figureArt, textOn } from '../theme.js'
+import { ConspiracyGuess, ConspiracyPick } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 
 const TILE_TYPES = [
@@ -55,7 +58,13 @@ const TILE_TYPES = [
   'campaign/hero-clear',
   'campaign/redeemer-scrap',
 ]
-const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give', 'campaign/overseers-take', 'campaign/struggle-give']
+const CARD_TYPES = [
+  'vox/steal-guild',
+  'leaders/generous-give',
+  'campaign/overseers-take',
+  'campaign/struggle-give',
+  'campaign/conspirator-card',
+]
 /**
  * Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. Under the
  * Imperial Quorum the Policy is the one to leave, and its card alone is the Imperial Action to take.
@@ -71,7 +80,7 @@ const POLICY_ACT: Readonly<Record<string, string>> = {
 }
 
 /** The ways out of a dialog that are its own: "Skip", "Steal nothing", "Done". */
-const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done']
+const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass']
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -119,6 +128,9 @@ const TITLES: Record<string, string> = {
   'campaign/redeemer-cartel-first': 'After scoring',
   'campaign/redeemer-scrap': 'Shatter the Relics',
   'campaign/arbiter-give': 'The Arbiter',
+  'campaign/conspiracy-place': 'Conspiracies',
+  'campaign/conspirator-card': 'Conspiracies',
+  'campaign/foil-guess': 'Foiling Conspiracies',
 }
 
 /**
@@ -330,7 +342,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   ]
 
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
-  // So do the Redeemer's "Done" and The Arbiter's "Done giving".
+  // So do the Redeemer's "Done", The Arbiter's "Done giving", the Conspirator's "Draw from the Court
+  // deck" and a Rival's "Guess nothing".
   const escapes = cont.actions.filter(
     (a) =>
       (ESCAPES.includes(a.type) || WAYS_DONE.includes(a.type)) &&
@@ -346,6 +359,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const answers = cont.actions.filter((a) => a.type === 'campaign/advocate-give' || a.type === 'campaign/advocate-keep')
   const doctrines = cont.actions.filter((a) => a.type === 'campaign/doctrine')
   const gifts = cont.actions.filter((a) => a.type === 'campaign/arbiter-give')
+  const conspiracies = cont.actions.filter((a) => a.type === 'campaign/conspiracy-place')
+  const guesses = cont.actions.filter((a) => a.type === 'campaign/foil-guess')
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -362,6 +377,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !answers.includes(a) &&
       !doctrines.includes(a) &&
       !gifts.includes(a) &&
+      !conspiracies.includes(a) &&
+      !guesses.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
       !fates.includes(a) &&
@@ -372,14 +389,17 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
+  // So it is behind what the Conspirator foretells, and a guess at it.
   const giving = gifts.length > 0
-  const prompt = giving ? cont.prompt?.replace(/^The Arbiter: /, '') : cont.prompt
+  const plotting = conspiracies.length > 0 || guesses.length > 0 || cards.some((a) => a.type === 'campaign/conspirator-card')
+  const aside = giving || plotting
+  const prompt = aside ? cont.prompt?.replace(/^(?:The Arbiter|Conspiracies|Foiling Conspiracies): /, '') : cont.prompt
 
   return createPortal(
-    <div className={`da-backdrop${drag.dragged || giving ? ' aside' : ''}`}>
+    <div className={`da-backdrop${drag.dragged || aside ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal ask-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
           {/* The fate choice's prompt says it all ("red — Choose your fate"), so it has no title. */}
@@ -510,6 +530,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                     {/* Guild Overseers takes from a pile, not a player, so it names the pile. */}
                     {a.type === 'campaign/overseers-take' ? (
                       `Take from the ${a['from'] === 'deck' ? 'deck' : 'discard'}`
+                    ) : a.type === 'campaign/conspirator-card' ? (
+                      'Refill the Court with it'
                     ) : (
                       <>
                         {a.type === 'vox/steal-guild' ? 'Steal from ' : 'Give to '}
@@ -529,6 +551,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {answers.length > 0 ? <DemandAnswer state={state} answers={answers} /> : null}
         {doctrines.length > 0 ? <DoctrineSides state={state} sides={doctrines} /> : null}
         {giving ? <ArbiterGifts state={state} gifts={gifts} /> : null}
+        {conspiracies.length > 0 ? <ConspiracyPick state={state} picks={conspiracies} /> : null}
+        {guesses.length > 0 ? <ConspiracyGuess state={state} guesses={guesses} /> : null}
 
         {trades.length > 0 ? (
           <div className="am-trades">

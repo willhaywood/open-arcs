@@ -522,6 +522,16 @@ describe('cards that let a non-lead declare', () => {
     expect(c.actions.some((a) => a.type === 'turn/bards-declare')).toBe(true)
   })
 
+  it('Galactic Bards offers none once a mode says the round has had a declaration with no marker', () => {
+    const s = redFollowed(secured(fresh2(), 'bc25'), 'pivot')
+    const ask = { type: 'turn/check-seize', faction: 'red', pips: 1, suit: 'Aggression' }
+    for (const declared of [true, false, undefined]) {
+      const out = advance({ ...s, hooks: { ...s.hooks, declaredUnmarked: () => declared } }, ask, reg2)
+      const offered = out.continue.kind === 'ask' && out.continue.actions.some((a) => a.type === 'turn/bards-declare')
+      expect(offered, String(declared)).toBe(declared !== true)
+    }
+  })
+
   it('and taking it really declares, without zeroing the lead card', () => {
     const s = redFollowed(secured(fresh2(), 'bc25'), 'pivot')
     const out = advance(

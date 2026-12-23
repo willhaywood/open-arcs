@@ -20,6 +20,7 @@ import {
   CAMPAIGN_VOX,
   CATAPULT_OVERDRIVE,
   CLAIMS_OF_NOBILITY,
+  CONSPIRATOR_FARSEERS,
   Continue as C,
   CourtPile,
   DEALMAKERS,
@@ -156,6 +157,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       ...REFUGEES,
       OVERLORD_SYCOPHANTS,
       REDEEMER_RELIC_FENCE,
+      CONSPIRATOR_FARSEERS,
       SPORE_GUIDES,
       THE_ARBITER,
     ])

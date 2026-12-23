@@ -1020,9 +1020,12 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
   const [open, setOpen] = useState(false)
   const info = fateInfo(sheet.fate, sheet.act)
   const done = sheet.left === 0
-  // A fate played inert has no marker: the band names it and its bar stays empty.
+  // A fate played inert has no marker: the band names it and its bar stays empty. So does a marker
+  // that has gone back past where it started, as the Conspirator's can.
   const gone =
-    sheet.left === undefined || sheet.start === undefined ? 0 : sheet.start <= 0 ? 1 : (sheet.start - sheet.left) / sheet.start
+    sheet.left === undefined || sheet.start === undefined
+      ? 0
+      : sheet.start <= 0 ? 1 : Math.max(0, (sheet.start - sheet.left) / sheet.start)
   return (
     <>
       <button
@@ -1043,7 +1046,7 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           <span className="pb-fband-obj">{sheet.objective}</span>
           {/* Progress made, as the bar fills: 0/18 at the start, 18/18 complete. */}
           <span className="pb-fband-left">
-            {sheet.left === undefined || sheet.start === undefined ? '' : `${sheet.start - sheet.left}/${sheet.start}`}
+            {sheet.left === undefined || sheet.start === undefined ? '' : `${numberText(sheet.start - sheet.left)}/${sheet.start}`}
           </span>
         </span>
         <span className="pb-fband-bar" aria-hidden="true">

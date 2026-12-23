@@ -264,6 +264,7 @@ export function App(): JSX.Element {
           <AmbitionTrack
             state={state}
             cont={cont}
+            view={seatView}
             onEmpire={hasEmpire(state) ? () => setEmpireOpen(true) : undefined}
           />
           {/*
@@ -329,7 +330,8 @@ export function App(): JSX.Element {
           */}
         <Battle state={state} cont={cont} />
 
-        {/* Campaign: on one screen, the table passes it before the Pathfinder's Portal is hidden. */}
+        {/* Campaign: on one screen, the table passes it before the Pathfinder's Portal is hidden, and
+            before the Conspirator picks a Conspiracy. */}
         <SecretCover cont={cont} view={seatView} />
 
         {/* The draft is its own screen, over the board it is about to populate. */}

@@ -21,6 +21,9 @@
  * In one whose Founder kept theirs, the ambition with the Commonwealth Ambition marker has it in
  * its box, and says how it stands with the Members counted as one player (docs/29 section 9).
  *
+ * In one with the Conspirator, their Conspiracies are at the foot of the boxes they are on, face
+ * down, or by their colors to the Conspirator's own seat in a joined game (docs/30 section 6.7).
+ *
  * In one with the Guardian, the sixth ambition's tile is a box of the panel too, under the one it
  * may be declared in place of (`ambition-layout.ts`).
  *
@@ -37,6 +40,7 @@ import {
   inPlay,
   monopoliesInPlay,
   monopolist,
+  placedConspiracies,
   warProfiteering,
 } from '@arcs/campaign'
 import {
@@ -62,11 +66,13 @@ import { createPortal } from 'react-dom'
 
 import { ART_WIDTH, ambitionLayout } from '../ambition-layout.js'
 import { ambitionFlash, liveFlash } from '../bot-events.js'
+import type { SeatView } from '../multiplayer/seat.js'
 import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
+import { Conspiracy, conspiracyTip, seesConspiracies } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
 import { WarProfiteer } from './WarProfiteer.js'
@@ -198,11 +204,23 @@ export function monopolyTip(state: GameState, resource: Resource): string {
  */
 const MARK = 'campaign/commonwealth-mark'
 
-/** The questions this track asks of one ambition alone, so no other is closed to them. */
-const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK]
+/** The Conspirator's, as they refill the Court: which row, of those with no marker, a token goes on. */
+const PLOT = 'campaign/conspirator-box'
+
+/**
+ * The questions this track asks of one ambition alone, or that declare none, so no other is closed
+ * to them.
+ */
+const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK, PLOT]
 
 /** How far above its box's middle an Ideal is drawn, in the board art's pixels. */
 const IDEAL_LIFT = 27
+
+/** How far below it the Conspiracies are, at the foot of the box. */
+const PLOT_DROP = 52
+
+/** Where the `i`th of `n` Conspiracies in a box is across it: side by side, or lapped where many. */
+export const plotX = (i: number, n: number): string => `${Number((11 + i * Math.min(14, 78 / Math.max(n - 1, 1))).toFixed(2))}%`
 
 /** The height of the flash on a box a bot has declared, in the same pixels. */
 const EVENT_HEIGHT = 184
@@ -220,7 +238,8 @@ function markerSrc(m: AmbitionMarker): string {
  * The ambitions a question to declare would have offered but for their Ideal, or for the Redeemer's
  * Ire of the Keepers or the Guardian's Ire of the Tycoons, each with the reason. Every such
  * question offers any ambition to a player whose card is Faithful, but the Witnesses' and the
- * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing. A
+ * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing, and
+ * nor does the Conspirator's of a box to put a token in. A
  * card that declares one ambition closes no other, so Keeper is said to be closed only where there
  * are several to choose from. Tycoon is wherever Edenguard is offered, which any card that declares
  * it does. An ambition on offer is never closed: Judge Sets Agenda declares with no card, so past
@@ -243,10 +262,13 @@ export function closedAmbitions(state: GameState, cont: Continue | undefined): r
 export function AmbitionTrack({
   state,
   cont,
+  view,
   onEmpire,
 }: {
   state: GameState
   cont?: Continue
+  /** Whose screen this is, for what one player alone may see. */
+  view?: SeatView
   /** Campaign: opens the Empire sheet from a panel at the foot of the column. */
   onEmpire?: (() => void) | undefined
 }): JSX.Element {
@@ -297,7 +319,8 @@ export function AmbitionTrack({
        * the standard declare off the led card, Galactic Bards', and the campaign's Lesser
        * Regent's, Witnesses', Rebuke of the Keepers' and Judge Sets Agenda's. Same gesture, same
        * surface (Phase 4); the "do not declare" way out rides in the board's hint bar. The
-       * Commonwealth Ambition marker goes on a row the same way.
+       * Commonwealth Ambition marker goes on a row the same way, and so does a Conspiracy as its
+       * holder refills the Court.
        */
       if (
         a.type === 'vox/populist' ||
@@ -307,7 +330,8 @@ export function AmbitionTrack({
         a.type === 'campaign/witness-declare' ||
         a.type === 'campaign/rebuke-declare' ||
         a.type === 'campaign/agenda-ambition' ||
-        a.type === MARK
+        a.type === MARK ||
+        a.type === PLOT
       ) {
         declarable.set(a['ambition'] as Ambition, a)
       }
@@ -318,6 +342,8 @@ export function AmbitionTrack({
   const ideals = faithInForce(state)?.ideals ?? {}
   const faithful = believer(state)
   const marked = commonwealthOn(state)
+  const plots = placedConspiracies(state)
+  const seen = seesConspiracies(state, view)
   /** How many of the other two markers are in the box the Commonwealth's is in. */
   const besideMark =
     marked === undefined ? 0 : Number(ideals[marked] !== undefined) + Number(marked === 'Warlord' && warProfiteering(state))
@@ -388,7 +414,11 @@ export function AmbitionTrack({
                 title={String(action['label'] ?? `Declare ${a}`)}
                 onClick={() => store.apply(action)}
               >
-                {action.type === MARK ? `Put the marker on ${a}` : `Declare ${a}`}
+                {action.type === MARK
+                  ? `Put the marker on ${a}`
+                  : action.type === PLOT
+                    ? `Put a Conspiracy on ${a}`
+                    : `Declare ${a}`}
               </button>
             ))}
             {closed.map(([a, why]) => (
@@ -611,6 +641,24 @@ export function AmbitionTrack({
             />
           ))
         })}
+
+        {/* The Conspiracies, along the foot of their ambition's box in the order they were placed. */}
+        {state.ambitions.map((a) => {
+          const here = plots.filter((c) => c.ambition === a)
+          return here.map((token, i) => (
+            <span
+              key={`plot-${a}-${i}`}
+              className="amb-conspiracy"
+              // A flag's click wins over a hover here too.
+              style={{ top: rowY(a, -PLOT_DROP), left: plotX(i, here.length), pointerEvents: declarable.size > 0 ? 'none' : 'auto' }}
+              onMouseEnter={showTip}
+              onMouseLeave={hideTip}
+              data-tip={conspiracyTip(state, token, seen)}
+            >
+              <Conspiracy color={seen ? token.color : undefined} />
+            </span>
+          ))
+        })}
       </div>
 
       <div className="chapter-strip">
@@ -707,6 +755,7 @@ function AmbitionFallback({
     const cur = declared.get(d.ambition) ?? { high: 0, low: 0 }
     declared.set(d.ambition, { high: cur.high + d.marker.high, low: cur.low + d.marker.low })
   }
+  const plots = (a: Ambition): number => placedConspiracies(state).filter((c) => c.ambition === a).length
   return (
     <div className="ambition-track fallback">
       <div className="section-title">Ambitions</div>
@@ -717,6 +766,7 @@ function AmbitionFallback({
           ...(ideal === undefined ? [] : [`Ideal of ${ideal}`]),
           ...(a === 'Warlord' && warProfiteering(state) ? ['War Profiteering'] : []),
           ...(a === commonwealthOn(state) ? ['Commonwealth Ambition'] : []),
+          ...(plots(a) === 0 ? [] : [plots(a) === 1 ? '1 Conspiracy' : `${plots(a)} Conspiracies`]),
         ]
         return (
           <div key={a} className={`ambition${m ? ' declared' : ''}`}>

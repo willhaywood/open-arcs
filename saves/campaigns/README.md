@@ -369,6 +369,16 @@ Twisted Passage to any planets, or press Done moving. `gate-wraith-crisis.json` 
 Crisis. In `gate-wraith-chapter.json` and `gate-wraith-wins.json` the answer the table names ends
 the chapter. The first advances their objective, and the second wins them the campaign.
 
+The `conspirator-` games are games of four, with a player who took the Conspirator. In
+`conspirator-setup.json` the next click sets them up. In `conspirator-declare.json` declare an
+ambition on the track: no marker goes there, and a window asks for a Conspiracy in its place. That
+window is `conspirator-place.json`, under a cover on one screen, as its color is a secret. In
+`conspirator-refill.json` pick a Guild card to refill the Court with, and then an ambition with no
+marker. `conspirator-guess.json` is a Rival's guess at a Conspiracy that is face down. In
+`conspirator-chapter.json`, `conspirator-back.json` and `conspirator-wins.json` the answer the table
+names ends the chapter. The first advances their objective, the second moves it back, and the third
+wins them the campaign.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -566,6 +576,14 @@ the chapter. The first advances their objective, and the second wins them the ca
 | `gate-wraith-crisis.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Crises in Act III, chapter 2: the Court Crisis of Passage Storms has hit each piece in the Twisted Passage | 1 | 1616 |
 | `gate-wraith-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 1: yellow's Move 1 ship to 3-Crescent scores it, and blue, the Gate Wraith, advances their objective 4 for ambitions won and for controlling the Twisted Passage, with 14 to go | 2 | 1433 |
 | `gate-wraith-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: blue's Move 1 ship to 2-Gate scores it, and white, the Gate Wraith, wins the campaign with their final objective complete | 38 | 1820 |
+| `conspirator-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III's setup in a game of four: blue's Place City in 4-Arrow sets up white, the Conspirator, among the four fates | 5 | 1243 |
+| `conspirator-declare.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 1: white, the Conspirator, leads a card and may declare an ambition, with a Conspiracy and no marker | 5 | 1296 |
+| `conspirator-place.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 4: white, the Conspirator, chooses in secret the Conspiracy to put on Tycoon, with 2 face down | 12 | 1561 |
+| `conspirator-refill.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 4: white, the Conspirator, secured a card, and may refill the Court with one of 2 Guild cards of theirs | 19 | 1764 |
+| `conspirator-guess.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: red secured a card that lets them guess one of the 3 Conspiracies of blue, the Conspirator | 138 | 1819 |
+| `conspirator-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: red's Done giving scores it, and of the Conspiracies of yellow, the Conspirator, 1 is right and 1 wrong, which advances their objective 1, with 2 to go | 14 | 1713 |
+| `conspirator-back.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: yellow's Done giving scores it, and the objective of red, the Conspirator, goes back 1 for Conspiracies proved wrong, with 7 to go | 6 | 2021 |
+| `conspirator-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 4: yellow's Influence Elder Broker scores it, and blue, the Conspirator, wins the campaign with their final objective complete | 24 | 2012 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

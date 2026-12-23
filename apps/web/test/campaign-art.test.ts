@@ -193,6 +193,7 @@ describe('campaign art', () => {
       20: ['f20/f20-02.webp', 'f20/f20-03.webp', 'f20/f20-04.webp'],
       21: ['f21/f21-02.webp', 'f21/f21-03.webp', 'f21/f21-04.webp'],
       22: ['f22/f22-02.webp', 'f22/f22-03.webp', 'f22/f22-04.webp', 'f22/f22-05.webp', 'f22/f22-06.webp'],
+      23: ['f23/f23-02.webp', 'f23/f23-03.webp', 'f23/f23-04.webp', 'f23/f23-05.webp'],
     }
     expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f)).sort()).toEqual(
       [17, 18, 19, 20, 21, 22, 23, 24]

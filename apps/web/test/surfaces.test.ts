@@ -291,6 +291,10 @@ describe('the campaign\'s own asks', () => {
     // Storms' moves, on the map; and the Court card it is attached to, on the shelf.
     for (const type of ['passage-place', 'launch', 'storms-done']) expect(lone(`campaign/${type}`), type).toBe('map')
     expect(lone('campaign/storms-attach')).toBe('shelf')
+    // The Conspirator's token, the Guild card that refills the Court, and a Rival's guess, each in
+    // the question's window; and the ambition a token goes on, or no refill of theirs, on the track.
+    for (const type of ['conspiracy-place', 'conspirator-card', 'foil-guess', 'foil-pass']) expect(lone(`campaign/${type}`), type).toBe('modal')
+    for (const type of ['conspirator-box', 'conspirator-draw']) expect(lone(`campaign/${type}`), type).toBe('ambitions')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.
     expect(lone('campaign/claim-fief')).toBe('shelf')
     // The kept Caretaker's Librarians: the card that refilled the Court, to attach a lore card to or

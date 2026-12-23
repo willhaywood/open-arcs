@@ -82,8 +82,9 @@ export function isPublicSurface(surface: Surface): boolean {
  * a card), the two Fate cards a player chooses between at setup and again at the
  * Intermission, which are chosen secretly (campaign rulebook p6 and p29), and the planet where
  * the Pathfinder's Portal is, which the player to their right chooses secretly. On one screen,
- * that last is covered until the table passes the screen (`SecretCover`). And Farseers' look at a
- * rival's hand, whose labels name that rival's cards and then the looker's own.
+ * that last is covered until the table passes the screen (`SecretCover`), and so is the color of the
+ * Conspiracy the Conspirator puts face down. And Farseers' look at a rival's hand, whose labels name
+ * that rival's cards and then the looker's own.
  */
 const PRIVATE_ASKS: readonly string[] = [
   'ambition/farseers-take',
@@ -96,6 +97,8 @@ const PRIVATE_ASKS: readonly string[] = [
   'campaign/choose-fate',
   // The planet where the Pathfinder's Portal is, which its chooser alone may see (`pathfinder.ts`).
   'campaign/pathfinder-secret',
+  // The color of the Conspiracy put face down, which the Conspirator alone may see (`conspirator.ts`).
+  'campaign/conspiracy-place',
 ]
 
 /** Whether an ask's options are secret, whatever surface draws it (`PRIVATE_ASKS`). */
@@ -491,6 +494,9 @@ const AMBITIONS_SURFACE = [
   'campaign/rebuke-declare',
   'campaign/agenda-ambition',
   'campaign/commonwealth-mark',
+  // The Conspirator, refilling the Court: the ambition a Conspiracy goes on, or no refill of theirs.
+  'campaign/conspirator-box',
+  'campaign/conspirator-draw',
 ]
 
 const TRAY = ['action/take', 'action/guild-alt']
@@ -537,6 +543,15 @@ const MODAL = [
   // with a button for each rival, one gift at a time (`judge.ts`).
   'campaign/arbiter-give',
   'campaign/arbiter-done',
+  /*
+   * Campaign: the Conspirator (`conspirator.ts`). The color of the token they put face down, private
+   * (`PRIVATE_ASKS`) and drawn as the tokens; the Guild card they refill the Court with, drawn as the
+   * cards; and a Rival's guess, a row for each token with a button for each color.
+   */
+  'campaign/conspiracy-place',
+  'campaign/conspirator-card',
+  'campaign/foil-guess',
+  'campaign/foil-pass',
   /*
    * Campaign: leaving the Empire. A regent's own choice to become an Outlaw (the Founder's Parade
    * Fleets asks it), and the departing First Regent's choice between regents tied for the tile.

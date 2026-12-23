@@ -49,10 +49,12 @@ export type {
   BlightStrike,
   CampaignState,
   Clue,
+  Conspiracies,
   Deal,
   EventRoll,
   EventStep,
   FateId,
+  PlacedConspiracy,
   Policy,
   PortalSearch,
   Resolution,
@@ -155,7 +157,7 @@ export {
   subduedNow,
 } from './redeemer.js'
 export type { RelicsHeld } from './redeemer.js'
-export { isWinning } from './winning.js'
+export { isFirstOrTied, isWinning } from './winning.js'
 export {
   EDENGUARD_AMBITION,
   GUARDIAN_ACT_THREE,
@@ -191,6 +193,19 @@ export {
   tiedForFirst,
 } from './judge.js'
 export { attackingFlagships, judgesPieces } from './chosen.js'
+export {
+  CONSPIRACIES,
+  CONSPIRATOR_ACT_THREE,
+  CONSPIRATOR_OBJECTIVE,
+  FOILING_CONSPIRACIES,
+  SCORING_CONSPIRACIES,
+  conspiraciesLeft,
+  conspiraciesUnscored,
+  conspiracyPlace,
+  conspirator,
+  guessesFor,
+  placedConspiracies,
+} from './conspirator.js'
 export {
   BREAKING_GATES,
   GATE_WRAITH_ACT_THREE,

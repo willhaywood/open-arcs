@@ -1029,12 +1029,11 @@ describe('the fate reader', () => {
     expect(html).not.toContain(FATE.founder.objective!)
   })
 
-  it('for Act III, reads any fate by its Fate card and its Act III objective card, as none is built', () => {
+  it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
     expect(faces('founder')).toEqual(['f02/f02-25b.webp', 'fate/fate02.webp', 'f02/f02-25a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    expect(faces('conspirator')).toEqual(['f23/f23-01b.webp', 'fate/fate23.webp', 'f23/f23-01a.webp'])
-    for (const fate of ['founder', 'pirate', 'conspirator'] as const) {
+    for (const fate of ['founder', 'pirate'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )

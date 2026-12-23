@@ -13,7 +13,7 @@ import type { CSSProperties } from 'react'
 import { fateSheet, objectiveMoves, objectiveProgress } from '../fates.js'
 import type { ObjectiveMove } from '../fates.js'
 import { named, playerName } from '../names.js'
-import { colorOf } from '../theme.js'
+import { colorOf, numberText } from '../theme.js'
 
 /** How long a banner stays up. */
 const SHOWN_MS = 5000
@@ -79,11 +79,11 @@ export function FateCallout({ state }: { state: GameState }): JSX.Element | null
               {playerName(s.faction)}
               {sheet !== undefined ? ` · ${sheet.name}` : ''}
             </span>
-            <span className="fate-callout-by">+{s.by}</span>
+            <span className="fate-callout-by">{s.by < 0 ? numberText(s.by) : `+${s.by}`}</span>
             <span className="fate-callout-why">{named(s.why)}</span>
             {/* Progress made, as the board's band counts it. */}
             <span className="fate-callout-left">
-              {sheet?.start !== undefined ? `${sheet.start - s.left}/${sheet.start}` : objectiveProgress(s.left)}
+              {sheet?.start !== undefined ? `${numberText(sheet.start - s.left)}/${sheet.start}` : objectiveProgress(s.left)}
             </span>
           </div>
         )

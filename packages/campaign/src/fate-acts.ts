@@ -9,8 +9,7 @@
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the Overlord, the Survivalist, the Redeemer, the Guardian, the Naturalist, the Gate
- * Wraith and the Judge are: any other fate dealt for it is inert (`fateActOf`).
+ * docs/30, the eight "C" fates are: any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -25,6 +24,7 @@ import { CARETAKER_ACT_ONE } from './caretaker.js'
 import { ADMIRAL_ACT_TWO } from './command-chaos.js'
 import { FOUNDER_ACT_TWO } from './commonwealth.js'
 import { BELIEVER_ACT_TWO } from './doctrine.js'
+import { CONSPIRATOR_ACT_THREE } from './conspirator.js'
 import type { Effect } from './effects.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
@@ -51,7 +51,10 @@ import { STEWARD_ACT_ONE, STEWARD_RESOLVED_FROM } from './steward.js'
 import { SURVIVALIST_ACT_THREE } from './survivalist.js'
 import { WARDEN_ACT_TWO } from './warden.js'
 
-/** A move of the objective marker: by how many spaces, and what for, as the log says it. */
+/**
+ * A move of the objective marker: by how many spaces, and what for, as the log says it. At a
+ * scoring it may be below 0, which moves the marker away from 0 (the Conspirator).
+ */
 export interface Advance {
   readonly by: number
   readonly why: string
@@ -120,7 +123,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   guardian: { 3: GUARDIAN_ACT_THREE },
   naturalist: { 3: NATURALIST_ACT_THREE },
   'gate-wraith': { 3: GATE_WRAITH_ACT_THREE },
-  conspirator: {},
+  conspirator: { 3: CONSPIRATOR_ACT_THREE },
   judge: { 3: JUDGE_ACT_THREE },
 }
 
@@ -153,6 +156,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   survivalist: { 3: 39 },
   judge: { 3: 40 },
   'gate-wraith': { 3: 41 },
+  conspirator: { 3: 44 },
 }
 
 /**

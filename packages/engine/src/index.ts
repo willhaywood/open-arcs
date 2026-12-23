@@ -273,8 +273,9 @@ export interface NewGameOptions {
  *     Galactic Rifles ransacks for a city it destroys.
  * 43. In Act III a player who was the Planet Breaker takes no more Hammer Fragments, and a planet
  *     they break does not advance their new fate's objective (docs/30 section 7.3).
+ * 44. The Conspirator is built for Act III, who declares with no marker (docs/30 PR C8).
  */
-export const RULES_VERSION = 43
+export const RULES_VERSION = 44
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

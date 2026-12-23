@@ -71,6 +71,7 @@ import {
   hittable,
   judgesFlagshipBuilds,
 } from './flagship.js'
+import { askConspiracy, conspiracyLock, conspiredThisRound, conspires, noConspiracyLeft } from './conspirator.js'
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { overseersSearch } from './fate-acts.js'
@@ -185,9 +186,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * (`pathfinder.ts`), so the Clue it places tells the table something. A joined game will not
    * let it be taken back (`takeBackLock` in the engine). Choosing the planet is the chooser's own
    * secret, and stays open. Guild Overseers, secured, shows its securer the Court deck's Guild
-   * cards (`liaisons.ts`), so the secure that took it is not taken back either.
+   * cards (`liaisons.ts`), so the secure that took it is not taken back either. Nor is a guess at a
+   * Conspiracy, once it is answered (`conspirator.ts`).
    */
   takeBackLock(before, after, actor) {
+    const conspiracies = conspiracyLock(before, after)
+    if (conspiracies !== undefined) return conspiracies
     const overseers = (state: GameState): boolean => hasGuild(state, actor, GUILD_OVERSEERS)
     if (overseersSearch(after) && !overseers(before) && overseers(after)) return 'the Court deck was searched'
     const was = portalSearch(before)
@@ -287,6 +291,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // ambition declared on the turn of one gets an Ideal where it has none (`doctrine.ts`).
   playSides: doctrineSides,
   markerPlaced: placeIdeal,
+
+  // Not a law: Conspiracies, by which the Conspirator declares with a Conspiracy and no marker
+  // (`conspirator.ts`).
+  declaresUnmarked: conspires,
+  declaredUnmarked: conspiredThisRound,
 
   // Not a law: the Golems on a Golem Hearth may be raided, 2 keys each (`caretaker.ts`), the
   // resources on the Pirate Hoard, 2 keys each (`pirate.ts`), the Psionic on the Well of Empathy, 2
@@ -410,8 +419,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // declared on the turn of a Faithful card (`doctrine.ts`). And Ire of the Keepers: "You cannot
   // declare the Keeper ambition" (`redeemer.ts`). And Ire of the Tycoons: "You cannot declare
   // Tycoon, and you cannot gain Power from scoring it" (`guardian.ts`). And Vow of Survival: "You
-  // cannot declare the Tyrant ambition" (`survivalist.ts`).
+  // cannot declare the Tyrant ambition" (`survivalist.ts`). And the Conspirator cannot with no
+  // Conspiracy left to place (`conspirator.ts`).
   mayDeclare: (state, faction, ambition) =>
+    noConspiracyLeft(state, faction) ??
     oathForbids(state, faction, ambition) ??
     ireForbids(state, faction, ambition) ??
     tycoonsForbid(state, faction, ambition) ??
@@ -441,7 +452,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // on (`peacekeeper.ts`). And the Material and Fuel Green Vault's holder has and did not take
   // (`guardian.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the map,
   // before anything reads it (`warden.ts`). And Passage Storms, attached when it is drawn
-  // (`passage-storms.ts`).
+  // (`passage-storms.ts`). And the Conspirator's pick of a token, before what answers a declaration
+  // (`conspirator.ts`).
   interrupt: (state, next) =>
     settleSeats(state, next) ??
     settleGolems(state, next) ??
@@ -454,6 +466,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     settleOath(state, next) ??
     catchArsenal(state, next) ??
     stormsDrawn(state, next) ??
+    askConspiracy(state, next) ??
     noteVault(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).

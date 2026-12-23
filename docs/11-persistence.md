@@ -324,6 +324,11 @@ Version 43 ends the Planet Breaker's Act II objective with the act ([30](30-act-
 they break does not advance their new fate's objective. A game under 42 or before keeps both, as
 its journal may hold a Fragment taken in Act III.
 
+Version 44 builds the eighth and last "C" fate, the Conspirator ([30](30-act-three.md) section 6.7),
+for a table that deals or keeps it. The engine has two new hooks, `declaresUnmarked` and
+`declaredUnmarked`, for a declaration that places no marker, and one more printing of a base card. A
+base game has neither, and plays as it did.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

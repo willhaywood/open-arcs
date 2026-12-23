@@ -676,6 +676,26 @@ describe('rule hooks: where a mode changes a base rule', () => {
       expect(() => takeAmbitionMarker(picked, 'red', 'Tyrant', { high: 3, low: 2 })).toThrow('no 3/2 ambition marker is left')
     })
 
+    it('declaresUnmarked: a mode may have a player declare with no marker, and the rest goes on', () => {
+      const markers = [{ high: 2, low: 0 }]
+      const state: GameState = {
+        ...crowd,
+        ambitionable: markers,
+        declared: [],
+        hooks: {
+          ...crowd.hooks,
+          declaresUnmarked: (s, faction, ambition) => (faction === 'red' ? { ...s, log: [...s.log, `a token on ${ambition}`] } : undefined),
+          markerPlaced: (s, faction, ambition) => ({ ...s, log: [...s.log, `${faction} and ${ambition}`] }),
+        },
+      }
+      const red = takeAmbitionMarker(state, 'red', 'Tycoon')
+      expect([red.declared, red.ambitionable]).toEqual([[], markers])
+      expect(red.log.slice(state.log.length)).toEqual(['a token on Tycoon', 'red and Tycoon'])
+      expect(takeAmbitionMarker(state, 'yellow', 'Tycoon').declared.map((d) => d.ambition)).toEqual(['Tycoon'])
+      // Everyone is out of markers together, whatever they would place.
+      expect(takeAmbitionMarker({ ...state, ambitionable: [] }, 'red', 'Tycoon').log.slice(state.log.length)).not.toContain('a token on Tycoon')
+    })
+
     it('a destroyed ally goes home to its own reserve when the defender is not a player', () => {
       // The defender is a color with no seat, so nobody takes trophies: the base rule sends the
       // piece home, and home is the piece's own reserve, not the attacker's.

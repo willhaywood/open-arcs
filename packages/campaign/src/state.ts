@@ -544,6 +544,37 @@ export interface CampaignState {
    * board's to say (`BoardVariant.broken`). Undefined until then, as in every game without one.
    */
   readonly passages: Passages | undefined
+  /**
+   * The Conspiracy tokens, from the Conspirator's setup on (`conspirator.ts`). Undefined until then,
+   * as in every game without one.
+   */
+  readonly conspiracies: Conspiracies | undefined
+}
+
+/** A Conspiracy face down in an ambition box. */
+export interface PlacedConspiracy {
+  readonly ambition: Ambition
+  /** The player color on its other side, one nobody may be playing. The Conspirator's secret. */
+  readonly color: FactionId
+  /** The colors a Rival has guessed for it and been wrong, which everyone knows. */
+  readonly ruledOut: readonly FactionId[]
+}
+
+/** What the Conspirator's cards keep of the Conspiracy tokens (`conspirator.ts`). */
+export interface Conspiracies {
+  /** The color of each token the Conspirator has yet to place. Their secret too. */
+  readonly supply: readonly FactionId[]
+  /** Those face down in the ambition boxes, in the order they were placed. */
+  readonly placed: readonly PlacedConspiracy[]
+  /**
+   * The ambition a token is to be put on, until it is. `resume` is what play was about to do, held
+   * while the Conspirator picks the token.
+   */
+  readonly placing: { readonly ambition: Ambition; readonly resume: Continue | undefined } | undefined
+  /** The round of this chapter the Conspirator last declared an ambition in, with a token for it. */
+  readonly declaredIn: number | undefined
+  /** How many guesses Rivals have made. */
+  readonly guesses: number
 }
 
 /** What the Gate Wraith's cards keep of the Twisted Passage (`passages.ts`). */
@@ -727,6 +758,7 @@ const NOT_STARTED: CampaignState = {
   monopolies: undefined,
   commonwealth: undefined,
   passages: undefined,
+  conspiracies: undefined,
 }
 
 /**
@@ -760,6 +792,13 @@ export const judge = (state: Pick<GameState, 'ext' | 'factions'>): FactionId | u
  */
 export const judgeFor = (state: Pick<GameState, 'ext' | 'factions'>, faction: FactionId): FactionId | undefined =>
   campaignState(state).chosen === faction ? judge(state) : undefined
+
+/**
+ * The ambition a declaration being answered declared: the one the Conspirator is about to put a
+ * Conspiracy on, or that of the last marker placed.
+ */
+export const justDeclared = (state: Pick<GameState, 'ext' | 'declared'>): Ambition | undefined =>
+  campaignState(state).conspiracies?.placing?.ambition ?? state.declared.at(-1)?.ambition
 
 /** Whether the law on card `id` is in force: one a Resolution card added to the rules booklet. */
 export function lawInForce(state: Pick<GameState, 'ext'>, id: string): boolean {

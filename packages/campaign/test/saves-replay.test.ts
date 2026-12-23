@@ -99,6 +99,7 @@ import {
   campaignRegistry,
   campaignState,
   closedByIdeal,
+  conspiraciesLeft,
   demandCards,
   edictInForce,
   exits,
@@ -125,6 +126,7 @@ import {
   objectiveOf,
   openSlots,
   passagesOnMap,
+  placedConspiracies,
   PACIFIST_OBJECTIVE,
   PATHFINDER_START,
   PEACEKEEPER_OBJECTIVE,
@@ -195,7 +197,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2016,6 +2018,75 @@ describe('the Magnate\'s saves', () => {
     expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([18, 14])
 
     const wins = asked('gate-wraith-wins.json')
+    const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+  })
+
+  it('the Conspirator in Act III: a declaration with no marker, the secret choice, the Court refilled, a guess, and a chapter each way and a campaign to score', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'conspirator')!
+      expect([result.state.factions.length, campaignState(result.state).dealUnbuiltFates]).toEqual([4, false])
+      return { result, who, actions: result.continue.actions, asks: result.continue.faction, left: objectiveOf(result.state, who) }
+    }
+    const take = (at: { result: RuleResult }, a: Action): RuleResult => applyExternal(at.result, a, registry)
+    const placed = (state: GameState) => placedConspiracies(state).map((c) => [c.ambition, c.color])
+
+    const setup = asked('conspirator-setup.json')
+    expect([setup.left, placed(setup.result.state)]).toEqual([undefined, []])
+    const begun = take(setup, setup.actions[0]!).state
+    expect([objectiveOf(begun, setup.who), conspiraciesLeft(begun).length]).toEqual([6, 8])
+
+    // Declaring puts no marker there: a token of the color they then choose, and no more.
+    const declare = asked('conspirator-declare.json')
+    expect(declare.asks).toBe(declare.who)
+    const box = declare.actions.find((a) => a.type === 'ambition/declare')!
+    const choosing = take(declare, box)
+    if (choosing.continue.kind !== 'ask') throw new Error('not asked for a Conspiracy')
+    expect(choosing.continue.actions.map((a) => [a.type, a['ambition']])).toEqual(Array(4).fill(['campaign/conspiracy-place', box['ambition']]))
+    const chosen = applyExternal(choosing, choosing.continue.actions[2]!, registry).state
+    expect([chosen.declared, chosen.ambitionable]).toEqual([declare.result.state.declared, declare.result.state.ambitionable])
+    expect(placed(chosen)).toEqual([[box['ambition'], choosing.continue.actions[2]!['color']]])
+
+    const secret = asked('conspirator-place.json')
+    expect([secret.asks, placed(secret.result.state).length]).toEqual([secret.who, 2])
+    for (const a of secret.actions) {
+      const { state } = take(secret, a)
+      expect(placed(state)).toEqual([...placed(secret.result.state), [a['ambition'], a['color']]])
+      // The log names no color.
+      expect(state.log.slice(secret.result.state.log.length).join()).toBe(`${secret.who} put a Conspiracy face down on ${String(a['ambition'])}`)
+    }
+
+    // A card of theirs goes to the slot the secure left empty, or the deck fills it.
+    const refill = asked('conspirator-refill.json')
+    const [give] = refill.actions
+    const boxes = take(refill, give!)
+    if (boxes.continue.kind !== 'ask') throw new Error('not asked for a box')
+    const pick = applyExternal(boxes, boxes.continue.actions[0]!, registry)
+    const at = (state: GameState): readonly string[] => contentsOf(state.courtCards, CourtPile.slot(Number(give!['slot'])))
+    expect(at(refill.result.state)).toEqual([])
+    expect(at(pick.state)).toEqual([give!['card']])
+    const drew = take(refill, refill.actions.find((a) => a.type === 'campaign/conspirator-draw')!).state
+    expect(at(drew)).toHaveLength(1)
+    expect(securedCards(drew, refill.who)).toContain(give!['card'])
+
+    const guess = asked('conspirator-guess.json')
+    expect(guess.asks).not.toBe(guess.who)
+    const held = placedConspiracies(guess.result.state)
+    for (const a of guess.actions.filter((x) => x.type === 'campaign/foil-guess')) {
+      const { state } = take(guess, a)
+      const right = held[Number(a['index'])]!.color === a['color']
+      expect([placed(state).length, objectiveOf(state, guess.who)]).toEqual(right ? [held.length - 1, guess.left] : [held.length, guess.left! - 1])
+    }
+
+    for (const [file, from, to] of [['conspirator-chapter.json', 3, 2], ['conspirator-back.json', 6, 7]] as const) {
+      const chapter = asked(file)
+      const scored = chapter.actions.map((a) => take(chapter, a).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+      expect([chapter.left, objectiveOf(scored, chapter.who)], file).toEqual([from, to])
+    }
+
+    const wins = asked('conspirator-wins.json')
     const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
   })
