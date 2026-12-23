@@ -176,12 +176,13 @@ export function fateActOf(state: GameState, faction: FactionId): FateAct | undef
 }
 
 /**
- * Whether securing Guild Overseers searches the Court deck and discard pile (`liaisons.ts`): Act
- * II's rule (docs/23 section 21), in a game whose Advocate's Resolution moves its cards. An older
- * game took the card with no search.
+ * Whether securing Guild Overseers searches the Court deck and discard pile (`liaisons.ts`): the
+ * card's rule from Act II on, as only the Advocate's Act I setup leaves it out (docs/23 section
+ * 21), in a game whose Advocate's Resolution moves its cards. An older game took the card with no
+ * search.
  */
 export function overseersSearch(state: Pick<GameState, 'act' | 'rulesVersion'>): boolean {
-  return actOf(state) === 2 && resolutionApplies('advocate', 1, state.rulesVersion)
+  return actOf(state) !== 1 && resolutionApplies('advocate', 1, state.rulesVersion)
 }
 
 /** The act a campaign game is in. */

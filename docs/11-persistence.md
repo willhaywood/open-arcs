@@ -252,6 +252,12 @@ was of one kind and in the dearest slots. It now does whenever a slot is open. L
 asks a question an older journal has no answer to, so a game recorded under 31 or older plays to its
 end as it began (`ARRANGE_WITH_ROOM_FROM`, docs/07).
 
+Version 33 opens the campaign's Act III (`ACT_THREE_FROM`, [30](30-act-three.md) section 4.1). A
+campaign begun under 32 or older ends after Act II as it always did, one begun with the development
+option too. Without the gate that option would send an older game on into Act III from the answer
+that ended it. The two card rules that now go on in Act III need no gate, as no older game gets
+there. The base game's rules are the same.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

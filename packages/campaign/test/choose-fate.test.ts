@@ -17,14 +17,15 @@ import {
   ACT_TWO_FATES,
   FATE,
   FATES,
+  FATE_SETS,
   Favors,
-  actTwoCard,
   campaignOptions,
   campaignRegistry,
   campaignState,
   fatesForSeats,
   favorsOf,
   nextFateOf,
+  objectiveCard,
   withCampaignState,
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
@@ -207,9 +208,9 @@ describe('the choice', () => {
   })
 })
 
-describe('the Act II objective card', () => {
-  it("is further on in an Act I fate's set, and the first card of an Act II fate's", () => {
-    expect(Object.fromEntries(FATES.map((f) => [f, actTwoCard(f)]))).toEqual({
+describe("each act's objective card", () => {
+  it("for Act II is further on in an Act I fate's set, and the first card of an Act II fate's", () => {
+    expect(Object.fromEntries(FATES.map((f) => [f, objectiveCard(f, 2)]))).toEqual({
       steward: 12,
       founder: 12,
       magnate: 12,
@@ -220,7 +221,31 @@ describe('the Act II objective card', () => {
       believer: 20,
     })
     for (const fate of FATES) expect(FATE[fate].actTwo).toBeGreaterThan(1)
-    for (const fate of ACT_TWO_FATES) expect(actTwoCard(fate)).toBe(1)
+    for (const fate of ACT_TWO_FATES) expect(objectiveCard(fate, 2)).toBe(1)
+  })
+
+  it('for Act III is further on again for a fate drawn before it, and the first card of an Act III fate\'s', () => {
+    expect(Object.fromEntries([...FATES, ...ACT_TWO_FATES].map((f) => [f, objectiveCard(f, 3)]))).toEqual({
+      steward: 22,
+      founder: 25,
+      magnate: 25,
+      advocate: 23,
+      caretaker: 20,
+      partisan: 24,
+      admiral: 19,
+      believer: 29,
+      pathfinder: 7,
+      hegemon: 11,
+      'planet-breaker': 12,
+      pirate: 8,
+      'blight-speaker': 12,
+      pacifist: 8,
+      peacekeeper: 7,
+      warden: 17,
+    })
+    for (const fate of FATE_SETS.C) expect(objectiveCard(fate, 3)).toBe(1)
+    // In the act a fate is drawn for it is the first card, whatever the set.
+    for (const fate of FATES) expect(objectiveCard(fate, 1)).toBe(1)
   })
 })
 

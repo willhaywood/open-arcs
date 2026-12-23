@@ -43,12 +43,6 @@ export type Act = keyof typeof SET_OF_ACT
 /** How many chapters each act is: three, three and four (p7). */
 export const CHAPTERS_IN_ACT: Readonly<Record<Act, number>> = { 1: 3, 2: 3, 3: 4 }
 
-/**
- * The last act this preview plays. Act II ends on its Intermission, and the "C" fates are chosen
- * there by name only (docs/24 decision 3): Act III's chapters and its end are not built.
- */
-export const LAST_ACT_PLAYED: Act = 2
-
 /** "I", "II", "III": an act as the cards and the rulebook number it. */
 export const ACT_NAME: Readonly<Record<Act, string>> = { 1: 'I', 2: 'II', 3: 'III' }
 
@@ -423,7 +417,8 @@ export interface CampaignState {
   readonly resolutions: Readonly<Partial<Record<FactionId, readonly Resolution[]>>>
   /**
    * Each player's Power as the act ended, after Resolve Fate and before the Intermission halves
-   * it: the act's result (`intermission.ts`). Empty until the act ends.
+   * it: the act's result (`intermission.ts`). Empty until the act ends, and again once the next
+   * one begins.
    */
   readonly actPower: Readonly<Partial<Record<FactionId, number>>>
   /**

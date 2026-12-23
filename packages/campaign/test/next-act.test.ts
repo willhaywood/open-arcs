@@ -1,6 +1,7 @@
 /**
  * The act turns over (docs/24 section 5, steps 7 to 14, PR F4): the gated draw, the stop between
- * acts, the next act's setup, the chapter's ambition markers by act, and Act II's end.
+ * acts, the next act's setup, the chapter's ambition markers by act, and Act II's end. And Act III,
+ * played from rules version 33 to the campaign's end (docs/30 PR T1; `campaign-end.test.ts`).
  *
  * Five fates are built for Act II, the Pathfinder, the Hegemon, the Planet Breaker, the Pirate and
  * the Blight Speaker (`pathfinder.test.ts`, `hegemon.test.ts`, `planet-breaker.test.ts`,
@@ -13,6 +14,7 @@
 import {
   CourtPile,
   Location,
+  RULES_VERSION,
   ResourceSlot,
   advance,
   applyExternal,
@@ -31,6 +33,7 @@ import type { Action, Ambition, AmbitionMarker, ColorId, FactionId, FigureId, Ga
 import { describe, expect, it } from 'vitest'
 
 import {
+  ACT_THREE_FROM,
   COUNCIL_SLOT,
   EVENT_CONTINUE,
   FATE_ACTS,
@@ -41,6 +44,7 @@ import {
   chapterMarkers,
   fatesForSeats,
   isBuilt,
+  nextActPlayable,
   resolutionOf,
   withCampaignState,
 } from '../src/index.js'
@@ -441,5 +445,68 @@ describe('a game played through Act II under the development option', () => {
       const was = campaignState(r.state).actPower[f] ?? 0
       expect(r.state.power[f], f).toBe(was > 1 ? was - Math.floor(was / 2) : was)
     }
+  })
+})
+
+describe("Act III, to the campaign's end", () => {
+  /** A whole game of random play, its chapters as they begin and its last stop between two acts. */
+  function played(players: number, seed: number, rulesVersion: number) {
+    const seats = SEATS.slice(0, players)
+    let r = startGame({ ...campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats), dev: DEV }), rulesVersion }, registry)
+    const chapters: string[] = []
+    let between: GameState | undefined
+    let begun: GameState | undefined
+    for (let i = 0; i < 40000 && r.continue.kind === 'ask'; i++) {
+      const before = r.state
+      if (r.continue.actions.some((a) => a.type === 'campaign/act-setup')) between = r.state
+      r = applyExternal(r, player(r.state, r.continue, seed, i), registry)
+      if (r.state.act !== before.act && r.state.act > 1) begun = r.state
+      if (r.state.chapter !== before.chapter && r.state.chapter > 0) {
+        chapters.push(`${r.state.act}.${r.state.chapter} ${marks(r.state.ambitionable).join(' ')}`)
+      }
+    }
+    return { r, chapters, between: between!, begun: begun! }
+  }
+
+  for (const players of [2, 3, 4]) {
+    it(`plays four chapters after Act II to a winner on Power, at a table of ${players}`, () => {
+      const { r, chapters, between, begun } = played(players, 11, RULES_VERSION)
+      expect(chapters.slice(6)).toEqual([
+        // From the second chapter on the three highest markers are out, whatever their order.
+        '3.1 5/3 4/2 6/3',
+        '3.2 4/2 6/3 9/4',
+        '3.3 6/3 9/4 4/2',
+        '3.4 9/4 4/2 6/3',
+      ])
+      // Act II's result is its own: the Power halved is what Act III begins with, and builds on.
+      expect(between.act).toBe(2)
+      expect(begun.act).toBe(3)
+      expect(begun.power).toEqual(between.power)
+      expect(campaignState(begun).fates).toEqual(campaignState(between).nextFates)
+      expect(campaignState(begun).actPower).toEqual({})
+
+      if (r.continue.kind !== 'gameOver') throw new Error('the campaign did not end')
+      const seats = r.state.factions
+      const most = Math.max(...seats.map((f) => r.state.power[f] ?? 0))
+      const winner = r.continue.winners[0]!
+      expect(r.state.power[winner]).toBe(most)
+      expect(r.continue.reason).toContain(`Act III ended after 4 chapters; ${winner} wins the campaign with ${most} power`)
+      expect(campaignState(r.state).nextFates).toEqual({})
+    })
+  }
+
+  it('is not reached by a game begun before its rules version, the development option or not', () => {
+    const { r, chapters } = played(3, 11, ACT_THREE_FROM - 1)
+    expect(chapters).toHaveLength(6)
+    expect(r.state.act).toBe(2)
+    expect(r.continue.kind === 'gameOver' && r.continue.reason).toMatch(/\. The campaign preview stops here$/)
+  })
+
+  it('is played only when every fate chosen is built for it, unless the option deals the rest', () => {
+    const { between } = played(3, 11, RULES_VERSION)
+    expect(nextActPlayable(between)).toBe(true)
+    expect(nextActPlayable({ ...between, rulesVersion: ACT_THREE_FROM - 1 })).toBe(false)
+    // None is built yet, so a game without the option ends after Act II.
+    expect(nextActPlayable(withCampaignState(between, { dealUnbuiltFates: false }))).toBe(false)
   })
 })

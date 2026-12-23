@@ -11,17 +11,18 @@
  * Also opened for Act II, from the choice of a fate for it, from the end of Act I and from a board in
  * Act II. There a fate built for Act II is read in full, as an Act I fate is at Act I. An Act I fate
  * kept turns to its Act II objective card, with what it still has from Act I below its Act II
- * cards. One whose Act II is not built is read by its Fate card and its Act II objective card alone.
+ * cards. Act III is read the same way. A fate not built for the act is read by its Fate card and
+ * its objective card for that act alone.
  */
 
-import { DOCTRINAL_FAITH, FATE, MEMBER_TITLES, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
-import type { FateActInfo, FateId } from '@arcs/campaign'
+import { ACT_NAME, DOCTRINAL_FAITH, FATE, MEMBER_TITLES, actDrawnFor, fateInfo, isBuilt } from '@arcs/campaign'
+import type { Act, FateActInfo, FateId } from '@arcs/campaign'
 import { SPREADING_THE_FAITH, courtCard, parseCardId } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
-import { actTwoArt, doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
+import { doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
 import { objectiveProgress, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
@@ -35,21 +36,26 @@ interface Face {
   readonly note: string | undefined
 }
 
+/** The act a fate is read for, asked for `act`: none before the one it is drawn for. */
+function actReadFor(fate: FateId, act: Act): Act {
+  const drawn = actDrawnFor(fate)
+  return act < drawn ? drawn : act
+}
+
 /**
  * Whether a fate is read in full for `act`: its objective by name, and the cards its setup gives. It
- * must be built for that act. A fate drawn for Act II has no other act to be read for.
+ * must be built for that act.
  */
-export function readInFull(fate: FateId, act: 1 | 2 = 1): boolean {
-  const drawn = actDrawnFor(fate)
-  return isBuilt(fate, drawn === 1 ? act : drawn)
+export function readInFull(fate: FateId, act: Act = 1): boolean {
+  return isBuilt(fate, actReadFor(fate, act))
 }
 
 /**
  * Everything of a fate there is to read, the objective first: it is what a player comes back to.
- * For a fate not read in full, the three faces of its Act II objective card and its Fate card.
+ * For a fate not read in full, the two sides of its objective card for the act and its Fate card.
  */
-export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: 1 | 2 = sheet?.act ?? 1): Face[] {
-  const art = act === 2 ? actTwoArt(fate) : fateArt(fate)
+export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: Act = sheet?.act ?? 1): Face[] {
+  const art = fateArt(fate, act)
   const own: Face[] = [
     { key: 'objective', label: 'Objective', art: art.objective, note: undefined },
     { key: 'fate', label: 'Fate card', art: art.card, note: undefined },
@@ -189,14 +195,14 @@ export function FateReaderBody({
   fate: FateId
   sheet?: FateSheet | undefined
   /** The act it is read for: 2 shows the fate's Act II cards. In a game, the sheet's. */
-  act?: 1 | 2
+  act?: Act
   face: string
   onFace: (key: string) => void
   onClose: () => void
 }): JSX.Element {
   const info = FATE[fate]
   const full = readInFull(fate, act)
-  const forActTwo = act === 2 || actDrawnFor(fate) === 2
+  const readFor = actReadFor(fate, act)
   const faces = fateFaces(fate, sheet, act)
   const shown = faces.find((f) => f.key === face) ?? faces[0]!
   return (
@@ -207,7 +213,7 @@ export function FateReaderBody({
         <div className="cm-name">{info.name}</div>
         <div className="cm-kind">
           {sheet === undefined ? (
-            forActTwo ? 'Fate for Act II' : 'Fate'
+            readFor === 1 ? 'Fate' : `Fate for Act ${ACT_NAME[readFor]}`
           ) : (
             <span style={{ color: colorOf(sheet.faction) }}>{playerName(sheet.faction)}&rsquo;s fate</span>
           )}
@@ -215,7 +221,9 @@ export function FateReaderBody({
 
         <div className="fate-objective">
           <span className="fate-objective-name">
-            {full ? fateInfo(fate, act).objective : 'Its Act II is not built yet: its rules are on the cards'}
+            {full
+              ? fateInfo(fate, act).objective
+              : `Its Act ${ACT_NAME[readFor]} is not built yet: its rules are on the cards`}
           </span>
           {sheet === undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
@@ -245,10 +253,13 @@ export function FateReaderBody({
           ))}
         </div>
 
-        <div className="cm-note">
-          The objective marker moves down the Power track as the objective card says. At 0 the
-          objective is complete.
-        </div>
+        {/* A fate kept into Act III has no marker there: its card is two grand ambitions. */}
+        {readFor === 3 && actDrawnFor(fate) !== 3 ? null : (
+          <div className="cm-note">
+            The objective marker moves down the Power track as the objective card says. At 0 the
+            objective is complete.
+          </div>
+        )}
         <button className="ghost" onClick={onClose}>
           Close
         </button>
@@ -267,7 +278,7 @@ export function FateReader({
   fate: FateId
   sheet?: FateSheet | undefined
   /** The act it is read for: 2 shows the fate's Act II cards. In a game, the sheet's. */
-  act?: 1 | 2
+  act?: Act
   /**
    * The face it opens on. A board's portrait is cropped from the Fate card and opens on that, and
    * Clues to the Portal and a Lord title on a board open on their own cards, by their ids.

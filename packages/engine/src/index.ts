@@ -246,8 +246,10 @@ export interface NewGameOptions {
  *     (`HARM_OUTSIDE_BATTLE_FROM`).
  * 32. A resource taken opens the slot board whenever there is an open slot to move one to
  *     (`ARRANGE_WITH_ROOM_FROM`). Under 31 it did not while everything held was of one kind.
+ * 33. The campaign's Act III may be played, to the campaign's end (`ACT_THREE_FROM`, docs/30 PR
+ *     T1). Under 32 every campaign ended after Act II.
  */
-export const RULES_VERSION = 32
+export const RULES_VERSION = 33
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

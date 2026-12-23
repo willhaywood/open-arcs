@@ -305,10 +305,11 @@ function setUpHegemon(state: GameState, faction: FactionId, then: Action): RuleR
 
 /**
  * Where the Hegemon may plant a Banner now, if anywhere: the Flagship's planet, with no Banner and
- * no ship, Flagship or building of another color. Blight does not block it.
+ * no ship, Flagship or building of another color. Blight does not block it. The card is the
+ * Hegemon's for as long as they play that fate, in Act III too.
  */
 export function plantable(state: GameState, faction: FactionId): SystemId | undefined {
-  if (state.act !== 2 || campaignState(state).fates[faction] !== 'hegemon') return undefined
+  if (campaignState(state).fates[faction] !== 'hegemon') return undefined
   if (flagshipOf(state, faction) === undefined || bannersInSupply(state, faction).length === 0) return undefined
   const at = flagshipSystem(state, faction)
   if (at === undefined || systemInfo(at).isGate || bannersAt(state, at).length > 0) return undefined

@@ -1,11 +1,12 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. No code is written. The decisions of section 1 and the rulings of
-section 9 are open for the project owner, and each has a default, so no work waits on them. A
-design for the implementation sessions. It follows [24](24-act-two-frame.md) (the act frame and
-the draw), [26](26-flagship-fates.md) and [28](28-pacifist-peacekeeper-warden.md) (the fates drawn
-for Act II), [27](27-act-one-resolutions.md) (applying a Resolution card) and
-[29](29-kept-fates.md) (a kept fate's next act), whose decisions stand.
+Status: **proposed 2026-12-23**. PR T1 is built, on the defaults of section 1 (section 4.12). The
+decisions of section 1 and the rulings of section 9 are open for the project owner, and each has a
+default, so no work waits on them. A design for the implementation sessions. It follows
+[24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
+[28](28-pacifist-peacekeeper-warden.md) (the fates drawn for Act II),
+[27](27-act-one-resolutions.md) (applying a Resolution card) and [29](29-kept-fates.md) (a kept
+fate's next act), whose decisions stand.
 
 How to read it: **Verified** means read in the source at main `7531833` on 2026-12-23.
 **Inference** means my conclusion, to be confirmed by the session that builds it. A page number is
@@ -461,6 +462,37 @@ In every PR, beside the full test run and the typecheck:
   each new question, and real clicks on them in the browser.
 - **The Act II Intermission** of a game under the new version, with the Resolution applied on each
   side, and of a game under the version before it, logged as not applied.
+
+### 4.12 As built
+
+**PR T1** (rules version 33):
+
+- **The gate** is `ACT_THREE_FROM` in `next-act.ts`, and `LAST_ACT_PLAYED` is gone. No "C" fate is
+  built, so a game without the development option still ends after Act II, with the same words.
+- **The end** is `campaign-end.ts`: `endCampaign` after Act III's fourth chapter, and
+  `finalRanking`, which orders every player by section 4.8, for the winner and the end screen.
+- **How the game was won is in the reason it ends with**, and not in a field of the state as section
+  4.8 point 4 had it. The reason names who was level with the winner and what decided it, and every
+  screen shows it already. T3 can say there that a final objective won.
+- **The chain of section 4.5 is not built yet.** Its first two steps are the ones there were, and no
+  hook waits for the others: each comes with the first PR that has a use for it.
+- **The rules keyed to Act II** (section 4.3 point 6), each read again. Every test of the act in an
+  objective's step stays, as the step stops with its marker. Two card rules went on testing the act
+  and no longer do: Guild Overseers' search (`overseersSearch`), and Planting Banners (`plantable`),
+  which the Hegemon has in Act III too. The Pathfinder's search stays Act II's: a player who keeps
+  the fate has found the Portal, and both sides of its Resolution card scrap Uncovering Clues.
+- **`actPower` is emptied as an act begins.** It is the result of the act that has just ended, and
+  at the campaign's end it would have read as Act II's.
+- **The end screen** is the base game's Victory, with each player's three acts in place of the last
+  act's objective: the fate, how its objective came out, and the Power the act ended on.
+- **The reader** opens for Act III, from the choice after Act II, the screen between the acts and a
+  board. `objectiveCard` has the number of each fate's objective card in each act. A fate not built
+  shows its Fate card and both sides of that card. The deploy keeps those 48 images, about 4.6 MB,
+  so the choice reads the same in production, where a game reaches it today.
+- **The act's strip** is on the chapter's screen in every act of a campaign, and not Act III alone,
+  as each act counts its chapters from I.
+- **Saves:** `act-three-choose.json`, `act-three-begin.json` and `act-three-end.json`, one game
+  under the development option in which a player keeps the Founder through all three acts.
 
 ## 5. The Act II Resolution cards
 

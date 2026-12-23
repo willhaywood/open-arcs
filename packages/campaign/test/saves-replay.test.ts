@@ -85,6 +85,7 @@ import {
   demandCards,
   edictInForce,
   faithInForce,
+  finalRanking,
   heroOutrages,
   monopoliesOf,
   monopolist,
@@ -1031,6 +1032,29 @@ describe('the Magnate\'s saves', () => {
     expect(campaignState(chapter.state).fates).toEqual(campaignState(begin.state).nextFates)
     const speaker = chapter.state.factions.find((f) => campaignState(chapter.state).fates[f] === 'blight-speaker')
     if (speaker !== undefined) expect(hasGuild(chapter.state, speaker, SPORE_SHIPS)).toBe(true)
+  })
+
+  it('Act III under the development option: a fate to keep, the stop before the act, and the last question', () => {
+    const choose = load('act-three-choose.json').result
+    if (choose.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const { faction } = choose.continue
+    expect(choose.state.act).toBe(2)
+    expect(choose.continue.actions.every((a) => a.type === 'campaign/choose-fate')).toBe(true)
+    expect(choose.continue.actions.map((a) => a['fate'])).toContain(campaignState(choose.state).fates[faction])
+
+    const begin = load('act-three-begin.json').result
+    if (begin.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(begin.continue.actions.map((a) => a['label'])).toEqual(['Begin Act III'])
+    expect(begin.state.journal.slice(0, choose.state.journal.length)).toEqual(choose.state.journal)
+
+    const end = load('act-three-end.json').result
+    if (end.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect([end.state.act, end.state.chapter]).toEqual([3, 4])
+    expect(campaignState(end.state).fates).toEqual(campaignState(begin.state).nextFates)
+    for (const action of end.continue.actions) {
+      const over = applyExternal(end, action, registry)
+      expect(over.continue).toMatchObject({ kind: 'gameOver', winners: [finalRanking(over.state)[0]] })
+    }
   })
 
   it("the Blight Speaker's setup: its player at the first of 2 ships to scrap, the card and the marker given", () => {

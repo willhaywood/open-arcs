@@ -66,6 +66,10 @@ export function ChapterInterlude(): JSX.Element | null {
             <h1 className="draft-title">Chapter {roman(report.chapter)}</h1>
             <span className="il-sub">Ambitions scored</span>
           </div>
+          {/* Campaign: the act the chapter is in, as each act counts its chapters from I. */}
+          {report.act >= 1 ? (
+            <img className="il-act-art" src={asset(`game-assets/act-${report.act}.webp`)} alt={`Act ${roman(report.act)}`} />
+          ) : null}
         </header>
 
         <div className="il-body">
