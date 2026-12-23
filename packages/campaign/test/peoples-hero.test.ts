@@ -529,7 +529,7 @@ describe("People's Hero", () => {
 describe('the Resolution card', () => {
   it('names the cards of Act III for each outcome', () => {
     const cards = (completed: boolean): unknown[] =>
-      PARTISAN_ACT_TWO.resolve(table(), 'yellow', completed).map((e) => [e.kind, 'cards' in e ? e.cards : 'id' in e ? e.id : undefined])
+      PARTISAN_ACT_TWO.resolve!(table(), 'yellow', completed).map((e) => [e.kind, 'cards' in e ? e.cards : 'id' in e ? e.id : undefined])
     expect(cards(true)).toEqual([
       ['edict', 'f06-19'],
       ['to-court-deck', ['f06-20', 'f06-21']],

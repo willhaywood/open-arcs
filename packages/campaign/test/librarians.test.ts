@@ -806,13 +806,13 @@ describe('Transfer Golem', () => {
 describe('the Resolution card', () => {
   it('adds the Golem Worship cards, or returns the discarded Unstable cards, and is recorded but not applied', () => {
     const state = table()
-    expect(CARETAKER_ACT_TWO.resolve(state, 'yellow', true)).toEqual([
+    expect(CARETAKER_ACT_TWO.resolve!(state, 'yellow', true)).toEqual([
       { kind: 'to-court-deck', cards: ['f05-17', 'f05-18', 'f05-19'], named: 'the 3 Golem Worship cards' },
     ])
     let { courtCards } = state
     courtCards = place(courtCards, ['f05-08', 'f05-10'], CourtPile.discard())
     courtCards = place(courtCards, ['f05-09'], CourtPile.deck())
-    const failed = CARETAKER_ACT_TWO.resolve({ ...state, courtCards }, 'yellow', false)
+    const failed = CARETAKER_ACT_TWO.resolve!({ ...state, courtCards }, 'yellow', false)
     expect(failed.map((e) => [e.kind, 'cards' in e ? e.cards : []])).toEqual([
       ['scrap', ['f05-17', 'f05-18', 'f05-19']],
       ['to-court-deck', ['f05-08', 'f05-10']],

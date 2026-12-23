@@ -215,6 +215,25 @@ describe("the campaign's end", () => {
     for (const a of history.acts) expect(red).toContain(FATE[a.parts.find((p) => p.faction === 'red')!.fate].name)
   })
 
+  it('ends early on a final objective, with its winner first and the objective read from the marker', () => {
+    store.load(save('overlord-wins.json'))
+    const ask = store.getSnapshot()?.continue
+    if (ask?.kind !== 'ask') throw new Error('not on the last question')
+    void store.apply(ask.actions.find((a) => a['label'] === 'Pass')!)
+    const over = store.getSnapshot()!
+    expect(over.continue.kind).toBe('gameOver')
+    expect(campaignOver(over.state)).toBe(true)
+    expect(over.state.chapter).toBe(3)
+    const history = store.history()!
+    expect(history.reason).toMatch(/^Act III ended after 3 chapters; yellow, the Overlord, wins the campaign with their final objective complete and \d+ power$/)
+    expect(history.standings.map((s) => s.faction)).toEqual(['yellow', 'red'])
+    const three = history.acts.at(-1)!
+    expect(three.parts.find((p) => p.faction === 'yellow')).toMatchObject({ fate: 'overlord', short: 0 })
+    // Red's fate is played inert, with no marker.
+    expect(three.parts.find((p) => p.faction === 'red')!.short).toBeUndefined()
+    expect(renderToStaticMarkup(createElement(ThreeActs, { history, faction: 'yellow' }))).toMatch(/Overlord.*objective complete/)
+  })
+
   it('at the stop before Act III is the act over, with two acts told so far', () => {
     store.load(save('act-three-begin.json'))
     expect(store.interlude?.kind).toBe('actOver')

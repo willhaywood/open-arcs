@@ -95,6 +95,7 @@ describe('scoresAsOne', () => {
       total: 4,
       first: 'group',
       pot: 8,
+      tied: [],
       paid: { red: 2, yellow: 2, white: 2 },
       ownWin: 'blue',
     })
@@ -109,6 +110,8 @@ describe('scoresAsOne', () => {
       'blue won Tycoon by their own count',
     ])
     expect(after.ambitionWins).toEqual([{ faction: 'blue', ambition: 'Tycoon', power: 0 }])
+    // The group took first place, so no player did, and nobody is second to it.
+    expect(after.ambitionPlaces).toEqual([{ ambition: 'Tycoon', first: undefined, tied: [], second: undefined }])
   })
 
   it('pays a member who counts nothing, and no member bonus city Power', () => {
@@ -137,6 +140,7 @@ describe('scoresAsOne', () => {
     expect(gains(state, after)).toEqual({ blue: 16 })
     expect(since(state, after)[0]).toBe('blue won Tycoon against the Group for 16 power')
     expect(after.ambitionWins).toEqual([{ faction: 'blue', ambition: 'Tycoon', power: 16 }])
+    expect(after.ambitionPlaces).toEqual([{ ambition: 'Tycoon', first: 'blue', tied: [], second: undefined }])
     expect(gains(state, score(built(state, 'blue')))).toEqual({ blue: 21 })
   })
 
@@ -145,12 +149,15 @@ describe('scoresAsOne', () => {
     state = group(having(having(state, 'blue', 'Material', 2), 'white', 'Fuel', 1), ['red', 'yellow'])
     const after = score(state)
     expect(scoreAsOne(state, 'Tycoon')).toMatchObject({ first: 'tied', paid: {} })
+    // The group is level with blue, so each of its members is.
+    expect(after.ambitionPlaces).toEqual([{ ambition: 'Tycoon', first: undefined, tied: ['red', 'yellow', 'blue'], second: undefined }])
     expect(gains(state, after)).toEqual({})
     expect(since(state, after).slice(0, 2)).toEqual(["the Group's Tycoon was tied, so it pays no power", 'blue won Tycoon by their own count'])
     // Two outside it who tie above the group leave it nothing either.
     const above = group(having(having(having(declared(bare(), 'Tycoon', five), 'red', 'Fuel', 1), 'blue', 'Material', 2), 'white', 'Fuel', 2), ['red'])
     expect(gains(above, score(above))).toEqual({})
     expect(score(above).ambitionWins).toEqual([])
+    expect(score(above).ambitionPlaces).toEqual([{ ambition: 'Tycoon', first: undefined, tied: ['blue', 'white'], second: undefined }])
   })
 
   it('pays nobody when nobody counts anything', () => {

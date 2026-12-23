@@ -644,7 +644,7 @@ describe('Monopoly Consent', () => {
 
 describe('the Resolution card (f03-21)', () => {
   const steps = (state: GameState, completed: boolean): string[] =>
-    MAGNATE_ACT_TWO.resolve(state, 'yellow', completed).map((e) => describeEffect(e, 'Magnate'))
+    MAGNATE_ACT_TWO.resolve!(state, 'yellow', completed).map((e) => describeEffect(e, 'Magnate'))
 
   it('completed: Prospectors, and the Cartels and Extortions out of the game', () => {
     const state = table()

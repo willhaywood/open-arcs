@@ -8,12 +8,12 @@
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
- * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Any fate
- * dealt for Act III is inert (`fateActOf`).
+ * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
+ * docs/30, the Overlord is: any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
-import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
+import type { Action, AmbitionPlaces, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { ADMIRAL_ACT_ONE, ADMIRAL_RESOLVED_FROM } from './admiral.js'
 import { ADVOCATE_ACT_ONE } from './advocate.js'
@@ -30,6 +30,7 @@ import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { CARETAKER_ACT_TWO } from './librarians.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { MAGNATE_ACT_TWO } from './monopolies.js'
+import { OVERLORD_ACT_THREE } from './overlord.js'
 import { PACIFIST_ACT_TWO } from './pacifist.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
 import { PATHFINDER_ACT_TWO } from './pathfinder.js'
@@ -49,7 +50,9 @@ export interface Advance {
   readonly why: string
 }
 
-/** One fate in one act: its objective card's two sides, and its Resolution card. */
+/**
+ * One fate in one act: its objective card's two sides, and in Acts I and II its Resolution card.
+ */
 export interface FateAct {
   /**
    * The setup side of the objective card, the objective marker's start included. It may stop to
@@ -65,8 +68,16 @@ export interface FateAct {
   readonly beforeScoring?: (state: GameState, faction: FactionId) => Advance | undefined
   /** What the map as it stands is worth to the objective at the end of a chapter. */
   readonly onChapterEnd?: (state: GameState, faction: FactionId) => Advance | undefined
-  /** The Resolution card for a completed or a failed objective, as the table stands when the act ends. */
-  readonly resolve: (state: GameState, faction: FactionId, completed: boolean) => readonly Effect[]
+  /**
+   * What a chapter's end is worth to a final objective, a "C" fate's in Act III: read on the table
+   * as the scoring began, with the places it came out with (docs/30 section 4.5).
+   */
+  readonly atScoring?: (table: GameState, faction: FactionId, places: readonly AmbitionPlaces[]) => Advance | undefined
+  /**
+   * The Resolution card for a completed or a failed objective, as the table stands when the act
+   * ends. Act III has none (p9).
+   */
+  readonly resolve?: (state: GameState, faction: FactionId, completed: boolean) => readonly Effect[]
 }
 
 export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
@@ -86,7 +97,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   pacifist: { 2: PACIFIST_ACT_TWO },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
   warden: { 2: WARDEN_ACT_TWO },
-  overlord: {},
+  overlord: { 3: OVERLORD_ACT_THREE },
   survivalist: {},
   redeemer: {},
   guardian: {},
@@ -118,6 +129,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   believer: { 2: 28 },
   magnate: { 2: 29 },
   founder: { 2: 30 },
+  overlord: { 3: 35 },
 }
 
 /**

@@ -253,6 +253,10 @@ describe('the campaign\'s own asks', () => {
       expect(lone(type), type).toBe('map')
     }
     expect(lone('campaign/planet-breaker-hold')).toBe('battle')
+    // The Overlord's setup: the planet whose Outrage they provoke, with its Decline, on the map.
+    for (const type of ['campaign/overlord-outrage', 'campaign/overlord-decline']) {
+      expect(lone(type), type).toBe('map')
+    }
     // The Pacifist: a Witness turned to Psionic in the Prelude, its declaration on the ambition
     // track, and the Witnesses' moves, alone or with a fleet, on the map.
     expect(lone('campaign/witness-flip')).toBe('prelude')

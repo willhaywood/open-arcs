@@ -66,12 +66,12 @@ function moves(effect: Effect): unknown {
 
 function resolved(fate: FateId, completed: boolean, state?: GameState): unknown[] {
   const at = seated(fate)
-  return FATE_ACTS[fate][1]!.resolve(state ?? at.state, at.faction, completed).map(moves)
+  return FATE_ACTS[fate][1]!.resolve!(state ?? at.state, at.faction, completed).map(moves)
 }
 
 /** An Act II fate's Resolution card. None built reads the table, so any table and seat will do. */
 function resolvedActTwo(fate: FateId, completed: boolean): unknown[] {
-  return FATE_ACTS[fate][2]!.resolve(ONE, 'red', completed).map(moves)
+  return FATE_ACTS[fate][2]!.resolve!(ONE, 'red', completed).map(moves)
 }
 
 const ids = (set: string, ...n: number[]): string[] => n.map((i) => `${set}-${String(i).padStart(2, '0')}`)
@@ -101,12 +101,13 @@ describe('the Fate cards', () => {
     ])
   })
 
-  it('are built for Act I if they are "A" fates, for Act II if they are "A" or "B" fates, and none for Act III yet', () => {
+  it('are built for Act I if they are "A" fates, for Act II if they are "A" or "B" fates, and for Act III the Overlord so far', () => {
     for (const fate of FATES) expect(isBuilt(fate, 1), fate).toBe(true)
     for (const fate of [...FATE_SETS.B, ...FATE_SETS.C]) expect(isBuilt(fate, 1), fate).toBe(false)
     const all: readonly FateId[] = [...FATE_SETS.A, ...FATE_SETS.B, ...FATE_SETS.C]
     expect(all.filter((fate) => isBuilt(fate, 2))).toEqual(['steward', 'founder', 'magnate', 'advocate', 'caretaker', 'partisan', 'admiral', 'believer', ...FATE_SETS.B])
-    expect(all.filter((fate) => isBuilt(fate, 3))).toEqual([])
+    expect(all.filter((fate) => isBuilt(fate, 3))).toEqual(['overlord'])
+    expect(all.filter((fate) => isBuilt(fate, 3, 34))).toEqual([])
     expect(isBuilt('judge', 1)).toBe(false)
     expect(isBuilt('nobody' as FateId, 1)).toBe(false)
   })

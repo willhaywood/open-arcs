@@ -627,11 +627,11 @@ describe('Transfer Guild Support', () => {
 describe('the Resolution card', () => {
   it('moves the Guild cards for Act III, and scraps the edict when failed', () => {
     const state = table()
-    expect(ADVOCATE_ACT_TWO.resolve(state, 'yellow', true)).toEqual([
+    expect(ADVOCATE_ACT_TWO.resolve!(state, 'yellow', true)).toEqual([
       expect.objectContaining({ kind: 'to-court-deck', named: 'Guild Fair and the 5 Guildmasters' }),
       expect.objectContaining({ kind: 'scrap', named: 'Guilds Withdraw' }),
     ])
-    expect(ADVOCATE_ACT_TWO.resolve(state, 'yellow', false)).toEqual([
+    expect(ADVOCATE_ACT_TWO.resolve!(state, 'yellow', false)).toEqual([
       expect.objectContaining({ kind: 'to-court-deck', named: 'Guilds Withdraw' }),
       expect.objectContaining({ kind: 'scrap', named: 'Guild Fair and the 5 Guildmasters' }),
       expect.objectContaining({ kind: 'edict', id: ADVOCATES_DEMAND, on: false }),

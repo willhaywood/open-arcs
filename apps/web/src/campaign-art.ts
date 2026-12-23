@@ -118,8 +118,10 @@ export const GUILD_PRINTING: Readonly<Record<string, string>> = {
  * is that the two agree.
  */
 export function campaignArtFiles(): string[] {
-  // Each fate built for the act it is drawn for: the "A" fates, and the "B" fates built so far.
-  const built = [...FATES, ...ACT_TWO_FATES.filter((fate) => isBuilt(fate, 2))]
+  // Each fate built for the act it is drawn for: the "A" fates, and the "B" and "C" fates built so
+  // far.
+  const finals = FATE_SETS.C.filter((fate) => isBuilt(fate, 3))
+  const built = [...FATES, ...ACT_TWO_FATES.filter((fate) => isBuilt(fate, 2)), ...finals]
   const fates = built.flatMap((fate) => {
     const { kept } = FATE[fate]
     const set = two(FATE[fate].set)
@@ -145,7 +147,8 @@ export function campaignArtFiles(): string[] {
   })
   // The choice of a fate for Act III reads any fate by its Act III objective card, built or not
   // (`AskModal`): the "C" fates with their Fate cards, and the sixteen others, which may be kept.
-  const actThree = [...FATE_SETS.C, ...FATES, ...ACT_TWO_FATES].flatMap((fate) => {
+  // Those built are listed above.
+  const actThree = [...FATE_SETS.C.filter((fate) => !isBuilt(fate, 3)), ...FATES, ...ACT_TWO_FATES].flatMap((fate) => {
     const set = two(FATE[fate].set)
     const card = `f${set}/f${set}-${two(objectiveCard(fate, 3))}`
     return [...(objectiveCard(fate, 3) === 1 ? [`fate/fate${set}.webp`] : []), `${card}a.webp`, `${card}b.webp`]

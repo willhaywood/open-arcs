@@ -135,7 +135,7 @@ describe('the rules version a Resolution card is applied from', () => {
     for (const fate of (Object.keys(FATE_ACTS) as FateId[]).filter((f) => resolutionApplies(f, 1))) {
       const table = afterSetup({ red: fate, yellow: fate === 'founder' ? 'steward' : 'founder' })
       for (const completed of [true, false]) {
-        const effects = fateAct(fate, 1).resolve(table, 'red', completed)
+        const effects = fateAct(fate, 1).resolve!(table, 'red', completed)
         expect(() => applyEffects(table, 'red', fate, effects)).not.toThrow()
       }
     }

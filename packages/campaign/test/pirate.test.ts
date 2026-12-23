@@ -535,7 +535,7 @@ describe("the Pirate's objective", () => {
 describe("the Pirate's Resolution", () => {
   it('records the Act III cards on both sides, and applies none', () => {
     const state = pirate()
-    const resolve = FATE_ACTS.pirate[2]!.resolve
+    const resolve = FATE_ACTS.pirate[2]!.resolve!
     expect(resolve(state, 'red', true).map((e) => e.kind)).toEqual(['gain', 'scrap', 'custom'])
     expect(resolve(state, 'red', false)).toEqual([
       {

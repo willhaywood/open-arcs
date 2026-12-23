@@ -317,6 +317,9 @@ export const ARSENAL_KEEPERS = 'f15-03'
  */
 export const SYCOPHANTS = 'f11-02'
 
+/** The Overlord's Sycophants: the same card in another Fate set, so its printing (`rulesOf`). */
+export const OVERLORD_SYCOPHANTS = 'f17-02'
+
 /**
  * Hammer Fragments, the Planet Breaker's ability card, by the side its Repair Hammer is printed
  * on. It is not a Court card: the fate holds it, so whether a player has it is the mode's to say.
@@ -344,6 +347,8 @@ export const REFUGEES: readonly string[] = [
   HEARTWORLD_REFUGEES,
 ]
 
+const sycophants: CourtCard = { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0), keptOnOutrage: true }
+
 /**
  * Guild cards from the campaign's Fate sets. They are in no deck: a fate gives them to its
  * player, and they are listed here for the reason the campaign's Vox cards are.
@@ -366,12 +371,13 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(SPORE_SHIPS, 'Spore Ships', 'Psionic', 0),
   guild(PIRATE_FLEET, 'Pirate Fleet', 'Weapon', 0),
   guild(ARSENAL_KEEPERS, 'Arsenal Keepers', 'Weapon', 0),
-  { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0), keptOnOutrage: true },
+  sycophants,
   guild(FORGEWORLD_REFUGEES, 'Forgeworld Refugees', 'Material', 2),
   guild(BLAZEWORLD_REFUGEES, 'Blazeworld Refugees', 'Fuel', 2),
   guild(DEADWORLD_REFUGEES, 'Deadworld Refugees', 'Weapon', 2),
   guild(LOSTWORLD_REFUGEES, 'Lostworld Refugees', 'Relic', 2),
   guild(HEARTWORLD_REFUGEES, 'Heartworld Refugees', 'Psionic', 2),
+  { ...sycophants, id: OVERLORD_SYCOPHANTS, printingOf: SYCOPHANTS },
 ]
 
 /** A campaign printing of a base card: its own id, and the printed card's name, kind and costs. */

@@ -624,13 +624,13 @@ describe("the Hegemon's objective", () => {
 describe("the Hegemon's Resolution card", () => {
   it('names Act III cards on both sides, so neither is applied', () => {
     const state = hegemon()
-    const done = FATE_ACTS.hegemon[2]!.resolve(state, 'red', true)
+    const done = FATE_ACTS.hegemon[2]!.resolve!(state, 'red', true)
     expect(done).toEqual([
       { kind: 'gain', card: 'f10-06', named: 'Mind Managers' },
       { kind: 'to-court-deck', cards: ['f10-07', 'f10-08'], named: 'the 2 Prison Wardens' },
       { kind: 'scrap', cards: ['f10-09', 'f10-10'], named: 'the 2 Against Hegemony cards' },
     ])
-    const failed = FATE_ACTS.hegemon[2]!.resolve(state, 'red', false)
+    const failed = FATE_ACTS.hegemon[2]!.resolve!(state, 'red', false)
     expect(failed).toEqual([
       { kind: 'scrap', cards: ['f10-06'], named: 'Mind Managers' },
       {

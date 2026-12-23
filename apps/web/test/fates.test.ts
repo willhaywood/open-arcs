@@ -26,6 +26,7 @@ import {
   MONOPOLY_CONSENT,
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
+  REACH_REJECTS_OVERLORD,
   SET_DOCTRINE,
   STEWARD_OBJECTIVE,
   WAR_PROFITEERING,
@@ -35,6 +36,7 @@ import {
   campaignState,
   fatesForSeats,
   isBuilt,
+  overlordScore,
   quorumCount,
   withCampaignState,
 } from '@arcs/campaign'
@@ -50,6 +52,7 @@ import {
   PARADE_FLEETS,
   PEOPLES_HERO,
   SPORE_SHIPS,
+  OVERLORD_SYCOPHANTS,
   SYCOPHANTS,
   applyExternal,
   move,
@@ -70,7 +73,16 @@ import { FateReaderBody, fateFaces, readInFull } from '../src/components/FateRea
 import { FateOutcome, NextActCards } from '../src/components/GameOverScreen.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
 import { PlayerBoards } from '../src/components/PlayerBoards.js'
-import { abilityName, fateSheet, fateSheets, giveFate, objectiveMoves, objectiveProgress, seatedFates } from '../src/fates.js'
+import {
+  FINAL_OBJECTIVE_WINS,
+  abilityName,
+  fateSheet,
+  fateSheets,
+  giveFate,
+  objectiveMoves,
+  objectiveProgress,
+  seatedFates,
+} from '../src/fates.js'
 import { gameRegistry } from '../src/registry.js'
 
 const registry = gameRegistry()
@@ -325,6 +337,64 @@ describe('a fate, read off the game', () => {
       start: 12,
       cards: [{ id: SYCOPHANTS, name: 'Sycophants', kind: 'guild', holder: 'red', where: 'held by red' }],
     })
+  })
+})
+
+/** Text as the markup has it. */
+const escaped = (text: string): string => text.replaceAll("'", '&#x27;')
+
+describe('the Overlord in Act III', () => {
+  /** Red the Overlord with a marker at 20, Outraged by Fuel, and nothing Fuel of theirs. */
+  const overlord = (): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const state = withCampaignState(
+      {
+        ...base,
+        act: 3,
+        outraged: { ...base.outraged, red: ['Fuel'] },
+        courtCards: place(base.courtCards, [OVERLORD_SYCOPHANTS], CourtPile.secured('red')),
+      },
+      { fates: { ...campaignState(base).fates, red: 'overlord' }, objectives: { red: 20 }, edicts: [REACH_REJECTS_OVERLORD] },
+    )
+    return state
+  }
+
+  it('reads its marker from 20, its card and its edict, and what the chapter would be worth now', () => {
+    const state = overlord()
+    const sheet = fateSheet(state, 'red')!
+    expect(sheet).toMatchObject({
+      act: 3,
+      objective: 'Rule and Control by Fear Alone',
+      left: 20,
+      start: 20,
+      cards: [{ id: OVERLORD_SYCOPHANTS, name: 'Sycophants', holder: 'red' }],
+    })
+    expect(readInFull('overlord', 3)).toBe(true)
+    const score = overlordScore(state, 'red')
+    expect(sheet.now).toBe(
+      score === undefined
+        ? "As things stand, nothing at the chapter's end"
+        : `As things stand, ${score.by} at the chapter's end: ${score.why}`,
+    )
+    // With no Outrage nothing counts.
+    expect(fateSheet({ ...state, outraged: {} }, 'red')!.now).toBe("As things stand, nothing at the chapter's end")
+    // A game whose rules are older has no marker for it, and says nothing of what it would gain.
+    expect(fateSheet(withCampaignState(state, { objectives: {} }), 'red')!.now).toBeUndefined()
+    expect(fateSheet(state, 'blue')!.now).toBeUndefined()
+  })
+
+  it('says how it wins, on its band and in the reader', () => {
+    const state = overlord()
+    const sheet = fateSheet(state, 'red')!
+    const wins = escaped(FINAL_OBJECTIVE_WINS)
+    const band = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
+    expect(band).toContain(wins)
+    expect(band).toContain(escaped(sheet.now!))
+    const read = (face: 'objective' | 'setup'): string =>
+      renderToStaticMarkup(createElement(FateReaderBody, { fate: 'overlord', sheet, face, onFace: noop, onClose: noop }))
+    expect(read('objective')).toContain(wins)
+    expect(read('objective')).toContain(escaped(sheet.now!))
+    expect(fateFaces('overlord', sheet).map((f) => f.label)).toEqual(expect.arrayContaining(['Sycophants', 'Reach Rejects Overlord']))
   })
 })
 

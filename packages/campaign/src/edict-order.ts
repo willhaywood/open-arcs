@@ -18,6 +18,7 @@ import { CALL_FOR_ARMISTICE } from './commonwealth.js'
 import { SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
+import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { edictInForce } from './state.js'
 
 interface Edict {
@@ -48,6 +49,8 @@ const EDICTS: readonly Edict[] = [
   },
   // Use Imperial Foundries, the Admiral's (`admiral.ts`).
   { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
+  // Reach Rejects Overlord, the Overlord's in Act III (`overlord.ts`).
+  { number: 65, inForce: (state) => edictInForce(state, REACH_REJECTS_OVERLORD), step: 'campaign/reach-rejects-overlord' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).
   { number: 90, inForce: (state) => edictInForce(state, SET_DOCTRINE), step: 'campaign/set-doctrine' },
 ]

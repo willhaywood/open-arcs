@@ -22,6 +22,7 @@ import {
   IMPERIAL_QUORUM,
   POLICIES,
   POLICY_NAME,
+  REACH_REJECTS_OVERLORD,
   SET_DOCTRINE,
   armisticesLeft,
   campaignState,
@@ -267,6 +268,18 @@ export function EmpireSheetBody({
                   name: "Advocate's Demand",
                   kind: 'Edict',
                   note: "The Advocate's, resolved after the Policy.",
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, REACH_REJECTS_OVERLORD)
+            ? thumb(
+                {
+                  art: fateCardArt(REACH_REJECTS_OVERLORD)!,
+                  name: 'Reach Rejects Overlord',
+                  kind: 'Edict',
+                  note: `The Overlord's, resolved after the Policy. They lose 1, 3, 6, 8 or 10 Power for 1 to 5 Outrages.`,
                 },
                 ' on',
                 'in force',

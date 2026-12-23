@@ -68,7 +68,7 @@ import type { Ambition, Continue, FactionId, GameState, Resource } from '@arcs/e
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
-import { fateSheet, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, fateSheet, stackLine } from '../fates.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
@@ -960,6 +960,7 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           ...(info.advances ?? []).map((a) => `• ${a}`),
           ...(info.when === undefined ? [] : [info.when]),
           ...(sheet.stack === undefined ? [] : [stackLine(sheet.stack)]),
+          ...(sheet.now === undefined ? [] : [sheet.now, FINAL_OBJECTIVE_WINS]),
           'Click to read its cards.',
         ].join('\n')}
         onClick={() => setOpen(true)}

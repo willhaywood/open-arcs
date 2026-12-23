@@ -295,12 +295,20 @@ ship or on the Flagship board in the battle window. In the second a rival has ro
 red: place their own hits, then the ones on red's ship, and the rest go on red's Flagship board,
 where the Hull is open once its Armor is gone.
 
-The `flagship-resettle` games are one game, set up with the development option, as no fate is
-built for Act III. In `flagship-resettle.json` a player with a Flagship has taken a "C" fate, and
-may Resettle: press Resettle or Keep on their Flagship board. `flagship-resettle-build.json` is
-after Resettle: click a system with an empty building slot, then City or Starport, and the other
-next. In `flagship-resettle-ship.json` both are placed: click a system with a piece of theirs for
-a ship, until 8 are on the map.
+The `flagship-resettle` games are one game, set up with the development option, as no fate was
+built for Act III when they were made. In `flagship-resettle.json` a player with a Flagship has
+taken a "C" fate, and may Resettle: press Resettle or Keep on their Flagship board.
+`flagship-resettle-build.json` is after Resettle: click a system with an empty building slot, then
+City or Starport, and the other next. In `flagship-resettle-ship.json` both are placed: click a
+system with a piece of theirs for a ship, until 8 are on the map.
+
+The `overlord-` games are under the development option too, as Act III opens to a table only once
+as many "C" fates are built as it has players. In `overlord-setup.json` the Overlord has no
+Outrage: click a planet to provoke the Outrage of its type and place 2 ships there, or press
+Decline on the hint bar. The others are games of two. In `overlord-edict.json` the next click
+resolves the Edicts, and Reach Rejects Overlord takes Power. In `overlord-chapter.json` the answer
+the table names ends a chapter, and the objective advances for both of its counts. In
+`overlord-wins.json` it ends the campaign, before Act III's last chapter.
 
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
@@ -456,6 +464,10 @@ a ship, until 8 are on the map.
 | `flagship-resettle.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, who has a Flagship with 5 built on its board and is now the Conspirator, may Resettle or keep it | 1 | 1267 |
 | `flagship-resettle-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red has Resettled, and places a city and a starport | 1 | 1268 |
 | `flagship-resettle-ship.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red places ships in systems with their pieces, until 8 are on the map | 1 | 1270 |
+| `overlord-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white, the Overlord, at its Act III setup with no Outrage: a planet to provoke Outrage of its type and place 2 ships at (18 offered), or Decline | 1 | 1201 |
+| `overlord-edict.json` | red Steward, yellow Founder | the stop before the Edicts in Act III, chapter 3: yellow, the Overlord, loses 6 Power for 3 Outrages to Reach Rejects Overlord | 4 | 727 |
+| `overlord-chapter.json` | red Steward, yellow Founder | the end of Act III, chapter 2: yellow's Confirm scores it, and yellow, the Overlord, advances their objective 7 for having Outraged Relic and controlling Outraged Relic, Fuel and Weapon planets, with 7 to go | 4 | 709 |
+| `overlord-wins.json` | red Steward, yellow Founder | the end of Act III, chapter 3: yellow's Pass scores it, and yellow, the Overlord, wins the campaign with their final objective complete | 36 | 960 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

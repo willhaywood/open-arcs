@@ -37,7 +37,7 @@ import {
   spendToken,
 } from '../resources.js'
 import { AMBITIONS } from '../state.js'
-import type { Ambition, AmbitionMarker, AmbitionWin, GameState, ScoringGroup } from '../state.js'
+import type { Ambition, AmbitionMarker, AmbitionPlaces, AmbitionWin, GameState, ScoringGroup } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 
 /** Card strength that declares each ambition; a 7 declares any. Exported so the AI reads it here. */
@@ -648,6 +648,8 @@ export interface GroupScore extends ScoringGroup {
    * players. `tied` where it is shared, and undefined where nobody counts anything.
    */
   readonly first: 'group' | 'rival' | 'phantom' | 'tied' | undefined
+  /** The players level for first place where it is shared, each member of a group that is level. */
+  readonly tied: readonly FactionId[]
   /** First and second place of every marker in the box, together. */
   readonly pot: number
   /**
@@ -697,8 +699,12 @@ export function scoreAsOne(state: GameState, ambition: Ambition): GroupScore | u
     ...rivals.map((f) => ({ who: f, value: count(f) })),
     phantom,
   ])
-  const result = { ...group, total, pot, ownWin }
-  if (leaders.length !== 1) return { ...result, first: leaders.length === 0 ? undefined : 'tied', paid: {} }
+  const result = { ...group, total, pot, ownWin, tied: [] }
+  if (leaders.length === 0) return { ...result, first: undefined, paid: {} }
+  if (leaders.length > 1) {
+    const tied = leaders.flatMap((who) => (who === 'group' ? members : who === null ? [] : [who]))
+    return { ...result, first: 'tied', tied, paid: {} }
+  }
   const first = leaders[0]!
   if (first === null) return { ...result, first: 'phantom', paid: {} }
   // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`). Nobody else gets more.
@@ -744,6 +750,7 @@ function performScore(state: GameState): RuleResult {
   const log = [...state.log]
   const winners: FactionId[] = []
   const ambitionWins: AmbitionWin[] = []
+  const ambitionPlaces: AmbitionPlaces[] = []
   /* Which ambitions actually resolved — see the cleanup after this loop. */
   const scored = new Set<Ambition>()
 
@@ -759,6 +766,9 @@ function performScore(state: GameState): RuleResult {
         winners.push(asOne.ownWin)
         ambitionWins.push({ faction: asOne.ownWin, ambition, power: asOne.paid[asOne.ownWin] ?? 0 })
       }
+      // A player outside the group who wins is the only one paid.
+      const outside = asOne.first === 'rival' ? (Object.keys(asOne.paid)[0] as FactionId) : undefined
+      ambitionPlaces.push({ ambition, first: outside, tied: asOne.tied, second: undefined })
       log.push(...groupLines(ambition, asOne))
       payBonuses(state, ambition, power, log)
       continue
@@ -789,6 +799,7 @@ function performScore(state: GameState): RuleResult {
 
     if (scores.length === 0) {
       log.push(`No one scored ${ambition}`)
+      ambitionPlaces.push({ ambition, first: undefined, tied: [], second: undefined })
       payBonuses(state, ambition, power, log)
       continue
     }
@@ -824,6 +835,12 @@ function performScore(state: GameState): RuleResult {
 
       const runnerValue = Math.max(...scores.filter((s) => s.value < max).map((s) => s.value), 0)
       const runners = scores.filter((s) => s.value === runnerValue && runnerValue > 0)
+      ambitionPlaces.push({
+        ambition,
+        first: first ?? undefined,
+        tied: [],
+        second: runners.length === 1 ? (runners[0]!.faction ?? undefined) : undefined,
+      })
       if (runners.length === 1) {
         const second = runners[0]!.faction
         if (second === null) {
@@ -846,6 +863,7 @@ function performScore(state: GameState): RuleResult {
       }
     } else {
       // Tie for first: each tied leader takes the low value; no first place awarded.
+      ambitionPlaces.push({ ambition, first: undefined, tied: leaders.filter((f) => f !== null), second: undefined })
       for (const f of leaders) {
         if (f === null) {
           // The phantom is one of the tied leaders. It occupies a place and takes nothing.
@@ -898,7 +916,7 @@ function performScore(state: GameState): RuleResult {
   }
 
   return {
-    state: applyCartels(applyLavish({ ...state, power, winners, ambitionWins, log, figures })),
+    state: applyCartels(applyLavish({ ...state, power, winners, ambitionWins, ambitionPlaces, log, figures })),
     continue: C.then(CheckWin()),
   }
 }
