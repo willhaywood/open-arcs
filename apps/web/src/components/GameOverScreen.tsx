@@ -329,7 +329,7 @@ export function ThreeActs({ history, faction }: { history: GameHistory; faction:
 }
 
 /** The faction's awards, chapter by chapter — the story of where their power came from. */
-function ChapterWins({
+export function ChapterWins({
   history,
   faction,
   act,
@@ -341,8 +341,8 @@ function ChapterWins({
   act: number
   compact?: boolean
 }): JSX.Element | null {
-  const lines = history.chapters.filter((ch) => ch.act === act).flatMap((ch) =>
-    ch.results.flatMap((r) =>
+  const lines = history.chapters.filter((ch) => ch.act === act).flatMap((ch) => [
+    ...ch.results.flatMap((r) =>
       r.awards
         .filter((a) => a.faction === faction)
         .map((a) => ({
@@ -350,7 +350,14 @@ function ChapterWins({
           text: `${WORDS[a.place]} ${r.ambition} (+${a.power})`,
         })),
     ),
-  )
+    // Campaign: the grand ambitions of a fate kept into Act III, where any was fulfilled.
+    ...ch.grand
+      .filter((g) => g.faction === faction && g.power > 0)
+      .map((g) => ({
+        chapter: ch.chapter,
+        text: `${g.tests.every((t) => t.met) ? 'both grand ambitions' : 'one grand ambition'} (+${g.power})`,
+      })),
+  ])
   if (lines.length === 0) {
     return compact ? null : <p className="gos-wins-none">Never scored an ambition.</p>
   }

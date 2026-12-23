@@ -498,10 +498,15 @@ export interface CampaignState {
    */
   readonly bunkerBroken: FactionId | undefined
   /**
-   * The Captives the holder of Vow of Survival has picked to keep, as a chapter that scores Tyrant
-   * is about to be scored (`survivalist.ts`). Undefined at every other time.
+   * The Captives the holders of Vow of Survival and Happy Hosts have picked to keep, as a chapter
+   * that scores Tyrant is about to be scored (`kept-captives.ts`). Undefined at every other time.
    */
   readonly captivesKept: readonly string[] | undefined
+  /**
+   * What each player's grand ambitions came to at the last scoring in Act III
+   * (`grand-ambitions.ts`). Undefined before the first, and in a game where nobody has any.
+   */
+  readonly grandScored: readonly GrandResult[] | undefined
   /**
    * The Rival who holds Judge's Chosen, by the last Edicts (`judge.ts`). Undefined while the Judge
    * has it still, as at the start of Act III, and in every game without a Judge.
@@ -639,6 +644,21 @@ export interface VaultKept {
   readonly kept: readonly string[]
 }
 
+/** One grand ambition as it was tested: whether it was fulfilled, and what was on the table. */
+export interface GrandTest {
+  readonly asks: string
+  readonly met: boolean
+  /** `no Rival first in Tyrant`, or `blue first in Tyrant`. */
+  readonly why: string
+}
+
+/** What a player's two grand ambitions came to at a scoring, and the Power they paid. */
+export interface GrandResult {
+  readonly faction: FactionId
+  readonly tests: readonly GrandTest[]
+  readonly power: number
+}
+
 /** Owners settling their slots after the Oath of Peace sent a city home (`peacekeeper.ts`). */
 export interface OathSettles {
   readonly owners: readonly FactionId[]
@@ -750,6 +770,7 @@ const NOT_STARTED: CampaignState = {
   blightHarmed: undefined,
   bunkerBroken: undefined,
   captivesKept: undefined,
+  grandScored: undefined,
   chosen: undefined,
   oathSettles: undefined,
   seats: undefined,

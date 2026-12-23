@@ -3,7 +3,8 @@
  * at the Flagship and the scrap of 4; Planting Banners, a Prelude action at the Flagship's planet;
  * the Banner as a piece, harmed, repaired, taken as a Trophy and paid for at Warlord, and destroyed
  * at the Intermission; Song of the Banner's lanes, Call Spirits and Call Bodies; the objective at a
- * chapter's end; and the Resolution card, whose cards are Act III's.
+ * chapter's end; and the Resolution card. What it carries into Act III, and a Hegemon kept for it,
+ * are `happy-hosts.test.ts`'s.
  */
 
 import {
@@ -206,10 +207,9 @@ const HERE: SystemId = '5-Hex'
 const THERE: SystemId = '2-Hex'
 
 describe('the Hegemon is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, and a table to read', () => {
+  it('has an entry for Act II and none for Act I, and a table to read', () => {
     expect(isBuilt('hegemon', 2)).toBe(true)
     expect(isBuilt('hegemon', 1)).toBe(false)
-    expect(isBuilt('hegemon', 3)).toBe(false)
     expect(FATE.hegemon.objective).toBe('Plant Banners of the New Order')
     expect(FATE.hegemon.cards).toEqual([SONG_OF_THE_BANNER])
     expect(FATE.hegemon.laws).toEqual([{ id: BANNERS_OF_HEGEMONY, name: 'Banners of Hegemony' }])
@@ -622,7 +622,7 @@ describe("the Hegemon's objective", () => {
 })
 
 describe("the Hegemon's Resolution card", () => {
-  it('names Act III cards on both sides, so neither is applied', () => {
+  it('names Act III cards on both sides', () => {
     const state = hegemon()
     const done = FATE_ACTS.hegemon[2]!.resolve!(state, 'red', true)
     expect(done).toEqual([
@@ -638,7 +638,7 @@ describe("the Hegemon's Resolution card", () => {
         cards: ['f10-07', 'f10-08', 'f10-09', 'f10-10'],
         named: 'the 2 Prison Wardens and the 2 Against Hegemony cards',
       },
-      { kind: 'custom', text: 'scrap every Banner that is not on the map', cards: [] },
+      { kind: 'custom', text: 'scrap every Banner that is not on the map', cards: [], apply: expect.any(Function) as unknown },
     ])
   })
 })

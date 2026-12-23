@@ -54,7 +54,7 @@ import {
   repairsForJudge,
 } from './chosen.js'
 import { judgesMoves } from './chosen-move.js'
-import { campaignCourtSlots } from './court.js'
+import { campaignCourtSlots, scrapAgainstHegemony } from './court.js'
 import { doctrineSides, idealForbids, placeIdeal } from './doctrine.js'
 import { frozenOf, trustHolding } from './edicts.js'
 import {
@@ -116,7 +116,9 @@ import { overdrivePort, passageEnds, passageForbids, passageLanes, restsOnTheDea
 import { stormsDrawn } from './passage-storms.js'
 import { ireForbids, ireForbidsTax, relicCartelWaits } from './redeemer.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
-import { bunkerBuilds, bunkerToughness, bunkersHit, vowForbids, vowKeeps, vowPaysSecond } from './survivalist.js'
+import { bunkerBuilds, bunkerToughness, bunkersHit, vowForbids, vowPaysSecond } from './survivalist.js'
+import { hostsReady, manipulateLock } from './happy-hosts.js'
+import { keptCaptives } from './kept-captives.js'
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent, judgeFor } from './state.js'
 import { authorityReaches } from './steward.js'
@@ -187,11 +189,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * let it be taken back (`takeBackLock` in the engine). Choosing the planet is the chooser's own
    * secret, and stays open. Guild Overseers, secured, shows its securer the Court deck's Guild
    * cards (`liaisons.ts`), so the secure that took it is not taken back either. Nor is a guess at a
-   * Conspiracy, once it is answered (`conspirator.ts`).
+   * Conspiracy, once it is answered (`conspirator.ts`), or Mind Managers' look at a Rival's hand
+   * (`happy-hosts.ts`).
    */
   takeBackLock(before, after, actor) {
     const conspiracies = conspiracyLock(before, after)
     if (conspiracies !== undefined) return conspiracies
+    const looked = manipulateLock(before, after)
+    if (looked !== undefined) return looked
     const overseers = (state: GameState): boolean => hasGuild(state, actor, GUILD_OVERSEERS)
     if (overseersSearch(after) && !overseers(before) && overseers(after)) return 'the Court deck was searched'
     const was = portalSearch(before)
@@ -269,7 +274,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // system its holder controls, the Planet Hammer's Prepare and Break World, and the Refugees'
   // Resettle (`planet-breaker.ts`), and Claims of Nobility's Claim Fief while a Court card has none
   // attached to it (`warden.ts`), and Spore Guides' Seed while there is a Blight to place and a
-  // system with none (`naturalist.ts`).
+  // system with none (`naturalist.ts`), and Happy Hosts' Pacify while its holder controls a damaged
+  // ship to capture, and Mind Managers' Manipulate while they have a Captive of a Rival with a card
+  // in hand (`happy-hosts.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
@@ -279,7 +286,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     hammerReady(state, faction, alt) ??
     worldsReady(state, faction, alt) ??
     claimReady(state, faction, alt) ??
-    seedReady(state, faction, alt),
+    seedReady(state, faction, alt) ??
+    hostsReady(state, faction, alt),
 
   // Not a law: "Broken World planets have no building slots" (`planet-breaker.ts`).
   slotsClosed: isBrokenWorld,
@@ -430,10 +438,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     idealForbids(state, faction, ambition),
   scoresPower: (state, faction, ambition) => oathForbids(state, faction, ambition) ?? tycoonsForbid(state, faction, ambition),
 
-  // Not a law: Vow of Survival, whose holder is paid as second for first place, and keeps a Captive
-  // for each Bunker on the map (`survivalist.ts`).
+  // Not a law: Vow of Survival, whose holder is paid as second for first place (`survivalist.ts`),
+  // and keeps a Captive for each Bunker on the map, as Happy Hosts' does for each Banner they
+  // control or nobody does (`kept-captives.ts`).
   firstPaysSecond: vowPaysSecond,
-  keepsCaptives: vowKeeps,
+  keepsCaptives: keptCaptives,
 
   // Commonwealth Ambition: "All Members of the Commonwealth combine ambition values into the
   // Commonwealth to determine place for gaining Power", in the ambition its marker is on
@@ -452,7 +461,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // on (`peacekeeper.ts`). And the Material and Fuel Green Vault's holder has and did not take
   // (`guardian.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the map,
   // before anything reads it (`warden.ts`). And Passage Storms, attached when it is drawn
-  // (`passage-storms.ts`). And the Conspirator's pick of a token, before what answers a declaration
+  // (`passage-storms.ts`). And Against Hegemony: "Scrap this if no Banners are on the map"
+  // (`happy-hosts.ts`). And the Conspirator's pick of a token, before what answers a declaration
   // (`conspirator.ts`).
   interrupt: (state, next) =>
     settleSeats(state, next) ??
@@ -466,6 +476,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     settleOath(state, next) ??
     catchArsenal(state, next) ??
     stormsDrawn(state, next) ??
+    scrapAgainstHegemony(state, next) ??
     askConspiracy(state, next) ??
     noteVault(state, next),
 

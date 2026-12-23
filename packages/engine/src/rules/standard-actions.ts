@@ -57,7 +57,7 @@ import {
 import type { ArrangePlace, GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 import { arranged } from './gains.js'
-import { CourtPile, courtCard, drawCourtCard, hasGuild, slotsInCourt, takeAttached } from '../court.js'
+import { CourtPile, MIND_MANAGERS, courtCard, drawCourtCard, hasGuild, slotsInCourt, takeAttached } from '../court.js'
 import { prunable } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
@@ -2271,15 +2271,18 @@ function performSecure(
 
 // --- guild alt actions -----------------------------------------------------
 
+/** `captive` is the one returned, where the player picks it (`captiveKinds`). So with Execute. */
 const PressgangOne = (
   faction: FactionId,
   resource: Resource,
   then: PipReturn,
-): Action => ({ type: 'action/pressgang', faction, resource, then })
-const ExecuteOne = (faction: FactionId, then: PipReturn): Action => ({
+  captive?: FigureId,
+): Action => ({ type: 'action/pressgang', faction, resource, then, ...(captive === undefined ? {} : { captive }) })
+const ExecuteOne = (faction: FactionId, then: PipReturn, captive?: FigureId): Action => ({
   type: 'action/execute',
   faction,
   then,
+  ...(captive === undefined ? {} : { captive }),
 })
 
 // --- the resource slots: arriving, rearranging, discarding --------------------
@@ -2641,6 +2644,35 @@ function gaining(state: GameState, faction: FactionId, r: Resource, how: string)
 }
 
 /**
+ * The kinds of Captive a player picks between for Press Gang and Execute, each with one of its
+ * pieces, or undefined where the first goes with no question.
+ *
+ * It is a question only in a mode that captures ships, or whose cards read whose Captives a player
+ * has: the campaign's Happy Hosts and Mind Managers. In a base game every Captive is an agent, and
+ * the first one goes.
+ */
+function captiveKinds(
+  state: GameState,
+  faction: FactionId,
+): readonly { readonly name: string; readonly captive: FigureId }[] | undefined {
+  const held = captivesOf(state, faction)
+  if (!hasGuild(state, faction, MIND_MANAGERS) && held.every((id) => parseFigureId(id).piece === 'Agent')) return undefined
+  const kinds = new Map<string, FigureId>()
+  for (const id of held) {
+    const { color, piece } = parseFigureId(id)
+    if (!kinds.has(pieceName(color, piece))) kinds.set(pieceName(color, piece), id)
+  }
+  return [...kinds].map(([name, captive]) => ({ name, captive }))
+}
+
+/** The Captive a Press Gang or an Execute takes: the one `picked`, or the first where none was. */
+function captiveTaken(state: GameState, faction: FactionId, picked: FigureId | undefined): FigureId | undefined {
+  const held = captivesOf(state, faction)
+  if (picked !== undefined && !held.includes(picked)) throw new Error(`${picked} is not a Captive of ${faction}'s`)
+  return picked ?? held[0]
+}
+
+/**
  * Press Gang (Prison Wardens, on Build): return a captive to gain any one resource, as often
  * as you have captives (`game-guilds.scala:146-165`). HRF loops one captive at a time and so
  * does this, which is also why it needs no multi-select.
@@ -2650,13 +2682,18 @@ function gaining(state: GameState, faction: FactionId, r: Resource, how: string)
  */
 function offerPressgang(state: GameState, faction: FactionId, then: PipReturn): Continue {
   if (captivesOf(state, faction).length === 0) return C.then(then as Action)
-  const options: Action[] = RESOURCES.filter(
-    (r) => contentsOf(state.resources, ResourceSlot.supply(r)).length > 0,
-  ).map((r) => ({
-    ...PressgangOne(faction, r, then),
-    faction,
-    label: `Return a captive → gain ${r}`,
-  }))
+  const supplied = RESOURCES.filter((r) => contentsOf(state.resources, ResourceSlot.supply(r)).length > 0)
+  const kinds = captiveKinds(state, faction)
+  const options: Action[] =
+    kinds === undefined
+      ? supplied.map((r) => ({ ...PressgangOne(faction, r, then), faction, label: `Return a captive → gain ${r}` }))
+      : kinds.flatMap(({ name, captive }) =>
+          supplied.map((r) => ({
+            ...PressgangOne(faction, r, then, captive),
+            faction,
+            label: `Return ${withArticle(name)} → gain ${r}`,
+          })),
+        )
   const done: Action = { type: 'action/skip', faction, then, label: 'Done' }
   if (options.length === 0) return C.then(then as Action)
   return C.ask(faction, [...options, done], `Press Gang — ${captivesOf(state, faction).length} captive(s)`)
@@ -2667,15 +2704,16 @@ function performPressgang(
   faction: FactionId,
   resource: Resource,
   then: PipReturn,
+  picked: FigureId | undefined,
 ): RuleResult {
-  const captive = captivesOf(state, faction)[0]
+  const captive = captiveTaken(state, faction, picked)
   if (captive === undefined) return { state, continue: C.then(then as Action) }
-  const owner = parseFigureId(captive).color
+  const { color: owner, piece } = parseFigureId(captive)
   let next: GameState = {
     ...state,
     figures: move(state.figures, captive, Location.reserve(owner)),
   }
-  next = gaining(next, faction, resource, `pressganged a ${owner} agent for`)
+  next = gaining(next, faction, resource, `pressganged ${withArticle(`${colorWord(owner)} ${piece.toLowerCase()}`)} for`)
   // Loop back, exactly as PressgangMainAction does.
   return { state: next, continue: offerPressgang(next, faction, then) }
 }
@@ -2683,26 +2721,30 @@ function performPressgang(
 /**
  * Execute (Prison Wardens, on Influence): move captives to your trophies
  * (`game-guilds.scala:167-177`) — Tyrant points converted into Warlord points. Offered one at
- * a time; captives are interchangeable for both metrics, so which one is never a decision.
+ * a time; captives are interchangeable for both metrics, so which one is no decision in a base
+ * game (`captiveKinds`).
  */
 function offerExecute(state: GameState, faction: FactionId, then: PipReturn): Continue {
   const n = captivesOf(state, faction).length
   if (n === 0) return C.then(then as Action)
   const done: Action = { type: 'action/skip', faction, then, label: 'Done' }
-  return C.ask(
+  const options: Action[] = captiveKinds(state, faction)?.map(({ name, captive }) => ({
+    ...ExecuteOne(faction, then, captive),
     faction,
-    [{ ...ExecuteOne(faction, then), faction, label: 'Execute a captive → trophy' }, done],
-    `Execute — ${n} captive(s)`,
-  )
+    label: `Execute ${withArticle(name)} → trophy`,
+  })) ?? [{ ...ExecuteOne(faction, then), faction, label: 'Execute a captive → trophy' }]
+  return C.ask(faction, [...options, done], `Execute — ${n} captive(s)`)
 }
 
-function performExecute(state: GameState, faction: FactionId, then: PipReturn): RuleResult {
-  const captive = captivesOf(state, faction)[0]
+function performExecute(state: GameState, faction: FactionId, then: PipReturn, picked: FigureId | undefined): RuleResult {
+  const captive = captiveTaken(state, faction, picked)
   if (captive === undefined) return { state, continue: C.then(then as Action) }
+  const { color, piece } = parseFigureId(captive)
+  const what = picked === undefined ? 'a captive' : withArticle(pieceName(color, piece))
   const next: GameState = {
     ...state,
     figures: move(state.figures, captive, Location.trophies(faction)),
-    log: [...state.log, `${faction} executed a captive (captive → trophy)`],
+    log: [...state.log, `${faction} executed ${what} (captive → trophy)`],
   }
   return { state: next, continue: offerExecute(next, faction, then) }
 }
@@ -2942,6 +2984,12 @@ function offerGuildAlt(
     // And Spore Guides' Seed.
     case 'seed':
       throw new Error('Seed is not resolved by the base rules')
+    // And Happy Hosts' Pacify.
+    case 'pacify':
+      throw new Error('Pacify is not resolved by the base rules')
+    // And Mind Managers' Manipulate.
+    case 'manipulate':
+      throw new Error('Manipulate is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }
@@ -3163,12 +3211,14 @@ export const StandardActionsModule: RuleModule = {
           action['faction'] as FactionId,
           action['resource'] as Resource,
           action['then'] as PipReturn,
+          action['captive'] as FigureId | undefined,
         )
       case 'action/execute':
         return performExecute(
           state,
           action['faction'] as FactionId,
           action['then'] as PipReturn,
+          action['captive'] as FigureId | undefined,
         )
       case 'leaders/ruthless':
         return {

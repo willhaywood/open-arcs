@@ -9,7 +9,8 @@
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the eight "C" fates are: any other fate dealt for it is inert (`fateActOf`).
+ * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
+ * the Hegemon. Any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -30,6 +31,8 @@ import { FOUNDER_ACT_ONE } from './founder.js'
 import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
 import { GUARDIAN_ACT_THREE } from './guardian.js'
 import { JUDGE_ACT_THREE } from './judge.js'
+import type { GrandAmbition } from './grand-tests.js'
+import { HEGEMON_ACT_THREE } from './happy-hosts.js'
 import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { CARETAKER_ACT_TWO } from './librarians.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
@@ -94,6 +97,11 @@ export interface FateAct {
    */
   readonly afterScoring?: (state: GameState, faction: FactionId, then: Action) => RuleResult
   /**
+   * The two grand ambitions of an "A" or a "B" fate in Act III, where it has no objective marker
+   * (docs/30 section 4.6). Scored for Power at every chapter's end (`grand-ambitions.ts`).
+   */
+  readonly grandAmbitions?: readonly [GrandAmbition, GrandAmbition]
+  /**
    * The Resolution card for a completed or a failed objective, as the table stands when the act
    * ends. Act III has none (p9).
    */
@@ -110,7 +118,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO },
   believer: { 1: BELIEVER_ACT_ONE, 2: BELIEVER_ACT_TWO },
   pathfinder: { 2: PATHFINDER_ACT_TWO },
-  hegemon: { 2: HEGEMON_ACT_TWO },
+  hegemon: { 2: HEGEMON_ACT_TWO, 3: HEGEMON_ACT_THREE },
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO },
   pirate: { 2: PIRATE_ACT_TWO },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
@@ -136,7 +144,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
 const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
   pirate: { 2: 2 },
   pathfinder: { 2: 3 },
-  hegemon: { 2: 4 },
+  hegemon: { 2: 4, 3: 45 },
   'planet-breaker': { 2: 5 },
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
@@ -184,6 +192,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   advocate: { 1: 13 },
   steward: { 1: STEWARD_RESOLVED_FROM },
   admiral: { 1: ADMIRAL_RESOLVED_FROM },
+  hegemon: { 2: 45 },
 }
 
 /**

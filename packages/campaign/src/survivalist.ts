@@ -33,7 +33,7 @@
  *     before the raid. The Bunker is their Trophy, as a Banner is (docs/26). Breaking Worlds takes
  *     a Bunker to its card and scraps nothing (`planet-breaker.ts`).
  *   - **The kept Captives** are picked as scoring begins, when Tyrant is to be scored, a damaged
- *     Bunker counting. With no Bunker on the map they keep none.
+ *     Bunker counting. With no Bunker on the map they keep none (`kept-captives.ts`).
  *   - **The objective counts the Captives on the table as scoring began.** Who won an ambition is
  *     read from each player's own count, as every objective reads it (docs/29 section 9).
  *   - **A Blight Crisis counts at each planet with Blight and a Bunker** each time the Crises
@@ -64,6 +64,7 @@ import {
   register,
   remove,
   rules,
+  sideName,
   system as systemInfo,
 } from '@arcs/engine'
 import type { Action, Ambition, AmbitionWin, ColorId, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
@@ -208,30 +209,32 @@ function capture(state: GameState, faction: FactionId, rival: FactionId): GameSt
 
 // --- Captives ------------------------------------------------------------------------------------
 
-/** Every Captive a player has: agents, and what Green Vault put with them. */
-const captivesOf = (state: GameState, faction: FactionId): readonly string[] => [
+/** Every Captive a player has: agents, ships, and what Green Vault put with them. */
+export const captivesOf = (state: GameState, faction: FactionId): readonly string[] => [
   ...contentsOf(state.figures, Location.captives(faction)),
   ...captiveTokens(state.resources, faction),
 ]
 
-/** Captives alike, which are one choice: a player's agents, or a resource. */
+/** Captives alike, which are one choice: a player's agents or ships, or a resource. */
 interface CaptiveKind {
-  /** `blue's agent`, or `Fuel`. */
+  /** `blue's agent`, `the Empire's ship`, or `Fuel`. */
   readonly what: string
   readonly ids: readonly string[]
 }
 
-const captiveName = (id: string): string =>
-  isResourceToken(id) ? parseResourceToken(id).resource : `${parseFigureId(id).color}'s ${parseFigureId(id).piece.toLowerCase()}`
+export const captiveName = (id: string): string =>
+  isResourceToken(id)
+    ? parseResourceToken(id).resource
+    : `${sideName(parseFigureId(id).color)}'s ${parseFigureId(id).piece.toLowerCase()}`
 
-function kindsOf(captives: readonly string[]): readonly CaptiveKind[] {
+export function kindsOf(captives: readonly string[]): readonly CaptiveKind[] {
   const kinds = new Map<string, string[]>()
   for (const id of captives) kinds.set(captiveName(id), [...(kinds.get(captiveName(id)) ?? []), id])
   return [...kinds].map(([what, ids]) => ({ what, ids }))
 }
 
 /** One answer for each kind of Captive, saying how many there are of it. */
-const captiveAnswers = (kinds: readonly CaptiveKind[], verb: string, answer: Action): Action[] =>
+export const captiveAnswers = (kinds: readonly CaptiveKind[], verb: string, answer: Action): Action[] =>
   kinds.map(({ what, ids }) => ({
     ...answer,
     captive: ids[0]!,
@@ -298,62 +301,7 @@ export function vowForbids(state: GameState, faction: FactionId, ambition: Ambit
 export const vowPaysSecond = (state: GameState, faction: FactionId): true | undefined =>
   hasLore(state, faction, VOW_OF_SURVIVAL) ? true : undefined
 
-/**
- * The Captives the holder has picked to keep, how many more they may, and those left to pick from.
- */
-function keeping(state: GameState, faction: FactionId): { picked: readonly string[]; more: number; rest: readonly string[] } {
-  const held = captivesOf(state, faction)
-  const picked = campaignState(state).captivesKept ?? []
-  return {
-    picked,
-    more: Math.min(bunkerPlanets(state).length, held.length) - picked.length,
-    rest: held.filter((id) => !picked.includes(id)),
-  }
-}
-
-/**
- * For the `keepsCaptives` hook: 1 for each Bunker on the map. Those picked before the scoring, and
- * where that left nothing to pick, the first of the rest.
- */
-export function vowKeeps(state: GameState, faction: FactionId): readonly string[] | undefined {
-  if (!hasLore(state, faction, VOW_OF_SURVIVAL)) return undefined
-  const { picked, more, rest } = keeping(state, faction)
-  return [...picked, ...rest.slice(0, more)]
-}
-
-/**
- * As scoring begins, with Tyrant to be scored: which Captives the holder of Vow of Survival keeps,
- * one at a time, while there is a choice to make. `scoring` is the scoring, which each answer goes
- * back to.
- */
-export function keepAsk(state: GameState, scoring: Action): Continue | undefined {
-  if (!state.declared.some((d) => d.ambition === 'Tyrant')) return undefined
-  const faction = state.factions.find((f) => hasLore(state, f, VOW_OF_SURVIVAL))
-  if (faction === undefined) return undefined
-  const { picked, more, rest } = keeping(state, faction)
-  const kinds = kindsOf(rest)
-  if (more <= 0 || rest.length <= more || kinds.length === 1) return undefined
-  return C.ask(
-    faction,
-    captiveAnswers(kinds, 'Keep', { type: 'campaign/keep-captive', faction, more, then: scoring }),
-    `Vow of Survival: Tyrant is about to be scored. Keep ${more}${picked.length > 0 ? ' more' : ''} of your Captives`,
-  )
-}
-
-function performKeep(state: GameState, action: Action): RuleResult {
-  const faction = action['faction'] as FactionId
-  const captive = action['captive'] as string
-  const { picked, more, rest } = keeping(state, faction)
-  if (!hasLore(state, faction, VOW_OF_SURVIVAL) || more <= 0 || !rest.includes(captive)) {
-    throw new Error(`${faction} may not keep ${captive}`)
-  }
-  const next = said(state, `${faction} will keep ${captiveName(captive)} in their Captives (Vow of Survival)`)
-  return { state: withCampaignState(next, { captivesKept: [...picked, captive] }), continue: C.then(action['then'] as Action) }
-}
-
-/** The chapter is scored: what was picked is forgotten. */
-export const forgetKept = (state: GameState): GameState =>
-  campaignState(state).captivesKept === undefined ? state : withCampaignState(state, { captivesKept: undefined })
+// The Captives its holder keeps, 1 for each Bunker on the map, are `kept-captives.ts`'s.
 
 // --- Captive Release -----------------------------------------------------------------------------
 
@@ -552,8 +500,6 @@ export function perform(state: GameState, action: Action): RuleResult | undefine
         state: scrapCaptive(state, action['faction'] as FactionId, action['owner'] as FactionId, action['captive'] as string),
         continue: C.then(action['then'] as Action),
       }
-    case 'campaign/keep-captive':
-      return performKeep(state, action)
     case 'campaign/captive-release':
       return performRelease(state, action)
     case 'campaign/release-name':

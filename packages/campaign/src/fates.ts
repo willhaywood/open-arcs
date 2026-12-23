@@ -30,6 +30,7 @@ import {
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
+  HAPPY_HOSTS,
   IMPERIAL_AUTHORITY,
   HONOR_GUARD,
   IMPERIAL_OFFICERS,
@@ -38,6 +39,7 @@ import {
   IRE_OF_THE_TYCOONS,
   LIBRARIANS,
   MERCHANT_LEAGUE,
+  MIND_MANAGERS,
   PARADE_FLEETS,
   PASSAGE_STORMS,
   ARSENAL_KEEPERS,
@@ -184,6 +186,8 @@ export interface FateInfo extends FateActInfo {
   readonly actThree?: number
   /** Act II's, for an "A" fate built for a player who keeps it (docs/29). Absent for any other. */
   readonly kept?: FateActInfo
+  /** Act III's, for an "A" or a "B" fate built for a player who keeps it (docs/30). */
+  readonly last?: FateActInfo
 }
 
 export const FATE: Readonly<Record<FateId, FateInfo>> = {
@@ -506,8 +510,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     cards: [SONG_OF_THE_BANNER],
     laws: [{ id: BANNERS_OF_HEGEMONY, name: 'Banners of Hegemony' }],
     abilities: [{ id: PLANTING_BANNERS, name: 'Planting Banners' }],
+    // What its Act II Resolution card carries into Act III (`happy-hosts.ts`).
+    gained: [{ id: MIND_MANAGERS, name: courtCard(MIND_MANAGERS).name, when: 'at the end of Act II, with the objective complete' }],
+    toCourt: [
+      ...['f10-07', 'f10-08'].map((id) => ({ id, name: courtCard(id).name, when: 'at the end of Act II' })),
+      ...['f10-09', 'f10-10'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective failed',
+      })),
+    ],
     advances: ['1 for each Banner on the map', 'the same again if they won an ambition'],
     when: 'at the end of each chapter',
+    last: { objective: 'Form One Body, One Mind', cards: [HAPPY_HOSTS] },
   },
   'planet-breaker': {
     name: 'Planet Breaker',
@@ -711,12 +726,12 @@ export function actDrawnFor(fate: FateId): Act {
 
 /**
  * What the table reads of a fate in `act`: Act II's own for an "A" fate kept and built for it, and
- * for any other what is read of it in the act it is drawn for. Nothing is read yet of Act III for a
- * fate drawn before it, as none is built.
+ * for any other what is read of it in the act it is drawn for. In Act III, a fate drawn before it
+ * has its own for that act, and nothing until it is built.
  */
 export function fateInfo(fate: FateId, act: Act): FateActInfo {
   const info = FATE[fate]
-  if (act === 3 && actDrawnFor(fate) !== 3) return { cards: [] }
+  if (act === 3 && actDrawnFor(fate) !== 3) return info.last ?? { cards: [] }
   return act === 2 ? (info.kept ?? info) : info
 }
 

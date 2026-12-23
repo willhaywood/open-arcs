@@ -329,6 +329,13 @@ for a table that deals or keeps it. The engine has two new hooks, `declaresUnmar
 `declaredUnmarked`, for a declaration that places no marker, and one more printing of a base card. A
 base game has neither, and plays as it did.
 
+Version 45 builds the first fate kept for Act III, the Hegemon ([30](30-act-three.md) section 7.2),
+with the grand ambitions such a fate has, and applies its Act II Resolution card. A game under 44 or
+before goes on saying that card is not applied, and has no Act III for the Hegemon. Press Gang and
+Execute may name the Captive they take (`captive` on their actions), which they do only where the
+player holds Mind Managers or a captured ship. No base game has either, so its journals are as they
+were.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

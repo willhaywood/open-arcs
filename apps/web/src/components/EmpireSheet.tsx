@@ -51,7 +51,7 @@ import {
   empireArt,
   fateCardArt,
 } from '../campaign-art.js'
-import { fateSheet, objectiveProgress } from '../fates.js'
+import { fateSheet, progressOf } from '../fates.js'
 import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
 import { colorOf, textOn } from '../theme.js'
@@ -163,7 +163,7 @@ export function EmpireSheetBody({
                     onClick={() => onFate(f)}
                   >
                     <span className="pb-guild-name">{sheet.name}</span>
-                    <span className="pb-fate-left">{objectiveProgress(sheet.left)}</span>
+                    <span className="pb-fate-left">{progressOf(sheet)}</span>
                   </button>
                 )}
                 {favors > 0 ? (

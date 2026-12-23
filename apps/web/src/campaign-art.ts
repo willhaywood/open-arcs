@@ -123,7 +123,7 @@ export function campaignArtFiles(): string[] {
   const finals = FATE_SETS.C.filter((fate) => isBuilt(fate, 3))
   const built = [...FATES, ...ACT_TWO_FATES.filter((fate) => isBuilt(fate, 2)), ...finals]
   const fates = built.flatMap((fate) => {
-    const { kept } = FATE[fate]
+    const { kept, last } = FATE[fate]
     const set = two(FATE[fate].set)
     const objective = (card: number): string[] => ['a', 'b'].map((side) => `f${set}/f${set}-${two(card)}${side}.webp`)
     const cards = (info: FateActInfo): string[] =>
@@ -141,6 +141,8 @@ export function campaignArtFiles(): string[] {
       ...(fate === 'believer' ? FAITHFUL_CARDS.map((c) => `f${set}/${faithfulFile(c.strength)}`) : []),
       // An "A" fate built for a player who keeps it: its Act II objective card, and that act's cards.
       ...(kept === undefined ? [] : [...objective(objectiveCard(fate, 2)), ...cards(kept)]),
+      // And that act's cards for one kept into Act III. Its objective card is among those below.
+      ...(last === undefined ? [] : cards(last)),
       // And the kept Believer's Doctrine card, both sides.
       ...(fate === 'believer' ? Object.values(DOCTRINE_CARD).map((id) => `f${set}/${id}.webp`) : []),
     ]

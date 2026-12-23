@@ -93,6 +93,8 @@ describe('campaign art', () => {
       'f10/f10-04.webp',
       'f10/f10-02.webp',
       'f10/f10-03.webp',
+      // And what its Act II Resolution card and its Act III setup bring.
+      ...['06', '07', '08', '09', '10', '12'].map((n) => `f10/f10-${n}.webp`),
       'fate/fate11.webp',
       'f11/f11-01a.webp',
       'f11/f11-01b.webp',

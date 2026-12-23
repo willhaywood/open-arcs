@@ -27,6 +27,7 @@
  */
 
 import {
+  AGAINST_HEGEMONY,
   CAMPAIGN_VOX,
   ARMISTICE,
   COMMAND_CHAOS,
@@ -77,7 +78,7 @@ import {
   system,
   takeAttached,
 } from '@arcs/engine'
-import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { blightToPlace } from './blight.js'
 import { scrapForBlight } from './naturalist.js'
@@ -90,6 +91,7 @@ import { empireFalls } from './steward-cards.js'
 import { defectorsCrisis, defectorsSecured } from './admiral-cards.js'
 import { chaosCrisis, chaosSecured } from './command-chaos.js'
 import { armisticeSecured } from './commonwealth.js'
+import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
@@ -593,6 +595,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return songCrisis(opened, report)
     case BLIGHT_LOOMS:
       return { state: buryFromRow(bloom(opened), slot), continue: C.then(report) }
+    case AGAINST_HEGEMONY:
+      // The Hegemon's: "Bury this card." With no Banner on the map it has left the Court already.
+      return { state: buryFromRow(said(opened, 'Against Hegemony: a crisis'), slot), continue: C.then(report) }
     case OUTRAGE_SPREADS:
       return { state: discardFromRow(outrageCrisis(opened), slot), continue: C.then(report) }
     case POLITICAL_INTRIGUE:
@@ -648,6 +653,19 @@ export function performStormsCrisis(state: GameState, action: Action): RuleResul
     state: at.attached ? stormsUnder(hit) : leaveRow(hit, at.slot, stormsUnder),
     continue: C.then(uncovered.reduceRight((after, f) => settleSlots(f, after) as Action, report)),
   }
+}
+
+/**
+ * Before play goes on: "Scrap this if no Banners are on the map", in the Court, as soon as it is so.
+ * Its agents go home and the slot is refilled, by a card this may be true of too
+ * (`happy-hosts.ts`).
+ */
+export function scrapAgainstHegemony(state: GameState, next: Continue): RuleResult | undefined {
+  let scrapped = state
+  for (let slot = againstNothing(scrapped); slot !== undefined; slot = againstNothing(scrapped)) {
+    scrapped = leaveRow(scrapped, slot, scrapAgainst)
+  }
+  return scrapped === state ? undefined : { state: scrapped, continue: next }
 }
 
 /** A Vox card's Crisis is done: stop on it, with what the log says it did. */
@@ -1091,6 +1109,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return defectorsSecured(state, faction, card, then)
     case COMMAND_CHAOS:
       return chaosSecured(state, faction, then)
+    case AGAINST_HEGEMONY:
+      return againstSecured(state, faction, card, then)
     case ARMISTICE:
       // Its agents were moved before it was taken (`module.ts`), and it is not discarded.
       return armisticeSecured(state, card, then as Action)

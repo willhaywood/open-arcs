@@ -72,7 +72,7 @@ import type { Ambition, Continue, FactionId, GameState, Resource } from '@arcs/e
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
-import { FINAL_OBJECTIVE_WINS, fateSheet, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, fateSheet, grandMet, grandPays, stackLine } from '../fates.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
@@ -109,6 +109,8 @@ interface FactionBoard {
    * What Tyrant counts: the pieces in the Captives box, and the resources Green Vault put there.
    */
   captives: number
+  /** Campaign only: how many of the pieces are ships, which Happy Hosts captures. */
+  captiveShips: number
   /** Campaign only: those resources. */
   captiveResources: readonly Resource[]
   /** Court cards this faction has secured and now holds — live abilities, not just score. */
@@ -248,6 +250,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     outraged: outragedResources(state, faction),
     trophies: contentsOf(state.figures, Location.trophies(faction)).length,
     captives: metric(state, faction, 'Tyrant'),
+    captiveShips: contentsOf(state.figures, Location.captives(faction)).filter((id) => parseFigureId(id).piece === 'Ship').length,
     captiveResources: captiveTokens(state.resources, faction).map((id) => parseResourceToken(id).resource),
     secured: securedCards(state, faction),
     handSize: contentsOf(state.cards, CardLocation.hand(faction)).length,
@@ -674,10 +677,12 @@ function TallyResources({ resources }: { resources: readonly Resource[] }): JSX.
 }
 
 /**
- * Where a player's Captives came from, and what of them are the resources Green Vault put there.
+ * Where a player's Captives came from, and what of them are the ships Happy Hosts captured and the
+ * resources Green Vault put there.
  */
-function captivesHint({ captiveResources }: FactionBoard): string {
-  const from = 'from securing and taxing others'
+function captivesHint({ captiveShips, captiveResources }: FactionBoard): string {
+  const ships = captiveShips === 0 ? '' : `, with ${captiveShips} ship${captiveShips === 1 ? '' : 's'} by Happy Hosts`
+  const from = `from securing and taxing others${ships}`
   if (captiveResources.length === 0) return from
   const counts = RESOURCES.filter((r) => captiveResources.includes(r)).map((r) => `${captiveResources.filter((x) => x === r).length} ${r}`)
   return `${from}, with ${counts.join(' and ')} by Green Vault, which count here and go back to the supply when Tyrant is scored`
@@ -1021,11 +1026,15 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
   const info = fateInfo(sheet.fate, sheet.act)
   const done = sheet.left === 0
   // A fate played inert has no marker: the band names it and its bar stays empty. So does a marker
-  // that has gone back past where it started, as the Conspirator's can.
+  // that has gone back past where it started, as the Conspirator's can. A fate kept into Act III has
+  // two grand ambitions: the bar is how many are fulfilled as the table stands.
+  const { grand } = sheet
   const gone =
-    sheet.left === undefined || sheet.start === undefined
-      ? 0
-      : sheet.start <= 0 ? 1 : Math.max(0, (sheet.start - sheet.left) / sheet.start)
+    grand !== undefined
+      ? grandMet(grand) / 2
+      : sheet.left === undefined || sheet.start === undefined
+        ? 0
+        : sheet.start <= 0 ? 1 : Math.max(0, (sheet.start - sheet.left) / sheet.start)
   return (
     <>
       <button
@@ -1037,6 +1046,9 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           ...(info.when === undefined ? [] : [info.when]),
           ...(sheet.stack === undefined ? [] : [stackLine(sheet.stack)]),
           ...(sheet.now === undefined ? [] : [sheet.now, FINAL_OBJECTIVE_WINS]),
+          ...(grand === undefined
+            ? []
+            : ['Grand ambitions, as things stand:', ...grand.tests.map((t) => `${t.met ? '✓' : '✗'} ${t.asks} (${named(t.why)})`), grandPays(grand)]),
           'Click to read its cards.',
         ].join('\n')}
         onClick={() => setOpen(true)}
@@ -1046,7 +1058,11 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           <span className="pb-fband-obj">{sheet.objective}</span>
           {/* Progress made, as the bar fills: 0/18 at the start, 18/18 complete. */}
           <span className="pb-fband-left">
-            {sheet.left === undefined || sheet.start === undefined ? '' : `${numberText(sheet.start - sheet.left)}/${sheet.start}`}
+            {grand !== undefined
+              ? `${grandMet(grand)}/2`
+              : sheet.left === undefined || sheet.start === undefined
+                ? ''
+                : `${numberText(sheet.start - sheet.left)}/${sheet.start}`}
           </span>
         </span>
         <span className="pb-fband-bar" aria-hidden="true">
