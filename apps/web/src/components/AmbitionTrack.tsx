@@ -223,14 +223,16 @@ function markerSrc(m: AmbitionMarker): string {
  * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing. A
  * card that declares one ambition closes no other, so Keeper is said to be closed only where there
  * are several to choose from. Tycoon is wherever Edenguard is offered, which any card that declares
- * it does.
+ * it does. An ambition on offer is never closed: Judge Sets Agenda declares with no card, so past
+ * any Ideal.
  */
 export function closedAmbitions(state: GameState, cont: Continue | undefined): readonly (readonly [Ambition, string])[] {
   if (cont?.kind !== 'ask' || cont.actions.some((a) => NOT_EVERY_AMBITION.includes(a.type))) return []
   const any = cont.actions.filter((a) => a['ambition'] !== undefined).length > 1
   const keepers = any && hasLore(state, cont.faction, IRE_OF_THE_KEEPERS)
   const tycoons = cont.actions.some((a) => a['ambition'] === 'Edenguard') && hasLore(state, cont.faction, IRE_OF_THE_TYCOONS)
-  return state.ambitions.flatMap((a): readonly (readonly [Ambition, string])[] => {
+  const offered = cont.actions.map((a) => a['ambition'])
+  return state.ambitions.filter((a) => !offered.includes(a)).flatMap((a): readonly (readonly [Ambition, string])[] => {
     if (a === 'Keeper' && keepers) return [[a, 'Keeper closed: you hold Ire of the Keepers']]
     if (a === 'Tycoon' && tycoons) return [[a, 'Tycoon closed: you hold Ire of the Tycoons']]
     const ideal = closedByIdeal(state, cont.faction, a)
@@ -293,9 +295,9 @@ export function AmbitionTrack({
       /*
        * Every way an ambition gets declared claims its row here: Populist Demands' free one,
        * the standard declare off the led card, Galactic Bards', and the campaign's Lesser
-       * Regent's, Witnesses' and Rebuke of the Keepers'. Same gesture, same surface (Phase 4); the
-       * "do not declare" way out rides in the board's hint bar. The Commonwealth Ambition marker
-       * goes on a row the same way.
+       * Regent's, Witnesses', Rebuke of the Keepers' and Judge Sets Agenda's. Same gesture, same
+       * surface (Phase 4); the "do not declare" way out rides in the board's hint bar. The
+       * Commonwealth Ambition marker goes on a row the same way.
        */
       if (
         a.type === 'vox/populist' ||
@@ -304,6 +306,7 @@ export function AmbitionTrack({
         a.type === 'campaign/lesser-regent-declare' ||
         a.type === 'campaign/witness-declare' ||
         a.type === 'campaign/rebuke-declare' ||
+        a.type === 'campaign/agenda-ambition' ||
         a.type === MARK
       ) {
         declarable.set(a['ambition'] as Ambition, a)

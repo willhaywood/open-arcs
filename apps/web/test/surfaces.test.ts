@@ -277,6 +277,13 @@ describe('the campaign\'s own asks', () => {
     // The Crises to prevent are systems on the map.
     expect(lone('campaign/blight-prevent')).toBe('map')
     // The Survivalist's Bunkers, built and named on the map, and the questions its hint bar asks.
+    // The Judge's ships, moved by the holder of Judge's Chosen, and what the Edict asks past the
+    // ambition, which is the track's. The Arbiter's gifts are a dialog.
+    for (const type of ['judge-pick', 'judge-move', 'judge-along', 'agenda-marker', 'agenda-chosen']) {
+      expect(lone(`campaign/${type}`), type).toBe('map')
+    }
+    expect(lone('campaign/agenda-ambition')).toBe('ambitions')
+    expect(lone('campaign/arbiter-give')).toBe('modal')
     for (const type of ['bunker-build', 'bunker-capture', 'bunker-scrap', 'keep-captive', 'release-name', 'release-pass', 'release-return', 'release-outrage']) {
       expect(lone(`campaign/${type}`), type).toBe('map')
     }

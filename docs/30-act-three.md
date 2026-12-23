@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C5 are built, on their defaults (4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C6 are built, on their defaults (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -536,7 +536,7 @@ In every PR, beside the full test run and the typecheck:
 - **The places** are `ambitionPlaces` in the engine's state: each declared ambition with its first
   place, the players tied for it and its second place, emptied and written by each scoring. A group
   that scores as one and takes first place leaves an ambition with no first player. The Overlord
-  does not read them, and no base rule does: the Judge and the Conspirator will.
+  does not read them, and no base rule does. Nor does the Judge (PR C6): the Conspirator will.
 - **The setup's Outrage is one question**: a planet, whose type is the Outrage and where the ships
   go, or Decline. Its supply may hold fewer than 2 ships, and the Outrage is offered with none.
 - **Sycophants is one card in two printings** (`f11-02` and `f17-02`), and each is used once a turn.
@@ -680,6 +680,47 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `survivalist-setup.json`, `survivalist-bunker.json`, `survivalist-scrap.json`,
   `survivalist-keep.json`, `survivalist-release.json`, `survivalist-chapter.json` and
   `survivalist-wins.json`.
+
+**PR C6** (rules version 40), the Judge, in `judge.ts`, with Judge's Chosen in `chosen.ts` and
+`chosen-move.ts`:
+
+- **Acting with the Judge's ships is what acting with Imperial ships is** (p10), as ruling 6 of
+  section 6.8 now says: Move, Repair, Battle and Build. A city or a starport may be built where one
+  of them stands, damaged where another player controls the system. They control nothing for the
+  holder, so no city is taxed by them.
+- **A move asks which of them go too**, once the holder has said what of their own moves, and asks
+  again at each leg of a Catapult run. Alone they are a choice of the same question, or of the Move
+  itself where the holder has nothing to move. `movement.ts` is unchanged for everyone else.
+- **An attack asks whose ships attack**, in every way that has a die: the holder's, the Judge's,
+  and a regent's Imperial ones. The Judge's go all or none, as the Imperial ships do. The answer is
+  kept in `regentAttack`, beside the regent's, and goes with the battle.
+- **The Judge's Flagship brings its board**: its dice and the hits its board takes, a ship built at
+  it, its Slipstream Drive and its Control Array's taxes. What a Flagship does once a turn is
+  counted on the Judge's, whoever does it.
+- **A Judge's ship lost while attacking the Empire goes to the Judge's supply** where the Judge is
+  the player who takes the Empire's losses, as nobody holds their own piece as a Trophy.
+- **Vow of Fairness is a hook**, `raidPieces`, asked as a raid's options are listed. Sworn
+  Guardians shields resources and other Guild cards, so it does not stop it. The Pirate Fleet's
+  limited raid does not offer it.
+- **The Arbiter asks once a chapter**, before anything is scored, and only with something to give
+  and a Rival who can have it. Each gift asks again until the Judge is done. A Rival's own card
+  answers a resource given, Green Vault or the Arsenal Keepers, before the scoring. Frozen
+  resources, those Green Vault keeps among them, are not offered. The Arbiter is a Relic card, and
+  counts 1 toward Keeper for its holder as any Relic card does.
+- **The ties are read from each player's own count**, as the other "C" fates' wins are, and not
+  from the engine's `ambitionPlaces`: a tie inside a Commonwealth is a tie of players.
+- **The Edict's declaration is the engine's own**, with the marker it is given, so what answers a
+  declaration follows it. An ambition `mayDeclare` closes to the Judge is not offered.
+- **On the screen:** the ships that may go with a move are rows of the map's ship picker, in both
+  colors, and "Only red ships" is on the hint bar. The battle's window asks whose ships attack,
+  draws those alone, and draws the Judge's Flagship board where it takes hits. A raid has a shelf
+  of Trophies and Captives. The Arbiter is a window with the board clear behind it, as a gift
+  depends on what everyone has, and says which ambitions are tied as things stand. The Edict's
+  ambition is a click on the track. Its marker, with what each costs, and its title are on the hint
+  bar. The title is on its holder's board.
+- **Saves:** `judge-setup.json`, `judge-move.json`, `judge-attack.json`, `judge-raid.json`,
+  `judge-agenda.json`, `judge-gifts.json`, `judge-chapter.json` and `judge-wins.json`, games of
+  four with no option.
 
 ## 5. The Act II Resolution cards
 
@@ -1140,10 +1181,12 @@ only where individual players tie.
    named again.
 5. **The Edict's declaration** may be of Edenguard or Blightkin where they are in play, and the
    riders of a declaration follow.
-6. **What the Chosen may do** is every action a ship takes part in: Move, Battle, and with the
-   Judge's Flagship what the FAQ lists. The card names ships, so the Judge's starports and cities
-   are not the Chosen's to use. **Inference**, and the reference's six places were found but not
-   read through.
+6. **What the Chosen may do** is every action a ship takes part in: Move, Repair, Battle, Build a
+   city or a starport where one stands, and with the Judge's Flagship what the FAQ lists. That is
+   what the rulebook says acting with Imperial ships is (p10), less the taxing, as the Judge's
+   ships control nothing for the holder. The card names ships, so the Judge's starports and cities
+   are not the Chosen's to use. The reference does the same. Repair and Build were missing here
+   until PR C6 read both.
 7. **In a mixed attack the Chosen assigns the hits**, the defender takes the Judge's destroyed
    ships as Trophies, and what a raid takes goes to the Chosen.
 8. **Vow of Fairness is a raid's option** in a battle against the Judge.
@@ -1760,7 +1803,7 @@ settle. Each has the default the doc takes.
 | 6 | The Dead Live: are Imperial ships returned to the Twisted Passage? | No, players' ships only (section 6.6). |
 | 7 | Can a War Demand take Material or Fuel from the Green Vault? | Yes, as the FAQ calls them Captives (section 6.4). |
 | 8 | The Judge at two players: does one player level with the box make a tie? | Yes, by the card's note (section 6.8). The reference says no. |
-| 9 | Judge's Chosen: which actions may the holder take with the Judge's ships? | Every action a ship takes part in, and not the Judge's buildings (section 6.8). |
+| 9 | Judge's Chosen: which actions may the holder take with the Judge's ships? | Every action a ship takes part in: Move, Repair, Battle and Build, as with Imperial ships (p10), and not the Judge's buildings (section 6.8). |
 | 10 | How far does a Pilgrim move? | One step, to an adjacent system (section 7.1). |
 | 11 | The Planet Breaker: do Banners and Bunkers on Breaking Worlds count as buildings? | No, cities and starports only (section 7.3). |
 | 12 | Is the Magnate bound by Closed Economy? | No. The Economy card exempts them and the law card does not say (section 8.3). |

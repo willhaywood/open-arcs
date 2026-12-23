@@ -97,7 +97,7 @@ import type {
   Tracker,
 } from '@arcs/engine'
 
-import { campaignState } from './state.js'
+import { campaignState, judgeFor } from './state.js'
 
 /** The six Upgrades, left to right as the board prints them. */
 export const SLOTS = ['slipstream', 'tractor', 'control', 'defense', 'crane', 'hull'] as const
@@ -528,6 +528,19 @@ export function flagshipBuilds(state: GameState, faction: FactionId, then: Actio
   return options
 }
 
+/**
+ * For the `buildExtras` hook: a ship of the holder of Judge's Chosen, built at the Judge's Flagship
+ * (`chosen.ts`). It counts toward the ships built there this turn. Nothing goes on the Judge's
+ * board, which is no ship.
+ */
+export function judgesFlagshipBuilds(state: GameState, faction: FactionId, then: Action): Action[] {
+  const host = judgeFor(state, faction)
+  const s = host === undefined ? undefined : flagshipSystem(state, host)
+  if (host === undefined || s === undefined || shipsLeftAtFlagship(state, host) === 0) return []
+  if (supplied(state, faction, 'Ship') === undefined) return []
+  return [{ ...BuildShip(faction, s, then), host, label: `Build Ship at the ${host} Flagship in ${s}` }]
+}
+
 function performBuildOnBoard(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const slot = action['slot'] as Slot
@@ -554,9 +567,12 @@ function performBuildOnBoard(state: GameState, action: Action): RuleResult {
 
 function performBuildShip(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const s = flagshipSystem(state, faction)
-  if (s === undefined || shipsLeftAtFlagship(state, faction) === 0) {
-    throw new Error(`${faction} may not build a ship at their Flagship now`)
+  // Whose Flagship: their own, or the Judge's for the holder of Judge's Chosen.
+  const host = (action['host'] as FactionId | undefined) ?? faction
+  const s = flagshipSystem(state, host)
+  const theirs = host === faction || judgeFor(state, faction) === host
+  if (!theirs || s === undefined || shipsLeftAtFlagship(state, host) === 0) {
+    throw new Error(`${faction} may not build a ship at ${host === faction ? 'their' : `the ${host}`} Flagship now`)
   }
   const id = supplied(state, faction, 'Ship')
   if (id === undefined) throw new Error(`${faction} has no Ship to build`)
@@ -566,10 +582,10 @@ function performBuildShip(state: GameState, action: Action): RuleResult {
     ...state,
     figures: move(state.figures, id, Location.system(s)),
     damaged: holder === undefined ? state.damaged : [...state.damaged, id],
-    usedThisTurn: [...state.usedThisTurn, shipBuilt(faction)],
+    usedThisTurn: [...state.usedThisTurn, shipBuilt(host)],
   }
   const line =
-    `${faction} built a ship at their Flagship in ${s}` +
+    `${faction} built a ship at ${host === faction ? 'their' : `the ${host}`} Flagship in ${s}` +
     (holder === undefined ? '' : ` (damaged: ${holderName(holder)} controls ${s})`)
   return { state: said(next, line), continue: C.then(action['then'] as Action) }
 }

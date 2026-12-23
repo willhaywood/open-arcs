@@ -307,15 +307,19 @@ function abilityTile(state: GameState, faction: FactionId, a: Action): Pick<Prel
         art: figureArt(faction, 'witness'),
         choice: { label: `At ${system}`, note: 'Turn one to Psionic and take it. You may then declare Empath.' },
       }
-    // A Flagship's move of its own, once a turn (`flagship-move.ts`).
-    case 'campaign/slipstream':
+    // A Flagship's move of its own, once a turn (`flagship-move.ts`). The holder of Judge's Chosen
+    // may use the Judge's too, which is another tile, with that Flagship on it.
+    case 'campaign/slipstream': {
+      const owner = a['owner'] as FactionId | undefined
+      const flagship = owner === undefined ? 'your Flagship' : `${playerName(owner)}'s Flagship`
       return {
-        key: a.type,
+        key: owner === undefined ? a.type : `${a.type}:${owner}`,
         name: 'Slipstream Drive',
         look: 'figure',
-        art: figureArt(faction, 'flagship'),
-        choice: { label: 'Use it', note: 'Once a turn, a Catapult move: your Flagship alone, or other ships from it.' },
+        art: figureArt(owner ?? faction, 'flagship'),
+        choice: { label: 'Use it', note: `Once a turn, a Catapult move: ${flagship} alone, or other ships from it.` },
       }
+    }
     default: {
       const label = String(a['label'] ?? a.type)
       const name = label.split(/ — |: /)[0]!

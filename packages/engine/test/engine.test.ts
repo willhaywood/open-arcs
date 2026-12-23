@@ -5,6 +5,7 @@ import {
   CLOUD_CITIES,
   COLOR_IDS,
   Continue,
+  CourtPile,
   FACTION_IDS,
   Location,
   RESOURCES,
@@ -61,7 +62,9 @@ import {
   startGame,
   stillAttacking,
   supplyOf,
+  takeAmbitionMarker,
   SPRINTER_DRIVES,
+  SWORN_GUARDIANS,
   TYRANTS_AUTHORITY,
   targetsAt,
   unhandled,
@@ -642,6 +645,36 @@ describe('rule hooks: where a mode changes a base rule', () => {
       expect(contentsOf(after.state.figures, Location.trophies('yellow'))).toContain(blueShip)
     })
 
+    it('battleFleet and battleDice: say which side a color is on, so a mode may add to an attack alone', () => {
+      const attack: GameState = {
+        ...crowd,
+        hooks: {
+          battleFleet: (_state, color, s, role) => (color === 'red' && s === home && role === 'attacker' ? [...mine, blueShip] : undefined),
+          battleDice: (_state, color, s, role) => (color === 'red' && s === home && role === 'attacker' ? 1 : undefined),
+        },
+      }
+      expect(battleFleet(attack, home, 'red', 'attacker')).toEqual([...mine, blueShip])
+      expect(battleFleet(attack, home, 'red', 'defender')).toEqual(mine)
+      expect(battleFleet(attack, home, 'red')).toEqual(mine)
+      const roll = (st: GameState, faction: FactionId, enemy: ColorId): number => {
+        const c = advance(st, { type: 'battle/target', faction, system: home, enemy, then: STOP }, defaultRegistry()).continue
+        return c.kind === 'ask' ? Math.max(...c.actions.filter((a) => a.type === 'battle/roll').map((a) => (a['skirmish'] as number) + (a['assault'] as number))) : 0
+      }
+      // The added ship and the added die attack, and neither intercepts for red.
+      expect(roll(attack, 'red', 'yellow')).toBe(roll(crowd, 'red', 'yellow') + 2)
+      expect(interceptionRisk(attack, home, 'red', 1, 0).hits).toBe(interceptionRisk(crowd, home, 'red', 1, 0).hits)
+    })
+
+    it('takeAmbitionMarker: declares with the best marker left, or with the one a mode picks', () => {
+      const markers = [{ high: 2, low: 0 }, { high: 5, low: 3 }, { high: 3, low: 2 }]
+      const state: GameState = { ...crowd, ambitionable: markers, declared: [] }
+      const best = takeAmbitionMarker(state, 'red', 'Tycoon')
+      expect([best.declared.map((d) => d.marker), best.ambitionable]).toEqual([[markers[1]], [markers[0], markers[2]]])
+      const picked = takeAmbitionMarker(state, 'red', 'Tycoon', { high: 3, low: 2 })
+      expect([picked.declared.map((d) => d.marker), picked.ambitionable]).toEqual([[markers[2]], [markers[0], markers[1]]])
+      expect(() => takeAmbitionMarker(picked, 'red', 'Tyrant', { high: 3, low: 2 })).toThrow('no 3/2 ambition marker is left')
+    })
+
     it('a destroyed ally goes home to its own reserve when the defender is not a player', () => {
       // The defender is a color with no seat, so nobody takes trophies: the base rule sends the
       // piece home, and home is the piece's own reserve, not the attacker's.
@@ -666,6 +699,15 @@ describe('rule hooks: where a mode changes a base rule', () => {
         defaultRegistry(),
       ).state
       expect(contentsOf(taken.figures, Location.trophies('yellow'))).toContain(ally)
+
+      // The ally's own player taking them has a piece of theirs back, and no Trophy.
+      const back = advance(
+        { ...field, hooks: { ...field.hooks, takesLosses: (_st, defender) => (defender === 'empire' ? 'blue' : undefined) } },
+        { type: 'battle/hit', ctx, phase: 'self', target: ally },
+        defaultRegistry(),
+      ).state
+      expect(contentsOf(back.figures, Location.reserve('blue'))).toContain(ally)
+      expect(contentsOf(back.figures, Location.trophies('blue'))).not.toContain(ally)
     })
 
     it('mayRepair: a mode may let a faction repair a piece that is not its own', () => {
@@ -893,6 +935,50 @@ describe('rule hooks: where a mode changes a base rule', () => {
         }
         expect(targets(keeper, {})).not.toContain(fuel)
         expect(targets(keeper, {})).toContain('Golem#1')
+      })
+
+      it('raidPieces: opens Trophies and Captives to a raid, at their own keys, past Sworn Guardians', () => {
+        const trophy = reserveOf(crowd, 'blue', 'Ship')
+        const ours = reserveOf(crowd, 'red', 'Agent')
+        const held: GameState = {
+          ...crowd,
+          figures: move(move(crowd.figures, trophy, Location.trophies('yellow')), ours, Location.captives('yellow')),
+          hooks: {
+            raidPieces: (st, thief, victim) => {
+              if (victim !== 'yellow') return undefined
+              const at = (id: string, pile: string) => st.figures.at.get(id) === pile
+              return [
+                ...(at(trophy, Location.trophies('yellow')) ? [{ piece: trophy, keys: 1, to: Location.trophies(thief), name: 'a blue Ship Trophy' }] : []),
+                ...(at(ours, Location.captives('yellow')) ? [{ piece: ours, keys: 3, to: Location.reserve('red'), name: 'a red Agent Captive' }] : []),
+              ]
+            },
+          },
+        }
+        const raid = (st: GameState, keys: number, limited = false) => {
+          const ctx = { faction: 'red', system: home, enemy: 'yellow', self: 0, ships: 0, buildings: 0, keys, razed: false, then: STOP, ...(limited ? { limited } : {}) }
+          return advance(st, { type: 'battle/finish', ctx }, defaultRegistry())
+        }
+        const pieces = (c: ReturnType<typeof raid>['continue']): Action[] =>
+          c.kind === 'ask' ? c.actions.filter((a) => a.type === 'battle/raid-take' && a['kind'] === 'piece') : []
+        const names = (st: GameState, keys: number, limited = false): unknown[] => pieces(raid(st, keys, limited).continue).map((a) => a['label'])
+        expect(names({ ...held, hooks: {} }, 4)).toEqual([])
+        expect(names(held, 1)).toEqual(['Take a blue Ship Trophy (1 key)'])
+        expect(names(held, 4)).toEqual(['Take a blue Ship Trophy (1 key)', 'Take a red Agent Captive (3 keys)'])
+        // A raid held to resources takes neither.
+        expect(names(held, 4, true)).toEqual([])
+        const open = raid(held, 4)
+        const one = advance(open.state, pieces(open.continue)[1]!, defaultRegistry())
+        expect(contentsOf(one.state.figures, Location.reserve('red'))).toContain(ours)
+        expect(one.state.log).toContain('red raided a red Agent Captive from yellow')
+        // 1 key is left, which the other costs.
+        expect(pieces(one.continue).map((a) => a['target'])).toEqual([trophy])
+        const guarded: GameState = {
+          ...held,
+          courtCards: move(held.courtCards, SWORN_GUARDIANS, CourtPile.secured('yellow')),
+        }
+        const kinds = raid(guarded, 1).continue
+        expect(kinds.kind === 'ask' ? kinds.actions.map((a) => a['kind']) : []).toEqual(['guardians', 'piece', undefined])
+        expect(kinds.kind === 'ask' && kinds.prompt).toContain('Sworn Guardians shields their resources and other Guild cards')
       })
 
       it('interceptHits: adds to the hits an interception deals', () => {

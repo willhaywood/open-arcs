@@ -149,6 +149,15 @@ import {
   perform as performSurvivalist,
   settleBunkerBroken,
 } from './survivalist.js'
+import { arbiterAsk, perform as performJudge } from './judge.js'
+import {
+  judgesAsk,
+  offerJudgesRun,
+  perform as performJudgesMoves,
+  performJudgesLeg,
+  runOnWithJudges,
+  withJudgesOnly,
+} from './chosen-move.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
@@ -402,11 +411,13 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performGuardian,
   performNaturalist,
   performSurvivalist,
+  performJudge,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
   performWitnessMoves,
   performBlightMoves,
+  performJudgesMoves,
   performReplenish,
   performFlagship,
   performFlagshipMoves,
@@ -447,9 +458,12 @@ export const CampaignModule: RuleModule = {
       // A chapter's ambitions are about to be scored, which an objective may read the table before.
       // The Commonwealth Ambition marker goes back once they are, and its win moves the Founder's
       // (`commonwealth.ts`). A final objective counts the table as it is now, with the wins and
-      // places it comes out with, and its fate may have more to do before the act is checked. Vow
-      // of Survival's holder first picks the Captives they keep (`survivalist.ts`).
+      // places it comes out with, and its fate may have more to do before the act is checked. First
+      // The Arbiter's holder gives what they will (`judge.ts`), and then Vow of Survival's picks
+      // the Captives they keep (`survivalist.ts`).
       case 'ambition/score': {
+        const gifts = arbiterAsk(state, action)
+        if (gifts !== undefined) return { state, continue: gifts }
         const keep = keepAsk(state, action)
         if (keep !== undefined) return { state, continue: keep }
         const before = advanceBeforeScoring(state)
@@ -489,7 +503,8 @@ export const CampaignModule: RuleModule = {
       case 'action/move-ships':
       case 'action/move-more-go': {
         // Imperial ships moved alone by Imperial Officers' holder go on by a leg of their own.
-        const leg = performImperialLeg(state, action)
+        // So do the Judge's ships moved alone by the holder of Judge's Chosen.
+        const leg = performImperialLeg(state, action) ?? performJudgesLeg(state, action)
         if (leg !== undefined) return leg
         // A fleet leaving its player's Flagship is asked whether that goes too (`flagship-move.ts`).
         const along = alongAsk(state, action)
@@ -500,9 +515,12 @@ export const CampaignModule: RuleModule = {
         // And one leaving Blight its player may move, how much goes (`blight-move.ts`).
         const blight = blightAsk(state, action)
         if (blight !== undefined) return { state, continue: blight }
+        // And one of the holder of Judge's Chosen, leaving the Judge's ships (`chosen-move.ts`).
+        const judges = judgesAsk(state, action)
+        if (judges !== undefined) return { state, continue: judges }
         // A regent leaving Imperial ships behind is asked whether they come; else the move is
-        // made, by the base rules or, where it takes a Flagship, Witnesses or Blight, with those
-        // set down beside it.
+        // made, by the base rules or, where it takes a Flagship, Witnesses, Blight or the Judge's
+        // ships, with those set down beside it.
         return performRegentMove(state, action) ?? performOwnMove(state, action)
       }
       // Sprinter Drives' further move of a fleet, which Witnesses may go with too.
@@ -511,44 +529,53 @@ export const CampaignModule: RuleModule = {
         if (witnesses !== undefined) return { state, continue: witnesses }
         return performWithWitnesses(state, action) ?? unhandled(state)
       }
-      // A Flagship moved alone is a Loyal ship moved: it may bring Blight, and a regent's an
-      // Imperial ship.
+      // A Flagship moved alone is a Loyal ship moved: it may bring Blight and the Judge's ships,
+      // and a regent's an Imperial ship.
       case FLAGSHIP_MOVE: {
-        const blight = blightAsk(state, action)
-        if (blight !== undefined) return { state, continue: blight }
+        const ask = blightAsk(state, action) ?? judgesAsk(state, action)
+        if (ask !== undefined) return { state, continue: ask }
         return performRegentMove(state, action) ?? performOwnMove(state, action)
       }
       // A regent's catapult run names the Imperial ships still with it to each leg (`movement.ts`),
       // a run a Flagship is with may send it on alone, and the Pacifist's names their Witnesses.
+      // The Judge's ships with a run may be sent on alone too, and a run of theirs alone asks
+      // which.
       case 'action/move-more': {
+        const judges = offerJudgesRun(state, action)
+        if (judges !== undefined) return judges
         const ran = performRunOn(state, action)
         if (action['withFlagship'] === true) {
-          return withFlagshipOnly(state, action, ran ?? StandardActionsModule.perform(state, action))
+          const run = withFlagshipOnly(state, action, ran ?? StandardActionsModule.perform(state, action))
+          return runOnWithJudges(state, action, run)
         }
-        return runOnWithWitnesses(state, action, ran) ?? ran ?? unhandled(state)
+        return runOnWithJudges(state, action, runOnWithWitnesses(state, action, ran) ?? ran ?? unhandled(state))
       }
       case 'campaign/escort':
         return performEscort(state, action)
       // Imperial Officers' holder may move Imperial ships with none of their own (`movement.ts`), a
       // Flagship's player their Flagship with none of their ships (`flagship-move.ts`), the
       // Pacifist their Witnesses (`witness-move.ts`), and Blight Society's holder Blight
-      // (`blight-move.ts`).
+      // (`blight-move.ts`). The holder of Judge's Chosen may move the Judge's ships so from any of
+      // these (`chosen-move.ts`).
       case 'action/move-pick': {
         const base = withWitnessesOnly(state, action, StandardActionsModule.perform(state, action))
         const mine = withFlagshipOnly(state, action, withImperialOnly(state, action, base))
-        return withBlightOnly(state, action, mine)
+        return withJudgesOnly(state, action, withBlightOnly(state, action, mine))
       }
-      case 'campaign/flagship-pick':
-        return withBlightOnly(state, action, withImperialOnly(state, action, offerFlagshipAlone(state, action)))
+      case 'campaign/flagship-pick': {
+        const mine = withImperialOnly(state, action, offerFlagshipAlone(state, action))
+        return withJudgesOnly(state, action, withBlightOnly(state, action, mine))
+      }
       case 'campaign/blight-pick':
-        return withImperialOnly(state, action, offerBlightAlone(state, action))
+        return withJudgesOnly(state, action, withImperialOnly(state, action, offerBlightAlone(state, action)))
       case 'campaign/witness-pick':
-        return withImperialOnly(state, action, offerWitnessesAlone(state, action))
+        return withJudgesOnly(state, action, withImperialOnly(state, action, offerWitnessesAlone(state, action)))
       case 'campaign/imperial-pick':
-        return offerImperialCount(state, action)
+        return withJudgesOnly(state, action, offerImperialCount(state, action))
       case 'campaign/imperial-move':
         return performImperialMove(state, action)
-      // A regent beside Imperial ships attacks with them or alone, for that battle (`regent-battle.ts`).
+      // A regent beside Imperial ships attacks with them or alone, for that battle, and the holder
+      // of Judge's Chosen beside the Judge's ships says whose attack (`regent-battle.ts`).
       case 'battle/system': {
         const ask = aloneAsk(state, action)
         return ask === undefined ? unhandled(state) : { state, continue: ask }

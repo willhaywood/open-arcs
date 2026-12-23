@@ -238,7 +238,7 @@ export function noteImperialAttack(state: GameState, action: Action): GameState 
   const who = actOneAdmiral(state)
   if (who === undefined) return state
   const attacker = action['faction'] as FactionId
-  const fleet = battleFleet(state, action['system'] as SystemId, attacker)
+  const fleet = battleFleet(state, action['system'] as SystemId, attacker, 'attacker')
   const imperial =
     attacker === who && isRegent(state, who) && fleet.some((id) => parseFigureId(id).color === 'empire')
   return campaignState(state).imperialAttack === imperial ? state : withCampaignState(state, { imperialAttack: imperial })

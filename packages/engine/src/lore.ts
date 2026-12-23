@@ -161,6 +161,12 @@ export const BLIGHT_SOCIETY = 'f21-02'
 export const VOW_OF_SURVIVAL = 'f18-02'
 
 /**
+ * Vow of Fairness, the Judge's lore for Act III. What a raid on its holder may take is the
+ * campaign's to say (docs/30 section 6.8).
+ */
+export const VOW_OF_FAIRNESS = 'f24-02'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -181,6 +187,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(IRE_OF_THE_TYCOONS, 'Ire of the Tycoons', 'fate'),
   lore(BLIGHT_SOCIETY, 'Blight Society', 'fate'),
   lore(VOW_OF_SURVIVAL, 'Vow of Survival', 'fate'),
+  lore(VOW_OF_FAIRNESS, 'Vow of Fairness', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

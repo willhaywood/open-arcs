@@ -11,17 +11,17 @@
  * the battle settles.
  */
 
-import { courtCard, tallyOf } from '@arcs/engine'
+import { courtCard, parseFigureId, tallyOf } from '@arcs/engine'
 import type { Action, Continue, DieRoll, DieType, GameState } from '@arcs/engine'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { courtArt } from '../court-slot.js'
 import { dieArt } from '../dice-art.js'
-import { playerName } from '../names.js'
+import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
-import { colorName, colorOf } from '../theme.js'
+import { colorName, colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
 import { tokenArt } from '../golems.js'
@@ -79,17 +79,25 @@ function Purse({ dice, keys }: { dice: readonly DieRoll[]; keys: number }): JSX.
 }
 
 /**
- * The raid's offers, split onto the two shelves. Every `battle/raid-take` lands on one: a resource,
- * or a guild card. Sworn Guardians is offered as its own kind (`'guardians'`, taken and buried
+ * The raid's offers, split onto the shelves. Every `battle/raid-take` lands on one: a resource, or
+ * a guild card, or in a campaign one of the Trophies and Captives that Vow of Fairness opens to a
+ * raid on the Judge. Sworn Guardians is offered as its own kind (`'guardians'`, taken and buried
  * rather than secured), and it goes on the card shelf, where it is the only card while the defender
  * holds it.
  */
-export function raidShelves(takes: readonly Action[]): { resources: Action[]; cards: Action[] } {
+export function raidShelves(takes: readonly Action[]): { resources: Action[]; pieces: Action[]; cards: Action[] } {
   return {
     resources: takes.filter((a) => a['kind'] === 'resource'),
+    pieces: takes.filter((a) => a['kind'] === 'piece'),
     cards: takes.filter((a) => a['kind'] === 'card' || a['kind'] === 'guardians'),
   }
 }
+
+/** What a raid takes of the Judge's, off the offer's words: "blue Ship Trophy". */
+export const raidedPiece = (a: Action): string =>
+  String(a['label'])
+    .replace(/^Take an? /, '')
+    .replace(/ \(\d+ keys?\)$/, '')
 
 export function RaidModal({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const [reading, setReading] = useState<string | null>(null)
@@ -105,7 +113,7 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
     keys: number
     dice?: readonly DieRoll[]
   }
-  const { resources, cards } = raidShelves(takes)
+  const { resources, pieces, cards } = raidShelves(takes)
   const guarded = cards.some((a) => a['kind'] === 'guardians')
 
   const shelf = (label: string, items: readonly Action[], render: (a: Action) => JSX.Element) =>
@@ -150,6 +158,24 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
           )
         })}
 
+        {shelf('Trophies and Captives', pieces, (a) => {
+          const { color, piece } = parseFigureId(String(a['target']))
+          const cost = a['cost'] as number
+          const name = named(raidedPiece(a))
+          return (
+            <button
+              key={String(a['target'])}
+              className="raid-item"
+              title={`Take the ${name} for ${cost} key${cost === 1 ? '' : 's'} (Vow of Fairness)`}
+              onClick={() => store.apply(a)}
+            >
+              <img className="raid-piece" src={figureArt(color, piece.toLowerCase()) ?? undefined} alt={name} />
+              <span className="raid-name">{name}</span>
+              <Price n={cost} />
+            </button>
+          )
+        })}
+
         {shelf('Guild cards', cards, (a) => {
           const id = String(a['target'])
           const cost = a['cost'] as number
@@ -190,8 +216,8 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
 
         {guarded ? (
           <p className="da-note">
-            Sworn Guardians shields everything else. Take it first, and it is buried; the rest can
-            then be raided with the keys left.
+            Sworn Guardians shields {pieces.length === 0 ? 'everything else' : 'their resources and other Guild cards'}. Take it
+            first, and it is buried; the rest can then be raided with the keys left.
           </p>
         ) : null}
 

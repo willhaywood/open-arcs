@@ -334,7 +334,7 @@ function mostRelics(state: GameState): FactionId | undefined {
  * The table between two rounds, for what a declaration there reads of a turn: nobody's turn, and no
  * card played. Whose turn it was and the round's plays otherwise stand until the next round begins.
  */
-const betweenTurns = (state: GameState): GameState => ({ ...state, current: undefined, roundPlays: [] })
+export const betweenTurns = (state: GameState): GameState => ({ ...state, current: undefined, roundPlays: [] })
 
 /** Who may declare Keeper by the Edict, or why nobody may. */
 export function keeperByEdict(state: GameState): { readonly faction: FactionId } | { readonly why: string } {

@@ -188,6 +188,7 @@ describe('campaign art', () => {
     const built: Record<number, readonly string[]> = {
       17: ['f17/f17-02.webp', 'f17/f17-03.webp'],
       18: ['f18/f18-02.webp', 'f18/f18-03.webp', 'f18/f18-04.webp', 'f18/f18-05.webp'],
+      24: ['f24/f24-02.webp', 'f24/f24-03.webp', 'f24/f24-04.webp', 'f24/f24-05.webp'],
       19: ['f19/f19-02.webp', 'f19/f19-03.webp', 'f19/f19-04.webp'],
       20: ['f20/f20-02.webp', 'f20/f20-03.webp', 'f20/f20-04.webp'],
       21: ['f21/f21-02.webp', 'f21/f21-03.webp', 'f21/f21-04.webp'],

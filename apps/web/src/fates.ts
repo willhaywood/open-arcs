@@ -28,6 +28,7 @@ import {
   FOUNDER_OBJECTIVE,
   GUARDIAN_OBJECTIVE,
   HEGEMON_OBJECTIVE,
+  JUDGE_OBJECTIVE,
   MAGNATE_ACT_TWO_OBJECTIVE,
   MAGNATE_OBJECTIVE,
   MONOPOLIES,
@@ -43,6 +44,7 @@ import {
   STEWARD_OBJECTIVE,
   SURVIVALIST_OBJECTIVE,
   WARDEN_OBJECTIVE,
+  balanced,
   fateInfo,
   fateOf,
   fatesForSeats,
@@ -152,6 +154,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
     guardian: GUARDIAN_OBJECTIVE,
     naturalist: NATURALIST_OBJECTIVE,
     survivalist: SURVIVALIST_OBJECTIVE,
+    judge: JUDGE_OBJECTIVE,
   },
 }
 
@@ -217,6 +220,7 @@ const NOW: Readonly<Partial<Record<FateId, (state: GameState, faction: FactionId
   guardian: (state, faction) => worthNow(guardedNow(state, faction)),
   naturalist: (state, faction) => worthNow(tendedNow(state, faction)),
   survivalist: (state, faction) => worthNow(keptSafeNow(state, faction)),
+  judge: (state) => worthNow(balanced(state)),
 }
 
 /** What the Relics a Redeemer has would add, one by one, to what the chapter's end is worth. */

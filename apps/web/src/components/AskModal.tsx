@@ -15,6 +15,8 @@
  *     card the rivals have, with why one of them is closed, and then the card demanded, with its
  *     holder's two answers beside it.
  *   - **Trade** — Elder Broker's take/give swap, one row per combination with the tokens drawn.
+ *   - **Gifts**: in a campaign, The Arbiter's: a row for each thing its holder may give before the
+ *     ambitions are scored, how many they have, and a button for each rival with room for it.
  *   - **Doctrine**: in a campaign, the Set Doctrine edict: the two sides of the Doctrine card, each
  *     with its answer, leave it or turn it over, and the ambitions with its Ideal.
  *
@@ -26,10 +28,10 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, demandCards, faithInForce, fateInfo, heroOutrages } from '@arcs/campaign'
+import { FATE, demandCards, faithInForce, fateInfo, giveable, heroOutrages, tiedForFirst } from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
-import { courtCard, parseResourceToken } from '@arcs/engine'
-import type { Action, Continue, FactionId, FaithfulSide, GameState } from '@arcs/engine'
+import { Location, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -40,7 +42,7 @@ import { useModalDrag } from '../modal-drag.js'
 import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
-import { colorOf, textOn } from '../theme.js'
+import { colorOf, figureArt, textOn } from '../theme.js'
 import { FateReader } from './FateReader.js'
 
 const TILE_TYPES = [
@@ -67,6 +69,9 @@ const POLICY_ACT: Readonly<Record<string, string>> = {
   'campaign/policy-switch': 'Change to this',
   'campaign/imperial-action': 'Take its Imperial Action',
 }
+
+/** The ways out of a dialog that are its own: "Skip", "Steal nothing", "Done". */
+const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done']
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -113,6 +118,7 @@ const TITLES: Record<string, string> = {
   'campaign/chaos-join': 'Command Chaos',
   'campaign/redeemer-cartel-first': 'After scoring',
   'campaign/redeemer-scrap': 'Shatter the Relics',
+  'campaign/arbiter-give': 'The Arbiter',
 }
 
 /**
@@ -207,6 +213,71 @@ export function DemandAnswer({ state, answers }: { state: GameState; answers: re
 }
 
 /**
+ * The Arbiter's gifts: a row for each thing to give, with its art, how many there are, and a button
+ * for each rival who may have it. A rival with no room for a resource has no button. A piece Loyal
+ * to the rival goes back to their supply and not to their Trophies or Captives, so its button says
+ * so. Under them, the ambitions players are tied for first in as the table stands.
+ */
+export function ArbiterGifts({ state, gifts }: { state: GameState; gifts: readonly Action[] }): JSX.Element {
+  const rows = new Map<string, Action[]>()
+  for (const a of gifts) {
+    const key = `${String(a['what'])}:${String(a['item'])}`
+    rows.set(key, [...(rows.get(key) ?? []), a])
+  }
+  const tied = tiedForFirst(state)
+  return (
+    <div className="am-gifts">
+      {[...rows].map(([key, actions]) => {
+        const { art, name, n } = giftOf(state, actions[0]!)
+        return (
+          <div key={key} className="am-gift">
+            <img src={art} alt="" />
+            <span className="am-gift-name">
+              {name}
+              <em>{`×${n}`}</em>
+            </span>
+            <span className="am-gift-to">
+              {actions.map((a) => {
+                const to = String(a['to'])
+                const home = a['what'] !== 'resource' && String(a['item']).startsWith(`${to}/`)
+                return (
+                  <button key={to} type="button" className="am-act" title={named(String(a['label']))} onClick={() => store.apply(a)}>
+                    {home ? 'Return to' : 'Give'} <Who faction={to} />
+                  </button>
+                )
+              })}
+            </span>
+          </div>
+        )
+      })}
+      <p className="da-note">
+        {tied.length === 0 ? 'As things stand, no scored ambition has players tied for first.' : `As things stand, tied for first: ${tied.join(', ')}.`}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * One of the things The Arbiter's holder may give: its art, its name, and how many of it they have.
+ */
+function giftOf(state: GameState, a: Action): { art: string | undefined; name: string; n: number } {
+  const item = String(a['item'])
+  const holder = String(a['faction'])
+  if (a['what'] === 'resource') {
+    const n = giveable(state, holder as FactionId).filter((id) => parseResourceToken(id).resource === item).length
+    return { art: asset(`game-assets/icon/${item.toLowerCase()}.webp`), name: item, n }
+  }
+  const [color, piece] = item.split('/') as [ColorId, Piece]
+  const pile = a['what'] === 'trophy' ? Location.trophies : Location.captives
+  const n = contentsOf(state.figures, pile(holder as FactionId)).filter((id) => {
+    const f = parseFigureId(id)
+    return f.color === color && f.piece === piece
+  }).length
+  const name = named(`${pieceName(color, piece)} ${a['what'] === 'trophy' ? 'Trophy' : 'Captive'}`)
+  return { art: figureArt(color, piece.toLowerCase()) ?? undefined, name: name.charAt(0).toUpperCase() + name.slice(1), n }
+}
+
+/**
  * Set Doctrine: the two sides of the Doctrine card, each with its answer under it and the ambitions
  * with its Ideal, which are the ones a side leaves open and the track behind the dialog hides.
  */
@@ -259,10 +330,10 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   ]
 
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
-  // So does the Redeemer's "Done".
+  // So do the Redeemer's "Done" and The Arbiter's "Done giving".
   const escapes = cont.actions.filter(
     (a) =>
-      (ESCAPES.includes(a.type) || a.type === 'vox/done' || a.type === 'campaign/redeemer-scrapped') &&
+      (ESCAPES.includes(a.type) || WAYS_DONE.includes(a.type)) &&
       a !== stay &&
       a !== decline,
   )
@@ -274,6 +345,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const demands = cont.actions.filter((a) => a.type === 'campaign/advocate-name')
   const answers = cont.actions.filter((a) => a.type === 'campaign/advocate-give' || a.type === 'campaign/advocate-keep')
   const doctrines = cont.actions.filter((a) => a.type === 'campaign/doctrine')
+  const gifts = cont.actions.filter((a) => a.type === 'campaign/arbiter-give')
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -289,6 +361,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !demands.includes(a) &&
       !answers.includes(a) &&
       !doctrines.includes(a) &&
+      !gifts.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
       !fates.includes(a) &&
@@ -299,18 +372,21 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
+  // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
+  const giving = gifts.length > 0
+  const prompt = giving ? cont.prompt?.replace(/^The Arbiter: /, '') : cont.prompt
 
   return createPortal(
-    <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
+    <div className={`da-backdrop${drag.dragged || giving ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal ask-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
           {/* The fate choice's prompt says it all ("red — Choose your fate"), so it has no title. */}
           {fates.length > 0 ? null : <span className="da-title">{title}</span>}
           <span className="da-prompt">
             <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span>
-            {cont.prompt !== undefined ? ` — ${cont.prompt}` : null}
+            {prompt !== undefined ? ` — ${prompt}` : null}
           </span>
         </div>
 
@@ -452,6 +528,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {demands.length > 0 ? <DemandCards state={state} advocate={cont.faction} names={demands} /> : null}
         {answers.length > 0 ? <DemandAnswer state={state} answers={answers} /> : null}
         {doctrines.length > 0 ? <DoctrineSides state={state} sides={doctrines} /> : null}
+        {giving ? <ArbiterGifts state={state} gifts={gifts} /> : null}
 
         {trades.length > 0 ? (
           <div className="am-trades">

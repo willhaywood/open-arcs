@@ -17,6 +17,7 @@ import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { CALL_FOR_ARMISTICE } from './commonwealth.js'
 import { SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
+import { JUDGE_SETS_AGENDA } from './judge.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
@@ -38,6 +39,8 @@ const EDICTS: readonly Edict[] = [
   { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
   // Govern the Imperial Reach (`edicts.ts`).
   { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
+  // Judge Sets Agenda, the Judge's in Act III (`judge.ts`).
+  { number: 15, inForce: (state) => edictInForce(state, JUDGE_SETS_AGENDA), step: 'campaign/judge-sets-agenda' },
   // Gain Monopolies, the Magnate's in Act II (`monopolies.ts`).
   { number: 20, inForce: (state) => edictInForce(state, GAIN_MONOPOLIES), step: 'campaign/monopolies' },
   // Call for Armistice, the Founder's in Act II (`commonwealth.ts`).

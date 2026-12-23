@@ -38,6 +38,7 @@ import {
   SPORE_GUIDES,
   SPORE_SHIPS,
   SYCOPHANTS,
+  VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   WELL_OF_EMPATHY,
   applyExternal,
@@ -71,6 +72,7 @@ import {
   BUNKERS_LAW,
   CAPTIVE_RELEASE,
   EVENT_CONTINUE,
+  JUDGE_SETS_AGENDA,
   FATE_SETS,
   FEUDAL_LAW,
   GUILD_NEGOTIATIONS,
@@ -80,6 +82,7 @@ import {
   WARDEN_OBJECTIVE,
   armisticeAt,
   armisticeStands,
+  arbiter,
   bannerSystems,
   bannersInSupply,
   bannersOnMap,
@@ -187,7 +190,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1856,6 +1859,88 @@ describe('the Magnate\'s saves', () => {
     expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([14, 11])
 
     const wins = asked('survivalist-wins.json')
+    const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+  })
+
+  it("the Judge in Act III: the setup, the Judge's ships in a move and an attack, a raid, the edict, gifts, and a chapter and a campaign to score", () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'judge')!
+      expect([result.state.factions.length, campaignState(result.state).dealUnbuiltFates]).toEqual([4, false])
+      return { result, who, actions: result.continue.actions, asks: result.continue.faction, left: objectiveOf(result.state, who) }
+    }
+    const take = (at: { result: RuleResult }, a: Action): RuleResult => applyExternal(at.result, a, registry)
+    const shipsAt = (state: GameState, s: string, color: FactionId): number =>
+      contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).color === color && parseFigureId(id).piece === 'Ship').length
+
+    const setup = asked('judge-setup.json')
+    expect([setup.result.state.act, setup.result.state.chapter, setup.left]).toEqual([3, 0, undefined])
+    const begun = take(setup, setup.actions.find((a) => String(a['label']).includes('4-Arrow'))!).state
+    expect([objectiveOf(begun, setup.who), hasLore(begun, setup.who, VOW_OF_FAIRNESS), arbiter(begun)]).toEqual([6, true, setup.who])
+    expect(campaignState(begun).edicts).toContain(JUDGE_SETS_AGENDA)
+    // Nobody is the Chosen before the first Edicts.
+    expect(campaignState(begun).chosen).toBeUndefined()
+
+    // The holder's ships move, and the Judge's with them.
+    const moves = asked('judge-move.json')
+    expect(moves.asks).toBe(campaignState(moves.result.state).chosen)
+    const [along] = moves.actions
+    const to = String(along!['to'])
+    const gone = take(moves, along!).state
+    const went = (along!['pieces'] as string[]).filter((id) => parseFigureId(id).piece === 'Ship').length
+    expect(shipsAt(gone, to, moves.who)).toBe(shipsAt(moves.result.state, to, moves.who) + went)
+    expect(shipsAt(gone, to, moves.asks)).toBe(shipsAt(moves.result.state, to, moves.asks) + Number(along!['count']))
+
+    // An attack with the Judge's ships collects their dice too, and never one on the Judge.
+    const attack = asked('judge-attack.json')
+    expect(attack.asks).toBe(campaignState(attack.result.state).chosen)
+    expect(attack.actions.filter((a) => a['judges'] === true).map((a) => a['enemy'])).not.toContain(attack.who)
+    const dice = (a: Action): number => {
+      const c = take(attack, a).continue
+      return c.kind === 'ask' ? Math.max(...c.actions.map((x) => Number(x['skirmish'] ?? 0) + Number(x['assault'] ?? 0) + Number(x['raid'] ?? 0))) : 0
+    }
+    const both = attack.actions.find((a) => a['judges'] === true && a['own'] !== false)!
+    const alone = attack.actions.find((a) => a['judges'] === false && a['enemy'] === both['enemy'] && a['own'] !== false)!
+    expect(dice(both)).toBeGreaterThan(dice(alone))
+
+    const raid = asked('judge-raid.json')
+    const piece = raid.actions.find((a) => a['kind'] === 'piece')!
+    expect([raid.asks === raid.who, piece['cost']]).toEqual([false, 1])
+    const raided = take(raid, piece).state
+    expect(raid.result.state.figures.at.get(String(piece['target']))).toMatch(new RegExp(`:${raid.who}$`))
+    expect(raided.figures.at.get(String(piece['target']))).toMatch(new RegExp(`:${raid.asks}$`))
+
+    // The Edict: an ambition, a marker and what it costs, and then the title.
+    const agenda = asked('judge-agenda.json')
+    expect(agenda.asks).toBe(agenda.who)
+    let r = take(agenda, agenda.actions.find((a) => a.type === 'campaign/agenda-ambition')!)
+    const pick = (type: string): Action => {
+      if (r.continue.kind !== 'ask') throw new Error('no question')
+      const found = r.continue.actions.find((a) => a.type === type)
+      if (found === undefined) throw new Error(`no ${type}, among: ${r.continue.actions.map((a) => a.type).join(', ')}`)
+      return found
+    }
+    const marker = pick('campaign/agenda-marker')
+    const { low } = marker['marker'] as { low: number }
+    r = applyExternal(r, marker, registry)
+    expect(r.state.power[agenda.who]).toBe(agenda.result.state.power[agenda.who]! - low)
+    expect(r.state.declared).toHaveLength(agenda.result.state.declared.length + 1)
+    const title = pick('campaign/agenda-chosen')
+    expect(campaignState(applyExternal(r, title, registry).state).chosen).toBe(title['rival'])
+
+    const gifts = asked('judge-gifts.json')
+    expect(gifts.asks).toBe(gifts.who)
+    expect(new Set(gifts.actions.map((a) => a['what'])).size).toBeGreaterThan(2)
+    const given = take(gifts, gifts.actions.find((a) => a['what'] === 'resource')!)
+    expect(given.state.log.at(-1)).toMatch(new RegExp(`^${gifts.who} gave \\w+ 1 \\w+ \\(The Arbiter\\)$`))
+
+    const chapter = asked('judge-chapter.json')
+    const scored = chapter.actions.map((a) => take(chapter, a).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+    expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([6, 5])
+
+    const wins = asked('judge-wins.json')
     const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
   })

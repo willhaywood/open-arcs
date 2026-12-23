@@ -42,6 +42,7 @@ import type { SlotGroupInfo, SlotInfo } from '../slots.js'
 import {
   CLUES_TO_THE_PORTAL,
   FOUNDER_OF_THE_COMMONWEALTH,
+  JUDGES_CHOSEN,
   arsenalOf,
   HEARTH,
   LORD_TITLES,
@@ -57,6 +58,7 @@ import {
   leagueHolder,
   hoardTokens,
   isMember,
+  judgeFor,
   leagueTokens,
   monopolist,
   portalSearch,
@@ -152,6 +154,8 @@ interface FactionBoard {
   monopolies: readonly HeldMonopoly[]
   /** Campaign only: whether this player is a Member of the Commonwealth, and its Founder. */
   commonwealth: Commonwealth
+  /** Campaign: the Judge whose ships they may act with, holding Judge's Chosen (`chosen.ts`). */
+  chosenBy: FactionId | undefined
   /** Campaign only: rivals' agents this player holds as Favors. */
   favors: number
   /** Campaign only: the fate this player plays and where its objective marker stands. */
@@ -267,6 +271,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
     monopolies: monopoliesHeld(state, faction),
     commonwealth: commonwealthOf(state, faction),
+    chosenBy: judgeFor(state, faction),
     favors: standing(state, faction) === undefined ? 0 : favorsOf(state, faction).length,
     fate: fateSheet(state, faction),
     flagship: flagshipOn(state, faction),
@@ -814,7 +819,8 @@ function hearthOnCard(golems: readonly TokenArt[]): OnCard {
  * cannot be identified — and clicking opens the same reader the draft used.
  */
 function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element | null {
-  const held = board.lore.length + board.fiefs.length + board.monopolies.length + Number(board.commonwealth.member)
+  const titles = Number(board.commonwealth.member) + Number(board.chosenBy !== undefined)
+  const held = board.lore.length + board.fiefs.length + board.monopolies.length + titles
   if (board.leader === undefined && board.fate === undefined && held === 0) {
     return null
   }
@@ -851,6 +857,8 @@ function Drafted({ board, mini = false }: { board: FactionBoard; mini?: boolean 
       ))}
       {/* Campaign: their titles in the kept Founder's Commonwealth. */}
       <CommonwealthPills titles={board.commonwealth} holder={board.faction} />
+      {/* Campaign: Judge's Chosen, for the rival the Judge gave it to. */}
+      {board.chosenBy === undefined ? null : <ChosenPill judge={board.chosenBy} holder={board.faction} />}
     </div>
   )
 }
@@ -874,6 +882,25 @@ function TitlePill({ fief, lord }: { fief: Fief; lord: FactionId }): JSX.Element
         <span className="pb-guild-name">{title.name}</span>
       </button>
       {open ? <FateReader fate="warden" act={2} first={title.id} onClose={() => setOpen(false)} /> : null}
+    </>
+  )
+}
+
+/** Campaign: Judge's Chosen, on the board of the rival who has it until the next Edicts. */
+function ChosenPill({ judge, holder }: { judge: FactionId; holder: FactionId }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const may = `may move, repair, build at and battle with ${playerName(judge)}'s ships, but not against ${playerName(judge)}`
+  return (
+    <>
+      <button
+        type="button"
+        className="pb-guild pb-drafted lore pb-title"
+        title={`Judge's Chosen — ${playerName(holder)} ${may}. Click to read`}
+        onClick={() => setOpen(true)}
+      >
+        <span className="pb-guild-name">Judge&rsquo;s Chosen</span>
+      </button>
+      {open ? <FateReader fate="judge" act={3} first={JUDGES_CHOSEN} onClose={() => setOpen(false)} /> : null}
     </>
   )
 }

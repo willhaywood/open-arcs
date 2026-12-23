@@ -67,6 +67,7 @@ import {
   flagshipSystem,
   brokenWorlds,
   bunkerPlanets,
+  balanced,
   fragmentsOnMap,
   freshBoardStarports,
   FRAGMENTS,
@@ -1593,6 +1594,96 @@ function survivalist(): Parked[] {
     }
   }
   throw new Error(`not every stop of the Survivalist's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/** The Judge, in Act III. */
+const judgeOf = (state: GameState): FactionId | undefined =>
+  state.act === 3 ? state.factions.find((f) => campaignState(state).fates[f] === 'judge') : undefined
+
+/** What a position is worth to the Judge: the ambitions with players tied for first, and Power. */
+const evened = (state: GameState, faction: FactionId): number => (balanced(state)?.by ?? 0) * 20 + (state.power[faction] ?? 0)
+
+/**
+ * The seeded player, but the Judge plays for more as `gathering` does, and always declares by their
+ * Edict. The holder of Judge's Chosen takes the Judge's ships along and attacks with them where
+ * they can, and everyone raids the Judge with the most raid dice.
+ */
+function balancing(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const who = judgeOf(r.state)
+  if (who === undefined) return summiteer(ask, seed, i)
+  if (who === ask.faction) {
+    const plays = ask.actions.length > 1 && !/^(battle|vox|court|campaign\/agenda)/.test(ask.actions[0]!.type)
+    return plays ? ruling(ask, r, seed, i, evened, 10, 1) : summiteer(ask, seed, i)
+  }
+  const raids = ask.actions.filter((a) => a.type === 'battle/roll' && a['enemy'] === who)
+  return (
+    ask.actions.find((a) => a.type === 'campaign/judge-along' || (a.type === 'battle/target' && a['judges'] === true)) ??
+    ask.actions.find((a) => a.type === 'battle/raid-take' && a['kind'] === 'piece') ??
+    [...raids].sort((a, b) => Number(b['raid'] ?? 0) - Number(a['raid'] ?? 0))[0] ??
+    ask.actions.find((a) => a.type === 'battle/target' && a['enemy'] === who) ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * The Judge (docs/30 PR C6), in games of four. They play for ties. The stops are the answer that
+ * sets them up; a move of the holder of Judge's Chosen that the Judge's ships may join; an attack
+ * of theirs with several sides to it; a raid that may take a Trophy or a Captive of the Judge's;
+ * the Edict, with several markers to declare with; The Arbiter's gifts, of a resource and of a
+ * Trophy or a Captive; the end of a chapter that advances the objective; and the end of one that
+ * wins the campaign.
+ */
+function judge(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'move', 'attack', 'raid', 'agenda', 'gifts', 'chapter', 'wins'].map((stop) => `judge-${stop}.json`)
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = judgeOf(r.state)
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `judge-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      const [along] = of('campaign/judge-along')
+      if (along !== undefined && of('campaign/judge-along').length > 2) {
+        park('move', `${when}: ${ask.faction}, with Judge's Chosen, moves to ${String(along['to'])}, and picks which of the ships of ${who}, the Judge, go too`)
+      }
+      if (new Set(of('battle/target').map((a) => `${String(a['judges'])} ${String(a['own'])}`)).size > 2) {
+        park('attack', `${when}: ${ask.faction}, with Judge's Chosen, attacks in ${String(ask.actions[0]!['system'])}, with their own ships, the ships of ${who}, the Judge, or both`)
+      }
+      if (of('battle/raid-take').length > 3 && of('battle/raid-take').some((a) => a['kind'] === 'piece')) {
+        park('raid', `${when}: ${ask.faction} raids ${who}, the Judge, whose Trophies and Captives cost 1 key each`)
+      }
+      if (of('campaign/agenda-ambition').length > 0 && r.state.ambitionable.length > 1) {
+        park('agenda', `the Edicts in ${when}: ${who}, the Judge, may declare any ambition, with any of ${r.state.ambitionable.length} markers, and then gives Judge's Chosen`)
+      }
+      const gives = of('campaign/arbiter-give')
+      if (gives.some((a) => a['what'] === 'resource') && gives.some((a) => a['what'] !== 'resource')) {
+        park('gifts', `the end of ${when}: ${who}, the Judge, may give rivals what they hold before the ambitions are scored`)
+      }
+      const answer = balancing(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const next = said.map((line) => /^(\w+) is the Judge: /.exec(line)?.[1]).find((x) => x !== undefined)
+      if (next !== undefined) park('setup', `Act III's setup in a game of four: ${press} sets up ${next}, the Judge, among the four fates`)
+      const advanced = said.map((line) => /advanced their objective (\d+) for (players tied .*): (\d+) to go$/.exec(line)).find((x) => x != null)
+      if (advanced != null && r.continue.kind !== 'gameOver') {
+        const [, by, why, left] = advanced
+        park('chapter', `the end of ${when}: ${press} scores it, and ${who}, the Judge, advances their objective ${by} for ${why}, with ${left} to go`)
+      }
+      if (r.continue.kind === 'gameOver' && r.continue.reason.includes('final objective') && r.continue.winners.includes(who!)) {
+        park('wins', `the end of ${when}: ${press} scores it, and ${who}, the Judge, wins the campaign with their final objective complete`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the Judge's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4047,7 +4138,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4410,6 +4501,17 @@ const readme = [
   'none, and the Survivalist answers. In `survivalist-chapter.json` and `survivalist-wins.json` the',
   'answer the table names ends the chapter. The first advances their objective for an ambition won,',
   'and the second wins them the campaign.',
+  '',
+  'The `judge-` games are games of four, with a player who took the Judge. In `judge-setup.json` the',
+  'next click sets them up. In `judge-move.json` and `judge-attack.json` it is the turn of the Rival',
+  'with Judge\'s Chosen: the rows on the map are which of the Judge\'s ships go with theirs, and the',
+  'battle\'s window asks whose ships attack. `judge-raid.json` is a raid on the Judge, with Trophies',
+  'and Captives beside the resources and Guild cards. In `judge-agenda.json` click an ambition on the',
+  'track, or decline on the hint bar, which then asks for the marker and who has the title.',
+  '`judge-gifts.json` is The Arbiter, before a chapter is scored: give a Rival something, and the',
+  'window says which ambitions are tied. In `judge-chapter.json` and `judge-wins.json` the answer the',
+  'table names ends the chapter. The first advances their objective, and the second wins them the',
+  'campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

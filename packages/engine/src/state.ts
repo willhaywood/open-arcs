@@ -65,12 +65,15 @@ export interface RuleHooks {
   readonly hitsToHarm?: (state: GameState, piece: FigureId) => number | undefined
   /**
    * The ships that fight as `color`'s in a battle in `system`: they give it dice and interception,
-   * and take the hits meant for its ships. Base: its own ships there.
+   * and take the hits meant for its ships. `role` says which side of the battle it is on, for ships
+   * that fight for it on one side alone; it is absent where nobody's battle is meant. Base: its own
+   * ships there.
    */
   readonly battleFleet?: (
     state: GameState,
     color: ColorId,
     system: SystemId,
+    role?: 'attacker' | 'defender',
   ) => readonly FigureId[] | undefined
   /**
    * When the defender is not a player: who takes the attacker's destroyed pieces as trophies.
@@ -281,6 +284,16 @@ export interface RuleHooks {
    */
   readonly alsoRaidable?: (state: GameState, faction: FactionId) => readonly { token: string; keys: number }[] | undefined
   /**
+   * The Trophies and Captives of `victim`'s a raid by `thief` can take, one of each kind that is
+   * alike: its key cost, where it goes, and its name for the table ("a red Ship from their
+   * Trophies"). The campaign's Vow of Fairness. With no answer, a raid takes none.
+   */
+  readonly raidPieces?: (
+    state: GameState,
+    thief: FactionId,
+    victim: FactionId,
+  ) => readonly { piece: FigureId; keys: number; to: LocationId; name: string }[] | undefined
+  /**
    * Resources a mode keeps for `faction` outside their slots that a rival's steal can still
    * take, though a raid cannot: the campaign's frozen resources, on the Imperial Trust and the
    * Merchant League, which have no raid cost (campaign rulebook p21, p27). `from` names where
@@ -384,9 +397,10 @@ export interface RuleHooks {
    * What fights for `color` in `system` that is no ship of its fleet (`battleFleet`), as the dice
    * it collects attacking: the campaign's Flagship, which collects one for each fresh starport on
    * its board. A number, 0 included, says that something of the kind stands there and is left when
-   * the fleet is gone. With no answer, nothing does.
+   * the fleet is gone. `role` is given in a battle, and absent where a card counts `color`'s own
+   * ships outside one (Galactic Rifles). With no answer, nothing does.
    */
-  readonly battleDice?: (state: GameState, color: ColorId, system: SystemId) => number | undefined
+  readonly battleDice?: (state: GameState, color: ColorId, system: SystemId, role?: 'attacker') => number | undefined
   /**
    * Where `attacker` may collect raid dice against `enemy`, in place of the base limit (defending
    * buildings in the system, or a defender with no buildings on the map):

@@ -85,7 +85,7 @@ function withFlagship(fate: FateId = 'hegemon', players = 4): GameState {
 const flagshipLeft = (r: RuleResult): boolean => /flagship-place|pirate-|hegemon-|pathfinder-|planet-breaker-/.test(types(r)[0]!)
 
 /** Act III's setup at red's fate, with red's new fate, every other seat a "C" fate, and red last. */
-function setUpActThree(state: GameState, red: FateId = 'judge'): RuleResult {
+function setUpActThree(state: GameState, red: FateId = 'conspirator'): RuleResult {
   const others = FATE_SETS.C.filter((f) => f !== red)
   const fates = Object.fromEntries(state.factions.map((f, i) => [f, f === 'red' ? red : others[i]!]))
   const order = [...state.factions.filter((f) => f !== 'red'), 'red' as const]
@@ -147,7 +147,7 @@ describe('who is asked to Resettle', () => {
       expect(r.state.log.some((l) => l.includes('is not built for Act III'))).toBe(false)
       const kept = answered(r, KEEP)
       expect(kept.state.log).toContain('red kept their Flagship')
-      expect(kept.state.log).toContain('Act III setup: the Judge is not built for Act III, so red plays it inert: no setup and no objective')
+      expect(kept.state.log).toContain('Act III setup: the Conspirator is not built for Act III, so red plays it inert: no setup and no objective')
       expect(types(kept)).not.toContain(RESETTLE)
     })
   }
@@ -312,7 +312,7 @@ describe('the ships up to 8', () => {
     expect(onMap(r.state, 'red', 'Ship')).toBe(8)
     expect(types(r)).not.toContain(SHIP)
     expect(r.state.log.some((l) => /red placed a fresh ship in .*: 8 of 8 on the map/.test(l))).toBe(true)
-    expect(r.state.log).toContain('Act III setup: the Judge is not built for Act III, so red plays it inert: no setup and no objective')
+    expect(r.state.log).toContain('Act III setup: the Conspirator is not built for Act III, so red plays it inert: no setup and no objective')
   })
 
   it('asks for none with 8 on the map, damaged ones counted, and stops when the supply is empty', () => {
@@ -369,7 +369,7 @@ describe('Planting Banners', () => {
 
   it('stays with a Hegemon who takes another fate and keeps the Flagship', () => {
     const kept = answered(setUpActThree(alone(withFlagship('hegemon'))), KEEP).state
-    expect(campaignState(kept).fates.red).toBe('judge')
+    expect(campaignState(kept).fates.red).toBe('conspirator')
     expect(plantable(kept, 'red')).toBe(PLANET)
     // Under the version before, it left with the fate.
     expect(plantable({ ...kept, rulesVersion: 33 }, 'red')).toBeUndefined()
