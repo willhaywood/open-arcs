@@ -506,11 +506,11 @@ describe("Act III, to the campaign's end", () => {
     const { between } = played(3, 11, RULES_VERSION)
     expect(nextActPlayable(between)).toBe(true)
     expect(nextActPlayable({ ...between, rulesVersion: ACT_THREE_FROM - 1 })).toBe(false)
-    // Without the option, one fate that is not built ends the game after Act II.
+    // Without the option, one fate that is not built ends the game after Act II: a fate kept from it.
     const undealt = withCampaignState(between, { dealUnbuiltFates: false })
     const { nextFates } = campaignState(undealt)
     const built = { ...nextFates, red: 'overlord', yellow: 'survivalist', blue: 'judge' } as const
     expect(nextActPlayable(withCampaignState(undealt, { nextFates: built }))).toBe(true)
-    expect(nextActPlayable(withCampaignState(undealt, { nextFates: { ...built, blue: 'conspirator' } }))).toBe(false)
+    expect(nextActPlayable(withCampaignState(undealt, { nextFates: { ...built, blue: 'pirate' } }))).toBe(false)
   })
 })

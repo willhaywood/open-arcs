@@ -23,8 +23,9 @@ import { playerName } from '../names.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, numberText, textOn } from '../theme.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
+import { Conspiracy } from './Conspiracy.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
-import type { AmbitionResult, ChapterReport, CommonwealthResult } from '../chapter-report.js'
+import type { AmbitionResult, ChapterReport, CommonwealthResult, ConspiracyResult } from '../chapter-report.js'
 
 /** How long an all-bot game lingers on the screen before play resumes on its own. */
 const ALL_BOT_LINGER_MS = 8000
@@ -155,6 +156,23 @@ export function CommonwealthRow({ result }: { result: CommonwealthResult }): JSX
   )
 }
 
+/**
+ * Campaign: the Conspiracies revealed on an ambition, each by the player it named, and whether that
+ * player was first or tied for first.
+ */
+export function ConspiracyRow({ revealed }: { revealed: readonly ConspiracyResult[] }): JSX.Element {
+  return (
+    <div className="il-conspiracies">
+      <b>{revealed.length === 1 ? 'Conspiracy' : 'Conspiracies'}</b>
+      {revealed.map(({ color, right }, i) => (
+        <span key={i} className={right ? 'right' : 'wrong'}>
+          <Conspiracy color={color} /> {playerName(color)}, {right ? 'right' : 'wrong'}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Element {
   return (
     <section className="il-ambition-row">
@@ -193,6 +211,7 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
             out-of-play resources — {PLACE_LABEL[place].toLowerCase()}
           </span>
         ))}
+        {r.conspiracies.length === 0 ? null : <ConspiracyRow revealed={r.conspiracies} />}
       </div>
 
       <Holdings r={r} prev={prev} />

@@ -609,6 +609,7 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
     hasGuild(state, faction, GALACTIC_BARDS) &&
     !state.usedThisTurn.includes(GALACTIC_BARDS) &&
     !state.declared.some((d) => d.round === state.round) &&
+    state.hooks.declaredUnmarked?.(state) !== true &&
     state.ambitionable.length > 0 &&
     played !== undefined &&
     (state.rulesVersion < BARDS_SURPASS_OR_PIVOT_FROM || played.kind === 'surpass' || played.kind === 'pivot') &&

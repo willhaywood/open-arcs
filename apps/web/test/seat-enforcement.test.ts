@@ -324,6 +324,18 @@ describe('acting and watching are different questions', () => {
     expect(viewFor(theirs, HOTSEAT)).toBe(theirs)
   })
 
+  it("withholds the Conspirator's choice of a token, and shows the guess at one", () => {
+    const place = 'campaign/conspiracy-place'
+    const theirs = askOf('blue', place, place)
+    expect((viewFor(theirs, SEAT) as Ask).actions).toEqual([])
+    expect((viewFor(theirs, WATCHING) as Ask).actions).toEqual([])
+    const mine = askOf('red', place, place)
+    expect(viewFor(mine, SEAT)).toBe(mine)
+    expect(viewFor(theirs, HOTSEAT)).toBe(theirs)
+    const guess = askOf('blue', 'campaign/foil-guess', 'campaign/foil-guess')
+    expect(viewFor(guess, WATCHING)).toBe(guess)
+  })
+
   it('keeps the faction on a withheld ask, because the board still names whose turn it is', () => {
     expect((viewFor(learned('blue'), SEAT) as Ask).faction).toBe('blue')
   })

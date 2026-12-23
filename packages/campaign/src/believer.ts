@@ -69,7 +69,7 @@ import type { Action, Continue, FactionId, GameState, Resource, RuleResult } fro
 import { list } from './effects.js'
 import type { Effect } from './effects.js'
 import type { FateAct } from './fate-acts.js'
-import { campaignState, withCampaignState } from './state.js'
+import { campaignState, justDeclared, withCampaignState } from './state.js'
 
 /** Where the objective marker starts, by the number of players. */
 export const BELIEVER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 10, 3: 9, 4: 8 }
@@ -219,7 +219,7 @@ export function disciplesOnDeclare(state: GameState, faction: FactionId, then: A
   if (!TAKES_PIPS.includes(then.type) || typeof then['pips'] !== 'number') return undefined
   const played = state.roundPlays.filter((p) => p.faction === faction).at(-1)
   if (played === undefined || played.kind === 'copy' || !isFaithfulCard(played.cardId)) return undefined
-  const ambition = state.declared.at(-1)?.ambition
+  const ambition = justDeclared(state)
   if (ambition === undefined) return undefined
   const mine = metric(state, faction, ambition)
   if (mine <= 0 || !rivalHoldings(state, faction, ambition).every((v) => v < mine)) return undefined

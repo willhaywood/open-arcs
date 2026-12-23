@@ -81,6 +81,14 @@ export interface CaptivesKept {
   readonly n: number
 }
 
+/** Campaign: a Conspiracy that was on a scored ambition, revealed. */
+export interface ConspiracyResult {
+  /** The player color it named, one nobody may be playing. */
+  readonly color: FactionId
+  /** Whether that player was first or tied for first. */
+  readonly right: boolean
+}
+
 export interface AmbitionResult {
   readonly ambition: Ambition
   /** The declared markers, for drawing `ambition-values-H-L.webp` per declaration. */
@@ -93,6 +101,8 @@ export interface AmbitionResult {
   readonly holdings: readonly { faction: FactionId; value: number }[]
   /** Campaign: set for the ambition the Commonwealth Ambition marker was on. */
   readonly commonwealth: CommonwealthResult | undefined
+  /** Campaign: the Conspiracies revealed on it, in the order they were placed. */
+  readonly conspiracies: readonly ConspiracyResult[]
 }
 
 export interface ChapterReport {
@@ -194,6 +204,8 @@ const OWN_WIN = new RegExp(`^${F} won ${A} by their own count$`)
 const PHANTOM_FIRST = new RegExp(`^the out-of-play resources lead ${A}; no one takes first$`)
 const PHANTOM_SECOND = new RegExp(`^the out-of-play resources place second in ${A}$`)
 const PHANTOM_TIE = new RegExp(`^the out-of-play resources tie ${A}$`)
+/* A Conspiracy revealed, once the ambitions are scored (`conspirator.ts`). */
+const REVEALED = new RegExp(`^The Conspiracy on ${A} named ${F}, who is .+: (right|wrong)$`)
 const CLEANUP = /^Chapter cleanup: all (trophies|captives|trophies and captives) returned(?:, except (\d+) captives? (\w+) kept)?$/
 const DEAL = /^Chapter \d+: dealt \d+ cards each$/
 
@@ -206,6 +218,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
   const awards = new Map<Ambition, AmbitionAward[]>()
   const phantom = new Map<Ambition, ('first' | 'second' | 'tied')[]>()
   const noOne = new Set<Ambition>()
+  const revealed = new Map<Ambition, ConspiracyResult[]>()
   const cleanup: { trophies: boolean; captives: boolean; kept?: CaptivesKept } = { trophies: false, captives: false }
   /** The ambition with the Commonwealth Ambition marker, and what the log says of it. */
   const marked = commonwealthOn(prev)
@@ -259,7 +272,10 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
       give(m[2] as Ambition, { faction: m[1] as FactionId, place: 'first', power: Number(m[3] ?? 0), demoted: false })
     } else if (TIED_ALL.test(line)) shared = { ...shared, outcome: 'tied' }
     else if ((m = line.match(OWN_WIN)) !== null) shared = { ...shared, ownWin: m[1] as FactionId }
-    else if ((m = line.match(CLEANUP)) !== null) {
+    else if ((m = line.match(REVEALED)) !== null) {
+      const ambition = m[1] as Ambition
+      revealed.set(ambition, [...(revealed.get(ambition) ?? []), { color: m[2] as FactionId, right: m[3] === 'right' }])
+    } else if ((m = line.match(CLEANUP)) !== null) {
       cleanup.trophies ||= m[1]!.includes('trophies')
       cleanup.captives ||= m[1]!.includes('captives')
       if (m[2] !== undefined) cleanup.kept = { faction: m[3] as FactionId, n: Number(m[2]) }
@@ -281,6 +297,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
         .map((faction) => ({ faction, value: metric(prev, faction, ambition) }))
         .filter((h) => h.value > 0),
       commonwealth: ambition === marked ? shared : undefined,
+      conspiracies: revealed.get(ambition) ?? [],
     })
   }
 

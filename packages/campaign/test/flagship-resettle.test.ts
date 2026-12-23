@@ -147,7 +147,7 @@ describe('who is asked to Resettle', () => {
       expect(r.state.log.some((l) => l.includes('is not built for Act III'))).toBe(false)
       const kept = answered(r, KEEP)
       expect(kept.state.log).toContain('red kept their Flagship')
-      expect(kept.state.log).toContain('Act III setup: the Conspirator is not built for Act III, so red plays it inert: no setup and no objective')
+      expect(kept.state.log).toContain('red is the Conspirator: Control the Proceedings')
       expect(types(kept)).not.toContain(RESETTLE)
     })
   }
@@ -312,7 +312,7 @@ describe('the ships up to 8', () => {
     expect(onMap(r.state, 'red', 'Ship')).toBe(8)
     expect(types(r)).not.toContain(SHIP)
     expect(r.state.log.some((l) => /red placed a fresh ship in .*: 8 of 8 on the map/.test(l))).toBe(true)
-    expect(r.state.log).toContain('Act III setup: the Conspirator is not built for Act III, so red plays it inert: no setup and no objective')
+    expect(r.state.log).toContain('red is the Conspirator: Control the Proceedings')
   })
 
   it('asks for none with 8 on the map, damaged ones counted, and stops when the supply is empty', () => {

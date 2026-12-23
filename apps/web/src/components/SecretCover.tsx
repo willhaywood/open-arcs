@@ -6,17 +6,23 @@ import type { SeatView } from '../multiplayer/seat.js'
 import { playerName } from '../names.js'
 import { colorOf } from '../theme.js'
 
+/** The choices one player makes in secret from the rest of the table. */
+const SECRETS = ['campaign/pathfinder-secret', 'campaign/conspiracy-place']
+
 /**
- * Campaign: a cover over the screen while the Pathfinder's Portal is hidden, in a game played on
- * one screen (docs/26 section 2, ruling 2), and the planet once chosen, for its chooser's seat.
+ * Campaign: a cover over the screen while a secret choice is made, in a game played on one screen,
+ * and what was chosen, for its chooser's seat.
  *
- * The player to the Pathfinder's right chooses the Portal's planet in secret, on the map. Online,
- * only their own screen offers the choice (`PRIVATE_ASKS` in `surfaces.ts`). On one screen every
- * player sees it, so first this asks the table to pass the screen to the chooser, and the map's
- * picks show once they say they have it. Nothing on the screen names the planet afterwards.
+ * The player to the Pathfinder's right chooses the Portal's planet in secret, on the map (docs/26
+ * section 2, ruling 2). And the Conspirator chooses which Conspiracy to put face down (docs/30
+ * section 6.7). Online, only their own screen offers the choice (`PRIVATE_ASKS` in `surfaces.ts`).
+ * On one screen every player sees it, so first this asks the table to pass the screen to the
+ * chooser, and the choice shows once they say they have it. Nothing on the screen names the planet
+ * or the color afterwards.
  */
 export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }): JSX.Element | null {
-  const asked = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/pathfinder-secret')
+  const secret = cont.kind === 'ask' ? cont.actions.find((a) => SECRETS.includes(a.type)) : undefined
+  const asked = secret !== undefined
   const [shown, setShown] = useState(false)
   // A later secret ask, in another game, is covered again.
   useEffect(() => {
@@ -24,7 +30,26 @@ export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }):
   }, [asked])
   if (!asked || shown || view.kind !== 'hotseat' || cont.kind !== 'ask') return null
   const chooser = cont.faction
-  const pathfinder = cont.actions[0]?.['pathfinder'] as FactionId
+  const pathfinder = secret['pathfinder'] as FactionId
+  if (secret.type === 'campaign/conspiracy-place') {
+    return (
+      // Nothing shows through it: the question under it names the Conspiracies already placed.
+      <div className="secret-cover opaque" role="dialog" aria-modal="true" aria-labelledby="secret-cover-title">
+        <div className="secret-cover-panel">
+          <h2 id="secret-cover-title" className="secret-cover-title">
+            Conspiracies
+          </h2>
+          <p>
+            Pass the screen to <b style={{ color: colorOf(chooser) }}>{playerName(chooser)}</b>. They choose, in secret, the
+            Conspiracy to put face down on {String(secret['ambition'])}. Everyone else looks away.
+          </p>
+          <button className="secret-cover-go" onClick={() => setShown(true)}>
+            I am {playerName(chooser)}: show the tokens
+          </button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="secret-cover" role="dialog" aria-modal="true" aria-labelledby="secret-cover-title">
       <div className="secret-cover-panel">

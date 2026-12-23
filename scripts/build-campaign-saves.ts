@@ -58,6 +58,8 @@ import {
   campaignRegistry,
   campaignState,
   closedByIdeal,
+  conspiraciesUnscored,
+  conspirator,
   demandCards,
   faithInForce,
   fearAlone,
@@ -94,6 +96,7 @@ import {
   openSlots,
   passageControlled,
   passagesOnMap,
+  placedConspiracies,
   planetBreakerOf,
   portalSearch,
   quorumCount,
@@ -1818,6 +1821,90 @@ function gateWraith(): Parked[] {
     }
   }
   throw new Error(`not every stop of the Gate Wraith's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/**
+ * What a position is worth to the Conspirator: how near their objective is, the Conspiracies face
+ * down, cards to refill the Court with, and Power.
+ */
+function plotted(state: GameState, faction: FactionId): number {
+  const placed = placedConspiracies(state).length
+  return (
+    placed * 12 +
+    (placed === 0 ? 0 : conspiraciesUnscored(state) * 4) -
+    (objectiveOf(state, faction) ?? 0) * 10 +
+    Math.min(securedCards(state, faction).length, 3) * 3 +
+    (state.power[faction] ?? 0)
+  )
+}
+
+/** The seeded player, but the Conspirator plays for more as `gathering` does. */
+function plotting(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const plays = conspirator(r.state) === ask.faction && ask.actions.length > 1 && !/^(battle|vox|court)/.test(ask.actions[0]!.type)
+  return plays ? ruling(ask, r, seed, i, plotted, 10, 1) : summiteer(ask, seed, i)
+}
+
+/**
+ * The Conspirator (docs/30 PR C8), in games of four. They play for Conspiracies. The stops are the
+ * answer that sets them up; an ambition to declare with a card they lead; the Conspiracy to put face
+ * down, with some there already; the Guild card to refill the Court with; a Rival's guess, with
+ * several to guess at and one guessed wrong before; the end of a chapter that reveals one that is
+ * right and one that is wrong, and advances the objective; the end of one that moves it back; and
+ * the end of one that wins the campaign.
+ */
+function conspiracy(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'declare', 'place', 'refill', 'guess', 'chapter', 'back', 'wins'].map((stop) => `conspirator-${stop}.json`)
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = conspirator(r.state)
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `conspirator-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      const placed = placedConspiracies(r.state)
+      if (ask.faction === who && of('ambition/declare').length > 0) {
+        park('declare', `${when}: ${who}, the Conspirator, leads a card and may declare an ambition, with a Conspiracy and no marker`)
+      }
+      const [token] = of('campaign/conspiracy-place')
+      if (token !== undefined && placed.length > 1) {
+        park('place', `${when}: ${who}, the Conspirator, chooses in secret the Conspiracy to put on ${String(token['ambition'])}, with ${placed.length} face down`)
+      }
+      if (of('campaign/conspirator-card').length > 1) {
+        park('refill', `${when}: ${who}, the Conspirator, secured a card, and may refill the Court with one of ${of('campaign/conspirator-card').length} Guild cards of theirs`)
+      }
+      if (of('campaign/foil-guess').length > 0 && placed.length > 2 && placed.some((c) => c.ruledOut.length > 0)) {
+        park('guess', `${when}: ${ask.faction} secured a card that lets them guess one of the ${placed.length} Conspiracies of ${who}, the Conspirator`)
+      }
+      const answer = plotting(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const next = said.map((line) => /^(\w+) is the Conspirator: /.exec(line)?.[1]).find((x) => x !== undefined)
+      if (next !== undefined) park('setup', `Act III's setup in a game of four: ${press} sets up ${next}, the Conspirator, among the four fates`)
+      const revealed = said.filter((line) => /^The Conspiracy on /.test(line))
+      const [, by, left] = said.map((line) => /advanced their objective (\d+) for .*Conspirac.*: (\d+) to go$/.exec(line)).find((m) => m !== null) ?? []
+      const [, back, more] = said.map((line) => /objective went back (\d+) for .*Conspirac.*: (\d+) to go$/.exec(line)).find((m) => m !== null) ?? []
+      const [right, wrong] = ['right', 'wrong'].map((how) => revealed.filter((line) => line.endsWith(`: ${how}`)).length) as [number, number]
+      if (by !== undefined && right > 0 && wrong > 0 && r.continue.kind !== 'gameOver') {
+        park('chapter', `the end of ${when}: ${press} scores it, and of the Conspiracies of ${who}, the Conspirator, ${right} is right and ${wrong} wrong, which advances their objective ${by}, with ${left} to go`)
+      }
+      if (back !== undefined) {
+        park('back', `the end of ${when}: ${press} scores it, and the objective of ${who}, the Conspirator, goes back ${back} for Conspiracies proved wrong, with ${more} to go`)
+      }
+      if (r.continue.kind === 'gameOver' && r.continue.reason.includes('final objective') && r.continue.winners.includes(who!)) {
+        park('wins', `the end of ${when}: ${press} scores it, and ${who}, the Conspirator, wins the campaign with their final objective complete`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the Conspirator's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4272,7 +4359,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4657,6 +4744,16 @@ const readme = [
   'Twisted Passage to any planets, or press Done moving. `gate-wraith-crisis.json` is stopped on its',
   'Crisis. In `gate-wraith-chapter.json` and `gate-wraith-wins.json` the answer the table names ends',
   'the chapter. The first advances their objective, and the second wins them the campaign.',
+  '',
+  'The `conspirator-` games are games of four, with a player who took the Conspirator. In',
+  '`conspirator-setup.json` the next click sets them up. In `conspirator-declare.json` declare an',
+  'ambition on the track: no marker goes there, and a window asks for a Conspiracy in its place. That',
+  'window is `conspirator-place.json`, under a cover on one screen, as its color is a secret. In',
+  '`conspirator-refill.json` pick a Guild card to refill the Court with, and then an ambition with no',
+  'marker. `conspirator-guess.json` is a Rival\'s guess at a Conspiracy that is face down. In',
+  '`conspirator-chapter.json`, `conspirator-back.json` and `conspirator-wins.json` the answer the table',
+  'names ends the chapter. The first advances their objective, the second moves it back, and the third',
+  'wins them the campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

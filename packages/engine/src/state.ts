@@ -262,6 +262,15 @@ export interface RuleHooks {
    */
   readonly afterDeclare?: (state: GameState, faction: FactionId, then: Action) => Action | undefined
   /**
+   * The table once `faction` has declared `ambition` with something of a mode's in place of an
+   * ambition marker, each of which stays where it is: the campaign's Conspirator, with a
+   * Conspiracy. The ambition is declared for what answers a declaration, and not for scoring. Asked
+   * only while a marker is left, as any declaration needs one. With no answer, a marker is placed.
+   */
+  readonly declaresUnmarked?: (state: GameState, faction: FactionId, ambition: Ambition) => GameState | undefined
+  /** Whether an ambition was declared this round with no marker (`declaresUnmarked`). */
+  readonly declaredUnmarked?: (state: GameState) => boolean | undefined
+  /**
    * What a mode does with a declaration as its marker lands, whichever way `faction` declared:
    * the campaign's Doctrinal Faith, which places an Ideal on the ambition. It asks nothing, as a
    * declaration is part of other steps; `afterDeclare` is for what asks. With no answer, nothing.

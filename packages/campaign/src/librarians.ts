@@ -185,6 +185,15 @@ export function withLibrarians(
   return { ...result, state: advance(result.state, faction, FOR_LORE_SECURED * lore, why) }
 }
 
+/**
+ * Librarians' offer, where `then` is one, for the card that did refill the Court: the Conspirator's
+ * own, or one from a deck shuffled since (`conspirator.ts`). With no card there is no offer.
+ */
+export function refilledWith(then: Action, card: string | undefined): Action {
+  if (then.type !== 'campaign/librarians') return then
+  return card === undefined ? (then['then'] as Action) : { ...then, card }
+}
+
 /** The court slot `card` is in now, or undefined where it has left the row. */
 const slotOf = (state: GameState, card: string): number | undefined =>
   claimSlots(state, true).find((n) => contentsOf(state.courtCards, CourtPile.slot(n))[0] === card)

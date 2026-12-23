@@ -131,6 +131,7 @@ import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
 import { perform as performOverlord } from './overlord.js'
 import { perform as performRedeemer } from './redeemer.js'
+import { perform as performConspirator, revealConspiracies, withGuess, withOwnRefill } from './conspirator.js'
 import { deadReturn, perform as performGateWraith, throughPassages } from './gate-wraith.js'
 import { perform as performGuardian } from './guardian.js'
 import {
@@ -383,6 +384,13 @@ function trophiesTaken(before: GameState, action: Action, result: RuleResult): R
   return afterOutlawTrophies(before, action, afterTrophies(before, action, result, advance), advance)
 }
 
+/** A secure or a ransack, `take`, with everything that the cards held and in the Court add to it. */
+function secured(state: GameState, asked: Action, take: (state: GameState, action: Action) => RuleResult): RuleResult {
+  const action = withGuess(state, asked)
+  const own = (s: GameState, a: Action): RuleResult => withOwnRefill(s, a, (t, b) => overseen(t, b, take(t, b)))
+  return beforeSecure(state, action) ?? withStorms(state, action, (s, a) => withLibrarians(s, a, own, advance))
+}
+
 /** Guild Overseers' When Secured, in the games that have it (`overseersSearch`). */
 function overseen(state: GameState, action: Action, result: RuleResult): RuleResult {
   return overseersSearch(state) ? afterOverseers(state, action, result) : result
@@ -419,6 +427,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performJudge,
   performGateWraith,
   performPassageStorms,
+  performConspirator,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
@@ -482,8 +491,9 @@ const ACTIONS = {
         const before = advanceBeforeScoring(state)
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
         // The ships on The Dead Live come back, now that every ambition is scored
-        // (`gate-wraith.ts`).
-        return afterScoring({ ...scored, state: deadReturn(advanceAtScoring(before, forgetKept(scored.state))) })
+        // (`gate-wraith.ts`). And the Conspiracies on them are revealed (`conspirator.ts`).
+        const revealed = revealConspiracies(before, forgetKept(scored.state))
+        return afterScoring({ ...scored, state: deadReturn(advanceAtScoring(before, revealed)) })
       }
       case 'ambition/check-win':
         return performCheckAct(state)
@@ -767,17 +777,12 @@ const ACTIONS = {
       // (`liaisons.ts`), and Librarians, held by the taker, may add lore to the card that refilled
       // the slot (`librarians.ts`). An Armistice there has its agents moved before either
       // (`commonwealth.ts`). Passage Storms, there or attached to the card, gives its moves once
-      // the rest is done (`passage-storms.ts`).
+      // the rest is done (`passage-storms.ts`). The Conspirator may refill the slot as the secure
+      // ends, and a Rival of theirs has their guess after everything (`conspirator.ts`).
       case 'action/secure':
-        return (
-          beforeSecure(state, action) ??
-          withStorms(state, action, (t, b) => withLibrarians(t, b, (s, a) => overseen(s, a, secure(s, a)), advance))
-        )
+        return secured(state, action, secure)
       case 'action/ransack':
-        return (
-          beforeSecure(state, action) ??
-          withStorms(state, action, (t, b) => withLibrarians(t, b, (s, a) => overseen(s, a, ransack(s, a)), advance))
-        )
+        return secured(state, action, ransack)
       // The Advocate's Liaisons: the gain a Copy earns, and the Prelude's attach (`liaisons.ts`).
       case 'action/take': {
         const taken = withLiaisonGain(state, action)

@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C7 are built, on their defaults (4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 to C8 are built, on their defaults (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -765,6 +765,43 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `gate-wraith-setup.json`, `gate-wraith-launch.json`, `gate-wraith-passage.json`,
   `gate-wraith-attach.json`, `gate-wraith-storms.json`, `gate-wraith-crisis.json`,
   `gate-wraith-chapter.json` and `gate-wraith-wins.json`, games of four with no option.
+
+**PR C8** (rules version 44), the Conspirator, in `conspirator.ts`:
+
+- **All eight "C" fates are built**, so a game of four has a full draw of them: a player who failed
+  draws two while the cards last.
+- **A declaration with no marker is two hooks in the engine.** `declaresUnmarked` takes the marker's
+  place when an ambition is declared, by whichever card or rule declares it, and
+  `declaredUnmarked` is read where the engine asks whether a player has declared this round. Every
+  card that answers a declaration answers this one, by the FAQ.
+- **The token is asked for by the campaign's interrupt**, as soon as the ambition is declared, so
+  what the declaration leads to comes after it.
+- **With no token left to place there is no declaration** (inference). The card puts a Conspiracy
+  in the marker's place, so with neither there is nothing to declare with. The same goes for the
+  refill.
+- **The refill is the last step of the secure**, after the card's own text and all it leads to.
+  Until then the slot stands empty, and the card the engine drew for it goes back on the deck
+  unseen. So the card just secured may be the refill, and what a card gives as it is secured is
+  taken first.
+- **The refill is not a declaration** (inference). It puts a Conspiracy in a box, and only the first
+  half of the card says "declare". The FAQ's ruling, that a declaration of theirs is one for every
+  card that answers one, is about that half.
+- **A guess comes after the secure too**, and a Rival who secures by a ransack guesses as well. A
+  color guessed wrong for a token is shown as ruled out to everyone.
+- **A guess, and a token placed, cannot be taken back**, as each tells someone something.
+- **The secret is kept by the screen, as the Pathfinder's is.** The colors are drawn on the
+  Conspirator's own seat of an online game, and on no other seat, no spectator's screen and no
+  shared screen. On a shared screen the choice is under a cover, solid, as a window can be seen
+  through the other's. The log never says a color until it is guessed right or revealed. Every
+  client still holds the whole state (section 11).
+- **The marker can stand behind where it began**: the board reads "−1/6" with an empty bar.
+- **On the screen:** the tokens are at the foot of their ambitions' boxes, and what each is worth is
+  on hover. The refill's card and the guess are windows that leave the board in view, and the
+  refill's ambition is picked on the track. The chapter's screen has each token under its ambition,
+  by who it named.
+- **Saves:** `conspirator-setup.json`, `conspirator-declare.json`, `conspirator-place.json`,
+  `conspirator-refill.json`, `conspirator-guess.json`, `conspirator-chapter.json`,
+  `conspirator-back.json` and `conspirator-wins.json`, games of four with no option.
 
 ## 5. The Act II Resolution cards
 

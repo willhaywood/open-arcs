@@ -18,6 +18,7 @@ import {
   BLIGHT_SOCIETY,
   BOOK_OF_LIBERATION,
   CATAPULT_OVERDRIVE,
+  CONSPIRATOR_FARSEERS,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
   Continue as C,
@@ -84,6 +85,7 @@ import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
+import { CONSPIRACIES, FOILING_CONSPIRACIES, SCORING_CONSPIRACIES } from './conspirator.js'
 import { BREAKING_GATES } from './gate-wraith.js'
 import { EDENGUARD_AMBITION } from './guardian.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
@@ -672,7 +674,23 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     when: 'at the end of each chapter',
   },
-  conspirator: { name: 'Conspirator', set: 23, cards: [] },
+  conspirator: {
+    name: 'Conspirator',
+    objective: 'Control the Proceedings',
+    set: 23,
+    cards: [CONSPIRATOR_FARSEERS],
+    abilities: [{ id: CONSPIRACIES, name: 'Conspiracies' }],
+    laws: [
+      { id: SCORING_CONSPIRACIES, name: 'Scoring Conspiracies' },
+      { id: FOILING_CONSPIRACIES, name: 'Foiling Conspiracies' },
+    ],
+    advances: [
+      '1 for each Conspiracy still face down, at the end of each chapter',
+      '1 for each one revealed that names a player first or tied for first, and 1 back for each other',
+      '1 for each wrong guess by a rival, at once',
+    ],
+    when: 'as the ambitions are scored',
+  },
   judge: {
     name: 'Judge',
     objective: 'Balance the Reach',
@@ -863,6 +881,16 @@ export function advance(state: GameState, faction: FactionId, by: number, why: s
   )
 }
 
+/** The marker away from 0, by a final objective that can lose ground: the Conspirator's. */
+function setBack(state: GameState, faction: FactionId, by: number, why: string): GameState {
+  const at = objectiveOf(state, faction)
+  if (at === undefined) return state
+  return withCampaignState(
+    { ...state, log: [...state.log, `${faction}'s objective went back ${by} for ${why}: ${at + by} to go`] },
+    { objectives: { ...campaignState(state).objectives, [faction]: at + by } },
+  )
+}
+
 /**
  * After a chapter is scored: what each first place is worth to its winner's objective.
  * "Winning an ambition means you get first place, so you're not tied" (p8). A fate with no `onWin`
@@ -897,7 +925,7 @@ export function advanceAtScoring(table: GameState, scored: GameState): GameState
   let next = scored
   for (const faction of table.factions) {
     const by = fateActOf(table, faction)?.atScoring?.(table, faction, scored)
-    if (by !== undefined) next = advance(next, faction, by.by, by.why)
+    if (by !== undefined) next = by.by < 0 ? setBack(next, faction, -by.by, by.why) : advance(next, faction, by.by, by.why)
   }
   return next
 }

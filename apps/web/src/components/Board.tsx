@@ -1231,19 +1231,23 @@ export function Board({ state, cont }: Props): JSX.Element {
         a.type === 'campaign/witness-declare' ||
         a.type === 'campaign/rebuke-declare' ||
         a.type === 'campaign/agenda-ambition' ||
-        a.type === 'campaign/commonwealth-mark',
+        a.type === 'campaign/commonwealth-mark' ||
+        a.type === 'campaign/conspirator-box',
     )
   /** The row the kept Founder may put the Commonwealth Ambition marker on, as they declare it. */
   const markable =
     cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/commonwealth-mark')?.['ambition'] : undefined
+  /** The Guild card the Conspirator refills the Court with, as they choose the row its token goes on. */
+  const refilling = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/conspirator-box')?.['card'] : undefined
   /** Rebuke of the Keepers, which offers one ambition, on nobody's turn. */
   const rebuke = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/rebuke-declare')
   /** Judge Sets Agenda, on nobody's turn too, which costs what its marker pays for second place. */
   const agenda = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/agenda-ambition')
-  // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip.
+  // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip. The
+  // Conspirator's is a refill from the deck.
   const declareOut =
     cont.kind === 'ask' && declareAsk
-      ? cont.actions.find((a) => a.type === 'ambition/skip-declare' || a.type === 'turn/bards-skip' || isWayOut(a))
+      ? cont.actions.find((a) => ['ambition/skip-declare', 'turn/bards-skip', 'campaign/conspirator-draw'].includes(a.type) || isWayOut(a))
       : undefined
   /*
    * Where a flag could cover the declare hint's way out, the hint moves left of the flags
@@ -1674,7 +1678,9 @@ export function Board({ state, cont }: Props): JSX.Element {
               ? 'Rebuke of the Keepers — you have the most Relics: click Keeper on the track to declare it'
               : agenda
                 ? agendaHint(state)
-                : 'Declare an ambition — click its row on the track'}
+                : refilling !== undefined
+                  ? `${courtCard(String(refilling)).name} refills the Court — click the Conspiracy’s row on the track`
+                  : 'Declare an ambition — click its row on the track'}
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
               {String(declareOut['label'] ?? 'Do not declare')}

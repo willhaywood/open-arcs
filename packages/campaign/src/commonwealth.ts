@@ -80,7 +80,7 @@ import type {
 import { empireControls } from './control.js'
 import { COURT_SCRAP } from './effects.js'
 import type { FateAct } from './fate-acts.js'
-import { campaignState, withCampaignState } from './state.js'
+import { campaignState, justDeclared, withCampaignState } from './state.js'
 import { claimSlots, courtSlotsHeld } from './warden.js'
 
 /** The Founder's own title, which is the marker's. */
@@ -217,7 +217,7 @@ export const FOUNDER_ACT_TWO: FateAct = {
  */
 export function commonwealthOnDeclare(state: GameState, faction: FactionId, then: Action): Action | undefined {
   if (founderOfCommonwealth(state) !== faction || commonwealthOn(state) !== undefined) return undefined
-  const ambition = state.declared.at(-1)?.ambition
+  const ambition = justDeclared(state)
   return ambition === undefined ? undefined : { type: 'campaign/commonwealth', faction, ambition, then }
 }
 

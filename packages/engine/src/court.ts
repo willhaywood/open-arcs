@@ -337,6 +337,9 @@ export const OVERLORD_SYCOPHANTS = 'f17-02'
 /** The Redeemer's Relic Fence: the base game's card, which their setup puts on the Court deck. */
 export const REDEEMER_RELIC_FENCE = 'f19-04'
 
+/** The Conspirator's Farseers: the base game's card, which their setup gives them. */
+export const CONSPIRATOR_FARSEERS = 'f23-02'
+
 /**
  * Hammer Fragments, the Planet Breaker's ability card, by the side its Repair Hammer is printed
  * on. It is not a Court card: the fate holds it, so whether a player has it is the mode's to say.
@@ -372,7 +375,8 @@ const sycophants: CourtCard = { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0),
  *
  * A key cost of 0 is the X in the key corner of these cards: each is protected (`isProtected`),
  * and a raid offers only cards with a cost.
- * The Refugees cards and the Redeemer's Relic Fence print 2 keys and are not protected.
+ * The Refugees cards, the Redeemer's Relic Fence and the Conspirator's Farseers print 2 keys and are
+ * not protected.
  */
 export const FATE_GUILD: readonly CourtCard[] = [
   guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
@@ -396,6 +400,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(HEARTWORLD_REFUGEES, 'Heartworld Refugees', 'Psionic', 2),
   { ...sycophants, id: OVERLORD_SYCOPHANTS, printingOf: SYCOPHANTS },
   printing(REDEEMER_RELIC_FENCE, RELIC_FENCE),
+  printing(CONSPIRATOR_FARSEERS, FARSEERS),
   guild(SPORE_GUIDES, 'Spore Guides', 'Psionic', 0),
   guild(THE_ARBITER, 'The Arbiter', 'Relic', 0),
 ]

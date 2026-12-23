@@ -134,10 +134,10 @@ export const LORE_TAKEN = CourtPile.lore()
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
-const cardIn = (state: GameState, slot: number): string | undefined =>
+export const cardIn = (state: GameState, slot: number): string | undefined =>
   contentsOf(state.courtCards, CourtPile.slot(slot))[0]
 
-const agentsOn = (state: GameState, slot: number): readonly FigureId[] =>
+export const agentsOn = (state: GameState, slot: number): readonly FigureId[] =>
   contentsOf(state.figures, Location.court(slot))
 
 const agentInReserve = (state: GameState, faction: FactionId): FigureId | undefined =>
@@ -247,7 +247,7 @@ export function campaignCourtSlots(state: GameState): readonly number[] | undefi
  * the Court in any way and it has an attached card, refill the Court by sliding down the attached
  * card" (p27). Of two attached, the first slides down and the other is attached to it.
  */
-function refill(state: GameState, slot: number): GameState {
+export function refill(state: GameState, slot: number): GameState {
   if (cardIn(state, slot) !== undefined) return state
   const attached = attachedTo(state, slot)
   if (attached !== undefined) {

@@ -13,6 +13,7 @@ import {
   BELIEVER_OBJECTIVE,
   BLIGHT_SPEAKER_OBJECTIVE,
   CARETAKER_OBJECTIVE,
+  CONSPIRATOR_OBJECTIVE,
   FAITHFUL_STACK,
   FATE,
   believer,
@@ -46,6 +47,8 @@ import {
   SURVIVALIST_OBJECTIVE,
   WARDEN_OBJECTIVE,
   balanced,
+  conspiraciesLeft,
+  conspiraciesUnscored,
   fateInfo,
   fateOf,
   fatesForSeats,
@@ -58,6 +61,7 @@ import {
   overlordScore,
   passageControlled,
   passagesOnMap,
+  placedConspiracies,
   relicsHeld,
   resolutionOf,
   standing,
@@ -159,6 +163,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
     survivalist: SURVIVALIST_OBJECTIVE,
     judge: JUDGE_OBJECTIVE,
     'gate-wraith': GATE_WRAITH_OBJECTIVE,
+    conspirator: CONSPIRATOR_OBJECTIVE,
   },
 }
 
@@ -226,6 +231,23 @@ const NOW: Readonly<Partial<Record<FateId, (state: GameState, faction: FactionId
   survivalist: (state, faction) => worthNow(keptSafeNow(state, faction)),
   judge: (state) => worthNow(balanced(state)),
   'gate-wraith': (state, faction) => worthNow(passageControlled(state, faction)) + ambitionsNow(state),
+  conspirator: conspiraciesNow,
+}
+
+/**
+ * The Conspirator's: what is sure, those with no marker by them, and what turns on the colors, which
+ * are not this sheet's to say.
+ */
+function conspiraciesNow(state: GameState): string {
+  const placed = placedConspiracies(state).length
+  const hidden = conspiraciesUnscored(state)
+  const shown = placed - hidden
+  const sure = hidden === 0 ? undefined : { by: hidden, why: `${hidden} on ambitions with no marker` }
+  return [
+    worthNow(sure),
+    ...(shown === 0 ? [] : [`${shown} on ambitions with a marker will be revealed: 1 each if right, and 1 back if wrong`]),
+    `${conspiraciesLeft(state).length} left to place`,
+  ].join('. ')
 }
 
 /** What each ambition a Gate Wraith wins would add: the Passages on the map. */
@@ -258,6 +280,7 @@ export function fateSheets(state: GameState): FateSheet[] {
 /** An objective marker moving, as the log reports it (`advance` in the campaign's `fates.ts`). */
 export interface ObjectiveMove {
   readonly faction: FactionId
+  /** How far toward 0, or below 0 for a move away from it. */
   readonly by: number
   /** What it was for: "Recover", "winning Tycoon". */
   readonly why: string
@@ -265,12 +288,16 @@ export interface ObjectiveMove {
 }
 
 const ADVANCED = /^(\S+) advanced their objective (\d+) for (.+): (\d+) to go$/
+/* The Conspirator's alone can go the other way. */
+const WENT_BACK = /^(\S+)'s objective went back (\d+) for (.+): (\d+) to go$/
 
 /** The marker moves among `lines`, in order. Any other line is skipped. */
 export function objectiveMoves(lines: readonly string[]): ObjectiveMove[] {
   return lines.flatMap((line) => {
-    const m = ADVANCED.exec(line)
-    return m === null ? [] : [{ faction: m[1] as FactionId, by: Number(m[2]), why: m[3]!, left: Number(m[4]) }]
+    const back = WENT_BACK.exec(line)
+    const m = back ?? ADVANCED.exec(line)
+    if (m === null) return []
+    return [{ faction: m[1] as FactionId, by: back === null ? Number(m[2]) : -Number(m[2]), why: m[3]!, left: Number(m[4]) }]
   })
 }
 

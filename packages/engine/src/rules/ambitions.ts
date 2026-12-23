@@ -343,6 +343,14 @@ export function takeAmbitionMarker(
   marker?: AmbitionMarker,
 ): GameState {
   if (state.ambitionable.length === 0) return state
+  // Read before anything lands: Connected asks whether this ambition was *already* declared.
+  const wasFresh = !state.declared.some((d) => d.ambition === ambition)
+  // A mode may have the player place something else, and leave every marker where it is.
+  const unmarked = state.hooks.declaresUnmarked?.(state, faction, ambition)
+  if (unmarked !== undefined) {
+    const placed = state.hooks.markerPlaced?.(unmarked, faction, ambition) ?? unmarked
+    return wasFresh ? connected(placed, faction) : placed
+  }
   // The highest-value available marker (game-common.scala uses ambitionable.last).
   const best =
     marker === undefined
@@ -350,8 +358,6 @@ export function takeAmbitionMarker(
       : state.ambitionable.find((m) => m.high === marker.high && m.low === marker.low)
   if (best === undefined) throw new Error(`no ${marker!.high}/${marker!.low} ambition marker is left to declare with`)
   const idx = state.ambitionable.indexOf(best)
-  // Read before the marker lands: Connected asks whether this ambition was *already* declared.
-  const wasFresh = !state.declared.some((d) => d.ambition === ambition)
   const marked: GameState = {
     ...state,
     ambitionable: state.ambitionable.filter((_, i) => i !== idx),

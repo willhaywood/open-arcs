@@ -1639,6 +1639,18 @@ button {
   font-weight: 700;
   font-size: 54px;
 }
+/* Campaign: a Conspiracy at the foot of its ambition's box (`Conspiracy.tsx`). */
+.amb-conspiracy {
+  position: absolute;
+  width: 20%;
+  transform: translate(-50%, -50%);
+  /* Its back is as dark as the column: the pale edge sets it off. */
+  filter: drop-shadow(0 0 1px #d9e6e4) drop-shadow(0 0 1px #d9e6e4) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+.conspiracy {
+  display: block;
+  width: 100%;
+}
 .chapter-strip {
   width: 100%;
   flex: 0 0 auto;
@@ -6104,6 +6116,63 @@ button {
   gap: 6px;
 }
 
+/* The Conspirator's choice of a token, what they have placed, and a Rival's guess. */
+.am-conspiracy .conspiracy {
+  width: 56px;
+  height: 56px;
+}
+.am-conspiracy b {
+  display: block;
+  text-transform: capitalize;
+}
+.am-placed,
+.am-placed span,
+.il-conspiracies,
+.il-conspiracies span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.am-placed span,
+.il-conspiracies span {
+  gap: 5px;
+}
+.am-placed {
+  margin-top: 12px;
+}
+.am-placed .conspiracy,
+.il-conspiracies .conspiracy {
+  width: 24px;
+}
+.am-foil {
+  grid-template-columns: 40px minmax(110px, 1fr) auto;
+}
+.am-foil > .conspiracy {
+  width: 38px;
+  height: 38px;
+}
+.am-foil-color {
+  text-transform: capitalize;
+}
+.am-foil-color .conspiracy {
+  width: 22px;
+}
+.am-foil-color.out {
+  opacity: 0.45;
+}
+.il-conspiracies {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.il-conspiracies b {
+  color: var(--gold);
+}
+.il-conspiracies .right {
+  color: var(--text);
+}
+
 /* --- the Summit (SummitModal): the table, the options, the deal sheet --- */
 .summit-modal {
   width: min(780px, 100%);
@@ -8429,7 +8498,7 @@ button {
   border-radius: 10px;
 }
 
-/* --- the cover while the Pathfinder's Portal is hidden (SecretCover) --------
+/* --- the cover while a secret choice is made (SecretCover) --------
    Opaque enough that the table reads it as "look away", over everything but the topbar. */
 .secret-cover {
   position: fixed;
@@ -8440,6 +8509,9 @@ button {
   justify-content: center;
   padding: 20px;
   background: rgba(5, 6, 10, 0.94);
+}
+.secret-cover.opaque {
+  background: #05060a;
 }
 .secret-cover-panel {
   width: min(460px, 100%);
