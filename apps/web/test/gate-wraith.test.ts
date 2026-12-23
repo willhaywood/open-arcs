@@ -194,9 +194,10 @@ describe('the center of the map', () => {
 
   it('has a hover with where it leads and who has ships on The Dead Live', () => {
     const state = sent(sent(put(broken('4-Gate', 'Hex'), TWISTED_PASSAGE, 'red', 'Ship'), DEAD_LIVE, 'blue', 'Ship', 2), DEAD_LIVE, 'red', 'Ship')
-    expect(systemControl(state, TWISTED_PASSAGE)).toMatchObject({
+    const imperial = sent(state, DEAD_LIVE, 'empire', 'Ship')
+    expect(systemControl(imperial, TWISTED_PASSAGE)).toMatchObject({
       controller: 'red',
-      passage: { exit: 'Hex', dead: [{ color: 'red', count: 1 }, { color: 'blue', count: 2 }] },
+      passage: { exit: 'Hex', dead: [{ color: 'red', count: 1 }, { color: 'blue', count: 2 }, { color: 'empire', count: 1 }] },
     })
     expect(systemControl(state, '4-Hex').passage).toBeUndefined()
   })

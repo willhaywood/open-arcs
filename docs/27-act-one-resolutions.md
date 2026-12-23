@@ -243,8 +243,8 @@ Cartels to the Court deck. Verified against `magnate.ts`.
 - **The Interests** become a plain `to-court-deck` of those in the discard, worked out as now.
   Resolve Fate runs before Clear Court scraps the discard, so the timing holds.
 - **Rulings.** Rivals still gain that resource from the supply on the card, and discard only from
-  their slots after scoring, as the base Cartels do. Whether a rival's Pirate Hoard is discarded
-  too: *default*, no, as it is not in their slots.
+  their slots after scoring, as the base Cartels do. A rival's Pirate Hoard is discarded too, from
+  rules version 42: the FAQ gives a card that holds resources slots for them (docs/09 section 4b).
 - **The screen.** Nothing new.
 - **Size: medium.** The completed side is three printings and the set-aside; the failed side is
   the Cartel table across six call sites and the web's row.

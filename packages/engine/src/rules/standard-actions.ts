@@ -1891,17 +1891,36 @@ function performRuthlessAgain(
 }
 
 /**
- * The Ransack the parenthesis calls for, on the same terms as a battle's: one card, only from
- * slots the victim has an agent on, among the slots a Secure reads (`slotsInCourt`). **Beloved
- * does not shield it** (docs/21 B7): the Elder's card reads "Rivals cannot Ransack the Court when
- * they **battle** you", and a Ruthless demolition is not a battle — the battle-path shield in
- * battle.ts is where that clause lives.
+ * The Ransack the parenthesis calls for, on the same terms as a battle's (`offerRansackOf`).
+ * **Beloved does not shield it** (docs/21 B7): the Elder's card reads "Rivals cannot Ransack the
+ * Court when they **battle** you", and a Ruthless demolition is not a battle — the battle-path
+ * shield in battle.ts is where that clause lives.
  */
-function offerRuthlessRansack(
+const offerRuthlessRansack = (state: GameState, faction: FactionId, victim: FactionId, then: Action): Continue =>
+  offerRansackOf(state, faction, victim, then, `${faction} destroyed a ${victim} city — ransack the court`)
+
+/**
+ * The rules version from which each city destroyed in a battle is ransacked for, before the raid,
+ * and a ransack is not declined. The rulebook (p16) gives Provoke Outrage and Ransack the Court as
+ * the two steps of destroying a city, neither of them a "may", and Raiding after both. The FAQ has
+ * a player who destroys several resolve both steps for one before the next. Before this version a
+ * battle had one ransack however many cities fell, after the raid, and any ransack could be
+ * passed. A game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+export const RANSACK_DUE_FROM = 42
+
+/**
+ * A Ransack of `victim`'s for `faction`: one card, only from slots the victim has an agent on,
+ * among the slots a Secure reads (`slotsInCourt`), a mode's own included, such as the campaign's
+ * Council. Goes on to `then` where there is none. `prompt` is asked as a question where it can be
+ * passed.
+ */
+export function offerRansackOf(
   state: GameState,
   faction: FactionId,
   victim: FactionId,
   then: Action,
+  prompt: string,
 ): Continue {
   const options: Action[] = slotsInCourt(state)
     .filter((n) => cardInSlot(state, n) !== undefined)
@@ -1918,11 +1937,8 @@ function offerRuthlessRansack(
       label: `Ransack ${courtCard(cardInSlot(state, n)!).name}`,
     }))
   if (options.length === 0) return C.then(then)
-  return C.ask(
-    faction,
-    [...options, { ...then, faction, label: 'Ransack nothing' }],
-    `${faction} destroyed a ${victim} city — ransack the court?`,
-  )
+  if (state.rulesVersion >= RANSACK_DUE_FROM) return C.ask(faction, options, prompt)
+  return C.ask(faction, [...options, { ...then, faction, label: 'Ransack nothing' }], `${prompt}?`)
 }
 
 // --- Repair ----------------------------------------------------------------

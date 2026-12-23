@@ -100,7 +100,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
         ? undefined
         : {
             exit: passages.exit,
-            dead: state.factions
+            dead: ([...state.factions, 'empire'] as const)
               .map((color) => ({ color, count: dead.filter((c) => c === color).length }))
               .filter((d) => d.count > 0),
           },

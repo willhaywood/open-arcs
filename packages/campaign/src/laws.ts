@@ -397,7 +397,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     return lanes.length === 0 ? undefined : lanes
   },
 
-  // The Dead Live: a player's ship destroyed waits on the card, and not in a supply
+  // The Dead Live: a ship destroyed waits on the card, and not in a supply
   // (`passages.ts`).
   destroyedTo: restsOnTheDeadLive,
 

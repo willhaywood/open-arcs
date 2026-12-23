@@ -185,9 +185,10 @@ Stated plainly. Each is a rule visible in HRF that is deliberately deferred, not
   choice in place it was both unreachable and wrong, since a guild card is usually worth more than
   the cheap slot a sweep would have taken first. **Sworn Guardians** still stops all of it.
 
-  A battle now settles in two steps: `battle/finish` provokes any outrage and opens the raid, and
-  `battle/settle` runs everything after it — ransack, Repair Drones and the defender's Beloved
-  step. (Outrage moved from the second step to the first in Act I readiness; section 3a.)
+  A battle now settles in two steps: `battle/finish` provokes any outrage, asks for a ransack for
+  each city destroyed and opens the raid, and `battle/settle` runs everything after it: Repair
+  Drones and the defender's Beloved step. (Outrage moved from the second step to the first in Act I
+  readiness, section 3a, and the ransack at rules version 42, section 4b.)
 - ~~**No agent capture from taxing.**~~ **Implemented** — taxing a Rival's city captures one of
   their agents (docs/07). Capture from battle results is still deferred.
 
@@ -201,8 +202,8 @@ ships, then enemy buildings; a phase with nothing to place, or no piece left to 
 skipped, and ship-hits with no enemy ship left overflow into building hits exactly as before.
 Each `battle/hit` damages a fresh piece or destroys a damaged one — enemy pieces become the
 attacker's trophies, the attacker's own destroyed ships go to the defender's (p14). When every count is
-placed the loop hands off to `battle/finish`, which runs the raid, provokes outrage if a City
-was razed, and returns the turn.
+placed the loop hands off to `battle/finish`, which provokes outrage if a City was razed, asks for
+the ransack, runs the raid, and returns the turn.
 
 The context is plain values only, so it round-trips through the journal like any other action
 payload — a battle interrupted mid-assignment saves, loads and replays to the same point. The
@@ -221,7 +222,51 @@ returns a one-option `battle/finish` ask rather than `C.then(Finish(ctx))`. Two 
   chain runs inside one synchronous `advance`, so those used to resolve without any observer ever
   seeing a state holding the roll: the player spent a pip, rolled, and no dice appeared at all.
 
-The raid and the outrage therefore run on confirm, not on the final hit.
+The outrage, the ransack and the raid therefore run on confirm, not on the final hit.
+
+## 4b. Rules put right at version 42
+
+A comparison with another implementation of the game, checked against the rulebooks and the FAQ,
+found nine places where this one was wrong. All nine take effect in games begun under rules version
+42. An older game keeps what it had, so its journal replays.
+
+| What | Before | From version 42 | Source |
+|---|---|---|---|
+| Cities destroyed in one battle | One ransack, however many fell | One ransack for each | FAQ |
+| Ransack and raid | The raid, then a ransack that could be passed | The ransack, not passed, then the raid | Base p16 |
+| Just, Violent, Academic (docs/14) | A tie for first paid second place's Power | It pays nothing | Base p18 |
+| Generous (docs/14) | The giver chose among Rivals tied for the least Power | The first in turn order | Base p22 |
+| Heir to the First Regent (docs/23) | The one leaving chose among tied Regents | The first in turn order | Base p22 |
+| A Cartel's discard after scoring | Slots alone | Slots and cards that hold resources | FAQ |
+| The Dead Live (docs/30, 6.6) | Players' ships alone | Imperial ships too | The card |
+| A city destroyed by Galactic Rifles | Outrage alone | Outrage, then a ransack | Base p16 |
+| A game tied on Power (docs/08) | The first of the tied by seat won | The first in turn order | Base p18 |
+
+**The order in a battle** is now: the hits, the confirm, the Outrage, the slot board if a city came
+home, a ransack for each city destroyed, the raid, Repair Drones, and Beloved.
+
+- **`cities`** in the battle's context counts the cities still owed a ransack. Only version 42
+  writes it, so an older battle's context is what it was.
+- **One Outrage serves them all.** The FAQ has the two steps resolved for one city before the next.
+  A battle's cities stand in one system, so they provoke the same types, and the FAQ also says that
+  an Outrage discards nothing taken from ransacking in the same battle. A second one would find
+  nothing to do.
+- **A ransack is still limited by the Court.** It needs a card with one of the defender's agents,
+  and where none is left the battle goes on to the raid.
+- **`raiders`** records whether an attacking ship was left before the ransack. The FAQ says the
+  ships Mass Uprising places are not attacking ships, so ransacking that card gives a fleet that was
+  wiped out nothing to raid with.
+- **Beloved** still stops every ransack in a battle, and is logged once.
+- **Ruthless** (docs/14) ransacks through the same function, so it cannot be passed either.
+
+**A Cartel** takes "from their slots", and the FAQ treats a card that holds resources as having
+slots for them. So it takes what is on the Pirate Hoard and the Well of Empathy (`alsoSpendable`).
+It does not take the Imperial Trust's, which are frozen and cannot be discarded.
+
+**Galactic Rifles** is no battle, but the rulebook has a city destroyed "even outside battle"
+provoke Outrage and be ransacked for (p16). It uses the battle's own steps from the confirm on, and
+has no keys to raid with. Beloved stops a ransack only "when they battle you", so it does not stop
+this one, as it does not stop Ruthless'.
 
 ## 5. What this unblocks
 

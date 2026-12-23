@@ -741,7 +741,7 @@ In every PR, beside the full test run and the typecheck:
   asked first. A Seeker Golem's Catapult used no building, and costs none.
 - **The Dead Live is a hook**, `destroyedTo`, asked wherever a destroyed piece would go to a
   supply: a loss that is no Trophy, a Trophy spent, given back or returned at a chapter's end. It
-  takes players' ships alone.
+  takes every ship, Imperial ones from rules version 42.
 - **Control is tested before scoring and the ships come back after it**, Trophies included, whether
   or not Warlord was declared.
 - **Passage Storms may be attached to any Court card**, the Imperial Council too, and is asked
@@ -1125,10 +1125,10 @@ before The Dead Live returns any ship.
    Events' die, so an event's roll moves the exit too.
 6. **The center is adjacent to nothing** for any other effect (the FAQ on Galactic Rifles).
 7. **"Cannot harm Rivals"** leaves Blight, Free pieces and Imperial ships open to battle there.
-8. **Not settled: Imperial ships and The Dead Live.** "All ships" does not leave them out, and
-   returned to the center they would hold it for the Empire. Default: players' ships only, with the
-   Imperial ships going to their supply as ever. The reference returns what is on the card and in
-   Trophies.
+8. **Imperial ships are on The Dead Live.** The card says "all ships", which does not leave them
+   out, so they wait on it and come back with the players', and in the center they hold it for the
+   Empire. The Gate Wraith was built with players' ships alone (rules version 41). The project owner
+   chose the card's words after a comparison with another implementation, and version 42 has them.
 9. **Passage Storms' moves go to any planets**, as the card says. The reference appears to offer
    the exit planets only.
 10. **The exits are drawn on the map**: the overlays show one for a broken gate's cluster, and the
@@ -1849,7 +1849,7 @@ settle. Each has the default the doc takes.
 | 3 | Does Portal Seekers pay a "C" player? | Yes, for one grand ambition, by the FAQ (section 4.6). |
 | 4 | The Gate Wraith: must a Catapult through their own cluster's gate break it? | Yes, as the card reads (section 6.6). The reference makes it a choice. |
 | 5 | The Gate Wraith: is the ring of gates cut at a broken gate? | Yes (section 6.6). The card is silent and the reference was not read for it. |
-| 6 | The Dead Live: are Imperial ships returned to the Twisted Passage? | No, players' ships only (section 6.6). |
+| 6 | The Dead Live: are Imperial ships returned to the Twisted Passage? | Yes, from rules version 42 (section 6.6). |
 | 7 | Can a War Demand take Material or Fuel from the Green Vault? | Yes, as the FAQ calls them Captives (section 6.4). |
 | 8 | The Judge at two players: does one player level with the box make a tie? | Yes, by the card's note (section 6.8). The reference says no. |
 | 9 | Judge's Chosen: which actions may the holder take with the Judge's ships? | Every action a ship takes part in: Move, Repair, Battle and Build, as with Imperial ships (p10), and not the Judge's buildings (section 6.8). |

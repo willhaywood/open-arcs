@@ -318,7 +318,7 @@ The sixteen traits on leaders 01-08, and where each landed:
 | Insatiable | Fuel Drinker | +1 Fuel when a Copy/Pivot taxes | done — `rules/standard-actions.ts` |
 | Attuned | Mystic | +1 Psionic when a Copy/Pivot taxes | done — `rules/standard-actions.ts` |
 | Paranoid | Demagogue | No securing a Guild card held by one agent | done — `rules/standard-actions.ts` |
-| Just | Elder | Tyrant: first pays `low`, second pays 0 | done — `rules/ambitions.ts` |
+| Just | Elder | Tyrant: first pays `low`, second and a tie for first pay 0 | done — `rules/ambitions.ts` |
 | Violent | Warrior | Empath: same | done — `rules/ambitions.ts` |
 | Lavish | Fuel Drinker | Discard all Fuel when Tycoon scores | done — `rules/ambitions.ts` |
 | Ambitious | Upstart | Gain any resource on declaring | done — `rules/leaders.ts` |
@@ -370,6 +370,10 @@ the base deck can reach but a large expansion draft comes close to.
 **Academic** is the Tycoon twin of Just and Violent — word-for-word the same text on the card — so
 it is one more line in the shared `demotesFirst` predicate rather than its own rule.
 
+**A tie for first pays all three nothing**, from rules version 42. The rulebook (p18) has players
+who tie for first take second place, and each card gives no Power for second place. Before it they
+were paid the low value, as any tied player is.
+
 **It has its own screen** (`LearnedScreen.tsx`), sharing the draft's card presentation. It was
 briefly a list of the ten possible pairs, which is the same problem the draft screen exists to
 solve: these are lore cards, and a pair of names in a button says nothing about what either does.
@@ -392,9 +396,10 @@ did the outrage half.
 
 The rulebook: *when you destroy a city you first Provoke Outrage*, then Ransack the Court — secure
 a court card that has at least one of the **defender's** agents on it, and take every rival agent
-on that card as **Trophies, not Captives**. Exactly one card, and a defender with no agents in
-court gives up nothing. The designer clarification is explicit that "take any card" is singular and
-that "at least one" agent is the requirement.
+on that card as **Trophies, not Captives**. Exactly one card for each city, and a defender with no
+agents in court gives up nothing. The designer clarification is explicit that "take any card" is
+singular and that "at least one" agent is the requirement. From rules version 42 a battle ransacks
+once for each city destroyed, before the raid, and a ransack is not passed (docs/09 section 4b).
 
 It reuses `performSecure` with an `asTrophies` flag, since taking the card is otherwise identical
 to securing it — only where the agents end up differs. The action is handled in
@@ -407,7 +412,7 @@ With that in place **Beloved works in full**:
   Elder, and says so in the log.
 - *"After defending in battle, you may influence if the attacker took any Trophies"* — a free
   influence handed to the **defender**, which is why it is a step of its own: every other decision
-  in a battle belongs to the attacker. It runs after the ransack, so the Elder acts on the board as
+  in a battle belongs to the attacker. It runs after the raid, so the Elder acts on the board as
   the battle left it. "Took any Trophies" means the attacker destroyed something *of the
   defender's* — its own losses go home to reserve and do not count, and there are tests for both.
 
@@ -477,8 +482,9 @@ removing it in a mutation test hangs the declaration, which is why it is tested.
 Paying first is what lets the whole thing be declined. **Forfeit declaring** is a real option
 (HRF's `withExtras(then.as("Forfeit declaring", a))`) and it is the *only* one when you hold no
 Guild cards — which is how the card's "must" is enforced, without the declare path needing a
-failure mode of its own. The recipient is every rival tied for the least Power, so the giver
-chooses among them.
+failure mode of its own. The recipient is the rival with the least Power, and of those tied the
+first in turn order, as the rulebook breaks a tie a rule does not settle (p22). Before rules version
+42 the giver chose among them.
 
 The gift is a plain transfer between secured piles. It does not re-run any on-secure effect, since
 no agents are captured and no court slot is refilled; that matches how secured cards are modelled
@@ -726,6 +732,9 @@ Most of that falls out of the shape rather than needing a guard: it never enters
 on the path. The one that *would* have leaked is Repair Drones, which hangs off `performFinish`;
 a `rifles` flag on the resolution context stops it, and there is a test that fails without it.
 
+**A city it destroys is still ransacked for**, from rules version 42, after the Outrage it always
+provoked: the rulebook has both steps outside battle too (docs/09 section 4b).
+
 What it does borrow is the hit assignment, which is what "hit ships before buildings" asks for —
 hits land on ships and overflow to buildings exactly as a battle's do. Skirmish dice carry no
 self, intercept or key faces, so the firer risks nothing and steals nothing.
@@ -750,7 +759,8 @@ the 2024 FAQ/errata PDFs) is still the best available text but is the previous p
 
 - **Just / Violent.** The card itself says "gain no Power for second place, and gain Power for
   second place if you get first place. *(Don't get bonus city Power.)*" — first takes `low` with no
-  city bonus, second takes 0. That is a direct reading, not an inference from HRF.
+  city bonus, second takes 0. That is a direct reading, not an inference from HRF. A tie for first
+  is second place, so it takes 0 too (from rules version 42).
 - **Lavish.** The card says "if the Tycoon ambition **was scored**"; HRF tests
   `game.declared.contains(Tycoon)`. These are the same moment — declared ambitions are exactly the
   ones scored at a chapter end — so following HRF is right here.

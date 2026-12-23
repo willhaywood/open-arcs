@@ -6,6 +6,7 @@ import {
   AMBITIONS,
   Location,
   MARKERS,
+  RULES_VERSION,
   ResourceSlot,
   ScoreAmbitions,
   ambitionsForStrength,
@@ -289,6 +290,28 @@ describe('scoring awards power and ends the game', () => {
     const maxPower = Math.max(...result.state.factions.map((f) => power[f] ?? 0))
     expect(power[winner] ?? 0).toBe(maxPower)
     expect(maxPower).toBeGreaterThan(0)
+  })
+
+  it('a tie on power goes to the tied player earliest in turn order (rulebook p18)', () => {
+    const won = (order: readonly FactionId[], rulesVersion = RULES_VERSION): readonly FactionId[] => {
+      const state = { ...startGame({ board: 'Board3MixUp', factions: THREE, seed: 5 }).state, chapter: 5, power: { red: 10, yellow: 12, blue: 12 }, initiativeOrder: order, rulesVersion }
+      return advance(state, { type: 'ambition/check-win' }, registry).state.winners
+    }
+    expect(won(['red', 'yellow', 'blue'])).toEqual(['yellow'])
+    expect(won(['blue', 'red', 'yellow'])).toEqual(['blue'])
+    // Red is first in turn order and is not tied for it.
+    expect(won(['red', 'blue', 'yellow'])).toEqual(['blue'])
+    // A game begun under the rules before gives it to the first of them by seat.
+    expect(won(['blue', 'red', 'yellow'], 41)).toEqual(['yellow'])
+  })
+
+  it('and the reason says so', () => {
+    const state = { ...startGame({ board: 'Board3MixUp', factions: THREE, seed: 5 }).state, rulesVersion: RULES_VERSION }
+    const tied = { ...state, chapter: 5, power: { red: 10, yellow: 12, blue: 12 }, initiativeOrder: ['blue', 'red', 'yellow'] as const }
+    expect(advance(tied, { type: 'ambition/check-win' }, registry).continue).toMatchObject({
+      kind: 'gameOver',
+      reason: 'game ended after 5 chapters; blue leads with 12 power, level with yellow and ahead in turn order',
+    })
   })
 
   it('records a win reason mentioning power', () => {

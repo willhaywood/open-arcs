@@ -92,7 +92,8 @@ surpasses it. This is wired through `Lead.zeroed` and honoured in the follow opt
 - `high` / `low` = the summed high / low of the markers on that ambition.
 - Rank factions by the metric, counting only positive values.
 - A **unique leader** takes `high` plus a city bonus; a **unique runner-up** takes `low`.
-- A **tie for first** awards each tied leader `low`, and no `high`.
+- A **tie for first** awards each tied leader `low`, and no `high`: the rulebook (p18) gives them
+  all second place. A card that pays its holder nothing for second place pays nothing here either.
 
 The **city bonus** on first place (`game-common.scala:2392`): `+2` if the winner has fewer
 than two cities in reserve, `+3` more if fewer than one — i.e. building your cities out is
@@ -100,8 +101,9 @@ worth up to `+5` power on an ambition win.
 
 **Win condition** (`game-base.scala`, via `game.scala:303`): after scoring, the game ends
 if any faction's power reaches `39 - 3 * playerCount` (30 at three players, 27 at four), or
-if five chapters have been played. The highest power wins. This is the real end of the game,
-replacing the earlier chapter-count stub.
+if five chapters have been played. The highest power wins, and of players tied for it the first in
+turn order (rulebook p18). Before rules version 42 it was the first by seat. This is the real end of
+the game, replacing the earlier chapter-count stub.
 
 A scripted three-player game confirms the shape: a faction reached exactly 30 power at
 chapter 4 and won, with stacked Keeper markers scoring 8 (5+3) and second place taking the

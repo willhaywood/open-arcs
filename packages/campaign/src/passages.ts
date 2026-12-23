@@ -11,15 +11,16 @@
  *   - **Catapult Overdrive** (lore): its holder may Catapult from a Rival's starport they control,
  *     and a Catapult of theirs into the center goes on, whoever controls it and whatever Blight is
  *     there.
- *   - **The Dead Live**: a player's ship that is destroyed and would go to a supply waits on this
- *     card.
+ *   - **The Dead Live**: a ship that is destroyed and would go to a supply waits on this card, an
+ *     Imperial one too.
  *
  * As docs/30 section 6.6 settles:
  *
  *   - **The die is the Events'**, so an event's roll moves the exits too.
  *   - **The center is adjacent to nothing** for any other effect. Only a move goes in or out.
  *   - **Blight, Free pieces and Imperial ships** may be harmed there, as they are no Rival.
- *   - **Imperial ships** are not on The Dead Live, and go to their supply as ever.
+ *   - **Imperial ships** are on The Dead Live with the players', as its card says all ships
+ *     (`IMPERIAL_DEAD_LIVE_FROM`). Back in the center they hold it for the Empire.
  *
  * This file imports only the state's, so that any other may import it.
  */
@@ -130,18 +131,25 @@ export const dieShows = (state: GameState, symbol: PlanetSymbol): GameState =>
 // --- The Dead Live -------------------------------------------------------------------------------
 
 /**
- * For the `destroyedTo` hook: The Dead Live, for a player's ship. The Flagship is no ship to be
- * destroyed, and a piece of any other kind goes home.
+ * The rules version from which The Dead Live has the Imperial ships too, by its card, which says
+ * all ships. Before it they went to their supply, and a game begun then keeps that so its journal
+ * replays (`RULES_VERSION`).
+ */
+const IMPERIAL_DEAD_LIVE_FROM = 42
+
+/**
+ * For the `destroyedTo` hook: The Dead Live, for a ship. The Flagship is no ship to be destroyed,
+ * and a piece of any other kind goes home.
  */
 export function restsOnTheDeadLive(state: GameState, piece: FigureId): LocationId | undefined {
   if (passagesOf(state) === undefined) return undefined
-  return isLoyalShip(piece) ? DEAD_LIVE : undefined
+  return isDeadLiveShip(state, piece) ? DEAD_LIVE : undefined
 }
 
-/** A player's ship, and not an Imperial one. */
-export function isLoyalShip(id: FigureId): boolean {
+/** A ship The Dead Live gives back: a player's, or an Imperial one. */
+export function isDeadLiveShip(state: Pick<GameState, 'rulesVersion'>, id: FigureId): boolean {
   const { color, piece } = parseFigureId(id)
-  return piece === 'Ship' && isFaction(color)
+  return piece === 'Ship' && (isFaction(color) || state.rulesVersion >= IMPERIAL_DEAD_LIVE_FROM)
 }
 
 // --- Passage Storms ------------------------------------------------------------------------------

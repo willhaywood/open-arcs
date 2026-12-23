@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CourtPile,
   Location,
+  RULES_VERSION,
   advance,
   citiesInReserve,
   connectedSystems,
@@ -28,6 +29,8 @@ import {
   defaultRegistry,
   hasLore,
   outragedResources,
+  move,
+  rng,
   slotCapacity,
   slotKeys,
   heldTokens,
@@ -35,7 +38,7 @@ import {
   startGame,
   tallyOf,
 } from '../src/index.js'
-import type { Action, Continue, FactionId, GameState, Resource, SystemId } from '../src/index.js'
+import type { Action, Continue, FactionId, GameState, Resource, RuleResult, SystemId } from '../src/index.js'
 
 const THREE = ['red', 'yellow', 'blue'] as const
 const registry = defaultRegistry()
@@ -1431,6 +1434,37 @@ describe('Galactic Rifles (lore02) — a ranged strike that is not a battle', ()
     expect(step.state.log.join('\n')).not.toContain('Repair Drones')
     // and the damaged ship is still damaged
     expect(step.state.damaged.some((id) => id.startsWith('red/Ship/'))).toBe(true)
+  })
+
+  it('ransacks for a city it destroys, after the Outrage, Beloved or not (rulebook p16)', () => {
+    const { state: base, from, at } = ranged('red')
+    let s = place(clearSystem(base, at), 'yellow', at, 'City', 1)
+    const city = contentsOf(s.figures, Location.system(at)).find((id) => id.startsWith('yellow/City/'))!
+    const agent = contentsOf(s.figures, Location.reserve('yellow')).find((id) => id.includes('/Agent/'))!
+    s = { ...s, damaged: [...s.damaged, city], figures: move(s.figures, agent, Location.court(courtSlots(3)[0]!)) }
+    s = { ...s, leaders: { ...s.leaders, yellow: 'leader01' } }
+    const volley = (rulesVersion: number): RuleResult => {
+      for (let seed = 1; seed < 60; seed++) {
+        const roll = { type: 'rifles/roll', faction: 'red', from, at, enemy: 'yellow', then: STOP }
+        let r: RuleResult = advance({ ...s, rulesVersion, rng: rng(seed) }, roll, registry)
+        while (r.continue.kind === 'ask' && r.continue.actions[0]!.type === 'battle/hit') {
+          r = advance(r.state, r.continue.actions[0]!, registry)
+        }
+        if (!r.state.log.some((l) => l.startsWith('red destroyed yellow City'))) continue
+        return advance(r.state, ask(r.continue).actions.find((a) => a.type === 'battle/finish')!, registry)
+      }
+      throw new Error('no seed under 60 rolled a hit')
+    }
+    const now = volley(RULES_VERSION)
+    expect(now.state.log.some((l) => /provoked .* outrage/.test(l))).toBe(true)
+    expect(ask(now.continue).actions.map((a) => a.type)).toEqual(['action/ransack'])
+    const after = advance(now.state, ask(now.continue).actions[0]!, registry)
+    expect(contentsOf(after.state.figures, Location.trophies('red'))).toEqual(expect.arrayContaining([city, agent]))
+    // Then the turn goes on: nothing to raid with, and no influence for the Elder after a volley.
+    const types = ask(after.continue).actions.map((a) => a.type)
+    expect(types.some((t) => /^(battle|leaders)\//.test(t))).toBe(false)
+    // A game begun under the rules before ransacks nothing for it.
+    expect(ask(volley(41).continue).actions.some((a) => a.type === 'action/ransack')).toBe(false)
   })
 
   it('does not let the defender’s Railgun Arrays fire back', () => {

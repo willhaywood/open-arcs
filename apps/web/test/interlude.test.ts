@@ -8,11 +8,13 @@
 import { readFileSync } from 'node:fs'
 
 import { FATE, actPowerOf, finalRanking } from '@arcs/campaign'
+import { Continue as C, defaultRegistry, encodeAction, recordRulesVersion, unhandled } from '@arcs/engine'
+import type { GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { campaignOver } from '../src/chapter-report.js'
+import { buildGameHistory, campaignOver } from '../src/chapter-report.js'
 import { ThreeActs } from '../src/components/GameOverScreen.js'
 import { store } from '../src/store.js'
 
@@ -122,6 +124,26 @@ describe('the chapter interlude', () => {
 })
 
 describe('the game-over screen', () => {
+  it('puts the winner of a tie first, whichever seat they have, and lists every player once', () => {
+    // Red and blue end level, with blue holding the initiative.
+    const tied = {
+      id: 'test-tied',
+      perform: (state: GameState, action: { readonly type: string }) =>
+        action.type === 'test/tied'
+          ? {
+              state: { ...state, chapter: 5, power: { red: 12, yellow: 3, blue: 12 }, initiativeOrder: ['blue', 'red', 'yellow'] as const },
+              continue: C.then({ type: 'ambition/check-win' }),
+            }
+          : unhandled(state),
+    }
+    const options = { board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'] as const, seed: 1, modules: ['test-tied'] }
+    const journal = [encodeAction({ type: 'test/tied' })]
+    const history = buildGameHistory(recordRulesVersion(options), journal, defaultRegistry().register(tied))
+    expect(history.winner).toBe('blue')
+    expect(history.standings.map((s) => s.faction)).toEqual(['blue', 'red', 'yellow'])
+    expect(history.reason).toContain('level with red and ahead in turn order')
+  })
+
   it('opens at the end, with a history whose chapters and winner match the game', () => {
     startAllBots(2)
     for (let i = 0; i < 20000; i++) {

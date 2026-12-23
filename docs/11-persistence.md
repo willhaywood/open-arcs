@@ -311,6 +311,14 @@ and the later legs of a Move read the same extra lanes as its first. A board wit
 has no such field, and no older game has the cards that answer the rest. The base game's rules are
 the same.
 
+Version 42 puts nine rules right, most of them outside the campaign ([09](09-battle.md) section
+4b): a ransack for each city destroyed, before the raid and not passed, and one for a city Galactic
+Rifles destroys; a tie for first paying nothing to a leader who gets nothing for second place; ties
+broken in turn order for the game's winner, for Generous and for the First Regent's heir; a Cartel's
+discard reaching cards that hold resources; and Imperial ships on The Dead Live. A battle's context
+has two new fields, `cities` and `raiders`, which only a game under 42 writes, so a battle saved in
+its middle under an older version goes on as it was.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

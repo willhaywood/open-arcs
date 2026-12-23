@@ -813,13 +813,13 @@ describe('whole games with a Warden', () => {
   // What every table is asked to show, and what only the two-player games are many enough for.
   const ALWAYS = ['wardens', 'attached', 'crises', 'seats', 'scored']
   it.each([
-    [2, 32],
-    [3, 12],
-    [4, 10],
-  ])('%i players play on into Act II; every Seat stands on a city in its cluster, and every save replays', (players, games) => {
+    [2, 19, 50],
+    [3, 1, 12],
+    [4, 1, 10],
+  ])('%i players play on into Act II; every Seat stands on a city in its cluster, and every save replays', (players, first, last) => {
     const seen = { wardens: 0, attached: 0, crises: 0, seats: 0, returned: 0, harmed: 0, taken: 0, scored: 0 }
     const seats = SEATS.slice(0, players)
-    for (let seed = 1; seed <= games; seed++) {
+    for (let seed = first; seed <= last; seed++) {
       const options = recordRulesVersion(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) }))
       const random = randomOf(seed)
       let r: RuleResult = startGame(options, registry)
