@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PR T1 is built, on the defaults of section 1 (section 4.12). The
+Status: **proposed 2026-12-23**. PRs T1 and T2 are built, on the defaults (section 4.12). The
 decisions of section 1 and the rulings of section 9 are open for the project owner, and each has a
 default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -493,6 +493,33 @@ In every PR, beside the full test run and the typecheck:
   as each act counts its chapters from I.
 - **Saves:** `act-three-choose.json`, `act-three-begin.json` and `act-three-end.json`, one game
   under the development option in which a player keeps the Founder through all three acts.
+
+**PR T2** (rules version 34), the Flagship's Resettle, in `flagship-resettle.ts`:
+
+- **It is asked where the act's setup reaches the player** (`performFateSetUp`), before the fate's
+  own setup, so a "C" fate that is not built asks it too, under the development option. The setup
+  step goes on with `resettled` on it, which is how it is asked once.
+- **The Flagship's piece leaves the game** by a new engine helper, `remove`: a piece in no location,
+  as one is before it is gained. The board's twelve locations stay, empty.
+- **The slots are settled at the end of the Resettle**, and not in the setup's last step as section
+  4.4 point 7 had it. That step passes over a player with nothing in an open slot, and the slots a
+  city covers again may hold all they have.
+- **The ship of point 4 is fresh.** A Flagship is a fresh ship, and damage falls on its board.
+- **A Free building that was a Cloud City** takes no slot, and what replaces it takes none either.
+- **Banners are pieces to place ships beside**, as Loyal pieces.
+- **What names the Flagship, for a holder with none** (point 8). Planting Banners is scrapped. It
+  went with the fate and now goes with the Flagship: a Hegemon who takes another fate and keeps the
+  Flagship keeps the card, by p29 (`hasPlantingBanners`). Nothing else needed a rule. Uncovering
+  Clues is Act II's, and both sides of its Resolution card scrap it. The Pirate's Hoard and Pirate
+  Fleet name the Flagships of rivals. The Planet Breaker's cards name none.
+- **Until the Hegemon's Resolution card is applied** (PR L1), a Hegemon who failed keeps Planting
+  Banners as well, under the development option. The card's failed side scraps it.
+- **On the screen:** Resettle and Keep are over the player's own Flagship board, and the map's hint
+  bar says what the trade is and carries Keep. The buildings use Build's rings and its City and
+  Starport choice, with a Free building named where one is replaced. Each ship is a click on a
+  system.
+- **Saves:** `flagship-resettle.json`, `flagship-resettle-build.json` and
+  `flagship-resettle-ship.json`, one game under the development option.
 
 ## 5. The Act II Resolution cards
 

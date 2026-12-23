@@ -150,8 +150,9 @@ function uprisingSystems(
       a.type === 'campaign/blight-speaker-replenish' ||
       a.type === 'campaign/replenish' ||
       a.type === 'campaign/blight-speaker-spawn' ||
-      // A new Flagship's system.
+      // A new Flagship's system, and the ships of a player who has Resettled theirs.
       a.type === 'campaign/flagship-place' ||
+      a.type === 'campaign/flagship-resettle-ship' ||
       // The Pirate's replenish, when the supply is short of a ship for every gate.
       a.type === 'campaign/pirate-gate' ||
       // The planet where the Pathfinder's Portal is, chosen in secret by the player to their right.
@@ -327,6 +328,7 @@ function piecePickTargets(
  *
  * The campaign's setup placement (`campaign/place`) is the same gesture — pick a system, then
  * City or Starport — so it rides the same rings and popover rather than growing its own.
+ * The city and the starport of a player who Resettles their Flagship ride them too.
  */
 function buildPicks(cont: Continue): Map<string, Action[]> {
   const m = new Map<string, Action[]>()
@@ -334,7 +336,11 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
   for (const a of cont.actions) {
     // Campaign: the ship built at a Flagship is a build in its system like any other, and so is
     // Book of Liberation's Free building.
-    const campaign = a.type === 'campaign/place' || a.type === 'campaign/flagship-ship' || a.type === 'campaign/free-build'
+    const campaign =
+      a.type === 'campaign/place' ||
+      a.type === 'campaign/flagship-ship' ||
+      a.type === 'campaign/free-build' ||
+      a.type === 'campaign/flagship-resettle-build'
     if (a.type !== 'action/build' && !campaign) continue
     const s = String(a['system'])
     m.set(s, [...(m.get(s) ?? []), a])
@@ -361,7 +367,7 @@ function buildChipLabel(a: Action): string {
   }
   return String(a['label'] ?? a['piece'])
     .replace(/ (?:in|on) [-\w]+/, '')
-    .replace(/^Build /, '')
+    .replace(/^(?:Build|Place) /, '')
     .replace(/^Summon /, '')
 }
 
@@ -841,6 +847,14 @@ export function Board({ state, cont }: Props): JSX.Element {
   const builds = buildPicks(cont)
   /** The build rings are showing a campaign setup placement, not a Build action. */
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
+  /*
+   * Campaign: a player with a Flagship, Resettling it as Act III is set up. Whether to is answered
+   * on their Flagship board (`FlagshipPanel`); the hint bar names the ask and carries Keep. Then
+   * the build rings show where the city and the starport may go, `resettled` those still to place.
+   */
+  const resettleKeep = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/flagship-keep') : undefined
+  const resettled = cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/flagship-resettle-build') : []
+  const resettledKinds = [...new Set(resettled.map((a) => String(a['piece']).toLowerCase()))]
   // Which system's build popover is open. Reset with the ask, like `from`.
   const [buildAt, setBuildAt] = useState<string | null>(null)
   // The same for a system Galactic Rifles may strike, where more than one color can be fired at.
@@ -1230,7 +1244,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               <title>
                 {opts.length === 1
                   ? String(opts[0]!['label'])
-                  : `${placing ? 'Place' : 'Build'} in ${id}…`}
+                  : `${placing || resettled.length > 0 ? 'Place' : 'Build'} in ${id}…`}
               </title>
               <Reticle cx={cx} cy={cy} kind={buildAt === id ? 'locked' : 'dest'} />
               <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
@@ -1430,6 +1444,23 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
+      ) : resettleKeep !== undefined ? (
+        <div className="board-hint wide">
+          Resettle — on your Flagship board, trade your Flagship for a ship, a city and a starport, and ships up to{' '}
+          {FLEET_REPLENISHED} on the map
+          <button className="hint-out" onClick={() => store.apply(resettleKeep)}>
+            {String(resettleKeep['label'])}
+          </button>
+        </div>
+      ) : resettled.length > 0 ? (
+        // Not optional, so no way out.
+        <div className="board-hint">
+          {buildAt !== null
+            ? `Resettle — placing in ${buildAt}: pick what goes there`
+            : resettled[0]!['replaces'] === undefined
+              ? `Resettle — click a system with an empty slot to place your ${resettledKinds.join(' or ')}`
+              : `Resettle — no slot is empty: click a system to replace a Free building with your ${resettledKinds.join(' or ')}`}
+        </div>
       ) : builds.size > 0 || boardBuilds ? (
         <div className="board-hint">
           {placing
@@ -1525,6 +1556,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                               ? `Resettle — click a ${courtCard(String([...uprising.map.values()][0]?.['card'])).suit ?? ''} planet you control to build a Free city there`
                                               : placeType === 'campaign/rogue-admirals-place'
                                                 ? `Rogue Admirals — click a system you control to place ${imperialPlacing(state)} Imperial ship${imperialPlacing(state) === 1 ? '' : 's'}`
+                                                : placeType === 'campaign/flagship-resettle-ship'
+                                                  ? `Resettle — click a system with your pieces to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>

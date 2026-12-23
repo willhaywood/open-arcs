@@ -304,13 +304,26 @@ function setUpHegemon(state: GameState, faction: FactionId, then: Action): RuleR
 // --- Planting Banners ----------------------------------------------------------------------------
 
 /**
- * Where the Hegemon may plant a Banner now, if anywhere: the Flagship's planet, with no Banner and
- * no ship, Flagship or building of another color. Blight does not block it. The card is the
- * Hegemon's for as long as they play that fate, in Act III too.
+ * The rules version from which Planting Banners stays with a Hegemon who takes another fate, as
+ * what is in play does (campaign rulebook p29). Under an older one it left with the fate.
+ */
+export const PLANTING_OUTLASTS_HEGEMON_FROM = 34
+
+/**
+ * Whether a player has Planting Banners: the one the Banners were made for, whatever fate they play
+ * now, until they have no Flagship. The card is scrapped then.
+ */
+export function hasPlantingBanners(state: GameState, faction: FactionId): boolean {
+  if (flagshipOf(state, faction) === undefined || !state.figures.at.has(bannerIds(faction)[0]!)) return false
+  return state.rulesVersion >= PLANTING_OUTLASTS_HEGEMON_FROM || campaignState(state).fates[faction] === 'hegemon'
+}
+
+/**
+ * Where a player may plant a Banner now, if anywhere: the Flagship's planet, with no Banner and no
+ * ship, Flagship or building of another color. Blight does not block it.
  */
 export function plantable(state: GameState, faction: FactionId): SystemId | undefined {
-  if (campaignState(state).fates[faction] !== 'hegemon') return undefined
-  if (flagshipOf(state, faction) === undefined || bannersInSupply(state, faction).length === 0) return undefined
+  if (!hasPlantingBanners(state, faction) || bannersInSupply(state, faction).length === 0) return undefined
   const at = flagshipSystem(state, faction)
   if (at === undefined || systemInfo(at).isGate || bannersAt(state, at).length > 0) return undefined
   const foreign = contentsOf(state.figures, Location.system(at)).some((id) => {

@@ -132,6 +132,17 @@ export function place(
   return { at, contents, rules: tracker.rules }
 }
 
+/** Take an entity off the tracker, as a piece that goes back to the box: it is at no location. */
+export function remove(tracker: Tracker, entity: EntityId): Tracker {
+  const from = tracker.at.get(entity)
+  if (from === undefined) throw new Error(`entity not registered: ${entity}`)
+  const at = new Map(tracker.at)
+  at.delete(entity)
+  const contents = new Map(tracker.contents)
+  contents.set(from, contentsOf(tracker, from).filter((e) => e !== entity))
+  return { at, contents, rules: tracker.rules }
+}
+
 /** Stable digest of tracker contents, for golden-replay assertions. */
 export function digest(tracker: Tracker): string {
   return [...tracker.contents.entries()]

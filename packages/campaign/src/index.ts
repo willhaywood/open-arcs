@@ -142,6 +142,7 @@ export {
 } from './flagship.js'
 export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
+export { FLAGSHIP_RESETTLE_FROM } from './flagship-resettle.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
   ARMISTICES,

@@ -295,6 +295,13 @@ ship or on the Flagship board in the battle window. In the second a rival has ro
 red: place their own hits, then the ones on red's ship, and the rest go on red's Flagship board,
 where the Hull is open once its Armor is gone.
 
+The `flagship-resettle` games are one game, set up with the development option, as no fate is
+built for Act III. In `flagship-resettle.json` a player with a Flagship has taken a "C" fate, and
+may Resettle: press Resettle or Keep on their Flagship board. `flagship-resettle-build.json` is
+after Resettle: click a system with an empty building slot, then City or Starport, and the other
+next. In `flagship-resettle-ship.json` both are placed: click a system with a piece of theirs for
+a ship, until 8 are on the map.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -446,6 +453,9 @@ where the Hull is open once its Armor is gone.
 | `flagship-slipstream.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red's Prelude, their Flagship in 2-Arrow: the Slipstream Drive on offer | 443 | 944 |
 | `flagship-attack.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red choosing dice against yellow in 3-Hex: one for each of their 3 ships there and each of the 5 fresh starports on their Flagship board | 106 | 962 |
 | `flagship-defend.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white with their dice rolled against red in 3-Hex, where a Flagship stands with 1 ship(s): 2 intercept hits to take, and 3 hits and 1 building hit(s) to place | 24 | 1009 |
+| `flagship-resettle.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red, who has a Flagship with 5 built on its board and is now the Conspirator, may Resettle or keep it | 1 | 1267 |
+| `flagship-resettle-build.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red has Resettled, and places a city and a starport | 1 | 1268 |
+| `flagship-resettle-ship.json` | red Steward, yellow Founder, blue Magnate, white Advocate | red places ships in systems with their pieces, until 8 are on the map | 1 | 1270 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

@@ -4,7 +4,8 @@
  *
  * Some fates drawn for Act II turn their player into a Flagship. This file is PRs G1, G2 and G4 of
  * docs/25: what a Flagship is, how a player comes to have one, what they build with it, and how it
- * fights. The Control Array's reach is here too. Moving the piece is `flagship-move.ts`.
+ * fights. The Control Array's reach is here too. Moving the piece is `flagship-move.ts`, and
+ * trading it in as Act III begins is `flagship-resettle.ts`.
  *
  *   - **The piece** is a figure of a kind of its own, `Flagship`, one a player. It is a fresh
  *     Loyal ship that cannot be removed from the map, and the second half holds because no rule
@@ -124,8 +125,8 @@ export const BoardSlot = {
 /** "Ship Crane", and "Ship Crane Armor" for the slot over it. */
 export const slotLabel = (slot: Slot, row: Row): string => (row === 'armor' ? `${SLOT_NAME[slot]} Armor` : SLOT_NAME[slot])
 
-const BUILDINGS = ['City', 'Starport'] as const
-type Building = (typeof BUILDINGS)[number]
+export const BUILDINGS = ['City', 'Starport'] as const
+export type Building = (typeof BUILDINGS)[number]
 
 /** The pieces a fate's setup places on the board: a city or a starport on each Upgrade named. */
 export type StartingPieces = Readonly<Partial<Record<Slot, Building>>>
@@ -151,7 +152,7 @@ const isBuilding = (piece: string): piece is Building => piece === 'City' || pie
 
 // --- Queries -------------------------------------------------------------------------------------
 
-/** The one Flagship figure a player may come to have. It is in no location until they gain it. */
+/** A player's one Flagship figure, in no location until they gain it and once they Resettle it. */
 const flagshipId = (faction: FactionId): FigureId => figureId(faction, 'Flagship', 1)
 
 /** A player's Flagship, or undefined while they have none. */
@@ -462,7 +463,7 @@ const BuildShip = (faction: FactionId, s: SystemId, then: Action): Action => ({
 })
 
 /** One of a player's pieces of a kind in their supply, if any. */
-function supplied(state: GameState, faction: FactionId, piece: string): FigureId | undefined {
+export function supplied(state: GameState, faction: FactionId, piece: string): FigureId | undefined {
   return contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === piece)
 }
 

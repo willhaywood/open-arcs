@@ -258,6 +258,13 @@ option too. Without the gate that option would send an older game on into Act II
 that ended it. The two card rules that now go on in Act III need no gate, as no older game gets
 there. The base game's rules are the same.
 
+Version 34 asks a player with a Flagship and a "C" fate for Act III whether to Resettle it
+(`FLAGSHIP_RESETTLE_FROM`, [30](30-act-three.md) section 4.4). A game begun under 33 has no answer
+to that in its journal, so its Flagship is kept. Planting Banners also stays with a Hegemon who
+takes another fate and keeps the Flagship (`PLANTING_OUTLASTS_HEGEMON_FROM`). Only a campaign under
+the development option reaches either, until enough "C" fates are built. The base game's rules are
+the same.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

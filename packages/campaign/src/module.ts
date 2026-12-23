@@ -39,6 +39,7 @@ import {
 } from './advocate.js'
 import { performAdvocateGive, performAdvocateKeep, performAdvocateName, performAdvocatesDemand } from './advocates-demand.js'
 import { perform as performBlightSpeaker, spawnAsk, takesSpawn } from './blight-speaker.js'
+import { perform as performFlagshipResettle } from './flagship-resettle.js'
 import { perform as performFlagship } from './flagship.js'
 import {
   FLAGSHIP_MOVE,
@@ -366,6 +367,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performReplenish,
   performFlagship,
   performFlagshipMoves,
+  performFlagshipResettle,
 ]
 
 export const CampaignModule: RuleModule = {

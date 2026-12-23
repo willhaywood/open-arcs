@@ -409,6 +409,27 @@ describe('the player boards', () => {
       expect(board).toContain('title="Repair the Hull"')
     })
 
+    it('asks its player to Resettle or keep it, on their own board alone, with nothing else lit', () => {
+      const state = withFlagship()
+      const then: Action = { type: 'chapter/start' }
+      const cont: Continue = {
+        kind: 'ask',
+        faction: 'blue',
+        actions: [
+          { type: 'campaign/flagship-resettle', faction: 'blue', then, label: 'Resettle your Flagship' },
+          { type: 'campaign/flagship-keep', faction: 'blue', then, label: 'Keep your Flagship' },
+        ],
+      }
+      const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue', cont }))
+      const board = boardOf(markup, 'blue')
+      expect(board).toContain('<button type="button" title="Resettle your Flagship">Resettle</button>')
+      expect(board).toContain('<button type="button" title="Keep your Flagship">Keep</button>')
+      expect(board).not.toContain('pb-flagship-pick')
+      expect(markup.match(/pb-flagship-resettle/g)).toHaveLength(1)
+      // A watcher's boards take no clicks.
+      expect(renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' }))).not.toContain('pb-flagship-resettle')
+    })
+
     it('takes no click with no ask to answer, nor for an ask that is not about it', () => {
       const { state } = asking(flagshipAt(withFlagship(), 'Material'), 'Build')
       const plain = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'blue' }))
