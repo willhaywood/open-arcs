@@ -617,9 +617,7 @@ function performCheckSeize(state: GameState, faction: FactionId, pips: number, s
   ) {
     const strength = parseCardId(played.cardId).strength
     const any = strength === 7 || state.hooks.declaresAny?.(state, played.cardId) === true
-    const eligible = (any ? [...state.ambitions] : ambitionsForStrength(strength).filter((a) => state.ambitions.includes(a))).filter(
-      (a) => mayDeclare(state, faction, a),
-    )
+    const eligible = (any ? state.ambitions : ambitionsForStrength(strength, state.ambitions)).filter((a) => mayDeclare(state, faction, a))
     const options: Action[] = eligible.map((a) => ({
       type: 'turn/bards-declare',
       faction,

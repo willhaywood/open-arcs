@@ -26,8 +26,8 @@
  *   - **The Young Light used this round** is back with its holder first (`returnPlaced`). With nobody
  *     holding it, the edict passes.
  *
- * The FAQ lets a declaration stand where no Ideal is left to place. There are five ambitions and
- * five Ideals, one to an ambition, so in Act II that does not arise and nothing here counts them.
+ * The FAQ lets a declaration stand where no Ideal is left to place. There are five Ideals, one to
+ * an ambition, so that waits for Act III, where the Guardian adds a sixth ambition (`guardian.ts`).
  *
  * The Resolution card is `BELIEVER_ACT_TWO.resolve`. The cards it names are Act III's, The Prophet
  * among them, so neither side of it is applied yet (`effects.ts`).
@@ -161,10 +161,17 @@ export function idealForbids(state: GameState, faction: FactionId, ambition: Amb
   return closedByIdeal(state, faction, ambition) === undefined ? undefined : false
 }
 
-/** For the `markerPlaced` hook: an ambition with no Ideal gets one, on the Doctrine's side. */
+/** The Ideal markers there are. */
+const IDEALS = 5
+
+/**
+ * For the `markerPlaced` hook: an ambition with no Ideal gets one, on the Doctrine's side, while
+ * there is one left.
+ */
 export function placeIdeal(state: GameState, faction: FactionId, ambition: Ambition): GameState | undefined {
   const faith = faithInForce(state)
   if (faith === undefined || faith.ideals[ambition] !== undefined || !playedFaithful(state, faction)) return undefined
+  if (Object.keys(faith.ideals).length === IDEALS) return undefined
   return withCampaignState(said(state, `${faction} placed an Ideal of ${faith.doctrine} on ${ambition}`), {
     faith: { ...faith, ideals: { ...faith.ideals, [ambition]: faith.doctrine } },
   })

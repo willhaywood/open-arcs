@@ -91,6 +91,9 @@ export const structuralFitness: Fitness = (observed, self, ambition) => {
        * one for an action — rare enough to accept, and it moves intent in the honest direction.)
        */
       return 1 + metric(observed, self, ambition) * 1.2 + mine('Ship') * 0.2
+    case 'Edenguard':
+      // A mode's ambition, and no bot plays a mode.
+      return 0
   }
 }
 
@@ -165,6 +168,7 @@ const HOLDING: Readonly<Record<Ambition, string>> = {
   Empath: 'Psionics',
   Warlord: 'trophies',
   Tyrant: 'captives',
+  Edenguard: 'Material and Fuel planets',
 }
 
 /** The narration seed. `because` lines build on this, so it is written for a player. */

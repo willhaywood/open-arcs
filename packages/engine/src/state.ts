@@ -169,6 +169,12 @@ export interface RuleHooks {
    */
   readonly warlordCountsWeapons?: (state: GameState) => boolean | undefined
   /**
+   * What `faction` counts toward an ambition the base game does not have (`ADDED_AMBITIONS`): the
+   * campaign's Edenguard, the Material and Fuel planets they control. It is declared, ranked and
+   * paid as any other. With no answer, nothing.
+   */
+  readonly ambitionCount?: (state: GameState, faction: FactionId, ambition: Ambition) => number | undefined
+  /**
    * Power a mode gives `faction` as `ambition` is scored, beside what its place pays and whether or
    * not it placed: the campaign's Banners of Hegemony, 2 for each Banner in a player's Trophies as
    * Warlord is scored. `why` finishes the log's line, after "for". With no answer, none.
@@ -467,8 +473,14 @@ export interface Lead {
   readonly zeroed: boolean
 }
 
+/** The base game's five. The ones a game has are `GameState.ambitions`, to which a mode may add. */
 export const AMBITIONS = ['Tycoon', 'Tyrant', 'Warlord', 'Keeper', 'Empath'] as const
-export type Ambition = (typeof AMBITIONS)[number]
+/**
+ * The ambitions a mode adds, each declared in place of one of the five: the campaign's Edenguard,
+ * for Tycoon. What a player counts toward one is the mode's to say (`RuleHooks.ambitionCount`).
+ */
+export const ADDED_AMBITIONS = ['Edenguard'] as const
+export type Ambition = (typeof AMBITIONS)[number] | (typeof ADDED_AMBITIONS)[number]
 
 /** An ambition value box: `high` power to first place, `low` to second. */
 export interface AmbitionMarker {

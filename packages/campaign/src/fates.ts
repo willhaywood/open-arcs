@@ -23,6 +23,7 @@ import {
   FAITHFUL_DISCIPLES,
   GOLEM_BEACON,
   GOLEM_HEARTH,
+  GREEN_VAULT,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
@@ -31,6 +32,7 @@ import {
   IMPERIAL_OFFICERS,
   INFORMANTS,
   IRE_OF_THE_KEEPERS,
+  IRE_OF_THE_TYCOONS,
   LIBRARIANS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
@@ -75,6 +77,7 @@ import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
+import { EDENGUARD_AMBITION } from './guardian.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
@@ -606,7 +609,18 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     ],
     when: 'after each chapter is scored',
   },
-  guardian: { name: 'Guardian', set: 20, cards: [] },
+  guardian: {
+    name: 'Guardian',
+    objective: "Give Back to the Land and Guard the Reach's Splendor",
+    set: 20,
+    cards: [GREEN_VAULT, IRE_OF_THE_TYCOONS],
+    laws: [{ id: EDENGUARD_AMBITION, name: 'Edenguard Ambition' }],
+    advances: [
+      '1 for each Material or Fuel in their Captives, if they win Tyrant, or it is not declared',
+      '1 for each Material and Fuel planet they control, if they win Edenguard, or it is not declared',
+    ],
+    when: 'at the end of each chapter',
+  },
   naturalist: { name: 'Naturalist', set: 21, cards: [] },
   'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
   conspirator: { name: 'Conspirator', set: 23, cards: [] },

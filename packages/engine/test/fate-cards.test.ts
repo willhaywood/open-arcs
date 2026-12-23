@@ -28,11 +28,13 @@ import {
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
+  GREEN_VAULT,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_COUNCIL,
   IRE_OF_THE_KEEPERS,
+  IRE_OF_THE_TYCOONS,
   isProtected,
   LIBRARIANS,
   LORE,
@@ -313,6 +315,8 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       BOOK_OF_LIBERATION,
       PEOPLES_HERO,
       IRE_OF_THE_KEEPERS,
+      GREEN_VAULT,
+      IRE_OF_THE_TYCOONS,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

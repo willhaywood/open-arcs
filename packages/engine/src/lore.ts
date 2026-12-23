@@ -137,6 +137,17 @@ export const PEOPLES_HERO = 'f06-17'
 export const IRE_OF_THE_KEEPERS = 'f19-02'
 
 /**
+ * Green Vault, the Guardian's lore for Act III. Which resources it takes, and what they are while
+ * its holder has it, are the campaign's to say (docs/30 section 6.4).
+ */
+export const GREEN_VAULT = 'f20-02'
+
+/**
+ * Ire of the Tycoons, the Guardian's other lore. The campaign's to say, as Ire of the Keepers is.
+ */
+export const IRE_OF_THE_TYCOONS = 'f20-03'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -153,6 +164,8 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(BOOK_OF_LIBERATION, 'Book of Liberation', 'fate'),
   lore(PEOPLES_HERO, "People's Hero", 'fate'),
   lore(IRE_OF_THE_KEEPERS, 'Ire of the Keepers', 'fate'),
+  lore(GREEN_VAULT, 'Green Vault', 'fate'),
+  lore(IRE_OF_THE_TYCOONS, 'Ire of the Tycoons', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

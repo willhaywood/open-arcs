@@ -130,6 +130,7 @@ describe('the campaign\'s own asks', () => {
       'campaign/intrigue-place',
       'campaign/league-gain',
       'campaign/chaos-join',
+      'campaign/vault',
     ]) {
       expect(lone(type), type).toBe('modal')
     }

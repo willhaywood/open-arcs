@@ -28,7 +28,7 @@
 
 import { FATE, demandCards, faithInForce, fateInfo, heroOutrages } from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
-import { AMBITIONS, courtCard, parseResourceToken } from '@arcs/engine'
+import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { Action, Continue, FactionId, FaithfulSide, GameState } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -104,6 +104,7 @@ const TITLES: Record<string, string> = {
   'campaign/spy-return': 'Informants',
   'campaign/pirate-stash': 'Pirate Hoard',
   'campaign/arsenal': 'Arsenal Keepers',
+  'campaign/vault': 'Green Vault',
   'campaign/overseers-take': 'Guild Overseers',
   'campaign/struggle-give': 'Guild Struggle',
   'campaign/tax-collectors': 'Tax Collectors',
@@ -215,7 +216,7 @@ export function DoctrineSides({ state, sides }: { state: GameState; sides: reado
     <div className="am-fates">
       {sides.map((a, i) => {
         const side = a['side'] as FaithfulSide
-        const placed = AMBITIONS.filter((ambition) => ideals[ambition] === side)
+        const placed = state.ambitions.filter((ambition) => ideals[ambition] === side)
         return (
           <Fragment key={side}>
             {i > 0 ? <span className="am-or">or</span> : null}

@@ -15,6 +15,7 @@ import {
   COMMONWEALTH_AMBITION,
   COMMONWEALTH_MEMBERSHIP,
   DOCTRINAL_FAITH,
+  EDENGUARD_AMBITION,
   FATE,
   FATES,
   GAIN_MONOPOLIES,
@@ -36,6 +37,7 @@ import {
   campaignOptions,
   campaignState,
   fatesForSeats,
+  greenPlanets,
   isBuilt,
   overlordScore,
   quorumCount,
@@ -49,7 +51,10 @@ import {
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_OFFICERS,
+  GREEN_VAULT,
   IRE_OF_THE_KEEPERS,
+  IRE_OF_THE_TYCOONS,
+  Location,
   LIBRARIANS,
   PARADE_FLEETS,
   PEOPLES_HERO,
@@ -61,6 +66,7 @@ import {
   gain,
   isResourceToken,
   move,
+  moveAll,
   parseResourceToken,
   place,
   register,
@@ -1291,5 +1297,43 @@ describe('objective moves, read off the log', () => {
       { faction: 'red', by: 16, why: 'a Guild card that discarded itself', left: 0 },
     ])
     expect(objectiveMoves(state.log)).toEqual([])
+  })
+})
+
+describe('the Guardian in Act III', () => {
+  /** Red the Guardian with a marker at 16 and `vault` Fuel in their Captives, nothing declared. */
+  const guardian = (vault: number): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const fuel = supplyOf(base.resources, 'Fuel').slice(0, vault)
+    return withCampaignState(
+      {
+        ...base,
+        act: 3,
+        declared: [],
+        resources: moveAll(register(base.resources, Location.captives('red')), fuel, Location.captives('red')),
+        lores: { ...base.lores, red: [GREEN_VAULT, IRE_OF_THE_TYCOONS] },
+      },
+      { fates: { ...campaignState(base).fates, red: 'guardian' }, objectives: { red: 16 }, laws: [EDENGUARD_AMBITION] },
+    )
+  }
+
+  it('reads its marker from 16, its two lores and its law, and what the chapter would be worth now', () => {
+    const state = guardian(2)
+    const sheet = fateSheet(state, 'red')!
+    expect(sheet).toMatchObject({ act: 3, left: 16, start: 16 })
+    expect(sheet.cards.map((c) => [c.name, c.kind, c.holder])).toEqual([
+      ['Green Vault', 'lore', 'red'],
+      ['Ire of the Tycoons', 'lore', 'red'],
+    ])
+    expect(readInFull('guardian', 3)).toBe(true)
+    expect(fateFaces('guardian', sheet).map((f) => f.label)).toEqual(
+      expect.arrayContaining(['Green Vault', 'Ire of the Tycoons', 'Edenguard Ambition']),
+    )
+    const planets = greenPlanets(state, 'red').length
+    const now = (s: GameState): string => fateSheet(s, 'red')!.now!
+    expect(now(state)).toContain(`As things stand, ${2 + planets} at the chapter's end: 2 Fuel in their Captives with Tyrant not declared`)
+    // Declared and not won, Tyrant pays nothing for the vault: a tie at none is no win.
+    const declared = (['Tyrant', 'Edenguard'] as const).map((ambition) => ({ ambition, marker: { high: 5, low: 3 }, round: 1 }))
+    expect(now({ ...guardian(0), declared: declared.slice(0, 1) })).not.toContain('Captives')
   })
 })

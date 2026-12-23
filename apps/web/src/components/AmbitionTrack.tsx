@@ -21,6 +21,9 @@
  * In one whose Founder kept theirs, the ambition with the Commonwealth Ambition marker has it in
  * its box, and says how it stands with the Members counted as one player (docs/29 section 9).
  *
+ * In one with the Guardian, the sixth ambition's tile is a box of the panel too, under the one it
+ * may be declared in place of (`ambition-layout.ts`).
+ *
  * If the artwork is missing the panel falls back to a plain readable list.
  */
 
@@ -37,9 +40,9 @@ import {
   warProfiteering,
 } from '@arcs/campaign'
 import {
-  AMBITIONS,
   CARTELS,
   IRE_OF_THE_KEEPERS,
+  IRE_OF_THE_TYCOONS,
   Location,
   RESOURCES,
   ResourceSlot,
@@ -57,6 +60,7 @@ import type { Action, Ambition, AmbitionMarker, Continue, FactionId, GameState, 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { ART_WIDTH, ambitionLayout } from '../ambition-layout.js'
 import { ambitionFlash, liveFlash } from '../bot-events.js'
 import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
@@ -66,23 +70,6 @@ import { CommonwealthMark } from './CommonwealthMark.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
 import { WarProfiteer } from './WarProfiteer.js'
-
-/** Vertical centre of each ambition box, as a fraction of the panel height. */
-const ROW_Y: Record<Ambition, string> = {
-  Tycoon: '27.5%',
-  Tyrant: '44%',
-  Warlord: '60.5%',
-  Keeper: '77%',
-  Empath: '93.5%',
-}
-/** The same centres as numbers, for the declare flags measured off the live panel rect. */
-const ROW_FRAC: Record<Ambition, number> = {
-  Tycoon: 0.275,
-  Tyrant: 0.44,
-  Warlord: 0.605,
-  Keeper: 0.77,
-  Empath: 0.935,
-}
 
 /**
  * The ambition a Cartel's supply counts toward, as `metric` counts it. The Weapon Cartel's counts
@@ -127,6 +114,12 @@ export function supplyClaims(state: GameState): readonly SupplyClaim[] {
     })),
   ]
   return claims.flatMap(({ row, holder, ...rest }) => (row === undefined || holder === undefined ? [] : [{ ...rest, row, holder }]))
+}
+
+/** The Edenguard tile's words: what it counts, how it is declared, and what each player has now. */
+export function edenguardTip(state: GameState): string {
+  const counts = state.factions.map((f) => `${playerName(f)} ${metric(state, f, 'Edenguard')}`)
+  return `Edenguard: control the most Material and Fuel planets. Any card that declares Tycoon may declare it instead. Now: ${counts.join(', ')}.`
 }
 
 /** The War Profiteer marker's words: the law, and what each player's Warlord comes to by it. */
@@ -202,12 +195,16 @@ const MARK = 'campaign/commonwealth-mark'
 /** The questions this track asks of one ambition alone, so no other is closed to them. */
 const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK]
 
-/** How far above its box's middle an Ideal is drawn, as a fraction of the panel height. */
-const IDEAL_LIFT = 0.022
+/** How far above its box's middle an Ideal is drawn, in the board art's pixels. */
+const IDEAL_LIFT = 27
+
+/** The height of the flash on a box a bot has declared, in the same pixels. */
+const EVENT_HEIGHT = 184
 
 /** Centres of the three hex slots for undeclared markers. */
 const HEX_X = ['18%', '50%', '82%']
-const HEX_Y = '11.8%'
+
+const percent = (fraction: number): string => `${Number((fraction * 100).toFixed(4))}%`
 
 function markerSrc(m: AmbitionMarker): string {
   return asset(`game-assets/ambition/ambition-values-${m.high}-${m.low}.webp`)
@@ -215,17 +212,21 @@ function markerSrc(m: AmbitionMarker): string {
 
 /**
  * The ambitions a question to declare would have offered but for their Ideal, or for the Redeemer's
- * Ire of the Keepers, each with the reason. Every such question offers any ambition to a player
- * whose card is Faithful, but the Witnesses' and the Edict's, which are one ambition's alone. The
- * Commonwealth Ambition marker's declares nothing. A card that declares one ambition closes no
- * other, so Keeper is said to be closed only where there are several to choose from.
+ * Ire of the Keepers or the Guardian's Ire of the Tycoons, each with the reason. Every such
+ * question offers any ambition to a player whose card is Faithful, but the Witnesses' and the
+ * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing. A
+ * card that declares one ambition closes no other, so Keeper is said to be closed only where there
+ * are several to choose from. Tycoon is wherever Edenguard is offered, which any card that declares
+ * it does.
  */
 export function closedAmbitions(state: GameState, cont: Continue | undefined): readonly (readonly [Ambition, string])[] {
   if (cont?.kind !== 'ask' || cont.actions.some((a) => NOT_EVERY_AMBITION.includes(a.type))) return []
   const any = cont.actions.filter((a) => a['ambition'] !== undefined).length > 1
-  const ire = any && hasLore(state, cont.faction, IRE_OF_THE_KEEPERS)
-  return AMBITIONS.flatMap((a): readonly (readonly [Ambition, string])[] => {
-    if (a === 'Keeper' && ire) return [[a, 'Keeper closed: you hold Ire of the Keepers']]
+  const keepers = any && hasLore(state, cont.faction, IRE_OF_THE_KEEPERS)
+  const tycoons = cont.actions.some((a) => a['ambition'] === 'Edenguard') && hasLore(state, cont.faction, IRE_OF_THE_TYCOONS)
+  return state.ambitions.flatMap((a): readonly (readonly [Ambition, string])[] => {
+    if (a === 'Keeper' && keepers) return [[a, 'Keeper closed: you hold Ire of the Keepers']]
+    if (a === 'Tycoon' && tycoons) return [[a, 'Tycoon closed: you hold Ire of the Tycoons']]
     const ideal = closedByIdeal(state, cont.faction, a)
     return ideal === undefined ? [] : [[a, `${a} closed: its Ideal is ${ideal}`]]
   })
@@ -259,16 +260,19 @@ export function AmbitionTrack({
   }
   const hideTip = (): void => setTip(null)
   const threshold = 39 - state.factions.length * 3
+  const layout = ambitionLayout(state.ambitions)
+  /** The middle of an ambition's box, or `up` above it in the art's pixels, down the panel. */
+  const rowY = (a: Ambition, up = 0): string => percent(layout.row(a) - up / layout.height)
 
   // A bot declaring an ambition flashes that row (see bot-events.ts).
   useBotUi()
   const flash = liveFlash(store.botEvents, performance.now(), ambitionFlash)
   const rowFlash =
-    flash !== undefined && flash.value in ROW_Y ? (
+    flash !== undefined && state.ambitions.includes(flash.value as Ambition) ? (
       <div
         key={`evt-${flash.id}`}
         className="amb-evt evt-flash"
-        style={{ top: ROW_Y[flash.value as Ambition] }}
+        style={{ top: rowY(flash.value as Ambition), height: percent(EVENT_HEIGHT / layout.height) }}
       />
     ) : null
 
@@ -369,7 +373,7 @@ export function AmbitionTrack({
                 type="button"
                 className="amb-flag"
                 style={{
-                  top: anchor.top + anchor.height * ROW_FRAC[a],
+                  top: anchor.top + anchor.height * layout.row(a),
                   left: anchor.left - 10,
                 }}
                 title={String(action['label'] ?? `Declare ${a}`)}
@@ -382,7 +386,7 @@ export function AmbitionTrack({
               <span
                 key={`closed-${a}`}
                 className="amb-flag closed"
-                style={{ top: anchor.top + anchor.height * ROW_FRAC[a], left: anchor.left - 10 }}
+                style={{ top: anchor.top + anchor.height * layout.row(a), left: anchor.left - 10 }}
               >
                 {why}
               </span>
@@ -419,13 +423,35 @@ export function AmbitionTrack({
           {tip.text}
         </div>
       )}
-      <div className="ambition-panel" ref={panelRef}>
-        <img
-          className="ambition-art"
-          src={asset('game-assets/ambitions.webp')}
-          alt="Ambitions"
-          onError={() => setArtBroken(true)}
-        />
+      <div className="ambition-panel" ref={panelRef} style={{ width: percent(layout.width), aspectRatio: `${ART_WIDTH} / ${layout.height}` }}>
+        {/* The board's art, in one piece, or cut where a mode's ambition has its tile. */}
+        {layout.slices.map(({ from, to, down }, i) => (
+          <div
+            key={`art-${from}`}
+            className="ambition-slice"
+            style={{ top: percent((from + down) / layout.height), height: percent((to - from) / layout.height) }}
+          >
+            <img
+              className="ambition-art"
+              src={asset('game-assets/ambitions.webp')}
+              alt={i === 0 ? 'Ambitions' : ''}
+              style={{ top: percent(-from / (to - from)) }}
+              onError={() => setArtBroken(true)}
+            />
+          </div>
+        ))}
+        {layout.tiles.map(({ ambition, src, top, height }) => (
+          <img
+            key={`tile-${ambition}`}
+            className="ambition-tile"
+            src={asset(src)}
+            alt={ambition}
+            style={{ top: percent(top / layout.height), height: percent(height / layout.height) }}
+            onMouseEnter={showTip}
+            onMouseLeave={hideTip}
+            data-tip={edenguardTip(state)}
+          />
+        ))}
 
         {/* Undeclared markers sit on the hex slots. */}
         {state.ambitionable.slice(0, 3).map((m, i) => (
@@ -434,7 +460,7 @@ export function AmbitionTrack({
             className="amb-marker"
             src={markerSrc(m)}
             alt={`${m.high}/${m.low}`}
-            style={{ left: HEX_X[i], top: HEX_Y }}
+            style={{ left: HEX_X[i], top: percent(layout.hex) }}
           />
         ))}
 
@@ -448,7 +474,7 @@ export function AmbitionTrack({
           * The two-player rival: the six out-of-play resources, sitting in the boxes they were
           * dealt to. Zero at 3-4 players, so nothing renders there.
           */}
-        {AMBITIONS.map((a) => {
+        {state.ambitions.map((a) => {
           const held = phantomHolding(state, a)
           if (held === 0) return null
           return (
@@ -459,7 +485,7 @@ export function AmbitionTrack({
                * Hoverable for the tooltip except while a declare ask is live — the chips sit on
                * the Populist Demands claim rows, and a click must win over a hover explanation.
                */
-              style={{ top: ROW_Y[a], pointerEvents: declarable.size > 0 ? 'none' : 'auto' }}
+              style={{ top: rowY(a), pointerEvents: declarable.size > 0 ? 'none' : 'auto' }}
               onMouseEnter={showTip}
               onMouseLeave={hideTip}
               data-tip={`Two-player rule (rulebook p19): the ${held} out-of-play ${
@@ -488,7 +514,7 @@ export function AmbitionTrack({
               key={`cartel-${card}`}
               className="amb-cartel"
               style={{
-                top: ROW_Y[row],
+                top: rowY(row),
                 left: resource === 'Fuel' ? '62%' : '48%',
                 borderColor: colorOf(holder),
                 // Same hover-vs-claim-click rule as the phantom chip below.
@@ -504,14 +530,14 @@ export function AmbitionTrack({
         })}
 
         {/* The Ideals, each in the corner of its ambition's box, clear of the markers and the notes. */}
-        {AMBITIONS.map((a) => {
+        {state.ambitions.map((a) => {
           const side = ideals[a]
           if (side === undefined) return null
           return (
             <span
               key={`ideal-${a}`}
               className="amb-ideal"
-              style={{ top: `${(ROW_FRAC[a] - IDEAL_LIFT) * 100}%` }}
+              style={{ top: rowY(a, IDEAL_LIFT) }}
               onMouseEnter={showTip}
               onMouseLeave={hideTip}
               data-tip={
@@ -529,7 +555,7 @@ export function AmbitionTrack({
           <span
             className="amb-ideal"
             style={{
-              top: `${(ROW_FRAC.Warlord - IDEAL_LIFT) * 100}%`,
+              top: rowY('Warlord', IDEAL_LIFT),
               ...(ideals.Warlord === undefined ? {} : { left: '70%' }),
             }}
             onMouseEnter={showTip}
@@ -548,7 +574,7 @@ export function AmbitionTrack({
           <span
             className="amb-ideal"
             style={{
-              top: `${(ROW_FRAC[marked] + (besideMark === 2 ? 1.5 : -1) * IDEAL_LIFT) * 100}%`,
+              top: rowY(marked, (besideMark === 2 ? -1.5 : 1) * IDEAL_LIFT),
               left: besideMark === 1 ? '70%' : undefined,
             }}
             onMouseEnter={showTip}
@@ -560,7 +586,7 @@ export function AmbitionTrack({
         )}
 
         {/* Declared markers sit in their ambition's box. */}
-        {AMBITIONS.map((a) => {
+        {state.ambitions.map((a) => {
           const markers = declaredByAmbition.get(a) ?? []
           return markers.map((m, i) => (
             <img
@@ -571,7 +597,7 @@ export function AmbitionTrack({
               // Left of centre so the Tyrant/Warlord "return in cleanup" notes stay legible.
               style={{
                 left: `${45 + (i - (markers.length - 1) / 2) * 24}%`,
-                top: ROW_Y[a],
+                top: rowY(a),
               }}
             />
           ))
@@ -675,7 +701,7 @@ function AmbitionFallback({
   return (
     <div className="ambition-track fallback">
       <div className="section-title">Ambitions</div>
-      {AMBITIONS.map((a) => {
+      {state.ambitions.map((a) => {
         const m = declared.get(a)
         const ideal = faithInForce(state)?.ideals[a]
         const notes = [
