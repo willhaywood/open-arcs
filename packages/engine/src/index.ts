@@ -79,6 +79,7 @@ export {
 export {
   AmbitionsModule,
   MARKERS,
+  AMBITION_STRENGTH,
   PHANTOM_AMBITION,
   ScoreAmbitions,
   afterDeclarePeek,
@@ -256,8 +257,9 @@ export interface NewGameOptions {
  * 35. The Overlord is built, the first fate drawn for Act III, and a final objective completed wins
  *     the campaign at a chapter's end (docs/30 PR T3). Under 34 no fate was built for Act III.
  * 36. The Redeemer is built for Act III (docs/30 PR C2).
+ * 37. The Guardian is built for Act III, with an ambition of its own (docs/30 PR C3).
  */
-export const RULES_VERSION = 36
+export const RULES_VERSION = 37
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

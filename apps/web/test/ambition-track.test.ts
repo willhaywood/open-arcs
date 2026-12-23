@@ -9,6 +9,9 @@
  * Ideals of a Believer kept for Act II, with the ambitions they close. And a kept Magnate's: a
  * Monopoly's supply on its row, the War Profiteer marker, and who has each in the supply below.
  *
+ * And the Guardian's sixth ambition, Edenguard: its tile in the art, its row, and what its lore
+ * closes.
+ *
  * Rendered to markup, with no browser.
  */
 
@@ -21,13 +24,14 @@ import {
   fatesForSeats,
   withCampaignState,
 } from '@arcs/campaign'
-import { AMBITIONS, Continue, CourtPile, IRE_OF_THE_KEEPERS, ResourceSlot, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
+import { AMBITIONS, Continue, CourtPile, IRE_OF_THE_KEEPERS, IRE_OF_THE_TYCOONS, ResourceSlot, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
 import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { AmbitionTrack, closedAmbitions, monopolyTip, supplyClaims, warlordTip } from '../src/components/AmbitionTrack.js'
+import { ambitionLayout } from '../src/ambition-layout.js'
+import { AmbitionTrack, closedAmbitions, edenguardTip, monopolyTip, supplyClaims, warlordTip } from '../src/components/AmbitionTrack.js'
 import { hasEmpire } from '../src/components/EmpireSheet.js'
 import { gameRegistry } from '../src/registry.js'
 
@@ -138,6 +142,63 @@ describe("the Redeemer's Ire of the Keepers", () => {
     expect(closedAmbitions(state, asks('red', 'ambition/declare', ...AMBITIONS))).toEqual([])
     // Rebuke of the Keepers offers Keeper and nothing else.
     expect(closedAmbitions(state, asks('red', 'campaign/rebuke-declare', 'Keeper'))).toEqual([])
+  })
+})
+
+describe("the Guardian's Edenguard", () => {
+  const base = campaign()
+  const state: GameState = {
+    ...base,
+    act: 3,
+    ambitions: AMBITIONS.flatMap((a): readonly Ambition[] => (a === 'Tycoon' ? [a, 'Edenguard'] : [a])),
+    lores: { ...base.lores, yellow: [IRE_OF_THE_TYCOONS] },
+  }
+  const asks = (faction: FactionId, ...ambitions: Ambition[]) =>
+    Continue.ask(faction, [...ambitions.map((ambition) => ({ type: 'ambition/declare', faction, ambition })), { type: 'ambition/skip-declare', faction }], 'declare')
+
+  it('leaves the panel of any other game as the board prints it', () => {
+    const layout = ambitionLayout(AMBITIONS)
+    expect([layout.height, layout.width, layout.slices, layout.tiles]).toEqual([1224, 1, [{ from: 0, to: 1224, down: 0 }], []])
+    expect(AMBITIONS.map((a) => Number(layout.row(a).toFixed(3)))).toEqual([0.275, 0.44, 0.605, 0.77, 0.935])
+    expect(renderToStaticMarkup(createElement(AmbitionTrack, { state: base }))).not.toContain('Edenguard')
+  })
+
+  it('has its tile under Tycoon, and every box below it moved down by its height', () => {
+    const plain = ambitionLayout(AMBITIONS)
+    const layout = ambitionLayout(state.ambitions)
+    const [tile] = layout.tiles
+    expect(layout.height).toBe(plain.height + tile!.height)
+    // It is narrower by as much as it is longer, so it is as tall on the screen.
+    expect(layout.width * layout.height).toBeCloseTo(plain.height, 6)
+    // The art is cut once, with nothing of it lost, and the tile fills the gap.
+    expect(layout.slices).toEqual([
+      { from: 0, to: tile!.top, down: 0 },
+      { from: tile!.top, to: plain.height, down: tile!.height },
+    ])
+    const px = (l: typeof layout, a: Ambition): number => Math.round(l.row(a) * l.height)
+    expect(px(layout, 'Tycoon')).toBe(px(plain, 'Tycoon'))
+    expect(px(layout, 'Edenguard')).toBe(Math.round(tile!.top + tile!.height / 2))
+    for (const a of ['Tyrant', 'Warlord', 'Keeper', 'Empath'] as const) expect(px(layout, a)).toBe(px(plain, a) + tile!.height)
+    expect(Math.round(layout.hex * layout.height)).toBe(Math.round(plain.hex * plain.height))
+  })
+
+  it('draws the tile, with what each player has, and a marker declared there on its row', () => {
+    const declared = [{ ambition: 'Edenguard' as const, marker: { high: 5, low: 3 }, round: 1 }]
+    const markup = renderToStaticMarkup(createElement(AmbitionTrack, { state: { ...state, declared } }))
+    expect(markup.match(/class="ambition-tile"/g)).toHaveLength(1)
+    const layout = ambitionLayout(state.ambitions)
+    const top = /<img class="amb-marker[^"]*"[^>]*alt="[^"]*"[^>]*style="left:45%;top:([\d.]+)%"/.exec(markup)?.[1]
+    expect(Number(top)).toBeCloseTo(layout.row('Edenguard') * 100, 3)
+    expect(edenguardTip(state)).toMatch(/^Edenguard: control the most Material and Fuel planets\..* Now: red \d, yellow \d, blue \d, white \d\.$/)
+  })
+
+  it('says why Tycoon is closed to who holds Ire of the Tycoons, wherever Edenguard is offered', () => {
+    const closed = [['Tycoon', 'Tycoon closed: you hold Ire of the Tycoons']]
+    expect(closedAmbitions(state, asks('yellow', 'Edenguard', 'Tyrant', 'Warlord', 'Keeper', 'Empath'))).toEqual(closed)
+    expect(closedAmbitions(state, asks('yellow', 'Edenguard'))).toEqual(closed)
+    // A card that declares another ambition closes nothing, and Tycoon is open to everyone else.
+    expect(closedAmbitions(state, asks('yellow', 'Tyrant'))).toEqual([])
+    expect(closedAmbitions(state, asks('red', 'Tycoon', 'Edenguard'))).toEqual([])
   })
 })
 

@@ -58,5 +58,8 @@ export const feasibility: Fitness = (observed, self, ambition) => {
     case 'Tyrant':
       // Unchanged: trophies and captives cannot be spent, so reading my own metric is safe here.
       return 1 + metric(observed, self, ambition) * 1.2 + ships() * 0.2
+    case 'Edenguard':
+      // A mode's ambition, and no bot plays a mode.
+      return 0
   }
 }

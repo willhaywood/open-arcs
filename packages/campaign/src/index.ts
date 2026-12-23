@@ -148,7 +148,6 @@ export {
   REBUKE_OF_THE_KEEPERS,
   REDEEMER_ACT_THREE,
   REDEEMER_OBJECTIVE,
-  isWinning,
   keeperByEdict,
   keepersRebuke,
   redeemer,
@@ -156,6 +155,15 @@ export {
   subduedNow,
 } from './redeemer.js'
 export type { RelicsHeld } from './redeemer.js'
+export { isWinning } from './winning.js'
+export {
+  EDENGUARD_AMBITION,
+  GUARDIAN_ACT_THREE,
+  GUARDIAN_OBJECTIVE,
+  greenPlanets,
+  guardedNow,
+  vaultHolder,
+} from './guardian.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
   ARMISTICES,

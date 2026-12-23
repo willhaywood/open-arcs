@@ -267,6 +267,26 @@ describe('the player boards', () => {
     expect(empty).not.toContain('pb-guild-held')
   })
 
+  it("the resources Green Vault put in a player's Captives are drawn there and counted with the pieces", () => {
+    const started = afterSetup(5)
+    let { resources, figures } = started
+    for (const f of ['red', 'yellow'] as const) resources = register(resources, Location.captives(f))
+    for (const [f, held] of [['red', ['Material', 'Fuel']], ['yellow', ['Fuel']]] as const) {
+      for (const r of held) resources = move(resources, supplyOf(resources, r).at(-1)!, Location.captives(f))
+    }
+    const agent = contentsOf(figures, Location.reserve('blue')).find((id) => parseFigureId(id).piece === 'Agent')!
+    figures = move(figures, agent, Location.captives('red'))
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: { ...started, resources, figures }, current: 'yellow' }))
+    // The full board and a compact one, and Red has an agent as well.
+    for (const [f, n, held] of [['yellow', 1, '1 Fuel'], ['red', 3, '1 Material and 1 Fuel']] as const) {
+      const board = boardOf(markup, f)
+      expect(board).toMatch(new RegExp(`Capt(ives)?<[^>]*>(<[^>]*>)*${n}<`))
+      expect(board).toContain(`with ${held} by Green Vault`)
+      expect(board.match(/class="pb-tally-res"/g)?.length ?? 0).toBeGreaterThan(0)
+    }
+    expect(boardOf(markup, 'blue')).not.toContain('Green Vault')
+  })
+
   it('a drafted leader is still the portrait where there is one', () => {
     const drafted: GameState = {
       ...startGame({ board: 'Board4MixUp1', factions: SEATS, seed: 1 }, registry).state,

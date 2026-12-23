@@ -319,6 +319,15 @@ press Do not declare. `redeemer-scrap.json` is the question after a scoring, in 
 board: scrap a Relic, or Done. `redeemer-wins.json` is the same game one Relic later, and the last
 one wins the campaign.
 
+The `guardian-` games have a player who took the Guardian for Act III, with no option.
+`guardian-setup.json` is a game of two, on the last building to place as the Guardian resettles
+their Flagship: the setup follows, and empties the Tycoon box. The others are games of three. In
+`guardian-declare.json` the Guardian has led a 2 and may declare Edenguard, and Tycoon is closed to
+them. `guardian-vault.json` is Green Vault's question, in a window over the board: put any of the
+Material they took in their Captives, or keep it. In `guardian-chapter.json` and
+`guardian-wins.json` the next click scores the chapter. The first advances the Guardian's objective
+by both its counts, and the second wins them the campaign.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -482,6 +491,11 @@ one wins the campaign.
 | `redeemer-declare.json` | red Steward, yellow Founder | the Edicts in Act III, chapter 1: yellow has the most Relics, and may declare Keeper by Rebuke of the Keepers | 7 | 686 |
 | `redeemer-scrap.json` | red Steward, yellow Founder | the end of Act III, chapter 4: red won an ambition and may scrap Relics, with 4 to go | 20 | 980 |
 | `redeemer-wins.json` | red Steward, yellow Founder | the end of Act III, chapter 4: red, the Redeemer, scraps a last Relic and wins the campaign with their final objective complete | 20 | 981 |
+| `guardian-setup.json` | red Steward, yellow Founder | Act III's setup: yellow's Place City in 3-Crescent sets up yellow, the Guardian, and 2 Material and 2 Fuel on the Tycoon box go back to the supply | 1 | 515 |
+| `guardian-declare.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: red, the Guardian, has led a 2 and may declare Edenguard, and not Tycoon | 2 | 1433 |
+| `guardian-vault.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue, the Guardian, has taken 3 Material, and may put any of them in their Captives | 18 | 1110 |
+| `guardian-chapter.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: blue's Build Starport in 1-Arrow scores it, and red, the Guardian, advances their objective 3 for 1 Fuel in their Captives with Tyrant won, and controlling 2 Material and Fuel planets with Edenguard not declared, with 15 to go | 2 | 1145 |
+| `guardian-wins.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 4: yellow's Confirm scores it, and blue, the Guardian, wins the campaign with their final objective complete | 34 | 1522 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

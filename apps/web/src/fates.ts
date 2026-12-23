@@ -26,6 +26,7 @@ import {
   PARTISAN_OBJECTIVE,
   FOUNDER_ACT_TWO_OBJECTIVE,
   FOUNDER_OBJECTIVE,
+  GUARDIAN_OBJECTIVE,
   HEGEMON_OBJECTIVE,
   MAGNATE_ACT_TWO_OBJECTIVE,
   MAGNATE_OBJECTIVE,
@@ -43,6 +44,7 @@ import {
   fateInfo,
   fateOf,
   fatesForSeats,
+  guardedNow,
   isBuilt,
   membersOf,
   monopolist,
@@ -143,6 +145,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
   3: {
     overlord: OVERLORD_OBJECTIVE,
     redeemer: REDEEMER_OBJECTIVE,
+    guardian: GUARDIAN_OBJECTIVE,
   },
 }
 
@@ -192,18 +195,21 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
       ? {}
       : { monopolies: Object.fromEntries(MONOPOLIES.map((m) => [m.id, monopolist(state, m.resource)])) }),
     ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
-    ...(objectiveOf(state, faction) === undefined
-      ? {}
-      : fate === 'overlord'
-        ? { now: worthNow(overlordScore(state, faction)) }
-        : fate === 'redeemer'
-          ? { now: worthNow(subduedNow(state, faction)) + shatterNow(state, faction) }
-          : {}),
+    ...(objectiveOf(state, faction) === undefined || NOW[fate] === undefined ? {} : { now: NOW[fate](state, faction) }),
   }
 }
 
 const worthNow = (score: { readonly by: number; readonly why: string } | undefined): string =>
   score === undefined ? "As things stand, nothing at the chapter's end" : `As things stand, ${score.by} at the chapter's end: ${score.why}`
+
+/**
+ * The final objectives that count the table at a chapter's end, and what each would come to now.
+ */
+const NOW: Readonly<Partial<Record<FateId, (state: GameState, faction: FactionId) => string>>> = {
+  overlord: (state, faction) => worthNow(overlordScore(state, faction)),
+  redeemer: (state, faction) => worthNow(subduedNow(state, faction)) + shatterNow(state, faction),
+  guardian: (state, faction) => worthNow(guardedNow(state, faction)),
+}
 
 /** What the Relics a Redeemer has would add, one by one, to what the chapter's end is worth. */
 function shatterNow(state: GameState, faction: FactionId): string {

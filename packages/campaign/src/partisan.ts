@@ -103,9 +103,13 @@ export function setUpPartisan(state: GameState, faction: FactionId): GameState {
 
 // --- the objective -----------------------------------------------------------------------------
 
-/** The Outrage that stops a win of each ambition from advancing the objective. */
+/**
+ * The Outrage that stops a win of each ambition from advancing the objective. Edenguard comes with
+ * Act III, where no Partisan has this objective: its own two resources are here for the record.
+ */
 export const BLOCKED_BY: Readonly<Record<Ambition, readonly Resource[]>> = {
   Tycoon: ['Material', 'Fuel'],
+  Edenguard: ['Material', 'Fuel'],
   Tyrant: [],
   Warlord: ['Weapon'],
   Keeper: ['Relic'],

@@ -129,6 +129,7 @@ import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
 import { perform as performOverlord } from './overlord.js'
 import { perform as performRedeemer } from './redeemer.js'
+import { perform as performGuardian } from './guardian.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
@@ -378,6 +379,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performWarden,
   performOverlord,
   performRedeemer,
+  performGuardian,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,

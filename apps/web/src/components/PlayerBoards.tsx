@@ -20,10 +20,12 @@ import {
   RESOURCES,
   MERCHANT_LEAGUE,
   SHIPS_PER_FACTION,
+  captiveTokens,
   citiesInReserve,
   contentsOf,
   courtCard,
   hasLore,
+  metric,
   GOLEM_HEARTH,
   PIRATE_HOARD,
   WELL_OF_EMPATHY,
@@ -101,7 +103,12 @@ interface FactionBoard {
   citiesTotal: number
   outraged: readonly Resource[]
   trophies: number
+  /**
+   * What Tyrant counts: the pieces in the Captives box, and the resources Green Vault put there.
+   */
   captives: number
+  /** Campaign only: those resources. */
+  captiveResources: readonly Resource[]
   /** Court cards this faction has secured and now holds — live abilities, not just score. */
   secured: readonly string[]
   /** Campaign only: where this player stands with the Empire. Undefined in a base game. */
@@ -236,7 +243,8 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     citiesTotal: CITIES_PER_FACTION,
     outraged: outragedResources(state, faction),
     trophies: contentsOf(state.figures, Location.trophies(faction)).length,
-    captives: contentsOf(state.figures, Location.captives(faction)).length,
+    captives: metric(state, faction, 'Tyrant'),
+    captiveResources: captiveTokens(state.resources, faction).map((id) => parseResourceToken(id).resource),
     secured: securedCards(state, faction),
     handSize: contentsOf(state.cards, CardLocation.hand(faction)).length,
     standing: standing(state, faction),
@@ -374,7 +382,7 @@ function FullBoard({
           })}
         </div>
         <Tally label="Trophies" hint="from destroying others" n={board.trophies} />
-        <Tally label="Captives" hint="from securing and taxing others" n={board.captives} />
+        <Tally label="Captives" hint={captivesHint(board)} n={board.captives} resources={board.captiveResources} />
         {/* Campaign: shown only once there are any, so a base game's board is as it was. */}
         {board.favors > 0 ? (
           <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand or promised at a Summit" n={board.favors} />
@@ -434,9 +442,10 @@ function MiniBoard({
           <em>Troph</em>
           <b>{board.trophies}</b>
         </span>
-        <span className="pb-mini-tally" title="Captives — from securing and taxing others">
+        <span className="pb-mini-tally" title={`Captives — ${captivesHint(board)}`}>
           <em>Capt</em>
           <b>{board.captives}</b>
+          <TallyResources resources={board.captiveResources} />
         </span>
         {board.favors > 0 ? (
           <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand or promised at a Summit">
@@ -623,13 +632,50 @@ function Shield({
   )
 }
 
-function Tally({ label, hint, n }: { label: string; hint: string; n: number }): JSX.Element {
+function Tally({
+  label,
+  hint,
+  n,
+  resources = [],
+}: {
+  label: string
+  hint: string
+  n: number
+  resources?: readonly Resource[]
+}): JSX.Element {
   return (
     <div className="pb-tally" title={`${label} — ${hint}`}>
       <div className="pb-tally-label">{label}</div>
-      <div className="pb-tally-n">{n}</div>
+      <div className="pb-tally-n">
+        {n}
+        <TallyResources resources={resources} />
+      </div>
     </div>
   )
+}
+
+/** Campaign: the resources among a tally's count, an icon for each kind and how many. */
+function TallyResources({ resources }: { resources: readonly Resource[] }): JSX.Element | null {
+  if (resources.length === 0) return null
+  return (
+    <span className="pb-tally-res">
+      {RESOURCES.filter((r) => resources.includes(r)).map((r) => (
+        <span key={r}>
+          <img src={asset(`game-assets/icon/${r.toLowerCase()}.webp`)} alt={r} />×{resources.filter((x) => x === r).length}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/**
+ * Where a player's Captives came from, and what of them are the resources Green Vault put there.
+ */
+function captivesHint({ captiveResources }: FactionBoard): string {
+  const from = 'from securing and taxing others'
+  if (captiveResources.length === 0) return from
+  const counts = RESOURCES.filter((r) => captiveResources.includes(r)).map((r) => `${captiveResources.filter((x) => x === r).length} ${r}`)
+  return `${from}, with ${counts.join(' and ')} by Green Vault, which count here and go back to the supply when Tyrant is scored`
 }
 
 /**

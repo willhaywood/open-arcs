@@ -278,6 +278,13 @@ before still ends after Act II. The engine has two hooks for it, which the base 
 Fence is used once a turn for each printing held, which needs no gate: it only adds an option, for a
 campaign player with two of them, and the base game has one. The base game's rules are the same.
 
+Version 37 builds the third "C" fate, the Guardian ([30](30-act-three.md) section 6.4), for a game
+that begins under it. With three built, a game of three goes on into Act III, and one begun under 36
+or before still ends after Act II. The engine's ambitions can now be more than the base game's five:
+a sixth, Edenguard, joins `state.ambitions` in the Guardian's setup and in no other game, with its
+count from a new hook, `ambitionCount`. Captives can be resource tokens too, which only the
+Guardian's lore puts there. An older journal has neither, and the base game's rules are the same.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

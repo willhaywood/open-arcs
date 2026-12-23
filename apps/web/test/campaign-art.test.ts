@@ -188,6 +188,7 @@ describe('campaign art', () => {
     const built: Record<number, readonly string[]> = {
       17: ['f17/f17-02.webp', 'f17/f17-03.webp'],
       19: ['f19/f19-02.webp', 'f19/f19-03.webp', 'f19/f19-04.webp'],
+      20: ['f20/f20-02.webp', 'f20/f20-03.webp', 'f20/f20-04.webp'],
     }
     expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f)).sort()).toEqual(
       [17, 18, 19, 20, 21, 22, 23, 24]

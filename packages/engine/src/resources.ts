@@ -10,6 +10,7 @@
  * Tokens beyond capacity overflow and must be resolved.
  */
 
+import { Location } from './ids.js'
 import type { FactionId, LocationId } from './ids.js'
 import type { EntityId, Tracker } from './tracker.js'
 import { contentsOf, move, place, register } from './tracker.js'
@@ -220,6 +221,16 @@ export function gain(
    */
   if (overflow === undefined) return { tracker, gained: false, overflowed: false }
   return { tracker: move(tracker, token, overflow), gained: false, overflowed: true }
+}
+
+/**
+ * The resources in a faction's Captives box, beside the pieces there. The base game puts none in
+ * it, and no pile for them is registered: a mode that does (the campaign's Green Vault) registers
+ * one, at the box's own location. Each counts for Tyrant as a Captive does, and goes back to the
+ * supply as Tyrant is scored (`rules/ambitions.ts`). They are in no slot, so nothing spends them.
+ */
+export function captiveTokens(tracker: Tracker, f: FactionId): readonly EntityId[] {
+  return tracker.contents.get(Location.captives(f)) ?? []
 }
 
 /** Tokens waiting in a faction's overflow, which must be resolved before play continues. */

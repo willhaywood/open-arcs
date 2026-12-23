@@ -19,6 +19,7 @@
 import { COMMONWEALTH, actPowerOf, commonwealthOn, finalRanking, fateOf, objectiveOf, resolutionOf } from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
 import {
+  ADDED_AMBITIONS,
   AMBITIONS,
   FACTION_IDS,
   StartChapter,
@@ -162,7 +163,7 @@ export function chapterFollows(prev: GameState, { state, continue: c }: RuleResu
 }
 
 const F = `(${FACTION_IDS.join('|')})`
-const A = `(${AMBITIONS.join('|')})`
+const A = `(${[...AMBITIONS, ...ADDED_AMBITIONS].join('|')})`
 
 /* The scoring lines, verbatim from rules/ambitions.ts. */
 const WON = new RegExp(`^${F} won ${A} for (\\d+) power$`)
@@ -252,7 +253,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
   }
 
   const results: AmbitionResult[] = []
-  for (const ambition of AMBITIONS) {
+  for (const ambition of prev.ambitions) {
     const markers = prev.declared.filter((d) => d.ambition === ambition).map((d) => d.marker)
     if (markers.length === 0 && !awards.has(ambition) && !noOne.has(ambition)) continue
     results.push({

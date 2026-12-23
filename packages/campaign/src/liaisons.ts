@@ -23,6 +23,8 @@
  *     declaration. Guild Overseers' limit holds back the attach, a Prelude action, and not the
  *     gain, which is an ability.
  *   - An attached Liaison goes to whoever secures the card it is attached to (p27).
+ *   - With the Guardian's sixth ambition in play, a Liaison that declares Tycoon may declare
+ *     Edenguard in its place (docs/30 section 6.4). Each is its own line in the Prelude.
  *   - Guild Overseers' search is a choice among the Guild cards of both piles, and the deck is
  *     shuffled whenever it held a card. The choice shows the deck to the securer alone on screen
  *     (section 12, ruling 5).
@@ -37,6 +39,7 @@
  */
 
 import {
+  AMBITION_STRENGTH,
   BACK,
   Continue as C,
   CourtPile,
@@ -49,6 +52,7 @@ import {
   ResourceSlot,
   WEAPONS_LIAISONS,
   afterDeclarePeek,
+  ambitionsForStrength,
   contentsOf,
   courtCard,
   gain,
@@ -188,26 +192,52 @@ export function performLiaisonTake(state: GameState, action: Action): RuleResult
 export function liaisonPreludes(state: GameState, faction: FactionId, then: Action): readonly Action[] {
   if (state.hooks.mayUseGuildActions?.(state, faction) === false) return []
   if (state.ambitionable.length === 0 || recoverSlots(state).length === 0) return []
-  // A Liaison only declares its own ambition, so one whose ambition its holder may not declare is
-  // not offered (`RuleHooks.mayDeclare`).
-  return LIAISONS.filter((l) => hasGuild(state, faction, l.id) && mayDeclare(state, faction, l.ambition)).map((l) => ({
-    type: 'campaign/liaison',
-    faction,
-    card: l.id,
-    then,
-    label: `${l.name}: attach it to a Court card with no agents to declare ${l.ambition}`,
-  }))
+  // A Liaison only declares its own ambition, or one a mode has put in its place, so what its
+  // holder may not declare is not offered (`RuleHooks.mayDeclare`).
+  return LIAISONS.filter((l) => hasGuild(state, faction, l.id)).flatMap((l) =>
+    declaredBy(state, l)
+      .filter((ambition) => mayDeclare(state, faction, ambition))
+      .map((ambition) => ({
+        type: 'campaign/liaison',
+        faction,
+        card: l.id,
+        ...inPlaceOf(l, ambition),
+        then,
+        label: `${l.name}: attach it to a Court card with no agents to declare ${ambition}`,
+      })),
+  )
+}
+
+/**
+ * What a Liaison may declare: the ambition it prints, and any a mode has that is declared for it.
+ */
+const declaredBy = (state: GameState, { ambition }: Liaison): readonly Ambition[] =>
+  ambitionsForStrength(AMBITION_STRENGTH[ambition], state.ambitions)
+
+/** An action's ambition, said only where it is not the one the Liaison prints. */
+const inPlaceOf = (l: Liaison, ambition: Ambition): { readonly ambition?: Ambition } =>
+  ambition === l.ambition ? {} : { ambition }
+
+/** The ambition a Liaison's action declares: the one it says, or else the one the card prints. */
+function ambitionOf(state: GameState, action: Action): Ambition {
+  const l = liaison(action['card'] as string)
+  const ambition = (action['ambition'] as Ambition | undefined) ?? l.ambition
+  if (!declaredBy(state, l).includes(ambition)) throw new Error(`${l.name} does not declare ${ambition}`)
+  return ambition
 }
 
 /** The Liaison picked: which Court card to attach it to, or Cancel, back to the Prelude. */
 export function performLiaison(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const { id, name, ambition } = liaison(action['card'] as string)
+  const l = liaison(action['card'] as string)
+  const { id, name } = l
+  const ambition = ambitionOf(state, action)
   const then = action['then'] as Action
   if (!hasGuild(state, faction, id)) throw new Error(`${faction} does not hold ${name}`)
   const options: Action[] = recoverSlots(state).map((slot) => {
     const host = contentsOf(state.courtCards, CourtPile.slot(slot))[0]!
-    return { type: 'campaign/liaison-attach', faction, card: id, slot, then, label: `Attach ${name} to ${courtCard(host).name}` }
+    const label = `Attach ${name} to ${courtCard(host).name}`
+    return { type: 'campaign/liaison-attach', faction, card: id, slot, ...inPlaceOf(l, ambition), then, label }
   })
   const cancel: Action = { type: 'action/skip', faction, then, label: 'Cancel' }
   return { state, continue: C.ask(faction, [...options, cancel], `${name}: attach it to a Court card with no agents to declare ${ambition}`) }
@@ -221,7 +251,8 @@ export function performLiaison(state: GameState, action: Action): RuleResult {
  */
 export function performLiaisonAttach(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const { id, name, ambition } = liaison(action['card'] as string)
+  const { id, name } = liaison(action['card'] as string)
+  const ambition = ambitionOf(state, action)
   const slot = action['slot'] as number
   const then = action['then'] as Action
   if (!hasGuild(state, faction, id)) throw new Error(`${faction} does not hold ${name}`)

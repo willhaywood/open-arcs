@@ -469,6 +469,12 @@ export interface CampaignState {
    */
   readonly arsenal: ArsenalKept | undefined
   /**
+   * Green Vault's holder and the Material and Fuel in their slots they are not asked about: what
+   * they held as they gained the card, and what they chose to keep (`guardian.ts`). Undefined while
+   * nobody holds it, as in every game without it.
+   */
+  readonly vault: VaultKept | undefined
+  /**
    * The players whose cities the Oath of Peace sent home, to settle their slots, and what play was
    * about to do when the first was asked (`peacekeeper.ts`). Undefined at every other time.
    */
@@ -533,6 +539,12 @@ export interface FeudalNote {
 
 /** The Weapons Arsenal Keepers' holder has and was not asked about (`peacekeeper.ts`). */
 export interface ArsenalKept {
+  readonly holder: FactionId
+  readonly kept: readonly string[]
+}
+
+/** The Material and Fuel Green Vault's holder has and is not asked about (`guardian.ts`). */
+export interface VaultKept {
   readonly holder: FactionId
   readonly kept: readonly string[]
 }
@@ -643,6 +655,7 @@ const NOT_STARTED: CampaignState = {
   scrappedEdicts: undefined,
   edicts: undefined,
   arsenal: undefined,
+  vault: undefined,
   oathSettles: undefined,
   seats: undefined,
   feudal: undefined,

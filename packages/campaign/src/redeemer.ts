@@ -56,14 +56,12 @@ import {
   hasLore,
   isResourceToken,
   mayDeclare,
-  metric,
   move,
   parseResourceToken,
   planetResource,
   provokeOutrage,
   remove,
   resourcesHad,
-  rivalHoldings,
   rules,
   slotKeys,
   slotOwner,
@@ -77,6 +75,7 @@ import { onTop } from './effects.js'
 import type { Advance, FateAct } from './fate-acts.js'
 import { hoardTokens } from './pirate.js'
 import { campaignState, withCampaignState } from './state.js'
+import { isWinning } from './winning.js'
 
 /** Where the objective marker starts, by the number of players. */
 export const REDEEMER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 16, 3: 14, 4: 12 }
@@ -158,12 +157,6 @@ export function ireForbidsTax(state: GameState, faction: FactionId, system: Syst
 }
 
 // --- The objective -------------------------------------------------------------------------------
-
-/** Whether a player would win an ambition were it scored now: the most by their own count, untied. */
-export function isWinning(state: GameState, faction: FactionId, ambition: Ambition): boolean {
-  const mine = metric(state, faction, ambition)
-  return mine > 0 && rivalHoldings(state, faction, ambition).every((theirs) => theirs < mine)
-}
 
 const keeperDeclared = (state: GameState): boolean => state.declared.some((d) => d.ambition === 'Keeper')
 

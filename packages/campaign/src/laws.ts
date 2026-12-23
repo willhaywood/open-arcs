@@ -64,6 +64,7 @@ import { campaignDeck } from './events.js'
 import { overseersSearch } from './fate-acts.js'
 import { advance } from './fates.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
+import { edenguardCount, noteVault, tycoonsForbid, tycoonsForbidTax, vaultBeforeSettle, vaultHolding } from './guardian.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { monopolyKeeps, warProfiteering } from './monopolies.js'
@@ -195,7 +196,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * resources still add to your ambitions" (p27). Not a law: the Pirate Hoard's resources count
    * toward its holder's ambitions, as its card reminds (`pirate.ts`), so does the Psionic on the
    * Well of Empathy, held as in a slot (`pacifist.ts`), and the Weapons on Arsenal Keepers are
-   * frozen and its holder's (`peacekeeper.ts`).
+   * frozen and its holder's (`peacekeeper.ts`), and so are the Material and Fuel in the Captives of
+   * Green Vault's (`guardian.ts`).
    */
   alsoHolds(state, faction, resource) {
     const held = [
@@ -204,6 +206,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
       hoardHolding(state, faction, resource),
       wellHolding(state, faction, resource),
       arsenalHolding(state, faction, resource),
+      vaultHolding(state, faction, resource),
     ].filter((n) => n !== undefined)
     return held.length === 0 ? undefined : held.reduce((a, b) => a + b, 0)
   },
@@ -213,6 +216,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // resources and cards" (`monopolies.ts`).
   keepsSupply: monopolyKeeps,
   warlordCountsWeapons: warProfiteering,
+
+  // Edenguard Ambition: "There is now a new ambition, Edenguard: control the most Fuel and Material
+  // planets" (`guardian.ts`).
+  ambitionCount: edenguardCount,
 
   // Not a law: the Relic Cartel's discard after scoring is at the same time as the Redeemer's
   // scrap, and may come after it (`redeemer.ts`).
@@ -271,8 +278,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   stealInto: (state, thief, token, then) => stealIntoHoard(state, thief, token, then) ?? stealIntoArsenal(state, thief, token, then),
 
   // Not a law: a Weapon Arsenal Keepers' holder takes is asked onto the card before their slots are
-  // settled, so that one with no slot to go to may be kept there (`peacekeeper.ts`).
-  beforeSettle: arsenalBeforeSettle,
+  // settled, so that one with no slot to go to may be kept there (`peacekeeper.ts`). So are the
+  // Material and Fuel Green Vault's holder takes, into their Captives (`guardian.ts`).
+  beforeSettle: (state, faction, then) => arsenalBeforeSettle(state, faction, then) ?? vaultBeforeSettle(state, faction, then),
 
   // Not a law: Well of Empathy, "You may hold any number of Psionic on this card", so it is a place
   // to arrange them in. And "When defending in battle, if you take Trophies, return them", which
@@ -284,9 +292,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // (`warden.ts`).
   razeProvokes: feudalRaze,
 
-  // Frozen resources, on the Imperial Trust, the Merchant League and Arsenal Keepers: "Rivals can
-  // steal and take frozen resources" (p21, p27; `edicts.ts`). The first two have no raid cost, so
-  // a raid takes none of theirs.
+  // Frozen resources, on the Imperial Trust, the Merchant League and Arsenal Keepers and in Green
+  // Vault: "Rivals can steal and take frozen resources" (p21, p27; `edicts.ts`). Only Arsenal
+  // Keepers has a raid cost, so a raid takes none of the others'.
   alsoStealable: (state, faction) => {
     const frozen = frozenOf(state, faction)
     return frozen.length === 0 ? undefined : frozen
@@ -349,10 +357,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: Oath of Peace, "You cannot declare Warlord, and you gain no Power from scoring it"
   // (`peacekeeper.ts`). And Doctrinal Faith: an ambition whose Ideal is not the Doctrine's cannot be
   // declared on the turn of a Faithful card (`doctrine.ts`). And Ire of the Keepers: "You cannot
-  // declare the Keeper ambition" (`redeemer.ts`).
+  // declare the Keeper ambition" (`redeemer.ts`). And Ire of the Tycoons: "You cannot declare
+  // Tycoon, and you cannot gain Power from scoring it" (`guardian.ts`).
   mayDeclare: (state, faction, ambition) =>
-    oathForbids(state, faction, ambition) ?? ireForbids(state, faction, ambition) ?? idealForbids(state, faction, ambition),
-  scoresPower: oathForbids,
+    oathForbids(state, faction, ambition) ??
+    ireForbids(state, faction, ambition) ??
+    tycoonsForbid(state, faction, ambition) ??
+    idealForbids(state, faction, ambition),
+  scoresPower: (state, faction, ambition) => oathForbids(state, faction, ambition) ?? tycoonsForbid(state, faction, ambition),
 
   // Commonwealth Ambition: "All Members of the Commonwealth combine ambition values into the
   // Commonwealth to determine place for gaining Power", in the ambition its marker is on
@@ -368,8 +380,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // text, which may make its holder a Regent (`command-chaos.ts`). And not laws: Oath of Peace,
   // "Return every Trophy you gain, except Blight", its owner settling a city sent home, and a
   // Weapon Arsenal Keepers' holder takes without a question of slots, asked about before play goes
-  // on (`peacekeeper.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the
-  // map, before anything reads it (`warden.ts`).
+  // on (`peacekeeper.ts`). And the Material and Fuel Green Vault's holder has and did not take
+  // (`guardian.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the map,
+  // before anything reads it (`warden.ts`).
   interrupt: (state, next) =>
     settleSeats(state, next) ??
     settleGolems(state, next) ??
@@ -380,7 +393,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     afterChaos(buryRogueAdmiralsOfOutlaws(state, next), next) ??
     keepOath(state, next) ??
     settleOath(state, next) ??
-    catchArsenal(state, next),
+    catchArsenal(state, next) ??
+    noteVault(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
@@ -624,8 +638,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     return array || fief ? true : undefined
   },
 
-  // Not a law: Ire of the Keepers, on a Relic planet its holder does not control (`redeemer.ts`).
-  mayTaxLoyal: ireForbidsTax,
+  // Not a law: Ire of the Keepers, on a Relic planet its holder does not control (`redeemer.ts`),
+  // and Ire of the Tycoons, on a Material or Fuel planet (`guardian.ts`).
+  mayTaxLoyal: (state, faction, s) => ireForbidsTax(state, faction, s) ?? tycoonsForbidTax(state, faction, s),
 
   /*
    * Imperial Authority: "(Don't take Captives.)" That is said of the tax the card allows. Where

@@ -18,6 +18,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  AMBITIONS,
   ARSENAL_KEEPERS,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
@@ -41,6 +42,7 @@ import {
   attachedTo,
   battleFleet,
   canCatapult,
+  captiveTokens,
   contentsOf,
   courtCard,
   freeSlots,
@@ -178,7 +180,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1695,6 +1697,55 @@ describe('the Magnate\'s saves', () => {
     // Done there leaves 2 to go, and the campaign's last chapter is counted on Power.
     const done = applyExternal(wins.result, wins.actions[1]!, registry)
     expect(done.continue).toMatchObject({ kind: 'gameOver', reason: expect.not.stringContaining('final objective complete') })
+  })
+
+  it('the Guardian in Act III: the setup, Edenguard to declare, the vault to fill, and a chapter and a campaign to score', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'guardian')!
+      return { result, who, actions: result.continue.actions, left: objectiveOf(result.state, who) }
+    }
+    // A game of two with no development option, on the last of the Guardian's Resettle.
+    const setup = asked('guardian-setup.json')
+    expect([setup.result.state.act, setup.result.state.chapter, setup.left]).toEqual([3, 0, undefined])
+    expect(setup.result.state.ambitions).toEqual(AMBITIONS)
+    const begun = applyExternal(setup.result, setup.actions[0]!, registry).state
+    expect([begun.chapter, objectiveOf(begun, setup.who)]).toEqual([1, 20])
+    expect(begun.ambitions).toEqual(['Tycoon', 'Edenguard', ...AMBITIONS.slice(1)])
+    expect(begun.outraged[setup.who]).toEqual(expect.arrayContaining(['Material', 'Fuel']))
+    expect(begun.log).toContain('2 Material and 2 Fuel on the Tycoon box went back to the supply')
+
+    // The others are games of three, which go on into Act III with no option too.
+    const declare = asked('guardian-declare.json')
+    expect(declare.result.state.factions).toHaveLength(3)
+    expect(campaignState(declare.result.state).dealUnbuiltFates).toBe(false)
+    expect(declare.result.continue).toMatchObject({ faction: declare.who })
+    expect(declare.actions.flatMap((a) => (a['ambition'] === undefined ? [] : [a['ambition']]))).toEqual(['Edenguard'])
+    const declared = applyExternal(declare.result, declare.actions.find((a) => a['ambition'] === 'Edenguard')!, registry).state
+    expect(declared.declared.map((d) => d.ambition)).toContain('Edenguard')
+
+    const vault = asked('guardian-vault.json')
+    expect(vault.actions.map((a) => a['label'])).toEqual([
+      'Put 3 Material in your Captives',
+      'Put 2 Material in your Captives',
+      'Put 1 Material in your Captives',
+      'Keep them all',
+    ])
+    const held = (state: GameState): number => captiveTokens(state.resources, vault.who).length
+    const had = held(vault.result.state)
+    expect(vault.actions.map((a) => held(applyExternal(vault.result, a, registry).state) - had)).toEqual([3, 2, 1, 0])
+
+    // 1 for the Fuel in their Captives, with Tyrant won, and 1 for each of their 2 planets.
+    const chapter = asked('guardian-chapter.json')
+    expect([captiveTokens(chapter.result.state.resources, chapter.who).length, chapter.left]).toEqual([1, 18])
+    const scored = chapter.actions.map((a) => applyExternal(chapter.result, a, registry).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+    expect(objectiveOf(scored, chapter.who)).toBe(15)
+    expect(captiveTokens(scored.resources, chapter.who)).toEqual([])
+
+    const wins = asked('guardian-wins.json')
+    const over = wins.actions.map((a) => applyExternal(wins.result, a, registry)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

@@ -29,6 +29,7 @@ import type { FactionId, LocationId } from '../ids.js'
 import { hasTrait } from '../leaders.js'
 import {
   ResourceSlot,
+  captiveTokens,
   countResource,
   heldTokens,
   isResourceToken,
@@ -40,9 +41,13 @@ import { AMBITIONS } from '../state.js'
 import type { Ambition, AmbitionMarker, AmbitionPlaces, AmbitionWin, GameState, ScoringGroup } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 
-/** Card strength that declares each ambition; a 7 declares any. Exported so the AI reads it here. */
+/**
+ * Card strength that declares each ambition; a 7 declares any. Exported so the AI reads it here.
+ * One a mode adds has that of the ambition it is declared in place of, as its tile prints.
+ */
 export const AMBITION_STRENGTH: Readonly<Record<Ambition, number>> = {
   Tycoon: 2,
+  Edenguard: 2,
   Tyrant: 3,
   Warlord: 4,
   Keeper: 5,
@@ -72,10 +77,12 @@ export function chapterAmbitionable(chapter: number): AmbitionMarker[] {
   return MARKERS.slice(start, start + 3)
 }
 
-/** Which ambitions a card of this strength may declare. */
-export function ambitionsForStrength(strength: number): readonly Ambition[] {
-  if (strength === 7) return AMBITIONS
-  return AMBITIONS.filter((a) => AMBITION_STRENGTH[a] === strength)
+/**
+ * Which ambitions a card of this strength may declare, `among` those the game has: the base five.
+ */
+export function ambitionsForStrength(strength: number, among: readonly Ambition[] = AMBITIONS): readonly Ambition[] {
+  if (strength === 7) return among
+  return among.filter((a) => AMBITION_STRENGTH[a] === strength)
 }
 
 /** What `metric` reads — widened so a bot's `ObservedState` satisfies it too. See `SlotView`. */
@@ -142,12 +149,14 @@ export function metric(state: MetricView, faction: FactionId, ambition: Ambition
     case 'Empath':
       return held('Psionic') + cartelSupply(state, faction, 'Psionic')
     case 'Tyrant':
-      return contentsOf(state.figures, Location.captives(faction)).length
+      return contentsOf(state.figures, Location.captives(faction)).length + captiveTokens(state.resources, faction).length
     case 'Warlord': {
       const trophies = contentsOf(state.figures, Location.trophies(faction)).length
       const armed = (state as Partial<GameState>).hooks?.warlordCountsWeapons?.(state as GameState) === true
       return armed ? trophies + held('Weapon') + cartelSupply(state, faction, 'Weapon') : trophies
     }
+    case 'Edenguard':
+      return (state as Partial<GameState>).hooks?.ambitionCount?.(state as GameState, faction, ambition) ?? 0
   }
 }
 
@@ -289,7 +298,9 @@ function performCheckDeclare(
   // The card just led, read from the lead: a mode may let it declare any ambition (`declaresAny`).
   const led = state.lead?.cardId
   const eligible = (
-    led !== undefined && state.hooks.declaresAny?.(state, led) === true ? AMBITIONS : ambitionsForStrength(strength)
+    led !== undefined && state.hooks.declaresAny?.(state, led) === true
+      ? state.ambitions
+      : ambitionsForStrength(strength, state.ambitions)
   ).filter((a) => mayDeclare(state, faction, a))
   // An ambition can only be declared while a marker is available this chapter.
   const canDeclare = eligible.length > 0 && state.ambitionable.length > 0
@@ -919,12 +930,17 @@ function performScore(state: GameState): RuleResult {
    * Without this, trophies and captives accumulate for the whole game, so a lead in either becomes
    * permanent and Warlord/Tyrant turn into runaways the real game deliberately resets each chapter.
    * Resources are conspicuously *not* part of this step: they are never returned at chapter end,
-   * which is why nothing here touches them.
+   * which is why nothing here touches them. But for those a mode has let a player put in their
+   * Captives box (`captiveTokens`), which are Captives, and go back to the supply with the rest.
    */
   let figures = state.figures
+  let resources = state.resources
   if (scored.has('Warlord')) figures = returnPile(figures, state.factions, Location.trophies)
-  if (scored.has('Tyrant')) figures = returnPile(figures, state.factions, Location.captives)
-  if (figures !== state.figures) {
+  if (scored.has('Tyrant')) {
+    figures = returnPile(figures, state.factions, Location.captives)
+    for (const f of state.factions) for (const token of captiveTokens(resources, f)) resources = spendToken(resources, token)
+  }
+  if (figures !== state.figures || resources !== state.resources) {
     const kinds = [
       ...(scored.has('Warlord') ? ['trophies'] : []),
       ...(scored.has('Tyrant') ? ['captives'] : []),
@@ -933,7 +949,7 @@ function performScore(state: GameState): RuleResult {
   }
 
   return {
-    state: applyCartels(applyLavish({ ...state, power, winners, ambitionWins, ambitionPlaces, log, figures })),
+    state: applyCartels(applyLavish({ ...state, power, winners, ambitionWins, ambitionPlaces, log, figures, resources })),
     continue: C.then(CheckWin()),
   }
 }

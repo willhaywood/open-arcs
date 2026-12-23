@@ -7,9 +7,9 @@
  * a line that matches nothing is ignored, and the section ends at the next chapter's deal.
  */
 
-import { WAR_PROFITEERING, campaignOptions, fatesForSeats, withCampaignState } from '@arcs/campaign'
-import { Location, StartChapter, contentsOf, defaultRegistry, move, parseFigureId, slotsOf, startGame, supplyOf } from '@arcs/engine'
-import type { Continue, FactionId, GameState } from '@arcs/engine'
+import { EDENGUARD_AMBITION, WAR_PROFITEERING, campaignOptions, fatesForSeats, greenPlanets, withCampaignState } from '@arcs/campaign'
+import { Location, StartChapter, contentsOf, defaultRegistry, move, moveAll, parseFigureId, register, slotsOf, startGame, supplyOf } from '@arcs/engine'
+import type { Ambition, Continue, FactionId, GameState } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -224,6 +224,27 @@ describe('what each player held as an ambition was counted', () => {
   it('says Weapons apart from Trophies under War Profiteering, and only then', () => {
     expect(rows(table(true), 'Warlord')).toEqual(['red: 3 | 2 trophies Weapon ×1'])
     expect(rows(table(false), 'Warlord')).toEqual(['red: 2 | 2 trophies'])
+  })
+
+  it("reads an ambition a mode adds, and counts Edenguard in planets, and a vault's resources as Captives", () => {
+    const base = table(false)
+    const fuel = supplyOf(base.resources, 'Fuel').slice(0, 2)
+    const state = withCampaignState(
+      {
+        ...base,
+        ambitions: base.ambitions.flatMap((a): readonly Ambition[] => (a === 'Tycoon' ? [a, 'Edenguard'] : [a])),
+        resources: moveAll(register(base.resources, Location.captives('red')), fuel, Location.captives('red')),
+        declared: (['Edenguard', 'Tyrant'] as const).map((ambition) => ({ ambition, marker: { high: 5, low: 3 }, round: 1 })),
+      },
+      { laws: [EDENGUARD_AMBITION] },
+    )
+    const next = { ...state, log: [...state.log, 'red won Edenguard for 5 power', 'red won Tyrant for 5 power', 'Chapter cleanup: all captives returned'] }
+    const report = buildChapterReport(state, next)
+    expect(report.results.map((x) => [x.ambition, x.awards.map((a) => a.power)])).toEqual([['Edenguard', [5]], ['Tyrant', [5]]])
+    const planets = greenPlanets(state, 'red').length
+    expect(planets).toBeGreaterThan(0)
+    expect(rows(state, 'Edenguard')).toContain(`red: ${planets} | ${planets === 1 ? '1 planet' : `${planets} planets`}`)
+    expect(rows(state, 'Tyrant')).toEqual(['red: 2 | 2 captives'])
   })
 
   it("counts a Monopoly's supply as its holder's", () => {

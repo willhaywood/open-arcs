@@ -201,7 +201,7 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
  * any, or the trophy/captive tallies for Warlord and Tyrant (no icon art exists for those —
  * the number is the figure). A resource is counted wherever the player had it, on their cards and
  * in a supply that was theirs too. Under War Profiteering, what Warlord counts past the Trophies is
- * Weapons.
+ * Weapons. Captives count the resources Green Vault put with them, and Edenguard is of planets.
  */
 export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Element | null {
   if (r.holdings.length === 0) return null
@@ -213,6 +213,8 @@ export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): J
           <i className="il-dot" style={{ background: colorOf(h.faction) }} />
           {r.ambition === 'Warlord' ? (
             <WarlordHolding value={h.value} trophies={contentsOf(prev.figures, Location.trophies(h.faction)).length} />
+          ) : r.ambition === 'Edenguard' ? (
+            <span>{h.value === 1 ? '1 planet' : `${h.value} planets`}</span>
           ) : resources === undefined ? (
             <span>{h.value} captives</span>
           ) : (

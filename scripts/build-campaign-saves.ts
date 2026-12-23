@@ -78,6 +78,8 @@ import {
   golemsInPlay,
   hoardTokens,
   inFiefOf,
+  greenPlanets,
+  guardedNow,
   isWinning,
   leagueTokens,
   membersOf,
@@ -125,6 +127,7 @@ import {
   UNSTABLE_WARRIOR,
   WEAPONS_LIAISONS,
   applyExternal,
+  captiveTokens,
   attachedCards,
   attachedTo,
   canCatapult,
@@ -1146,8 +1149,8 @@ function mostWorth(r: RuleResult, faction: FactionId, depth: number, worth: Wort
 
 /**
  * The seeded player, but they take the answer that leads to the position of the most `worth`, where
- * any does better than none: an Overlord's `feared`, or a Redeemer's `gathered`. It tries `most` of
- * the answers, and `depth` more after each.
+ * any does better than none: an Overlord's `feared`, a Redeemer's `gathered` or a Guardian's
+ * `treasured`. It tries `most` of the answers, and `depth` more after each.
  */
 function ruling(ask: Ask, r: RuleResult, seed: number, i: number, worth: Worth, most = 16, depth = 2): Action {
   let best: { action: Action; value: number } | undefined
@@ -1313,6 +1316,100 @@ function redeemer(): Parked[] {
     }
   }
   throw new Error(`no Redeemer won by a scrap, after: ${[setup, edict, declare, scrap].map((s) => s?.file).join(', ')}`)
+}
+
+/** The Guardian, in Act III. */
+const guardianOf = (state: GameState): FactionId | undefined =>
+  state.act === 3 ? state.factions.find((f) => campaignState(state).fates[f] === 'guardian') : undefined
+
+/**
+ * What a position is worth to the Guardian: their planets and vault, a chapter's advance, wins and
+ * Power.
+ */
+function treasured(state: GameState, faction: FactionId): number {
+  const winning = state.declared.filter((d) => isWinning(state, faction, d.ambition)).length
+  const held = greenPlanets(state, faction).length * 8 + captiveTokens(state.resources, faction).length * 12
+  return held + winning * 15 + (guardedNow(state, faction)?.by ?? 0) * 6 + (state.power[faction] ?? 0)
+}
+
+/**
+ * The seeded player, but the Guardian puts all they take in the vault, and plays for more as
+ * `gathering` does.
+ */
+function keeping(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  if (ask.actions[0]!.type === 'campaign/vault') return ask.actions[0]!
+  const plays = guardianOf(r.state) === ask.faction && ask.actions.length > 1 && !/^(battle|vox|court)/.test(ask.actions[0]!.type)
+  return plays ? ruling(ask, r, seed, i, treasured, 10, 1) : summiteer(ask, seed, i)
+}
+
+/**
+ * The Guardian (docs/30 PR C3). The setup is from a game of two, whose Tycoon box is emptied. The
+ * others are from games of three, which go on into Act III with no option once three "C" fates are
+ * built, and in which the Guardian plays for the vault and for planets: a question to declare that
+ * offers Edenguard and not Tycoon, to the Guardian; Green Vault's question for several resources;
+ * the end of a chapter that advances both counts; and the end of one that wins the campaign.
+ */
+function guardian(): Parked[] {
+  const takes = (ask: Ask): Action | undefined => ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'guardian')
+  const dealt = (factions: FactionId[], seed: number): NewGameOptions =>
+    recordRulesVersion(campaignOptions({ factions, seed, fates: fatesForSeats(factions) }))
+
+  let setup: Parked | undefined
+  const pair: FactionId[] = ['red', 'yellow']
+  for (let seed = 1; seed <= RARE_SEEDS && setup === undefined; seed++) {
+    const options = dealt(pair, seed)
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !(r.state.act === 3 && r.state.chapter > 0); i++) {
+      const ask = r.continue
+      const answer = takes(ask) ?? summiteer(ask, seed, i)
+      const last = r
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const back = said.map((line) => /^(.*) on the Tycoon box went back/.exec(line)?.[1]).find((x) => x !== undefined)
+      if (back === undefined) continue
+      setup = { file: 'guardian-setup.json', what: `Act III's setup: ${ask.faction}'s ${String(answer['label'])} sets up ${guardianOf(r.state)}, the Guardian, and ${back} on the Tycoon box go back to the supply`, seed, options, result: last }
+      break
+    }
+  }
+  if (setup === undefined) throw new Error('no Guardian of two came to its setup with a resource on the Tycoon box')
+
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  let declare: Parked | undefined
+  let vault: Parked | undefined
+  let chapter: Parked | undefined
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = dealt(trio, seed)
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = guardianOf(r.state)
+      if (r.state.act === 3 && r.state.chapter > 0 && who === undefined) break
+      const last = r
+      const parked = (file: string, what: string): Parked => ({ file, what, seed, options, result: last })
+      const when = `Act III, chapter ${r.state.chapter}`
+      const offers = ask.actions.filter((a) => a.type === 'ambition/declare').map((a) => String(a['ambition']))
+      if (ask.faction === who && offers.includes('Edenguard')) {
+        declare ??= parked('guardian-declare.json', `${when}: ${who}, the Guardian, has led a 2 and may declare Edenguard, and not Tycoon`)
+      }
+      const [first] = ask.actions
+      if (first!.type === 'campaign/vault' && ask.actions.length > 2) {
+        vault ??= parked('guardian-vault.json', `${when}: ${who}, the Guardian, has taken ${(['Material', 'Fuel'] as const).flatMap((x) => (first![x.toLowerCase()] === 0 ? [] : [`${String(first![x.toLowerCase()])} ${x}`])).join(' and ')}, and may put any of them in their Captives`)
+      }
+      const answer = takes(ask) ?? keeping(ask, r, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const advanced = said.map((line) => /advanced their objective (\d+) for (.* in their Captives .* controlling .*): (\d+) to go$/.exec(line)).find((x) => x != null)
+      if (advanced != null && r.continue.kind !== 'gameOver') {
+        const [, by, why, left] = advanced
+        chapter ??= parked('guardian-chapter.json', `the end of ${when}: ${press} scores it, and ${who}, the Guardian, advances their objective ${by} for ${why}, with ${left} to go`)
+      }
+      if (r.continue.kind !== 'gameOver' || !r.continue.reason.includes('final objective') || !r.continue.winners.includes(who!)) continue
+      if (declare === undefined || vault === undefined || chapter === undefined) continue
+      return [setup, declare, vault, chapter, parked('guardian-wins.json', `the end of ${when}: ${press} scores it, and ${who}, the Guardian, wins the campaign with their final objective complete`)]
+    }
+  }
+  throw new Error(`no Guardian won by the final objective, after: ${[declare, vault, chapter].map((s) => s?.file).join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -3767,7 +3864,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4102,6 +4199,15 @@ const readme = [
   'press Do not declare. `redeemer-scrap.json` is the question after a scoring, in a window over the',
   'board: scrap a Relic, or Done. `redeemer-wins.json` is the same game one Relic later, and the last',
   'one wins the campaign.',
+  '',
+  'The `guardian-` games have a player who took the Guardian for Act III, with no option.',
+  '`guardian-setup.json` is a game of two, on the last building to place as the Guardian resettles',
+  'their Flagship: the setup follows, and empties the Tycoon box. The others are games of three. In',
+  '`guardian-declare.json` the Guardian has led a 2 and may declare Edenguard, and Tycoon is closed to',
+  'them. `guardian-vault.json` is Green Vault\'s question, in a window over the board: put any of the',
+  'Material they took in their Captives, or keep it. In `guardian-chapter.json` and',
+  '`guardian-wins.json` the next click scores the chapter. The first advances the Guardian\'s objective',
+  'by both its counts, and the second wins them the campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

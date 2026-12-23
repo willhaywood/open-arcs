@@ -33,8 +33,10 @@
 import {
   Continue as C,
   Location,
+  RESOURCES,
   ResourceSlot,
   alsoBuildings,
+  captiveTokens,
   citiesInReserve,
   contentsOf,
   gain,
@@ -53,6 +55,7 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
+import { collectIntoVault, vaultFrozen, vaultTakes } from './guardian.js'
 import { leagueHolder, leagueTokens } from './magnate.js'
 import { arsenalFrozen, asksOnCollect, collectOntoArsenal, oathForbidsWar } from './peacekeeper.js'
 import { POLICIES, campaignState, edictInForce, isRegent, withCampaignState } from './state.js'
@@ -109,9 +112,10 @@ export function favorsOf(state: Pick<GameState, 'figures'>, holder: FactionId): 
 
 /**
  * A player's frozen resources, and where each is: the Imperial Trust's if they are the First
- * Regent, and the Merchant League's if they hold it. "Rivals can steal and take frozen
- * resources, including for the Imperial Demand" (p27). Neither place has a raid cost, so a raid
- * takes none of them (p21), while a steal such as Silver-Tongues' can (`RuleHooks.alsoStealable`).
+ * Regent, and the Merchant League's, Arsenal Keepers' and Green Vault's if they hold the card.
+ * "Rivals can steal and take frozen resources, including for the Imperial Demand" (p27). Only
+ * Arsenal Keepers has a raid cost, so a raid takes none of the others' (p21), while a steal such as
+ * Silver-Tongues' can (`RuleHooks.alsoStealable`).
  */
 export function frozenOf(state: GameState, faction: FactionId): readonly { token: string; from: string }[] {
   const trust = campaignState(state).firstRegent === faction ? trustTokens(state) : []
@@ -120,6 +124,7 @@ export function frozenOf(state: GameState, faction: FactionId): readonly { token
     ...trust.map((token) => ({ token, from: 'Imperial Trust' })),
     ...league.map((token) => ({ token, from: 'Merchant League' })),
     ...arsenalFrozen(state, faction),
+    ...vaultFrozen(state, faction),
   ]
 }
 
@@ -353,6 +358,14 @@ function demandOffers(state: GameState, faction: FactionId, payer: FactionId, th
       })
     }
   }
+  // A resource in the payer's Captives box is a Captive, frozen or not (`guardian.ts`).
+  const held = captiveTokens(state.resources, payer)
+  for (const resource of RESOURCES) {
+    const captive = held.find((id) => parseResourceToken(id).resource === resource)
+    if (captive !== undefined) {
+      offers.push({ type: 'campaign/collect', faction, payer, captive, then, label: take(`${resource} captive`) })
+    }
+  }
   return offers
 }
 
@@ -458,6 +471,24 @@ export function performCollect(state: GameState, action: Action): RuleResult {
     if (arsenal !== undefined && !asksOnCollect(state, faction, payer, resource)) {
       throw new Error(`${faction} may not put this ${resource} on Arsenal Keepers`)
     }
+    // Green Vault says the same of Material and Fuel, and its holder's Captives (`guardian.ts`).
+    const vault = action['vault'] as boolean | undefined
+    if (vault === undefined && vaultTakes(state, faction, payer, resource)) {
+      return {
+        state,
+        continue: C.ask(
+          faction,
+          [
+            { ...action, vault: true, label: `Put the ${resource} in your Captives` },
+            { ...action, vault: false, label: `Put the ${resource} in the Imperial Trust` },
+          ],
+          `Green Vault: you are taking ${resource} for the Imperial Trust. Put it in your Captives instead?`,
+        ),
+      }
+    }
+    if (vault !== undefined && !vaultTakes(state, faction, payer, resource)) {
+      throw new Error(`${faction} may not put this ${resource} in their Captives`)
+    }
     const line =
       payer === faction
         ? `${faction} added ${resource} to the Imperial Trust`
@@ -465,8 +496,21 @@ export function performCollect(state: GameState, action: Action): RuleResult {
           ? `${faction} collected ${resource} from ${payer}'s ${frozen.from} for the Imperial Trust`
           : `${faction} collected ${resource} from ${payer} for the Imperial Trust`
     if (arsenal === true) return { state: collectOntoArsenal(said(state, line), faction, token), continue: C.then(then) }
+    if (vault === true) return { state: collectIntoVault(said(state, line), faction, token), continue: C.then(then) }
     return {
       state: { ...said(state, line), resources: move(state.resources, token, TRUST) },
+      continue: C.then(then),
+    }
+  }
+
+  const captive = action['captive'] as string | undefined
+  if (captive !== undefined) {
+    if (!captiveTokens(state.resources, payer).includes(captive)) throw new Error(`${payer} holds no such captive: ${captive}`)
+    return {
+      state: {
+        ...said(state, `${faction} collected a ${parseResourceToken(captive).resource} captive from ${payer}`),
+        resources: move(state.resources, captive, Location.captives(faction)),
+      },
       continue: C.then(then),
     }
   }

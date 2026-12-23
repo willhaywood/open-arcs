@@ -1579,15 +1579,29 @@ button {
   gap: 8px;
   overflow-y: auto;
 }
+/* Its size, and the place of everything on it, is `ambition-layout.ts`'s to say. */
 .ambition-panel {
   position: relative;
-  width: 100%;
-  aspect-ratio: 431 / 1224;
   flex: 0 0 auto;
 }
-.ambition-art {
+/* A piece of the board's art: a window on the whole of it, at the panel's width. */
+.ambition-slice {
+  position: absolute;
+  left: 0;
   width: 100%;
-  height: 100%;
+  overflow: hidden;
+}
+.ambition-art {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: block;
+}
+/* A mode's ambition, whose tile is drawn as another box of the same art. */
+.ambition-tile {
+  position: absolute;
+  left: 0;
+  width: 100%;
   display: block;
 }
 .amb-marker {
@@ -2433,6 +2447,21 @@ button {
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
+}
+/* Campaign: the resources among a tally's count (Green Vault's Captives). */
+.pb-tally-res {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 5px;
+  font-size: 10px;
+  vertical-align: middle;
+}
+.pb-tally-res > span {
+  display: inline-flex;
+  align-items: center;
+}
+.pb-tally-res img {
+  height: 13px;
 }
 /* --- mini variant --- */
 .pb-slots.mini {
@@ -6453,7 +6482,6 @@ button {
   position: absolute;
   left: 4%;
   width: 92%;
-  height: 15%;
   transform: translateY(-50%);
   border-radius: 4px;
   pointer-events: none;

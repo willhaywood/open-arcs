@@ -525,6 +525,8 @@ const MODAL = [
   'campaign/pirate-stash',
   // Campaign: whether a Weapon Arsenal Keepers' holder took goes onto the card. Two labels.
   'campaign/arsenal',
+  // Campaign: how many of the Material and Fuel Green Vault's holder took go into their Captives.
+  'campaign/vault',
   // Campaign: whether Tax Collectors takes the tax from an Outlaw's board. Two labels.
   'campaign/tax-collectors',
   /*

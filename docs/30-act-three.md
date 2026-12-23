@@ -1,8 +1,8 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 are built, on the defaults (section 4.12). The
-decisions of section 1 and the rulings of section 9 are open for the project owner, and each has a
-default, so no work waits on them. A design for the implementation sessions. It follows
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 and C3 are built, on the defaults (section 4.12).
+The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
+a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
 [28](28-pacifist-peacekeeper-warden.md) (the fates drawn for Act II),
 [27](27-act-one-resolutions.md) (applying a Resolution card) and [29](29-kept-fates.md) (a kept
@@ -577,6 +577,39 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `redeemer-setup.json`, `redeemer-edict.json`, `redeemer-declare.json`,
   `redeemer-scrap.json` and `redeemer-wins.json`, games of two with no option. The Cartel's order
   has none: thousands of played games did not come to it. The unit tests have it in both orders.
+
+**PR C3** (rules version 37), the Guardian, in `guardian.ts`:
+
+- **A game of three now plays Act III**, with no option, as three "C" fates are built. A game of
+  four still ends after Act II, and so does a game of three begun under 36 or before.
+- **The sixth ambition joins `state.ambitions`** in the Guardian's setup, after Tycoon, and every
+  way of declaring reads that list. `AMBITIONS` stays the base game's five. Its strength is
+  Tycoon's 2, its count is the hook `ambitionCount`, and it is scored by the code that scores the
+  others. The Naturalist's Blightkin is one more name in `ADDED_AMBITIONS`, with its own count.
+- **Each way of declaring offers it**: a lead of 2 or 7, Galactic Bards, the Material and Fuel
+  Liaisons (a second line of their Prelude), Populist Demands, Tycoon's Ambition, the Lesser
+  Regent's edict and the Founder's Commonwealth Ambition marker.
+- **An Ideal goes with it while there is one.** There are five Ideals, one for each printed
+  ambition, so a sixth ambition declared after all five are placed goes with none.
+- **A vault token is a token at the player's Captives**, beside the pieces there. `captiveTokens`
+  reads them, Tyrant's count adds them, and the return of Captives sends them to the supply.
+- **The question comes before the slots are settled**, once for all that a gain brought: how many of
+  each, or none. It is asked of Material and Fuel from any source: a tax, a gain, a steal or a gift.
+  One collected for the Imperial Trust is asked for in the collecting.
+- **Ruling 7 is built on its default.** A War Demand can take a vault token, and it goes to the
+  First Regent's own Captives. It counts there for Tyrant, and returns to the supply with the rest.
+- **What spends or gives a player's own Captives takes pieces only**: Press Gang, Execute, Tyrant's
+  Ego and a Summit. A vault token is frozen, so its holder may not spend it. That reading also holds
+  for a token left with a player who has lost the lore, which is not frozen: the simpler rule, and
+  the one place where the FAQ's words might allow more.
+- **On the screen:** the Edenguard tile is a box of the ambitions panel, under Tycoon, and the boxes
+  below it move down. The panel has no room beside Tycoon, where a table puts the tile. It is drawn
+  narrower with the tile, so that six boxes are no taller than five. The vault's question is a
+  window over the board, which can be dragged aside. The tokens are drawn beside the number of
+  Captives.
+- **Saves:** `guardian-setup.json`, a game of two, and `guardian-declare.json`,
+  `guardian-vault.json`, `guardian-chapter.json` and `guardian-wins.json`, games of three with no
+  option.
 
 ## 5. The Act II Resolution cards
 

@@ -620,11 +620,11 @@ describe('whole games with a Redeemer', () => {
   }
 
   /**
-   * Two "C" fates are built, so a table of two plays Act III to the campaign's end with nothing
-   * unbuilt in it, with no development option: one is the Redeemer and the other the Overlord.
+   * With two "C" fates built a table of two plays Act III to the campaign's end, with nothing
+   * unbuilt in it and no development option. One is the Redeemer, wherever a player may choose it.
    */
   it('two players play Act III to the end of the campaign, and every save replays', () => {
-    const seen = { scrapped: 0, declared: 0, rebuked: 0, subdued: 0 }
+    const seen = { redeemers: 0, scrapped: 0, declared: 0, rebuked: 0, subdued: 0 }
     const pair: readonly FactionId[] = ['red', 'yellow']
     for (let seed = 1; seed <= 40; seed++) {
       const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair) }))
@@ -648,7 +648,8 @@ describe('whole games with a Redeemer', () => {
       expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
       expect(r.state.act, `seed ${seed}`).toBe(3)
       const { fates } = campaignState(r.state)
-      expect(pair.map((f) => fates[f]).sort(), `seed ${seed}`).toEqual(['overlord', 'redeemer'])
+      for (const f of pair) expect(isBuilt(fates[f]!, 3), `seed ${seed}`).toBe(true)
+      if (pair.some((f) => fates[f] === 'redeemer')) seen.redeemers += 1
       for (const line of r.state.log) {
         if (/ scrapped a Relic from /.test(line)) seen.scrapped += 1
         if (/ is not winning Keeper and lost \d+ Power/.test(line)) seen.rebuked += 1
