@@ -51,6 +51,9 @@ export function stepMarks(state: GameState, cont: Continue): { systems: readonly
   // locked on, as the question is about them.
   const prevent = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/blight-prevent') : undefined
   if (prevent !== undefined) return { systems: prevent['spared'] as readonly string[], mark: 'changed' }
+  // The Bunker named in Captive Release, while the Survivalist answers for it (`survivalist.ts`).
+  const named = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/release-return') : undefined
+  if (named !== undefined) return { systems: [named['system'] as string], mark: 'changed' }
   const step = stepShown(state, cont)
   if (step === undefined) return undefined
   switch (step.kind) {

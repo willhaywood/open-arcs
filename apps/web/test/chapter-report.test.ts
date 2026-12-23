@@ -121,6 +121,14 @@ describe('parsing the scoring prose', () => {
     ])
   })
 
+  it('a win Vow of Survival pays as second place', () => {
+    const { prev, next } = boundary(['red won Tycoon but takes only 3 power, as second place does', 'yellow placed second in Tycoon for 3 power'])
+    expect(buildChapterReport(prev, next).results[0]!.awards).toEqual([
+      { faction: 'red', place: 'first', power: 3, demoted: false, asSecond: true },
+      { faction: 'yellow', place: 'second', power: 3, demoted: false },
+    ])
+  })
+
   it('ties, including the Proud zero', () => {
     const { prev, next } = boundary([
       'red tied Tycoon for 3 power',
@@ -155,6 +163,7 @@ describe('parsing the scoring prose', () => {
       ['Chapter cleanup: all trophies returned', { trophies: true, captives: false }],
       ['Chapter cleanup: all captives returned', { trophies: false, captives: true }],
       ['Chapter cleanup: all trophies and captives returned', { trophies: true, captives: true }],
+      ['Chapter cleanup: all captives returned, except 1 captive blue kept', { trophies: false, captives: true, kept: { faction: 'blue', n: 1 } }],
     ] as const) {
       const { prev, next } = boundary([line])
       expect(buildChapterReport(prev, next).cleanup).toEqual(want)

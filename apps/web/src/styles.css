@@ -3684,6 +3684,13 @@ button {
   border-radius: 2px;
   white-space: nowrap;
 }
+/* What a piece that takes more than one hit at a time costs, across from its badge. */
+.da-badge.cost {
+  top: -6px;
+  bottom: auto;
+  background: #e0604e;
+  color: #1a0906;
+}
 .da-badge.dmg {
   background: #b8862a;
   color: #1a1206;

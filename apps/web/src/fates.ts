@@ -41,12 +41,14 @@ import {
   PLANET_BREAKER_OBJECTIVE,
   STEWARD_ACT_TWO_OBJECTIVE,
   STEWARD_OBJECTIVE,
+  SURVIVALIST_OBJECTIVE,
   WARDEN_OBJECTIVE,
   fateInfo,
   fateOf,
   fatesForSeats,
   guardedNow,
   isBuilt,
+  keptSafeNow,
   membersOf,
   monopolist,
   objectiveOf,
@@ -149,6 +151,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
     redeemer: REDEEMER_OBJECTIVE,
     guardian: GUARDIAN_OBJECTIVE,
     naturalist: NATURALIST_OBJECTIVE,
+    survivalist: SURVIVALIST_OBJECTIVE,
   },
 }
 
@@ -213,6 +216,7 @@ const NOW: Readonly<Partial<Record<FateId, (state: GameState, faction: FactionId
   redeemer: (state, faction) => worthNow(subduedNow(state, faction)) + shatterNow(state, faction),
   guardian: (state, faction) => worthNow(guardedNow(state, faction)),
   naturalist: (state, faction) => worthNow(tendedNow(state, faction)),
+  survivalist: (state, faction) => worthNow(keptSafeNow(state, faction)),
 }
 
 /** What the Relics a Redeemer has would add, one by one, to what the chapter's end is worth. */

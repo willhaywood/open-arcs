@@ -21,6 +21,7 @@ import { GAIN_MONOPOLIES } from './monopolies.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { edictInForce } from './state.js'
+import { CAPTIVE_RELEASE } from './survivalist.js'
 
 interface Edict {
   /** The number on its card, which is its place in the order. */
@@ -54,6 +55,8 @@ const EDICTS: readonly Edict[] = [
   { number: 65, inForce: (state) => edictInForce(state, REACH_REJECTS_OVERLORD), step: 'campaign/reach-rejects-overlord' },
   // Rebuke of the Keepers, the Redeemer's in Act III (`redeemer.ts`).
   { number: 70, inForce: (state) => edictInForce(state, REBUKE_OF_THE_KEEPERS), step: 'campaign/rebuke-of-the-keepers' },
+  // Captive Release, the Survivalist's in Act III (`survivalist.ts`).
+  { number: 85, inForce: (state) => edictInForce(state, CAPTIVE_RELEASE), step: 'campaign/captive-release' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).
   { number: 90, inForce: (state) => edictInForce(state, SET_DOCTRINE), step: 'campaign/set-doctrine' },
 ]

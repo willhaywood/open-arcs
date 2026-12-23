@@ -101,6 +101,7 @@ import { liaisonPreludes } from './liaisons.js'
 import { blightkinCount, seedReady } from './naturalist.js'
 import { ireForbids, ireForbidsTax, relicCartelWaits } from './redeemer.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
+import { bunkerBuilds, bunkerToughness, bunkersHit, vowForbids, vowKeeps, vowPaysSecond } from './survivalist.js'
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
 import { authorityReaches } from './steward.js'
@@ -366,13 +367,20 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // (`peacekeeper.ts`). And Doctrinal Faith: an ambition whose Ideal is not the Doctrine's cannot be
   // declared on the turn of a Faithful card (`doctrine.ts`). And Ire of the Keepers: "You cannot
   // declare the Keeper ambition" (`redeemer.ts`). And Ire of the Tycoons: "You cannot declare
-  // Tycoon, and you cannot gain Power from scoring it" (`guardian.ts`).
+  // Tycoon, and you cannot gain Power from scoring it" (`guardian.ts`). And Vow of Survival: "You
+  // cannot declare the Tyrant ambition" (`survivalist.ts`).
   mayDeclare: (state, faction, ambition) =>
     oathForbids(state, faction, ambition) ??
     ireForbids(state, faction, ambition) ??
     tycoonsForbid(state, faction, ambition) ??
+    vowForbids(state, faction, ambition) ??
     idealForbids(state, faction, ambition),
   scoresPower: (state, faction, ambition) => oathForbids(state, faction, ambition) ?? tycoonsForbid(state, faction, ambition),
+
+  // Not a law: Vow of Survival, whose holder is paid as second for first place, and keeps a Captive
+  // for each Bunker on the map (`survivalist.ts`).
+  firstPaysSecond: vowPaysSecond,
+  keepsCaptives: vowKeeps,
 
   // Commonwealth Ambition: "All Members of the Commonwealth combine ambition values into the
   // Commonwealth to determine place for gaining Power", in the ambition its marker is on
@@ -447,8 +455,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   mayBuildInSlots: (state, faction) => (flagshipOf(state, faction) !== undefined ? false : undefined),
 
   // Instead they build on the Flagship's board, and a ship a turn at the Flagship (`flagship.ts`).
-  // And Book of Liberation's holder builds Free buildings (`founder.ts`).
-  buildExtras: (state, faction, then) => [...flagshipBuilds(state, faction, then), ...freeBuilds(state, faction, then)],
+  // And Book of Liberation's holder builds Free buildings (`founder.ts`), and the Survivalist
+  // Bunkers (`survivalist.ts`).
+  buildExtras: (state, faction, then) => [
+    ...flagshipBuilds(state, faction, then),
+    ...freeBuilds(state, faction, then),
+    ...bunkerBuilds(state, faction, then),
+  ],
 
   // A building on a Flagship board is named by its slot, "Ship Crane Armor" (`flagship.ts`).
   pieceLabel: boardPieceLabel,
@@ -456,8 +469,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // A Flagship in battle (p23-25; `flagship.ts`): its dice, its Defense Array, the limit on raid
   // dice against its player, and the board that takes its hits. Not a law: the Pirate Fleet opens
   // raid dice the rest shut, on its terms (`pirate.ts`). And Banners of Hegemony: "Banners can be
-  // harmed and repaired like buildings", so a defender's Banners take building hits (`hegemon.ts`).
-  // They open no raid dice, which the base rules read off cities and starports.
+  // harmed and repaired like buildings", so a defender's Banners take building hits (`hegemon.ts`),
+  // and so do Bunkers, 2 for each step (`survivalist.ts`). They open no raid dice, which the base
+  // rules read off cities and starports.
   battleDice: (state, color, s) => (isFaction(color) ? flagshipDice(state, color, s) : undefined),
   interceptHits: (state, color, s) => (isFaction(color) ? flagshipIntercept(state, color, s) : undefined),
   raidDice: (state, attacker, enemy, s) =>
@@ -466,7 +480,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: Hunter Squads rerolls assault dice against an Outlaw (`steward-cards.ts`).
   rerolls: hunterRerolls,
   alsoHit: (state, color, s, role) =>
-    isFaction(color) ? [...hittable(state, color, s), ...bannersHit(state, color, s, role)] : undefined,
+    isFaction(color)
+      ? [...hittable(state, color, s), ...bannersHit(state, color, s, role), ...bunkersHit(state, color, s, role)]
+      : undefined,
+  buildingHitsToHarm: (_state, piece) => bunkerToughness(piece),
 
   // Lore and a Flagship (p25; `flagship.ts`): the piece is a fresh Loyal ship, and its board's
   // buildings are in its system.

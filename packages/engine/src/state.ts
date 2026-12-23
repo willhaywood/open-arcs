@@ -192,6 +192,17 @@ export interface RuleHooks {
    */
   readonly scoresPower?: (state: GameState, faction: FactionId, ambition: Ambition) => boolean | undefined
   /**
+   * Whether first place in `ambition` pays `faction` what second place does, with no bonus city
+   * Power. They have won it all the same, so the next player is paid for second as ever, and so are
+   * they when they place second: the campaign's Vow of Survival. With no answer, first place pays.
+   */
+  readonly firstPaysSecond?: (state: GameState, faction: FactionId, ambition: Ambition) => boolean | undefined
+  /**
+   * What `faction` keeps in their Captives as a scored Tyrant returns the rest, agents and the
+   * resources a mode put there: the campaign's Vow of Survival. With no answer, nothing.
+   */
+  readonly keepsCaptives?: (state: GameState, faction: FactionId) => readonly string[] | undefined
+  /**
    * The players `ambition` is scored for as if they were one (`scoreAsOne`): the campaign's
    * Commonwealth, where its marker is. Their counts are put together to rank them, only an untied
    * first place pays, and what the group wins is split evenly among `members`. With no answer,
@@ -420,10 +431,10 @@ export interface RuleHooks {
   /**
    * Pieces that are no ship and no building and take hits for `color` in a battle in `system`: the
    * buildings on the campaign's Flagship board, which stand in no system, and the campaign's
-   * Banners, which stand in it. They are hit beside its ships while it attacks, and beside its
-   * buildings while it defends; `role` says which, so a mode may name a piece for one side alone.
-   * Asked again after each hit, so a piece that is hit only once another is gone is named then.
-   * Base: none.
+   * Banners and Bunkers, which stand in it. They are hit beside its ships while it attacks, and
+   * beside its buildings while it defends; `role` says which, so a mode may name a piece for one
+   * side alone. Asked again after each hit, so a piece that is hit only once another is gone is
+   * named then. Base: none.
    */
   readonly alsoHit?: (
     state: GameState,
@@ -431,6 +442,12 @@ export interface RuleHooks {
     system: SystemId,
     role: 'attacker' | 'defender',
   ) => readonly FigureId[] | undefined
+  /**
+   * The building hits it takes to damage a fresh `piece`, and again to destroy a damaged one, for a
+   * piece `alsoHit` has a defender take hits on: the campaign's Bunkers, which take 2. Fewer hits
+   * than that do nothing to it. With no answer, one.
+   */
+  readonly buildingHitsToHarm?: (state: GameState, piece: FigureId) => number | undefined
   /**
    * Pieces of `color`'s in `system` that are no `Ship` and count as fresh ships of theirs where a
    * lore card reads or moves ships: the campaign's Flagship. The cards that destroy or repair a

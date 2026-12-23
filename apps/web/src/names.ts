@@ -69,7 +69,7 @@ export function playerName(color: string): string {
  * nothing else that way, so a whole lowercase word is always a player.
  */
 const COLORS =
-  /\b(?:(an?|the|\d+) )?(red|yellow|blue|white)\b(?: ((?:(?:[Ss]hip|[Ss]tarport|[Aa]gent|[Cc]aptive|[Pp]iece|[Bb]uilding)s?|[Cc]ity|[Cc]ities|[Tt]rophy|Flagship|Banner|Witness)\b))?/g
+  /\b(?:(an?|the|\d+) )?(red|yellow|blue|white)\b(?: ((?:(?:[Ss]hip|[Ss]tarport|[Aa]gent|[Cc]aptive|[Pp]iece|[Bb]uilding)s?|[Cc]ity|[Cc]ities|[Tt]rophy|Flagship|Banner|Bunker|Witness)\b))?/g
 
 /**
  * The engine's text with each named player's name in place of their color. A color before a piece

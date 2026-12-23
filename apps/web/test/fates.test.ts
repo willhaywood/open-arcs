@@ -12,6 +12,8 @@ import {
   ADVOCATES_DEMAND,
   ADVOCATE_OBJECTIVE,
   BLIGHTKIN_AMBITION,
+  BUNKERS_LAW,
+  CAPTIVE_RELEASE,
   CALL_FOR_ARMISTICE,
   COMMONWEALTH_AMBITION,
   COMMONWEALTH_MEMBERSHIP,
@@ -66,8 +68,10 @@ import {
   OVERLORD_SYCOPHANTS,
   ResourceSlot,
   SYCOPHANTS,
+  VOW_OF_SURVIVAL,
   applyExternal,
   contentsOf,
+  figureId,
   gain,
   isResourceToken,
   move,
@@ -1341,6 +1345,39 @@ describe('the Naturalist in Act III', () => {
     const damaged = [...base.figures.at.keys()].filter((id) => parseFigureId(id).piece === 'Blight')
     const bare = { ...state, damaged, declared: [{ ambition: 'Blightkin' as const, marker: { high: 5, low: 3 }, round: 1 }] }
     expect(fateSheet(bare, who)!.now).toBe("As things stand, nothing at the chapter's end")
+  })
+})
+
+describe('the Survivalist in Act III', () => {
+  it('reads its marker, its cards, its law and its edict, and what the chapter would be worth now', () => {
+    const base = campaign(FOUR, 'blue')
+    const bunker = figureId('red', 'Bunker', 1)
+    const agent = contentsOf(base.figures, Location.reserve('yellow')).find((id) => parseFigureId(id).piece === 'Agent')!
+    const planet = base.board.systems.find((s) => !s.endsWith('Gate'))!
+    const state = withCampaignState(
+      {
+        ...base,
+        act: 3,
+        declared: [{ ambition: 'Tyrant', marker: { high: 5, low: 3 }, round: 1 }],
+        figures: move(place(base.figures, [bunker], Location.system(planet)), agent, Location.captives('red')),
+        lores: { ...base.lores, red: [VOW_OF_SURVIVAL] },
+      },
+      {
+        fates: { ...campaignState(base).fates, red: 'survivalist' },
+        objectives: { red: 14 },
+        laws: [BUNKERS_LAW],
+        edicts: [CAPTIVE_RELEASE],
+      },
+    )
+    const sheet = fateSheet(state, 'red')!
+    expect(sheet).toMatchObject({ act: 3, left: 14, start: 14 })
+    expect(sheet.cards.map((c) => [c.name, c.kind, c.holder])).toEqual([['Vow of Survival', 'lore', 'red']])
+    expect(readInFull('survivalist', 3)).toBe(true)
+    expect(fateFaces('survivalist', sheet).map((f) => f.label)).toEqual(
+      expect.arrayContaining(['Vow of Survival', 'Building Bunkers', 'Bunkers', 'Captive Release']),
+    )
+    expect(sheet.now).toBe("As things stand, 1 at the chapter's end: winning 1 ambition with 1 Captive and 1 Bunker on the map")
+    expect(fateSheet({ ...state, declared: [] }, 'red')!.now).toBe("As things stand, nothing at the chapter's end")
   })
 })
 

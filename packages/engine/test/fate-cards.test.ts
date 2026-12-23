@@ -29,6 +29,7 @@ import {
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
   BLIGHT_SOCIETY,
+  VOW_OF_SURVIVAL,
   GREEN_VAULT,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
@@ -274,6 +275,10 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(() => advance(holding(base(), 'red', SPORE_GUIDES), take, registry)).toThrow('Seed is not resolved by the base rules')
   })
 
+  it("the Survivalist's card: Vow of Survival, lore", () => {
+    expect(loreCard(VOW_OF_SURVIVAL)).toEqual({ id: 'f18-02', name: 'Vow of Survival', set: 'fate' })
+  })
+
   it("the Pirate's cards: the Pirate Fleet, a protected Weapon Guild card, and the Pirate Hoard, lore", () => {
     expect(courtCard(PIRATE_FLEET)).toMatchObject({ id: 'f12-03', name: 'Pirate Fleet', kind: 'guild', suit: 'Weapon', keys: 0 })
     expect(isProtected(PIRATE_FLEET)).toBe(true)
@@ -332,6 +337,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       GREEN_VAULT,
       IRE_OF_THE_TYCOONS,
       BLIGHT_SOCIETY,
+      VOW_OF_SURVIVAL,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

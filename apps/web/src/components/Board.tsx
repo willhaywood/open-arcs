@@ -25,7 +25,7 @@ import {
   system as systemInfo,
   withArticle,
 } from '@arcs/engine'
-import type { Action, ColorId, Continue, FactionId, GameState, SystemInfo } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, GameState, SystemId, SystemInfo } from '@arcs/engine'
 import {
   FLEET_REPLENISHED,
   brokenWorlds,
@@ -48,7 +48,7 @@ import { modeOf } from './Hand.js'
 import { SystemTip } from './SystemTip.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
-import { named } from '../names.js'
+import { named, playerName } from '../names.js'
 import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
@@ -170,7 +170,9 @@ function uprisingSystems(
       // The Overlord's setup: the planet whose type's Outrage they provoke, and place ships at.
       a.type === 'campaign/overlord-outrage' ||
       // The Naturalist's Seed: a system of the cluster rolled, to place a damaged Blight in.
-      a.type === 'campaign/seed-place'
+      a.type === 'campaign/seed-place' ||
+      // The Survivalist's Captive Release: a Bunker a player controls, to name.
+      a.type === 'campaign/release-name'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -260,7 +262,7 @@ function stackPosition(
  * hint bar.
  */
 /** The ways out of a system pick that decline an offer rather than give a pip back. */
-const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline']
+const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline', 'campaign/release-pass']
 
 /** An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. */
 const isWayOut = (a: Action): boolean => a.type === 'action/skip' || a.type === 'action/back'
@@ -341,12 +343,13 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
   const m = new Map<string, Action[]>()
   if (cont.kind !== 'ask') return m
   for (const a of cont.actions) {
-    // Campaign: the ship built at a Flagship is a build in its system like any other, and so is
-    // Book of Liberation's Free building.
+    // Campaign: the ship built at a Flagship is a build in its system like any other, and so are
+    // Book of Liberation's Free building and the Survivalist's Bunker.
     const campaign =
       a.type === 'campaign/place' ||
       a.type === 'campaign/flagship-ship' ||
       a.type === 'campaign/free-build' ||
+      a.type === 'campaign/bunker-build' ||
       a.type === 'campaign/flagship-resettle-build'
     if (a.type !== 'action/build' && !campaign) continue
     const s = String(a['system'])
@@ -411,6 +414,37 @@ export function seedBar(cont: Continue, to: number | null): { text: string; butt
       }),
       ...(nothing === undefined ? [] : [{ label: String(nothing['label']), answer: nothing }]),
     ],
+  }
+}
+
+/** Whether these systems are all low on the map, where the hint bar would cover them. */
+const underBar = (systems: readonly SystemId[]): boolean =>
+  systems.length > 0 && systems.every((s) => [3, 4, 5].includes(systemInfo(s).cluster))
+
+/** The Survivalist's questions with nothing on the map to click (`survivalist.ts`). */
+const BAR_ASKS = [
+  'campaign/bunker-capture',
+  'campaign/bunker-scrap',
+  'campaign/keep-captive',
+  'campaign/release-return',
+  'campaign/release-outrage',
+]
+
+/**
+ * Campaign: a question the hint bar asks whole, in the engine's words, with a button for each
+ * answer: whose agent a Bunker captures, which Captive its destroyer scraps, which Captives Vow of
+ * Survival keeps, and what the Survivalist does about a Bunker named. Most are asked of a player on
+ * another's turn, so the bar says whom. A Bunker named low on the map is marked, so the bar for it
+ * goes to the `top`.
+ */
+export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[]; top: boolean } | null {
+  if (cont.kind !== 'ask' || !cont.actions.some((a) => BAR_ASKS.includes(a.type))) return null
+  const at = cont.actions[0]!['system'] as SystemId | undefined
+  return {
+    who: cont.faction,
+    text: named(cont.prompt ?? '').replace(': ', ' — '),
+    answers: cont.actions,
+    top: at !== undefined && underBar([at]),
   }
 }
 
@@ -1069,7 +1103,10 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && uprising.map.size > 0
       ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || DECLINES.includes(a.type))
       : undefined
+  // Captive Release's Bunkers, where the bar would cover them.
+  const namingLow = placeType === 'campaign/release-name' && underBar([...uprising.map.keys()] as SystemId[])
   const seeding = seedBar(cont, seedTo)
+  const barred = barAsk(cont)
   // And whether they spend a Psionic to prevent the Blight Crises in the systems the map marks.
   const prevents = cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/blight-prevent') : []
   const spared = (prevents[0]?.['spared'] as readonly string[] | undefined) ?? []
@@ -1632,6 +1669,19 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ))}
         </div>
+      ) : barred !== null ? (
+        // Every answer is a button here: these questions have no way out.
+        <div className={`board-hint wide${barred.top ? ' top' : ''}`}>
+          <span>
+            <span style={{ color: colorOf(barred.who) }}>{playerName(barred.who)}</span>
+            {`. ${barred.text}`}
+          </span>
+          {barred.answers.map((a) => (
+            <button key={String(a['label'])} className="hint-out" onClick={() => store.apply(a)}>
+              {named(String(a['label']))}
+            </button>
+          ))}
+        </div>
       ) : seeding !== null ? (
         <div className={`board-hint wide${seeding.top ? ' top' : ''}`}>
           {seeding.text}
@@ -1651,7 +1701,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ))}
         </div>
       ) : uprising.map.size > 0 ? (
-        <div className={`board-hint battle${warriorFeudal.length > 0 ? ' wide' : ''}`}>
+        <div className={`board-hint battle${warriorFeudal.length > 0 ? ' wide' : ''}${namingLow ? ' top' : ''}`}>
           {uprising.kind === 'cluster'
             ? [...uprising.map.values()][0]?.['card'] === 'cc15'
               ? 'Blight Looms — click a cluster to destroy the damaged Blight in it'
@@ -1700,6 +1750,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                   ? `Resettle — click a system with your pieces to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                                                   : placeType === 'campaign/overlord-outrage'
                                                     ? 'Overlord — click a planet to provoke Outrage of its type and place 2 ships there'
+                                                    : placeType === 'campaign/release-name'
+                                                      ? `Captive Release — ${playerName(cont.kind === 'ask' ? cont.faction : '')}, click a Bunker you control to name it`
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -2324,6 +2376,7 @@ const PIECE_ART: Record<string, string> = {
   Blight: 'blight',
   Flagship: 'flagship',
   Banner: 'banner',
+  Bunker: 'bunker',
   Witness: 'witness',
 }
 
@@ -2339,6 +2392,8 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   Flagship: { w: 131, h: 179 },
   // The Hegemon's Banner, a round token like the Blight's.
   Banner: { w: 116, h: 116 },
+  // The Survivalist's Bunker, and the same.
+  Bunker: { w: 116, h: 116 },
   // The Pacifist's Witness, a round token of the same size.
   Witness: { w: 116, h: 116 },
 }

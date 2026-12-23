@@ -49,6 +49,8 @@ export interface AmbitionAward {
   readonly power: number
   /** The "(their leader)" suffix: a demotion (Just/Violent/Academic) or Proud's zero. */
   readonly demoted: boolean
+  /** Campaign: set for a first place that Vow of Survival paid as second. */
+  readonly asSecond?: true
 }
 
 /**
@@ -73,6 +75,12 @@ export interface CommonwealthResult {
   readonly ownWin: FactionId | undefined
 }
 
+/** Campaign: the Captives a player kept as the rest went back. */
+export interface CaptivesKept {
+  readonly faction: FactionId
+  readonly n: number
+}
+
 export interface AmbitionResult {
   readonly ambition: Ambition
   /** The declared markers, for drawing `ambition-values-H-L.webp` per declaration. */
@@ -94,7 +102,8 @@ export interface ChapterReport {
   readonly act: number
   /** Declared ambitions only, in the engine's fixed order. */
   readonly results: readonly AmbitionResult[]
-  readonly cleanup: { readonly trophies: boolean; readonly captives: boolean }
+  /** What went back, and in a campaign the Captives Vow of Survival kept, if any. */
+  readonly cleanup: { readonly trophies: boolean; readonly captives: boolean; readonly kept?: CaptivesKept }
   readonly power: readonly { faction: FactionId; before: number; after: number }[]
   /**
    * Campaign: each player's objective marker across the scoring, which is when a fate that
@@ -168,6 +177,8 @@ const A = `(${[...AMBITIONS, ...ADDED_AMBITIONS].join('|')})`
 /* The scoring lines, verbatim from rules/ambitions.ts. */
 const WON = new RegExp(`^${F} won ${A} for (\\d+) power$`)
 const WON_DEMOTED = new RegExp(`^${F} won ${A} but takes only (\\d+) power \\(their leader\\)$`)
+/* A win a mode pays as second place: the campaign's Vow of Survival. */
+const WON_AS_SECOND = new RegExp(`^${F} won ${A} but takes only (\\d+) power, as second place does$`)
 const SECOND = new RegExp(`^${F} placed second in ${A} for (\\d+) power$`)
 const SECOND_DEMOTED = new RegExp(`^${F} placed second in ${A} but takes no power \\(their leader\\)$`)
 const TIED = new RegExp(`^${F} tied ${A} for (\\d+) power$`)
@@ -183,7 +194,7 @@ const OWN_WIN = new RegExp(`^${F} won ${A} by their own count$`)
 const PHANTOM_FIRST = new RegExp(`^the out-of-play resources lead ${A}; no one takes first$`)
 const PHANTOM_SECOND = new RegExp(`^the out-of-play resources place second in ${A}$`)
 const PHANTOM_TIE = new RegExp(`^the out-of-play resources tie ${A}$`)
-const CLEANUP = /^Chapter cleanup: all (trophies|captives|trophies and captives) returned$/
+const CLEANUP = /^Chapter cleanup: all (trophies|captives|trophies and captives) returned(?:, except (\d+) captives? (\w+) kept)?$/
 const DEAL = /^Chapter \d+: dealt \d+ cards each$/
 
 /**
@@ -195,7 +206,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
   const awards = new Map<Ambition, AmbitionAward[]>()
   const phantom = new Map<Ambition, ('first' | 'second' | 'tied')[]>()
   const noOne = new Set<Ambition>()
-  const cleanup = { trophies: false, captives: false }
+  const cleanup: { trophies: boolean; captives: boolean; kept?: CaptivesKept } = { trophies: false, captives: false }
   /** The ambition with the Commonwealth Ambition marker, and what the log says of it. */
   const marked = commonwealthOn(prev)
   let shared: CommonwealthResult = {
@@ -226,6 +237,9 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
     let m: RegExpMatchArray | null
     if ((m = line.match(WON)) !== null) award(m, 'first', false)
     else if ((m = line.match(WON_DEMOTED)) !== null) award(m, 'first', true)
+    else if ((m = line.match(WON_AS_SECOND)) !== null) {
+      give(m[2] as Ambition, { faction: m[1] as FactionId, place: 'first', power: Number(m[3]), demoted: false, asSecond: true })
+    }
     else if ((m = line.match(SECOND)) !== null) award(m, 'second', false)
     else if ((m = line.match(SECOND_DEMOTED)) !== null) award(m, 'second', true)
     else if ((m = line.match(TIED)) !== null) award(m, 'tied', false)
@@ -248,6 +262,7 @@ export function buildChapterReport(prev: GameState, next: GameState): ChapterRep
     else if ((m = line.match(CLEANUP)) !== null) {
       cleanup.trophies ||= m[1]!.includes('trophies')
       cleanup.captives ||= m[1]!.includes('captives')
+      if (m[2] !== undefined) cleanup.kept = { faction: m[3] as FactionId, n: Number(m[2]) }
     }
     // Anything else in the delta (spends, Union draws, ordinary play) is not scoring.
   }

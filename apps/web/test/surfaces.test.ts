@@ -276,6 +276,10 @@ describe('the campaign\'s own asks', () => {
     for (const step of ['place', 'change', 'nothing']) expect(lone(`campaign/seed-${step}`), step).toBe('map')
     // The Crises to prevent are systems on the map.
     expect(lone('campaign/blight-prevent')).toBe('map')
+    // The Survivalist's Bunkers, built and named on the map, and the questions its hint bar asks.
+    for (const type of ['bunker-build', 'bunker-capture', 'bunker-scrap', 'keep-captive', 'release-name', 'release-pass', 'release-return', 'release-outrage']) {
+      expect(lone(`campaign/${type}`), type).toBe('map')
+    }
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.
     expect(lone('campaign/claim-fief')).toBe('shelf')
     // The kept Caretaker's Librarians: the card that refilled the Court, to attach a lore card to or

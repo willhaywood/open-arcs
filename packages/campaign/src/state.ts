@@ -485,6 +485,17 @@ export interface CampaignState {
    */
   readonly blightHarmed: FactionId | undefined
   /**
+   * The Rival who has destroyed a Bunker with the hits they are dealing, and scraps one of the
+   * Survivalist's Captives once they confirm the damage (`survivalist.ts`). Undefined at every
+   * other time.
+   */
+  readonly bunkerBroken: FactionId | undefined
+  /**
+   * The Captives the holder of Vow of Survival has picked to keep, as a chapter that scores Tyrant
+   * is about to be scored (`survivalist.ts`). Undefined at every other time.
+   */
+  readonly captivesKept: readonly string[] | undefined
+  /**
    * The players whose cities the Oath of Peace sent home, to settle their slots, and what play was
    * about to do when the first was asked (`peacekeeper.ts`). Undefined at every other time.
    */
@@ -668,6 +679,8 @@ const NOT_STARTED: CampaignState = {
   arsenal: undefined,
   vault: undefined,
   blightHarmed: undefined,
+  bunkerBroken: undefined,
+  captivesKept: undefined,
   oathSettles: undefined,
   seats: undefined,
   feudal: undefined,

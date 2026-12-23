@@ -25,7 +25,7 @@
  * pieces on it take hits too, and are clicked there.
  */
 
-import { seatsOnMap } from '@arcs/campaign'
+import { BUNKER_TOUGHNESS, seatsOnMap } from '@arcs/campaign'
 import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
@@ -66,6 +66,7 @@ const PIECE_ART: Record<string, string> = {
   Blight: 'blight',
   Flagship: 'flagship',
   Banner: 'banner',
+  Bunker: 'bunker',
 }
 
 /**
@@ -79,10 +80,12 @@ const EMPTY_ART: Record<string, string> = {
   Agent: 'agent-empty',
   Blight: 'blight-empty',
   Banner: 'banner-empty',
+  // A round token of the same size, with no silhouette of its own.
+  Bunker: 'banner-empty',
 }
 
-/** Ships first, then a Flagship, then the buildings and the Banner hit with them, then anything else. */
-const ORDER: Record<string, number> = { Ship: 0, Flagship: 1, Starport: 2, City: 3, Banner: 4, Agent: 5 }
+/** Ships first, then a Flagship, then buildings and the tokens hit with them, then the rest. */
+const ORDER: Record<string, number> = { Ship: 0, Flagship: 1, Starport: 2, City: 3, Banner: 4, Bunker: 4, Agent: 5 }
 
 /**
  * The hits placed so far in this battle — the trailing run of journalled `battle/hit` actions,
@@ -240,7 +243,11 @@ export function DamageAssign({
 
   const prompt =
     assignPrompt(state, ctx, hits) ??
-    (assigned > 0 ? 'Damage assigned — confirm, or start over' : 'No effect — the dice came up empty')
+    (assigned > 0
+      ? 'Damage assigned — confirm, or start over'
+      : ctx.buildings > 0 && theirs.some((p) => p.piece === 'Bunker')
+        ? `No effect — it takes ${BUNKER_TOUGHNESS} hits to harm a Bunker`
+        : 'No effect — the dice came up empty')
 
   return (
     <>
@@ -453,7 +460,8 @@ function PieceCell({
 
   const selectable = action !== undefined
   const name = `${named(`${piece.color} ${piece.piece}`)}${seat ? ' with a Seat' : ''}`
-  const title = selectable ? `${status === 'damaged' ? 'Destroy' : 'Damage'} ${name}` : `${name} — ${status}`
+  const tough = piece.piece === 'Bunker' ? ` (${BUNKER_TOUGHNESS} hits)` : ''
+  const title = selectable ? `${status === 'damaged' ? 'Destroy' : 'Damage'} ${name}${tough}` : `${name} — ${status}`
 
   return (
     <button
@@ -465,6 +473,7 @@ function PieceCell({
       <img src={art ?? undefined} alt={title} />
       {status === 'damaged' ? <span className="da-badge dmg">damaged</span> : null}
       {status === 'destroyed' ? <span className="da-badge gone">destroyed</span> : null}
+      {tough !== '' && selectable ? <span className="da-badge cost">{BUNKER_TOUGHNESS} hits</span> : null}
     </button>
   )
 }

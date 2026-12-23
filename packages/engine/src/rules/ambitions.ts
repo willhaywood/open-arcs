@@ -250,6 +250,11 @@ function scoresPower(state: GameState, faction: FactionId, ambition: Ambition): 
   return state.hooks.scoresPower?.(state, faction, ambition) !== false
 }
 
+/** Whether a mode pays `faction`'s first place in `ambition` as second (`firstPaysSecond`). */
+function firstPaysSecond(state: GameState, faction: FactionId, ambition: Ambition): boolean {
+  return state.hooks.firstPaysSecond?.(state, faction, ambition) === true
+}
+
 /** Whether `faction` would take a place in any declared ambition if it scored now. */
 export function placesInDeclared(state: GameState, faction: FactionId): boolean {
   return state.declared.some((d) => wouldPlace(state, faction, d.ambition))
@@ -624,16 +629,18 @@ function discardToCartels(state: GameState, cartels: typeof CARTELS): GameState 
  *
  * Trophies and captives are Rival pieces, so the holder is not the owner — the figure id carries
  * the colour that has to get it back (`parseFigureId`), exactly as Press Gang does when it releases
- * a captive (`standard-actions.ts:2061`).
+ * a captive (`standard-actions.ts:2061`). What the holder has `kept` stays.
  */
 function returnPile(
   figures: GameState['figures'],
   factions: readonly FactionId[],
   pile: (f: FactionId) => LocationId,
+  kept: (f: FactionId) => readonly string[] = () => [],
 ): GameState['figures'] {
   let next = figures
   for (const faction of factions) {
-    for (const id of contentsOf(next, pile(faction))) {
+    const stays = kept(faction)
+    for (const id of contentsOf(next, pile(faction)).filter((id) => !stays.includes(id))) {
       next = move(next, id, Location.reserve(parseFigureId(id).color))
     }
   }
@@ -703,7 +710,7 @@ export interface GroupScore extends ScoringGroup {
  *   - The group is paid first and second place, split evenly. What does not divide is lost, and no
  *     member gets bonus city Power.
  *   - A player outside it is paid first and second place twice over, and their bonus city Power
- *     once.
+ *     once. One whom a mode pays as second for a first place is paid second place, once.
  *
  * It reads and changes nothing, so the screens show what the scoring will do. The leaders' traits
  * that change a place's Power are not read: no game has both leaders and a group.
@@ -712,7 +719,9 @@ export function scoreAsOne(state: GameState, ambition: Ambition): GroupScore | u
   const group = state.hooks.scoresAsOne?.(state, ambition)
   if (group === undefined) return undefined
   const { members } = group
-  const pot = state.declared.filter((d) => d.ambition === ambition).reduce((n, d) => n + d.marker.high + d.marker.low, 0)
+  const markers = state.declared.filter((d) => d.ambition === ambition).map((d) => d.marker)
+  const low = markers.reduce((n, m) => n + m.low, 0)
+  const pot = markers.reduce((n, m) => n + m.high, low)
   const count = (f: FactionId): number => metric(state, f, ambition)
   const most = <T>(all: readonly { readonly who: T; readonly value: number }[]): readonly T[] => {
     const max = Math.max(0, ...all.map((s) => s.value))
@@ -739,7 +748,11 @@ export function scoreAsOne(state: GameState, ambition: Ambition): GroupScore | u
   if (first === null) return { ...result, first: 'phantom', paid: {} }
   // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`). Nobody else gets more.
   const pay = (f: FactionId, power: number): number => (scoresPower(state, f, ambition) ? power : 0)
-  if (first !== 'group') return { ...result, first: 'rival', paid: { [first]: pay(first, 2 * pot + cityBonus(state, first)) } }
+  if (first !== 'group') {
+    // One paid as second for a first place has second place alone here, not twice over (FAQ).
+    const won = firstPaysSecond(state, first, ambition) ? low : 2 * pot + cityBonus(state, first)
+    return { ...result, first: 'rival', paid: { [first]: pay(first, won) } }
+  }
   const share = Math.floor(pot / members.length)
   return { ...result, first: 'group', paid: Object.fromEntries(members.map((f) => [f, pay(f, share)])) }
 }
@@ -848,9 +861,11 @@ function performScore(state: GameState): RuleResult {
         // with the second-place value — HRF reassigns `p` wholesale (game-common.scala:2397), which
         // is what the card means by "don't get bonus city Power": the city bonus goes too.
         const demoted = demotesFirst(state, first, ambition)
+        // A mode may pay a first place as second (`RuleHooks.firstPaysSecond`), the bonus gone too.
+        const asSecond = !demoted && firstPaysSecond(state, first, ambition)
         // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`).
         const unpaid = !scoresPower(state, first, ambition)
-        const won = unpaid ? 0 : demoted ? low : high + bonus
+        const won = unpaid ? 0 : demoted || asSecond ? low : high + bonus
         power[first] = (power[first] ?? 0) + won
         winners.push(first)
         ambitionWins.push({ faction: first, ambition, power: won })
@@ -859,7 +874,9 @@ function performScore(state: GameState): RuleResult {
             ? `${first} won ${ambition} but takes no power`
             : demoted
               ? `${first} won ${ambition} but takes only ${won} power (their leader)`
-              : `${first} won ${ambition} for ${won} power`,
+              : asSecond
+                ? `${first} won ${ambition} but takes only ${won} power, as second place does`
+                : `${first} won ${ambition} for ${won} power`,
         )
       }
 
@@ -934,20 +951,26 @@ function performScore(state: GameState): RuleResult {
    * Resources are conspicuously *not* part of this step: they are never returned at chapter end,
    * which is why nothing here touches them. But for those a mode has let a player put in their
    * Captives box (`captiveTokens`), which are Captives, and go back to the supply with the rest.
+   * A mode may have a player keep some of their Captives (`RuleHooks.keepsCaptives`).
    */
   let figures = state.figures
   let resources = state.resources
   if (scored.has('Warlord')) figures = returnPile(figures, state.factions, Location.trophies)
+  const kept = (f: FactionId): readonly string[] => state.hooks.keepsCaptives?.(state, f) ?? []
   if (scored.has('Tyrant')) {
-    figures = returnPile(figures, state.factions, Location.captives)
-    for (const f of state.factions) for (const token of captiveTokens(resources, f)) resources = spendToken(resources, token)
+    figures = returnPile(figures, state.factions, Location.captives, kept)
+    for (const f of state.factions) {
+      for (const token of captiveTokens(resources, f).filter((t) => !kept(f).includes(t))) resources = spendToken(resources, token)
+    }
   }
   if (figures !== state.figures || resources !== state.resources) {
     const kinds = [
       ...(scored.has('Warlord') ? ['trophies'] : []),
       ...(scored.has('Tyrant') ? ['captives'] : []),
     ]
-    log.push(`Chapter cleanup: all ${kinds.join(' and ')} returned`)
+    const stayed = scored.has('Tyrant') ? state.factions.filter((f) => kept(f).length > 0) : []
+    const except = stayed.map((f) => `, except ${kept(f).length} captive${kept(f).length === 1 ? '' : 's'} ${f} kept`)
+    log.push(`Chapter cleanup: all ${kinds.join(' and ')} returned${except.join('')}`)
   }
 
   return {

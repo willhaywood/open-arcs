@@ -427,6 +427,21 @@ const MAP = [
   // Campaign: whether Blight Society's holder spends a Psionic to prevent the Blight Crises where
   // their ships are. The map marks those systems (`event-step.ts`), and the hint bar asks.
   'campaign/blight-prevent',
+  /*
+   * Campaign: the Survivalist (`survivalist.ts`). A Bunker is one of Build's own picks, and the
+   * Bunker named in Captive Release is a system pick, with Name none on the hint bar. The rest have
+   * nothing on the map to click, so the hint bar has their answers, with the board in view: whose
+   * agent a Bunker captures, the Captive its destroyer scraps, the Captives Vow of Survival keeps,
+   * and what the Survivalist does about the Bunker named, which the map marks.
+   */
+  'campaign/bunker-build',
+  'campaign/release-name',
+  'campaign/release-pass',
+  'campaign/bunker-capture',
+  'campaign/bunker-scrap',
+  'campaign/keep-captive',
+  'campaign/release-return',
+  'campaign/release-outrage',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */
