@@ -348,6 +348,15 @@ const MAP = [
   'campaign/replenish',
   // Campaign: the system a player's new Flagship is placed in. A system pick.
   'campaign/flagship-place',
+  /*
+   * Campaign: the Flagship's Resettle, as Act III is set up (`flagship-resettle.ts`). Whether to is
+   * two buttons on the player's Flagship board, with Keep on the map's hint bar too. The city and
+   * the starport are Build's rings and popover, and each ship is a system pick.
+   */
+  'campaign/flagship-resettle',
+  'campaign/flagship-keep',
+  'campaign/flagship-resettle-build',
+  'campaign/flagship-resettle-ship',
   // Campaign: the Pirate's Act II setup, a ship to a gate when the supply is short. A system pick.
   'campaign/pirate-gate',
   // Campaign: the planet where the Pathfinder's Portal is, chosen in secret (`pathfinder.ts`).

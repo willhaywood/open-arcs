@@ -26,6 +26,7 @@ import {
   usableSlots,
   slotKeys,
   move,
+  remove,
 } from '../src/index.js'
 import type { Action, Continue, GameState, Resource, RuleResult } from '../src/index.js'
 
@@ -115,6 +116,16 @@ describe('tracker operations', () => {
     t = gain(t, usableSlots('red', 6), 'Material').tracker
     t = gain(t, usableSlots('yellow', 6), 'Fuel').tracker
     expect(total()).toBe(start)
+  })
+
+  it('removes a token from the game, leaving the rest where they were', () => {
+    const t0 = fresh()
+    const [gone, ...rest] = supplyOf(t0, 'Relic')
+    const t = remove(t0, gone!)
+    expect(t.at.has(gone!)).toBe(false)
+    expect(supplyOf(t, 'Relic')).toEqual(rest)
+    expect(supplyOf(t0, 'Relic')).toHaveLength(5)
+    expect(() => remove(t, gone!)).toThrow(/not registered/)
   })
 })
 

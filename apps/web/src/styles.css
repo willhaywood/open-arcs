@@ -8079,6 +8079,36 @@ button {
   opacity: 1;
   background: rgba(255, 255, 255, 0.16);
 }
+/* As Act III is set up: Resettle or keep the Flagship, over the whole board it would clear. */
+.pb-flagship-resettle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.pb-flagship-resettle button {
+  padding: 5px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 5px;
+  background: rgba(10, 12, 18, 0.92);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pb-flagship-resettle button:hover,
+.pb-flagship-resettle button:focus-visible {
+  background: var(--gold);
+  color: #14100a;
+}
 
 /* --- campaign: a fate on its player's board (PlayerBoards' FateBand), and the callout as a
    marker moves (FateCallout.tsx) --- */

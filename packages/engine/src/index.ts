@@ -248,8 +248,12 @@ export interface NewGameOptions {
  *     (`ARRANGE_WITH_ROOM_FROM`). Under 31 it did not while everything held was of one kind.
  * 33. The campaign's Act III may be played, to the campaign's end (`ACT_THREE_FROM`, docs/30 PR
  *     T1). Under 32 every campaign ended after Act II.
+ * 34. A player with a Flagship and a "C" fate for Act III may Resettle it as the act is set up
+ *     (`FLAGSHIP_RESETTLE_FROM`, docs/30 PR T2), and Planting Banners stays with a Hegemon who
+ *     takes another fate (`PLANTING_OUTLASTS_HEGEMON_FROM`). Under 33 the Flagship was kept, and
+ *     Planting Banners left with the fate.
  */
-export const RULES_VERSION = 33
+export const RULES_VERSION = 34
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

@@ -151,6 +151,8 @@ const registry = campaignRegistry()
 const OUT = join(import.meta.dirname, '..', 'saves', 'campaigns')
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
 const SEEDS = 60
+/** The fates that give their player a Flagship, all drawn for Act II (docs/26). */
+const FLAGSHIP_FATES: readonly FateId[] = ['pathfinder', 'hegemon', 'planet-breaker', 'pirate']
 /** For the Pacifist and the Warden, which look for four and six positions in games of two. */
 const RARE_SEEDS = 400
 const STEPS = 3000
@@ -1059,6 +1061,54 @@ function actThree(): Parked[] {
     }
   }
   if (best === undefined) throw new Error('no game kept a fate for Act III and ended on a question where every choice ends the campaign')
+  return best.saves
+}
+
+/**
+ * The Flagship's Resettle, as Act III is set up under the development option (docs/30 PR T2): a
+ * player with a Flagship and a "C" fate asked whether to, then placing the city and the starport,
+ * then placing ships. Everyone takes a Flagship fate for Act II where they are dealt one. Of the
+ * games tried, the one with the most built on the Flagship board that asks all three.
+ */
+function resettling(): Parked[] {
+  let best: { built: number; saves: Parked[] } | undefined
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: SEATS, seed, fates: fatesForSeats(SEATS), dev: { dealUnbuiltFates: true } }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const yes = ask.actions.find((a) => a.type === 'campaign/flagship-resettle')
+      if (yes === undefined) {
+        const flagship = ask.actions.find((a) => a.type === 'campaign/choose-fate' && FLAGSHIP_FATES.includes(a['fate'] as FateId))
+        if (r.state.act === 3 && r.state.chapter > 0) break
+        r = applyExternal(r, flagship ?? summiteer(ask, seed, i), registry)
+        continue
+      }
+      const who = ask.faction
+      const built = boardPieces(r.state, who).length
+      const fate = FATE[campaignState(r.state).fates[who]!].name
+      const building = applyExternal(r, yes, registry)
+      let shipping = building
+      while (shipping.continue.kind === 'ask' && shipping.continue.actions[0]!.type === 'campaign/flagship-resettle-build') {
+        const { actions } = shipping.continue
+        shipping = applyExternal(shipping, actions[(seed * 7 + shipping.state.journal.length) % actions.length]!, registry)
+      }
+      const asked = shipping.continue.kind === 'ask' && shipping.continue.actions[0]!.type === 'campaign/flagship-resettle-ship'
+      if (asked && (best === undefined || built > best.built)) {
+        const parked = (file: string, what: string, result: RuleResult): Parked => ({ file, what, seed, options, result })
+        best = {
+          built,
+          saves: [
+            parked('flagship-resettle.json', `${who}, who has a Flagship with ${built} built on its board and is now the ${fate}, may Resettle or keep it`, r),
+            parked('flagship-resettle-build.json', `${who} has Resettled, and places a city and a starport`, building),
+            parked('flagship-resettle-ship.json', `${who} places ships in systems with their pieces, until 8 are on the map`, shipping),
+          ],
+        }
+      }
+      r = applyExternal(r, ask.actions.find((a) => a !== yes)!, registry)
+    }
+  }
+  if (best === undefined) throw new Error('no game had a player Resettle a Flagship and place both buildings and a ship')
   return best.saves
 }
 
@@ -3514,7 +3564,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3825,6 +3875,13 @@ const readme = [
   'ship or on the Flagship board in the battle window. In the second a rival has rolled against',
   'red: place their own hits, then the ones on red\'s ship, and the rest go on red\'s Flagship board,',
   'where the Hull is open once its Armor is gone.',
+  '',
+  'The `flagship-resettle` games are one game, set up with the development option, as no fate is',
+  'built for Act III. In `flagship-resettle.json` a player with a Flagship has taken a "C" fate, and',
+  'may Resettle: press Resettle or Keep on their Flagship board. `flagship-resettle-build.json` is',
+  'after Resettle: click a system with an empty building slot, then City or Starport, and the other',
+  'next. In `flagship-resettle-ship.json` both are placed: click a system with a piece of theirs for',
+  'a ship, until 8 are on the map.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

@@ -213,6 +213,11 @@ describe('the campaign\'s own asks', () => {
     }
     // A new Flagship's system. No fate grants one yet, so no sweep reaches it.
     expect(lone('campaign/flagship-place')).toBe('map')
+    // The Flagship's Resettle: two buttons on its board, with the map's hint bar naming the ask,
+    // then Build's rings for the city and the starport, and a system for each ship.
+    for (const type of ['campaign/flagship-resettle', 'campaign/flagship-keep', 'campaign/flagship-resettle-build', 'campaign/flagship-resettle-ship']) {
+      expect(lone(type), type).toBe('map')
+    }
     // A Flagship player's builds: the ship is a ring on the Flagship's system, and a slot of the
     // board is lit on their player board, with the map's hint bar naming the ask.
     for (const type of ['campaign/flagship-ship', 'campaign/flagship-build']) {

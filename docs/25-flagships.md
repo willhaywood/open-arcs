@@ -238,7 +238,7 @@ Then the four fates. What each asks of this design:
 - Ship counts that leave the Flagship out, for the Hegemon's and the Pirate's fleet steps.
 
 Act III's Resettle clears the twelve locations and swaps the piece for a ship. Nothing here is in
-its way.
+its way. It is built as [30](30-act-three.md) section 4.12 says, PR T2.
 
 ### 6.1 The piece and the board, as built (PR G1)
 

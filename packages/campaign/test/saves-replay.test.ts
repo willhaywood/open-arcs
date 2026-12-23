@@ -50,6 +50,7 @@ import {
   locationOf,
   parseFigureId,
   planetResource,
+  present,
   replayGame,
   resourcesHad,
   rules,
@@ -63,6 +64,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ADVOCATES_DEMAND,
   EVENT_CONTINUE,
+  FATE_SETS,
   FEUDAL_LAW,
   GUILD_NEGOTIATIONS,
   KNOWLEDGE_SET_FREE,
@@ -165,7 +167,9 @@ describe('checked-in campaign saves', () => {
       const save = JSON.parse(readFileSync(join(DIR, file), 'utf8')) as { options: NewGameOptions; journal: string[] }
       const options = { ...save.options, modules: [FLAGSHIP_WATCH, ...(save.options.modules ?? [])] }
       const { state } = replayGame(options, save.journal, watched)
-      expect(state.factions.some((f) => flagshipOf(checkFlagships(state), f) !== undefined) || file === 'flagship-place.json', file).toBe(true)
+      // Not placed yet in the first, and in the last two of one game Resettled.
+      const without = ['flagship-place.json', 'flagship-resettle-build.json', 'flagship-resettle-ship.json']
+      expect(state.factions.some((f) => flagshipOf(checkFlagships(state), f) !== undefined) || without.includes(file), file).toBe(true)
     }
   })
 
@@ -1591,6 +1595,29 @@ describe('the Magnate\'s saves', () => {
     const alone = applyExternal(escort, escorts[1]!, registry)
     expect(flagshipSystem(alone.state, 'red')).toBe(toGate['to'])
     expect(alone.continue.kind === 'ask' ? alone.continue.actions.some((a) => a.type === 'action/move-more') : false).toBe(true)
+  })
+
+  it("the Flagship's Resettle at Act III's setup: asked, then the buildings, then the ships, one game", () => {
+    const ask = load('flagship-resettle.json').result
+    if (ask.continue.kind !== 'ask') throw new Error('not parked on a question')
+    const { faction } = ask.continue
+    expect([ask.state.act, ask.state.chapter]).toEqual([3, 0])
+    expect(FATE_SETS.C as readonly string[]).toContain(campaignState(ask.state).fates[faction])
+    expect(ask.continue.actions.map((a) => a['label'])).toEqual(['Resettle your Flagship', 'Keep your Flagship'])
+    expect(boardPieces(ask.state, faction).length).toBeGreaterThan(2)
+
+    const build = load('flagship-resettle-build.json').result
+    expect(build.state.journal.slice(0, ask.state.journal.length)).toEqual(ask.state.journal)
+    if (build.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(build.continue.faction).toBe(faction)
+    expect(build.continue.actions.every((a) => a.type === 'campaign/flagship-resettle-build')).toBe(true)
+    expect(new Set(build.continue.actions.map((a) => a['piece']))).toEqual(new Set(['City', 'Starport']))
+    expect(flagshipOf(build.state, faction)).toBeUndefined()
+
+    const ship = load('flagship-resettle-ship.json').result
+    expect(ship.state.journal.slice(0, build.state.journal.length)).toEqual(build.state.journal)
+    if (ship.continue.kind !== 'ask') throw new Error('not parked on a question')
+    expect(ship.continue.actions.every((a) => a.type === 'campaign/flagship-resettle-ship' && present(ship.state, faction, a['system'] as SystemId))).toBe(true)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

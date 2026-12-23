@@ -43,7 +43,8 @@ const FLAGSHIP_ROW: Readonly<Record<Row, number>> = { armor: 0.248, upgrade: 0.6
  * What an ask offers on a Flagship board. Its player is offered a city or a starport for each
  * slot open to a Build, each damaged piece a Repair could mend, and each piece Living Structures
  * could Prune. The Protector Golem's holder is offered the damaged pieces of every board. In a
- * battle, whoever places the hits is offered the pieces one may land on, in the battle window.
+ * battle, whoever places the hits is offered the pieces one may land on, in the battle window. And
+ * as Act III is set up, its player may be offered to Resettle, or to keep, the Flagship itself.
  */
 export interface FlagshipPicks {
   /** The pieces that may be built in a slot, keyed "crane armor". */
@@ -54,6 +55,8 @@ export interface FlagshipPicks {
   readonly prunes?: ReadonlyMap<string, Action>
   /** The hit on a piece, by its figure id. */
   readonly hits?: ReadonlyMap<string, Action>
+  /** Resettle the Flagship, and keep it. */
+  readonly resettle?: readonly Action[]
 }
 
 /**
@@ -65,6 +68,8 @@ export function flagshipPicks(cont: Continue | undefined, faction: FactionId): F
   const builds = new Map<string, Action[]>()
   const repairs = new Map<string, Action>()
   const prunes = new Map<string, Action>()
+  const resettle = cont.actions.filter((a) => a.type === 'campaign/flagship-resettle' || a.type === 'campaign/flagship-keep')
+  if (resettle.length > 0) return cont.faction === faction ? { resettle } : undefined
   for (const a of cont.actions) {
     if (a.type === 'campaign/flagship-build') {
       if (cont.faction !== faction) continue
@@ -95,8 +100,8 @@ function pickLabel(p: BoardPiece, picks: FlagshipPicks): string {
  *
  * It takes the clicks of the asks that are about it (`picks`): a slot open to a Build shows the
  * pieces that could go up, each a button, and a piece that could be repaired, pruned or hit is one
- * too. The map's hint bar names each ask but the hits and carries its way out (`Board`), and the
- * battle window names the hits.
+ * too. Whether to Resettle is two buttons over the whole of it. The map's hint bar names each ask
+ * but the hits and carries its way out (`Board`), and the battle window names the hits.
  *
  * Nothing for a player without a Flagship, so a base game's board is as it was.
  */
@@ -184,6 +189,15 @@ export function FlagshipPanel({
         )
       })}
       <img className="pb-flagship-names" src={asset('game-assets/flagship-overlay.webp')} alt="" />
+      {picks?.resettle === undefined ? null : (
+        <div className="pb-flagship-resettle" role="group" aria-label="Resettle or keep your Flagship">
+          {picks.resettle.map((a) => (
+            <button key={a.type} type="button" title={String(a['label'])} onClick={() => store.apply(a)}>
+              {a.type === 'campaign/flagship-keep' ? 'Keep' : 'Resettle'}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

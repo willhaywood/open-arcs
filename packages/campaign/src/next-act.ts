@@ -22,7 +22,8 @@
  *     resources of the planets in the two clusters go on the boxes, as at Act I's setup.
  *   - **F and G. The fates**, one player at a time in turn order: the setup side of each fate's
  *     objective card, the objective marker's start included. A fate not built for the act is
- *     inert and sets up nothing (docs/24 section 7.1).
+ *     inert and sets up nothing (docs/24 section 7.1). A "C" fate's card opens with the Resettle,
+ *     asked of a player who has a Flagship, whether the fate is built or not.
  *   - **F. The resources.** Each player may rearrange their resources, in turn order.
  *   - **H and A.** The first chapter starts as any chapter does: six cards each, and the chapter's
  *     three ambition markers, further along for each act played (`chapterMarkers`).
@@ -55,6 +56,7 @@ import { dealActCourt } from './court.js'
 import { list } from './effects.js'
 import { actOf, fateActOf, isBuilt } from './fate-acts.js'
 import { FATE } from './fates.js'
+import { mayResettleFlagship, resettleFlagshipAsk } from './flagship-resettle.js'
 import { isShiplike } from './flagship.js'
 import { clusterResources } from './setup.js'
 import { ACT_NAME, CHAPTERS_IN_ACT, PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
@@ -77,7 +79,7 @@ const ActBlight = (part: 'gates' | 'planets'): Action => ({ type: 'campaign/act-
 /** Setup E, which only a two-player game does anything at. */
 const ActAmbitions = (): Action => ({ type: 'campaign/act-ambitions' })
 
-/** Setup F and G for one player's fate. */
+/** Setup F and G for one player's fate. It carries `resettled` once the Resettle is answered. */
 const FateSetUp = (faction: FactionId): Action => ({ type: 'campaign/act-fate-setup', faction })
 
 /** Setup F: one player may rearrange their resources. */
@@ -260,11 +262,17 @@ export function performActAmbitions(state: GameState): RuleResult {
   }
 }
 
-/** Setup F and G for one player's fate, then the next player's in turn order. */
+/**
+ * Setup F and G for one player's fate, then the next player's in turn order. A "C" fate's card
+ * opens with the Resettle, for a player with a Flagship (`flagship-resettle.ts`).
+ */
 export function performFateSetUp(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const at = state.initiativeOrder.indexOf(faction)
   if (at === -1) throw new Error(`${faction} is not in the turn order`)
+  if (action['resettled'] !== true && mayResettleFlagship(state, faction)) {
+    return resettleFlagshipAsk(state, faction, { ...FateSetUp(faction), resettled: true })
+  }
   const after = state.initiativeOrder[at + 1]
   const then = after === undefined ? ActArrange(state.initiativeOrder[0]!) : FateSetUp(after)
   const record = fateActOf(state, faction)
