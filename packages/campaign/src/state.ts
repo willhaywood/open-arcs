@@ -406,6 +406,11 @@ export interface CampaignState {
    *
    * `imperial` is given where Rogue Admirals' holder attacks another Regent: the Imperial ships
    * they bring, the rest defending (`regent-battle.ts`). Absent in every other battle.
+   *
+   * `judges` is given where the holder of Judge's Chosen attacks beside the Judge's ships: whether
+   * those attack for them. `own` is false where the holder's own ships stay out of it, or there are
+   * none (`chosen.ts`). Both absent in every other battle, where a holder who is no regent has no
+   * answer.
    */
   readonly regentAttack:
     | {
@@ -413,6 +418,8 @@ export interface CampaignState {
         readonly system: SystemId
         readonly alone: boolean
         readonly imperial?: readonly FigureId[]
+        readonly judges?: boolean
+        readonly own?: false
       }
     | undefined
   /**
@@ -495,6 +502,11 @@ export interface CampaignState {
    * is about to be scored (`survivalist.ts`). Undefined at every other time.
    */
   readonly captivesKept: readonly string[] | undefined
+  /**
+   * The Rival who holds Judge's Chosen, by the last Edicts (`judge.ts`). Undefined while the Judge
+   * has it still, as at the start of Act III, and in every game without a Judge.
+   */
+  readonly chosen: FactionId | undefined
   /**
    * The players whose cities the Oath of Peace sent home, to settle their slots, and what play was
    * about to do when the first was asked (`peacekeeper.ts`). Undefined at every other time.
@@ -681,6 +693,7 @@ const NOT_STARTED: CampaignState = {
   blightHarmed: undefined,
   bunkerBroken: undefined,
   captivesKept: undefined,
+  chosen: undefined,
   oathSettles: undefined,
   seats: undefined,
   feudal: undefined,
@@ -710,6 +723,16 @@ export function withCampaignState(state: GameState, patch: Partial<CampaignState
 export function isRegent(state: Pick<GameState, 'ext'>, faction: FactionId): boolean {
   return campaignState(state).regents.includes(faction)
 }
+
+/** The player who is the Judge, if anyone is (`judge.ts`). */
+export const judge = (state: Pick<GameState, 'ext' | 'factions'>): FactionId | undefined =>
+  state.factions.find((f) => campaignState(state).fates[f] === 'judge')
+
+/**
+ * The Judge, for the Rival who holds Judge's Chosen and so may act with their ships (`chosen.ts`).
+ */
+export const judgeFor = (state: Pick<GameState, 'ext' | 'factions'>, faction: FactionId): FactionId | undefined =>
+  campaignState(state).chosen === faction ? judge(state) : undefined
 
 /** Whether the law on card `id` is in force: one a Resolution card added to the rules booklet. */
 export function lawInForce(state: Pick<GameState, 'ext'>, id: string): boolean {

@@ -29,6 +29,7 @@ import {
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
   BLIGHT_SOCIETY,
+  VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   GREEN_VAULT,
   GUILD_OVERSEERS,
@@ -62,6 +63,7 @@ import {
   SONG_OF_THE_BANNER,
   SPREADING_THE_FAITH,
   SYCOPHANTS,
+  THE_ARBITER,
   WELL_OF_EMPATHY,
   advance,
   altsFor,
@@ -153,6 +155,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       OVERLORD_SYCOPHANTS,
       REDEEMER_RELIC_FENCE,
       SPORE_GUIDES,
+      THE_ARBITER,
     ])
   })
 
@@ -279,6 +282,12 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(loreCard(VOW_OF_SURVIVAL)).toEqual({ id: 'f18-02', name: 'Vow of Survival', set: 'fate' })
   })
 
+  it("the Judge's cards: The Arbiter, a protected Relic Guild card, and Vow of Fairness, lore", () => {
+    expect(courtCard(THE_ARBITER)).toMatchObject({ id: 'f24-03', name: 'The Arbiter', kind: 'guild', suit: 'Relic', keys: 0 })
+    expect(isProtected(THE_ARBITER)).toBe(true)
+    expect(loreCard(VOW_OF_FAIRNESS)).toEqual({ id: 'f24-02', name: 'Vow of Fairness', set: 'fate' })
+  })
+
   it("the Pirate's cards: the Pirate Fleet, a protected Weapon Guild card, and the Pirate Hoard, lore", () => {
     expect(courtCard(PIRATE_FLEET)).toMatchObject({ id: 'f12-03', name: 'Pirate Fleet', kind: 'guild', suit: 'Weapon', keys: 0 })
     expect(isProtected(PIRATE_FLEET)).toBe(true)
@@ -338,6 +347,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       IRE_OF_THE_TYCOONS,
       BLIGHT_SOCIETY,
       VOW_OF_SURVIVAL,
+      VOW_OF_FAIRNESS,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

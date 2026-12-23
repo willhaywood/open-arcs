@@ -5549,6 +5549,10 @@ button {
   height: 44px;
   display: block;
 }
+/* A ship lies wider than it is tall, so a piece keeps its own shape in the goods' box. */
+.raid-item img.raid-piece {
+  object-fit: contain;
+}
 /* A card is a card: show it as one, at a size its art and title can be read. */
 .raid-item.card img:not(.raid-price) {
   width: 84px;
@@ -6060,6 +6064,38 @@ button {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+}
+
+/* The Arbiter's gifts: a thing to give to a row, and a button for each rival who may have it. */
+.am-gifts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.am-gift {
+  display: grid;
+  grid-template-columns: 46px minmax(150px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+}
+.am-gift > img {
+  width: 46px;
+  height: 30px;
+  object-fit: contain;
+}
+.am-gift-name em {
+  margin-left: 6px;
+  color: var(--muted);
+  font-style: normal;
+}
+.am-gift-to {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 /* --- the Summit (SummitModal): the table, the options, the deal sheet --- */

@@ -347,6 +347,17 @@ none, and the Survivalist answers. In `survivalist-chapter.json` and `survivalis
 answer the table names ends the chapter. The first advances their objective for an ambition won,
 and the second wins them the campaign.
 
+The `judge-` games are games of four, with a player who took the Judge. In `judge-setup.json` the
+next click sets them up. In `judge-move.json` and `judge-attack.json` it is the turn of the Rival
+with Judge's Chosen: the rows on the map are which of the Judge's ships go with theirs, and the
+battle's window asks whose ships attack. `judge-raid.json` is a raid on the Judge, with Trophies
+and Captives beside the resources and Guild cards. In `judge-agenda.json` click an ambition on the
+track, or decline on the hint bar, which then asks for the marker and who has the title.
+`judge-gifts.json` is The Arbiter, before a chapter is scored: give a Rival something, and the
+window says which ambitions are tied. In `judge-chapter.json` and `judge-wins.json` the answer the
+table names ends the chapter. The first advances their objective, and the second wins them the
+campaign.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -528,6 +539,14 @@ and the second wins them the campaign.
 | `survivalist-release.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Edicts in Act III, chapter 3: red may name a Bunker they control, for their agents back from yellow, the Survivalist | 4 | 1704 |
 | `survivalist-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: white's End turn (forfeit 1) scores it, and white, the Survivalist, advances their objective 3 for winning 1 ambition with 3 Captives and 3 Bunkers on the map, with 11 to go | 1 | 1735 |
 | `survivalist-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: blue's Confirm scores it, and red, the Survivalist, wins the campaign with their final objective complete | 5 | 1828 |
+| `judge-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III's setup in a game of four: red's Place a ship in 4-Arrow sets up red, the Judge, among the four fates | 2 | 1196 |
+| `judge-move.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 2: yellow, with Judge's Chosen, moves to 3-Arrow, and picks which of the ships of blue, the Judge, go too | 9 | 1319 |
+| `judge-attack.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: yellow, with Judge's Chosen, attacks in 1-Arrow, with their own ships, the ships of red, the Judge, or both | 8 | 1785 |
+| `judge-raid.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 4: blue raids red, the Judge, whose Trophies and Captives cost 1 key each | 8 | 1846 |
+| `judge-agenda.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Edicts in Act III, chapter 2: red, the Judge, may declare any ambition, with any of 2 markers, and then gives Judge's Chosen | 2 | 1448 |
+| `judge-gifts.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: red, the Judge, may give rivals what they hold before the ambitions are scored | 2 | 1679 |
+| `judge-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 1: blue's Secure Galactic Rifles scores it, and red, the Judge, advances their objective 1 for players tied for first in Empath, with 5 to go | 2 | 1378 |
+| `judge-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 4: white's Build Starport in 1-Arrow scores it, and blue, the Judge, wins the campaign with their final objective complete | 5 | 1910 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

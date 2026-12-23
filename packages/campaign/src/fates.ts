@@ -50,8 +50,10 @@ import {
   SPORE_GUIDES,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
+  THE_ARBITER,
   THE_PRODIGAL_ONE,
   THE_YOUNG_LIGHT,
+  VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   PLOT_TO_KIDNAP,
   STONE_SPEAKERS,
@@ -89,6 +91,7 @@ import { BLIGHTKIN_AMBITION } from './naturalist.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
+import { JUDGES_CHOSEN, JUDGE_SETS_AGENDA } from './judge.js'
 import { BUILDING_BUNKERS, BUNKERS_LAW, CAPTIVE_RELEASE } from './survivalist.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
@@ -650,7 +653,16 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
   },
   'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
   conspirator: { name: 'Conspirator', set: 23, cards: [] },
-  judge: { name: 'Judge', set: 24, cards: [] },
+  judge: {
+    name: 'Judge',
+    objective: 'Balance the Reach',
+    set: 24,
+    cards: [VOW_OF_FAIRNESS, THE_ARBITER],
+    edicts: [{ id: JUDGE_SETS_AGENDA, name: 'Judge Sets Agenda' }],
+    titles: [{ id: JUDGES_CHOSEN, name: "Judge's Chosen", held: 'by the rival the Judge names in each Edicts phase' }],
+    advances: ['1 for each ambition scored with players tied for first in it'],
+    when: 'as each chapter is scored',
+  },
 }
 
 /** The act a fate is drawn for, by its set: what `FATE` holds of it is read off that act's cards. */

@@ -11,7 +11,8 @@
  *
  *   - `battle/target` on offer  — pick which enemy colour to attack (only when a system holds
  *     more than one, so the fleets are not shown yet: there is no single opponent to lay out),
- *     or, for a campaign regent beside Imperial ships, whether to attack with them or alone;
+ *     or, for a campaign regent beside Imperial ships, whether to attack with them or alone, and
+ *     for the holder of Judge's Chosen beside the Judge's ships, whose attack;
  *   - `battle/roll` on offer    — gather the dice pool;
  *   - `battle/reroll` on offer  — Skirmishers, Seeker Torpedoes, Tricky and Empath's Vision:
  *     pick which of the dice just rolled go back in the cup;
@@ -21,12 +22,12 @@
  * cosmetic and never decides a face.
  */
 
-import { flagshipSystem, harmDisgraces, harmProvokes } from '@arcs/campaign'
-import { isFaction } from '@arcs/engine'
+import { attackingFlagships, harmDisgraces, harmProvokes, judge } from '@arcs/campaign'
 import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@arcs/engine'
 import { useMemo, useState } from 'react'
 
 import { dieArt } from '../dice-art.js'
+import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { colorName, colorOf, textOn } from '../theme.js'
@@ -115,7 +116,8 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
         <DiceGather
           rolls={rollOpts}
           cancel={cancel}
-          flagship={isFaction(faction as ColorId) && flagshipSystem(state, faction as FactionId) === system}
+          flagships={attackingFlagships(state, faction as FactionId, system)}
+          faction={faction as FactionId}
           feudal={harmProvokes(state, faction as FactionId, enemy as ColorId, system)}
           disgraces={harmDisgraces(state, faction as FactionId, enemy as ColorId)}
         >
@@ -133,6 +135,7 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
           targets={targetOpts}
           cancel={cancel ?? hold}
           prompt={hold !== undefined && cont.kind === 'ask' ? cont.prompt : undefined}
+          judge={judge(state)}
         />
       </Shell>
     )
@@ -335,15 +338,20 @@ function RerollTray({
 function DiceGather({
   rolls,
   cancel,
-  flagship,
+  flagships,
+  faction,
   feudal,
   disgraces,
   children,
 }: {
   rolls: readonly Action[]
   cancel: Action | undefined
-  /** Campaign: the attacker's Flagship is here, and collects dice for its board's fresh starports. */
-  flagship: boolean
+  /**
+   * Campaign: whose Flagships attack, each collecting dice for its board's fresh starports: the
+   * attacker's, and for the holder of Judge's Chosen the Judge's.
+   */
+  flagships: readonly FactionId[]
+  faction: FactionId
   /** Campaign: what Feudal Law makes this attack Provoke Outrage with, where it is between Lord and Vassal. */
   feudal: readonly string[] | undefined
   /** Campaign: this attack ends the attacker's title as a Member of the Commonwealth. */
@@ -368,6 +376,13 @@ function DiceGather({
 
   const cap = { Skirmish: maxOf('skirmish'), Assault: maxOf('assault'), Raid: maxOf('raid') }
   const [pool, setPool] = useState<Record<DieType, number>>({ Skirmish: 1, Assault: 0, Raid: 0 })
+
+  /** What a die is collected for. */
+  const boards = flagships.map((f) => (f === faction ? 'your' : `${playerName(f)}'s`)).join(' and ')
+  const each =
+    flagships.length === 0
+      ? 'ship here'
+      : `other ship here and per fresh starport on ${boards} Flagship board${flagships.length === 1 ? '' : 's'}`
 
   const total = pool.Skirmish + pool.Assault + pool.Raid
   const chosen = byCombo.get(`${pool.Skirmish}/${pool.Assault}/${pool.Raid}`)
@@ -405,7 +420,7 @@ function DiceGather({
         </div>
       ) : null}
       <div className="da-prompt">
-        Gather your dice — up to {maxTotal}, one per {flagship ? 'other ship here and per fresh starport on your Flagship board' : 'ship here'}
+        Gather your dice — up to {maxTotal}, one per {each}
       </div>
 
       <div className="dg-cards">
@@ -473,35 +488,57 @@ function imperialNote(a: Action): string | undefined {
 }
 
 /**
- * Which enemy to attack, or for a regent whether to bring the Imperial ships. A `prompt` given
- * says why the battle is asked instead, as Break World's does, and a way out other than
- * `battle/cancel` keeps its own label (Decline).
+ * Whose ships attack, for the holder of Judge's Chosen beside the Judge's: "with your ships and
+ * Alex's", "with the Imperial ships and Alex's". Undefined where the question is not theirs.
  */
-function TargetChooser({
+export function attackersNote(a: Action, judge: FactionId | undefined): string | undefined {
+  if (typeof a['judges'] !== 'boolean' || judge === undefined) return undefined
+  const n = a['imperial']
+  const damaged = typeof a['damaged'] === 'number' ? ` (${a['damaged']} damaged)` : ''
+  const imperial = typeof n === 'number' && n > 0 ? `${n} Imperial ship${n === 1 ? '' : 's'}${damaged}` : 'the Imperial ships'
+  const sides = [
+    ...(a['own'] === false ? [] : ['your ships']),
+    ...(a['alone'] === false ? [imperial] : []),
+    ...(a['judges'] ? [`${playerName(judge)}'s ships`] : []),
+  ]
+  return `with ${sides.length < 2 ? sides.join('') : `${sides.slice(0, -1).join(', ')} and ${sides[sides.length - 1]}`}`
+}
+
+/**
+ * Which enemy to attack, or for a regent whether to bring the Imperial ships, or whose ships attack
+ * for the holder of Judge's Chosen. A `prompt` given says why the battle is asked instead, as Break
+ * World's does, and a way out other than `battle/cancel` keeps its own label (Decline).
+ */
+export function TargetChooser({
   targets,
   cancel,
   prompt,
+  judge,
 }: {
   targets: readonly Action[]
   cancel: Action | undefined
   prompt?: string | undefined
+  judge?: FactionId | undefined
 }): JSX.Element {
+  const chosen = targets.some((a) => typeof a['judges'] === 'boolean')
   const regent = targets.some((a) => typeof a['alone'] === 'boolean')
   const rogue = targets.some((a) => typeof a['imperial'] === 'number')
   return (
     <>
       <div className="da-prompt">
         {prompt ??
-          (rogue
-            ? 'Which Imperial ships attack with you?'
-            : regent
-              ? 'Attack with the Imperial ships beside you, or alone?'
-              : 'More than one enemy is here — choose who to attack')}
+          (chosen
+            ? 'Whose ships attack?'
+            : rogue
+              ? 'Which Imperial ships attack with you?'
+              : regent
+                ? 'Attack with the Imperial ships beside you, or alone?'
+                : 'More than one enemy is here — choose who to attack')}
       </div>
       <div className="dg-targets">
         {targets.map((a, i) => {
           const enemy = String(a['enemy'])
-          const note = imperialNote(a)
+          const note = attackersNote(a, judge) ?? imperialNote(a)
           return (
             <button
               key={`${enemy}-${i}`}

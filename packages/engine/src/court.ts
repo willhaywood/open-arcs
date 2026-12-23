@@ -304,6 +304,11 @@ export const SPORE_SHIPS = 'f13-02'
 /** Spore Guides, the Naturalist's Guild card. Its Seed is the mode's to resolve. */
 export const SPORE_GUIDES = 'f21-03'
 
+/**
+ * The Arbiter, the Judge's Guild card. What its holder may give as scoring begins is the mode's.
+ */
+export const THE_ARBITER = 'f24-03'
+
 /** Pirate Fleet, the Pirate's Guild card. The raid dice it opens are the mode's to allow. */
 export const PIRATE_FLEET = 'f12-03'
 
@@ -386,6 +391,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   { ...sycophants, id: OVERLORD_SYCOPHANTS, printingOf: SYCOPHANTS },
   printing(REDEEMER_RELIC_FENCE, RELIC_FENCE),
   guild(SPORE_GUIDES, 'Spore Guides', 'Psionic', 0),
+  guild(THE_ARBITER, 'The Arbiter', 'Relic', 0),
 ]
 
 /** A campaign printing of a base card: its own id, and the printed card's name, kind and costs. */

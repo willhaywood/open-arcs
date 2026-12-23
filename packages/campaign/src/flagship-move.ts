@@ -20,6 +20,8 @@
  *   - **By the Slipstream Drive** (p25): once a turn, in the Prelude, a Catapult move of the
  *     Flagship alone or of other ships from its system. A Catapult move launches with no
  *     starport, as the Seeker Golem's does (`caretaker.ts`), and its first leg is a catapult leg.
+ *     The holder of Judge's Chosen may use the Judge's Drive so, and the Judge's ships are among
+ *     the other ships of either (`chosen.ts`).
  *
  * What the Flagship's own move shares with a ship's, read from the base rules' functions: the
  * starport that launches a run and the gate that ends one, Gate Ports' toll on a move into a
@@ -52,7 +54,9 @@ import {
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { judgesPieces, mixes, namePieces } from './chosen.js'
 import { flagshipOf, flagshipSystem, hasUpgrade } from './flagship.js'
+import { judgeFor } from './state.js'
 
 /** The Flagship alone, one system: the opening leg of a move of its own. */
 export const FLAGSHIP_MOVE = 'campaign/flagship-move'
@@ -352,21 +356,53 @@ export function slipstreamReady(state: GameState, faction: FactionId): boolean {
   )
 }
 
-/** For the `preludeExtras` hook: the Slipstream Drive's move, beside the Prelude's own. */
+/**
+ * For the `preludeExtras` hook: the Slipstream Drive's move, beside the Prelude's own. The Judge's
+ * is another, for the holder of Judge's Chosen, and its actions name the Judge as `owner`.
+ */
 export function slipstreamPreludes(state: GameState, faction: FactionId, then: Action): Action[] {
-  if (!slipstreamReady(state, faction)) return []
-  return [{ type: 'campaign/slipstream', faction, then, label: 'Slipstream Drive: a Catapult move from your Flagship' }]
+  const own = slipstreamReady(state, faction)
+    ? [{ type: 'campaign/slipstream', faction, then, label: 'Slipstream Drive: a Catapult move from your Flagship' }]
+    : []
+  const owner = judgeFor(state, faction)
+  if (owner === undefined || !slipstreamReady(state, owner)) return own
+  const label = `Slipstream Drive: a Catapult move from the ${owner} Flagship`
+  return [...own, { type: 'campaign/slipstream', faction, owner, then, label }]
 }
+
+/**
+ * The Drive an action uses: whose it is, where its Flagship stands, and what names it to the next.
+ */
+function driveOf(state: GameState, action: Action) {
+  const faction = action['faction'] as FactionId
+  const judge = action['owner'] as FactionId | undefined
+  const owner = judge ?? faction
+  if ((judge !== undefined && judge !== judgeFor(state, faction)) || !slipstreamReady(state, owner)) {
+    throw new Error(`${faction} has no Slipstream Drive to use now`)
+  }
+  return {
+    faction,
+    owner,
+    from: flagshipSystem(state, owner)!,
+    named: judge === undefined ? {} : { owner: judge },
+    flagship: judge === undefined ? 'your Flagship' : `the ${judge} Flagship`,
+  }
+}
+
+/**
+ * The Judge's ships that may go from a Drive's system, as "other ships" than the Flagship it is on.
+ */
+const judgesOthers = (state: GameState, faction: FactionId, owner: FactionId, from: SystemId): FigureId[] =>
+  judgesPieces(state, faction, from).filter((id) => id !== flagshipOf(state, owner))
 
 /** Where to: a system next to the Flagship's. Nothing is spent until the move is made. */
 function offerSlipstream(state: GameState, action: Action): RuleResult {
-  const faction = action['faction'] as FactionId
   const then = action['then'] as Action
-  if (!slipstreamReady(state, faction)) throw new Error(`${faction} has no Slipstream Drive to use now`)
-  const from = flagshipSystem(state, faction)!
+  const { faction, from, named, flagship } = driveOf(state, action)
   const options: Action[] = moveDestinations(state, faction, from).map((to) => ({
     type: 'campaign/slipstream-pick',
     faction,
+    ...named,
     from,
     to,
     then,
@@ -377,29 +413,44 @@ function offerSlipstream(state: GameState, action: Action): RuleResult {
     continue: C.ask(
       faction,
       [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
-      'Slipstream Drive — a Catapult move from your Flagship',
+      `Slipstream Drive — a Catapult move from ${flagship}`,
     ),
   }
 }
 
-/** Who goes: "either your Flagship alone or other ships from your Flagship" (p25). */
+/**
+ * Who goes: "either your Flagship alone or other ships from your Flagship" (p25). The other ships
+ * of the holder of Judge's Chosen are their own and the Judge's: some of theirs, with which the
+ * Judge's may go as with any fleet, or some of the Judge's alone, or a Flagship of theirs that is
+ * at the Judge's.
+ */
 function offerSlipstreamWho(state: GameState, action: Action): RuleResult {
-  const faction = action['faction'] as FactionId
   const to = action['to'] as SystemId
   const then = action['then'] as Action
-  if (!slipstreamReady(state, faction)) throw new Error(`${faction} has no Slipstream Drive to use now`)
-  const from = flagshipSystem(state, faction)!
+  const { faction, owner, from, named, flagship } = driveOf(state, action)
+  const go = (who: Readonly<Record<string, unknown>>, label: string): Action => ({
+    type: 'campaign/slipstream-go',
+    faction,
+    ...named,
+    to,
+    ...who,
+    then,
+    label: `Catapult ${label} to ${to}`,
+  })
   const options: Action[] = []
-  for (let n = shipsAt(state, faction, from).length; n >= 1; n--) {
-    options.push({ type: 'campaign/slipstream-go', faction, to, count: n, then, label: `Catapult ${ships(n)} to ${to}` })
+  for (let n = shipsAt(state, faction, from).length; n >= 1; n--) options.push(go({ count: n }, ships(n)))
+  const theirs = judgesOthers(state, faction, owner, from)
+  for (const pieces of mixes(state, theirs)) options.push(go({ pieces }, namePieces(state, pieces, theirs)))
+  if (owner !== faction && flagshipSystem(state, faction) === from) {
+    options.push(go({ pieces: [flagshipOf(state, faction)!] }, 'your Flagship'))
   }
-  options.push({ type: 'campaign/slipstream-go', faction, to, flagship: true, then, label: `Catapult your Flagship alone to ${to}` })
+  options.push(go({ flagship: true }, `${flagship} alone`))
   return {
     state,
     continue: C.ask(
       faction,
       [...options, cancelOr(faction, then, { type: 'action/skip', faction, then, label: 'Cancel' })],
-      `Slipstream Drive to ${to} — your Flagship alone, or other ships from it`,
+      `Slipstream Drive to ${to} — ${flagship} alone, or other ships from it`,
     ),
   }
 }
@@ -408,24 +459,45 @@ function offerSlipstreamWho(state: GameState, action: Action): RuleResult {
  * The move is made: the Drive is used for the turn, and the pieces leave by the base rules'
  * catapult leg. Ships that go are a fleet like any other, so a regent's are asked which Imperial
  * ships come along (docs/25 ruling 9), and the Flagship stays where it is. The Flagship "alone"
- * is alone: its run names no Imperial ship, so none may join it (`movement.ts`).
+ * is alone: its run names no Imperial ship, so none may join it (`movement.ts`), and none of the
+ * Judge's (`chosen-move.ts`).
  */
 function performSlipstream(state: GameState, action: Action): RuleResult {
-  const faction = action['faction'] as FactionId
   const to = action['to'] as SystemId
   const then = action['then'] as Action
-  if (!slipstreamReady(state, faction)) throw new Error(`${faction} has no Slipstream Drive to use now`)
-  const from = flagshipSystem(state, faction)!
+  const { faction, owner, from } = driveOf(state, action)
   if (!moveDestinations(state, faction, from).includes(to)) throw new Error(`${to} is not next to ${from}`)
   const alone = action['flagship'] === true
-  const group = alone ? [flagshipOf(state, faction)!] : shipsAt(state, faction, from)
-  const count = alone ? 1 : (action['count'] as number)
+  const theirs = judgesOthers(state, faction, owner, from)
+  const mine = flagshipSystem(state, faction) === from ? flagshipOf(state, faction) : undefined
+  const pieces = action['pieces'] as readonly FigureId[] | undefined
+  if (pieces !== undefined && !pieces.every((id) => theirs.includes(id) || (owner !== faction && id === mine))) {
+    throw new Error(`${faction} may not catapult ${pieces.join(', ')} from ${from}`)
+  }
+  const group = alone ? [flagshipOf(state, owner)!] : (pieces ?? shipsAt(state, faction, from))
+  const count = alone ? 1 : (pieces?.length ?? (action['count'] as number))
   if (!(count >= 1 && count <= group.length)) throw new Error(`${faction} has no ${ships(count)} in ${from} to catapult`)
+  const launched = alone ? (owner === faction ? 'their Flagship' : 'it') : 'a catapult'
   const next = said(
-    { ...state, usedThisTurn: [...state.usedThisTurn, slipped(faction)] },
-    `${faction}'s Slipstream Drive launched ${alone ? 'their Flagship' : 'a catapult'} from ${from}`,
+    { ...state, usedThisTurn: [...state.usedThisTurn, slipped(owner)] },
+    owner === faction
+      ? `${faction}'s Slipstream Drive launched ${launched} from ${from}`
+      : `${faction} used the ${owner} Flagship's Slipstream Drive to launch ${launched} from ${from}`,
   )
-  const leg: Action = { type: 'action/move-more-go', faction, to, group, count, then, ...(alone ? { escort: [] } : {}) }
+  // What else may go: nothing with the Drive's own Flagship or the Judge's ships by themselves, and
+  // with the mover's own whatever the Drive launches beside them.
+  const byThemselves = alone || (pieces !== undefined && pieces[0] !== mine)
+  const leg: Action = {
+    type: 'action/move-more-go',
+    faction,
+    to,
+    group,
+    count,
+    then,
+    ...(byThemselves ? { escort: [] } : {}),
+    ...(judgeFor(state, faction) === undefined ? {} : { withJudges: byThemselves ? [] : theirs }),
+    ...(owner !== faction && mine !== undefined && pieces === undefined && !alone ? { withFlagship: true } : {}),
+  }
   return { state: next, continue: C.then(leg) }
 }
 

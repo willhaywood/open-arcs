@@ -20,6 +20,7 @@ import {
   contentsOf,
   courtCard,
   freeSlots,
+  isFaction,
   parseFigureId,
   rulesOf,
   system as systemInfo,
@@ -421,32 +422,59 @@ export function seedBar(cont: Continue, to: number | null): { text: string; butt
 const underBar = (systems: readonly SystemId[]): boolean =>
   systems.length > 0 && systems.every((s) => [3, 4, 5].includes(systemInfo(s).cluster))
 
-/** The Survivalist's questions with nothing on the map to click (`survivalist.ts`). */
+/**
+ * The questions with nothing on the map to click: the Survivalist's (`survivalist.ts`), and the
+ * marker and the title of Judge Sets Agenda (`judge.ts`).
+ */
 const BAR_ASKS = [
   'campaign/bunker-capture',
   'campaign/bunker-scrap',
   'campaign/keep-captive',
   'campaign/release-return',
   'campaign/release-outrage',
+  'campaign/agenda-marker',
+  'campaign/agenda-chosen',
 ]
 
+/** A bar's button, where the whole label is too long for a row of them: it is the title too. */
+const barLabel = (a: Action): string => {
+  if (a.type === 'campaign/agenda-chosen') return String(a['rival'])
+  const marker = a.type === 'campaign/agenda-marker' ? (a['marker'] as { high: number; low: number }) : undefined
+  return marker === undefined ? String(a['label']) : `${marker.high}/${marker.low}: lose ${marker.low} Power`
+}
+
+/** A bar's words: the engine's own, or fewer for the Judge's, whose buttons say the rest. */
+function barText(a: Action, prompt: string): string {
+  if (a.type === 'campaign/agenda-marker') return `Judge Sets Agenda — which marker for ${String(a['ambition'])}?`
+  if (a.type !== 'campaign/agenda-chosen') return prompt.replace(': ', ' — ')
+  const [, held = ''] = /\.( \w+ had it)$/.exec(prompt) ?? []
+  return `Judge's Chosen — who may act with your ships?${held}`
+}
+
 /**
- * Campaign: a question the hint bar asks whole, in the engine's words, with a button for each
- * answer: whose agent a Bunker captures, which Captive its destroyer scraps, which Captives Vow of
- * Survival keeps, and what the Survivalist does about a Bunker named. Most are asked of a player on
- * another's turn, so the bar says whom. A Bunker named low on the map is marked, so the bar for it
- * goes to the `top`.
+ * Campaign: a question the hint bar asks whole, with a button for each answer: whose agent a Bunker
+ * captures, which Captive its destroyer scraps, which Captives Vow of Survival keeps, what the
+ * Survivalist does about a Bunker named, which marker the Judge declares with, and who has Judge's
+ * Chosen. Most are asked of a player on another's turn, or on nobody's, so the bar says whom. A
+ * Bunker named low on the map is marked, so the bar for it goes to the `top`.
  */
 export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[]; top: boolean } | null {
   if (cont.kind !== 'ask' || !cont.actions.some((a) => BAR_ASKS.includes(a.type))) return null
   const at = cont.actions[0]!['system'] as SystemId | undefined
   return {
     who: cont.faction,
-    text: named(cont.prompt ?? '').replace(': ', ' — '),
+    text: named(barText(cont.actions[0]!, cont.prompt ?? '')),
     answers: cont.actions,
     top: at !== undefined && underBar([at]),
   }
 }
+
+/**
+ * The hint bar's words for the Judge's declaration. It says how much Power is lost where one marker
+ * is left, and otherwise the question after it does, of each.
+ */
+const agendaHint = ({ ambitionable }: GameState): string =>
+  `Judge Sets Agenda — declare on the track, and lose ${ambitionable.length === 1 ? `${ambitionable[0]!.low} Power` : 'Power'}`
 
 /** The option's label without the system the popover is already standing on. */
 function buildChipLabel(a: Action): string {
@@ -466,6 +494,26 @@ function buildChipLabel(a: Action): string {
     .replace(/^Summon /, '')
 }
 
+/** The answers of a question about which pieces go, once where from and where to are settled. */
+const WHO_GOES: readonly string[] = [
+  'action/move-ships',
+  'action/move-more-go',
+  'campaign/flagship-move',
+  'campaign/witness-move',
+  'campaign/blight-move',
+  'campaign/imperial-move',
+]
+
+/**
+ * Campaign: the option in such a question that sends the Judge's ships by themselves, for the
+ * holder of Judge's Chosen (`chosen-move.ts`). It is a button on the hint bar and not a place on
+ * the map, as the place is settled.
+ */
+export function onlyJudges(cont: Continue): Action | undefined {
+  if (cont.kind !== 'ask' || !cont.actions.some((a) => WHO_GOES.includes(a.type))) return undefined
+  return cont.actions.find((a) => a.type === 'campaign/judge-pick' || a.type === 'action/move-more')
+}
+
 /**
  * Moves offered by the current decision, as a map of origin -> destination -> action.
  *
@@ -473,7 +521,7 @@ function buildChipLabel(a: Action): string {
  * engine is already offering, so clicking a system dispatches exactly the action the side
  * panel would have. Undo, save and replay are untouched by this.
  */
-function moveGraph(cont: Continue): {
+export function moveGraph(cont: Continue): {
   origins: Map<string, Map<string, Action>>
   /** Catapult continuations, which have no origin choice — the fleet is already there. */
   onward: Map<string, Action>
@@ -481,15 +529,19 @@ function moveGraph(cont: Continue): {
   const origins = new Map<string, Map<string, Action>>()
   const onward = new Map<string, Action>()
   if (cont.kind !== 'ask') return { origins, onward }
+  const only = onlyJudges(cont)
   for (const a of cont.actions) {
+    if (a === only) continue
     // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is, and so are
     // Imperial ships moved alone, except the one a fleet's own question offers (`only`). So are
     // a Flagship's move with none of its player's ships, its Slipstream Drive's catapult, the
-    // Pacifist's Witnesses moved from where they have no ship, and the Naturalist's Blight.
+    // Pacifist's Witnesses moved from where they have no ship, the Naturalist's Blight, and the
+    // Judge's ships moved alone by the holder of Judge's Chosen.
     const imperial = a.type === 'campaign/imperial-pick' && a['only'] !== true
     const flagship = a.type === 'campaign/flagship-pick' || a.type === 'campaign/slipstream-pick'
     const tokens = a.type === 'campaign/witness-pick' || a.type === 'campaign/blight-pick'
-    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship || tokens) {
+    const judges = a.type === 'campaign/judge-pick'
+    if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship || tokens || judges) {
       const from = a['from'] as string
       const to = a['to'] as string
       const dests = origins.get(from) ?? new Map<string, Action>()
@@ -508,6 +560,26 @@ function shipColor(a: Action): string {
   return first === undefined ? (a['faction'] as string) : parseFigureId(first).color
 }
 
+/**
+ * Campaign: ships named one by one, of one player: how many, how many damaged, and the Flagship.
+ */
+interface ShipsGoing {
+  readonly color: string
+  readonly count: number
+  readonly damaged: number
+  readonly flagship: boolean
+}
+
+function shipsGoing(state: GameState, pieces: readonly string[]): ShipsGoing {
+  const ships = pieces.filter((id) => parseFigureId(id).piece === 'Ship')
+  return {
+    color: parseFigureId(pieces[0]!).color,
+    count: ships.length,
+    damaged: ships.filter((id) => state.damaged.includes(id)).length,
+    flagship: ships.length < pieces.length,
+  }
+}
+
 interface FleetRow {
   /** The ships in the row. */
   count: number
@@ -519,6 +591,8 @@ interface FleetRow {
   witnesses: number
   /** Campaign: the Blight in the row, after the ships or by itself. */
   blight?: { readonly fresh: number; readonly damaged: number }
+  /** Campaign: another player's pieces in the row, the Judge's, after the rest or by themselves. */
+  judges?: ShipsGoing
   /** What clicking the row does, in words. */
   title: string
   action: Action
@@ -553,7 +627,7 @@ function flagshipAlone(a: Action): boolean {
  * Covers both the opening leg (`action/move-ships`) and every catapult leg
  * (`action/move-more-go`) — they are the same question, so they get the same answer surface.
  */
-function fleetChoice(cont: Continue): FleetChoice | null {
+export function fleetChoice(state: GameState, cont: Continue): FleetChoice | null {
   if (cont.kind !== 'ask') return null
   const prompt = cont.prompt ?? ''
   const said = (a: Action): string => String(a['label'] ?? '')
@@ -586,7 +660,9 @@ function fleetChoice(cont: Continue): FleetChoice | null {
   /*
    * Campaign: a Flagship's questions are rows of the same picker, with the Flagship drawn in the
    * rows it goes in. "Does it go with the fleet?" is the ships with it and the ships without. The
-   * Slipstream Drive's "who goes?" is a row for each number of ships, and one for the Flagship.
+   * Slipstream Drive's "who goes?" is a row for each number of ships, and one for the Flagship. For
+   * the holder of Judge's Chosen it has rows of the Judge's ships too, and where the Drive is the
+   * Judge's, the Flagship it is on is the Judge's and their own is one of the others (`pieces`).
    */
   const along = cont.actions.filter((a) => a.type === 'campaign/flagship-along' || a.type === 'campaign/slipstream-go')
   if (along.length > 0) {
@@ -596,10 +672,74 @@ function fleetChoice(cont: Continue): FleetChoice | null {
       hint: prompt,
       // "Bring it or leave it" is the same ships twice, so their number tells nothing.
       counted: along.some((a) => a.type === 'campaign/slipstream-go'),
-      options: along.map((a) => ({
-        count: (a['count'] ?? 0) as number,
-        damaged: 0,
-        flagship: a['bring'] === true || a['flagship'] === true,
+      options: along.map((a) => {
+        const owner = a['owner'] as string | undefined
+        const named = a['pieces'] === undefined ? undefined : shipsGoing(state, a['pieces'] as readonly string[])
+        const mine = named !== undefined && named.color === a['faction']
+        const judges =
+          named !== undefined && !mine
+            ? named
+            : owner !== undefined && a['flagship'] === true
+              ? { color: owner, count: 0, damaged: 0, flagship: true }
+              : undefined
+        return {
+          count: (a['count'] ?? 0) as number,
+          damaged: 0,
+          flagship: a['bring'] === true || mine || (a['flagship'] === true && owner === undefined),
+          witnesses: 0,
+          ...(judges === undefined ? {} : { judges }),
+          title: said(a),
+          action: a,
+        }
+      }),
+    }
+  }
+  /*
+   * Campaign: "which of the Judge's ships go too?" is the same again, for the holder of Judge's
+   * Chosen: their own fleet with each mix of the Judge's beside it, most first, and by itself.
+   */
+  const beside = cont.actions.filter((a) => a.type === 'campaign/judge-along')
+  if (beside.length > 0) {
+    return {
+      to: beside[0]!['to'] as string,
+      faction: beside[0]!['faction'] as string,
+      hint: prompt,
+      counted: false,
+      options: beside.map((a) => {
+        const pieces = a['pieces'] as readonly string[]
+        const flagship = flagshipAlone(a['move'] as Action)
+        return {
+          count: flagship ? 0 : (a['count'] as number),
+          damaged: 0,
+          flagship,
+          witnesses: 0,
+          ...(pieces.length === 0 ? {} : { judges: shipsGoing(state, pieces) }),
+          title: said(a),
+          action: a,
+        }
+      }),
+    }
+  }
+  /*
+   * And the Judge's ships by themselves, on an opening leg or a further one: a row for each mix of
+   * them, all of one color. The engine's question says whose they are.
+   */
+  const theirs = cont.actions.flatMap((a) => {
+    const pieces = a.type === 'campaign/judge-move' ? a['pieces'] : a.type === 'action/move-more-go' ? a['group'] : undefined
+    if (pieces === undefined || (pieces as readonly string[]).length === 0) return []
+    const going = shipsGoing(state, pieces as readonly string[])
+    return isFaction(going.color as ColorId) && going.color !== a['faction'] ? [{ a, going }] : []
+  })
+  if (theirs.length > 0) {
+    return {
+      to: theirs[0]!.a['to'] as string,
+      faction: theirs[0]!.going.color,
+      hint: prompt,
+      counted: true,
+      options: theirs.map(({ a, going }) => ({
+        count: going.count,
+        damaged: going.damaged,
+        flagship: going.flagship,
         witnesses: 0,
         title: said(a),
         action: a,
@@ -972,7 +1112,7 @@ export function Board({ state, cont }: Props): JSX.Element {
    */
   const slipping = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/slipstream-pick')
   const dests = from === null ? undefined : origins.get(from)
-  const fleet = fleetChoice(cont)
+  const fleet = fleetChoice(state, cont)
   const battleSys = battleSystems(cont)
   const rifles = riflesSystems(cont)
   const uprising = uprisingSystems(state, cont)
@@ -1040,6 +1180,8 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && fleet !== null
       ? cont.actions.find((a) => a.type === 'campaign/imperial-pick' && a['only'] === true)
       : undefined
+  // And the holder of Judge's Chosen may send the Judge's.
+  const judgesOnly = fleet !== null ? onlyJudges(cont) : undefined
   const buildOut =
     cont.kind === 'ask' && (builds.size > 0 || boardBuilds)
       ? cont.actions.find(isWayOut)
@@ -1065,6 +1207,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         a.type === 'campaign/lesser-regent-declare' ||
         a.type === 'campaign/witness-declare' ||
         a.type === 'campaign/rebuke-declare' ||
+        a.type === 'campaign/agenda-ambition' ||
         a.type === 'campaign/commonwealth-mark',
     )
   /** The row the kept Founder may put the Commonwealth Ambition marker on, as they declare it. */
@@ -1072,6 +1215,8 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/commonwealth-mark')?.['ambition'] : undefined
   /** Rebuke of the Keepers, which offers one ambition, on nobody's turn. */
   const rebuke = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/rebuke-declare')
+  /** Judge Sets Agenda, on nobody's turn too, which costs what its marker pays for second place. */
+  const agenda = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/agenda-ambition')
   // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip.
   const declareOut =
     cont.kind === 'ask' && declareAsk
@@ -1479,6 +1624,11 @@ export function Board({ state, cont }: Props): JSX.Element {
               {String(imperialOnly['label'] ?? 'Only Imperial ships')}
             </button>
           ) : null}
+          {judgesOnly !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(judgesOnly)}>
+              {String(judgesOnly['label'])}
+            </button>
+          ) : null}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}
@@ -1497,7 +1647,9 @@ export function Board({ state, cont }: Props): JSX.Element {
             ? `Commonwealth Ambition — click ${String(markable)} on the track to put the marker there`
             : rebuke
               ? 'Rebuke of the Keepers — you have the most Relics: click Keeper on the track to declare it'
-              : 'Declare an ambition — click its row on the track'}
+              : agenda
+                ? agendaHint(state)
+                : 'Declare an ambition — click its row on the track'}
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
               {String(declareOut['label'] ?? 'Do not declare')}
@@ -1677,8 +1829,13 @@ export function Board({ state, cont }: Props): JSX.Element {
             {`. ${barred.text}`}
           </span>
           {barred.answers.map((a) => (
-            <button key={String(a['label'])} className="hint-out" onClick={() => store.apply(a)}>
-              {named(String(a['label']))}
+            <button
+              key={String(a['label'])}
+              className="hint-out"
+              title={named(String(a['label']))}
+              onClick={() => store.apply(a)}
+            >
+              {named(barLabel(a))}
             </button>
           ))}
         </div>
@@ -1910,7 +2067,7 @@ function FleetPicker({
   const ICON_H = px(19)
   const GAP = px(5)
   // Campaign: a Flagship stands taller than a ship lies, so a picker with one has taller rows.
-  const anyFlagship = choice.options.some((o) => o.flagship)
+  const anyFlagship = choice.options.some((o) => o.flagship || o.judges?.flagship === true)
   const FLAG_W = px(24)
   const FLAG_H = px(33)
   // A Witness or a Blight is a round token, taller than a ship lies too.
@@ -1920,14 +2077,24 @@ function FleetPicker({
   const ROW_H = TALLEST + px(12)
   const PAD = px(9)
 
+  /** How wide some ships are, and their Flagship after them. */
+  const shipsWidth = (n: number, flagship: boolean): number =>
+    n * ICON_W + (flagship ? FLAG_W : 0) + Math.max(0, n + (flagship ? 1 : 0) - 1) * GAP
+  /** Where the Judge's pieces begin in a row: past its own, if it has some. */
+  const judgesAt = (o: FleetRow): number => (o.count > 0 || o.flagship ? shipsWidth(o.count, o.flagship) + GAP : 0)
   /**
-   * How wide a row's pieces are: its ships, then its Flagship, then its Witnesses or its Blight.
+   * How wide a row's pieces are: its ships, then its Flagship, then its Witnesses or its Blight, or
+   * the Judge's ships and Flagship.
    */
   const rowWidth = (o: FleetRow): number => {
+    if (o.judges !== undefined) return judgesAt(o) + shipsWidth(o.judges.count, o.judges.flagship)
     const tokens = tokensOf(o).length
     const pieces = o.count + (o.flagship ? 1 : 0) + tokens
     return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + tokens * TOKEN + Math.max(0, pieces - 1) * GAP
   }
+  /** The number beside a row: the ships in it, whoever's. */
+  const shipsIn = (o: FleetRow): number => o.count + (o.judges?.count ?? 0)
+  const anyPiece = (o: FleetRow): boolean => o.flagship || tokensOf(o).length > 0 || o.judges?.flagship === true
   const widestRow = Math.max(...choice.options.map(rowWidth))
   // The count sits in its own column. Leaving it out of the box width put the widest row's
   // numeral outside the panel.
@@ -1962,7 +2129,7 @@ function FleetPicker({
         const rowX = left + PAD
         return (
           <g
-            key={`${o.count}/${o.damaged}/${o.flagship ? 'flagship' : ''}/${o.witnesses}/${o.blight?.fresh ?? 0}/${o.blight?.damaged ?? 0}`}
+            key={`${i}/${o.title}`}
             className="fp-row"
             onClick={() => store.apply(o.action)}
           >
@@ -2012,21 +2179,71 @@ function FleetPicker({
                 preserveAspectRatio="xMidYMid meet"
               />
             ))}
+            {o.judges === undefined ? null : (
+              <JudgesPieces
+                going={o.judges}
+                x={rowX + judgesAt(o)}
+                y={rowY}
+                size={{ w: ICON_W, h: ICON_H, flagW: FLAG_W, flagH: FLAG_H, gap: GAP, tallest: TALLEST }}
+              />
+            )}
             {/* The ships in the row, counted: 0 marks an empty one. A Flagship or tokens alone need no number. */}
-            {choice.counted && (o.count > 0 || (!o.flagship && tokensOf(o).length === 0)) ? (
+            {choice.counted && (shipsIn(o) > 0 || !anyPiece(o)) ? (
               <text
                 className="fp-n"
                 x={left + PAD + widestRow + NUM_GAP}
                 y={rowY + (TALLEST - ICON_H) / 2 + ICON_H * 0.85}
                 style={{ fontSize: px(17) }}
               >
-                {o.count}
+                {shipsIn(o)}
               </text>
             ) : null}
           </g>
         )
       })}
     </g>
+  )
+}
+
+/** Campaign: the Judge's pieces in a row of the picker, their ships and then their Flagship. */
+function JudgesPieces({
+  going,
+  x,
+  y,
+  size,
+}: {
+  going: ShipsGoing
+  x: number
+  y: number
+  size: { w: number; h: number; flagW: number; flagH: number; gap: number; tallest: number }
+}): JSX.Element {
+  const { w, h, flagW, flagH, gap, tallest } = size
+  return (
+    <>
+      {Array.from({ length: going.count }, (_, k) => (
+        <image
+          key={k}
+          className="fp-ship"
+          href={figureArt(going.color, 'ship', k >= going.count - going.damaged) ?? undefined}
+          x={x + k * (w + gap)}
+          y={y + (tallest - h) / 2}
+          width={w}
+          height={h}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ))}
+      {going.flagship ? (
+        <image
+          className="fp-ship fp-flagship"
+          href={figureArt(going.color, 'flagship') ?? undefined}
+          x={x + going.count * (w + gap)}
+          y={y}
+          width={flagW}
+          height={flagH}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ) : null}
+    </>
   )
 }
 

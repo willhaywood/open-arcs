@@ -22,10 +22,11 @@
  * buildings) and the Cities-only-when-buildings-are-hit rule honest.
  *
  * In the campaign a Flagship stands in its player's force, and its board is drawn under them: the
- * pieces on it take hits too, and are clicked there.
+ * pieces on it take hits too, and are clicked there. The holder of Judge's Chosen may attack with
+ * the Judge's ships and Flagship, which then stand in their force, with their own or without.
  */
 
-import { BUNKER_TOUGHNESS, seatsOnMap } from '@arcs/campaign'
+import { BUNKER_TOUGHNESS, attackingFlagships, seatsOnMap } from '@arcs/campaign'
 import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
@@ -120,7 +121,8 @@ const onFlagshipBoard = (state: GameState, id: string): boolean => state.figures
  * A side is its color's pieces and whatever else fights in its fleet — in the campaign, the
  * Imperial ships beside a regent — so the roster asks the engine for the fleet instead of
  * filtering by color. A piece already destroyed has left the system and the fleet with it; the
- * hit that killed it says which side it stood on, the attacker's own for a self-hit.
+ * hit that killed it says which side it stood on, the attacker's own for a self-hit. An attacker's
+ * own ships that are not in the fleet stay out of the battle, and out of the roster.
  *
  * A piece hit on a Flagship board and still there is left to the board. One destroyed there is
  * listed like any other piece destroyed, as its slot is empty.
@@ -132,16 +134,39 @@ function rosterFor(
   attacking: boolean,
   placed: readonly PlacedHit[],
 ): RosterPiece[] {
-  const fleet = new Set(battleFleet(state, system, color as ColorId))
-  // The Pacifist's Witnesses cannot be harmed, so they take no part (`pacifist.ts`).
-  const here = contentsOf(state.figures, Location.system(system)).filter(
-    (id) => (parseFigureId(id).color === color && parseFigureId(id).piece !== 'Witness') || fleet.has(id),
-  )
+  const fleet = new Set(battleFleet(state, system, color as ColorId, attacking ? 'attacker' : 'defender'))
+  const here = contentsOf(state.figures, Location.system(system)).filter((id) => {
+    if (fleet.has(id)) return true
+    const f = parseFigureId(id)
+    // The Pacifist's Witnesses cannot be harmed, so they take no part (`pacifist.ts`).
+    return f.color === color && f.piece !== 'Witness' && !(attacking && f.piece === 'Ship')
+  })
   const hit = placed.filter((p) => p.self === attacking && !onFlagshipBoard(state, p.target)).map((p) => p.target)
   return [...new Set([...here, ...hit])]
     .map((id) => ({ id, ...parseFigureId(id) }))
     .map((f) => ({ id: f.id, color: f.color, piece: f.piece }))
     .sort((a, b) => (ORDER[a.piece] ?? 9) - (ORDER[b.piece] ?? 9) || a.id.localeCompare(b.id))
+}
+
+/** The boards of the Flagships attacking, the attacker's own and the Judge's (`chosen.ts`). */
+function AttackingFlagships({
+  state,
+  system,
+  faction,
+  hits,
+}: {
+  state: GameState
+  system: string
+  faction: string
+  hits?: ReadonlyMap<string, Action>
+}): JSX.Element {
+  return (
+    <>
+      {attackingFlagships(state, faction as FactionId, system).map((color) => (
+        <FlagshipInBattle key={color} state={state} system={system} color={color} {...(hits === undefined ? {} : { hits })} />
+      ))}
+    </>
+  )
 }
 
 /** The Flagship board of the side that has its Flagship in this battle, taking the hits offered on it. */
@@ -166,14 +191,19 @@ function FlagshipInBattle({
 /** What the hits waiting may be placed on, by what is offered: pieces in the system, on a Flagship board, or both. */
 function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): string | undefined {
   const phase = hits[0]?.['phase'] as 'self' | 'ships' | 'buildings' | undefined
-  const boarded = hits.filter((a) => onFlagshipBoard(state, String(a['target']))).length
+  const onBoards = hits.filter((a) => onFlagshipBoard(state, String(a['target'])))
+  const boarded = onBoards.length
+  // The holder of Judge's Chosen may have the Judge's Flagship attacking, beside their own or not.
+  const owners = [...new Set(onBoards.map((a) => parseFigureId(String(a['target'])).color))]
+  const board =
+    owners.length > 1 ? 'a Flagship board' : owners[0] === ctx.faction ? 'your Flagship board' : `${playerName(owners[0] ?? '')}'s Flagship board`
   const some = (n: number, one: string): string => `Assign ${n} ${one}${n === 1 ? '' : 's'}`
   switch (phase) {
     case undefined:
       return undefined
     case 'self':
       return `${some(ctx.self, 'self-hit')} — pick ${
-        boarded === 0 ? 'ships from your force' : boarded < hits.length ? 'ships, or pieces on your Flagship board' : 'pieces on your Flagship board'
+        boarded === 0 ? 'ships from your force' : boarded < hits.length ? `ships, or pieces on ${board}` : `pieces on ${board}`
       }`
     case 'ships':
       return `${some(ctx.ships, 'hit')} to ${piecesName(ctx.enemy, 'ships')}`
@@ -290,7 +320,7 @@ export function DamageAssign({
             byTarget={byTarget}
             active={phase === 'self'}
           >
-            <FlagshipInBattle state={state} system={ctx.system} color={ctx.faction} hits={byTarget} />
+            <AttackingFlagships state={state} system={ctx.system} faction={ctx.faction} hits={byTarget} />
           </Force>
           <Force
             label={piecesName(ctx.enemy, 'force')}
@@ -365,7 +395,7 @@ export function Forces({
         byTarget={none}
         active
       >
-        <FlagshipInBattle state={state} system={system} color={faction} />
+        <AttackingFlagships state={state} system={system} faction={faction} />
       </Force>
       <Force
         label={piecesName(enemy, 'force')}

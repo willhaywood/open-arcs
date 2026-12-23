@@ -25,6 +25,7 @@ import {
   IMPERIAL_QUORUM,
   FOUNDER_OBJECTIVE,
   GUILD_NEGOTIATIONS,
+  JUDGE_SETS_AGENDA,
   KNOWLEDGE_SET_FREE,
   MAGNATE_OBJECTIVE,
   MONOPOLY_CONSENT,
@@ -68,6 +69,8 @@ import {
   OVERLORD_SYCOPHANTS,
   ResourceSlot,
   SYCOPHANTS,
+  THE_ARBITER,
+  VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   applyExternal,
   contentsOf,
@@ -1030,8 +1033,8 @@ describe('the fate reader', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
     expect(faces('founder')).toEqual(['f02/f02-25b.webp', 'fate/fate02.webp', 'f02/f02-25a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    expect(faces('judge')).toEqual(['f24/f24-01b.webp', 'fate/fate24.webp', 'f24/f24-01a.webp'])
-    for (const fate of ['founder', 'pirate', 'judge'] as const) {
+    expect(faces('conspirator')).toEqual(['f23/f23-01b.webp', 'fate/fate23.webp', 'f23/f23-01a.webp'])
+    for (const fate of ['founder', 'pirate', 'conspirator'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )
@@ -1042,8 +1045,8 @@ describe('the fate reader', () => {
 
   it('opens on a board in Act III, for a fate drawn for it and for one kept', () => {
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'founder', yellow: 'judge' }, objectives: {} })
-    for (const [faction, art] of [['red', 'f02/f02-25a.webp'], ['yellow', 'f24/f24-01a.webp']] as const) {
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'founder', yellow: 'conspirator' }, objectives: {} })
+    for (const [faction, art] of [['red', 'f02/f02-25a.webp'], ['yellow', 'f23/f23-01a.webp']] as const) {
       const sheet = fateSheet(state, faction)!
       expect(sheet.act).toBe(3)
       const html = renderToStaticMarkup(
@@ -1377,6 +1380,41 @@ describe('the Survivalist in Act III', () => {
       expect.arrayContaining(['Vow of Survival', 'Building Bunkers', 'Bunkers', 'Captive Release']),
     )
     expect(sheet.now).toBe("As things stand, 1 at the chapter's end: winning 1 ambition with 1 Captive and 1 Bunker on the map")
+    expect(fateSheet({ ...state, declared: [] }, 'red')!.now).toBe("As things stand, nothing at the chapter's end")
+  })
+})
+
+describe('the Judge in Act III', () => {
+  it('reads its marker, its cards and its edict, and what the chapter would be worth now', () => {
+    const base = campaign(FOUR, 'blue')
+    const captive = (from: FactionId): string =>
+      contentsOf(base.figures, Location.reserve(from)).find((id) => parseFigureId(id).piece === 'Agent')!
+    const state = withCampaignState(
+      {
+        ...base,
+        act: 3,
+        declared: [{ ambition: 'Tyrant', marker: { high: 5, low: 3 }, round: 1 }],
+        figures: move(move(base.figures, captive('white'), Location.captives('red')), captive('blue'), Location.captives('yellow')),
+        courtCards: place(base.courtCards, [THE_ARBITER], CourtPile.secured('red')),
+        lores: { ...base.lores, red: [VOW_OF_FAIRNESS] },
+      },
+      {
+        fates: { ...campaignState(base).fates, red: 'judge' },
+        objectives: { red: 6 },
+        edicts: [JUDGE_SETS_AGENDA],
+        chosen: 'yellow',
+      },
+    )
+    const sheet = fateSheet(state, 'red')!
+    expect(sheet).toMatchObject({ act: 3, left: 6, start: 6 })
+    expect(sheet.cards.map((c) => [c.name, c.holder])).toEqual(
+      expect.arrayContaining([['Vow of Fairness', 'red'], ['The Arbiter', 'red']]),
+    )
+    expect(readInFull('judge', 3)).toBe(true)
+    expect(fateFaces('judge', sheet).map((f) => f.label)).toEqual(
+      expect.arrayContaining(['Vow of Fairness', 'The Arbiter', "Judge's Chosen", 'Judge Sets Agenda']),
+    )
+    expect(sheet.now).toBe("As things stand, 1 at the chapter's end: players tied for first in Tyrant")
     expect(fateSheet({ ...state, declared: [] }, 'red')!.now).toBe("As things stand, nothing at the chapter's end")
   })
 })

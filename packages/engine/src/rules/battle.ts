@@ -188,36 +188,41 @@ function interceptStrength(
   system: SystemId,
   color: ColorId,
 ): number {
-  const fresh = battleFleet(state, system, color).filter((id) => !state.damaged.includes(id)).length
+  const fresh = battleFleet(state, system, color, 'defender').filter((id) => !state.damaged.includes(id)).length
   return fresh + (hooksOf(state)?.interceptHits?.(state as GameState, color, system) ?? 0)
 }
 
 /**
  * The ships that fight as `color`'s in `system`: its dice, its interception, and what takes the
  * hits meant for its ships. In the base game, its own ships there; a mode may add to them
- * (`RuleHooks.battleFleet`).
+ * (`RuleHooks.battleFleet`), and may add some to one side of a battle alone, which `role` says.
  *
  * Not every count of ships in this file goes through here. The lore cards that say **Loyal**
  * ships mean the holder's own color and read the board directly.
  */
-export function battleFleet(state: Battlefield, system: SystemId, color: ColorId): readonly string[] {
-  const hooked = hooksOf(state)?.battleFleet?.(state as GameState, color, system)
+export function battleFleet(
+  state: Battlefield,
+  system: SystemId,
+  color: ColorId,
+  role?: 'attacker' | 'defender',
+): readonly string[] {
+  const hooked = hooksOf(state)?.battleFleet?.(state as GameState, color, system, role)
   return hooked ?? piecesAt(state, system, color, isShip)
 }
 
 /** A mode's hooks. Only a full game state has any, so an observed one answers with the base rules. */
 const hooksOf = (state: Battlefield): GameState['hooks'] | undefined => (state as Partial<GameState>).hooks
 
-/** What fights for `color` in `system` besides its fleet, as its dice (`RuleHooks.battleDice`). */
-const diceBesideFleet = (state: Battlefield, system: SystemId, color: ColorId): number | undefined =>
-  hooksOf(state)?.battleDice?.(state as GameState, color, system)
+/** What attacks for `color` in `system` besides its fleet, as its dice (`RuleHooks.battleDice`). */
+const diceBesideFleet = (state: Battlefield, system: SystemId, color: ColorId, role?: 'attacker'): number | undefined =>
+  hooksOf(state)?.battleDice?.(state as GameState, color, system, role)
 
 /**
  * The dice `color` collects attacking in `system`, before any card: one for each ship of its
  * fleet, and what a mode adds. With none, it may not declare a battle there.
  */
 function attackDice(state: Battlefield, system: SystemId, color: ColorId): number {
-  return battleFleet(state, system, color).length + (diceBesideFleet(state, system, color) ?? 0)
+  return battleFleet(state, system, color, 'attacker').length + (diceBesideFleet(state, system, color, 'attacker') ?? 0)
 }
 
 /**
@@ -225,7 +230,8 @@ function attackDice(state: Battlefield, system: SystemId, color: ColorId): numbe
  * placed: a ship of its fleet, or what a mode has fight there that no hit removes.
  */
 export function stillAttacking(state: GameState, system: SystemId, color: ColorId): boolean {
-  return battleFleet(state, system, color).length > 0 || diceBesideFleet(state, system, color) !== undefined
+  if (battleFleet(state, system, color, 'attacker').length > 0) return true
+  return diceBesideFleet(state, system, color, 'attacker') !== undefined
 }
 
 export function enemiesAt(state: Battlefield, s: SystemId, self: FactionId): ColorId[] {
@@ -1054,8 +1060,8 @@ function discardOneWeapon(state: GameState, faction: FactionId): GameState {
 }
 
 /** A color's battle fleet still standing in the system, damaged ships first, like `standing`. */
-function standingFleet(state: GameState, system: SystemId, color: ColorId): string[] {
-  const all = battleFleet(state, system, color)
+function standingFleet(state: GameState, system: SystemId, color: ColorId, role: 'attacker' | 'defender'): string[] {
+  const all = battleFleet(state, system, color, role)
   return [
     ...all.filter((id) => state.damaged.includes(id)),
     ...all.filter((id) => !state.damaged.includes(id)),
@@ -1077,7 +1083,7 @@ const alsoHit = (state: GameState, system: SystemId, color: ColorId, role: 'atta
 
 /** What an attacker may place a self-hit on: its fleet, and a mode's pieces that are hit like it. */
 function selfHitTargets(state: GameState, system: SystemId, color: ColorId): string[] {
-  return [...standingFleet(state, system, color), ...alsoHit(state, system, color, 'attacker')]
+  return [...standingFleet(state, system, color, 'attacker'), ...alsoHit(state, system, color, 'attacker')]
 }
 
 /**
@@ -1088,7 +1094,7 @@ function selfHitTargets(state: GameState, system: SystemId, color: ColorId): str
  * the hook's to change.
  */
 function shipHitTargets(state: GameState, ctx: Resolve): { id: string; hits: number }[] {
-  const targets = standingFleet(state, ctx.system, ctx.enemy).map((id) => ({ id, hits: 1 }))
+  const targets = standingFleet(state, ctx.system, ctx.enemy, 'defender').map((id) => ({ id, hits: 1 }))
   const hitsToHarm = state.hooks.hitsToHarm
   if (hitsToHarm === undefined) return targets
   const others = standing(state, ctx.system, ctx.enemy, (p) => !isShip(p) && !isBuilding(p))
@@ -1227,11 +1233,12 @@ function performHit(
      *
      * A defender that is not a seated player has no Trophies box, so those pieces do return to
      * reserve — the only case where the old routing was right. A mode's may take none
-     * (`RuleHooks.takesNoTrophies`), and those go home the same way.
+     * (`RuleHooks.takesNoTrophies`), and those go home the same way. So does a piece that would be
+     * its own owner's Trophy, where a mode's attack is made with another player's ships.
      */
     damaged = damaged.filter((id) => id !== target)
     const defender = defendingFaction(state, ctx.enemy)
-    const taker =
+    const takes =
       phase !== 'self'
         ? ctx.faction
         : defender === undefined
@@ -1239,6 +1246,7 @@ function performHit(
           : state.hooks.takesNoTrophies?.(state, defender) === true
             ? undefined
             : defender
+    const taker = takes === p.color ? undefined : takes
     // Home is the piece's own reserve: in a base game the attacker's, since only its own ships
     // take self-hits there.
     const home = taker === undefined ? Location.reserve(p.color) : Location.trophies(taker)
@@ -1347,10 +1355,10 @@ function razeOutrage(state: GameState, ctx: Resolve): GameState {
  *   Ancient Holdings at four keys is the dearest thing on the table.
  *   **Guild cards** — the holder's secured guilds, at the key cost printed on each.
  *
- * Trophies and captives are *not* raidable in the base game; HRF only offers them under the
- * expansion's Vow of Fairness, which is why the earlier note lumping them in was wrong.
+ * Trophies and captives are *not* raidable in the base game. A mode may say which of a player's
+ * are (`RuleHooks.raidPieces`): the campaign's Vow of Fairness.
  *
- * **Sworn Guardians** stops all of it — nothing of that faction's is stealable.
+ * **Sworn Guardians** stops both of the two, and only them: a mode's pieces are still on offer.
  *
  * **Only with an attacking ship left.** The base rulebook raids only while at least one attacking
  * ship survives the hits (p14, the battle's fifth step; p16, Raiding), so keys rolled by a fleet
@@ -1380,31 +1388,47 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
 
   const options: Action[] = []
 
+  // Trophies and Captives a mode opens to the raid, one option for each kind alike.
+  const pieces: Action[] = (limited ? [] : raidPieces(state, ctx.faction, victim))
+    .filter(({ keys }) => keys <= ctx.keys)
+    .map(({ piece, keys, name }) => ({
+      type: 'battle/raid-take',
+      ctx,
+      kind: 'piece',
+      target: piece,
+      cost: keys,
+      label: `Take ${name} (${keys} key${keys === 1 ? '' : 's'})`,
+    }))
+
   /*
    * Sworn Guardians (bc22): "Rivals cannot steal your resources and **other** Guild cards. If this
    * card is stolen, bury it. (In battle, rivals can steal this card first before spending keys.)"
    *
    * The audit (docs/20 B2) found this over-blocking: the whole raid menu vanished, including the
    * one theft the card writes out longhand — Sworn Guardians itself. While the victim holds it,
-   * it is the *only* raidable thing; taking it buries it (bottom of the court deck, the card's own
-   * definition), and the remaining keys then shop normally, which `performRaidTake` re-entering
-   * `offerRaid` provides for free once the card is gone.
+   * it is the *only* raidable thing of those the card names; taking it buries it (bottom of the
+   * court deck, the card's own definition), and the remaining keys then shop normally, which
+   * `performRaidTake` re-entering `offerRaid` provides for free once the card is gone.
    */
   if (hasGuild(state, victim, SWORN_GUARDIANS)) {
     const cost = courtCard(SWORN_GUARDIANS).keys ?? 1
-    if (cost > ctx.keys) return C.then(settle)
-    options.push({
-      type: 'battle/raid-take',
-      ctx,
-      kind: 'guardians',
-      target: SWORN_GUARDIANS,
-      cost,
-      label: `Take Sworn Guardians — buried (${cost} key${cost === 1 ? '' : 's'})`,
-    })
+    if (cost <= ctx.keys) {
+      options.push({
+        type: 'battle/raid-take',
+        ctx,
+        kind: 'guardians',
+        target: SWORN_GUARDIANS,
+        cost,
+        label: `Take Sworn Guardians — buried (${cost} key${cost === 1 ? '' : 's'})`,
+      })
+    }
+    options.push(...pieces)
+    if (options.length === 0) return C.then(settle)
+    const shielded = pieces.length > 0 ? 'their resources and other Guild cards' : 'everything else'
     return C.ask(
       ctx.faction,
       [...options, { ...settle, faction: ctx.faction, label: `Stop raiding (${ctx.keys} key(s) left)` }],
-      `${ctx.faction} raids ${sideName(ctx.enemy)} — Sworn Guardians shields everything else`,
+      `${ctx.faction} raids ${sideName(ctx.enemy)} — Sworn Guardians shields ${shielded}`,
     )
   }
 
@@ -1475,6 +1499,7 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
     })
   }
 
+  options.push(...pieces)
   if (options.length === 0) return C.then(settle)
   return C.ask(
     ctx.faction,
@@ -1482,6 +1507,10 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
     `${ctx.faction} raids ${sideName(ctx.enemy)} — ${ctx.keys} key(s) to spend`,
   )
 }
+
+/** The Trophies and Captives of `victim`'s a raid may take (`RuleHooks.raidPieces`). */
+const raidPieces = (state: GameState, thief: FactionId, victim: FactionId) =>
+  state.hooks.raidPieces?.(state, thief, victim) ?? []
 
 function performRaidTake(
   state: GameState,
@@ -1510,6 +1539,14 @@ function performRaidTake(
       ...next,
       courtCards: move(next.courtCards, target, CourtPile.secured(ctx.faction)),
       log: [...next.log, `${ctx.faction} raided ${courtCard(target).name} from ${victim}`],
+    }
+  } else if (kind === 'piece') {
+    const taken = raidPieces(state, ctx.faction, victim).find((p) => p.piece === target)
+    if (taken === undefined) throw new Error(`${ctx.faction} may not raid ${target} from ${victim}`)
+    next = {
+      ...next,
+      figures: move(next.figures, target, taken.to),
+      log: [...next.log, `${ctx.faction} raided ${taken.name} from ${victim}`],
     }
   } else {
     const spent: Resolve = {

@@ -260,8 +260,9 @@ export interface NewGameOptions {
  * 37. The Guardian is built for Act III, with an ambition of its own (docs/30 PR C3).
  * 38. The Naturalist is built for Act III, with an ambition of its own (docs/30 PR C4).
  * 39. The Survivalist is built for Act III (docs/30 PR C5).
+ * 40. The Judge is built for Act III (docs/30 PR C6).
  */
-export const RULES_VERSION = 39
+export const RULES_VERSION = 40
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

@@ -44,6 +44,16 @@ import {
   memberUses,
 } from './commonwealth.js'
 import { blightMoves, blightTended } from './blight-move.js'
+import {
+  attackingBoards,
+  attackingDice,
+  buildsAtJudges,
+  judgesArrayReaches,
+  judgesAttackers,
+  ownAttack,
+  repairsForJudge,
+} from './chosen.js'
+import { judgesMoves } from './chosen-move.js'
 import { campaignCourtSlots } from './court.js'
 import { doctrineSides, idealForbids, placeIdeal } from './doctrine.js'
 import { frozenOf, trustHolding } from './edicts.js'
@@ -59,6 +69,7 @@ import {
   flagshipRaidLimit,
   flagshipSystem,
   hittable,
+  judgesFlagshipBuilds,
 } from './flagship.js'
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
@@ -97,13 +108,14 @@ import { endsImperialRun, imperialMoves } from './movement.js'
 import { imperialFighting, regentAttack } from './regent-battle.js'
 import { heroOnDeclare } from './peoples-hero.js'
 import { stoneOnDeclare } from './stone-speakers.js'
+import { fairRaid } from './judge.js'
 import { liaisonPreludes } from './liaisons.js'
 import { blightkinCount, seedReady } from './naturalist.js'
 import { ireForbids, ireForbidsTax, relicCartelWaits } from './redeemer.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
 import { bunkerBuilds, bunkerToughness, bunkersHit, vowForbids, vowKeeps, vowPaysSecond } from './survivalist.js'
 import { placingPreludes } from './young-light.js'
-import { campaignState, isRegent } from './state.js'
+import { campaignState, isRegent, judgeFor } from './state.js'
 import { authorityReaches } from './steward.js'
 import { claimReady, feudalRaze, inFiefOf, settleSeats } from './warden.js'
 import { witnessMoves } from './witness-move.js'
@@ -124,6 +136,18 @@ function shipsOf(state: GameState, color: ColorId, s: SystemId): FigureId[] {
     const f = parseFigureId(id)
     return f.color === color && f.piece === 'Ship'
   })
+}
+
+/**
+ * The Imperial ships that fight for `faction` in `s` (`battleFleet`): a regent's by the Presence
+ * Law, unless they are attacking and said they do so without.
+ */
+function imperialBeside(state: GameState, faction: FactionId, s: SystemId): FigureId[] {
+  if (!isRegent(state, faction)) return []
+  const answer = regentAttack(state, faction, s)
+  if (answer === 'alone') return []
+  if (answer === undefined && !present(state, faction, s) && !commandsAnywhere(state, faction)) return []
+  return imperialFighting(state, faction, s)
 }
 
 function freshShips(state: GameState, color: ColorId, s: SystemId): number {
@@ -284,6 +308,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   },
   stealInto: (state, thief, token, then) => stealIntoHoard(state, thief, token, then) ?? stealIntoArsenal(state, thief, token, then),
 
+  // Not a law: Vow of Fairness, by which a raid may take the Judge's Trophies and Captives
+  // (`judge.ts`).
+  raidPieces: fairRaid,
+
   // Not a law: a Weapon Arsenal Keepers' holder takes is asked onto the card before their slots are
   // settled, so that one with no slot to go to may be kept there (`peacekeeper.ts`). So are the
   // Material and Fuel Green Vault's holder takes, into their Captives (`guardian.ts`).
@@ -347,13 +375,17 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
   // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`), and
   // so do the Pacifist's Witnesses (`witness-move.ts`) and the Blight that Blight Society's holder
-  // controls (`blight-move.ts`).
-  moveExtras: (state, faction, then) => [
-    ...imperialMoves(state, faction, then),
-    ...flagshipMoves(state, faction, then),
-    ...witnessMoves(state, faction, then),
-    ...blightMoves(state, faction, then),
-  ],
+  // controls (`blight-move.ts`). The Judge's ships are last, where none of these is offered for the
+  // holder of Judge's Chosen (`chosen-move.ts`).
+  moveExtras: (state, faction, then) => {
+    const own = [
+      ...imperialMoves(state, faction, then),
+      ...flagshipMoves(state, faction, then),
+      ...witnessMoves(state, faction, then),
+      ...blightMoves(state, faction, then),
+    ]
+    return [...own, ...judgesMoves(state, faction, then, own)]
+  },
 
   // Not a law: Song of the Banner, "You may move between planets with Banners as if they were
   // adjacent" (`hegemon.ts`).
@@ -455,10 +487,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   mayBuildInSlots: (state, faction) => (flagshipOf(state, faction) !== undefined ? false : undefined),
 
   // Instead they build on the Flagship's board, and a ship a turn at the Flagship (`flagship.ts`).
-  // And Book of Liberation's holder builds Free buildings (`founder.ts`), and the Survivalist
-  // Bunkers (`survivalist.ts`).
+  // And Book of Liberation's holder builds Free buildings (`founder.ts`), the Survivalist Bunkers
+  // (`survivalist.ts`), and the holder of Judge's Chosen a ship at the Judge's Flagship.
   buildExtras: (state, faction, then) => [
     ...flagshipBuilds(state, faction, then),
+    ...judgesFlagshipBuilds(state, faction, then),
     ...freeBuilds(state, faction, then),
     ...bunkerBuilds(state, faction, then),
   ],
@@ -471,8 +504,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // raid dice the rest shut, on its terms (`pirate.ts`). And Banners of Hegemony: "Banners can be
   // harmed and repaired like buildings", so a defender's Banners take building hits (`hegemon.ts`),
   // and so do Bunkers, 2 for each step (`survivalist.ts`). They open no raid dice, which the base
-  // rules read off cities and starports.
-  battleDice: (state, color, s) => (isFaction(color) ? flagshipDice(state, color, s) : undefined),
+  // rules read off cities and starports. The Judge's Flagship may attack for the holder of Judge's
+  // Chosen, as its ships may (`chosen.ts`).
+  battleDice: (state, color, s, role) => {
+    if (!isFaction(color)) return undefined
+    return role === 'attacker' ? attackingDice(state, color, s) : flagshipDice(state, color, s)
+  },
   interceptHits: (state, color, s) => (isFaction(color) ? flagshipIntercept(state, color, s) : undefined),
   raidDice: (state, attacker, enemy, s) =>
     isFaction(enemy) ? fleetRaidDice(state, attacker, enemy, s, flagshipRaidLimit(state, enemy, s)) : undefined,
@@ -481,7 +518,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   rerolls: hunterRerolls,
   alsoHit: (state, color, s, role) =>
     isFaction(color)
-      ? [...hittable(state, color, s), ...bannersHit(state, color, s, role), ...bunkersHit(state, color, s, role)]
+      ? [
+          ...(role === 'attacker' ? attackingBoards(state, color, s) : hittable(state, color, s)),
+          ...bannersHit(state, color, s, role),
+          ...bunkersHit(state, color, s, role),
+        ]
       : undefined,
   buildingHitsToHarm: (_state, piece) => bunkerToughness(piece),
 
@@ -531,24 +572,34 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * Imperial Officers' holder, on their turn, battles with the Imperial ships anywhere, with or
    * without ships of their own there (`admiral.ts`).
+   *
+   * Not a law: Judge's Chosen's holder attacks with the Judge's ships too, or with those and none
+   * of their own (`chosen.ts`). Those ships never defend for them.
    */
-  battleFleet(state, color, s) {
-    if (!isFaction(color) || !isRegent(state, color)) return undefined
-    const answer = regentAttack(state, color, s)
-    if (answer === 'alone') return undefined
-    if (answer === undefined && !present(state, color, s) && !commandsAnywhere(state, color)) return undefined
-    const imperial = imperialFighting(state, color, s)
-    return imperial.length === 0 ? undefined : [...shipsOf(state, color, s), ...imperial]
+  battleFleet(state, color, s, role) {
+    if (!isFaction(color)) return undefined
+    const attacking = role === 'attacker'
+    const others = [...imperialBeside(state, color, s), ...(attacking ? judgesAttackers(state, color, s) : [])]
+    const own = !attacking || ownAttack(state, color, s)
+    if (others.length === 0 && own) return undefined
+    return [...(own ? shipsOf(state, color, s) : []), ...others]
   },
 
   /*
    * Not a law: Rogue Admirals' holder "may attack the Empire alone" (the official FAQ), so not
    * where they have nothing of their own to attack with (`regent-battle.ts`). Galactic Rifles is
    * not a battle, and fires at Imperial ships from a system beside them.
+   *
+   * Nor does the holder of Judge's Chosen attack the Judge with the Judge's own ships, which defend
+   * then: they need ships of their own there, or Imperial ones they command. Those ships do for
+   * attacking the Empire.
    */
   mayAttack(state, attacker, enemy, s) {
+    const dice = (f: FactionId): number => shipsOf(state, f, s).length + (flagshipDice(state, f, s) ?? 0)
+    const judge = judgeFor(state, attacker)
+    if (enemy === judge) return dice(attacker) > 0 || imperialBeside(state, attacker, s).length > 0
     if (enemy !== 'empire' || !isRegent(state, attacker)) return undefined
-    return shipsOf(state, attacker, s).length > 0 || (flagshipDice(state, attacker, s) ?? 0) > 0
+    return dice(attacker) > 0 || (judge !== undefined && dice(judge) > 0)
   },
 
   /*
@@ -566,7 +617,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Officers' holder on their turn), and whoever controls a system repairs the Free buildings in it.
    * So does a Member of the Commonwealth, wherever the Empire does not control them
    * (`commonwealth.ts`). And Blight Society's holder repairs the Blight they control
-   * (`blight-move.ts`).
+   * (`blight-move.ts`), and that of Judge's Chosen the Judge's ships (`chosen.ts`).
    */
   mayRepair(state, faction, piece) {
     const s = systemOf(state, piece)
@@ -577,7 +628,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     }
     if (owner === 'free') return rules(state, faction, s) || memberUses(state, faction, s)
     if (owner === 'blights') return blightTended(state, faction, s).length > 0
-    return undefined
+    return repairsForJudge(state, faction, piece) ? true : undefined
   },
 
   /*
@@ -589,9 +640,13 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * Commonwealth Membership: a Member builds beside a Free building the Empire does not control as
    * beside a Loyal one, and what they build that way is fresh (`commonwealth.ts`).
+   *
+   * Not a law: the holder of Judge's Chosen builds at the Judge's ships (`chosen.ts`).
    */
   mayBuildIn: (state, faction, s) =>
-    commandsAnywhere(state, faction) && present(state, 'empire', s) ? true : memberBuildsIn(state, faction, s),
+    commandsAnywhere(state, faction) && present(state, 'empire', s)
+      ? true
+      : (memberBuildsIn(state, faction, s) ?? buildsAtJudges(state, faction, s)),
   buildsFresh: memberBuildsFresh,
 
   /*
@@ -646,8 +701,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     if (authorityReaches(state, faction, s)) return true
     // Not a law: a Flagship's Control Array, from a gate, taxes "any cities in its cluster like
     // they are Loyal" (p25; `flagship.ts`). It lifts no law, so the Truce below still bars a
-    // rival regent's city (docs/25 ruling 8).
-    const array = controlArrayReaches(state, faction, s)
+    // rival regent's city (docs/25 ruling 8). The Judge's does so for the holder of Judge's Chosen
+    // (`chosen.ts`).
+    const array = controlArrayReaches(state, faction, s) || judgesArrayReaches(state, faction, s)
     // Feudal Law: "A Lord may tax any cities in their Fief, ignoring control" (`warden.ts`). The
     // Truce binds a Regent Lord all the same (the titles' FAQ), so it is read after it.
     const fief = inFiefOf(state, faction, s)
@@ -683,7 +739,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Authority allows takes none.
    */
   taxCaptures(state, faction, city: FigureId, s) {
-    if (!authorityReaches(state, faction, s) && !controlArrayReaches(state, faction, s)) return undefined
+    const array = controlArrayReaches(state, faction, s) || judgesArrayReaches(state, faction, s)
+    if (!authorityReaches(state, faction, s) && !array) return undefined
     const allowed = rules(state, faction, s) || inFiefOf(state, faction, s)
     const ordinary = allowed && !underTruce(state, faction, parseFigureId(city).color, s)
     return ordinary ? undefined : false

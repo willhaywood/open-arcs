@@ -44,6 +44,7 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, Syst
 
 import { escortsAny } from './admiral.js'
 import { blightAlone, performWithBlight } from './blight-move.js'
+import { performWithJudges } from './chosen-move.js'
 import { flagshipSystem } from './flagship.js'
 import { FLAGSHIP_MOVE, performFlagshipMove } from './flagship-move.js'
 import { isRegent, withCampaignState } from './state.js'
@@ -202,13 +203,15 @@ export function escortAsk(state: GameState, moving: Action): Continue | undefine
 
 /**
  * A player's own pieces moved, a Flagship or the Pacifist's Witnesses among them or not, and the
- * Blight that goes with them: what a regent's escort goes with.
+ * Blight and the Judge's ships that go with them: what a regent's escort goes with.
  */
 export function performOwnMove(state: GameState, moving: Action): RuleResult {
-  return performWithBlight(
-    state,
-    moving,
-    (s) => performFlagshipMove(s, moving) ?? performWithWitnesses(s, moving) ?? StandardActionsModule.perform(s, moving),
+  return performWithJudges(state, moving, (t) =>
+    performWithBlight(
+      t,
+      moving,
+      (s) => performFlagshipMove(s, moving) ?? performWithWitnesses(s, moving) ?? StandardActionsModule.perform(s, moving),
+    ),
   )
 }
 

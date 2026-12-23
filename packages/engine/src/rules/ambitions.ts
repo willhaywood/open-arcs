@@ -330,7 +330,7 @@ function performCheckDeclare(
 }
 
 /**
- * Spend the best available marker on `ambition`.
+ * Spend the best available marker on `ambition`, or `marker` where a mode's declaration picks one.
  *
  * Split out because a declaration does **not** always come from an action card: Populist
  * Demands (Vox, bc27) declares one for free. Zeroing the played card is a consequence of
@@ -340,10 +340,15 @@ export function takeAmbitionMarker(
   state: GameState,
   faction: FactionId,
   ambition: Ambition,
+  marker?: AmbitionMarker,
 ): GameState {
   if (state.ambitionable.length === 0) return state
   // The highest-value available marker (game-common.scala uses ambitionable.last).
-  const best = state.ambitionable.reduce((a, b) => (b.high > a.high ? b : a))
+  const best =
+    marker === undefined
+      ? state.ambitionable.reduce((a, b) => (b.high > a.high ? b : a))
+      : state.ambitionable.find((m) => m.high === marker.high && m.low === marker.low)
+  if (best === undefined) throw new Error(`no ${marker!.high}/${marker!.low} ambition marker is left to declare with`)
   const idx = state.ambitionable.indexOf(best)
   // Read before the marker lands: Connected asks whether this ambition was *already* declared.
   const wasFresh = !state.declared.some((d) => d.ambition === ambition)

@@ -442,6 +442,21 @@ const MAP = [
   'campaign/keep-captive',
   'campaign/release-return',
   'campaign/release-outrage',
+  /*
+   * Campaign: the Judge's ships, moved by the holder of Judge's Chosen (`chosen-move.ts`). Alone,
+   * they are chosen from and to as a move is, or by a button on the hint bar in a fleet's own
+   * question. Which of them go, with a fleet or without, is a row of the ship picker for each mix.
+   */
+  'campaign/judge-pick',
+  'campaign/judge-move',
+  'campaign/judge-along',
+  /*
+   * Campaign: Judge Sets Agenda (`judge.ts`), past the ambition, which the track has. Which marker,
+   * with a way back to the ambitions, and who has Judge's Chosen, are the hint bar's.
+   */
+  'campaign/agenda-marker',
+  'campaign/judge-sets-agenda',
+  'campaign/agenda-chosen',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */
@@ -462,6 +477,7 @@ const AMBITIONS_SURFACE = [
   'campaign/lesser-regent-declare',
   'campaign/witness-declare',
   'campaign/rebuke-declare',
+  'campaign/agenda-ambition',
   'campaign/commonwealth-mark',
 ]
 
@@ -505,6 +521,10 @@ const MODAL = [
   'campaign/redeemer-cartel-first',
   'campaign/redeemer-first',
   'campaign/redeemer-scrap',
+  // Campaign: The Arbiter's gifts as a scoring begins, a row for each thing its holder may give
+  // with a button for each rival, one gift at a time (`judge.ts`).
+  'campaign/arbiter-give',
+  'campaign/arbiter-done',
   /*
    * Campaign: leaving the Empire. A regent's own choice to become an Outlaw (the Founder's Parade
    * Fleets asks it), and the departing First Regent's choice between regents tied for the tile.
