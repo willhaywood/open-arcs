@@ -46,6 +46,7 @@ import {
   VOW_OF_FAIRNESS,
   afterDeclarePeek,
   contentsOf,
+  destroyedHome,
   hasGuild,
   hasLore,
   isResourceToken,
@@ -133,10 +134,10 @@ function pieceKinds(state: GameState, faction: FactionId): readonly PieceKind[] 
 
 /**
  * Where a piece from one of the piles goes when `to` has it: their pile, or their supply if it is
- * Loyal to them.
+ * Loyal to them (`destroyedHome`).
  */
-const pieceGoes = (kind: PieceKind, to: FactionId): LocationId =>
-  kind.color === to ? Location.reserve(to) : PILES[kind.pile](to)
+const pieceGoes = (state: GameState, kind: PieceKind, to: FactionId): LocationId =>
+  kind.color === to ? destroyedHome(state, kind.ids[0]!) : PILES[kind.pile](to)
 
 /**
  * For the `raidPieces` hook: Vow of Fairness, one of each kind of the holder's Trophies and
@@ -151,7 +152,7 @@ export function fairRaid(
   return pieceKinds(state, victim).map((kind) => ({
     piece: kind.ids[0]!,
     keys: FAIR_RAID_KEYS,
-    to: pieceGoes(kind, thief),
+    to: pieceGoes(state, kind, thief),
     name: withArticle(`${kind.name} ${PILE_NAME[kind.pile]}`),
   }))
 }
@@ -256,7 +257,7 @@ function performGive(state: GameState, action: Action): RuleResult {
     next = said({ ...state, resources }, `${faction} gave ${to} 1 ${item} (The Arbiter)`)
   } else {
     const kind = pieceKinds(state, faction).find((k) => k.pile === what && k.item === item)!
-    const figures = move(state.figures, kind.ids[0]!, pieceGoes(kind, to))
+    const figures = move(state.figures, kind.ids[0]!, pieceGoes(state, kind, to))
     const name = `${kind.name} ${PILE_NAME[kind.pile]}`
     next = said(
       { ...state, figures },

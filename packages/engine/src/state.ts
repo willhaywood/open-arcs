@@ -93,14 +93,15 @@ export interface RuleHooks {
   /** Whether `faction` may repair a damaged piece that is not its own. Base: no. */
   readonly mayRepair?: (state: GameState, faction: FactionId, piece: FigureId) => boolean | undefined
   /**
-   * Whether `faction` may build a ship at, or catapult from, a starport that is not its own.
-   * Base: no.
+   * Whether `faction` may build a ship at, or catapult from, a starport that is not its own. `use`
+   * says which of the two is asked about. Base: no.
    */
   readonly mayUseStarport?: (
     state: GameState,
     faction: FactionId,
     starport: FigureId,
     system: SystemId,
+    use: 'build' | 'catapult',
   ) => boolean | undefined
   /**
    * Whether `faction` may build in `system` with no piece of its own there, as if it had one.
@@ -238,6 +239,12 @@ export interface RuleHooks {
    */
   readonly takesNoTrophies?: (state: GameState, defender: FactionId) => boolean | undefined
   /**
+   * Where a destroyed piece goes instead of its owner's supply, one spent or returned from Trophies
+   * included (`destroyedHome`): the campaign's The Dead Live, for a player's ship. With no answer,
+   * the supply.
+   */
+  readonly destroyedTo?: (state: GameState, piece: FigureId) => LocationId | undefined
+  /**
    * Whether `faction` provokes Outrage for destroying a city of `owner`'s in `system`. `false`: none
    * is provoked, and the city is razed all the same, with the ransack that follows. The campaign's
    * Feudal Law, for a Vassal and a rival Vassal's city. With no answer, they do.
@@ -345,9 +352,9 @@ export interface RuleHooks {
   readonly moveExtras?: (state: GameState, faction: FactionId, then: Action) => readonly Action[] | undefined
   /**
    * Systems `faction` may move to from `from` as if they were adjacent, beside the lanes of the
-   * board: the campaign's Song of the Banner, between planets with Banners. A Move's opening leg
-   * and Sprinter Drives' further moves read it. A catapult's onward legs leave a gate, which the
-   * campaign's answer never names. With no answer, the lanes alone.
+   * board: the campaign's Song of the Banner, between planets with Banners, and its Twisted
+   * Passage, where a gate is broken. Every leg of a Move reads it (`moveDestinations`), and nothing
+   * else that turns on adjacency does. With no answer, the lanes alone.
    */
   readonly alsoAdjacent?: (state: GameState, faction: FactionId, from: SystemId) => readonly SystemId[] | undefined
   /**

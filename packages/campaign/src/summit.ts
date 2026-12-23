@@ -70,6 +70,7 @@ import {
   contentsOf,
   courtCard,
   courtSlots,
+  destroyedHome,
   isProtected,
   isResourceToken,
   move,
@@ -332,7 +333,7 @@ export function mayAdd(reached: Reached, item: SummitItem): boolean {
 /** A taken piece handed on: home to its owner's supply if the rival is its owner, else to their pile. */
 function handOver(state: GameState, piece: FigureId, to: FactionId, pile: string): GameState {
   const home = parseFigureId(piece).color === to
-  return { ...state, figures: move(state.figures, piece, home ? Location.reserve(to) : pile) }
+  return { ...state, figures: move(state.figures, piece, home ? destroyedHome(state, piece) : pile) }
 }
 
 /**

@@ -26,6 +26,7 @@ import {
   PARTISAN_OBJECTIVE,
   FOUNDER_ACT_TWO_OBJECTIVE,
   FOUNDER_OBJECTIVE,
+  GATE_WRAITH_OBJECTIVE,
   GUARDIAN_OBJECTIVE,
   HEGEMON_OBJECTIVE,
   JUDGE_OBJECTIVE,
@@ -55,6 +56,8 @@ import {
   monopolist,
   objectiveOf,
   overlordScore,
+  passageControlled,
+  passagesOnMap,
   relicsHeld,
   resolutionOf,
   standing,
@@ -155,6 +158,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
     naturalist: NATURALIST_OBJECTIVE,
     survivalist: SURVIVALIST_OBJECTIVE,
     judge: JUDGE_OBJECTIVE,
+    'gate-wraith': GATE_WRAITH_OBJECTIVE,
   },
 }
 
@@ -221,6 +225,13 @@ const NOW: Readonly<Partial<Record<FateId, (state: GameState, faction: FactionId
   naturalist: (state, faction) => worthNow(tendedNow(state, faction)),
   survivalist: (state, faction) => worthNow(keptSafeNow(state, faction)),
   judge: (state) => worthNow(balanced(state)),
+  'gate-wraith': (state, faction) => worthNow(passageControlled(state, faction)) + ambitionsNow(state),
+}
+
+/** What each ambition a Gate Wraith wins would add: the Passages on the map. */
+function ambitionsNow(state: GameState): string {
+  const n = passagesOnMap(state)
+  return n === 0 ? '' : `. And ${n} more for each ambition they win`
 }
 
 /** What the Relics a Redeemer has would add, one by one, to what the chapter's end is worth. */

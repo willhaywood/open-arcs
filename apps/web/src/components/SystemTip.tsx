@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
+import { systemName } from '../names.js'
 import { systemControl } from '../system-control.js'
 import { colorName, figureArt } from '../theme.js'
 
@@ -118,7 +119,7 @@ export function SystemTip({
         transform: `translate(${left ? '-100%' : '0'}, ${up ? '-100%' : '0'})`,
       }}
     >
-      <div className="sys-tip-title">{control.system}</div>
+      <div className="sys-tip-title">{systemName(control.system).replace(/^the /, 'The ')}</div>
       <div className="sys-tip-row">
         <span className="sys-tip-label">Control</span>
         {control.controller === undefined ? (
@@ -188,6 +189,31 @@ export function SystemTip({
             control.commanders.map((f) => <Mark key={f} color={f} />)
           )}
         </div>
+      ) : null}
+      {control.passage !== undefined ? (
+        // Campaign: the Gate Wraith's Twisted Passage, by the event die, and the ships to return to
+        // it.
+        <>
+          <div className="sys-tip-row">
+            <span className="sys-tip-label">Leads to</span>
+            {control.passage.exit} planets
+          </div>
+          {control.passage.dead.length > 0 ? (
+            <div className="sys-tip-row">
+              <span className="sys-tip-label stacked">
+                The Dead
+                <br />
+                Live
+              </span>
+              {control.passage.dead.map((d) => (
+                <span key={d.color} className="sys-tip-count">
+                  <Mark color={d.color} />
+                  {d.count}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </>
       ) : null}
       {control.fief !== undefined ? (
         // Campaign: the cluster is a Fief, by the Warden's Seats.

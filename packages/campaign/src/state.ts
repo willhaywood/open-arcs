@@ -539,6 +539,32 @@ export interface CampaignState {
    * in every game begun before it was built, so that their state is as it was.
    */
   readonly commonwealth: Commonwealth | undefined
+  /**
+   * The Twisted Passage, from the Gate Wraith's setup on (`passages.ts`). The gates broken are the
+   * board's to say (`BoardVariant.broken`). Undefined until then, as in every game without one.
+   */
+  readonly passages: Passages | undefined
+}
+
+/** What the Gate Wraith's cards keep of the Twisted Passage (`passages.ts`). */
+export interface Passages {
+  /** The symbol on the event die in the map's center: a move out goes to a planet with it. */
+  readonly exit: PlanetSymbol
+  /**
+   * True only while a move that stops at the gate it reaches is being made: one that breaks it, or
+   * a plain move beside a starport that could have (`gate-wraith.ts`). Never true in a state a
+   * player is asked about.
+   */
+  readonly stopping: boolean
+  /** The player making the moves Passage Storms gives, when it is secured (`passage-storms.ts`). */
+  readonly storming: FactionId | undefined
+  /** Whether Passage Storms is in the Court, attached when it was drawn. */
+  readonly stormsAttached: boolean
+  /**
+   * What play was about to do when Passage Storms was drawn, held while the player with the
+   * initiative chooses the card it is attached to. Undefined at every other time.
+   */
+  readonly stormsResume: Continue | undefined
 }
 
 /** The Commonwealth a kept Founder leads in Act II (`commonwealth.ts`). */
@@ -700,6 +726,7 @@ const NOT_STARTED: CampaignState = {
   faith: undefined,
   monopolies: undefined,
   commonwealth: undefined,
+  passages: undefined,
 }
 
 /**

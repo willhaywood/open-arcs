@@ -45,7 +45,7 @@ import {
   struckWords,
   withoutName,
 } from '../event-step.js'
-import { playerName } from '../names.js'
+import { playerName, systemName, withPlaces } from '../names.js'
 import { gameRegistry } from '../registry.js'
 import { store } from '../store.js'
 import { owns } from '../surfaces.js'
@@ -67,7 +67,7 @@ const plural = (count: number, one: string, many = `${one}s`): string => `${coun
 
 /** A line in the engine's words, with each player's name as their chip. */
 function Line({ text, factions }: { text: string; factions: readonly string[] }): JSX.Element {
-  const parts = text.split(new RegExp(`\\b(${factions.join('|')})\\b`))
+  const parts = withPlaces(text).split(new RegExp(`\\b(${factions.join('|')})\\b`))
   return (
     <>
       {parts.map((part, i) => (factions.includes(part) ? <Who key={i} faction={part} /> : <Fragment key={i}>{part}</Fragment>))}
@@ -326,7 +326,7 @@ function CourtStep({
           ))}
         </ul>
         {step.kind === 'court' && step.systems.length > 0 ? (
-          <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p>
+          <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p>
         ) : null}
       </div>
     </div>
@@ -460,7 +460,7 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
             </ul>
           </>
         )}
-        {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p> : null}
+        {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p> : null}
         {step.by === undefined ? null : <QuorumParts state={state} step={step} />}
       </div>
     </div>
@@ -489,7 +489,7 @@ function ActBlightStep({ state, step }: { state: GameState; step: Extract<EventS
           </li>
         ))}
       </ul>
-      {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.join(', ')}.</p> : null}
+      {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p> : null}
     </div>
   )
 }
@@ -500,7 +500,7 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
     case 'roll':
       return { title: 'The event dice', sub: undefined }
     case 'blight':
-      return { title: `Blight Crisis in ${step.system}`, sub: `${step.at} of ${step.of}` }
+      return { title: `Blight Crisis in ${systemName(step.system)}`, sub: `${step.at} of ${step.of}` }
     case 'fate':
       return { title: `Fate Crisis: ${courtCard(step.card).name}`, sub: step.of > 1 ? `${step.at} of ${step.of}` : undefined }
     case 'court':

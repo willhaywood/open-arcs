@@ -111,6 +111,8 @@ import { stoneOnDeclare } from './stone-speakers.js'
 import { fairRaid } from './judge.js'
 import { liaisonPreludes } from './liaisons.js'
 import { blightkinCount, seedReady } from './naturalist.js'
+import { overdrivePort, passageEnds, passageForbids, passageLanes, restsOnTheDeadLive } from './passages.js'
+import { stormsDrawn } from './passage-storms.js'
 import { ireForbids, ireForbidsTax, relicCartelWaits } from './redeemer.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
 import { bunkerBuilds, bunkerToughness, bunkersHit, vowForbids, vowKeeps, vowPaysSecond } from './survivalist.js'
@@ -388,8 +390,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   },
 
   // Not a law: Song of the Banner, "You may move between planets with Banners as if they were
-  // adjacent" (`hegemon.ts`).
-  alsoAdjacent: bannerLanes,
+  // adjacent" (`hegemon.ts`). And Passages & The Twisted Passage: into the map's center from beside
+  // a gate with a Passage, and out of it to the planets on the event die (`passages.ts`).
+  alsoAdjacent: (state, faction, from) => {
+    const lanes = [...(bannerLanes(state, faction, from) ?? []), ...passageLanes(state, from)]
+    return lanes.length === 0 ? undefined : lanes
+  },
+
+  // The Dead Live: a player's ship destroyed waits on the card, and not in a supply
+  // (`passages.ts`).
+  destroyedTo: restsOnTheDeadLive,
 
   // Banners of Hegemony: "When scoring Warlord, gain 2 extra Power for each Banner you have in your
   // Trophies" (`hegemon.ts`).
@@ -430,7 +440,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Weapon Arsenal Keepers' holder takes without a question of slots, asked about before play goes
   // on (`peacekeeper.ts`). And the Material and Fuel Green Vault's holder has and did not take
   // (`guardian.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the map,
-  // before anything reads it (`warden.ts`).
+  // before anything reads it (`warden.ts`). And Passage Storms, attached when it is drawn
+  // (`passage-storms.ts`).
   interrupt: (state, next) =>
     settleSeats(state, next) ??
     settleGolems(state, next) ??
@@ -442,6 +453,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     keepOath(state, next) ??
     settleOath(state, next) ??
     catchArsenal(state, next) ??
+    stormsDrawn(state, next) ??
     noteVault(state, next),
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
@@ -541,8 +553,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * Rogue Admirals' holder ignores the Truce (`admiral-cards.ts`): they may harm Imperial ships,
    * and Rival Regents where Imperial ships stand (`underTruce`).
+   *
+   * Passages & The Twisted Passage: no player harms a Rival in the map's center (`passages.ts`).
    */
   mayHarm(state, attacker, target, s) {
+    if (passageForbids(state, target, s)) return false
     // Not a law: a Witness "cannot be harmed", and there is no battle where there is nothing else
     // of the Pacifist's (`pacifist.ts`).
     if (onlyWitnesses(state, target, s)) return false
@@ -652,8 +667,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   /*
    * A Free starport builds ships and launches catapults for whoever controls its system (p15), and
    * for a Member of the Commonwealth where the Empire does not (`commonwealth.ts`).
+   *
+   * Not a law: Catapult Overdrive, whose holder launches from a Rival's where they control the
+   * system, and builds nothing there (`passages.ts`).
    */
-  mayUseStarport(state, faction, starport, s) {
+  mayUseStarport(state, faction, starport, s, use) {
+    if (use === 'catapult' && overdrivePort(state, faction, starport, s)) return true
     if (parseFigureId(starport).color !== 'free') return undefined
     return rules(state, faction, s) || memberUses(state, faction, s)
   },
@@ -685,9 +704,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Ships' holder's: "When you take a Catapult move, Blight no longer ends it." The card lifts the
    * Blight's stop and nothing else, so its holder's run still ends where a law above ends it. A
    * move that brings Blight along is no Catapult move, whoever makes it (`blight-move.ts`).
+   *
+   * A move that breaks a gate stops there, and nothing in the Twisted Passage ends the run of
+   * Catapult Overdrive's holder (`passages.ts`).
    */
   endsCatapult(state, faction, gate) {
     if (campaignState(state).blightAlong === true) return true
+    const passage = passageEnds(state, faction, gate)
+    if (passage !== undefined) return passage
     if (present(state, 'blights', gate) && !hasGuild(state, faction, SPORE_SHIPS)) return true
     if (!isRegent(state, faction)) return rules(state, 'empire', gate) ? true : undefined
     if (!campaignState(state).escorting) return undefined

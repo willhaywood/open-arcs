@@ -14,7 +14,7 @@
  * the standard action, and choosing the alternative is what that pip buys.
  */
 
-import { system as systemInfo } from './board.js'
+import { TWISTED_PASSAGE, besideBroken, system as systemInfo } from './board.js'
 import type { StandardAction } from './cards.js'
 import {
   alsoBuildings,
@@ -259,6 +259,10 @@ export function prunable(state: GameState, faction: FactionId): readonly string[
  * A lane is a system holding a **fresh Loyal starport** paired with an adjacent system. The card
  * reads "from a system with a fresh Loyal starport to an adjacent system, **or vice versa**", so
  * each lane runs both ways and the ships need not be yours — only the starport does.
+ *
+ * With a gate broken, in the campaign, a lane also runs into the map's center from a system beside
+ * it, by a starport at either end. None runs out: Force Beams Guide ships in and not out (the
+ * official FAQ).
  */
 export function guideLanes(
   state: GameState,
@@ -272,6 +276,10 @@ export function guideLanes(
       if (guidable(state, port).length > 0) out.push({ from: port, to: next })
       if (guidable(state, next).length > 0) out.push({ from: next, to: port })
     }
+  }
+  for (const from of besideBroken(state.board)) {
+    const port = [from, TWISTED_PASSAGE].some((s) => hasFreshStarport(state, faction, s))
+    if (port && guidable(state, from).length > 0) out.push({ from, to: TWISTED_PASSAGE })
   }
   return out
 }

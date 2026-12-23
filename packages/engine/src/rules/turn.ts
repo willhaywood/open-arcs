@@ -30,8 +30,8 @@ import {
 } from '../cards.js'
 import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
-import { citiesInReserve, keepersTrustBars, rules, slotsOf } from '../control.js'
-import { system as systemInfo } from '../board.js'
+import { citiesInReserve, destroyedHome, keepersTrustBars, rules, slotsOf } from '../control.js'
+import { gatePlaces, placesLeft, system as systemInfo } from '../board.js'
 import {
   CourtPile,
   FARSEERS,
@@ -1027,7 +1027,7 @@ function performPreludeSpoils(state: GameState, action: Action): RuleResult {
   const owner = parseFigureId(piece).color
   const next: GameState = {
     ...state,
-    figures: move(state.figures, piece, Location.reserve(owner)),
+    figures: move(state.figures, piece, destroyedHome(state, piece)),
     log: [...state.log, `${faction} returned a ${owner} piece to ${act.toLowerCase()} (${loreCard(card).name})`],
   }
   return bought(state, next, action, act)
@@ -1239,7 +1239,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
        * gates in board-definition order, an accident of data layout; now the shortage prompts,
        * and only the shortage: with a ship for every gate there is nothing to decide.
        */
-      const gates = state.board.systems.filter((s) => systemInfo(s).isGate)
+      const gates = gatePlaces(state.board)
       const ships = contentsOf(state.figures, Location.reserve(faction)).filter(
         (id) => parseFigureId(id).piece === 'Ship',
       ).length
@@ -1635,7 +1635,8 @@ const REINFORCEMENTS = 3
  * Only reached when the reserve holds fewer ships than there are gates in play — the case the
  * card does not cover, resolved as the player's choice by the same reasoning as Mass Uprising's
  * shortage (vox.ts). `placed` excludes gates already given a ship, which is what enforces
- * "1 ship in **each** gate"; the loop ends when the reserve or the gates run out.
+ * "1 ship in **each** gate"; the loop ends when the reserve or the gates run out. A gate broken in
+ * the campaign has its ship at the map's center, which so may be given several (`gatePlaces`).
  */
 function gatesPlacement(
   state: GameState,
@@ -1644,9 +1645,7 @@ function gatesPlacement(
   suit: Suit,
   pips: number,
 ): Continue {
-  const remaining = state.board.systems.filter(
-    (s) => systemInfo(s).isGate && !placed.includes(s),
-  )
+  const remaining = [...new Set(placesLeft(gatePlaces(state.board), placed))]
   const ships = contentsOf(state.figures, Location.reserve(faction)).filter(
     (id) => parseFigureId(id).piece === 'Ship',
   ).length

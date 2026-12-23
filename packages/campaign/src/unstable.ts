@@ -24,12 +24,15 @@
 import {
   Continue as C,
   Location,
+  TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
+  clusterPlaces,
   contentsOf,
   courtCard,
+  destroyedHome,
   heldTokens,
   move,
   openSlots,
@@ -121,7 +124,8 @@ function harvesterCrisis(state: GameState, holder: FactionId): GameState {
 function seekerCrisis(state: GameState, holder: FactionId): GameState {
   const rolled = campaignState(state).lastEvent
   if (rolled === undefined) return said(state, 'Unstable Seeker: no dice have been rolled')
-  const gate = state.board.systems.find((s) => system(s).isGate && system(s).cluster === rolled.cluster)
+  // The rolled cluster's gate, or the map's center where that has a Passage (`passages.ts`).
+  const gate = clusterPlaces(state.board, rolled.cluster).find((s) => system(s).isGate)
   if (gate === undefined) return said(state, `Unstable Seeker: cluster ${rolled.cluster} is not in play, and no ship moves`)
   let figures = state.figures
   const from: SystemId[] = []
@@ -145,7 +149,7 @@ function seekerCrisis(state: GameState, holder: FactionId): GameState {
     said(
       { ...state, figures },
       `Unstable Seeker: ${holder}, who has the Seeker Golem, placed ${list(what)} from ${list(from)} at ${gate}, ` +
-        `the gate of cluster ${rolled.cluster}`,
+        `${gate === TWISTED_PASSAGE ? 'in place of ' : ''}the gate of cluster ${rolled.cluster}`,
     ),
     [...from, gate],
   )
@@ -229,7 +233,7 @@ function warriorCrisis(state: GameState, holder: FactionId): GameState {
   })
   if (doomed.length === 0) return said(state, `Unstable Warrior: ${holder}, who has the Warrior Golem, has no damaged ship`)
   const systems = [...new Set(doomed.map((id) => systemOf(state, id)!))]
-  const figures = doomed.reduce((t, id) => move(t, id, Location.reserve(holder)), state.figures)
+  const figures = doomed.reduce((t, id) => move(t, id, destroyedHome(state, id)), state.figures)
   return markStep(
     said(
       { ...state, figures, damaged: state.damaged.filter((id) => !doomed.includes(id)) },

@@ -358,6 +358,17 @@ window says which ambitions are tied. In `judge-chapter.json` and `judge-wins.js
 table names ends the chapter. The first advances their objective, and the second wins them the
 campaign.
 
+The `gate-wraith-` games are games of four, with a player who took the Gate Wraith. In
+`gate-wraith-setup.json` click the gate their first Passage goes on. In `gate-wraith-launch.json`
+ships are about to Catapult into another: the map's hint bar asks what is lost to break it, or to
+break nothing. In `gate-wraith-passage.json` two gates are broken and ships are in the Twisted
+Passage, the center of the map: the gold arrows are the ways in and out, and the event die says
+which planets it leads to. `gate-wraith-attach.json` is Passage Storms, just drawn: click the
+Court card to attach it to. In `gate-wraith-storms.json` it has been secured: move ships from the
+Twisted Passage to any planets, or press Done moving. `gate-wraith-crisis.json` is stopped on its
+Crisis. In `gate-wraith-chapter.json` and `gate-wraith-wins.json` the answer the table names ends
+the chapter. The first advances their objective, and the second wins them the campaign.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -547,6 +558,14 @@ campaign.
 | `judge-gifts.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 2: red, the Judge, may give rivals what they hold before the ambitions are scored | 2 | 1679 |
 | `judge-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 1: blue's Secure Galactic Rifles scores it, and red, the Judge, advances their objective 1 for players tied for first in Empath, with 5 to go | 2 | 1378 |
 | `judge-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 4: white's Build Starport in 1-Arrow scores it, and blue, the Judge, wins the campaign with their final objective complete | 5 | 1910 |
+| `gate-wraith-setup.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III's setup in a game of four: red, the Gate Wraith, picks the gate their first Passage goes on | 1 | 1197 |
+| `gate-wraith-launch.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 1: red, the Gate Wraith, moves from 6-Crescent into 6-Gate, and picks what the Catapult that breaks it loses, or to break nothing | 1 | 1220 |
+| `gate-wraith-passage.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 1: blue moves, with ships in the Twisted Passage and Passages on 2 gates | 1 | 1229 |
+| `gate-wraith-attach.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 2: Passage Storms was drawn into the Court, and white, with the initiative, picks the card to attach it to | 1 | 1582 |
+| `gate-wraith-storms.json` | red Steward, yellow Founder, blue Magnate, white Advocate | Act III, chapter 3: red secured the card with Passage Storms, and may move ships from the Twisted Passage to any planets | 1 | 1875 |
+| `gate-wraith-crisis.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the Crises in Act III, chapter 2: the Court Crisis of Passage Storms has hit each piece in the Twisted Passage | 1 | 1616 |
+| `gate-wraith-chapter.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 1: yellow's Move 1 ship to 3-Crescent scores it, and blue, the Gate Wraith, advances their objective 4 for ambitions won and for controlling the Twisted Passage, with 14 to go | 2 | 1433 |
+| `gate-wraith-wins.json` | red Steward, yellow Founder, blue Magnate, white Advocate | the end of Act III, chapter 3: blue's Move 1 ship to 2-Gate scores it, and white, the Gate Wraith, wins the campaign with their final objective complete | 38 | 1820 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

@@ -12,7 +12,7 @@
  */
 
 import { ARMISTICES } from '@arcs/campaign'
-import { CourtPile, contentsOf, courtSlots } from '@arcs/engine'
+import { CourtPile, PASSAGE_STORMS, contentsOf, courtSlots } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 import { useState } from 'react'
 
@@ -24,8 +24,17 @@ import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
 
-/** What a card attached to a Court card does there. An Armistice alone is not taken with it. */
+/**
+ * What a card attached to a Court card does there. An Armistice and Passage Storms are not taken
+ * with it.
+ */
 export function attachedNote(id: string, name: string): string {
+  if (id === PASSAGE_STORMS) {
+    return (
+      `${name}: whoever secures this card may move ships from the Twisted Passage to any planets, and it ` +
+      'stays in the Court. In a Court Crisis here it hits each piece in the Twisted Passage.'
+    )
+  }
   return ARMISTICES.includes(id)
     ? `${name}: while it is in the Court, Members of the Commonwealth cannot harm each other or Free buildings. ` +
         'Whoever secures this card moves its agents to other Court cards first, and it goes back under its edict.'

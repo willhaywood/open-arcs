@@ -21,6 +21,7 @@ import {
   AMBITIONS,
   ARSENAL_KEEPERS,
   BLIGHT_SOCIETY,
+  CATAPULT_OVERDRIVE,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
   CardLocation,
@@ -30,6 +31,7 @@ import {
   LIBRARIANS,
   Location,
   OATH_OF_PEACE,
+  PASSAGE_STORMS,
   PLANET_HAMMER,
   REFUGEES,
   PIRATE_FLEET,
@@ -38,6 +40,7 @@ import {
   SPORE_GUIDES,
   SPORE_SHIPS,
   SYCOPHANTS,
+  TWISTED_PASSAGE,
   VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   WELL_OF_EMPATHY,
@@ -98,6 +101,7 @@ import {
   closedByIdeal,
   demandCards,
   edictInForce,
+  exits,
   faithInForce,
   fearAlone,
   keepersRebuke,
@@ -120,6 +124,7 @@ import {
   lordOf,
   objectiveOf,
   openSlots,
+  passagesOnMap,
   PACIFIST_OBJECTIVE,
   PATHFINDER_START,
   PEACEKEEPER_OBJECTIVE,
@@ -190,7 +195,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1941,6 +1946,76 @@ describe('the Magnate\'s saves', () => {
     expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([6, 5])
 
     const wins = asked('judge-wins.json')
+    const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+  })
+
+  it('the Gate Wraith in Act III: the first gate, a Catapult that breaks another, the way through the center, Passage Storms attached, secured and in a Crisis, and a chapter and a campaign to score', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'gate-wraith')!
+      expect([result.state.factions.length, campaignState(result.state).dealUnbuiltFates]).toEqual([4, false])
+      return { result, who, actions: result.continue.actions, asks: result.continue.faction, left: objectiveOf(result.state, who) }
+    }
+    const take = (at: { result: RuleResult }, a: Action): RuleResult => applyExternal(at.result, a, registry)
+    const ships = (state: GameState, s: string, color: FactionId): number =>
+      contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).color === color && parseFigureId(id).piece === 'Ship').length
+
+    const setup = asked('gate-wraith-setup.json')
+    expect([setup.asks === setup.who, setup.actions.length, setup.result.state.board.broken]).toEqual([true, 6, undefined])
+    const begun = take(setup, setup.actions[0]!).state
+    expect(begun.board.broken).toEqual([setup.actions[0]!['system']])
+    expect([objectiveOf(begun, setup.who), passagesOnMap(begun), hasLore(begun, setup.who, CATAPULT_OVERDRIVE)]).toEqual([18, 1, true])
+
+    // Breaking a gate loses the starport and stops the ships in the center; the other answer does
+    // not.
+    const launch = asked('gate-wraith-launch.json')
+    const [breaks, plain] = launch.actions
+    const { from, to } = breaks as unknown as { from: SystemId; to: SystemId }
+    const ports = (state: GameState): number =>
+      contentsOf(state.figures, Location.system(from)).filter((id) => parseFigureId(id).piece === 'Starport').length
+    // Imperial ships may go along, which is asked first.
+    const going = (a: Action): GameState => {
+      const r = take(launch, a)
+      const alone = r.continue.kind === 'ask' ? r.continue.actions.find((x) => x['label'] === 'No Imperial ships') : undefined
+      return alone === undefined ? r.state : applyExternal(r, alone, registry).state
+    }
+    const broke = going(breaks!)
+    expect(broke.board.broken).toEqual([...launch.result.state.board.broken!, to])
+    expect(ports(broke)).toBe(ports(launch.result.state) - 1)
+    expect(ships(broke, TWISTED_PASSAGE, launch.who)).toBeGreaterThan(ships(launch.result.state, TWISTED_PASSAGE, launch.who))
+    const moved = going(plain!)
+    expect([moved.board.broken, ports(moved)]).toEqual([launch.result.state.board.broken, ports(launch.result.state)])
+    expect(ships(moved, to, launch.who)).toBeGreaterThan(ships(launch.result.state, to, launch.who))
+
+    // Out of the center to a planet with the die's symbol, in any cluster, and to nowhere else.
+    const passage = asked('gate-wraith-passage.json')
+    const out = passage.actions.filter((a) => a.type === 'action/move-pick' && a['from'] === TWISTED_PASSAGE).map((a) => String(a['to']))
+    expect(out).toEqual(exits(passage.result.state))
+    expect(out).toHaveLength(6)
+
+    const attach = asked('gate-wraith-attach.json')
+    // Someone else has seized the initiative since the round began, and so has it now.
+    expect(attach.asks).toBe(attach.result.state.seized)
+    expect(attach.asks).not.toBe(attach.result.state.initiativeOrder[0])
+    const attached = take(attach, attach.actions[0]!).state
+    expect(attachedCards(attached, Number(attach.actions[0]!['slot']))).toEqual([PASSAGE_STORMS])
+
+    // Passage Storms' moves are to any planet, whatever the die, and end with Done moving.
+    const storms = asked('gate-wraith-storms.json')
+    expect(storms.actions.filter((a) => a.type === 'action/move-pick').map((a) => a['from'])).toEqual(Array(18).fill(TWISTED_PASSAGE))
+    const done = take(storms, storms.actions.find((a) => a.type === 'campaign/storms-done')!).state
+    expect(ships(done, TWISTED_PASSAGE, storms.asks)).toBe(ships(storms.result.state, TWISTED_PASSAGE, storms.asks))
+
+    const crisis = asked('gate-wraith-crisis.json')
+    expect(campaignState(crisis.result.state).step).toMatchObject({ kind: 'court', card: PASSAGE_STORMS, systems: [TWISTED_PASSAGE] })
+
+    const chapter = asked('gate-wraith-chapter.json')
+    const scored = chapter.actions.map((a) => take(chapter, a).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+    expect([chapter.left, objectiveOf(scored, chapter.who)]).toEqual([18, 14])
+
+    const wins = asked('gate-wraith-wins.json')
     const over = wins.actions.map((a) => take(wins, a)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
   })

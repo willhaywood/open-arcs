@@ -497,6 +497,8 @@ function performSlipstream(state: GameState, action: Action): RuleResult {
     ...(byThemselves ? { escort: [] } : {}),
     ...(judgeFor(state, faction) === undefined ? {} : { withJudges: byThemselves ? [] : theirs }),
     ...(owner !== faction && mine !== undefined && pieces === undefined && !alone ? { withFlagship: true } : {}),
+    // What the Gate Wraith launches by, where they break the gate (`gate-wraith.ts`).
+    ...(action['launch'] === undefined ? {} : { launch: action['launch'] }),
   }
   return { state: next, continue: C.then(leg) }
 }

@@ -106,6 +106,12 @@ export const COMMAND_CHAOS = 'f07-13'
  * this one.
  */
 export const ARMISTICE = 'f02-16'
+/**
+ * Passage Storms, the Gate Wraith's Vox card for Act III (docs/30 section 6.6). It goes on top of
+ * the Court deck as they set up, is attached to another card when it is drawn, and stays in the
+ * Court when it is secured. All of it is the mode's to resolve.
+ */
+export const PASSAGE_STORMS = 'f22-06'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -492,13 +498,15 @@ export const CARRIED_VOX: readonly CourtCard[] = [
 ]
 
 /**
- * Vox cards a fate brings into the Court as it sets up for Act II: one shuffled into the deck, and
- * two that a law puts there one at a time. Each is the mode's to resolve, secured or not.
+ * Vox cards a fate brings into the Court as it sets up: for Act II, one shuffled into the deck and
+ * two that a law puts there one at a time, and for Act III one put on top of the deck. Each is the
+ * mode's to resolve, secured or not.
  */
 export const FATE_VOX: readonly CourtCard[] = [
   vox(COMMAND_CHAOS, 'Command Chaos'),
   vox(ARMISTICE, 'Armistice'),
   { ...vox('f02-17', 'Armistice'), printingOf: ARMISTICE },
+  vox(PASSAGE_STORMS, 'Passage Storms'),
 ]
 
 const BY_ID = new Map(

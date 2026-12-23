@@ -36,10 +36,12 @@ import {
   IMPERIAL_COUNCIL,
   IMPERIAL_DEFECTORS,
   Location,
+  PASSAGE_STORMS,
   POLITICAL_INTRIGUE,
   SWORN_GUARDIANS,
   StandardActionsModule,
   PLOT_TO_KIDNAP,
+  TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
   GUILD_STRUGGLE,
   UNSTABLE_PROTECTOR,
@@ -88,6 +90,8 @@ import { empireFalls } from './steward-cards.js'
 import { defectorsCrisis, defectorsSecured } from './admiral-cards.js'
 import { chaosCrisis, chaosSecured } from './command-chaos.js'
 import { armisticeSecured } from './commonwealth.js'
+import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
+import { stormsHit, stormsUnder } from './passage-storms.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
@@ -521,7 +525,7 @@ export function performCouncilCrises(state: GameState, action: Action): RuleResu
   const [symbol, rng] = pick(afterCluster, PLANET_SYMBOLS)
   const next = withCampaignState(
     {
-      ...said(state, `${roller} rolled the event dice: Crises (cluster ${cluster}, ${symbol})`),
+      ...said(dieShows(state, symbol), `${roller} rolled the event dice: Crises (cluster ${cluster}, ${symbol})`),
       rng,
     },
     { lastEvent: { chapter: state.chapter, round: state.round, roller, outcome: 'crises', cluster, symbol } },
@@ -539,11 +543,15 @@ export function performCouncilEdicts(state: GameState, action: Action): RuleResu
 
 // --- Court Crises --------------------------------------------------------------------------
 
-const CourtCrises = (slots: readonly number[], then: Action): Action => ({
+/** `storms` while Passage Storms, in the Court as the Crises began, has yet to have its own. */
+const CourtCrises = (slots: readonly number[], then: Action, storms = false): Action => ({
   type: 'campaign/court-crises',
   slots,
   then,
+  ...(storms ? { storms } : {}),
 })
+
+const StormsCrisis = (then: Action): Action => ({ type: 'campaign/storms-crisis', then })
 
 /**
  * "Resolve the Crisis text on each Vox card in the Court from left to right" (p18). A card a
@@ -552,15 +560,21 @@ const CourtCrises = (slots: readonly number[], then: Action): Action => ({
  *
  * Each card's Crisis ends in a stop (`steps.ts`), after any question the card asks. Its step is
  * opened here and shown by `campaign/court-report`, with every line the log gained in between.
+ *
+ * Passage Storms, the one card with a Crisis that is attached to another, has it once the card it
+ * is attached to has had its own, if that has one.
  */
 export function performCourtCrises(state: GameState, action: Action): RuleResult {
   const [slot, ...rest] = action['slots'] as readonly number[]
   const then = action['then'] as Action
   if (slot === undefined) return { state, continue: C.then(then) }
-  const next = CourtCrises(rest, then)
+  const storms = action['storms'] === true
+  const next =
+    storms && stormsAttachedAt(state) === slot ? StormsCrisis(CourtCrises(rest, then)) : CourtCrises(rest, then, storms)
 
   const card = cardIn(state, slot)
   if (card === undefined || !hasCrisis(card)) return { state, continue: C.then(next) }
+  if (card === PASSAGE_STORMS) return { state, continue: C.then(storms ? StormsCrisis(CourtCrises(rest, then)) : next) }
   const opened = openCourtStep(state, card, slot)
   const report: Action = { type: 'campaign/court-report', from: state.log.length, then: next }
 
@@ -615,6 +629,24 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
     }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
+  }
+}
+
+/**
+ * Passage Storms' Crisis (`passage-storms.ts`), from wherever in the Court it is by now: a card it
+ * was attached to may have left in its own, and it has the slot. It goes under the top card of the
+ * deck, and a slot of its own is refilled.
+ */
+export function performStormsCrisis(state: GameState, action: Action): RuleResult {
+  const then = action['then'] as Action
+  const at = stormsAt(state)
+  if (at === undefined) return { state, continue: C.then(then) }
+  const opened = markStep(openCourtStep(state, PASSAGE_STORMS, at.slot), [TWISTED_PASSAGE])
+  const { state: hit, uncovered } = stormsHit(opened)
+  const report: Action = { type: 'campaign/court-report', from: state.log.length, then }
+  return {
+    state: at.attached ? stormsUnder(hit) : leaveRow(hit, at.slot, stormsUnder),
+    continue: C.then(uncovered.reduceRight((after, f) => settleSlots(f, after) as Action, report)),
   }
 }
 

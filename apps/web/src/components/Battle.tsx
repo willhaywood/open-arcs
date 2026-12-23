@@ -27,7 +27,7 @@ import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@
 import { useMemo, useState } from 'react'
 
 import { dieArt } from '../dice-art.js'
-import { playerName } from '../names.js'
+import { playerName, systemName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { colorName, colorOf, textOn } from '../theme.js'
@@ -187,7 +187,7 @@ function Shell({
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
-          <span className="da-title">{system === undefined ? 'Battle' : `Battle in ${system}`}</span>
+          <span className="da-title">{system === undefined ? 'Battle' : `Battle in ${systemName(system)}`}</span>
           <span className="da-vs">
             {faction !== undefined ? <Swatch color={faction} /> : null}
             {enemy !== undefined ? (

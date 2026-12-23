@@ -73,6 +73,7 @@ import {
   alsoShips,
   citiesInReserve,
   connectedSystems,
+  destroyedHome,
   gateCityTypes,
   guildCardKept,
   hasFreshStarport,
@@ -1249,7 +1250,7 @@ function performHit(
     const taker = takes === p.color ? undefined : takes
     // Home is the piece's own reserve: in a base game the attacker's, since only its own ships
     // take self-hits there.
-    const home = taker === undefined ? Location.reserve(p.color) : Location.trophies(taker)
+    const home = taker === undefined ? destroyedHome(state, target) : Location.trophies(taker)
     figures = move(figures, target, home)
     // "a blue Ship", and "their Ship Crane Armor", of which there is one.
     const label = state.hooks.pieceLabel?.(state, target)
