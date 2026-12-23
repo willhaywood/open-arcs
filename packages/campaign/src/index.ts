@@ -354,6 +354,7 @@ export {
 } from './warden.js'
 export type { Seat } from './warden.js'
 export {
+  BREAKER_ENDS_WITH_ACT_TWO_FROM,
   BREAKING_WORLDS,
   BREAKING_WORLDS_FROM,
   FOR_A_BREAK,

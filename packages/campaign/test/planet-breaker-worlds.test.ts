@@ -39,6 +39,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ARMISTICES,
+  BREAKER_ENDS_WITH_ACT_TWO_FROM,
   BREAKING_WORLDS_FROM,
   COURT_SCRAP,
   FATE_ACTS,
@@ -352,6 +353,25 @@ describe('Break World', () => {
     expect(r.state.log).toContain(`The Planet Hammer breaks ${p}: its Hammer token turns to a Broken World`)
     // The token is back for another Prepare, but never at a Broken World.
     expect(preparePlanets(r.state, 'red')).not.toContain(p)
+  })
+
+  it('in Act III breaks the planet all the same, and does not advance the objective of the fate its holder has then', () => {
+    const base = hammered()
+    const p = planetFor(base)
+    const broken = (rulesVersion: number): GameState => {
+      const state = withCampaignState(
+        { ...readied(held(base, p, 'red', 3), p), act: 3, rulesVersion },
+        { fates: { ...campaignState(base).fates, red: 'judge' }, objectives: { red: 9 } },
+      )
+      return settled(answered(taking(state, 'Battle'), alt('break'))).state
+    }
+    const next = broken(BREAKER_ENDS_WITH_ACT_TWO_FROM)
+    expect(brokenWorlds(next)).toEqual([p])
+    expect(objectiveOf(next, 'red')).toBe(9)
+    // A game begun under the rules before goes on as it was.
+    const before = broken(BREAKER_ENDS_WITH_ACT_TWO_FROM - 1)
+    expect(brokenWorlds(before)).toEqual([p])
+    expect(objectiveOf(before, 'red')).toBe(9 - FOR_A_BREAK)
   })
 
   it('with control lost after the battles: nothing breaks, and the token stays', () => {

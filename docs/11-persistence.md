@@ -319,6 +319,11 @@ discard reaching cards that hold resources; and Imperial ships on The Dead Live.
 has two new fields, `cities` and `raiders`, which only a game under 42 writes, so a battle saved in
 its middle under an older version goes on as it was.
 
+Version 43 ends the Planet Breaker's Act II objective with the act ([30](30-act-three.md) section
+7.3). In Act III a player who was the Planet Breaker has no Hammer Fragment to take, and a planet
+they break does not advance their new fate's objective. A game under 42 or before keeps both, as
+its journal may hold a Fragment taken in Act III.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes
