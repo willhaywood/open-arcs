@@ -39,12 +39,14 @@ import {
 import {
   AMBITIONS,
   CARTELS,
+  IRE_OF_THE_KEEPERS,
   Location,
   RESOURCES,
   ResourceSlot,
   contentsOf,
   courtCard,
   hasGuild,
+  hasLore,
   metric,
   phantomHolding,
   resourcesHad,
@@ -198,7 +200,7 @@ export function monopolyTip(state: GameState, resource: Resource): string {
 const MARK = 'campaign/commonwealth-mark'
 
 /** The questions this track asks of one ambition alone, so no other is closed to them. */
-const NOT_EVERY_AMBITION = ['campaign/witness-declare', MARK]
+const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK]
 
 /** How far above its box's middle an Ideal is drawn, as a fraction of the panel height. */
 const IDEAL_LIFT = 0.022
@@ -212,15 +214,20 @@ function markerSrc(m: AmbitionMarker): string {
 }
 
 /**
- * The ambitions a question to declare would have offered but for their Ideal, each with the reason.
- * Every such question offers any ambition to a player whose card is Faithful, but the Witnesses',
- * which is Empath's alone. The Commonwealth Ambition marker's declares nothing.
+ * The ambitions a question to declare would have offered but for their Ideal, or for the Redeemer's
+ * Ire of the Keepers, each with the reason. Every such question offers any ambition to a player
+ * whose card is Faithful, but the Witnesses' and the Edict's, which are one ambition's alone. The
+ * Commonwealth Ambition marker's declares nothing. A card that declares one ambition closes no
+ * other, so Keeper is said to be closed only where there are several to choose from.
  */
 export function closedAmbitions(state: GameState, cont: Continue | undefined): readonly (readonly [Ambition, string])[] {
   if (cont?.kind !== 'ask' || cont.actions.some((a) => NOT_EVERY_AMBITION.includes(a.type))) return []
-  return AMBITIONS.flatMap((a) => {
+  const any = cont.actions.filter((a) => a['ambition'] !== undefined).length > 1
+  const ire = any && hasLore(state, cont.faction, IRE_OF_THE_KEEPERS)
+  return AMBITIONS.flatMap((a): readonly (readonly [Ambition, string])[] => {
+    if (a === 'Keeper' && ire) return [[a, 'Keeper closed: you hold Ire of the Keepers']]
     const ideal = closedByIdeal(state, cont.faction, a)
-    return ideal === undefined ? [] : [[a, `${a} closed: its Ideal is ${ideal}`] as const]
+    return ideal === undefined ? [] : [[a, `${a} closed: its Ideal is ${ideal}`]]
   })
 }
 
@@ -276,9 +283,9 @@ export function AmbitionTrack({
       /*
        * Every way an ambition gets declared claims its row here: Populist Demands' free one,
        * the standard declare off the led card, Galactic Bards', and the campaign's Lesser
-       * Regent's and Witnesses'. Same gesture, same surface (Phase 4); the "do not declare" way
-       * out rides in the board's hint bar. The Commonwealth Ambition marker goes on a row the same
-       * way.
+       * Regent's, Witnesses' and Rebuke of the Keepers'. Same gesture, same surface (Phase 4); the
+       * "do not declare" way out rides in the board's hint bar. The Commonwealth Ambition marker
+       * goes on a row the same way.
        */
       if (
         a.type === 'vox/populist' ||
@@ -286,6 +293,7 @@ export function AmbitionTrack({
         a.type === 'turn/bards-declare' ||
         a.type === 'campaign/lesser-regent-declare' ||
         a.type === 'campaign/witness-declare' ||
+        a.type === 'campaign/rebuke-declare' ||
         a.type === MARK
       ) {
         declarable.set(a['ambition'] as Ambition, a)

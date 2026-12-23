@@ -8,6 +8,7 @@ import {
   CourtPile,
   Location,
   OVERLORD_SYCOPHANTS,
+  REDEEMER_RELIC_FENCE,
   RESOURCES,
   SYCOPHANTS,
   advance,
@@ -54,15 +55,17 @@ describe('the deck', () => {
 describe('printings', () => {
   /**
    * A carried card keeps its own id and plays by another card's rules (docs/27 section 2.3). No
-   * base or campaign card is a printing, so each plays by its own. Of the fates' cards one is: the
-   * Overlord's Sycophants is the Planet Breaker's.
+   * base or campaign card is a printing, so each plays by its own. Of the fates' cards two are: the
+   * Overlord's Sycophants is the Planet Breaker's, and the Redeemer's Relic Fence the base Court's.
    */
-  it("every base and campaign card's rules are its own, but for the Overlord's Sycophants", () => {
-    for (const c of [...BASE_COURT, ...CAMPAIGN_VOX, ...FATE_GUILD.filter((g) => g.id !== OVERLORD_SYCOPHANTS)]) {
+  it("every base and campaign card's rules are its own, but for two of the Act III fates'", () => {
+    const printed = [OVERLORD_SYCOPHANTS, REDEEMER_RELIC_FENCE]
+    for (const c of [...BASE_COURT, ...CAMPAIGN_VOX, ...FATE_GUILD.filter((g) => !printed.includes(g.id))]) {
       expect(c.printingOf).toBeUndefined()
       expect(rulesOf(c.id)).toBe(c.id)
     }
     expect(rulesOf(OVERLORD_SYCOPHANTS)).toBe(SYCOPHANTS)
+    expect(rulesOf(REDEEMER_RELIC_FENCE)).toBe('bc24')
     // A card with no entry, such as a lore card, is its own too.
     expect(rulesOf('lore01')).toBe('lore01')
   })

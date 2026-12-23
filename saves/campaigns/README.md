@@ -302,13 +302,22 @@ taken a "C" fate, and may Resettle: press Resettle or Keep on their Flagship boa
 City or Starport, and the other next. In `flagship-resettle-ship.json` both are placed: click a
 system with a piece of theirs for a ship, until 8 are on the map.
 
-The `overlord-` games are under the development option too, as Act III opens to a table only once
-as many "C" fates are built as it has players. In `overlord-setup.json` the Overlord has no
-Outrage: click a planet to provoke the Outrage of its type and place 2 ships there, or press
-Decline on the hint bar. The others are games of two. In `overlord-edict.json` the next click
-resolves the Edicts, and Reach Rejects Overlord takes Power. In `overlord-chapter.json` the answer
-the table names ends a chapter, and the objective advances for both of its counts. In
-`overlord-wins.json` it ends the campaign, before Act III's last chapter.
+The `overlord-` games are under the development option too, from when the Overlord was the only
+"C" fate built. In `overlord-setup.json` the Overlord has no Outrage: click a planet to provoke
+the Outrage of its type and place 2 ships there, or press Decline on the hint bar. The others are
+games of two. In `overlord-edict.json` the next click resolves the Edicts, and Reach Rejects
+Overlord takes Power. In `overlord-chapter.json` the answer the table names ends a chapter, and
+the objective advances for both of its counts. In `overlord-wins.json` it ends the campaign,
+before Act III's last chapter.
+
+The `redeemer-` games are games of two, which go on into Act III with no option: one player is the
+Redeemer and the other the Overlord. In `redeemer-setup.json` the Redeemer has a Flagship: keep
+it, and the setup follows; Resettle it, and it follows that. In `redeemer-edict.json` the next
+click resolves the Edicts, and Rebuke of the Keepers takes Power. In `redeemer-declare.json` it
+asks the player with the most Relics to declare Keeper: click its row on the ambition track, or
+press Do not declare. `redeemer-scrap.json` is the question after a scoring, in a window over the
+board: scrap a Relic, or Done. `redeemer-wins.json` is the same game one Relic later, and the last
+one wins the campaign.
 
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
@@ -468,6 +477,11 @@ the table names ends a chapter, and the objective advances for both of its count
 | `overlord-edict.json` | red Steward, yellow Founder | the stop before the Edicts in Act III, chapter 3: yellow, the Overlord, loses 6 Power for 3 Outrages to Reach Rejects Overlord | 4 | 727 |
 | `overlord-chapter.json` | red Steward, yellow Founder | the end of Act III, chapter 2: yellow's Confirm scores it, and yellow, the Overlord, advances their objective 7 for having Outraged Relic and controlling Outraged Relic, Fuel and Weapon planets, with 7 to go | 4 | 709 |
 | `overlord-wins.json` | red Steward, yellow Founder | the end of Act III, chapter 3: yellow's Pass scores it, and yellow, the Overlord, wins the campaign with their final objective complete | 36 | 960 |
+| `redeemer-setup.json` | red Steward, yellow Founder | Act III's setup: yellow's Keep your Flagship sets up yellow, the Redeemer, and the Relics on the Keeper box go back to the supply | 1 | 512 |
+| `redeemer-edict.json` | red Steward, yellow Founder | the stop before the Edicts in Act III, chapter 4: yellow, the Redeemer, loses 6 Power to Rebuke of the Keepers | 1 | 919 |
+| `redeemer-declare.json` | red Steward, yellow Founder | the Edicts in Act III, chapter 1: yellow has the most Relics, and may declare Keeper by Rebuke of the Keepers | 7 | 686 |
+| `redeemer-scrap.json` | red Steward, yellow Founder | the end of Act III, chapter 4: red won an ambition and may scrap Relics, with 4 to go | 20 | 980 |
+| `redeemer-wins.json` | red Steward, yellow Founder | the end of Act III, chapter 4: red, the Redeemer, scraps a last Relic and wins the campaign with their final objective complete | 20 | 981 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

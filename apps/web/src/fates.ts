@@ -34,6 +34,7 @@ import {
   PACIFIST_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
   PEACEKEEPER_OBJECTIVE,
+  REDEEMER_OBJECTIVE,
   PIRATE_OBJECTIVE,
   PLANET_BREAKER_OBJECTIVE,
   STEWARD_ACT_TWO_OBJECTIVE,
@@ -47,8 +48,10 @@ import {
   monopolist,
   objectiveOf,
   overlordScore,
+  relicsHeld,
   resolutionOf,
   standing,
+  subduedNow,
 } from '@arcs/campaign'
 import type { Act, FateId, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
@@ -139,6 +142,7 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
   },
   3: {
     overlord: OVERLORD_OBJECTIVE,
+    redeemer: REDEEMER_OBJECTIVE,
   },
 }
 
@@ -188,12 +192,25 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
       ? {}
       : { monopolies: Object.fromEntries(MONOPOLIES.map((m) => [m.id, monopolist(state, m.resource)])) }),
     ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
-    ...(fate === 'overlord' && objectiveOf(state, faction) !== undefined ? { now: worthNow(overlordScore(state, faction)) } : {}),
+    ...(objectiveOf(state, faction) === undefined
+      ? {}
+      : fate === 'overlord'
+        ? { now: worthNow(overlordScore(state, faction)) }
+        : fate === 'redeemer'
+          ? { now: worthNow(subduedNow(state, faction)) + shatterNow(state, faction) }
+          : {}),
   }
 }
 
 const worthNow = (score: { readonly by: number; readonly why: string } | undefined): string =>
   score === undefined ? "As things stand, nothing at the chapter's end" : `As things stand, ${score.by} at the chapter's end: ${score.why}`
+
+/** What the Relics a Redeemer has would add, one by one, to what the chapter's end is worth. */
+function shatterNow(state: GameState, faction: FactionId): string {
+  const n = relicsHeld(state, faction).reduce((sum, { tokens }) => sum + tokens.length, 0)
+  if (n === 0) return ''
+  return `. If they win any ambition, 2 more for ${n === 1 ? 'scrapping their Relic' : `each of their ${n} Relics they scrap`}`
+}
 
 /** The name of a fate's own ability card, by its id, or undefined for a card that is none. */
 export function abilityName(id: string): string | undefined {

@@ -6,7 +6,8 @@
  *     resource per returned captive, looping), Mythic's reshaping (which held token remakes
  *     the planet), and in a campaign the Merchant League's gain (which resource goes on it). The choice is a token, so the tokens are the buttons, exactly as the
  *     Prelude draws them. And a Liaison's gain: the one resource, or none. And People's Hero: which
- *     Outrage to clear, with every Outrage the player has drawn and why one of them is closed.
+ *     Outrage to clear, with every Outrage the player has drawn and why one of them is closed. And
+ *     the Redeemer's scrap: a Relic at a time, by where it is.
  *   - **Cards** — Guild Struggle's steal (whose card to take) and Generous' gift (which card,
  *     to which poorest rival): the card art with the act on it, the shelf's shape. In a campaign,
  *     the Advocate's Guild Overseers' search (which card, from which pile) and Guild Struggle's
@@ -50,6 +51,7 @@ const TILE_TYPES = [
   'campaign/golem-harvest',
   'campaign/liaison-take',
   'campaign/hero-clear',
+  'campaign/redeemer-scrap',
 ]
 const CARD_TYPES = ['vox/steal-guild', 'leaders/generous-give', 'campaign/overseers-take', 'campaign/struggle-give']
 /**
@@ -108,6 +110,8 @@ const TITLES: Record<string, string> = {
   'campaign/defectors-replace': 'Imperial Defectors',
   'campaign/defectors-dispose': 'Imperial Defectors',
   'campaign/chaos-join': 'Command Chaos',
+  'campaign/redeemer-cartel-first': 'After scoring',
+  'campaign/redeemer-scrap': 'Shatter the Relics',
 }
 
 /**
@@ -254,8 +258,12 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   ]
 
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
+  // So does the Redeemer's "Done".
   const escapes = cont.actions.filter(
-    (a) => (ESCAPES.includes(a.type) || a.type === 'vox/done') && a !== stay && a !== decline,
+    (a) =>
+      (ESCAPES.includes(a.type) || a.type === 'vox/done' || a.type === 'campaign/redeemer-scrapped') &&
+      a !== stay &&
+      a !== decline,
   )
   const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))

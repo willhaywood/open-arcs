@@ -257,6 +257,12 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/overlord-outrage', 'campaign/overlord-decline']) {
       expect(lone(type), type).toBe('map')
     }
+    // The Redeemer: the order of the Relic Cartel and the scrap, and the scrap, in the question's
+    // window, and Rebuke of the Keepers' declaration on the ambition track.
+    for (const type of ['campaign/redeemer-cartel-first', 'campaign/redeemer-first', 'campaign/redeemer-scrap']) {
+      expect(lone(type), type).toBe('modal')
+    }
+    expect(lone('campaign/rebuke-declare')).toBe('ambitions')
     // The Pacifist: a Witness turned to Psionic in the Prelude, its declaration on the ambition
     // track, and the Witnesses' moves, alone or with a fleet, on the map.
     expect(lone('campaign/witness-flip')).toBe('prelude')

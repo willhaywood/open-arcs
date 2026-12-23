@@ -21,8 +21,8 @@ import {
   fatesForSeats,
   withCampaignState,
 } from '@arcs/campaign'
-import { AMBITIONS, Continue, CourtPile, ResourceSlot, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
-import type { FactionId, GameState, Resource } from '@arcs/engine'
+import { AMBITIONS, Continue, CourtPile, IRE_OF_THE_KEEPERS, ResourceSlot, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
+import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -121,6 +121,23 @@ describe("the kept Believer's Ideals", () => {
     // Witnesses declares Empath and nothing else, so it says nothing of the rest.
     const witnesses = Continue.ask('yellow', [{ type: 'campaign/witness-declare', faction: 'yellow', ambition: 'Empath' }], 'declare')
     expect(closedAmbitions(played('Faithful-5'), witnesses)).toEqual([])
+  })
+})
+
+describe("the Redeemer's Ire of the Keepers", () => {
+  const base = campaign()
+  const state: GameState = { ...base, act: 3, lores: { ...base.lores, yellow: [IRE_OF_THE_KEEPERS] } }
+  const asks = (faction: FactionId, type: string, ...ambitions: Ambition[]) =>
+    Continue.ask(faction, [...ambitions.map((ambition) => ({ type, faction, ambition })), { type: 'ambition/skip-declare', faction }], 'declare')
+
+  it('says why Keeper is closed, where there is a choice of ambitions', () => {
+    const any = asks('yellow', 'ambition/declare', 'Tycoon', 'Tyrant', 'Warlord', 'Empath')
+    expect(closedAmbitions(state, any)).toEqual([['Keeper', 'Keeper closed: you hold Ire of the Keepers']])
+    // A card that declares one ambition closes no other, and Keeper is open to everyone else.
+    expect(closedAmbitions(state, asks('yellow', 'ambition/declare', 'Tyrant'))).toEqual([])
+    expect(closedAmbitions(state, asks('red', 'ambition/declare', ...AMBITIONS))).toEqual([])
+    // Rebuke of the Keepers offers Keeper and nothing else.
+    expect(closedAmbitions(state, asks('red', 'campaign/rebuke-declare', 'Keeper'))).toEqual([])
   })
 })
 

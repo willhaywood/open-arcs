@@ -99,10 +99,10 @@ import {
   slotsOf,
   system as systemInfo,
 } from '@arcs/engine'
-import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId, Tracker } from '@arcs/engine'
+import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { disgrace, harmDisgraces } from './commonwealth.js'
-import { COURT_SCRAP } from './effects.js'
+import { COURT_SCRAP, onTop } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { gainFlagship } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
@@ -655,14 +655,6 @@ function buildingsOntoCard(state: GameState, system: SystemId): GameState {
 function refugeesUnder(state: GameState, card: string): boolean {
   const at = locationOf(state.courtCards, card)
   return at === undefined || at === UNDER_BREAKING_WORLDS
-}
-
-/** `card` placed on top of a pile, wherever it was or wasn't. */
-function onTop(tracker: Tracker, card: string, pile: string): Tracker {
-  const there = locationOf(tracker, card) === undefined ? place(tracker, [card], pile) : move(tracker, card, pile)
-  const contents = new Map(there.contents)
-  contents.set(pile, [card, ...contentsOf(there, pile).filter((c) => c !== card)])
-  return { ...there, contents }
 }
 
 /** 3. "Untuck the Refugee card of this planet's type and put it on top of the Court deck." Not if it is out (ruling 7). */

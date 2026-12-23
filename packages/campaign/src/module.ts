@@ -128,10 +128,11 @@ import { performDisciples, performTeach, takesTeach, teachAsk } from './believer
 import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
 import { perform as performOverlord } from './overlord.js'
+import { perform as performRedeemer } from './redeemer.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
-import { actOf, overseersSearch } from './fate-acts.js'
+import { actOf, fateActOf, overseersSearch } from './fate-acts.js'
 import { advance, advanceAtScoring, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import {
   beginIntermission,
@@ -295,6 +296,18 @@ function performCheckAct(scored: GameState): RuleResult {
 }
 
 /**
+ * What a fate does once the chapter is scored, in Act III (`FateAct.afterScoring`), and then what
+ * the scoring goes on to. Only the Redeemer's is built, so at most one player has such a step. It
+ * is taken in the scoring's own action, so nobody rearranges their resources before it.
+ */
+function afterScoring(scored: RuleResult): RuleResult {
+  const { state, continue: next } = scored
+  const faction = state.initiativeOrder.find((f) => fateActOf(state, f)?.afterScoring !== undefined)
+  if (faction === undefined || next.kind !== 'then') return scored
+  return fateActOf(state, faction)!.afterScoring!(state, faction, next.action)
+}
+
+/**
  * A chapter starts as the base game's do, with the chapter's ambition markers set by the act
  * (setup A, p7): the base rules know only Act I's.
  */
@@ -364,6 +377,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performPacifist,
   performWarden,
   performOverlord,
+  performRedeemer,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
@@ -407,12 +421,12 @@ export const CampaignModule: RuleModule = {
         return performFillFreeCities(state)
       // A chapter's ambitions are about to be scored, which an objective may read the table before.
       // The Commonwealth Ambition marker goes back once they are, and its win moves the Founder's
-      // (`commonwealth.ts`). A final objective counts the table as it is now, with the places it
-      // comes out with.
+      // (`commonwealth.ts`). A final objective counts the table as it is now, with the wins and
+      // places it comes out with, and its fate may have more to do before the act is checked.
       case 'ambition/score': {
         const before = advanceBeforeScoring(state)
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
-        return { ...scored, state: advanceAtScoring(before, scored.state) }
+        return afterScoring({ ...scored, state: advanceAtScoring(before, scored.state) })
       }
       case 'ambition/check-win':
         return performCheckAct(state)

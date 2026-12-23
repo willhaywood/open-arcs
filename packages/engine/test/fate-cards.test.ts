@@ -32,6 +32,7 @@ import {
   HAMMER_FRAGMENTS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_COUNCIL,
+  IRE_OF_THE_KEEPERS,
   isProtected,
   LIBRARIANS,
   LORE,
@@ -51,6 +52,7 @@ import {
   PIRATE_HOARD,
   PEOPLES_HERO,
   PLANET_HAMMER,
+  REDEEMER_RELIC_FENCE,
   REFUGEES,
   SONG_OF_THE_BANNER,
   SPREADING_THE_FAITH,
@@ -144,6 +146,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       SYCOPHANTS,
       ...REFUGEES,
       OVERLORD_SYCOPHANTS,
+      REDEEMER_RELIC_FENCE,
     ])
   })
 
@@ -309,6 +312,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       PLANET_HAMMER,
       BOOK_OF_LIBERATION,
       PEOPLES_HERO,
+      IRE_OF_THE_KEEPERS,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

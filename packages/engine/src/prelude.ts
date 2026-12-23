@@ -48,6 +48,7 @@ import {
   heldCard,
   isProtected,
   loyalSuits,
+  rulesOf,
   securedCards,
 } from './court.js'
 import { LORE_CLEARS_OUTRAGE, hasLore, loreCard } from './lore.js'
@@ -295,11 +296,14 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
   /*
    * Relic Fence (bc24): "Once per turn, you may discard 1 resource to gain 1 Relic." Unlike the
    * other Prelude abilities the card itself is NOT the cost — it stays secured and works every
-   * turn, limited by `usedThisTurn` (docs/20 A4; the audit found it wrongly burning itself).
+   * turn, limited by `usedThisTurn` (docs/20 A4; the audit found it wrongly burning itself). The
+   * limit is each card's: a campaign has up to three printings of it, and one player may hold two.
    */
-  const fence = held(RELIC_FENCE)
-  if (fence !== undefined && !state.usedThisTurn.includes(RELIC_FENCE) && supplyOf(state.resources, 'Relic').length > 0) {
-    for (const spend of mine) out.push({ kind: 'relic-fence', card: fence, spend })
+  if (supplyOf(state.resources, 'Relic').length > 0) {
+    for (const fence of securedCards(state, faction)) {
+      if (rulesOf(fence) !== RELIC_FENCE || state.usedThisTurn.includes(fence)) continue
+      for (const spend of mine) out.push({ kind: 'relic-fence', card: fence, spend })
+    }
   }
 
   /*

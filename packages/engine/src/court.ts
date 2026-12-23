@@ -320,6 +320,9 @@ export const SYCOPHANTS = 'f11-02'
 /** The Overlord's Sycophants: the same card in another Fate set, so its printing (`rulesOf`). */
 export const OVERLORD_SYCOPHANTS = 'f17-02'
 
+/** The Redeemer's Relic Fence: the base game's card, which their setup puts on the Court deck. */
+export const REDEEMER_RELIC_FENCE = 'f19-04'
+
 /**
  * Hammer Fragments, the Planet Breaker's ability card, by the side its Repair Hammer is printed
  * on. It is not a Court card: the fate holds it, so whether a player has it is the mode's to say.
@@ -355,7 +358,7 @@ const sycophants: CourtCard = { ...guild(SYCOPHANTS, 'Sycophants', 'Weapon', 0),
  *
  * A key cost of 0 is the X in the key corner of these cards: each is protected (`isProtected`),
  * and a raid offers only cards with a cost.
- * The Refugees cards print 2 keys and are not protected.
+ * The Refugees cards and the Redeemer's Relic Fence print 2 keys and are not protected.
  */
 export const FATE_GUILD: readonly CourtCard[] = [
   guild(DEALMAKERS, 'Dealmakers', 'Psionic', 0),
@@ -378,6 +381,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(LOSTWORLD_REFUGEES, 'Lostworld Refugees', 'Relic', 2),
   guild(HEARTWORLD_REFUGEES, 'Heartworld Refugees', 'Psionic', 2),
   { ...sycophants, id: OVERLORD_SYCOPHANTS, printingOf: SYCOPHANTS },
+  printing(REDEEMER_RELIC_FENCE, RELIC_FENCE),
 ]
 
 /** A campaign printing of a base card: its own id, and the printed card's name, kind and costs. */

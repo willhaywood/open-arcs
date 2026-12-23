@@ -96,6 +96,7 @@ import { imperialFighting, regentAttack } from './regent-battle.js'
 import { heroOnDeclare } from './peoples-hero.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { liaisonPreludes } from './liaisons.js'
+import { ireForbids, ireForbidsTax, relicCartelWaits } from './redeemer.js'
 import { buryCollectorsOfOutlaws, hunterRerolls, lesserRegentPreludes } from './steward-cards.js'
 import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent } from './state.js'
@@ -212,6 +213,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // resources and cards" (`monopolies.ts`).
   keepsSupply: monopolyKeeps,
   warlordCountsWeapons: warProfiteering,
+
+  // Not a law: the Relic Cartel's discard after scoring is at the same time as the Redeemer's
+  // scrap, and may come after it (`redeemer.ts`).
+  cartelWaits: relicCartelWaits,
 
   // Not a law: Golem Beacon's Awaken is open while a Golem stands at a gate its holder controls
   // (`caretaker.ts`), Informants' Spy once a turn with a numbered card in hand (`partisan.ts`), and
@@ -343,9 +348,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Not a law: Oath of Peace, "You cannot declare Warlord, and you gain no Power from scoring it"
   // (`peacekeeper.ts`). And Doctrinal Faith: an ambition whose Ideal is not the Doctrine's cannot be
-  // declared on the turn of a Faithful card (`doctrine.ts`).
+  // declared on the turn of a Faithful card (`doctrine.ts`). And Ire of the Keepers: "You cannot
+  // declare the Keeper ambition" (`redeemer.ts`).
   mayDeclare: (state, faction, ambition) =>
-    oathForbids(state, faction, ambition) ?? idealForbids(state, faction, ambition),
+    oathForbids(state, faction, ambition) ?? ireForbids(state, faction, ambition) ?? idealForbids(state, faction, ambition),
   scoresPower: oathForbids,
 
   // Commonwealth Ambition: "All Members of the Commonwealth combine ambition values into the
@@ -617,6 +623,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     if (underTruce(state, faction, owner, s)) return false
     return array || fief ? true : undefined
   },
+
+  // Not a law: Ire of the Keepers, on a Relic planet its holder does not control (`redeemer.ts`).
+  mayTaxLoyal: ireForbidsTax,
 
   /*
    * Imperial Authority: "(Don't take Captives.)" That is said of the tax the card allows. Where

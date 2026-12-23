@@ -36,7 +36,6 @@ import {
   CourtPile,
   FARSEERS,
   GALACTIC_BARDS,
-  RELIC_FENCE,
   LATTICE_SPIES,
   SWORN_GUARDIANS,
   courtCard,
@@ -1091,7 +1090,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
       next = {
         ...next,
         resources: got.tracker,
-        usedThisTurn: [...next.usedThisTurn, RELIC_FENCE],
+        usedThisTurn: [...next.usedThisTurn, card],
         log: [
           ...next.log,
           `${faction} traded ${give} for a Relic (Relic Fence)${got.gained ? '' : ' (no open slot)'}`,

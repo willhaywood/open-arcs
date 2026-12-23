@@ -990,6 +990,7 @@ function taxableAt(state: GameState, faction: FactionId, s: SystemId): string[] 
       // Principled (Anarchist): "You cannot tax Loyal cities." Loyal means *your own* — the same
       // reading as Callow, and the trait that pays for Inspiring.
       if (hasTrait(state, faction, 'Principled')) return false
+      if (state.hooks.mayTaxLoyal?.(state, faction, s) === false) return false
       return !hasTrait(state, faction, 'Callow') || ruled
     }
     // A mode may rule on a city that is not this faction's own (docs/23); the base rule is below.

@@ -131,6 +131,12 @@ export const BOOK_OF_LIBERATION = 'f02-04'
 export const PEOPLES_HERO = 'f06-17'
 
 /**
+ * Ire of the Keepers, the Redeemer's lore for Act III. The declaration and the taxes it forbids are
+ * the campaign's to say (docs/30 section 6.3).
+ */
+export const IRE_OF_THE_KEEPERS = 'f19-02'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -146,6 +152,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(PLANET_HAMMER, 'Planet Hammer', 'fate'),
   lore(BOOK_OF_LIBERATION, 'Book of Liberation', 'fate'),
   lore(PEOPLES_HERO, "People's Hero", 'fate'),
+  lore(IRE_OF_THE_KEEPERS, 'Ire of the Keepers', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))
