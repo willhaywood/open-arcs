@@ -30,6 +30,7 @@ import {
   HONOR_GUARD,
   IMPERIAL_OFFICERS,
   INFORMANTS,
+  IRE_OF_THE_KEEPERS,
   LIBRARIANS,
   MERCHANT_LEAGUE,
   PARADE_FLEETS,
@@ -40,6 +41,7 @@ import {
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
+  REDEEMER_RELIC_FENCE,
   REFUGEES,
   SONG_OF_THE_BANNER,
   SPORE_SHIPS,
@@ -77,6 +79,7 @@ import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
+import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
@@ -590,7 +593,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     when: 'at the end of each chapter',
   },
   survivalist: { name: 'Survivalist', set: 18, cards: [] },
-  redeemer: { name: 'Redeemer', set: 19, cards: [] },
+  redeemer: {
+    name: 'Redeemer',
+    objective: 'Subdue the Keepers and Shatter the Relics',
+    set: 19,
+    cards: [IRE_OF_THE_KEEPERS],
+    edicts: [{ id: REBUKE_OF_THE_KEEPERS, name: 'Rebuke of the Keepers' }],
+    toCourt: [{ id: REDEEMER_RELIC_FENCE, name: 'Relic Fence', when: 'at the setup of Act III, on top of the deck' }],
+    advances: [
+      '3 if they win Keeper, or it is not declared',
+      '2 for each Relic they scrap, any number of them, if they win any ambition',
+    ],
+    when: 'after each chapter is scored',
+  },
   guardian: { name: 'Guardian', set: 20, cards: [] },
   naturalist: { name: 'Naturalist', set: 21, cards: [] },
   'gate-wraith': { name: 'Gate Wraith', set: 22, cards: [] },
@@ -804,12 +819,12 @@ export function advanceBeforeScoring(state: GameState): GameState {
 
 /**
  * The chapter's ambitions are scored: what that is worth to each final objective, read on the table
- * as the scoring began, `table`, with the places in `scored` (docs/30 section 4.5).
+ * as the scoring began, `table`, with the wins and places in `scored` (docs/30 section 4.5).
  */
 export function advanceAtScoring(table: GameState, scored: GameState): GameState {
   let next = scored
   for (const faction of table.factions) {
-    const by = fateActOf(table, faction)?.atScoring?.(table, faction, scored.ambitionPlaces)
+    const by = fateActOf(table, faction)?.atScoring?.(table, faction, scored)
     if (by !== undefined) next = advance(next, faction, by.by, by.why)
   }
   return next

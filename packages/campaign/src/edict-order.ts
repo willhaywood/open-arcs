@@ -19,6 +19,7 @@ import { SET_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
+import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { edictInForce } from './state.js'
 
 interface Edict {
@@ -51,6 +52,8 @@ const EDICTS: readonly Edict[] = [
   { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
   // Reach Rejects Overlord, the Overlord's in Act III (`overlord.ts`).
   { number: 65, inForce: (state) => edictInForce(state, REACH_REJECTS_OVERLORD), step: 'campaign/reach-rejects-overlord' },
+  // Rebuke of the Keepers, the Redeemer's in Act III (`redeemer.ts`).
+  { number: 70, inForce: (state) => edictInForce(state, REBUKE_OF_THE_KEEPERS), step: 'campaign/rebuke-of-the-keepers' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).
   { number: 90, inForce: (state) => edictInForce(state, SET_DOCTRINE), step: 'campaign/set-doctrine' },
 ]

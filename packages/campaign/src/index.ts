@@ -144,6 +144,18 @@ export type { BoardPiece, Row, Slot, StartingPieces } from './flagship.js'
 export { slipstreamReady } from './flagship-move.js'
 export { FLAGSHIP_RESETTLE_FROM } from './flagship-resettle.js'
 export { OVERLORD_ACT_THREE, OVERLORD_OBJECTIVE, REACH_REJECTS_OVERLORD, fearAlone, overlordScore, powerRejected } from './overlord.js'
+export {
+  REBUKE_OF_THE_KEEPERS,
+  REDEEMER_ACT_THREE,
+  REDEEMER_OBJECTIVE,
+  isWinning,
+  keeperByEdict,
+  keepersRebuke,
+  redeemer,
+  relicsHeld,
+  subduedNow,
+} from './redeemer.js'
+export type { RelicsHeld } from './redeemer.js'
 export { EXPORTED, LEAGUE, MAGNATE_OBJECTIVE, leagueHolder, leagueTokens } from './magnate.js'
 export {
   ARMISTICES,

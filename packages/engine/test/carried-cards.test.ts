@@ -24,6 +24,7 @@ import {
   Continue as C,
   CourtPile,
   Location,
+  REDEEMER_RELIC_FENCE,
   UNION_SUITS,
   advance,
   altsFor,
@@ -349,11 +350,21 @@ describe('Elder Broker (f03-04)', () => {
 
 describe('Relic Fence (f03-05)', () => {
   /** "Prelude: Once per turn, you may discard 1 resource to gain 1 Relic." */
-  it('trades a resource for a Relic, once a turn by the printed card\'s mark', () => {
+  it('trades a resource for a Relic, once a turn', () => {
     const state = holding(onlyHolding(fresh(), 'red', 'Material'), 'red', RELIC_FENCE)
     const fences = (s: GameState) => guildPreludes(s, 'red').filter((g) => g.kind === 'relic-fence')
     expect(fences(state).map((g) => g.card)).toEqual([RELIC_FENCE])
-    expect(fences({ ...state, usedThisTurn: ['bc24'] })).toEqual([])
+    expect(fences({ ...state, usedThisTurn: [RELIC_FENCE] })).toEqual([])
+  })
+
+  it('each copy one player holds is used once a turn, the Redeemer\'s among them', () => {
+    const held = [RELIC_FENCE, 'bc24', REDEEMER_RELIC_FENCE].reduce(
+      (s, card) => holding(s, 'red', card),
+      onlyHolding(fresh(), 'red', 'Material'),
+    )
+    const fences = (s: GameState) => guildPreludes(s, 'red').filter((g) => g.kind === 'relic-fence').map((g) => g.card)
+    expect(fences(held)).toEqual([RELIC_FENCE, 'bc24', REDEEMER_RELIC_FENCE])
+    expect(fences({ ...held, usedThisTurn: ['bc24'] })).toEqual([RELIC_FENCE, REDEEMER_RELIC_FENCE])
   })
 })
 

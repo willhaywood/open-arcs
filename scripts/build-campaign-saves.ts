@@ -78,6 +78,7 @@ import {
   golemsInPlay,
   hoardTokens,
   inFiefOf,
+  isWinning,
   leagueTokens,
   membersOf,
   monopoliesOf,
@@ -88,12 +89,14 @@ import {
   planetBreakerOf,
   portalSearch,
   quorumCount,
+  relicsHeld,
   resettlePlanets,
   resolutionOf,
   seatCities,
   slipstreamReady,
   slotLabel,
   spawnSystems,
+  subduedNow,
   takeableFragments,
   teachSlots,
   WELL,
@@ -1130,23 +1133,27 @@ const someOf = (actions: readonly Action[], most: number): readonly Action[] => 
   return real.length <= most ? real : Array.from({ length: most }, (_, i) => real[Math.floor((i * real.length) / most)]!)
 }
 
-/** The most `feared` that up to `depth` more answers of the player's own come to. */
-function mostFeared(r: RuleResult, faction: FactionId, depth: number): number {
-  const here = feared(r.state, faction)
+/** What a position is worth to one player, for `ruling` to play for. */
+type Worth = (state: GameState, faction: FactionId) => number
+
+/** The most a position is `worth` that up to `depth` more answers of the player's own come to. */
+function mostWorth(r: RuleResult, faction: FactionId, depth: number, worth: Worth): number {
+  const here = worth(r.state, faction)
   if (depth === 0 || r.continue.kind !== 'ask' || r.continue.faction !== faction) return here
   // A line that comes to the same sooner is the better one.
-  return Math.max(here, ...someOf(r.continue.actions, 8).map((a) => mostFeared(applyExternal(r, a, registry), faction, depth - 1) - 0.01))
+  return Math.max(here, ...someOf(r.continue.actions, 8).map((a) => mostWorth(applyExternal(r, a, registry), faction, depth - 1, worth) - 0.01))
 }
 
 /**
- * The seeded player, but an Overlord takes the answer that leads to the most `feared`, where any
- * does better than none.
+ * The seeded player, but they take the answer that leads to the position of the most `worth`, where
+ * any does better than none: an Overlord's `feared`, or a Redeemer's `gathered`. It tries `most` of
+ * the answers, and `depth` more after each.
  */
-function ruling(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+function ruling(ask: Ask, r: RuleResult, seed: number, i: number, worth: Worth, most = 16, depth = 2): Action {
   let best: { action: Action; value: number } | undefined
-  for (const action of someOf(ask.actions, 16)) {
-    const value = mostFeared(applyExternal(r, action, registry), ask.faction, 2)
-    if (value > (best?.value ?? feared(r.state, ask.faction))) best = { action, value }
+  for (const action of someOf(ask.actions, most)) {
+    const value = mostWorth(applyExternal(r, action, registry), ask.faction, depth, worth)
+    if (value > (best?.value ?? worth(r.state, ask.faction))) best = { action, value }
   }
   return best?.action ?? summiteer(ask, seed, i)
 }
@@ -1210,7 +1217,7 @@ function overlord(): Parked[] {
       if (r.state.act === 3 && r.state.chapter > 0 && (who === undefined || outrages(who) < 2)) break
       const answer =
         (outrages(ask.faction) > 0 ? takes(ask) : undefined) ??
-        (who === ask.faction ? ruling(ask, r, seed, i) : r.state.act < 3 ? raging(ask, r, seed, i) : summiteer(ask, seed, i))
+        (who === ask.faction ? ruling(ask, r, seed, i, feared) : r.state.act < 3 ? raging(ask, r, seed, i) : summiteer(ask, seed, i))
       const last = r
       r = applyExternal(r, answer, registry)
       if (who === undefined) continue
@@ -1235,6 +1242,77 @@ function overlord(): Parked[] {
     }
   }
   throw new Error('no Overlord won the campaign by the final objective before the last chapter')
+}
+
+/** The Redeemer, in Act III. */
+const redeemerOf = (state: GameState): FactionId | undefined =>
+  state.act === 3 ? state.factions.find((f) => campaignState(state).fates[f] === 'redeemer') : undefined
+
+/** What a position is worth to the Redeemer: Relics, a scoring's advance, wins and Power. */
+function gathered(state: GameState, faction: FactionId): number {
+  const relics = relicsHeld(state, faction).reduce((n, { tokens }) => n + tokens.length, 0)
+  const winning = state.declared.filter((d) => isWinning(state, faction, d.ambition)).length
+  return relics * 10 + winning * 15 + (subduedNow(state, faction) === undefined ? 0 : 12) + (state.power[faction] ?? 0)
+}
+
+/**
+ * The seeded player, but the Redeemer scraps their Relics where they may, and plays for more. A
+ * battle's and a Vox card's steps are left to chance, which is quicker than reading them on.
+ */
+function gathering(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const scrap = ask.actions.find((a) => a.type === 'campaign/redeemer-scrap')
+  if (scrap !== undefined) return scrap
+  const plays = redeemerOf(r.state) === ask.faction && ask.actions.length > 1 && !/^(battle|vox|court)/.test(ask.actions[0]!.type)
+  return plays ? ruling(ask, r, seed, i, gathered, 10, 1) : summiteer(ask, seed, i)
+}
+
+/**
+ * The Redeemer (docs/30 PR C2), in games of two, which go on into Act III with no option: one
+ * player is the Redeemer and the other the Overlord. The Redeemer plays for Relics. The stops are
+ * the answer that sets the Redeemer up; the one before the Edicts that cost it Power; Rebuke of the
+ * Keepers' question to the Overlord, with the most Relics; the Relics to scrap after a scoring, two
+ * of them; and the last Relic it scraps to win the campaign. The question of the Relic Cartel's
+ * order has no save: thousands of games did not come to it.
+ */
+function redeemer(): Parked[] {
+  const pair: FactionId[] = ['red', 'yellow']
+  let setup: Parked | undefined
+  let edict: Parked | undefined
+  let declare: Parked | undefined
+  let scrap: Parked | undefined
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: pair, seed, fates: fatesForSeats(pair) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = redeemerOf(r.state)
+      const left = who === undefined ? undefined : objectiveOf(r.state, who)
+      const parked = (file: string, what: string): Parked => ({ file, what, seed, options, result: last })
+      const scraps = ask.actions.filter((a) => a.type === 'campaign/redeemer-scrap')
+      let last = r
+      if (scraps.length > 1) {
+        scrap ??= parked('redeemer-scrap.json', `the end of Act III, chapter ${r.state.chapter}: ${who} won an ambition and may scrap Relics, with ${left} to go`)
+      }
+      if (ask.actions.some((a) => a.type === 'campaign/rebuke-declare')) {
+        declare ??= parked('redeemer-declare.json', `the Edicts in Act III, chapter ${r.state.chapter}: ${ask.faction} has the most Relics, and may declare Keeper by Rebuke of the Keepers`)
+      }
+      const answer = gathering(ask, r, seed, i)
+      last = r
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      if (who !== undefined && said.some((line) => line.startsWith(`${who} is the Redeemer: `)) && said.some((line) => /Keeper box went back/.test(line))) {
+        setup ??= parked('redeemer-setup.json', `Act III's setup: ${ask.faction}'s ${String(answer['label'])} sets up ${who}, the Redeemer, and the Relics on the Keeper box go back to the supply`)
+      }
+      const cost = said.map((line) => /is not winning Keeper and lost (\d+) Power/.exec(line)?.[1]).find((x) => x !== undefined)
+      if (cost !== undefined && ask.actions.length === 1) {
+        edict ??= parked('redeemer-edict.json', `the stop before the Edicts in Act III, chapter ${last.state.chapter}: ${who}, the Redeemer, loses ${cost} Power to Rebuke of the Keepers`)
+      }
+      if (r.continue.kind !== 'gameOver' || scraps.length === 0 || !r.continue.reason.includes('final objective')) continue
+      if (setup === undefined || edict === undefined || declare === undefined || scrap === undefined) continue
+      return [setup, edict, declare, scrap, parked('redeemer-wins.json', `the end of Act III, chapter ${last.state.chapter}: ${who}, the Redeemer, scraps a last Relic and wins the campaign with their final objective complete`)]
+    }
+  }
+  throw new Error(`no Redeemer won by a scrap, after: ${[setup, edict, declare, scrap].map((s) => s?.file).join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -3689,7 +3767,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4008,13 +4086,22 @@ const readme = [
   'City or Starport, and the other next. In `flagship-resettle-ship.json` both are placed: click a',
   'system with a piece of theirs for a ship, until 8 are on the map.',
   '',
-  'The `overlord-` games are under the development option too, as Act III opens to a table only once',
-  'as many "C" fates are built as it has players. In `overlord-setup.json` the Overlord has no',
-  'Outrage: click a planet to provoke the Outrage of its type and place 2 ships there, or press',
-  'Decline on the hint bar. The others are games of two. In `overlord-edict.json` the next click',
-  'resolves the Edicts, and Reach Rejects Overlord takes Power. In `overlord-chapter.json` the answer',
-  'the table names ends a chapter, and the objective advances for both of its counts. In',
-  '`overlord-wins.json` it ends the campaign, before Act III\'s last chapter.',
+  'The `overlord-` games are under the development option too, from when the Overlord was the only',
+  '"C" fate built. In `overlord-setup.json` the Overlord has no Outrage: click a planet to provoke',
+  'the Outrage of its type and place 2 ships there, or press Decline on the hint bar. The others are',
+  'games of two. In `overlord-edict.json` the next click resolves the Edicts, and Reach Rejects',
+  'Overlord takes Power. In `overlord-chapter.json` the answer the table names ends a chapter, and',
+  'the objective advances for both of its counts. In `overlord-wins.json` it ends the campaign,',
+  'before Act III\'s last chapter.',
+  '',
+  'The `redeemer-` games are games of two, which go on into Act III with no option: one player is the',
+  'Redeemer and the other the Overlord. In `redeemer-setup.json` the Redeemer has a Flagship: keep',
+  'it, and the setup follows; Resettle it, and it follows that. In `redeemer-edict.json` the next',
+  'click resolves the Edicts, and Rebuke of the Keepers takes Power. In `redeemer-declare.json` it',
+  'asks the player with the most Relics to declare Keeper: click its row on the ambition track, or',
+  'press Do not declare. `redeemer-scrap.json` is the question after a scoring, in a window over the',
+  'board: scrap a Relic, or Done. `redeemer-wins.json` is the same game one Relic later, and the last',
+  'one wins the campaign.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

@@ -231,7 +231,7 @@ export const GUILD_ALTS: readonly GuildAlt[] = [
 export function taxableCities(state: GameState, faction: FactionId): readonly string[] {
   const out: string[] = []
   for (const s of state.board.systems) {
-    if (planetResource(state, s) === undefined) continue
+    if (planetResource(state, s) === undefined || state.hooks.mayTaxLoyal?.(state, faction, s) === false) continue
     for (const id of contentsOf(state.figures, Location.system(s))) {
       const f = parseFigureId(id)
       if (f.color === faction && f.piece === 'City' && !state.taxedThisTurn.includes(id)) out.push(id)

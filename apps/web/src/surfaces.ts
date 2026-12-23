@@ -429,6 +429,7 @@ const AMBITIONS_SURFACE = [
   'turn/bards-skip',
   'campaign/lesser-regent-declare',
   'campaign/witness-declare',
+  'campaign/rebuke-declare',
   'campaign/commonwealth-mark',
 ]
 
@@ -464,6 +465,14 @@ const MODAL = [
   'campaign/arm',
   // And the Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
   'campaign/foundry',
+  /*
+   * Campaign: the Redeemer after a scoring (`redeemer.ts`). Which is first of the Relic Cartel's
+   * discard and their scrap, for the player with the initiative, and then the Relics they scrap,
+   * one at a time.
+   */
+  'campaign/redeemer-cartel-first',
+  'campaign/redeemer-first',
+  'campaign/redeemer-scrap',
   /*
    * Campaign: leaving the Empire. A regent's own choice to become an Outlaw (the Founder's Parade
    * Fleets asks it), and the departing First Regent's choice between regents tied for the tile.

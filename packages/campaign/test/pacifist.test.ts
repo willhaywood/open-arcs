@@ -73,6 +73,7 @@ import {
   witnessesOnMap,
   witnessesToFlip,
 } from '../src/index.js'
+import { actTwoOver, atActThree } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -774,7 +775,7 @@ describe('whole games with a Pacifist', () => {
       const random = randomOf(seed)
       let r: RuleResult = startGame(options, registry)
       let tokens = r.state.resources.at.size
-      for (let i = 0; i < 20000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      for (let i = 0; i < 20000 && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !atActThree(r); i++) {
         const answer = player(r.state, r.continue, random)
         if (answer.type === 'campaign/witness-flip') seen.flipped += 1
         if (answer.type === 'campaign/witness-declare') seen.declared += 1
@@ -802,7 +803,7 @@ describe('whole games with a Pacifist', () => {
           expect(contentsOf(state.resources, WITNESS_PSIONIC)).toHaveLength(4 - flipped)
         }
       }
-      expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(actTwoOver(r), `seed ${seed}`).toBe(true)
       const holder = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'pacifist')
       if (holder !== undefined) {
         seen.pacifists += 1

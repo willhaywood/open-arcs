@@ -23,6 +23,7 @@ import {
   POLICIES,
   POLICY_NAME,
   REACH_REJECTS_OVERLORD,
+  REBUKE_OF_THE_KEEPERS,
   SET_DOCTRINE,
   armisticesLeft,
   campaignState,
@@ -280,6 +281,20 @@ export function EmpireSheetBody({
                   name: 'Reach Rejects Overlord',
                   kind: 'Edict',
                   note: `The Overlord's, resolved after the Policy. They lose 1, 3, 6, 8 or 10 Power for 1 to 5 Outrages.`,
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, REBUKE_OF_THE_KEEPERS)
+            ? thumb(
+                {
+                  art: fateCardArt(REBUKE_OF_THE_KEEPERS)!,
+                  name: 'Rebuke of the Keepers',
+                  kind: 'Edict',
+                  note:
+                    `The Redeemer's, resolved after the Policy. With Keeper declared and the Redeemer not winning it, they lose Power equal to its first place. ` +
+                    `With Keeper not declared, the player with the most Relics may declare it, but not the Redeemer.`,
                 },
                 ' on',
                 'in force',

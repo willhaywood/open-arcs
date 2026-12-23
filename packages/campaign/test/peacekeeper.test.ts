@@ -68,6 +68,7 @@ import {
 } from '../src/index.js'
 import { TRUST } from '../src/edicts.js'
 import { controls } from '../src/control.js'
+import { actTwoOver, atActThree } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -545,7 +546,7 @@ describe('whole games with a Peacekeeper', () => {
       const tokensIn = (state: GameState): string =>
         [...state.resources.at.keys()].filter((t) => !witnessPsionic.includes(t)).sort().join(',')
       const tokens = tokensIn(r.state)
-      for (let i = 0; i < 20000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      for (let i = 0; i < 20000 && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !atActThree(r); i++) {
         if (r.continue.actions.some((a) => a.type === 'campaign/arsenal')) seen.asked += 1
         const holder = r.state.factions.find((f) => hasLore(r.state, f, OATH_OF_PEACE))
         if (holder !== undefined && r.continue.faction === holder) {
@@ -562,7 +563,7 @@ describe('whole games with a Peacekeeper', () => {
           expect(contentsOf(state.resources, ARSENAL).every((t) => parseResourceToken(t).resource === 'Weapon')).toBe(true)
         }
       }
-      expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
+      expect(actTwoOver(r), `seed ${seed}`).toBe(true)
       const holder = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'peacekeeper')
       if (holder !== undefined) {
         seen.peacekeepers += 1

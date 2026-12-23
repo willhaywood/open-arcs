@@ -14,8 +14,8 @@
  * stays the rule.
  */
 
-import { CourtPile, findLore, move, place, register } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import { CourtPile, contentsOf, findLore, locationOf, move, place, register } from '@arcs/engine'
+import type { FactionId, GameState, Tracker } from '@arcs/engine'
 
 import { LORE_TAKEN } from './court.js'
 import { ACT_NAME, campaignState, withCampaignState } from './state.js'
@@ -58,6 +58,14 @@ export type Effect =
    * its fate (Spreading the Faith, Partisan Seizing). It is logged, and needs no rules.
    */
   | { readonly kind: 'record'; readonly text: string }
+
+/** `card` placed on top of a pile, wherever it was or wasn't. */
+export function onTop(tracker: Tracker, card: string, pile: string): Tracker {
+  const there = locationOf(tracker, card) === undefined ? place(tracker, [card], pile) : move(tracker, card, pile)
+  const contents = new Map(there.contents)
+  contents.set(pile, [card, ...contentsOf(there, pile).filter((c) => c !== card)])
+  return { ...there, contents }
+}
 
 /** What an effect does, as the log and the screen between acts say it. `fate` is the fate's name. */
 export function describeEffect(effect: Effect, fate: string): string {

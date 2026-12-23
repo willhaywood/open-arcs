@@ -9,11 +9,11 @@
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the Overlord is: any other fate dealt for it is inert (`fateActOf`).
+ * docs/30, the Overlord and the Redeemer are: any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
-import type { Action, AmbitionPlaces, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
+import type { Action, AmbitionWin, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { ADMIRAL_ACT_ONE, ADMIRAL_RESOLVED_FROM } from './admiral.js'
 import { ADVOCATE_ACT_ONE } from './advocate.js'
@@ -39,6 +39,7 @@ import { PARTISAN_ACT_TWO } from './peoples-hero.js'
 import { PIRATE_ACT_TWO } from './pirate.js'
 import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
 import { STEWARD_ACT_TWO } from './quorum.js'
+import { REDEEMER_ACT_THREE } from './redeemer.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { STEWARD_ACT_ONE, STEWARD_RESOLVED_FROM } from './steward.js'
@@ -70,9 +71,19 @@ export interface FateAct {
   readonly onChapterEnd?: (state: GameState, faction: FactionId) => Advance | undefined
   /**
    * What a chapter's end is worth to a final objective, a "C" fate's in Act III: read on the table
-   * as the scoring began, with the places it came out with (docs/30 section 4.5).
+   * as the scoring began, with the wins and the places it came out with (docs/30 section 4.5).
    */
-  readonly atScoring?: (table: GameState, faction: FactionId, places: readonly AmbitionPlaces[]) => Advance | undefined
+  readonly atScoring?: (
+    table: GameState,
+    faction: FactionId,
+    scored: Pick<GameState, 'ambitionWins' | 'ambitionPlaces'>,
+  ) => Advance | undefined
+  /**
+   * What the fate does in Act III once the chapter is scored and the final objectives have
+   * advanced, before they are tested (docs/30 section 4.5). It may stop to ask, and goes on to
+   * `then`.
+   */
+  readonly afterScoring?: (state: GameState, faction: FactionId, then: Action) => RuleResult
   /**
    * The Resolution card for a completed or a failed objective, as the table stands when the act
    * ends. Act III has none (p9).
@@ -99,7 +110,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   warden: { 2: WARDEN_ACT_TWO },
   overlord: { 3: OVERLORD_ACT_THREE },
   survivalist: {},
-  redeemer: {},
+  redeemer: { 3: REDEEMER_ACT_THREE },
   guardian: {},
   naturalist: {},
   'gate-wraith': {},
@@ -130,6 +141,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   magnate: { 2: 29 },
   founder: { 2: 30 },
   overlord: { 3: 35 },
+  redeemer: { 3: 36 },
 }
 
 /**

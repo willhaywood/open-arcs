@@ -933,11 +933,14 @@ export function Board({ state, cont }: Props): JSX.Element {
         a.type === 'turn/bards-declare' ||
         a.type === 'campaign/lesser-regent-declare' ||
         a.type === 'campaign/witness-declare' ||
+        a.type === 'campaign/rebuke-declare' ||
         a.type === 'campaign/commonwealth-mark',
     )
   /** The row the kept Founder may put the Commonwealth Ambition marker on, as they declare it. */
   const markable =
     cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/commonwealth-mark')?.['ambition'] : undefined
+  /** Rebuke of the Keepers, which offers one ambition, on nobody's turn. */
+  const rebuke = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/rebuke-declare')
   // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip.
   const declareOut =
     cont.kind === 'ask' && declareAsk
@@ -1351,9 +1354,11 @@ export function Board({ state, cont }: Props): JSX.Element {
             flagsInset === null ? undefined : ({ '--flags-clear': `${flagsInset}px` } as CSSProperties)
           }
         >
-          {markable === undefined
-            ? 'Declare an ambition — click its row on the track'
-            : `Commonwealth Ambition — click ${String(markable)} on the track to put the marker there`}
+          {markable !== undefined
+            ? `Commonwealth Ambition — click ${String(markable)} on the track to put the marker there`
+            : rebuke
+              ? 'Rebuke of the Keepers — you have the most Relics: click Keeper on the track to declare it'
+              : 'Declare an ambition — click its row on the track'}
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
               {String(declareOut['label'] ?? 'Do not declare')}

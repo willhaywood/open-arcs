@@ -68,6 +68,7 @@ import {
   wardenScore,
   withCampaignState,
 } from '../src/index.js'
+import { actTwoOver, atActThree } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
 
@@ -822,7 +823,7 @@ describe('whole games with a Warden', () => {
       const options = recordRulesVersion(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats) }))
       const random = randomOf(seed)
       let r: RuleResult = startGame(options, registry)
-      for (let i = 0; i < 30000 && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      for (let i = 0; i < 30000 && r.continue.kind === 'ask' && r.continue.actions.length > 0 && !atActThree(r); i++) {
         const answer = player(r.state, r.continue, random)
         if (answer.type === 'campaign/claim-fief') answer['forced'] === true ? (seen.crises += 1) : (seen.attached += 1)
         r = applyExternal(r, answer, registry)
@@ -836,8 +837,7 @@ describe('whole games with a Warden', () => {
         const elsewhere = /court:(slot|deck|discard)/.test(r.state.courtCards.at.get(CLAIMS_OF_NOBILITY) ?? '') ? 1 : 0
         expect(holders + attached + elsewhere, `seed ${seed}`).toBe(1)
       }
-      expect(r.continue.kind, `seed ${seed}`).toBe('gameOver')
-      expect(r.state.act, `seed ${seed}`).toBe(2)
+      expect(actTwoOver(r), `seed ${seed}`).toBe(true)
       const holder = r.state.factions.find((f) => campaignState(r.state).fates[f] === 'warden')
       if (holder !== undefined) {
         seen.wardens += 1

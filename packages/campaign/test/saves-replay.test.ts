@@ -88,6 +88,7 @@ import {
   edictInForce,
   faithInForce,
   fearAlone,
+  keepersRebuke,
   finalRanking,
   heroOutrages,
   monopoliesOf,
@@ -177,7 +178,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1652,6 +1653,48 @@ describe('the Magnate\'s saves', () => {
     const over = wins.actions.map((a) => applyExternal(wins.result, a, registry)).find((x) => x.continue.kind === 'gameOver')!
     expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
     expect(finalRanking(over.state)[0]).toBe(wins.who)
+  })
+
+  it('the Redeemer: the answer before its setup, the Edict that costs, the one that asks, the scrap, and the win', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'redeemer')!
+      return { result, who, actions: result.continue.actions, left: objectiveOf(result.state, who) }
+    }
+    // A game of two with no development option, which goes on into Act III.
+    const setup = asked('redeemer-setup.json')
+    expect(setup.actions.map((a) => a['label'])).toEqual(['Resettle your Flagship', 'Keep your Flagship'])
+    expect([setup.result.state.act, setup.result.state.chapter, setup.left]).toEqual([3, 0, undefined])
+    expect(campaignState(setup.result.state).dealUnbuiltFates).toBe(false)
+    const begun = applyExternal(setup.result, setup.actions[1]!, registry).state
+    expect([begun.chapter, objectiveOf(begun, setup.who)]).toEqual([1, 16])
+    expect(begun.outraged[setup.who]).toContain('Relic')
+    expect(begun.log).toContain('1 Relic on the Keeper box went back to the supply')
+
+    const edict = asked('redeemer-edict.json')
+    expect(edict.actions.map((a) => a.type)).toEqual([EVENT_CONTINUE])
+    const cost = keepersRebuke(edict.result.state, edict.who)
+    expect(cost).toBeGreaterThan(0)
+    const taken = applyExternal(edict.result, edict.actions[0]!, registry).state
+    expect(taken.log).toContain(`${edict.who}, the Redeemer, is not winning Keeper and lost ${cost} Power (Rebuke of the Keepers)`)
+
+    const declare = asked('redeemer-declare.json')
+    expect(declare.actions.map((a) => a.type)).toEqual(['campaign/rebuke-declare', 'action/skip'])
+    expect(declare.result.continue).not.toMatchObject({ faction: declare.who })
+    const declared = applyExternal(declare.result, declare.actions[0]!, registry).state
+    expect(declared.declared.map((d) => d.ambition)).toContain('Keeper')
+
+    const scrap = asked('redeemer-scrap.json')
+    expect(scrap.actions.map((a) => a.type)).toEqual(['campaign/redeemer-scrap', 'campaign/redeemer-scrap', 'campaign/redeemer-scrapped'])
+    const wins = asked('redeemer-wins.json')
+    expect(wins.result.state.journal.slice(0, scrap.result.state.journal.length)).toEqual(scrap.result.state.journal)
+    expect([scrap.left, wins.left]).toEqual([4, 2])
+    const over = applyExternal(wins.result, wins.actions[0]!, registry)
+    expect(over.continue).toMatchObject({ kind: 'gameOver', winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+    // Done there leaves 2 to go, and the campaign's last chapter is counted on Power.
+    const done = applyExternal(wins.result, wins.actions[1]!, registry)
+    expect(done.continue).toMatchObject({ kind: 'gameOver', reason: expect.not.stringContaining('final objective complete') })
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

@@ -185,7 +185,10 @@ describe('campaign art', () => {
     // The choice after Act II reads any fate by its Act III objective card. Of the sets of the
     // fates drawn for Act III, that and the Fate card are all that is drawn until the fate is
     // built.
-    const built: Record<number, readonly string[]> = { 17: ['f17/f17-02.webp', 'f17/f17-03.webp'] }
+    const built: Record<number, readonly string[]> = {
+      17: ['f17/f17-02.webp', 'f17/f17-03.webp'],
+      19: ['f19/f19-02.webp', 'f19/f19-03.webp', 'f19/f19-04.webp'],
+    }
     expect(asked.filter((f) => /^(fate\/fate|f)(1[7-9]|2\d)/.test(f)).sort()).toEqual(
       [17, 18, 19, 20, 21, 22, 23, 24]
         .flatMap((n) => [`fate/fate${n}.webp`, `f${n}/f${n}-01a.webp`, `f${n}/f${n}-01b.webp`, ...(built[n] ?? [])])

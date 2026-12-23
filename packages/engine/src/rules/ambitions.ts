@@ -568,11 +568,28 @@ function applyLavish(state: GameState): GameState {
  * Runs after `applyLavish` — the leader discards its own holder's Fuel first, the Cartel then
  * strips the rivals. The two only overlap on log order; the destination zone is the same supply
  * either way.
+ *
+ * A mode may have one wait (`RuleHooks.cartelWaits`), and resolve it later (`cartelDiscard`).
  */
 function applyCartels(state: GameState): GameState {
+  return discardToCartels(
+    state,
+    CARTELS.filter(([, resource]) => state.hooks.cartelWaits?.(state, resource) !== true),
+  )
+}
+
+/** The discard after scoring of the Cartel of `resource`, for a mode that had it wait. */
+export function cartelDiscard(state: GameState, resource: Resource): GameState {
+  return discardToCartels(
+    state,
+    CARTELS.filter(([, r]) => r === resource),
+  )
+}
+
+function discardToCartels(state: GameState, cartels: typeof CARTELS): GameState {
   let resources = state.resources
   const log = [...state.log]
-  for (const [card, resource] of CARTELS) {
+  for (const [card, resource] of cartels) {
     const holder = state.factions.find((f) => hasGuild(state, f, card))
     if (holder === undefined) continue
     for (const faction of state.factions) {

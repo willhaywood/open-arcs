@@ -27,6 +27,7 @@ import {
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
   REACH_REJECTS_OVERLORD,
+  REBUKE_OF_THE_KEEPERS,
   SET_DOCTRINE,
   STEWARD_OBJECTIVE,
   WAR_PROFITEERING,
@@ -48,16 +49,22 @@ import {
   GUILD_OVERSEERS,
   IMPERIAL_AUTHORITY,
   IMPERIAL_OFFICERS,
+  IRE_OF_THE_KEEPERS,
   LIBRARIANS,
   PARADE_FLEETS,
   PEOPLES_HERO,
   SPORE_SHIPS,
   OVERLORD_SYCOPHANTS,
+  ResourceSlot,
   SYCOPHANTS,
   applyExternal,
+  gain,
+  isResourceToken,
   move,
+  parseResourceToken,
   place,
   register,
+  slotsOf,
   startGame,
   supplyOf,
 } from '@arcs/engine'
@@ -395,6 +402,52 @@ describe('the Overlord in Act III', () => {
     expect(read('objective')).toContain(wins)
     expect(read('objective')).toContain(escaped(sheet.now!))
     expect(fateFaces('overlord', sheet).map((f) => f.label)).toEqual(expect.arrayContaining(['Sycophants', 'Reach Rejects Overlord']))
+  })
+})
+
+describe('the Redeemer in Act III', () => {
+  /** Red the Redeemer with a marker at 12 and no resource, Keeper not declared. */
+  const redeemer = (): GameState => {
+    const base = campaign(FOUR, 'blue')
+    let { resources } = base
+    for (const [id, at] of base.resources.at) {
+      if (isResourceToken(id) && !at.startsWith('supply:')) resources = move(resources, id, ResourceSlot.supply(parseResourceToken(id).resource))
+    }
+    return withCampaignState(
+      { ...base, act: 3, resources, declared: [], lores: { ...base.lores, red: [IRE_OF_THE_KEEPERS] } },
+      { fates: { ...campaignState(base).fates, red: 'redeemer' }, objectives: { red: 12 }, edicts: [REBUKE_OF_THE_KEEPERS] },
+    )
+  }
+  const relics = (state: GameState, n: number): GameState => {
+    let { resources } = state
+    for (let i = 0; i < n; i++) resources = gain(resources, slotsOf(state, 'red'), 'Relic').tracker
+    return { ...state, resources }
+  }
+
+  it('reads its marker from 12, its lore, its edict and its Court card, and what the chapter would be worth now', () => {
+    const state = redeemer()
+    const sheet = fateSheet(state, 'red')!
+    expect(sheet).toMatchObject({
+      act: 3,
+      objective: 'Subdue the Keepers and Shatter the Relics',
+      left: 12,
+      start: 12,
+      cards: [{ id: IRE_OF_THE_KEEPERS, name: 'Ire of the Keepers', kind: 'lore', holder: 'red' }],
+    })
+    expect(readInFull('redeemer', 3)).toBe(true)
+    expect(fateFaces('redeemer', sheet).map((f) => f.label)).toEqual(
+      expect.arrayContaining(['Ire of the Keepers', 'Rebuke of the Keepers', 'Relic Fence']),
+    )
+    const now = (s: GameState): string => fateSheet(s, 'red')!.now!
+    expect(now(state)).toBe("As things stand, 3 at the chapter's end: Keeper not being declared")
+    expect(now(relics(state, 1))).toBe(
+      "As things stand, 3 at the chapter's end: Keeper not being declared. If they win any ambition, 2 more for scrapping their Relic",
+    )
+    const declared = { ...state, declared: [{ ambition: 'Keeper' as const, marker: { high: 5, low: 3 }, round: 1 }] }
+    expect(now(declared)).toBe("As things stand, nothing at the chapter's end")
+    expect(now(relics(declared, 2))).toBe(
+      "As things stand, 3 at the chapter's end: winning Keeper. If they win any ambition, 2 more for each of their 2 Relics they scrap",
+    )
   })
 })
 

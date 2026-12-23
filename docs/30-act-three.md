@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3 are built, on the defaults (section 4.12). The
+Status: **proposed 2026-12-23**. PRs T1 to T3 and C2 are built, on the defaults (section 4.12). The
 decisions of section 1 and the rulings of section 9 are open for the project owner, and each has a
 default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -541,13 +541,42 @@ In every PR, beside the full test run and the typecheck:
   go, or Decline. Its supply may hold fewer than 2 ships, and the Outrage is offered with none.
 - **Sycophants is one card in two printings** (`f11-02` and `f17-02`), and each is used once a turn.
   With both in hand one Outrage is answered twice, one after the other.
-- **Act III still opens under the development option alone**: one "C" fate is fewer than any table
-  has players. A game begun under 34 with that option keeps an Overlord with no objective.
+- **Act III opened under the development option alone** until PR C2: one "C" fate is fewer than any
+  table has players. A game begun under 34 with that option keeps an Overlord with no objective.
 - **On the screen:** the setup is a click on a planet, with Decline on the map's hint bar. The
   fate's band and its reader say what the chapter would be worth as things stand, and how it wins.
   The Empire sheet has the Edict.
 - **Saves:** `overlord-setup.json`, `overlord-edict.json`, `overlord-chapter.json` and
   `overlord-wins.json`, under the development option.
+
+**PR C2** (rules version 36), the Redeemer, in `redeemer.ts`:
+
+- **A game of two now plays Act III**, with no option, as section 4.1 has it: two "C" fates are
+  built, so one player is the Redeemer and the other the Overlord. A game of three or four still
+  ends after Act II, and so does a game of two begun under 35 or before. The words on the new-game
+  screen are the same (decision 6).
+- **`afterScoring` is a new hook of a fate's act**, for the step between a scoring and the check of
+  the act. It runs inside the action that scores, and each answer asks again or goes to the
+  scoring's own next step. So no player rearranges their slots between a scoring and the scrap.
+- **The Relic Cartel waits** by a hook of the engine's (`cartelWaits`), where the Redeemer has won
+  an ambition. The player with the initiative is asked for the order only where it changes how many
+  Relics the Redeemer has: where they would discard some, or where they hold the Cartel themselves
+  and would gain some. Otherwise the Cartel discards first, with no question.
+- **Relics they "have"** are those in their slots, on a card, in the First Regent's Trust, in the
+  Pirate Hoard, and the supply for the holder of the Relic Monopoly or the Relic Cartel.
+- **The Edict declares on nobody's turn**: Stone-Speakers has no turn to end, and no Ideal goes with
+  it or bars it. What else answers a declaration follows.
+- **Ire's tax rule** is a hook (`mayTaxLoyal`), read wherever a player's own cities are taxed.
+- **Relic Fence is once a turn for each printing held**, as one player can have more than one. With
+  one, as in the base game, it is what it was.
+- **`atScoring` reads the wins of the scoring** as well as the places.
+- **On the screen:** the scrap is a window over the board, a Relic a tile by where it is, with Done.
+  It can be dragged aside, and the board is clear behind it. The Edict's offer is on the ambition
+  track, with Do not declare on the map's hint bar. The reader says what a win would add for the
+  Relics held.
+- **Saves:** `redeemer-setup.json`, `redeemer-edict.json`, `redeemer-declare.json`,
+  `redeemer-scrap.json` and `redeemer-wins.json`, games of two with no option. The Cartel's order
+  has none: thousands of played games did not come to it. The unit tests have it in both orders.
 
 ## 5. The Act II Resolution cards
 
@@ -768,7 +797,8 @@ they won any ambition, they may scrap any number of Relics they have, for 2 each
 **New for the game.** An Edict that tests who is winning in mid-chapter and can declare out of
 turn. Resource tokens scrapped for good. A question after scoring.
 
-**Screens.** The scrap question after scoring, on the board. The Edict's offer to declare.
+**Screens.** The scrap question after scoring, in a window over the board. The Edict's offer to
+declare.
 
 ### 6.4 The Guardian (F20)
 
@@ -1693,7 +1723,7 @@ change.
 | T3 | **The final objective and the Overlord** (sections 4.7, 6.1), with `atScoring` and the places the engine records. | Same-seed base games unchanged. A marker at 0 with 1 Power winning at each chapter's end, and with none not. Two completers, apart and level on Power. Both counts of the Overlord's objective, the Trust and a Monopoly's stock included. The edict at each number of Outrages. |
 
 **The "C" fates.** The Overlord, in T3, is the first. Act III opens to a table once as many are
-built as it has players (section 4.1).
+built as it has players (section 4.1): to two with C2, three with C3 and four with C4.
 
 | PR | Scope | Check |
 | --- | --- | --- |

@@ -506,7 +506,7 @@ describe("Act III, to the campaign's end", () => {
     const { between } = played(3, 11, RULES_VERSION)
     expect(nextActPlayable(between)).toBe(true)
     expect(nextActPlayable({ ...between, rulesVersion: ACT_THREE_FROM - 1 })).toBe(false)
-    // None is built yet, so a game without the option ends after Act II.
+    // Some of these are not, so a game without the option ends after Act II.
     expect(nextActPlayable(withCampaignState(between, { dealUnbuiltFates: false }))).toBe(false)
   })
 })

@@ -124,6 +124,12 @@ export interface RuleHooks {
     system: SystemId,
   ) => boolean | undefined
   /**
+   * Whether `faction` may tax its own city in `system`, asked of each it could tax by the base
+   * rules, which need no control there. `false` closes it. The campaign's Ire of the Keepers, on a
+   * Relic planet its holder does not control. With no answer, they may.
+   */
+  readonly mayTaxLoyal?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
+  /**
    * Whether taxing a rival's city takes one of its owner's agents captive. Base: yes. Asked only
    * of a city whose owner is a player.
    */
@@ -149,6 +155,13 @@ export interface RuleHooks {
    * Monopolies. With no answer, only a Cartel keeps one.
    */
   readonly keepsSupply?: (state: GameState, faction: FactionId, resource: Resource) => boolean | undefined
+  /**
+   * Whether the Cartel of `resource` waits to have its holder's Rivals discard after scoring, with
+   * the ambitions of `scored` paid. The mode then resolves it itself (`cartelDiscard`). The
+   * campaign's Redeemer, whose objective acts at the same time and so may go first. With no
+   * answer, the discard is part of the scoring.
+   */
+  readonly cartelWaits?: (scored: GameState, resource: Resource) => boolean | undefined
   /**
    * Whether Warlord counts Weapons with the Trophies: each Weapon a player has and each Weapon
    * Guild card, as the other ambitions count their own. The campaign's War Profiteering. With no
