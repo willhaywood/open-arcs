@@ -7672,6 +7672,11 @@ button {
   text-transform: uppercase;
   color: #c9b8f5;
 }
+/* What a final objective would gain were the chapter to end now. */
+.fate-now {
+  font-size: 12px;
+  color: #cfd3dc;
+}
 .fate-faces {
   display: flex;
   flex-direction: column;

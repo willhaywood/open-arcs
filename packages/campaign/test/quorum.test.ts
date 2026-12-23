@@ -529,7 +529,7 @@ describe('the Edicts in order', () => {
 describe('the Resolution card', () => {
   it("adds Act III's cards to the Court deck, by the side the objective ended on", () => {
     const effects = (completed: boolean): string[] =>
-      STEWARD_ACT_TWO.resolve(table(), 'yellow', completed).map((e) => `${e.kind} ${'cards' in e ? e.cards.join(' ') : ''}`)
+      STEWARD_ACT_TWO.resolve!(table(), 'yellow', completed).map((e) => `${e.kind} ${'cards' in e ? e.cards.join(' ') : ''}`)
     expect(effects(true)).toEqual(['to-court-deck f01-15 f01-16 f01-17', 'scrap f01-18 f01-19 f01-20 f01-21'])
     expect(effects(false)).toEqual(['scrap f01-15 f01-16 f01-17', 'to-court-deck f01-18 f01-19 f01-20 f01-21'])
   })

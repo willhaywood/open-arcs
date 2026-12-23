@@ -15,7 +15,8 @@
  *     objective, and counts as failed with no Power lost.
  *   - **Too few built.** If the pool holds fewer cards than there are players, the deal is from the
  *     whole set, whatever is built, and the game ends once the fates are chosen (`next-act.ts`).
- *     So it does after Act II, as no "C" fate is built yet (docs/30 section 4.1).
+ *     So it does after Act II until there are as many "C" fates built as the table has players
+ *     (docs/30 section 4.1).
  *   - **The development option** (`CampaignState.dealUnbuiltFates`): the pool is the whole set, and
  *     a player who completed may keep their fate, built or not. What is not built is played inert.
  *   - **The choice.** Each player holding two cards is asked, in turn order. The log says only that

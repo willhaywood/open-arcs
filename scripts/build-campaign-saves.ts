@@ -48,6 +48,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  CHAPTERS_IN_ACT,
   EVENT_CONTINUE,
   FATE,
   armisticeAt,
@@ -59,6 +60,7 @@ import {
   closedByIdeal,
   demandCards,
   faithInForce,
+  fearAlone,
   fatesForSeats,
   favorsOf,
   flagshipSites,
@@ -1004,11 +1006,11 @@ function actTwo(): Parked[] {
 }
 
 /**
- * Act III, under the development option, as none of its fates is built (docs/30 PR T1): a four-fate
- * game played to the campaign's end, on a choice of a fate for Act III with a fate to keep among
- * the cards, then on the stop between Acts II and III, then on the campaign's last question, where
- * every choice ends it. Of the games that have all three, the one with the most objectives
- * completed, a fate of Act I kept throughout counting as one more.
+ * Act III, under the development option, as too few of its fates are built (docs/30 PR T1): a
+ * four-fate game played to the campaign's end, on a choice of a fate for Act III with a fate to
+ * keep among the cards, then on the stop between Acts II and III, then on the campaign's last
+ * question, where every choice ends it. Of the games that have all three, the one with the most
+ * objectives completed, a fate of Act I kept throughout counting as one more.
  */
 function actThree(): Parked[] {
   const fates: Partial<Record<FactionId, FateId>> = { red: 'partisan', yellow: 'believer', blue: 'magnate', white: 'founder' }
@@ -1110,6 +1112,129 @@ function resettling(): Parked[] {
   }
   if (best === undefined) throw new Error('no game had a player Resettle a Flagship and place both buildings and a ship')
   return best.saves
+}
+
+/**
+ * What a position is worth to the Overlord: both counts of the objective, the Outrages behind them,
+ * and Power.
+ */
+function feared(state: GameState, faction: FactionId): number {
+  const { resources, planets } = fearAlone(state, faction)
+  const outrages = state.outraged[faction]?.length ?? 0
+  return resources.length * 10 + planets.length * 20 + Math.min(outrages, 3) * 9 - Math.max(0, outrages - 3) * 4 + (state.power[faction] ?? 0)
+}
+
+/** `actions` thinned evenly to `most` of them, less any that only leaves the question. */
+const someOf = (actions: readonly Action[], most: number): readonly Action[] => {
+  const real = actions.filter((a) => !/cancel|back|skip/.test(a.type))
+  return real.length <= most ? real : Array.from({ length: most }, (_, i) => real[Math.floor((i * real.length) / most)]!)
+}
+
+/** The most `feared` that up to `depth` more answers of the player's own come to. */
+function mostFeared(r: RuleResult, faction: FactionId, depth: number): number {
+  const here = feared(r.state, faction)
+  if (depth === 0 || r.continue.kind !== 'ask' || r.continue.faction !== faction) return here
+  // A line that comes to the same sooner is the better one.
+  return Math.max(here, ...someOf(r.continue.actions, 8).map((a) => mostFeared(applyExternal(r, a, registry), faction, depth - 1) - 0.01))
+}
+
+/**
+ * The seeded player, but an Overlord takes the answer that leads to the most `feared`, where any
+ * does better than none.
+ */
+function ruling(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  let best: { action: Action; value: number } | undefined
+  for (const action of someOf(ask.actions, 16)) {
+    const value = mostFeared(applyExternal(r, action, registry), ask.faction, 2)
+    if (value > (best?.value ?? feared(r.state, ask.faction))) best = { action, value }
+  }
+  return best?.action ?? summiteer(ask, seed, i)
+}
+
+/**
+ * The seeded player, but they battle whenever they can, with the most assault dice, and provoke
+ * what Outrage they can by it.
+ */
+function raging(ask: Ask, r: RuleResult, seed: number, i: number): Action {
+  const outrages = (state: GameState): number => state.outraged[ask.faction]?.length ?? 0
+  const rolls = ask.actions.filter((a) => a.type === 'battle/roll')
+  return (
+    ask.actions.find((a) => a.type === 'action/take' && a['action'] === 'Battle') ??
+    [...rolls].sort((a, b) => Number(b['assault'] ?? 0) - Number(a['assault'] ?? 0))[0] ??
+    ask.actions.find((a) => a.type.startsWith('battle/') && outrages(applyExternal(r, a, registry).state) > outrages(r.state)) ??
+    summiteer(ask, seed, i)
+  )
+}
+
+/**
+ * The Overlord (docs/30 PR T3), under the development option until enough "C" fates are built. One
+ * save is its setup's question, in a game of four: a planet, whose type's Outrage is provoked. The
+ * others are from games of two, in which both players battle through Acts I and II, and one who
+ * comes out of them with an Outrage takes the Overlord and plays for its objective: the stop before
+ * the Edicts that cost it Power, the end of a chapter that advances both of its counts, and the end
+ * of one before the last that wins the campaign by the final objective.
+ */
+function overlord(): Parked[] {
+  const takes = (ask: Ask): Action | undefined => ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'overlord')
+  const dealt = (factions: FactionId[], seed: number): NewGameOptions =>
+    recordRulesVersion(campaignOptions({ factions, seed, fates: fatesForSeats(factions), dev: { dealUnbuiltFates: true } }))
+
+  let setup: Parked | undefined
+  for (let seed = 1; seed <= SEEDS && setup === undefined; seed++) {
+    const options = dealt(SEATS, seed)
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      if (r.state.act === 3 && r.state.chapter > 0 && r.state.round > 0) break
+      const planets = ask.actions.filter((a) => a.type === 'campaign/overlord-outrage').length
+      if (planets > 0) {
+        const what = `${ask.faction}, the Overlord, at its Act III setup with no Outrage: a planet to provoke Outrage of its type and place 2 ships at (${planets} offered), or Decline`
+        setup = { file: 'overlord-setup.json', what, seed, options, result: r }
+        break
+      }
+      r = applyExternal(r, takes(ask) ?? summiteer(ask, seed, i), registry)
+    }
+  }
+  if (setup === undefined) throw new Error('no Overlord came to its setup with no Outrage')
+
+  const pair: FactionId[] = ['red', 'yellow']
+  let edict: Parked | undefined
+  let chapter: Parked | undefined
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = dealt(pair, seed)
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const who = r.state.act === 3 ? r.state.factions.find((f) => campaignState(r.state).fates[f] === 'overlord') : undefined
+      const outrages = (f: FactionId): number => r.state.outraged[f]?.length ?? 0
+      if (r.state.act === 3 && r.state.chapter > 0 && (who === undefined || outrages(who) < 2)) break
+      const answer =
+        (outrages(ask.faction) > 0 ? takes(ask) : undefined) ??
+        (who === ask.faction ? ruling(ask, r, seed, i) : r.state.act < 3 ? raging(ask, r, seed, i) : summiteer(ask, seed, i))
+      const last = r
+      r = applyExternal(r, answer, registry)
+      if (who === undefined) continue
+
+      const said = r.state.log.slice(last.state.log.length)
+      const parked = (file: string, what: string): Parked => ({ file, what, seed, options, result: last })
+      const when = `Act III, chapter ${last.state.chapter}`
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      const cost = said.map((line) => /the Overlord, lost (\d+ Power for \d+ Outrages?)/.exec(line)?.[1]).find((x) => x !== undefined)
+      if (cost !== undefined && ask.actions.length === 1) {
+        edict ??= parked('overlord-edict.json', `the stop before the Edicts in ${when}: ${who}, the Overlord, loses ${cost} to Reach Rejects Overlord`)
+      }
+      const advanced = said.map((line) => /advanced their objective (\d+) for (having Outraged .* controlling .*): (\d+) to go$/.exec(line)).find((x) => x != null)
+      if (advanced == null) continue
+      const [, by, why, left] = advanced
+      if (r.continue.kind !== 'gameOver') {
+        chapter ??= parked('overlord-chapter.json', `the end of ${when}: ${press} scores it, and ${who}, the Overlord, advances their objective ${by} for ${why}, with ${left} to go`)
+      } else if (r.continue.reason.includes('final objective') && last.state.chapter < CHAPTERS_IN_ACT[3]) {
+        if (edict === undefined || chapter === undefined) throw new Error('an Overlord won before one paid the Edict and advanced both counts')
+        return [setup, edict, chapter, parked('overlord-wins.json', `the end of ${when}: ${press} scores it, and ${who}, the Overlord, wins the campaign with their final objective complete`)]
+      }
+    }
+  }
+  throw new Error('no Overlord won the campaign by the final objective before the last chapter')
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -3564,7 +3689,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -3876,12 +4001,20 @@ const readme = [
   'red: place their own hits, then the ones on red\'s ship, and the rest go on red\'s Flagship board,',
   'where the Hull is open once its Armor is gone.',
   '',
-  'The `flagship-resettle` games are one game, set up with the development option, as no fate is',
-  'built for Act III. In `flagship-resettle.json` a player with a Flagship has taken a "C" fate, and',
-  'may Resettle: press Resettle or Keep on their Flagship board. `flagship-resettle-build.json` is',
-  'after Resettle: click a system with an empty building slot, then City or Starport, and the other',
-  'next. In `flagship-resettle-ship.json` both are placed: click a system with a piece of theirs for',
-  'a ship, until 8 are on the map.',
+  'The `flagship-resettle` games are one game, set up with the development option, as no fate was',
+  'built for Act III when they were made. In `flagship-resettle.json` a player with a Flagship has',
+  'taken a "C" fate, and may Resettle: press Resettle or Keep on their Flagship board.',
+  '`flagship-resettle-build.json` is after Resettle: click a system with an empty building slot, then',
+  'City or Starport, and the other next. In `flagship-resettle-ship.json` both are placed: click a',
+  'system with a piece of theirs for a ship, until 8 are on the map.',
+  '',
+  'The `overlord-` games are under the development option too, as Act III opens to a table only once',
+  'as many "C" fates are built as it has players. In `overlord-setup.json` the Overlord has no',
+  'Outrage: click a planet to provoke the Outrage of its type and place 2 ships there, or press',
+  'Decline on the hint bar. The others are games of two. In `overlord-edict.json` the next click',
+  'resolves the Edicts, and Reach Rejects Overlord takes Power. In `overlord-chapter.json` the answer',
+  'the table names ends a chapter, and the objective advances for both of its counts. In',
+  '`overlord-wins.json` it ends the campaign, before Act III\'s last chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

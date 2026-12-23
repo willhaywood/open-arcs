@@ -249,7 +249,7 @@ describe("the Planet Breaker's setup", () => {
   })
 
   it('records the Resolution card, whose cards are Act III’s', () => {
-    const resolve = FATE_ACTS['planet-breaker'][2]!.resolve
+    const resolve = FATE_ACTS['planet-breaker'][2]!.resolve!
     expect(resolve(breaker(), 'red', true).map((e) => e.kind)).toEqual(['scrap', 'custom'])
     expect(resolve(breaker(), 'red', false)).toContainEqual({ kind: 'scrap', cards: [PLANET_HAMMER], named: 'the Planet Hammer' })
     expect(resolve(breaker(), 'red', false)).toContainEqual({ kind: 'to-court-deck', cards: ['f11-11'], named: 'Planet-Eater Loose' })

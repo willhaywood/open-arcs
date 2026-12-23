@@ -689,12 +689,12 @@ describe("the Pacifist's Resolution", () => {
     const { resolve } = FATE_ACTS.pacifist[2]!
     const cards = ['f14-05', 'f14-06', 'f14-07']
     const named = 'Psionic Liaisons and the 2 Itinerant Empaths'
-    expect(resolve(state, 'red', true)).toEqual([
+    expect(resolve!(state, 'red', true)).toEqual([
       { kind: 'record', text: 'scrap Witnesses' },
       { kind: 'scrap', cards, named },
       { kind: 'custom', text: 'turn the 4 Witnesses on the map to Psionic, into the supply', cards: [] },
     ])
-    expect(resolve(state, 'red', false)).toEqual([
+    expect(resolve!(state, 'red', false)).toEqual([
       { kind: 'record', text: 'scrap Witnesses' },
       { kind: 'to-court-deck', cards, named },
       { kind: 'custom', text: 'scrap the 4 Witnesses on the map', cards: [] },

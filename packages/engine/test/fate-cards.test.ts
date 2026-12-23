@@ -46,6 +46,7 @@ import {
   FAITHFUL_DISCIPLES,
   SPORE_SHIPS,
   OATH_OF_PEACE,
+  OVERLORD_SYCOPHANTS,
   PIRATE_FLEET,
   PIRATE_HOARD,
   PEOPLES_HERO,
@@ -142,6 +143,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       ARSENAL_KEEPERS,
       SYCOPHANTS,
       ...REFUGEES,
+      OVERLORD_SYCOPHANTS,
     ])
   })
 

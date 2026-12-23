@@ -16,7 +16,7 @@
  * Presentation-only throughout: nothing here writes state or touches the journal.
  */
 
-import { COMMONWEALTH, actPowerOf, commonwealthOn, finalRanking, fateOf, resolutionOf } from '@arcs/campaign'
+import { COMMONWEALTH, actPowerOf, commonwealthOn, finalRanking, fateOf, objectiveOf, resolutionOf } from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
 import {
   AMBITIONS,
@@ -144,7 +144,9 @@ function actResult(state: GameState): GameHistory['acts'][number] {
     parts: state.factions.flatMap((faction) => {
       const fate = fateOf(state, faction)
       if (fate === undefined) return []
-      return [{ faction, fate, short: resolutionOf(state, faction, act)?.short, power: power[faction] ?? 0 }]
+      // Act III has no Resolution card: how far a final objective got is its marker's space.
+      const short = act === 3 ? objectiveOf(state, faction) : resolutionOf(state, faction, act)?.short
+      return [{ faction, fate, short, power: power[faction] ?? 0 }]
     }),
   }
 }

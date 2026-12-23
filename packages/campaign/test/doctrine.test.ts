@@ -616,7 +616,7 @@ describe('Set Doctrine', () => {
 
 describe('the Resolution card (f08-24)', () => {
   const steps = (state: GameState, completed: boolean): string[] =>
-    BELIEVER_ACT_TWO.resolve(state, 'yellow', completed).map((e) => (e.kind === 'record' ? e.text : `${e.kind} ${'named' in e ? e.named : ''}`))
+    BELIEVER_ACT_TWO.resolve!(state, 'yellow', completed).map((e) => (e.kind === 'record' ? e.text : `${e.kind} ${'named' in e ? e.named : ''}`))
 
   it('completed: The Prophet takes The Young Light\'s place, for a Believer who has it', () => {
     const state = table({ ideals: { Empath: 'Zeal', Tycoon: 'Wisdom' } })

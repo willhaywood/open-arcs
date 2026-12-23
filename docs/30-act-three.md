@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 and T2 are built, on the defaults (section 4.12). The
+Status: **proposed 2026-12-23**. PRs T1 to T3 are built, on the defaults (section 4.12). The
 decisions of section 1 and the rulings of section 9 are open for the project owner, and each has a
 default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -520,6 +520,34 @@ In every PR, beside the full test run and the typecheck:
   system.
 - **Saves:** `flagship-resettle.json`, `flagship-resettle-build.json` and
   `flagship-resettle-ship.json`, one game under the development option.
+
+**PR T3** (rules version 35), the final objective and the Overlord, in `campaign-end.ts` and
+`overlord.ts`:
+
+- **The final objective is tested in the frame** (`performCheckAct`), once the chapter is scored and
+  the other objectives' steps are done. In Act III only a "C" fate has a marker, so a marker at 0 is
+  the whole test, with the 1 Power. The reason the game ends with names the winner's fate and, where
+  another player completed theirs too, what put the winner ahead.
+- **The end screen** reads how far a final objective got from its marker, as there is no Resolution
+  card to read it from. The ranking has the winner first and the rest on Power, as section 4.8 has
+  them.
+- **`atScoring` is called in the action that scores**, with the table before it and the places the
+  engine came out with, so nothing of that table is kept. No other hook of section 4.2 is built yet.
+- **The places** are `ambitionPlaces` in the engine's state: each declared ambition with its first
+  place, the players tied for it and its second place, emptied and written by each scoring. A group
+  that scores as one and takes first place leaves an ambition with no first player. The Overlord
+  does not read them, and no base rule does: the Judge and the Conspirator will.
+- **The setup's Outrage is one question**: a planet, whose type is the Outrage and where the ships
+  go, or Decline. Its supply may hold fewer than 2 ships, and the Outrage is offered with none.
+- **Sycophants is one card in two printings** (`f11-02` and `f17-02`), and each is used once a turn.
+  With both in hand one Outrage is answered twice, one after the other.
+- **Act III still opens under the development option alone**: one "C" fate is fewer than any table
+  has players. A game begun under 34 with that option keeps an Overlord with no objective.
+- **On the screen:** the setup is a click on a planet, with Decline on the map's hint bar. The
+  fate's band and its reader say what the chapter would be worth as things stand, and how it wins.
+  The Empire sheet has the Edict.
+- **Saves:** `overlord-setup.json`, `overlord-edict.json`, `overlord-chapter.json` and
+  `overlord-wins.json`, under the development option.
 
 ## 5. The Act II Resolution cards
 

@@ -23,7 +23,7 @@ import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
 import { doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
-import { objectiveProgress, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, objectiveProgress, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
 import { colorOf } from '../theme.js'
@@ -235,6 +235,7 @@ export function FateReaderBody({
           {sheet?.standing === undefined ? null : (
             <span className="fate-standing">{sheet.standing}</span>
           )}
+          {sheet?.now === undefined ? null : <span className="fate-now">{sheet.now}</span>}
         </div>
 
         <div className="cm-agents-head">Read</div>
@@ -256,8 +257,8 @@ export function FateReaderBody({
         {/* A fate kept into Act III has no marker there: its card is two grand ambitions. */}
         {readFor === 3 && actDrawnFor(fate) !== 3 ? null : (
           <div className="cm-note">
-            The objective marker moves down the Power track as the objective card says. At 0 the
-            objective is complete.
+            The objective marker moves down the Power track as the objective card says.{' '}
+            {readFor === 3 ? FINAL_OBJECTIVE_WINS : 'At 0 the objective is complete.'}
           </div>
         )}
         <button className="ghost" onClick={onClose}>

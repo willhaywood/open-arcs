@@ -721,6 +721,52 @@ describe('scoring ambitions', () => {
       expect(second.ambitionWins).toEqual([])
     })
   })
+
+  /*
+   * `ambitionPlaces`: every ambition of the last scoring with its first place, the players tied for
+   * it and its second place. No base rule reads it either (docs/30 section 4.2).
+   */
+  describe('the places of a scoring are kept for a mode to read', () => {
+    const one = [{ high: 6, low: 3 }]
+    const placesOf = (s: GameState): GameState['ambitionPlaces'] => advance(s, ScoreAmbitions(), registry).state.ambitionPlaces
+    /** `n` of the supply's Psionic on the two-player ambition boxes. */
+    const boxed = (s: GameState, n: number): GameState => {
+      let resources = s.resources
+      for (const token of contentsOf(resources, 'supply:Psionic').slice(0, n)) resources = move(resources, token, ResourceSlot.ambitionBoxes())
+      return { ...s, resources }
+    }
+
+    it('starts empty, and is written anew by each scoring', () => {
+      const fresh = startGame({ board: 'Board3Frontiers', factions: [...THREE_F], seed: 1 }, registry).state
+      expect(fresh.ambitionPlaces).toEqual([])
+      const first = advance(position(one, 1), ScoreAmbitions(), registry).state
+      expect(first.ambitionPlaces).toHaveLength(1)
+      expect(placesOf({ ...first, declared: [] })).toEqual([])
+    })
+
+    it('has a first and a second place, the second only where it is untied', () => {
+      expect(placesOf(position(one, 1))).toEqual([{ ambition: 'Empath', first: 'yellow', tied: [], second: 'blue' }])
+      expect(placesOf(psionic(position(one, 1), 'red', 1))).toEqual([{ ambition: 'Empath', first: 'yellow', tied: [], second: undefined }])
+    })
+
+    it('has the players tied for first, and nobody first or second then', () => {
+      expect(placesOf(psionic(position(one, 1), 'blue', 2))).toEqual([
+        { ambition: 'Empath', first: undefined, tied: ['yellow', 'blue'], second: undefined },
+      ])
+    })
+
+    it('has an ambition nobody counted anything for, and none for one not declared', () => {
+      const none = psionic(psionic(position(one, 1), 'yellow', 0), 'blue', 0)
+      expect(placesOf(none)).toEqual([{ ambition: 'Empath', first: undefined, tied: [], second: undefined }])
+    })
+
+    it('leaves the out-of-play resources out: first, tied and second', () => {
+      const alone = psionic(position(one, 1), 'blue', 0)
+      expect(placesOf(boxed(alone, 3))).toEqual([{ ambition: 'Empath', first: undefined, tied: [], second: 'yellow' }])
+      expect(placesOf(boxed(alone, 2))).toEqual([{ ambition: 'Empath', first: undefined, tied: ['yellow'], second: undefined }])
+      expect(placesOf(boxed(alone, 1))).toEqual([{ ambition: 'Empath', first: 'yellow', tied: [], second: undefined }])
+    })
+  })
 })
 
 /**

@@ -36,7 +36,8 @@
  *   - **Sycophants is once a turn**, however many Outrages (ruling 6). It is offered once play has
  *     settled the step that provoked the Outrage, at a planet of any type provoked since, and a
  *     decline does not use it. It places what the supply holds, up to 2 ships, and is not offered
- *     with none. Its Prelude is the base game's ship placers' (`prelude.ts`), with its discard.
+ *     with none. Its Prelude is the base game's ship placers' (`prelude.ts`), with its discard. The
+ *     Overlord's Sycophants is the same card, and a player who has both places ships with each.
  *   - **The warning** at the sixth Fragment is a line in the log.
  *   - **One Hammer token** (ruling 2). Prepare is not offered at its own planet or at a Broken
  *     World, and every planet broken stays broken.
@@ -91,6 +92,8 @@ import {
   provokeOutrage,
   register,
   rules,
+  rulesOf,
+  securedCards,
   sideName,
   slotsInCourt,
   slotsOf,
@@ -123,8 +126,11 @@ export const SYCOPHANT_SHIPS = 2
 /** The back of Hammer Fragments, turned up with the sixth Fragment. */
 export const BREAKING_WORLDS = 'f11-03b'
 
-/** The mark Sycophants leaves in `usedThisTurn` once its ships are placed, which the turn's end clears. */
-const SYCOPHANTS_USED = `${SYCOPHANTS}/ships`
+/**
+ * The mark a Sycophants leaves in `usedThisTurn` once its ships are placed, which the turn's end
+ * clears.
+ */
+const sycophantsUsed = (card: string): string => `${card}/ships`
 
 type Advance = (state: GameState, faction: FactionId, by: number, why: string) => GameState
 
@@ -249,11 +255,18 @@ function repaired(state: GameState, faction: FactionId): GameState {
 // --- Sycophants ----------------------------------------------------------------------------------
 
 /**
+ * The Sycophants a player has whose ships are still to place this turn. The Planet Breaker's and
+ * the Overlord's are one card by its rules (`rulesOf`), and each is once a turn.
+ */
+const sycophantsLeft = (state: GameState, faction: FactionId): string[] =>
+  securedCards(state, faction).filter((id) => rulesOf(id) === SYCOPHANTS && !state.usedThisTurn.includes(sycophantsUsed(id)))
+
+/**
  * Its holder has provoked Outrage of `r`: note the offer of Sycophants' ships, unless they have
  * placed them this turn. The offer is asked once play has settled the step (`askSycophants`).
  */
 export function noteSycophants(state: GameState, faction: FactionId, r: Resource): GameState | undefined {
-  if (!hasGuild(state, faction, SYCOPHANTS) || state.usedThisTurn.includes(SYCOPHANTS_USED)) return undefined
+  if (sycophantsLeft(state, faction).length === 0) return undefined
   const offer = campaignState(state).sycophants
   const types = offer === undefined ? [r] : offer.types.includes(r) ? offer.types : [...offer.types, r]
   return withCampaignState(state, { sycophants: { faction, types, resume: offer?.resume } })
@@ -313,12 +326,17 @@ function performSycophants(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const system = action['system'] as SystemId
   const { types, resume } = askedOffer(state, faction)
+  const [card, another] = sycophantsLeft(state, faction)
+  if (card === undefined) throw new Error(`${faction} has no Sycophants left to use this turn`)
   if (!sycophantPlanets(state, types).includes(system)) throw new Error(`${system} is not a planet of ${types.join(' or ')}`)
   const ships = shipsInSupply(state, faction).slice(0, SYCOPHANT_SHIPS)
   let figures = state.figures
   for (const id of ships) figures = move(figures, id, Location.system(system))
+  // A second Sycophants answers the same Outrages: the offer stands, and is asked again
+  // (`askSycophants`).
+  const sycophants = another === undefined ? undefined : { faction, types, resume: undefined }
   const next = said(
-    withCampaignState({ ...state, figures, usedThisTurn: [...state.usedThisTurn, SYCOPHANTS_USED] }, { sycophants: undefined }),
+    withCampaignState({ ...state, figures, usedThisTurn: [...state.usedThisTurn, sycophantsUsed(card)] }, { sycophants }),
     `${faction} placed ${count(ships.length, 'fresh ship')} at ${system} with Sycophants` +
       (ships.length < SYCOPHANT_SHIPS ? '; their supply had no more' : ''),
   )

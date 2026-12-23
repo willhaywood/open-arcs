@@ -30,6 +30,7 @@ import {
   MAGNATE_ACT_TWO_OBJECTIVE,
   MAGNATE_OBJECTIVE,
   MONOPOLIES,
+  OVERLORD_OBJECTIVE,
   PACIFIST_OBJECTIVE,
   PATHFINDER_OBJECTIVE,
   PEACEKEEPER_OBJECTIVE,
@@ -45,6 +46,7 @@ import {
   membersOf,
   monopolist,
   objectiveOf,
+  overlordScore,
   resolutionOf,
   standing,
 } from '@arcs/campaign'
@@ -90,7 +92,16 @@ export interface FateSheet {
   readonly monopolies?: Readonly<Record<string, FactionId | undefined>>
   /** The Members of the Commonwealth, for a Founder kept for Act II. Absent for any other fate. */
   readonly members?: readonly FactionId[]
+  /**
+   * What the chapter's end would be worth to a final objective as the table stands, in words.
+   * Absent for a fate without one: any not drawn for Act III, or not built for it in this game's
+   * rules.
+   */
+  readonly now?: string
 }
+
+/** How a final objective wins: a "C" fate's in Act III (docs/30 section 4.7). */
+export const FINAL_OBJECTIVE_WINS = "At 0 with at least 1 Power, it wins the campaign at a chapter's end."
 
 /**
  * Where the objective marker starts, in each act a fate is built for. Each act's objective card
@@ -126,7 +137,9 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
     magnate: MAGNATE_ACT_TWO_OBJECTIVE,
     founder: FOUNDER_ACT_TWO_OBJECTIVE,
   },
-  3: {},
+  3: {
+    overlord: OVERLORD_OBJECTIVE,
+  },
 }
 
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {
@@ -175,8 +188,12 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
       ? {}
       : { monopolies: Object.fromEntries(MONOPOLIES.map((m) => [m.id, monopolist(state, m.resource)])) }),
     ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
+    ...(fate === 'overlord' && objectiveOf(state, faction) !== undefined ? { now: worthNow(overlordScore(state, faction)) } : {}),
   }
 }
+
+const worthNow = (score: { readonly by: number; readonly why: string } | undefined): string =>
+  score === undefined ? "As things stand, nothing at the chapter's end" : `As things stand, ${score.by} at the chapter's end: ${score.why}`
 
 /** The name of a fate's own ability card, by its id, or undefined for a card that is none. */
 export function abilityName(id: string): string | undefined {

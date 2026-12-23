@@ -379,6 +379,10 @@ const MAP = [
   'campaign/planet-breaker-decline',
   'campaign/planet-breaker-prepare',
   'campaign/planet-breaker-resettle',
+  // Campaign: the Overlord's setup (`overlord.ts`), a planet whose type's Outrage they provoke to
+  // place ships there. A system pick, with Decline on the hint bar.
+  'campaign/overlord-outrage',
+  'campaign/overlord-decline',
   /*
    * Campaign: a Flagship player's own builds. The ship at the Flagship is a ring on its system,
    * with Build's other rings. A city or starport on the Flagship board is a click on the slot,

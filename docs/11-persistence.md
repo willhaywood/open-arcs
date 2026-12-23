@@ -265,6 +265,12 @@ takes another fate and keeps the Flagship (`PLANTING_OUTLASTS_HEGEMON_FROM`). On
 the development option reaches either, until enough "C" fates are built. The base game's rules are
 the same.
 
+Version 35 builds the first "C" fate, the Overlord ([30](30-act-three.md) section 6.1), for a game
+that begins under it, so an Overlord dealt under 34 goes on with no objective. A final objective
+needs no gate: no older game has a marker in Act III. The engine also keeps the places of the last
+scoring in its state (`ambitionPlaces`). No rule reads them, and nothing of them is in the log or
+the journal. The base game's rules are the same.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

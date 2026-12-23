@@ -551,7 +551,7 @@ describe("the Pathfinder's objective", () => {
 describe("the Pathfinder's Resolution", () => {
   it('adds Call to Pilgrimage and scraps Portal Seekers when completed, and builds on the Flagship board', () => {
     const state = pathfinder()
-    expect(PATHFINDER_ACT_TWO.resolve(state, 'red', true)).toEqual([
+    expect(PATHFINDER_ACT_TWO.resolve!(state, 'red', true)).toEqual([
       { kind: 'to-court-deck', cards: ['f09-05'], named: 'Call to Pilgrimage' },
       { kind: 'scrap', cards: ['f09-06'], named: 'Portal Seekers' },
       { kind: 'custom', text: 'build 1 Upgrade or Armor on the Flagship board, wherever the Flagship is', cards: [] },
@@ -559,7 +559,7 @@ describe("the Pathfinder's Resolution", () => {
   })
 
   it('does the reverse when failed, and places the Portal at the planet chosen, now no secret', () => {
-    expect(PATHFINDER_ACT_TWO.resolve(pathfinder(), 'red', false)).toEqual([
+    expect(PATHFINDER_ACT_TWO.resolve!(pathfinder(), 'red', false)).toEqual([
       { kind: 'scrap', cards: ['f09-05'], named: 'Call to Pilgrimage' },
       { kind: 'to-court-deck', cards: ['f09-06'], named: 'Portal Seekers' },
       { kind: 'custom', text: `place the Portal token at ${PORTAL}, the planet chosen at setup`, cards: [] },

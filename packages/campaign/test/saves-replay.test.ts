@@ -87,6 +87,7 @@ import {
   demandCards,
   edictInForce,
   faithInForce,
+  fearAlone,
   finalRanking,
   heroOutrages,
   monopoliesOf,
@@ -113,6 +114,7 @@ import {
   playerToTheRight,
   planetBreakerOf,
   portalSearch,
+  powerRejected,
   quorumCount,
   seatsOnMap,
   UNDER_BREAKING_WORLDS,
@@ -175,7 +177,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|act|edicts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|act|edicts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -1618,6 +1620,38 @@ describe('the Magnate\'s saves', () => {
     expect(ship.state.journal.slice(0, build.state.journal.length)).toEqual(build.state.journal)
     if (ship.continue.kind !== 'ask') throw new Error('not parked on a question')
     expect(ship.continue.actions.every((a) => a.type === 'campaign/flagship-resettle-ship' && present(ship.state, faction, a['system'] as SystemId))).toBe(true)
+  })
+
+  it('the Overlord: its setup, the stop before the Edict, a chapter that counts both ways, and the win', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const who = result.state.factions.find((f) => campaignState(result.state).fates[f] === 'overlord')!
+      return { result, who, actions: result.continue.actions, left: objectiveOf(result.state, who) }
+    }
+    const setup = asked('overlord-setup.json')
+    expect(setup.result.continue).toMatchObject({ faction: setup.who })
+    expect([setup.result.state.act, setup.result.state.chapter, setup.left]).toEqual([3, 0, 20])
+    expect(new Set(setup.actions.map((a) => a.type))).toEqual(new Set(['campaign/overlord-outrage', 'campaign/overlord-decline']))
+
+    const edict = asked('overlord-edict.json')
+    expect(edict.actions.map((a) => a.type)).toEqual([EVENT_CONTINUE])
+    const taken = applyExternal(edict.result, edict.actions[0]!, registry).state
+    const cost = powerRejected(edict.result.state, edict.who)
+    expect(cost).toBeGreaterThan(0)
+    expect(taken.log.slice(edict.result.state.log.length).join()).toContain(`${edict.who}, the Overlord, lost ${cost} Power for`)
+
+    const chapter = asked('overlord-chapter.json')
+    const { resources, planets } = fearAlone(chapter.result.state, chapter.who)
+    expect(Math.min(resources.length, planets.length)).toBeGreaterThan(0)
+    const scored = chapter.actions.map((a) => applyExternal(chapter.result, a, registry).state).find((x) => objectiveOf(x, chapter.who) !== chapter.left)!
+    expect(objectiveOf(scored, chapter.who)).toBe(chapter.left! - resources.length - 2 * planets.length)
+
+    const wins = asked('overlord-wins.json')
+    expect(wins.result.state.chapter).toBe(3)
+    const over = wins.actions.map((a) => applyExternal(wins.result, a, registry)).find((x) => x.continue.kind === 'gameOver')!
+    expect(over.continue).toMatchObject({ winners: [wins.who], reason: expect.stringContaining('final objective complete') })
+    expect(finalRanking(over.state)[0]).toBe(wins.who)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

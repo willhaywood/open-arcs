@@ -7,7 +7,9 @@ import {
   COURT_SLOTS,
   CourtPile,
   Location,
+  OVERLORD_SYCOPHANTS,
   RESOURCES,
+  SYCOPHANTS,
   advance,
   contentsOf,
   FATE_GUILD,
@@ -52,13 +54,15 @@ describe('the deck', () => {
 describe('printings', () => {
   /**
    * A carried card keeps its own id and plays by another card's rules (docs/27 section 2.3). No
-   * base or campaign card is a printing, so each plays by its own.
+   * base or campaign card is a printing, so each plays by its own. Of the fates' cards one is: the
+   * Overlord's Sycophants is the Planet Breaker's.
    */
-  it("every base and campaign card's rules are its own", () => {
-    for (const c of [...BASE_COURT, ...CAMPAIGN_VOX, ...FATE_GUILD]) {
+  it("every base and campaign card's rules are its own, but for the Overlord's Sycophants", () => {
+    for (const c of [...BASE_COURT, ...CAMPAIGN_VOX, ...FATE_GUILD.filter((g) => g.id !== OVERLORD_SYCOPHANTS)]) {
       expect(c.printingOf).toBeUndefined()
       expect(rulesOf(c.id)).toBe(c.id)
     }
+    expect(rulesOf(OVERLORD_SYCOPHANTS)).toBe(SYCOPHANTS)
     // A card with no entry, such as a lore card, is its own too.
     expect(rulesOf('lore01')).toBe('lore01')
   })

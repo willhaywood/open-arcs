@@ -127,11 +127,12 @@ import {
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
 import { performDoctrine, performSetDoctrine } from './doctrine.js'
 import { performMonopolies } from './monopolies.js'
+import { perform as performOverlord } from './overlord.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
-import { endCampaign } from './campaign-end.js'
+import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, overseersSearch } from './fate-acts.js'
-import { advance, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
+import { advance, advanceAtScoring, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
 import {
   beginIntermission,
   performClear,
@@ -278,13 +279,15 @@ export const ACT_ONE_CHAPTERS = CHAPTERS_IN_ACT[1]
  * The base check ends the game at a power threshold or after chapter five. An act has no power
  * threshold, and is three chapters, three or four by act, so both halves differ. After the act's
  * last comes the Intermission, a step at a time (`intermission.ts`), and then the next act's setup
- * or the game's end (`next-act.ts`). After Act III's last the campaign ends (`campaign-end.ts`).
+ * or the game's end (`next-act.ts`). After Act III's last the campaign ends (`campaign-end.ts`),
+ * and so it does at any chapter's end in Act III that completes a final objective.
  */
 function performCheckAct(scored: GameState): RuleResult {
   // The chapter has just been scored: each first place moves its winner's objective marker, and
   // then the objectives that read the map at the end of a chapter read it.
   const state = advanceForChapterEnd(advanceForWins(scored))
   const act = actOf(state)
+  if (act === 3 && finalObjectiveWinner(state) !== undefined) return endCampaign(state)
   if (state.chapter < CHAPTERS_IN_ACT[act]) {
     return { state, continue: C.milestone('chapter end', StartChapter()) }
   }
@@ -360,6 +363,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performPeacekeeper,
   performPacifist,
   performWarden,
+  performOverlord,
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
@@ -403,11 +407,12 @@ export const CampaignModule: RuleModule = {
         return performFillFreeCities(state)
       // A chapter's ambitions are about to be scored, which an objective may read the table before.
       // The Commonwealth Ambition marker goes back once they are, and its win moves the Founder's
-      // (`commonwealth.ts`).
+      // (`commonwealth.ts`). A final objective counts the table as it is now, with the places it
+      // comes out with.
       case 'ambition/score': {
         const before = advanceBeforeScoring(state)
-        const scored = scoreCommonwealth(before, action, advance)
-        return scored ?? (before === state ? unhandled(state) : AmbitionsModule.perform(before, action))
+        const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
+        return { ...scored, state: advanceAtScoring(before, scored.state) }
       }
       case 'ambition/check-win':
         return performCheckAct(state)

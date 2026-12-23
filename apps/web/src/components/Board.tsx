@@ -166,7 +166,9 @@ function uprisingSystems(
       a.type === 'campaign/planet-breaker-repair' ||
       a.type === 'campaign/planet-breaker-sycophants' ||
       a.type === 'campaign/planet-breaker-prepare' ||
-      a.type === 'campaign/planet-breaker-resettle'
+      a.type === 'campaign/planet-breaker-resettle' ||
+      // The Overlord's setup: the planet whose type's Outrage they provoke, and place ships at.
+      a.type === 'campaign/overlord-outrage'
     ) {
       map.set(a['system'] as string, a)
     }
@@ -255,6 +257,9 @@ function stackPosition(
  * does the Hegemon's. The ship in their supply is not on the map: `scrapChoice` finds it for the
  * hint bar.
  */
+/** The ways out of a system pick that decline an offer rather than give a pip back. */
+const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline']
+
 /** An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. */
 const isWayOut = (a: Action): boolean => a.type === 'action/skip' || a.type === 'action/back'
 
@@ -962,7 +967,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   const placeType = [...uprising.map.values()][0]?.type
   const voxOut =
     cont.kind === 'ask' && uprising.map.size > 0
-      ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || a.type === 'campaign/planet-breaker-decline')
+      ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || DECLINES.includes(a.type))
       : undefined
   const riflesOut =
     cont.kind === 'ask' && rifles.map.size > 0
@@ -1558,6 +1563,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                 ? `Rogue Admirals — click a system you control to place ${imperialPlacing(state)} Imperial ship${imperialPlacing(state) === 1 ? '' : 's'}`
                                                 : placeType === 'campaign/flagship-resettle-ship'
                                                   ? `Resettle — click a system with your pieces to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
+                                                  : placeType === 'campaign/overlord-outrage'
+                                                    ? 'Overlord — click a planet to provoke Outrage of its type and place 2 ships there'
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>

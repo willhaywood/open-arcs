@@ -814,7 +814,7 @@ describe('an Armistice secured', () => {
 // --- the Resolution card -------------------------------------------------------------------------
 
 describe('the Resolution card (f02-23)', () => {
-  const steps = (completed: boolean): string[] => FOUNDER_ACT_TWO.resolve(table(), 'yellow', completed).map((e) => describeEffect(e, 'Founder'))
+  const steps = (completed: boolean): string[] => FOUNDER_ACT_TWO.resolve!(table(), 'yellow', completed).map((e) => describeEffect(e, 'Founder'))
 
   it('is told by its steps, and not applied, as its cards are Act III\'s', () => {
     expect(steps(true)).toEqual(['gain Spirit of Freedom', 'scrap the 2 Construction Unions and 2 Admin Unions'])

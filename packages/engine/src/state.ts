@@ -679,6 +679,11 @@ export interface GameState {
    * rule reads it: it is what a mode needs to reward a win by its size.
    */
   readonly ambitionWins: readonly AmbitionWin[]
+  /**
+   * How each ambition of the last scoring came out, in the order they were scored. No base rule
+   * reads it: it is what a mode needs where a tie, or nobody winning, counts for something.
+   */
+  readonly ambitionPlaces: readonly AmbitionPlaces[]
 }
 
 /** One ambition won outright: who took first place, and the Power they gained for it. */
@@ -686,6 +691,23 @@ export interface AmbitionWin {
   readonly faction: FactionId
   readonly ambition: Ambition
   readonly power: number
+}
+
+/** The places of one ambition scored. The Power they paid is `AmbitionWin`'s to say. */
+export interface AmbitionPlaces {
+  readonly ambition: Ambition
+  /**
+   * First place, untied. Undefined where it was tied, where nobody counted anything, and where the
+   * out-of-play resources of two players or a group scored as one took it.
+   */
+  readonly first: FactionId | undefined
+  /**
+   * The players level for first place. One alone is level with the out-of-play resources, and a
+   * group scored as one that is level is each of its members.
+   */
+  readonly tied: readonly FactionId[]
+  /** Second place, untied. An ambition scored for a group as one has none. */
+  readonly second: FactionId | undefined
 }
 
 export function withState(state: GameState, patch: Partial<GameState>): GameState {

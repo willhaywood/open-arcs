@@ -36,7 +36,7 @@ export function resolveFate(state: GameState, faction: FactionId): GameState {
   const fate = fateHeld(state, faction)
   const left = objectiveOf(state, faction)
   const record = fateActOf(state, faction)
-  if (left === undefined || record === undefined) return state
+  if (left === undefined || record?.resolve === undefined) return state
   const completed = left === 0
   const power = state.power[faction] ?? 0
   const effects = record.resolve(state, faction, completed)

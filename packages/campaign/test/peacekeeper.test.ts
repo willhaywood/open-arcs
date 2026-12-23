@@ -492,7 +492,7 @@ describe("the Peacekeeper's objective", () => {
 describe("the Peacekeeper's Resolution", () => {
   it('records the Act III cards on both sides, and applies none', () => {
     const state = peacekeeper()
-    const resolve = FATE_ACTS.peacekeeper[2]!.resolve
+    const resolve = FATE_ACTS.peacekeeper[2]!.resolve!
     expect(resolve(state, 'red', true)).toEqual([{ kind: 'to-court-deck', cards: ['f15-05', 'f15-06'], named: 'the 2 Arms Interests' }])
     expect(resolve(state, 'red', false)).toEqual([
       { kind: 'scrap', cards: [OATH_OF_PEACE], named: 'Oath of Peace' },

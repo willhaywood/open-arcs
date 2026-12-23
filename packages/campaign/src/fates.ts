@@ -36,6 +36,7 @@ import {
   ARSENAL_KEEPERS,
   OATH_OF_PEACE,
   PEOPLES_HERO,
+  OVERLORD_SYCOPHANTS,
   PIRATE_FLEET,
   PIRATE_HOARD,
   PLANET_HAMMER,
@@ -70,6 +71,7 @@ import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
+import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
@@ -574,8 +576,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     when: 'at the end of each chapter',
   },
 
-  // The "C" fates, drawn for Act III. None is built: a name and a set, read off the Fate cards.
-  overlord: { name: 'Overlord', set: 17, cards: [] },
+  // The "C" fates, drawn for Act III. One not built has a name and a set, read off the Fate cards.
+  overlord: {
+    name: 'Overlord',
+    objective: 'Rule and Control by Fear Alone',
+    set: 17,
+    cards: [OVERLORD_SYCOPHANTS],
+    edicts: [{ id: REACH_REJECTS_OVERLORD, name: 'Reach Rejects Overlord' }],
+    advances: [
+      '1 for each resource type they have that matches their Outrage',
+      '2 for each planet type they control that matches their Outrage',
+    ],
+    when: 'at the end of each chapter',
+  },
   survivalist: { name: 'Survivalist', set: 18, cards: [] },
   redeemer: { name: 'Redeemer', set: 19, cards: [] },
   guardian: { name: 'Guardian', set: 20, cards: [] },
@@ -784,6 +797,19 @@ export function advanceBeforeScoring(state: GameState): GameState {
   let next = state
   for (const faction of state.factions) {
     const by = fateActOf(next, faction)?.beforeScoring?.(next, faction)
+    if (by !== undefined) next = advance(next, faction, by.by, by.why)
+  }
+  return next
+}
+
+/**
+ * The chapter's ambitions are scored: what that is worth to each final objective, read on the table
+ * as the scoring began, `table`, with the places in `scored` (docs/30 section 4.5).
+ */
+export function advanceAtScoring(table: GameState, scored: GameState): GameState {
+  let next = scored
+  for (const faction of table.factions) {
+    const by = fateActOf(table, faction)?.atScoring?.(table, faction, scored.ambitionPlaces)
     if (by !== undefined) next = advance(next, faction, by.by, by.why)
   }
   return next

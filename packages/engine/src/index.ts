@@ -252,8 +252,10 @@ export interface NewGameOptions {
  *     (`FLAGSHIP_RESETTLE_FROM`, docs/30 PR T2), and Planting Banners stays with a Hegemon who
  *     takes another fate (`PLANTING_OUTLASTS_HEGEMON_FROM`). Under 33 the Flagship was kept, and
  *     Planting Banners left with the fate.
+ * 35. The Overlord is built, the first fate drawn for Act III, and a final objective completed wins
+ *     the campaign at a chapter's end (docs/30 PR T3). Under 34 no fate was built for Act III.
  */
-export const RULES_VERSION = 34
+export const RULES_VERSION = 35
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an
@@ -343,6 +345,7 @@ export function createGame(options: NewGameOptions): GameState {
     isOver: false,
     winners: [],
     ambitionWins: [],
+    ambitionPlaces: [],
   }
 }
 
