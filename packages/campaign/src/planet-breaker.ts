@@ -146,9 +146,24 @@ const shipsInSupply = (state: GameState, faction: FactionId): FigureId[] =>
 
 // --- The Hammer Fragments ------------------------------------------------------------------------
 
-/** The planets with a Hammer Fragment on them, in the board's order. Empty with no Planet Breaker. */
-export function fragmentsOnMap(state: Pick<GameState, 'ext'>): readonly SystemId[] {
-  return campaignState(state).hammer?.fragments ?? []
+/**
+ * The rules version the Planet Breaker's Act II cards stop moving an objective in Act III from
+ * (`RULES_VERSION`). Before it, a player who had been the Planet Breaker took Fragments in Act III
+ * and broke planets for the objective of the fate they had by then.
+ */
+export const BREAKER_ENDS_WITH_ACT_TWO_FROM = 43
+
+/** Whether the Planet Breaker's Act II objective card is still being played. */
+const actTwoObjective = (state: Pick<GameState, 'act' | 'rulesVersion'>): boolean =>
+  state.act === 2 || state.rulesVersion < BREAKER_ENDS_WITH_ACT_TWO_FROM
+
+/**
+ * The planets with a Hammer Fragment on them, in the board's order. Empty with no Planet Breaker,
+ * and after Act II. A player who completed the objective took all six, and one who failed gives up
+ * the card and the tokens at the Intermission, so there is none to take in Act III.
+ */
+export function fragmentsOnMap(state: Pick<GameState, 'ext' | 'act' | 'rulesVersion'>): readonly SystemId[] {
+  return actTwoObjective(state) ? (campaignState(state).hammer?.fragments ?? []) : []
 }
 
 /** The Planet Breaker of the game, if there is one. */
@@ -629,7 +644,8 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
   next = refugeesToCourt(next, type)
   next = scrapGuilds(next, type)
   // The holder of the Hammer who breaks the planet is the Planet Breaker unless they gave it away.
-  if (planetBreakerOf(next) === faction) next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
+  // The Hammer may be kept into Act III with another fate, whose objective a break does not move.
+  if (planetBreakerOf(next) === faction && actTwoObjective(next)) next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
   return { state: next, continue: C.then(then) }
 }
 

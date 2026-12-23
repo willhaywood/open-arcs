@@ -1345,10 +1345,13 @@ Broken World token makes each player Provoke Outrage of that planet's type. No c
 4. **Six tokens, six broken planets** across Acts II and III, as the tokens are two-sided. The
    fate's PR checks that the Act II build holds to six. The reference does not.
 5. **Break World is harm at its planet**, for Empathy for All (the FAQ) and for Ceasefires.
-6. **A bug until this PR applies the failed side**: a player who failed the Planet Breaker keeps
-   Repair Hammer in Act III, and each Hammer Fragment they take advances their new fate's objective
-   by 1 (`performRepair` in `planet-breaker.ts`). Seen in a random game for PR C7. The card takes
-   the Fragments and the Hammer from them (section 5.2).
+6. **The Act II objective ends with its act**, from rules version 43
+   (`BREAKER_ENDS_WITH_ACT_TWO_FROM`). Before it, a player who had been the Planet Breaker went on
+   taking Hammer Fragments in Act III, 1 each to their new fate's objective, and a planet they broke
+   gave it 6. Seen in a random game for PR C7. Now the Fragments are off the map in Act III, as the
+   failed side takes them (section 5.2) and the completed side has none left, and a break advances
+   nothing. **Still for this PR**: the rest of the failed side. Until it is applied, a player who
+   failed with all six Fragments keeps the Planet Hammer and can break planets with it.
 
 **Screens.** Nothing new beyond the grand ambition rows.
 

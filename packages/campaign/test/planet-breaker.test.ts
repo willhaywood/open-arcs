@@ -32,6 +32,7 @@ import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleReg
 import { describe, expect, it } from 'vitest'
 
 import {
+  BREAKER_ENDS_WITH_ACT_TWO_FROM,
   BREAKING_WORLDS,
   FATE,
   FATE_ACTS,
@@ -52,6 +53,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import { PLANET_SYMBOLS } from '../src/state.js'
+import type { FateId } from '../src/state.js'
 import { FLAGSHIP_WATCH, checkFlagships, flagshipWatch } from './watch-flagships.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -343,6 +345,41 @@ describe('Repair Hammer', () => {
     ])
     // Nothing more to take.
     expect(takeableFragments(state, 'red')).toEqual([])
+  })
+
+  describe('in Act III, for a player who failed as the Planet Breaker and took another fate', () => {
+    /** Red in a system with a Fragment, five of them still out, in an act and with the fate they have in it. */
+    const later = (act: number, fate: FateId, rulesVersion: number): { state: GameState; s: SystemId } => {
+      const base = breaker()
+      const s = fragmentsOnMap(base)[0]!
+      const state = withCampaignState(
+        { ...held(base, s), act, rulesVersion },
+        { fates: { ...campaignState(base).fates, red: fate }, objectives: { red: 9 } },
+      )
+      return { state, s }
+    }
+
+    it('has no Fragment to take, and none is on the map', () => {
+      const { state, s } = later(3, 'judge', BREAKER_ENDS_WITH_ACT_TWO_FROM)
+      expect(fragmentsOnMap(state)).toEqual([])
+      expect(takeableFragments(state, 'red')).toEqual([])
+      expect(asks(taking(state, 'Repair'), 'action/guild-alt').filter(isHammer)).toEqual([])
+      expect(() => advance(state, { type: REPAIR, faction: 'red', system: s, then: STOP })).toThrow(/cannot take a Hammer Fragment/)
+    })
+
+    it('took them for the new objective in a game begun under the rules before, which goes on as it was', () => {
+      const { state, s } = later(3, 'judge', BREAKER_ENDS_WITH_ACT_TWO_FROM - 1)
+      const r = repairAt(state, s)
+      expect(fragmentsOnMap(r.state)).toHaveLength(FRAGMENTS - 1)
+      expect(objectiveOf(r.state, 'red')).toBe(8)
+    })
+
+    it('and Act II is as it was, to its end', () => {
+      const { state, s } = later(2, 'planet-breaker', BREAKER_ENDS_WITH_ACT_TWO_FROM)
+      const r = repairAt(state, s)
+      expect(fragmentsOnMap(r.state)).toHaveLength(FRAGMENTS - 1)
+      expect(objectiveOf(r.state, 'red')).toBe(8)
+    })
   })
 })
 

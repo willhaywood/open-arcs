@@ -271,8 +271,10 @@ export interface NewGameOptions {
  *     after scoring takes what a card like the Pirate Hoard holds. The Dead Live has the Imperial
  *     ships too. A game tied on Power goes to the first in turn order, not the first seat. And
  *     Galactic Rifles ransacks for a city it destroys.
+ * 43. In Act III a player who was the Planet Breaker takes no more Hammer Fragments, and a planet
+ *     they break does not advance their new fate's objective (docs/30 section 7.3).
  */
-export const RULES_VERSION = 42
+export const RULES_VERSION = 43
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an
