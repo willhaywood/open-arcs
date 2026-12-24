@@ -1,4 +1,5 @@
 import { isWaiting } from '@arcs/engine'
+import type { Continue } from '@arcs/engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AskModal } from './components/AskModal.js'
@@ -26,6 +27,8 @@ import { LogPanel, TakeBackTally } from './components/LogPanel.js'
 import { TakeBackCallout } from './components/TakeBackCallout.js'
 import { NamesForm } from './components/NamesForm.js'
 import { NewGame } from './components/NewGame.js'
+import { PhoneTabs, askedOn } from './components/PhoneTabs.js'
+import type { Tab } from './components/PhoneTabs.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
 import { SeatBadge } from './components/SeatBadge.js'
@@ -34,6 +37,7 @@ import { Watching } from './components/Watching.js'
 import { canAct, viewFor } from './multiplayer/seat.js'
 import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
+import { owns } from './surfaces.js'
 import { colorOf } from './theme.js'
 import { store, useGame, useNames } from './store.js'
 
@@ -60,6 +64,8 @@ export function App(): JSX.Element {
   const [logOpen, setLogOpen] = useState(false)
   /** Campaign: the Empire sheet. A reference, so local state like the log and open to every seat. */
   const [empireOpen, setEmpireOpen] = useState(false)
+  /** On a phone, the tab last tapped, and the question it was tapped during (`PhoneTabs`). */
+  const [looked, setLooked] = useState<{ tab: Tab; during: Continue | null }>({ tab: 'hand', during: null })
   /**
    * The toolbar's menu, on small screens: Save, Log, Load and New game fold behind one button
    * beside Undo. Wide screens show them in the row, and this has no effect there.
@@ -169,6 +175,12 @@ export function App(): JSX.Element {
    * court decisions, grayed and inert, and only the two private surfaces are withheld outright.
    */
   const acting = canAct(engineCont, seatView)
+  /*
+   * What a phone shows under the map: where the question is answered, until the player looks at
+   * something else. On one screen a bot's question is not theirs, though `acting` has it so.
+   */
+  const asked = askedOn(state, cont, acting && !(cont.kind === 'ask' && store.botSeats().includes(cont.faction)))
+  const tab = asked[0] !== undefined && looked.during !== cont ? asked[0] : looked.tab
 
   return (
     <div className="app">
@@ -244,7 +256,7 @@ export function App(): JSX.Element {
       </header>
 
       <main className="layout">
-        <section className="board-col">
+        <section className="board-col" data-tab={tab}>
           <div className="board-cell">
             {/*
               * Every click on the map dispatches an action, so it is gated like any other surface.
@@ -288,10 +300,17 @@ export function App(): JSX.Element {
               <EventStop state={state} cont={cont} />
             </Watching>
           )}
+          <PhoneTabs
+            tab={tab}
+            asked={asked}
+            actions={asked[0] === 'hand' && !owns('hand', cont)}
+            onTab={(t) => setLooked({ tab: t, during: cont })}
+          />
           {/*
             * What is read rather than answered. On a phone this is one box that scrolls between the
-            * map and the hand; on anything larger it is `display: contents`, and the four are grid
-            * items of `.board-col` with an area each (docs/10 section 2ca).
+            * map and the tabs, with one of the four in it at a time; on anything larger it is
+            * `display: contents`, and the four are grid items of `.board-col` with an area each
+            * (docs/10 section 2ca).
             */}
           <div className="board-rest">
             <CourtPanel state={state} />
