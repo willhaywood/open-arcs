@@ -49,6 +49,7 @@ import { join } from 'node:path'
 
 import {
   CHAPTERS_IN_ACT,
+  COUNCIL_SLOT,
   EVENT_CONTINUE,
   FATE,
   armisticeAt,
@@ -145,6 +146,7 @@ import {
   WEAPONS_LIAISONS,
   applyExternal,
   captiveTokens,
+  TERROR_STRIKE,
   attachedCards,
   attachedTo,
   canCatapult,
@@ -2009,6 +2011,96 @@ function happyHosts(): Parked[] {
     }
   }
   throw new Error(`not every stop of the kept Hegemon's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/** The Partisan kept into Act III. */
+const BLOC: FateId = 'partisan'
+
+/**
+ * The seeded player, but red, the Partisan, declares, secures where they can and seizes, and in Act
+ * III Surpasses instead in every other chapter, and places their agent. Their Rivals secure in Acts
+ * I and II, and seize only in Act I and only from red, who then gets it back: any other seize would
+ * leave them Outraged in more. Everyone goes after the Imperial Council while a card is attached to
+ * it.
+ */
+function sowing(ask: Ask, state: GameState, seed: number, i: number): Action {
+  const of = (type: string, action?: string): Action[] =>
+    ask.actions.filter((a) => a.type === type && (action === undefined || a['action'] === action))
+  const council = [...of('action/secure'), ...of('action/influence')].filter((a) => a['slot'] === COUNCIL_SLOT)
+  const picks = [
+    of('campaign/sow'),
+    ...(ask.faction !== 'red'
+      ? [state.act === 1 && state.initiativeOrder[0] === 'red' ? of('turn/seize') : of('turn/skip-seize')]
+      : [
+          of('ambition/declare'),
+          of('turn/bards-declare'),
+          ...(state.act === 3 && state.chapter % 2 === 1 ? [of('turn/skip-seize'), of('turn/surpass')] : [of('campaign/partisan-seize')]),
+        ]),
+    ...(attachedCards(state, COUNCIL_SLOT).length === 0 ? [] : [council]),
+    ...(ask.faction === 'red' || state.act < 3 ? [of('action/secure'), of('action/take', 'Secure'), of('action/take', 'Influence')] : []),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * The Partisan kept into Act III (docs/30 PR L2), in games of three where red completes the
+ * objectives of Acts I and II. The stops are the answer that sets them up; Sower of Division's
+ * question; the answer that has Guilds Decry Terror attach Diplomatic Fiasco to the Imperial
+ * Council; that Council to secure with it; Terror Strike's Crisis, with pieces destroyed; and the
+ * ends of a chapter that fulfills one grand ambition, and of one that fulfills both.
+ */
+function powerBloc(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'sow', 'decry', 'council', 'strike', 'one', 'both'].map((stop) => `power-bloc-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  for (let seed = 1; seed <= RARE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, { red: BLOC }) }))
+    let r = startGame(options, registry)
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `power-bloc-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+      const kept = campaignState(r.state).fates['red'] === BLOC
+      // A game red did not complete an act's objective in has nothing to find.
+      if (!kept && r.state.act > 1 && of('campaign/choose-fate').length === 0) break
+      if (r.state.act === 3) {
+        const slots = of('campaign/sow').length
+        if (slots > 0) {
+          park('sow', `${when}: red, the Partisan, took the initiative by Surpassing, and may place an agent on one of ${slots} empty Outrage slots`)
+        }
+        const step = campaignState(r.state).step
+        if (step?.kind === 'court' && rulesOf(step.card) === TERROR_STRIKE && (step.systems ?? []).length > 0) {
+          park('strike', `${when}: the Court Crisis of Terror Strike, which destroyed damaged pieces in ${step.systems!.join(' and ')}`)
+        }
+      }
+      const answer =
+        ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === BLOC) ?? sowing(ask, r.state, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      if (said.some((line) => /is the Partisan: Form a Dominant Power Bloc/.test(line))) {
+        park('setup', `Act III's setup in a game of three: ${press} sets up red, the Partisan, whose Act II objective is complete`)
+      }
+      if (said.some((line) => /^Guilds Decry Terror: .* attached to the Imperial Council/.test(line))) {
+        park('decry', `the Edicts of ${when}: ${press} has Guilds Decry Terror attach Diplomatic Fiasco to the Imperial Council`)
+      }
+      if (answer.type === 'action/secure' && said.some((line) => /also took Diplomatic Fiasco/.test(line))) {
+        park('council', `${when}: ${ask.faction} is at a Secure with the Imperial Council on offer, and Diplomatic Fiasco attached to it`)
+      }
+      const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+      if (paid !== undefined && r.continue.kind !== 'gameOver') {
+        const [, how, power] = paid as unknown as [string, string, string]
+        park(how, `the end of ${when}: ${press} scores it, and red, the Partisan, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the kept Partisan's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4463,7 +4555,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4868,6 +4960,14 @@ const readme = [
   '`happy-hosts-both.json` the answer the table names ends the chapter, whose screen lists the grand',
   'ambitions. `happy-hosts-against.json` is a game where the Hegemon failed: click a Banner on the map',
   'to take it as a Trophy, or press Take no more Banners.',
+  '',
+  'The `power-bloc-` games are games of three in which red, the Partisan, completed both objectives and',
+  'kept the fate for Act III. In `power-bloc-setup.json` the next click sets them up. In',
+  '`power-bloc-sow.json` click an empty Outrage slot on a Rival\'s board to place an agent there, or',
+  'Decline on the map\'s hint bar. In `power-bloc-decry.json` the next click brings Diplomatic Fiasco to',
+  'the Imperial Council, and in `power-bloc-council.json` secure the Council to have the Rivals resolve',
+  'it. `power-bloc-strike.json` is the Crisis of Terror Strike: the panel lists what it destroyed. In',
+  '`power-bloc-one.json` and `power-bloc-both.json` the answer the table names ends the chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

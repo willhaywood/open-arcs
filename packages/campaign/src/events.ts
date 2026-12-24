@@ -59,6 +59,7 @@ import { preventAsk } from './naturalist.js'
 import { CARETAKERS_EVENT, knowledgeFreed, librariansCrisis } from './librarians.js'
 import { fateCrises, leagueCrisis } from './magnate.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
+import { fiascoAttachedAt } from './terror.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
 import { blightGround, pause, pauseOnRoll } from './steps.js'
@@ -453,8 +454,10 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   const at = action['at'] as number
   const of = action['of'] as number
   if (s === undefined) {
-    // Passage Storms has its Crisis where it is attached, the Imperial Council among the hosts.
-    const council = stormsAttachedAt(state) === COUNCIL_SLOT ? [COUNCIL_SLOT] : []
+    // Passage Storms has its Crisis where it is attached, the Imperial Council among the hosts, and
+    // so does a Diplomatic Fiasco there (`terror.ts`).
+    const onCouncil = stormsAttachedAt(state) === COUNCIL_SLOT || fiascoAttachedAt(state, COUNCIL_SLOT) !== undefined
+    const council = onCouncil ? [COUNCIL_SLOT] : []
     const court: Action = {
       type: 'campaign/court-crises',
       slots: [...council, ...courtSlots(state.factions.length)],

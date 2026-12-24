@@ -52,6 +52,7 @@ import {
   REDEEMER_RELIC_FENCE,
   REFUGEES,
   SONG_OF_THE_BANNER,
+  SOWER_OF_DIVISION,
   SPORE_GUIDES,
   SPORE_SHIPS,
   SPREADING_THE_FAITH,
@@ -101,6 +102,7 @@ import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { JUDGES_CHOSEN, JUDGE_SETS_AGENDA } from './judge.js'
 import { BUILDING_BUNKERS, BUNKERS_LAW, CAPTIVE_RELEASE } from './survivalist.js'
+import { GUILDS_DECRY_TERROR } from './terror.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
 /** What the table reads of a fate in one act, off its cards for that act. */
@@ -122,10 +124,12 @@ export interface FateActInfo {
    */
   readonly titles?: readonly { readonly id: string; readonly name: string; readonly held: string }[]
   /**
-   * The edicts the fate's setup adds to the rules booklet, printed as cards of its set, and until
-   * when, where a Resolution card scraps one. Absent for a fate that adds none.
+   * The edicts the fate adds to the rules booklet, printed as cards of its set, and until when,
+   * where a Resolution card scraps one. `when` is for one its Resolution card adds, as the
+   * Partisan's Guilds Decry Terror; absent for one its setup does. Absent for a fate that adds
+   * none.
    */
-  readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string }[]
+  readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string; readonly when?: string }[]
   /**
    * The cards the fate's setup adds to the Summit's rules, printed as cards of its set: the kept
    * Advocate's Guild Negotiations, the kept Caretaker's Knowledge Set Free and the kept Magnate's
@@ -404,7 +408,24 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
         "1 for each Guild card they have, when they return an Outrage with People's Hero",
       ],
       when: 'at any time',
+      // What its Act II Resolution card carries into Act III (`terror.ts`).
+      edicts: [
+        { id: GUILDS_DECRY_TERROR, name: 'Guilds Decry Terror', when: 'from the end of Act II, with the objective complete' },
+      ],
+      toCourt: [
+        ...['f06-20', 'f06-21'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective complete',
+        })),
+        ...['f06-22', 'f06-23'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective failed',
+        })),
+      ],
     },
+    last: { objective: 'Form a Dominant Power Bloc', cards: [SOWER_OF_DIVISION] },
   },
   admiral: {
     name: 'Admiral',

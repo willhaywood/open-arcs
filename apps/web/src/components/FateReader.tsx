@@ -24,7 +24,7 @@ import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
 import { doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
-import { FINAL_OBJECTIVE_WINS, GRAND_AMBITIONS_PAY, grandPays, progressOf, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, GRAND_AMBITIONS_PAY, earlierActs, grandPays, progressOf, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
 import { colorOf } from '../theme.js'
@@ -66,18 +66,18 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: Act 
   if (!readInFull(fate, act)) return own
   const faces = [...own, ...cardFaces(fate, fateInfo(fate, act), sheet)]
   if (actReadFor(fate, act) === actDrawnFor(fate)) return faces
-  // A kept fate completed the objective of the act before: what that act gave it, less the cards
+  // A kept fate completed the objective of each act before: what those acts gave it, less the cards
   // sent into the Court, and with its edicts in the rules booklet for good. An ability of its own
   // that Act II makes a law gives way to the law: the Partisan's Partisan Seizing. And the
   // Believer's Spreading the Faith is scrapped as Act I ends.
-  const { toCourt: _sent, edicts, abilities, ...before } = FATE[fate]
-  const laws = fateInfo(fate, act).laws ?? []
-  const kept = {
+  const earlier = earlierActs(fate, actReadFor(fate, act))
+  const laws = [fateInfo(fate, act), ...earlier].flatMap((info) => info.laws ?? [])
+  const kept = earlier.map(({ toCourt: _sent, edicts, abilities, ...before }) => ({
     ...before,
     abilities: (abilities ?? []).filter((a) => a.id !== SPREADING_THE_FAITH && !laws.some((l) => l.name === a.name)),
     edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })),
-  }
-  return [...faces, ...cardFaces(fate, kept, sheet)]
+  }))
+  return [...faces, ...kept.flatMap((info) => cardFaces(fate, info, sheet))]
 }
 
 /** The cards a fate has in one act, past its Fate card and its objective card. */
@@ -146,7 +146,9 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
       key: edict.id,
       label: edict.name,
       art: fateCardArt(edict.id)!,
-      note: `an edict in the rules booklet${edict.until === undefined ? '' : ` until ${edict.until}`}` as string | undefined,
+      note: ['an edict in the rules booklet', edict.until === undefined ? undefined : `until ${edict.until}`, edict.when]
+        .filter((part) => part !== undefined)
+        .join(' ') as string | undefined,
     })),
     // The cards it adds to the Summit's rules: the kept Advocate's Guild Negotiations, and the kept
     // Caretaker's Knowledge Set Free.

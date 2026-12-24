@@ -1186,6 +1186,9 @@ export function Board({ state, cont }: Props): JSX.Element {
   const builds = buildPicks(cont)
   /** The build rings are showing a campaign setup placement, not a Build action. */
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
+  /** Campaign: Sower of Division, answered on the Rivals' boards. The hint bar has its Decline. */
+  const sowing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/sow')
+  const sowOut = sowing && cont.kind === 'ask' ? cont.actions.find(isWayOut) : undefined
   /*
    * Campaign: a player with a Flagship, Resettling it as Act III is set up. Whether to is answered
    * on their Flagship board (`FlagshipPanel`); the hint bar names the ask and carries Keep. Then
@@ -1850,6 +1853,15 @@ export function Board({ state, cont }: Props): JSX.Element {
           {repairOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(repairOut)}>
               {String(repairOut['label'] ?? 'Cancel')}
+            </button>
+          ) : null}
+        </div>
+      ) : sowing ? (
+        <div className="board-hint wide">
+          Sower of Division — place an agent on an empty Outrage slot of a Rival’s board
+          {sowOut !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(sowOut)}>
+              {String(sowOut['label'])}
             </button>
           ) : null}
         </div>

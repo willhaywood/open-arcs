@@ -23,6 +23,7 @@ import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { edictInForce } from './state.js'
 import { CAPTIVE_RELEASE } from './survivalist.js'
+import { GUILDS_DECRY_TERROR } from './terror.js'
 
 interface Edict {
   /** The number on its card, which is its place in the order. */
@@ -58,6 +59,8 @@ const EDICTS: readonly Edict[] = [
   { number: 65, inForce: (state) => edictInForce(state, REACH_REJECTS_OVERLORD), step: 'campaign/reach-rejects-overlord' },
   // Rebuke of the Keepers, the Redeemer's in Act III (`redeemer.ts`).
   { number: 70, inForce: (state) => edictInForce(state, REBUKE_OF_THE_KEEPERS), step: 'campaign/rebuke-of-the-keepers' },
+  // Guilds Decry Terror, the Partisan's, which their Act II Resolution card adds (`terror.ts`).
+  { number: 75, inForce: (state) => edictInForce(state, GUILDS_DECRY_TERROR), step: 'campaign/guilds-decry-terror' },
   // Captive Release, the Survivalist's in Act III (`survivalist.ts`).
   { number: 85, inForce: (state) => edictInForce(state, CAPTIVE_RELEASE), step: 'campaign/captive-release' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).

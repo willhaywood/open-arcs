@@ -68,7 +68,7 @@ import {
   wellTokens,
 } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
-import type { Ambition, Continue, FactionId, GameState, Resource } from '@arcs/engine'
+import type { Action, Ambition, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
 import { fateArt } from '../campaign-art.js'
@@ -76,6 +76,7 @@ import { FINAL_OBJECTIVE_WINS, fateSheet, grandMet, grandPays, stackLine } from 
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
+import { store } from '../store.js'
 import { colorOf, figureArt, numberText } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
@@ -89,6 +90,16 @@ import { asset } from '../assets.js'
 
 const iconFor = (r: Resource, outraged: boolean): string =>
   asset(`game-assets/icon/${r.toLowerCase()}${outraged ? '-outrage' : ''}.webp`)
+
+/**
+ * Campaign: the empty Outrage slots of `faction` an ask offers, by their type. Sower of Division's
+ * holder may put an agent on one of a Rival's, so it is answered on that Rival's board.
+ */
+export function sowPicks(cont: Continue | undefined, faction: FactionId): ReadonlyMap<Resource, Action> | undefined {
+  if (cont === undefined || cont.kind !== 'ask') return undefined
+  const picks = cont.actions.filter((a) => a.type === 'campaign/sow' && a['rival'] === faction)
+  return picks.length === 0 ? undefined : new Map(picks.map((a) => [a['resource'] as Resource, a]))
+}
 
 interface FactionBoard {
   faction: FactionId
@@ -308,14 +319,69 @@ export function PlayerBoards({
 
   return (
     <div className={`player-boards p${state.factions.length}`}>
-      <FullBoard state={state} board={read(state, active)} onEmpire={onEmpire} picks={flagshipPicks(cont, active)} />
+      <FullBoard
+        state={state}
+        board={read(state, active)}
+        onEmpire={onEmpire}
+        picks={flagshipPicks(cont, active)}
+        sow={sowPicks(cont, active)}
+      />
       <div className="mini-boards">
         {others.map((f) => (
-          <MiniBoard key={f} state={state} board={read(state, f)} onEmpire={onEmpire} picks={flagshipPicks(cont, f)} />
+          <MiniBoard
+            key={f}
+            state={state}
+            board={read(state, f)}
+            onEmpire={onEmpire}
+            picks={flagshipPicks(cont, f)}
+            sow={sowPicks(cont, f)}
+          />
         ))}
       </div>
       {empire ? <EmpireSheet state={state} onClose={() => setEmpire(false)} /> : null}
     </div>
+  )
+}
+
+/**
+ * A player's Outrage: the icon of each type, faded for one they are not Outraged in. A slot an
+ * agent may go on (`sow`) is a button. A Rival's board shows only the types it is Outraged in, but
+ * for those.
+ */
+function Outrage({
+  board,
+  sow,
+  mini = false,
+}: {
+  board: FactionBoard
+  sow: ReadonlyMap<Resource, Action> | undefined
+  mini?: boolean
+}): JSX.Element {
+  return (
+    <>
+      {RESOURCES.map((r) => {
+        const out = board.outraged.includes(r)
+        const pick = sow?.get(r)
+        if (pick !== undefined) {
+          const label = String(pick['label'])
+          return (
+            <button key={r} type="button" className="pb-sow" title={label} aria-label={label} onClick={() => store.apply(pick)}>
+              <img className="pb-res" src={iconFor(r, false)} alt="" />
+            </button>
+          )
+        }
+        if (mini && !out) return null
+        return (
+          <img
+            key={r}
+            className={`pb-res${out ? ' outraged' : ''}${mini ? ' mini' : ''}`}
+            src={iconFor(r, out)}
+            alt={mini ? `${r} outraged` : r}
+            title={`${r} — ${out ? 'outraged' : 'not outraged'}`}
+          />
+        )
+      })}
+    </>
   )
 }
 
@@ -324,11 +390,13 @@ function FullBoard({
   board,
   onEmpire,
   picks,
+  sow,
 }: {
   state: GameState
   board: FactionBoard
   onEmpire: () => void
   picks: FlagshipPicks | undefined
+  sow: ReadonlyMap<Resource, Action> | undefined
 }): JSX.Element {
   return (
     <section className={`pboard${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
@@ -376,18 +444,7 @@ function FullBoard({
 
       <div className="pb-lower">
         <div className="pb-outrage" title="Outraged resources cannot be spent in your Prelude">
-          {RESOURCES.map((r) => {
-            const out = board.outraged.includes(r)
-            return (
-              <img
-                key={r}
-                className={`pb-res${out ? ' outraged' : ''}`}
-                src={iconFor(r, out)}
-                alt={r}
-                title={`${r} — ${out ? 'outraged' : 'not outraged'}`}
-              />
-            )
-          })}
+          <Outrage board={board} sow={sow} />
         </div>
         <Tally label="Trophies" hint="from destroying others" n={board.trophies} />
         <Tally label="Captives" hint={captivesHint(board)} n={board.captives} resources={board.captiveResources} />
@@ -411,11 +468,13 @@ function MiniBoard({
   board,
   onEmpire,
   picks,
+  sow,
 }: {
   state: GameState
   board: FactionBoard
   onEmpire: () => void
   picks: FlagshipPicks | undefined
+  sow: ReadonlyMap<Resource, Action> | undefined
 }): JSX.Element {
   return (
     <section className={`pboard mini${portraitOf(board) === undefined ? '' : ' has-portrait'}`} style={portraitBackdrop(board)}>
@@ -461,19 +520,12 @@ function MiniBoard({
             <b>{board.favors}</b>
           </span>
         ) : null}
-        {/* Rivals show outrage only when there is some, so a clean board stays clean. Grouped, so
-            the icons sit as close as the full board's and not at the tallies' spacing. */}
-        {board.outraged.length > 0 ? (
-          <span className="pb-mini-outrage">
-            {board.outraged.map((r) => (
-              <img
-                key={r}
-                className="pb-res outraged mini"
-                src={iconFor(r, true)}
-                alt={`${r} outraged`}
-                title={`${r} — outraged`}
-              />
-            ))}
+        {/* Rivals show outrage only when there is some, or a slot to fill, so a clean board stays
+            clean. Grouped, so the icons sit as close as the full board's and not at the tallies'
+            spacing. */}
+        {board.outraged.length > 0 || sow !== undefined ? (
+          <span className={`pb-mini-outrage${sow === undefined ? '' : ' asked'}`}>
+            <Outrage board={board} sow={sow} mini />
           </span>
         ) : null}
       </div>

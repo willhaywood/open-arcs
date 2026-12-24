@@ -336,6 +336,12 @@ Execute may name the Captive they take (`captive` on their actions), which they 
 player holds Mind Managers or a captured ship. No base game has either, so its journals are as they
 were.
 
+Version 46 builds the Partisan for Act III ([30](30-act-three.md) section 8.6) and applies its Act
+II Resolution card. A game under 45 or before goes on saying that card is not applied, and has no
+Act III for the Partisan. An agent on an Outrage slot now goes back to its own color's supply when
+the Outrage is cleared. Before Sower of Division every such agent was the slot's own player's, so
+no older journal changes.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

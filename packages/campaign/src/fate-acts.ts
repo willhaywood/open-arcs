@@ -10,7 +10,7 @@
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
- * the Hegemon. Any other fate dealt for it is inert (`fateActOf`).
+ * the Hegemon and the Partisan. Any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -48,6 +48,7 @@ import { PIRATE_ACT_TWO } from './pirate.js'
 import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
 import { STEWARD_ACT_TWO } from './quorum.js'
 import { REDEEMER_ACT_THREE } from './redeemer.js'
+import { PARTISAN_ACT_THREE } from './sower.js'
 import { campaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { STEWARD_ACT_ONE, STEWARD_RESOLVED_FROM } from './steward.js'
@@ -114,7 +115,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   magnate: { 1: MAGNATE_ACT_ONE, 2: MAGNATE_ACT_TWO },
   advocate: { 1: ADVOCATE_ACT_ONE, 2: ADVOCATE_ACT_TWO },
   caretaker: { 1: CARETAKER_ACT_ONE, 2: CARETAKER_ACT_TWO },
-  partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO },
+  partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO, 3: PARTISAN_ACT_THREE },
   admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO },
   believer: { 1: BELIEVER_ACT_ONE, 2: BELIEVER_ACT_TWO },
   pathfinder: { 2: PATHFINDER_ACT_TWO },
@@ -151,7 +152,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   warden: { 2: 20 },
   admiral: { 2: 22 },
   steward: { 2: 24 },
-  partisan: { 2: 25 },
+  partisan: { 2: 25, 3: 46 },
   advocate: { 2: 26 },
   caretaker: { 2: 27 },
   believer: { 2: 28 },
@@ -184,7 +185,7 @@ export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VER
  * did. The Act II Resolutions name Act III's cards, so the gate is per act.
  */
 const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
-  partisan: { 1: 8 },
+  partisan: { 1: 8, 2: 46 },
   magnate: { 1: 9 },
   founder: { 1: 10 },
   caretaker: { 1: 11 },

@@ -120,6 +120,13 @@ export const PASSAGE_STORMS = 'f22-06'
  */
 export const MIND_MANAGERS = 'f10-06'
 export const AGAINST_HEGEMONY = 'f10-09'
+/**
+ * Terror Strike, a card the Partisan's Act II Resolution card carries into Act III (docs/30 section
+ * 5.2). It is printed twice, and the other, f06-21, plays as this one: what it destroys turns on
+ * every player's Outrage and on pieces only a mode has, so it is the mode's to resolve. The Spacing
+ * Union and Arms Union of the other side (f06-22, f06-23) print the base game's.
+ */
+export const TERROR_STRIKE = 'f06-20'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -484,11 +491,15 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(MIND_MANAGERS, 'Mind Managers', 'Psionic', 0),
   printing('f10-07', 'bc12'), // Prison Wardens
   printing('f10-08', 'bc12'),
+  // The Partisan's (f06-18), into Act III.
+  printing('f06-22', 'bc10'), // Spacing Union
+  printing('f06-23', 'bc11'), // Arms Union
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
 const imperialDefectors = vox(IMPERIAL_DEFECTORS, 'Imperial Defectors')
 const againstHegemony = vox(AGAINST_HEGEMONY, 'Against Hegemony')
+const terrorStrike = vox(TERROR_STRIKE, 'Terror Strike')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -523,6 +534,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Hegemon's (f10-05), into Act III: a card of its own, printed twice.
   againstHegemony,
   { ...againstHegemony, id: 'f10-10', printingOf: AGAINST_HEGEMONY },
+  // The Partisan's (f06-18), into Act III: a card of its own, printed twice.
+  terrorStrike,
+  { ...terrorStrike, id: 'f06-21', printingOf: TERROR_STRIKE },
 ]
 
 /**
@@ -621,9 +635,10 @@ export function attachedCards(state: Pick<GameState, 'courtCards'>, n: number): 
 }
 
 /**
- * "When you secure a card, also secure its attached card" (campaign rulebook p27): each goes where a
- * secured card of its kind does. A Guild card is kept, an action card is drawn into the hand, and a
- * lore card is `faction`'s lore from then on. `lines` says so, for the log.
+ * "When you secure a card, also secure its attached card" (campaign rulebook p27): each goes where
+ * a secured card of its kind does. A Guild card is kept, an action card is drawn into the hand, a
+ * lore card is `faction`'s lore from then on, and a Vox card is discarded, with what its When
+ * Secured says left to the mode that attached it. `lines` says so, for the log.
  */
 export function takeAttached(
   state: Pick<GameState, 'courtCards' | 'cards' | 'lores'>,
@@ -640,7 +655,7 @@ export function takeAttached(
       courtCards = move(courtCards, id, CourtPile.lore())
       lores = { ...lores, [faction]: [...(lores[faction] ?? []), id] }
     } else {
-      courtCards = move(courtCards, id, CourtPile.secured(faction))
+      courtCards = move(courtCards, id, kind === 'vox' ? CourtPile.discard() : CourtPile.secured(faction))
     }
     lines.push(`${faction} also took ${name}, attached to it`)
   }

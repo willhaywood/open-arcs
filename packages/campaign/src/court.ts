@@ -42,12 +42,14 @@ import {
   SWORN_GUARDIANS,
   StandardActionsModule,
   PLOT_TO_KIDNAP,
+  TERROR_STRIKE,
   TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
   GUILD_STRUGGLE,
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
+  VoxTrigger,
   attachedTo,
   captured,
   contentsOf,
@@ -94,6 +96,7 @@ import { armisticeSecured } from './commonwealth.js'
 import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
+import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
@@ -113,7 +116,6 @@ export const CAMPAIGN_GUILDS = [
 
 const POPULIST_DEMANDS = 'cc11'
 const COUNCIL_INTRIGUE = 'cc12'
-const DIPLOMATIC_FIASCO = 'cc13'
 const SONG_OF_FREEDOM = 'cc14'
 const BLIGHT_LOOMS = 'cc15'
 /** The base card the Partisan's two Outrage Spreads print, which gives them a Crisis here only. */
@@ -388,13 +390,20 @@ export function performSecureCouncil(state: GameState, action: Action): RuleResu
   if (taken.length > 0) {
     lines.push(ransacked ? `${faction} took ${taken.length} agent(s) as trophies` : `${faction} captured ${taken.length} agent(s)`)
   }
-  // The Council stays in its slot, and the card attached to it is secured (p14 and p27).
+  // The Council stays in its slot, and the card attached to it is secured (p14 and p27). One card
+  // attached there is a Vox card, whose When Secured is resolved once the agents are taken: the
+  // Diplomatic Fiasco of Guilds Decry Terror (`terror.ts`).
   const taking = takeAttached(state, COUNCIL_SLOT, faction)
+  const fiasco = fiascoAttachedAt(state, COUNCIL_SLOT)
+  const then = action['then'] as Action
   const next = withCampaignState(
     { ...said(state, ...lines, ...taking.lines), figures, courtCards: taking.courtCards, cards: taking.cards, lores: taking.lores },
     { council: 'decided', councilSecuredBy: faction },
   )
-  return { state: ransacked ? next : captured(next, faction, taken), continue: C.then(action['then'] as Action) }
+  return {
+    state: ransacked ? next : captured(next, faction, taken),
+    continue: C.then(fiasco === undefined ? then : VoxTrigger(faction, fiasco, then)),
+  }
 }
 
 /** True when `action` secures the card in the Council's slot. */
@@ -563,14 +572,17 @@ const StormsCrisis = (then: Action): Action => ({ type: 'campaign/storms-crisis'
  * Each card's Crisis ends in a stop (`steps.ts`), after any question the card asks. Its step is
  * opened here and shown by `campaign/court-report`, with every line the log gained in between.
  *
- * Passage Storms, the one card with a Crisis that is attached to another, has it once the card it
- * is attached to has had its own, if that has one.
+ * Passage Storms, attached to another card, has its Crisis once that card has had its own, if it
+ * has one. The other card with a Crisis that may be attached is a Diplomatic Fiasco on the Council,
+ * which has none of its own (`terror.ts`).
  */
 export function performCourtCrises(state: GameState, action: Action): RuleResult {
   const [slot, ...rest] = action['slots'] as readonly number[]
   const then = action['then'] as Action
   if (slot === undefined) return { state, continue: C.then(then) }
   const storms = action['storms'] === true
+  const fiasco = slot === COUNCIL_SLOT ? fiascoAttachedAt(state, slot) : undefined
+  if (fiasco !== undefined) return attachedFiasco(state, fiasco, CourtCrises([slot, ...rest], then, storms))
   const next =
     storms && stormsAttachedAt(state) === slot ? StormsCrisis(CourtCrises(rest, then)) : CourtCrises(rest, then, storms)
 
@@ -600,6 +612,11 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return { state: buryFromRow(said(opened, 'Against Hegemony: a crisis'), slot), continue: C.then(report) }
     case OUTRAGE_SPREADS:
       return { state: discardFromRow(outrageCrisis(opened), slot), continue: C.then(report) }
+    case TERROR_STRIKE: {
+      // The Partisan's: shuffled into the deck, which refills the slot (`terror.ts`).
+      const { state: struck, uncovered } = terrorStrikes(opened)
+      return { state: leaveRow(struck, slot, terrorIntoDeck), continue: C.then(settledFirst(uncovered, report)) }
+    }
     case POLITICAL_INTRIGUE:
       return { state: buryFromRow(politicalCrisis(opened), slot), continue: C.then(report) }
     case UNSTABLE_HARVESTER:
@@ -651,7 +668,25 @@ export function performStormsCrisis(state: GameState, action: Action): RuleResul
   const report: Action = { type: 'campaign/court-report', from: state.log.length, then }
   return {
     state: at.attached ? stormsUnder(hit) : leaveRow(hit, at.slot, stormsUnder),
-    continue: C.then(uncovered.reduceRight((after, f) => settleSlots(f, after) as Action, report)),
+    continue: C.then(settledFirst(uncovered, report)),
+  }
+}
+
+/** `then`, once each player a city came back to has seen to their slots. */
+const settledFirst = (owners: readonly FactionId[], then: Action): Action =>
+  owners.reduceRight((after, f) => settleSlots(f, after) as Action, then)
+
+/**
+ * The Crisis of a Diplomatic Fiasco attached to the Imperial Council, and then on to `then`, which
+ * comes back to the slot for Passage Storms attached there too. Burying a card that is attached
+ * does nothing to the one it was attached to (campaign rulebook p27), so the Council's agents stay
+ * on it.
+ */
+function attachedFiasco(state: GameState, card: string, then: Action): RuleResult {
+  const report: Action = { type: 'campaign/court-report', from: state.log.length, then }
+  return {
+    state: said(openCourtStep(state, card, COUNCIL_SLOT), 'Diplomatic Fiasco: a crisis'),
+    continue: C.then(Fiasco(state.initiativeOrder, { type: 'campaign/bury-attached', card, then: report })),
   }
 }
 
@@ -682,6 +717,11 @@ export function performCourtReport(state: GameState, action: Action): RuleResult
 
 export function performBurySlot(state: GameState, action: Action): RuleResult {
   return { state: buryFromRow(state, action['slot'] as number), continue: C.then(action['then'] as Action) }
+}
+
+/** A card attached to the Council, buried by its own Crisis. */
+export function performBuryAttached(state: GameState, action: Action): RuleResult {
+  return { state: bury(state, action['card'] as string), continue: C.then(action['then'] as Action) }
 }
 
 /**
@@ -1111,6 +1151,12 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return chaosSecured(state, faction, then)
     case AGAINST_HEGEMONY:
       return againstSecured(state, faction, card, then)
+    case TERROR_STRIKE: {
+      // Its Crisis but for the securer's own pieces, and then the deck, not the discard
+      // (`terror.ts`).
+      const { state: struck, uncovered } = terrorStrikes(state, faction)
+      return { state: terrorIntoDeck(struck, card), continue: C.then(settledFirst(uncovered, then as Action)) }
+    }
     case ARMISTICE:
       // Its agents were moved before it was taken (`module.ts`), and it is not discarded.
       return armisticeSecured(state, card, then as Action)

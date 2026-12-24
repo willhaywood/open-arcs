@@ -469,9 +469,10 @@ export interface CampaignState {
    */
   readonly scrappedEdicts: readonly string[] | undefined
   /**
-   * The edicts a fate's setup added to the rules booklet, by card: the Steward's Imperial Quorum, in
-   * Act II (`quorum.ts`). Undefined while there are none, as in every game begun before the first was
-   * built, so that their state is as it was.
+   * The edicts a fate's setup or a Resolution card added to the rules booklet, by card: the
+   * Steward's Imperial Quorum, in Act II (`quorum.ts`), and the Partisan's Guilds Decry Terror, for
+   * Act III (`terror.ts`). Undefined while there are none, as in every game begun before the first
+   * was built, so that their state is as it was.
    */
   readonly edicts: readonly string[] | undefined
   /**
@@ -826,7 +827,7 @@ export function lawInForce(state: Pick<GameState, 'ext'>, id: string): boolean {
   return campaignState(state).laws?.includes(id) === true
 }
 
-/** Whether the edict on card `id` is in force: one a fate's setup added to the rules booklet. */
+/** Whether the edict on card `id` is in force: one a fate's setup or Resolution card added. */
 export function edictInForce(state: Pick<GameState, 'ext'>, id: string): boolean {
   return campaignState(state).edicts?.includes(id) === true
 }

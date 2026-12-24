@@ -21,8 +21,8 @@
  *   - **Only the Partisan's own use advances.** The card is lore, so another player may come to hold
  *     it. They clear their own Outrage, and no marker moves.
  *
- * The Resolution card is `PARTISAN_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`), and the law stays in force whichever it is.
+ * The Resolution card is `PARTISAN_ACT_TWO.resolve`. The cards it names are Act III's
+ * (`terror.ts`), and the law stays in force whichever side it is.
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts` or `module.ts`: they import it. The
  * objective's `advance` is passed in.
@@ -45,6 +45,7 @@ import { list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { PARTISAN_SEIZING_LAW, isPartisan } from './partisan.js'
 import { campaignState, withCampaignState } from './state.js'
+import { GUILDS_DECRY_TERROR } from './terror.js'
 
 /** Where the objective marker starts, by the number of players. */
 export const PARTISAN_ACT_TWO_OBJECTIVE: Readonly<Record<number, number>> = { 2: 18, 3: 14, 4: 12 }
@@ -90,12 +91,12 @@ export const PARTISAN_ACT_TWO: FateAct = {
   resolve: (_state, _faction, completed) =>
     completed
       ? [
-          { kind: 'edict', id: 'f06-19', on: true, named: 'Guilds Decry Terror' },
+          { kind: 'edict', id: GUILDS_DECRY_TERROR, on: true, named: 'Guilds Decry Terror' },
           { kind: 'to-court-deck', cards: ['f06-20', 'f06-21'], named: 'the 2 Terror Strikes' },
           { kind: 'scrap', cards: ['f06-22', 'f06-23'], named: 'Spacing Union and Arms Union' },
         ]
       : [
-          { kind: 'scrap', cards: ['f06-19', 'f06-20', 'f06-21'], named: 'Guilds Decry Terror and the 2 Terror Strikes' },
+          { kind: 'scrap', cards: [GUILDS_DECRY_TERROR, 'f06-20', 'f06-21'], named: 'Guilds Decry Terror and the 2 Terror Strikes' },
           { kind: 'to-court-deck', cards: ['f06-22', 'f06-23'], named: 'Spacing Union and Arms Union' },
         ],
 }
