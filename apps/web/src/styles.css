@@ -4573,6 +4573,37 @@ button {
   z-index: 40;
   pointer-events: none;
 }
+/*
+ * A touch screen's tip (`TapTip.tsx`), over everything, as what it is about may be in a dialog or a
+ * card's reader. A tap on it puts it away, and so does not reach a button it covers.
+ */
+.tap-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 500;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 11px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 5px;
+  background: rgba(8, 10, 16, 0.97);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+/* Many start with a color, which stands for a player. */
+.tap-tip::first-letter {
+  text-transform: uppercase;
+}
+/* It has the ambition chips' texts too, and some browsers show the chips' own on a tap. */
+@media (hover: none) and (pointer: coarse) {
+  .amb-tip {
+    display: none;
+  }
+}
 
 /*
  * The map's hover: who controls the system under the pointer (`SystemTip.tsx`). The chip
@@ -8594,59 +8625,6 @@ button {
   }
 }
 
-/* --- the notice for phones and tablets (MobileNotice) ----------------------
-   Over everything, the topbar included: it is read before anything else is played. */
-.mobile-notice {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(3px);
-}
-.mobile-notice-panel {
-  width: min(420px, 100%);
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
-  background: #0b0d13;
-  border: 1px solid var(--gold-dim);
-  border-radius: 14px;
-  padding: 22px 22px 20px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
-  font-size: 15px;
-  line-height: 1.5;
-}
-.mobile-notice-title {
-  margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.mobile-notice-panel p {
-  margin: 0 0 10px;
-  color: var(--text);
-}
-.mobile-notice-continue {
-  width: 100%;
-  margin-top: 8px;
-  padding: 13px;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  background: var(--gold);
-  color: #14100a;
-  border: none;
-  border-radius: 10px;
-}
-
 /* --- the cover while a secret choice is made (SecretCover) --------
    Opaque enough that the table reads it as "look away", over everything but the topbar. */
 .secret-cover {
@@ -9265,6 +9243,91 @@ button {
     max-height: calc(44dvh - 53px);
   }
 
+  /* A card being read has the width of the screen, or its text is too small, and scrolls. What its
+     reader says beside it is under it, and Close stays at the foot. */
+  .court-modal,
+  .draft-reader {
+    padding: 54px 8px 8px;
+  }
+  .court-modal-inner,
+  .draft-reader-inner {
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 420px;
+    padding: 10px 10px 0;
+    overflow-y: auto;
+  }
+  .court-modal-inner::before,
+  .court-modal-inner::after,
+  .cm-frame {
+    display: none;
+  }
+  .court-modal-art,
+  .draft-reader-art,
+  .fate-reader .court-modal-art {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+  .court-modal-side,
+  .draft-reader-side {
+    display: contents;
+  }
+  .cm-note {
+    margin-top: 0;
+  }
+  .court-modal-side > .ghost,
+  .draft-reader-actions {
+    position: sticky;
+    bottom: 0;
+    flex: none;
+    margin: auto -10px 0;
+    min-height: 44px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: #0b0d13;
+  }
+  .draft-reader-actions {
+    padding: 8px 10px;
+  }
+  /* The other cards of a fate are picked over the one that is open, in a row that slides. */
+  .fate-faces {
+    order: -1;
+    flex: none;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .cm-agents-head:has(+ .fate-faces) {
+    display: none;
+  }
+  .cm-agents-head:has(+ .faith-faces) {
+    display: block;
+    order: -1;
+    margin-top: 0;
+  }
+  .fate-face {
+    flex: none;
+    max-width: 190px;
+    min-height: 44px;
+  }
+  .faith-faces .fate-face {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  /* A card with several actions: the actions, and the card under them to read. */
+  .srcm-body {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .srcm-actions {
+    padding-top: 0;
+  }
+  .srcm-art {
+    width: 100%;
+  }
+
   /* The chapter's end and the game's: what is side by side goes under when it does not fit. */
   .gos-hero-row,
   .il-award {
@@ -9332,6 +9395,11 @@ button {
   .seat-turn {
     white-space: nowrap;
   }
+  /* A card prints its own name, and without it the agents on the card are in view. */
+  .court-modal-side:not(.fate-side) > .cm-name,
+  .draft-reader-side > .cm-name {
+    display: none;
+  }
 }
 
 /* Sideways: the map on the left with all of the height under the header, and the rest beside it. */
@@ -9368,6 +9436,40 @@ button {
   }
   .event-band {
     grid-column: 2;
+  }
+  /* A card being read scrolls on the left, with the rest held beside it. */
+  .court-modal-inner,
+  .draft-reader-inner {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+    max-width: 640px;
+    padding-bottom: 10px;
+  }
+  .court-modal-art,
+  .draft-reader-art,
+  .fate-reader .court-modal-art {
+    width: 56%;
+  }
+  .court-modal-side,
+  .draft-reader-side {
+    display: flex;
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    position: sticky;
+    top: 0;
+  }
+  .court-modal-side > .ghost,
+  .draft-reader-actions {
+    margin: 0;
+  }
+  .srcm-body {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .srcm-art {
+    width: 56%;
   }
   .dialogs:has(> .watching > .da-backdrop) {
     left: calc(var(--map) + 8px);

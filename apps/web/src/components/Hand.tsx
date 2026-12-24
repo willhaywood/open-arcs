@@ -24,7 +24,7 @@ import type { CSSProperties } from 'react'
 import { store } from '../store.js'
 import { handOwner } from '../multiplayer/seat.js'
 import { CardFace } from './CardFace.js'
-import { TOUCH_QUERY } from './MobileNotice.js'
+import { TOUCH_QUERY } from './map-touch.js'
 
 // `campaign/mirror` is the Event card's play: it acts as the lead card does.
 const PLAY_TYPES = ['turn/lead', 'turn/surpass', 'turn/copy', 'turn/pivot', 'campaign/mirror']

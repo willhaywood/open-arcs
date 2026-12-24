@@ -15,10 +15,15 @@ import type { RefObject } from 'react'
 
 import { WHOLE_MAP, follow, transformOf } from '../map-view.js'
 import type { Finger, MapView } from '../map-view.js'
-import { TOUCH_QUERY } from './MobileNotice.js'
 
 /** The phone layout, upright or sideways. The style sheet's own query for it. */
 export const PHONE_QUERY = '(max-width: 640px), (max-height: 500px)'
+
+/**
+ * A touch screen: its main pointer is a finger and cannot hover. That holds for phones and tablets,
+ * and not for a laptop with a touch screen, whose main pointer is still the trackpad.
+ */
+export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)'
 
 /** Whether this is the phone layout, on a touch screen. A narrow window with a mouse is not. */
 export const onPhone = (): boolean =>
@@ -28,7 +33,7 @@ export const onPhone = (): boolean =>
   window.matchMedia(TOUCH_QUERY).matches
 
 /** How far a finger may stray and still be a tap, in CSS pixels. */
-const TAP_SLOP = 10
+export const TAP_SLOP = 10
 
 /** What a tap is for by itself: a choice on the map, or a list of them. */
 const CHOICES = '.sys-hit, .fleet-picker, .choice-popover'
