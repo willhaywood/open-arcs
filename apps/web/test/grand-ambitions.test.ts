@@ -45,9 +45,6 @@ import type { SeatView } from '../src/multiplayer/seat.js'
 import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
 
-// The dialogs are portals, which the server renderer has none of: drawn in place instead.
-vi.mock('react-dom', async (original) => ({ ...(await original<object>()), createPortal: (node: unknown) => node }))
-
 beforeEach(() => {
   vi.stubGlobal('document', { body: {} })
   // The board measures itself in a layout effect, which a server render skips and warns of.

@@ -35,7 +35,6 @@ import type { Act, FateId } from '@arcs/campaign'
 import { FACTION_IDS, Location, colorWord, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName, withArticle } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece } from '@arcs/engine'
 import { Fragment, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
 import { POLICY_ART, TITLE_ART, doctrineArt, empireArt, fateArt } from '../campaign-art.js'
@@ -411,7 +410,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const aside = giving || plotting
   const prompt = aside ? cont.prompt?.replace(/^(?:The Arbiter|Conspiracies|Foiling Conspiracies): /, '') : cont.prompt
 
-  return createPortal(
+  return (
     <div className={`da-backdrop${drag.dragged || aside ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal ask-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
@@ -640,7 +639,6 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         // The choice of a fate for an act reads each card's objective for that act.
         <FateReader fate={reading} act={readFor} onClose={() => setReading(null)} />
       ) : null}
-    </div>,
-    document.body,
+    </div>
   )
 }

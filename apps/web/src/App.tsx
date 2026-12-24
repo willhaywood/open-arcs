@@ -330,40 +330,46 @@ export function App(): JSX.Element {
         <EmpireSheet state={state} onClose={() => setEmpireOpen(false)} />
       ) : null}
 
-      <Watching canAct={acting}>
-        {/*
-          * The battle window, with the dice. It used to be rendered from inside `Board` — harmless,
-          * since it is a fixed-position modal, but it put the one surface a watcher most wants
-          * outside the wrapper that governs them. Every decision surface is now in this file, which
-          * is what makes one wrapper enough.
-          */}
-        <Battle state={state} cont={cont} />
+      {/*
+        * A watcher's dialog docks in this box, and the box scrolls. It is outside the wrapper because
+        * what is `inert` takes no wheel and no finger. For the player it is `display: contents`.
+        */}
+      <div className="dialogs">
+        <Watching canAct={acting}>
+          {/*
+            * The battle window, with the dice. It used to be rendered from inside `Board` — harmless,
+            * since it is a fixed-position modal, but it put the one surface a watcher most wants
+            * outside the wrapper that governs them. Every decision surface is now in this file, which
+            * is what makes one wrapper enough.
+            */}
+          <Battle state={state} cont={cont} />
 
-        {/* Campaign: on one screen, the table passes it before the Pathfinder's Portal is hidden, and
-            before the Conspirator picks a Conspiracy. */}
-        <SecretCover cont={cont} view={seatView} />
+          {/* Campaign: on one screen, the table passes it before the Pathfinder's Portal is hidden, and
+              before the Conspirator picks a Conspiracy. */}
+          <SecretCover cont={cont} view={seatView} />
 
-        {/* The draft is its own screen, over the board it is about to populate. */}
-        <DraftScreen state={state} cont={cont} />
+          {/* The draft is its own screen, over the board it is about to populate. */}
+          <DraftScreen state={state} cont={cont} />
 
-        {/* The Archivist's post-setup draw, on the same terms as the draft it follows. */}
-        <LearnedScreen cont={cont} />
+          {/* The Archivist's post-setup draw, on the same terms as the draft it follows. */}
+          <LearnedScreen cont={cont} />
 
-        {/* Choosing what to keep when the slots are full. */}
-        <SlotBoard state={state} cont={cont} />
+          {/* Choosing what to keep when the slots are full. */}
+          <SlotBoard state={state} cont={cont} />
 
-        {/* Spending raid keys after a battle. */}
-        <RaidModal state={state} cont={cont} />
+          {/* Spending raid keys after a battle. */}
+          <RaidModal state={state} cont={cont} />
 
-        {/* Influence, Secure and Ransack — the court decisions, as the cards themselves. */}
-        <CardShelf state={state} cont={cont} />
+          {/* Influence, Secure and Ransack — the court decisions, as the cards themselves. */}
+          <CardShelf state={state} cont={cont} />
 
-        {/* The focused matrices: resource picks, card gifts and steals, the Broker's trade. */}
-        <AskModal state={state} cont={cont} />
+          {/* The focused matrices: resource picks, card gifts and steals, the Broker's trade. */}
+          <AskModal state={state} cont={cont} />
 
-        {/* Campaign: the Summit, from the call through the deals to the last pass. */}
-        <SummitModal state={state} cont={cont} />
-      </Watching>
+          {/* Campaign: the Summit, from the call through the deals to the last pass. */}
+          <SummitModal state={state} cont={cont} />
+        </Watching>
+      </div>
     </div>
   )
 }

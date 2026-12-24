@@ -66,6 +66,7 @@ import { createPortal } from 'react-dom'
 
 import { ART_WIDTH, ambitionLayout } from '../ambition-layout.js'
 import { ambitionFlash, liveFlash } from '../bot-events.js'
+import { canAct } from '../multiplayer/seat.js'
 import type { SeatView } from '../multiplayer/seat.js'
 import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
@@ -76,6 +77,7 @@ import { Conspiracy, conspiracyTip, seesConspiracies } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
 import { WarProfiteer } from './WarProfiteer.js'
+import { Watching } from './Watching.js'
 
 /**
  * The ambition a Cartel's supply counts toward, as `metric` counts it. The Weapon Cartel's counts
@@ -418,11 +420,16 @@ export function AmbitionTrack({
    * renderability invariant cannot catch this: it asks who owns an Ask, not whether a runtime
    * branch inside the owner happens to draw it.
    */
+  /*
+   * The flags are on `body`, and the track they point at is open to everyone, so neither is inside
+   * `App`'s `Watching`. They have their own: a watcher sees which rows are open and cannot press one.
+   */
+  const mayDeclare = view === undefined || cont === undefined || canAct(cont, view)
   const claims =
     declarable.size === 0 || anchor === null
       ? null
       : createPortal(
-          <>
+          <Watching canAct={mayDeclare}>
             {[...declarable.entries()].filter(([a]) => inView(a)).map(([a, action]) => (
               <button
                 key={`declare-${a}`}
@@ -451,7 +458,7 @@ export function AmbitionTrack({
                 {why}
               </span>
             ))}
-          </>,
+          </Watching>,
           document.body,
         )
 

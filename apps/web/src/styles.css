@@ -4695,6 +4695,7 @@ button {
  * move them. `display: contents` puts the children back in the parent's grid.
  */
 .surfaces,
+.dialogs,
 .map-view,
 .board-rest {
   display: contents;
@@ -4722,27 +4723,44 @@ button {
 /*
  * Modals stop being modal.
  *
- * `battle`, `shelf` and `slots` share `.da-backdrop`, which is `position: fixed; inset: 0` with a
- * blur — right for the player making the decision, wrong for everyone else. A watcher cannot
- * dismiss it (there is nothing to dismiss: the surface is driven by the ask, and the ask is not
- * theirs), so left as a modal it is a full-screen wall over the board for as long as the active
- * player is thinking. Here it becomes a panel beside the board instead.
+ * The battle window, the court shelf, the raid, the slots, the matrices and the Summit share
+ * `.da-backdrop`, which is `position: fixed; inset: 0` with a blur — right for the player making
+ * the decision, wrong for everyone else. A watcher cannot dismiss it (there is nothing to dismiss:
+ * the surface is driven by the ask, and the ask is not theirs), so left as a modal it is a
+ * full-screen wall over the board for as long as the active player is thinking. Here it becomes a
+ * panel beside the board instead.
+ *
+ * The panel is `.dialogs`, the box around the wrapper, and not the dialog. What is `inert` takes no
+ * wheel and no finger, so a dialog taller than the panel could not be scrolled from inside.
  */
-.watching .da-backdrop {
+.dialogs:has(> .watching > .da-backdrop) {
+  display: block;
   position: fixed;
   inset: auto 12px 12px auto;
+  z-index: 300;
   width: min(460px, 42vw);
   max-height: 62vh;
+  overflow: auto;
+  border-radius: 10px;
+  box-shadow: 0 10px 40px -8px rgba(0, 0, 0, 0.8);
+}
+.watching > .da-backdrop {
+  position: static;
+  display: block;
+  padding: 0;
   background: none;
   backdrop-filter: none;
-  pointer-events: none;
-  display: block;
-  overflow: hidden;
 }
-.watching .da-modal {
-  max-height: 62vh;
-  overflow: auto;
-  box-shadow: 0 10px 40px -8px rgba(0, 0, 0, 0.8);
+.watching > .da-backdrop > .da-modal {
+  max-height: none;
+  overflow: visible;
+  /* Where this player dragged a dialog of their own to, which the next one still has. */
+  transform: none !important;
+}
+/* Half the width of the dialog it was laid out for. */
+.watching .da-head,
+.watching .sb-slots {
+  flex-wrap: wrap;
 }
 /*
  * The draft is deliberately *not* docked, though it is a full-screen picker like the ones above.
@@ -9120,14 +9138,9 @@ button {
     width: 100%;
   }
   /* Another player's dialog is a panel along the bottom, with the map clear above it. */
-  .watching .da-backdrop {
-    inset: auto 0 0;
+  .dialogs:has(> .watching > .da-backdrop) {
+    inset: auto 8px 8px;
     width: auto;
-    max-height: 44dvh;
-    padding: 0 8px 8px;
-  }
-  .watching .da-backdrop > .da-modal {
-    width: 100%;
     max-height: calc(44dvh - 8px);
   }
 
@@ -9216,11 +9229,8 @@ button {
   .event-band {
     grid-column: 2;
   }
-  .watching .da-backdrop {
-    left: var(--map);
-    max-height: calc(100dvh - 54px);
-  }
-  .watching .da-backdrop > .da-modal {
+  .dialogs:has(> .watching > .da-backdrop) {
+    left: calc(var(--map) + 8px);
     max-height: calc(100dvh - 62px);
   }
   .at-inner {

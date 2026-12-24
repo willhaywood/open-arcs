@@ -32,7 +32,6 @@ import { MONOPOLIES, campaignState, consentOf, consentsOf, favorsOf, standing } 
 import type { Deal, SummitItem } from '@arcs/campaign'
 import { courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
-import { createPortal } from 'react-dom'
 
 import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
@@ -546,7 +545,7 @@ export function SummitModal({ state, cont }: { state: GameState; cont: Continue 
   if (cont.kind !== 'ask' || !owns('summit', cont)) return null
   const summit = campaignState(state).summit
 
-  return createPortal(
+  return (
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal summit-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
@@ -564,7 +563,6 @@ export function SummitModal({ state, cont }: { state: GameState; cont: Continue 
         </div>
         <SummitBody state={state} cont={cont} />
       </div>
-    </div>,
-    document.body,
+    </div>
   )
 }

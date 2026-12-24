@@ -31,7 +31,6 @@ import { armisticeAt, seatCities } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
 import { courtArt, shelfParts } from '../court-slot.js'
@@ -211,7 +210,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
 
   const copy = COPY[items[0]!.action.type] ?? { title: 'Court', note: '' }
 
-  return createPortal(
+  return (
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal shelf-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
@@ -310,8 +309,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
       </div>
 
       {reading !== null ? <CardZoom state={state} cardId={reading} onClose={() => setReading(null)} /> : null}
-    </div>,
-    document.body,
+    </div>
   )
 }
 

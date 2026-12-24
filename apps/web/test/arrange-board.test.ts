@@ -26,9 +26,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SlotBoard } from '../src/components/SlotBoard.js'
 import { store } from '../src/store.js'
 
-// The dialogs are portals, which the server renderer has none of: drawn in place instead.
-vi.mock('react-dom', async (original) => ({ ...(await original<object>()), createPortal: (node: unknown) => node }))
-
 const registry = defaultRegistry()
 const OPTIONS: NewGameOptions = {
   board: 'Board3MixUp',

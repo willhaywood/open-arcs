@@ -48,9 +48,6 @@ import { preludeTiles } from '../src/prelude-tiles.js'
 import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
 
-// The dialogs are portals, which the server renderer has none of: drawn in place instead.
-vi.mock('react-dom', async (original) => ({ ...(await original<object>()), createPortal: (node: unknown) => node }))
-
 beforeEach(() => void vi.stubGlobal('document', { body: {} }))
 afterEach(() => void vi.unstubAllGlobals())
 
