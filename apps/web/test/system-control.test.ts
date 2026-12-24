@@ -1,8 +1,11 @@
 /**
  * The map's hover (`system-control.ts`, `components/SystemTip.tsx`): who controls a system, the
  * fresh ships that decide it and the damaged ones that do not, who commands its Imperial ships, and
- * which system is under the pointer.
+ * which system is under the pointer, for a watcher too. The last is checked in the source as text,
+ * because vitest has no pointer and no layout.
  */
+
+import { readFileSync } from 'node:fs'
 
 import { campaignOptions, campaignState, fatesForSeats, flagshipOf, gainFlagship, withCampaignState } from '@arcs/campaign'
 import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
@@ -195,5 +198,21 @@ describe('the system under the pointer', () => {
 
   it('is none far from every system', () => {
     expect(systemNear(base, -1000, -1000)).toBeNull()
+  })
+})
+
+describe('for a watcher, whose map is inert', () => {
+  const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+  it('the tip listens on the cell around the map, which is outside what is closed to them', () => {
+    const [before, cell] = read('../src/App.tsx').split('<div className="board-cell">')
+    expect(cell!.slice(0, cell!.indexOf('</Watching>'))).toMatch(/<Watching canAct=\{acting\}>\s*<Board /)
+    // Every wrapper before the cell is closed again, so the cell itself is never inert.
+    expect(before!.match(/<Watching /g)?.length ?? 0).toBe(before!.match(/<\/Watching>/g)?.length ?? 0)
+
+    const tip = read('../src/components/SystemTip.tsx')
+    expect(tip).toContain("svg?.closest<HTMLElement>('.board-cell')")
+    const heard = [...tip.matchAll(/(\w+)\.addEventListener\('(\w+)'/g)].map((m) => `${m[1]} ${m[2]}`)
+    expect(heard).toEqual(['cell pointermove', 'cell pointerleave', 'cell pointerdown'])
   })
 })

@@ -9,8 +9,11 @@
  * The tip is a fixed-position element portaled to the page, as the ambition chips' tooltips are,
  * because native `title` bubbles never appear in an embedded or streamed view. It shows after a
  * short dwell, so sweeping the pointer across the map to click something does not flash a tip at
- * every system, and a click puts it away until the pointer moves to another system. It listens on
- * the board's SVG itself, so following the pointer re-renders only the tip and not the board.
+ * every system, and a click puts it away until the pointer moves to another system. It listens for
+ * itself, so following the pointer re-renders only the tip and not the board.
+ *
+ * It listens on `.board-cell`, not on the map. A watcher's map is `inert` (`Watching`) and gets no
+ * events, so the pointer reaches the cell behind it. The tip only reads: the map stays closed.
  */
 
 import { system as systemInfo } from '@arcs/engine'
@@ -59,7 +62,8 @@ export function SystemTip({
 
   useEffect(() => {
     const svg = svgRef.current
-    if (svg === null) return
+    const cell = svg?.closest<HTMLElement>('.board-cell') ?? null
+    if (svg === null || cell === null) return
     let over: string | null = null
     let shown = false
     let timer: number | undefined
@@ -70,6 +74,11 @@ export function SystemTip({
     }
     const move = (e: PointerEvent): void => {
       if (e.pointerType === 'touch') return
+      // A hint's button lies on the map, and is not a system.
+      if (e.target instanceof Element && e.target.closest('button') !== null) {
+        leave()
+        return
+      }
       const ctm = svg.getScreenCTM()
       if (ctm === null) return
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
@@ -94,14 +103,14 @@ export function SystemTip({
     }
     // Put away by a click, and not shown again until the pointer reaches another system.
     const down = (): void => hide()
-    svg.addEventListener('pointermove', move)
-    svg.addEventListener('pointerleave', leave)
-    svg.addEventListener('pointerdown', down)
+    cell.addEventListener('pointermove', move)
+    cell.addEventListener('pointerleave', leave)
+    cell.addEventListener('pointerdown', down)
     return () => {
       window.clearTimeout(timer)
-      svg.removeEventListener('pointermove', move)
-      svg.removeEventListener('pointerleave', leave)
-      svg.removeEventListener('pointerdown', down)
+      cell.removeEventListener('pointermove', move)
+      cell.removeEventListener('pointerleave', leave)
+      cell.removeEventListener('pointerdown', down)
     }
   }, [svgRef])
 
