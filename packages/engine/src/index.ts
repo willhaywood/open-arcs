@@ -277,8 +277,10 @@ export interface NewGameOptions {
  * 45. The Hegemon is built for Act III, the first fate kept for it, with two grand ambitions in place
  *     of an objective, and its Act II Resolution card is applied (docs/30 PR L1).
  * 46. The Partisan is built for Act III, and its Act II Resolution card is applied (docs/30 PR L2).
+ * 47. The Planet Breaker is built for Act III, and its Act II Resolution card is applied (docs/30
+ *     PR L3).
  */
-export const RULES_VERSION = 46
+export const RULES_VERSION = 47
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

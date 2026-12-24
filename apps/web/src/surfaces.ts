@@ -684,13 +684,14 @@ const SUMMIT = [
 
 /**
  * Campaign: an event's stops, one after the dice, after each Blight Crisis, after each Fate Crisis
- * and after each Court Crisis (`EventStop`).
+ * and after each Court Crisis (`EventStop`). And Planet-Eater Loose's dice as it is secured, which
+ * Empath's Vision may roll again.
  *
- * The one option is to go on, and a button would carry that anywhere. What the surface is for is
- * the step itself: what was rolled, what the Blight dealt and to whom, what the card did. So it
- * is a panel beside the board, which stays in view and marks where the step happened.
+ * But for that, the one option is to go on, and a button would carry it anywhere. What the surface
+ * is for is the step itself: what was rolled, what the Blight dealt and to whom, what the card did.
+ * So it is a panel beside the board, which stays in view and marks where the step happened.
  */
-const EVENT = ['campaign/event-continue']
+const EVENT = ['campaign/event-continue', 'campaign/planet-eater-reroll']
 
 /**
  * What the bottom band's AskStrip draws as a row of labelled buttons.

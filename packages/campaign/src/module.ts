@@ -240,6 +240,7 @@ import {
   takesPrepare,
   takesResettle,
 } from './planet-breaker.js'
+import { performSecureEater, perform as performPlanetEater, rollForEater, securesEater } from './planet-eater.js'
 import {
   afterInitiative,
   partisan,
@@ -367,6 +368,7 @@ function secure(state: GameState, action: Action): RuleResult {
   if (securesCouncil(action)) return performSecureCouncil(state, action)
   if (securesIntrigue(state, action)) return performSecureIntrigue(state, action)
   if (securesStorms(state, action)) return performSecureStorms(state, action)
+  if (securesEater(state, action)) return performSecureEater(state, action)
   if (takesLore(state, action)) return performTakeLore(state, action)
   return StandardActionsModule.perform(state, action)
 }
@@ -379,6 +381,7 @@ function secure(state: GameState, action: Action): RuleResult {
 function ransack(state: GameState, action: Action): RuleResult {
   if (securesCouncil(action)) return trophiesTaken(state, action, performSecureCouncil(state, action))
   if (securesStorms(state, action)) return trophiesTaken(state, action, performSecureStorms(state, action))
+  if (securesEater(state, action)) return trophiesTaken(state, action, performSecureEater(state, action))
   const lore = takesLore(state, action)
   if (!lore && admiral(state) === undefined) return StandardActionsModule.perform(state, action)
   const result = lore ? performTakeLore(state, action) : StandardActionsModule.perform(state, action)
@@ -394,7 +397,11 @@ function trophiesTaken(before: GameState, action: Action, result: RuleResult): R
 function secured(state: GameState, asked: Action, take: (state: GameState, action: Action) => RuleResult): RuleResult {
   const action = withGuess(state, asked)
   const own = (s: GameState, a: Action): RuleResult => withOwnRefill(s, a, (t, b) => overseen(t, b, take(t, b)))
-  return beforeSecure(state, action) ?? withStorms(state, action, (s, a) => withLibrarians(s, a, own, advance))
+  return (
+    beforeSecure(state, action) ??
+    rollForEater(state, action) ??
+    withStorms(state, action, (s, a) => withLibrarians(s, a, own, advance))
+  )
 }
 
 /** Guild Overseers' When Secured, in the games that have it (`overseersSearch`). */
@@ -422,6 +429,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performHegemon,
   performPirate,
   performPlanetBreaker,
+  performPlanetEater,
   performPeacekeeper,
   performPacifist,
   performWarden,
@@ -791,8 +799,10 @@ const ACTIONS = {
       // (`liaisons.ts`), and Librarians, held by the taker, may add lore to the card that refilled
       // the slot (`librarians.ts`). An Armistice there has its agents moved before either
       // (`commonwealth.ts`). Passage Storms, there or attached to the card, gives its moves once
-      // the rest is done (`passage-storms.ts`). The Conspirator may refill the slot as the secure
-      // ends, and a Rival of theirs has their guess after everything (`conspirator.ts`).
+      // the rest is done (`passage-storms.ts`). Planet-Eater Loose is rolled for once the agents on
+      // it are settled, before all of these (`planet-eater.ts`). The Conspirator may refill the
+      // slot as the secure ends, and a Rival of theirs has their guess after everything
+      // (`conspirator.ts`).
       case 'action/secure':
         return secured(state, action, secure)
       case 'action/ransack':

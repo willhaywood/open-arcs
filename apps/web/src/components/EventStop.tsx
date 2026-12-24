@@ -15,6 +15,9 @@
  * columns: what the step is, what happened, and the way on. Every seat sees it, and the player
  * who rolled the dice sends the game on; at the Edicts' stops, the First Regent (docs/23
  * section 58), or whoever took the part under the Imperial Quorum.
+ *
+ * Planet-Eater Loose's roll as it is secured is no event, but it is a stop of the same kind: dice
+ * the whole table waits on, which its securer sends on (`packages/campaign/src/planet-eater.ts`).
  */
 
 import {
@@ -29,12 +32,13 @@ import {
   quorumCount,
 } from '@arcs/campaign'
 import type { BlightStrike, EventRoll, EventStep, Policy, QuorumCount } from '@arcs/campaign'
-import { courtCard, rulesOf } from '@arcs/engine'
+import { FACES, courtCard, rulesOf } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment } from 'react'
 
 import { POLICY_ART, empireArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
+import { dieArt } from '../dice-art.js'
 import {
   CRISIS_RULE,
   blightSum,
@@ -333,6 +337,46 @@ function CourtStep({
   )
 }
 
+/** Planet-Eater Loose secured: the skirmish dice, and what the hits come to. */
+function SubdueStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'subdue' }> }): JSX.Element {
+  const name = courtCard(step.card).name
+  return (
+    <div className="es-court">
+      <img
+        className="es-card"
+        src={courtArt(step.card, state)}
+        alt={name}
+        onError={(e) => {
+          ;(e.target as HTMLImageElement).style.display = 'none'
+        }}
+      />
+      <div className="es-court-body">
+        <p className="es-why">
+          <strong>When Secured.</strong> A skirmish die for each agent on it, whoever's they are. It takes{' '}
+          {plural(step.needs, 'hit')} to send it back into the Court deck.
+        </p>
+        <h3 className="es-h">The roll</h3>
+        <p className="es-skirmish">
+          {step.rolls.map(({ die, face }, i) => (
+            <img key={i} src={dieArt(die, face)} alt={FACES[die][face - 1]!.hits > 0 ? 'Hit' : 'Blank'} />
+          ))}
+        </p>
+        <p className="es-next">
+          {plural(step.hits, 'hit')}.{' '}
+          {step.hits < step.needs ? (
+            'It stays in the Court, and the agents on it stay too.'
+          ) : (
+            <>
+              <Who faction={step.faction} /> gains 3 Power and draws the bottom card of the action discard pile, and{' '}
+              {name} is buried.
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /** What each part of an enforced Policy does, in short. */
 const EDICT_RULE: Readonly<Record<'demand' | 'action', Readonly<Record<Policy, string>>>> = {
   demand: {
@@ -505,6 +549,8 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
       return { title: `Fate Crisis: ${courtCard(step.card).name}`, sub: step.of > 1 ? `${step.at} of ${step.of}` : undefined }
     case 'court':
       return { title: `Court Crisis: ${courtCard(step.card).name}`, sub: undefined }
+    case 'subdue':
+      return { title: courtCard(step.card).name, sub: undefined }
     case 'edict': {
       // The Imperial Quorum resolves all three parts, and Govern the Imperial Reach two or the change alone.
       const parts = step.by === undefined ? 2 : 3
@@ -545,9 +591,9 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         {/*
          * The engine never stops on the Crises without a roll. If it did, the way on is still drawn.
          * The Edicts' stops have no dice: the Council's Edicts are chosen, and the roll held then
-         * is an earlier event's.
+         * is an earlier event's. So is the one held at Planet-Eater Loose's, which shows its own.
          */}
-        {step !== undefined && step.kind !== 'edict' && step.kind !== 'act-blight' && roll !== undefined ? (
+        {step !== undefined && !['edict', 'act-blight', 'subdue'].includes(step.kind) && roll !== undefined ? (
           <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} />
         ) : null}
         {/* A new act's setup rolls the event die for its symbol alone. */}
@@ -561,11 +607,12 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         {step?.kind === 'roll' && roll !== undefined ? <RollStep state={state} step={step} roll={roll} /> : null}
         {step?.kind === 'blight' ? <BlightStep step={step} /> : null}
         {step?.kind === 'court' || step?.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
+        {step?.kind === 'subdue' ? <SubdueStep state={state} step={step} /> : null}
         {step?.kind === 'edict' ? <EdictStep state={state} step={step} /> : null}
         {step?.kind === 'act-blight' ? <ActBlightStep state={state} step={step} /> : null}
       </div>
       <div className="es-foot">
-        {/* Never offered beside going on. Drawn all the same: an option with no control is a stuck game. */}
+        {/* Empath's Vision's reroll, on Planet-Eater Loose's roll. Nothing else is offered beside going on. */}
         {others.map((a, i) => (
           <button key={`o${i}`} className="ghost" onClick={() => store.apply(a)}>
             {String(a['label'] ?? a.type)}

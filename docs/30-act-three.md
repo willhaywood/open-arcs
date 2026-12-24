@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8, L1 and L2 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L3 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -870,6 +870,31 @@ In every PR, beside the full test run and the typecheck:
   `power-bloc-council.json`, `power-bloc-strike.json`, `power-bloc-one.json` and
   `power-bloc-both.json`, games of three with no option.
 
+**PR L3** (rules version 47), the Planet Breaker, in `planet-eater.ts` beside `planet-breaker.ts`:
+
+- **A break is one function** (`breakPlanet`), Breaking Worlds' four steps. The Hammer's own break
+  adds what is a player's harm: the loss of membership and the Outrage of harm in a Fief.
+  Planet-Eater Loose's Crisis does the four steps alone.
+- **Six tokens, six broken planets** (`noTokenLeft`), for the Hammer and the Crisis both. After six,
+  Prepare is not offered.
+- **The second roll is the card's own.** Crises after it read the event's roll. The die itself shows
+  the new symbol, so the Twisted Passage's exits move with it.
+- **When Secured it rolls a die for every agent on it, whoever's they are**, up to the six there
+  are, as the card says "per agent here". A ransack rolls too. The dice stop the game for the table
+  to see.
+- **With fewer than 3 hits nothing moves**: the card and every agent stay. A card attached to it is
+  taken either way, by the rule on attached cards (p27).
+- **Empath's Vision** rolls the blank dice again, once, where it could make the hits.
+- **Buried means refilled first**, so the card buried is not what refills the slot.
+- **The failed side** takes the Planet Hammer from whoever has it by then. A planet broken in Act II
+  stays broken, with its pieces on Breaking Worlds.
+- **On the screen:** the roll is in the event panel, by the dice's own faces, with the hits it
+  takes. The Secure window says beforehand that the card is rolled for and may stay. The grand
+  ambitions are read on the board's bar as the Hegemon's are.
+- **Saves:** `planet-eater-setup.json`, `planet-eater-one.json`, `planet-eater-both.json`,
+  `planet-eater-loose.json`, `planet-eater-secure.json` and `planet-eater-roll.json`, games of three
+  with no option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1447,17 +1472,18 @@ Broken World token makes each player Provoke Outrage of that planet's type. No c
 3. **A city on a Flagship board is not on the map** (the note to the Steward's errata, section
    8.1).
 4. **Six tokens, six broken planets** across Acts II and III, as the tokens are two-sided. The
-   fate's PR checks that the Act II build holds to six. The reference does not.
-5. **Break World is harm at its planet**, for Empathy for All (the FAQ) and for Ceasefires.
+   Act II build did not hold to six, and does from PR L3. The reference does not.
+5. **Break World is harm at its planet**, for Empathy for All (the FAQ) and for Ceasefires. Neither
+   is built yet, so their PRs read the Hammer's break as harm. Planet-Eater Loose's is nobody's.
 6. **The Act II objective ends with its act**, from rules version 43
    (`BREAKER_ENDS_WITH_ACT_TWO_FROM`). Before it, a player who had been the Planet Breaker went on
    taking Hammer Fragments in Act III, 1 each to their new fate's objective, and a planet they broke
    gave it 6. Seen in a random game for PR C7. Now the Fragments are off the map in Act III, as the
    failed side takes them (section 5.2) and the completed side has none left, and a break advances
-   nothing. **Still for this PR**: the rest of the failed side. Until it is applied, a player who
-   failed with all six Fragments keeps the Planet Hammer and can break planets with it.
+   nothing. The rest of the failed side is applied from rules version 47. In a game begun before it,
+   a player who failed with all six Fragments keeps the Planet Hammer and can break planets with it.
 
-**Screens.** Nothing new beyond the grand ambition rows.
+**Screens.** The grand ambition rows, and Planet-Eater Loose's dice in the event panel.
 
 ### 7.4 The Pirate (F12)
 

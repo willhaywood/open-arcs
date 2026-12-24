@@ -48,6 +48,7 @@ import {
   OVERLORD_SYCOPHANTS,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  PLANET_EATER_LOOSE,
   PLANET_HAMMER,
   REDEEMER_RELIC_FENCE,
   REFUGEES,
@@ -558,13 +559,23 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       { id: BREAKING_WORLDS, name: 'Breaking Worlds' },
     ],
     gained: [{ id: PLANET_HAMMER, name: 'Planet Hammer', when: 'with the sixth Hammer Fragment' }],
-    toCourt: REFUGEES.map((id) => ({
-      id,
-      name: courtCard(id).name,
-      when: `when a ${courtCard(id).suit ?? ''} planet is broken`,
-    })),
+    toCourt: [
+      ...REFUGEES.map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: `when a ${courtCard(id).suit ?? ''} planet is broken`,
+      })),
+      // What its Act II Resolution card carries into Act III (`planet-eater.ts`).
+      {
+        id: PLANET_EATER_LOOSE,
+        name: courtCard(PLANET_EATER_LOOSE).name,
+        when: 'at the end of Act II, with the objective failed',
+      },
+    ],
     advances: ['1 for each Hammer Fragment taken from the map', '6 for a planet broken with the Planet Hammer'],
     when: 'at any time',
+    // Its setup gives it no card.
+    last: { objective: 'Break the Worlds of the Reach', cards: [] },
   },
   pirate: {
     name: 'Pirate',

@@ -981,8 +981,8 @@ describe('the fate reader', () => {
       ['Uncovering Clues', 'f09/f09-02.webp', "the Pathfinder's own ability"],
       ['Clues to the Portal', 'f09/f09-03.webp', "held by the player to the Pathfinder's right"],
     ])
-    // The Planet Breaker's Guild card, both sides of its ability card, the lore it gains in play, and
-    // the Refugees cards it sends into the Court.
+    // The Planet Breaker's Guild card, both sides of its ability card, the lore it gains in play,
+    // the Refugees cards it sends into the Court, and the card its Resolution does.
     expect(
       fateFaces('planet-breaker', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
@@ -998,6 +998,7 @@ describe('the fate reader', () => {
       ['Deadworld Refugees', 'f11/f11-07.webp', 'into the Court when a Weapon planet is broken'],
       ['Lostworld Refugees', 'f11/f11-08.webp', 'into the Court when a Relic planet is broken'],
       ['Heartworld Refugees', 'f11/f11-09.webp', 'into the Court when a Psionic planet is broken'],
+      ['Planet-Eater Loose', 'f11/f11-11.webp', 'into the Court at the end of Act II, with the objective failed'],
     ])
     expect(fateFaces('pirate', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
       ['Objective', 'f12/f12-01b.webp'],

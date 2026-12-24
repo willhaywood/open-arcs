@@ -38,6 +38,7 @@ import {
   IMPERIAL_DEFECTORS,
   Location,
   PASSAGE_STORMS,
+  PLANET_EATER_LOOSE,
   POLITICAL_INTRIGUE,
   SWORN_GUARDIANS,
   StandardActionsModule,
@@ -96,6 +97,7 @@ import { armisticeSecured } from './commonwealth.js'
 import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
+import { eaterCrisis } from './planet-eater.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
@@ -617,6 +619,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       const { state: struck, uncovered } = terrorStrikes(opened)
       return { state: leaveRow(struck, slot, terrorIntoDeck), continue: C.then(settledFirst(uncovered, report)) }
     }
+    case PLANET_EATER_LOOSE:
+      // The Planet Breaker's, which stays in the Court (`planet-eater.ts`).
+      return { state: eaterCrisis(opened), continue: C.then(report) }
     case POLITICAL_INTRIGUE:
       return { state: buryFromRow(politicalCrisis(opened), slot), continue: C.then(report) }
     case UNSTABLE_HARVESTER:

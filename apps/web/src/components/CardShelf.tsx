@@ -27,7 +27,7 @@
  * anticipated is just the shelf staying open.
  */
 
-import { armisticeAt, seatCities } from '@arcs/campaign'
+import { EATER_HITS, armisticeAt, seatCities, securesEater } from '@arcs/campaign'
 import { courtCard } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useState } from 'react'
@@ -193,6 +193,14 @@ export function armisticeNote(state: GameState, actions: readonly Action[]): str
     : ''
 }
 
+/** Planet-Eater Loose is rolled for, and may stay, with its agents. */
+export function eaterNote(state: GameState, actions: readonly Action[]): string {
+  const loose = actions.some((a) => (a.type === 'action/secure' || a.type === 'action/ransack') && securesEater(state, a))
+  return loose
+    ? ` Planet-Eater Loose is rolled for first, a skirmish die for each agent on it: with fewer than ${EATER_HITS} hits, it and its agents stay.`
+    : ''
+}
+
 export function CardShelf({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
   const [reading, setReading] = useState<string | null>(null)
   const drag = useModalDrag()
@@ -304,7 +312,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
         <p className="da-note">
           {copy.note}
           {noSeatNote(state, items[0]!.action)}
-          {armisticeNote(state, items.map((i) => i.action))} Use the magnifier to read a card without acting on it.
+          {armisticeNote(state, items.map((i) => i.action))}
+          {eaterNote(state, items.map((i) => i.action))} Use the magnifier to read a card without acting on it.
         </p>
       </div>
 

@@ -206,7 +206,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2196,6 +2196,51 @@ describe('the Magnate\'s saves', () => {
       const result = grandResults(scored).find((x) => x.faction === 'red')!
       expect([result.tests.filter((t) => t.met).length, result.power], file).toEqual([met, power])
     }
+  })
+
+  it('the Planet Breaker in Act III: the setup, one grand ambition and both, and Planet-Eater Loose after a failure', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const { fates } = campaignState(result.state)
+      return { result, actions: result.continue.actions, who: result.state.factions.find((f) => fates[f] === 'planet-breaker') }
+    }
+    const answered = (at: { result: RuleResult; actions: readonly Action[] }, found: (after: GameState) => boolean): GameState =>
+      at.actions.map((a) => applyExternal(at.result, a, registry).state).find(found)!
+    const PLANET_EATER = 'f11-11'
+    const slotOf = (state: GameState): number =>
+      slotsInCourt(state).find((n) => contentsOf(state.courtCards, CourtPile.slot(n))[0] === PLANET_EATER)!
+
+    const setup = asked('planet-eater-setup.json')
+    const begun = answered(setup, (state) => state.log.some((l) => l.includes('is the Planet Breaker: Break the Worlds of the Reach')))
+    expect([begun.act, setup.who, objectiveOf(begun, 'red')]).toEqual([3, 'red', undefined])
+    expect([hasLore(begun, 'red', PLANET_HAMMER), brokenWorlds(begun).length > 0]).toEqual([true, true])
+
+    for (const [file, met, power] of [['planet-eater-one.json', 1, 3], ['planet-eater-both.json', 2, 4]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const scored = answered(chapter, (x) => grandResults(x) !== before && grandResults(x).length > 0)
+      const [result] = grandResults(scored)
+      expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power], file).toEqual([chapter.who, met, power])
+    }
+
+    const loose = asked('planet-eater-loose.json')
+    const { step } = campaignState(loose.result.state)
+    expect(step).toMatchObject({ kind: 'court', card: PLANET_EATER })
+    expect(brokenWorlds(loose.result.state)).toEqual(expect.arrayContaining([...(step as { systems: readonly SystemId[] }).systems]))
+    expect(slotOf(loose.result.state)).toBe((step as { slot: number }).slot)
+
+    const secure = asked('planet-eater-secure.json')
+    const slot = slotOf(secure.result.state)
+    const agents = contentsOf(secure.result.state.figures, Location.court(slot)).length
+    const rolled = applyExternal(secure.result, secure.actions.find((a) => a.type === 'action/secure' && a['slot'] === slot)!, registry)
+    expect(campaignState(rolled.state).step).toMatchObject({ kind: 'subdue', needs: 3 })
+    expect((campaignState(rolled.state).step as { rolls: readonly unknown[] }).rolls).toHaveLength(agents)
+
+    const roll = asked('planet-eater-roll.json')
+    expect(campaignState(roll.result.state).step).toMatchObject({ kind: 'subdue', hits: 3, needs: 3 })
+    const buried = applyExternal(roll.result, roll.actions[0]!, registry).state
+    expect(contentsOf(buried.courtCards, CourtPile.deck()).at(-1)).toBe(PLANET_EATER)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

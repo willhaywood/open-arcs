@@ -20,7 +20,10 @@ export function readOn(result: RuleResult, registry: RuleRegistry): RuleResult {
     if (ask.kind !== 'ask') return next
     const on = ask.actions.find((a) => a.type === EVENT_CONTINUE)
     if (on === undefined) return next
-    if (ask.actions.length !== 1) throw new Error('a stop offers something besides going on')
+    // Planet-Eater Loose's roll as it is secured, which is no event's, may be rolled again.
+    if (ask.actions.length !== 1 && campaignState(next.state).step?.kind !== 'subdue') {
+      throw new Error('a stop offers something besides going on')
+    }
     next = applyExternal(next, on, registry)
   }
 }

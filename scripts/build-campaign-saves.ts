@@ -50,6 +50,7 @@ import { join } from 'node:path'
 import {
   CHAPTERS_IN_ACT,
   COUNCIL_SLOT,
+  EATER_HITS,
   EVENT_CONTINUE,
   FATE,
   armisticeAt,
@@ -133,6 +134,7 @@ import {
   Location,
   MATERIAL_LIAISONS,
   PASSAGE_STORMS,
+  PLANET_EATER_LOOSE,
   PLANET_HAMMER,
   PLOT_TO_KIDNAP,
   PSIONIC_LIAISONS,
@@ -2101,6 +2103,89 @@ function powerBloc(): Parked[] {
     }
   }
   throw new Error(`not every stop of the kept Partisan's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/** The Planet Breaker kept into Act III. */
+const BREAKER: FateId = 'planet-breaker'
+
+/**
+ * The seeded player, but the Planet Breaker plays as `hammering` has them, or in every third game
+ * plays as anyone else and so fails; and anyone goes after Planet-Eater Loose while it is in the
+ * Court, with 3 agents or more on it before they secure it.
+ */
+function breakingThrough(ask: Ask, state: GameState, seed: number, i: number): Action {
+  const loose = slotsInCourt(state).find((n) => contentsOf(state.courtCards, CourtPile.slot(n))[0] === PLANET_EATER_LOOSE)
+  if (loose !== undefined) {
+    const manned = contentsOf(state.figures, Location.court(loose)).length >= EATER_HITS
+    const at = (type: string): Action | undefined => ask.actions.find((a) => a.type === type && a['slot'] === loose)
+    const taking = (action: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === action)
+    const next = manned
+      ? (at('action/secure') ?? at('action/influence') ?? taking('Secure') ?? taking('Influence'))
+      : (at('action/influence') ?? taking('Influence'))
+    if (next !== undefined) return next
+  }
+  return seed % 3 === 0 || state.act < 2 ? summiteer(ask, seed, i) : hammering(ask, state, planetBreakerOf(state), seed, i)
+}
+
+/**
+ * The Planet Breaker kept into Act III (docs/30 PR L3), in games of three where they complete Act
+ * II's objective. The stops are the answer that sets them up, and the ends of a chapter that
+ * fulfills one grand ambition and of one that fulfills both. The others are from games where they
+ * failed, with Planet-Eater Loose in the Court: its Crisis that broke a planet; a Secure of it on
+ * offer; and the dice for it on show, with the hits.
+ */
+function brokenWorldsKept(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'one', 'both', 'loose', 'secure', 'roll'].map((stop) => `planet-eater-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const fails = seed % 3 === 0
+    if (files.slice(fails ? 3 : 0, fails ? 6 : 3).every((file) => found.has(file))) continue
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let r = startGame(options, registry)
+    let breaker: FactionId | undefined
+    for (let i = 0; i < 4 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+      const ask = r.continue
+      const last = r
+      const park = (stop: string, what: string): void => {
+        const file = `planet-eater-${stop}.json`
+        if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+      }
+      const when = `Act III, chapter ${r.state.chapter}`
+      const choice = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === BREAKER)
+      if (r.state.act === 2) breaker = r.state.factions.find((f) => campaignState(r.state).fates[f] === BREAKER)
+      // A game with nothing to find in it: nobody drew the fate, or it did not go as meant.
+      if (r.state.act === 2 && breaker === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') break
+      if (r.state.act === 3 && resolutionOf(r.state, breaker!)?.completed === fails) break
+      const step = campaignState(r.state).step
+      if (step?.kind === 'court' && step.card === PLANET_EATER_LOOSE && (step.systems ?? []).length > 0) {
+        park('loose', `${when}: the Court Crisis of Planet-Eater Loose, which broke ${step.systems!.join(' and ')}`)
+      }
+      if (step?.kind === 'subdue') {
+        park('roll', `${when}: the dice of ${step.faction}, who secured Planet-Eater Loose: ${step.hits} of the ${step.needs} hits it takes`)
+      }
+      const at = ask.actions.find((a) => a.type === 'action/secure' && contentsOf(r.state.courtCards, CourtPile.slot(a['slot'] as number))[0] === PLANET_EATER_LOOSE)
+      if (at !== undefined) {
+        const agents = contentsOf(r.state.figures, Location.court(at['slot'] as number)).length
+        if (agents >= EATER_HITS) park('secure', `${when}: ${ask.faction} is at a Secure with Planet-Eater Loose on offer, and ${agents} agents on it`)
+      }
+      const answer = choice ?? breakingThrough(ask, r.state, seed, i)
+      r = applyExternal(r, answer, registry)
+      const said = r.state.log.slice(last.state.log.length)
+      const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+      if (said.some((line) => /is the Planet Breaker: Break the Worlds/.test(line))) {
+        park('setup', `Act III's setup in a game of three: ${press} sets up ${breaker}, the Planet Breaker, whose Act II objective is complete`)
+      }
+      const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+      if (paid !== undefined && r.continue.kind !== 'gameOver') {
+        const [, how, power] = paid as unknown as [string, string, string]
+        park(how, `the end of ${when}: ${press} scores it, and ${breaker}, the Planet Breaker, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+      }
+      if (found.size === files.length) return files.map((file) => found.get(file)!)
+    }
+  }
+  throw new Error(`not every stop of the kept Planet Breaker's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4555,7 +4640,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -4968,6 +5053,13 @@ const readme = [
   'the Imperial Council, and in `power-bloc-council.json` secure the Council to have the Rivals resolve',
   'it. `power-bloc-strike.json` is the Crisis of Terror Strike: the panel lists what it destroyed. In',
   '`power-bloc-one.json` and `power-bloc-both.json` the answer the table names ends the chapter.',
+  '',
+  'The `planet-eater-` games are games of three with a Planet Breaker in Act II. In the first three',
+  'they completed the objective and kept the fate: in `planet-eater-setup.json` the next click sets',
+  'them up for Act III, and in `planet-eater-one.json` and `planet-eater-both.json` the answer the',
+  'table names ends the chapter. In the others they failed, and Planet-Eater Loose is in the Court.',
+  '`planet-eater-loose.json` is its Crisis, with the planet it broke. In `planet-eater-secure.json`',
+  'secure it to roll a die for each agent on it, and `planet-eater-roll.json` shows such a roll.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

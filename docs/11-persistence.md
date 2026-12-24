@@ -342,6 +342,12 @@ Act III for the Partisan. An agent on an Outrage slot now goes back to its own c
 the Outrage is cleared. Before Sower of Division every such agent was the slot's own player's, so
 no older journal changes.
 
+Version 47 builds the Planet Breaker for Act III ([30](30-act-three.md) section 7.3) and applies its
+Act II Resolution card, both sides. A game under 46 or before goes on saying that card is not
+applied, and has no Act III for the Planet Breaker. One change takes no version: the Planet Hammer
+can no longer Prepare once six planets are broken, as there are six tokens. No recorded game comes
+near a seventh.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

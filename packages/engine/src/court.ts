@@ -127,6 +127,12 @@ export const AGAINST_HEGEMONY = 'f10-09'
  * Union and Arms Union of the other side (f06-22, f06-23) print the base game's.
  */
 export const TERROR_STRIKE = 'f06-20'
+/**
+ * Planet-Eater Loose, a card the Planet Breaker's Act II Resolution card carries into Act III with
+ * its objective failed (docs/30 section 5.2). It may stay in the Court when secured, and its Crisis
+ * breaks a planet, so it is the mode's to resolve.
+ */
+export const PLANET_EATER_LOOSE = 'f11-11'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -537,6 +543,8 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Partisan's (f06-18), into Act III: a card of its own, printed twice.
   terrorStrike,
   { ...terrorStrike, id: 'f06-21', printingOf: TERROR_STRIKE },
+  // The Planet Breaker's (f11-10), into Act III.
+  vox(PLANET_EATER_LOOSE, 'Planet-Eater Loose'),
 ]
 
 /**
