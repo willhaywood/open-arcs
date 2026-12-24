@@ -24,6 +24,7 @@ import {
   FATE_VOX,
   Location,
   PASSAGE_STORMS,
+  attachedCards,
   contentsOf,
   courtSlots,
   parseFigureId,
@@ -97,12 +98,14 @@ export function hasCrisis(card: string): boolean {
 }
 
 /**
- * The Vox cards in the Court, left to right, and Passage Storms after the card it is attached to.
+ * The Vox cards in the Court, left to right, and after a card those attached to it: the Diplomatic
+ * Fiasco Guilds Decry Terror put on the Council (`terror.ts`), and Passage Storms last.
  */
 function voxInCourt(state: GameState): string[] {
   const storms = stormsAttachedAt(state)
   return [0, ...courtSlots(state.factions.length)].flatMap((slot) => [
     ...contentsOf(state.courtCards, CourtPile.slot(slot)).slice(0, 1).filter(hasCrisis),
+    ...attachedCards(state, slot).filter((card) => card !== PASSAGE_STORMS && hasCrisis(card)),
     ...(storms === slot ? [PASSAGE_STORMS] : []),
   ])
 }

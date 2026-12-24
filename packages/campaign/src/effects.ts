@@ -167,7 +167,11 @@ export function applyEffects(state: GameState, faction: FactionId, fate: FateId,
         break
       }
       case 'edict': {
-        if (e.on) throw new Error(`the ${e.named} edict has no rules to bring it into the booklet yet`)
+        if (e.on) {
+          const edicts = campaignState(next).edicts ?? []
+          if (!edicts.includes(e.id)) next = withCampaignState(next, { edicts: [...edicts, e.id] })
+          break
+        }
         const scrapped = campaignState(next).scrappedEdicts ?? []
         if (!scrapped.includes(e.id)) next = withCampaignState(next, { scrappedEdicts: [...scrapped, e.id] })
         break

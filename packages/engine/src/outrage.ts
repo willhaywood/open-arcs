@@ -215,12 +215,13 @@ export function clearOutrage(
   const held = outragedResources(state, faction)
   const next = held.filter((r) => !types.includes(r))
   if (next.length === held.length) return state
-  // Each cleared slot's agent goes back to the supply. A slot still owed its agent holds none,
+  // Each cleared slot's agent goes back to its owner's supply, who is another player where a mode
+  // let one put it there: the campaign's Sower of Division. A slot still owed its agent holds none,
   // and clearing it ends the debt; an agent back here pays a slot still owed (`settleOwedAgents`).
   let figures = state.figures
   for (const r of held.filter((t) => types.includes(t))) {
     for (const agent of contentsOf(figures, Location.outrage(faction, r))) {
-      figures = move(figures, agent, Location.reserve(faction))
+      figures = move(figures, agent, Location.reserve(parseFigureId(agent).color))
     }
   }
   return {

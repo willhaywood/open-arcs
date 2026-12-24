@@ -11,8 +11,8 @@
  * leader is ringed only when genuinely ahead and a tie is shown as a tie.
  */
 
-import { ARMISTICES } from '@arcs/campaign'
-import { CourtPile, PASSAGE_STORMS, contentsOf, courtSlots } from '@arcs/engine'
+import { ARMISTICES, DIPLOMATIC_FIASCO } from '@arcs/campaign'
+import { CourtPile, PASSAGE_STORMS, contentsOf, courtSlots, rulesOf } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 import { useState } from 'react'
 
@@ -33,6 +33,12 @@ export function attachedNote(id: string, name: string): string {
     return (
       `${name}: whoever secures this card may move ships from the Twisted Passage to any planets, and it ` +
       'stays in the Court. In a Court Crisis here it hits each piece in the Twisted Passage.'
+    )
+  }
+  if (rulesOf(id) === DIPLOMATIC_FIASCO) {
+    return (
+      `${name}: whoever secures this card takes it too, and it is buried once each of their Rivals with more Guild ` +
+      'cards than agents in supply has discarded Guild cards to match. In a Court Crisis here every player does.'
     )
   }
   return ARMISTICES.includes(id)

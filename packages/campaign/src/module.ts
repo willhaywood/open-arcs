@@ -11,10 +11,12 @@ import {
   BACK,
   BattleModule,
   Continue as C,
+  SOWER_OF_DIVISION,
   StandardActionsModule,
   StartChapter,
   TurnModule,
   UNHANDLED,
+  hasLore,
   unhandled,
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
@@ -55,6 +57,7 @@ import {
   isBlightLooms,
   isCampaignSong,
   performBloomDestroy,
+  performBuryAttached,
   performBurySlot,
   performCouncil,
   performCouncilCrises,
@@ -248,6 +251,8 @@ import {
   takesSpy,
 } from './partisan.js'
 import { afterCardPlayed, performHeroClear, performPeoplesHero } from './peoples-hero.js'
+import { afterSurpassed, perform as performSower } from './sower.js'
+import { perform as performTerror } from './terror.js'
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
@@ -427,6 +432,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performSurvivalist,
   performKeptCaptives,
   performHappyHosts,
+  performSower,
+  performTerror,
   performJudge,
   performGateWraith,
   performPassageStorms,
@@ -680,13 +687,15 @@ const ACTIONS = {
       // A round's end and a pass may move the initiative marker, which the Partisan's objective
       // counts (`partisan.ts`). Without a Partisan, both are as they were. At a round's end The
       // Young Light and The Prodigal One come back first, before the base rules end the round and
-      // so before its Crises (`young-light.ts`).
+      // so before its Crises (`young-light.ts`), and Sower of Division's holder may be asked once
+      // the marker has moved (`sower.ts`).
       case 'round/end': {
         const back = returnPlaced(state)
         const ended =
           back === state ? performRoundEnd(state, action) : orBase(back, action, performRoundEnd(back, action))
-        if (partisan(state) === undefined) return ended
-        return afterInitiative(back, orBase(back, action, ended), advance)
+        const sower = state.factions.some((f) => hasLore(state, f, SOWER_OF_DIVISION))
+        if (partisan(state) === undefined && !sower) return ended
+        return afterSurpassed(back, afterInitiative(back, orBase(back, action, ended), advance))
       }
       case 'turn/pass':
         if (partisan(state) === undefined) return unhandled(state)
@@ -1004,6 +1013,8 @@ const ACTIONS = {
         return performStormsCrisis(state, action)
       case 'campaign/bury-slot':
         return performBurySlot(state, action)
+      case 'campaign/bury-attached':
+        return performBuryAttached(state, action)
       case 'campaign/fiasco':
         return performFiasco(state, action)
       case 'campaign/fiasco-discard':

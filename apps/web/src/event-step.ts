@@ -139,6 +139,12 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   'f06-13': "Every player provokes Outrage of the rolled planet's type. Then the card is discarded.",
   'f06-14': "Every player provokes Outrage of the rolled planet's type. Then the card is discarded.",
   ...Object.fromEntries(
+    ['f06-20', 'f06-21'].map((id) => [
+      id,
+      'Every damaged piece at a planet of a type any player has Outraged is destroyed, and nobody takes it as a Trophy. Then the card is shuffled into the Court deck.',
+    ]),
+  ),
+  ...Object.fromEntries(
     ['f02-05', 'f02-06', 'f02-07'].map((id) => [
       id,
       'Every player gives a Favor to the player on their left (Arrow), their right (Hex), or both (Crescent). Then the card is buried.',

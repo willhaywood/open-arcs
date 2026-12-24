@@ -557,12 +557,18 @@ describe('the Partisan kept for Act II', () => {
     const sheet = fateSheet(partisan(), 'red')
     expect(sheet).toMatchObject({ act: 2, objective: 'Show Your Leadership', left: 7, start: 12 })
     const faces = fateFaces('partisan', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
-    expect(faces.slice(0, 6)).toEqual([
+    const [won, lost] = ['of Act II, with the objective complete', 'of Act II, with the objective failed']
+    expect(faces.slice(0, 11)).toEqual([
       ['Objective', 'f06/f06-15b.webp', undefined],
       ['Fate card', 'fate/fate06.webp', undefined],
       ['Setup', 'f06/f06-15a.webp', undefined],
       ["People's Hero", 'f06/f06-17.webp', 'held by red'],
       ['Partisan Seizing', 'f06/f06-16.webp', 'a law in force for every player'],
+      ['Guilds Decry Terror', 'f06/f06-19.webp', `an edict in the rules booklet from the end ${won}`],
+      ['Terror Strike', 'f06/f06-20.webp', `into the Court at the end ${won}`],
+      ['Terror Strike', 'f06/f06-21.webp', `into the Court at the end ${won}`],
+      ['Spacing Union', 'f06/f06-22.webp', `into the Court at the end ${lost}`],
+      ['Arms Union', 'f06/f06-23.webp', `into the Court at the end ${lost}`],
       ['Informants', 'f06/f06-02.webp', 'out of the game'],
     ])
     expect(faces.filter(([label]) => label === 'Partisan Seizing')).toHaveLength(1)

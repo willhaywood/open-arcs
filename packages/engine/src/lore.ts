@@ -173,6 +173,12 @@ export const VOW_OF_FAIRNESS = 'f24-02'
 export const CATAPULT_OVERDRIVE = 'f22-02'
 
 /**
+ * Sower of Division, the lore of a Partisan kept for Act III. The Outrage slot of a Rival its
+ * holder may put an agent on is the campaign's to resolve (docs/30 section 8.6).
+ */
+export const SOWER_OF_DIVISION = 'f06-25'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -195,6 +201,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(VOW_OF_SURVIVAL, 'Vow of Survival', 'fate'),
   lore(CATAPULT_OVERDRIVE, 'Catapult Overdrive', 'fate'),
   lore(VOW_OF_FAIRNESS, 'Vow of Fairness', 'fate'),
+  lore(SOWER_OF_DIVISION, 'Sower of Division', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

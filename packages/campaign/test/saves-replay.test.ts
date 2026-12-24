@@ -43,6 +43,7 @@ import {
   SPORE_SHIPS,
   SYCOPHANTS,
   TWISTED_PASSAGE,
+  SOWER_OF_DIVISION,
   VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   WELL_OF_EMPATHY,
@@ -76,7 +77,9 @@ import {
   ADVOCATES_DEMAND,
   BUNKERS_LAW,
   CAPTIVE_RELEASE,
+  COUNCIL_SLOT,
   EVENT_CONTINUE,
+  GUILDS_DECRY_TERROR,
   JUDGE_SETS_AGENDA,
   FATE_SETS,
   FEUDAL_LAW,
@@ -145,6 +148,7 @@ import {
   UNDER_BREAKING_WORLDS,
   slipstreamReady,
   slotLabel,
+  sowable,
   spawnSystems,
   wellTokens,
   witnessSystems,
@@ -202,7 +206,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2142,6 +2146,56 @@ describe('the Magnate\'s saves', () => {
     expect(against.who).toBeUndefined()
     const banner = against.actions.find((a) => a.type === 'campaign/hegemony-take')!
     expect(bannersOnMap(take(against, banner).state)).toBe(bannersOnMap(against.result.state) - 1)
+  })
+
+  it('the Partisan in Act III: the setup, Sower of Division, the edict, the Council with its Fiasco, Terror Strike, one grand ambition and both', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      expect([result.state.factions.length, campaignState(result.state).fates['red']], file).toEqual([3, 'partisan'])
+      return { result, actions: result.continue.actions, asks: result.continue.faction }
+    }
+    const take = (at: { result: RuleResult }, a: Action): RuleResult => applyExternal(at.result, a, registry)
+    /** The first answer after which `found` holds, which is the one the README's table names. */
+    const answered = (at: { result: RuleResult; actions: readonly Action[] }, found: (after: GameState) => boolean): GameState =>
+      at.actions.map((a) => take(at, a).state).find(found)!
+
+    const setup = asked('power-bloc-setup.json')
+    const begun = answered(setup, (state) => hasLore(state, 'red', SOWER_OF_DIVISION))
+    expect([begun.act, objectiveOf(begun, 'red')]).toEqual([3, undefined])
+    expect(campaignState(begun).edicts).toContain(GUILDS_DECRY_TERROR)
+
+    const sow = asked('power-bloc-sow.json')
+    const slots = sow.actions.filter((a) => a.type === 'campaign/sow')
+    expect([sow.asks, slots.length, sowable(sow.result.state, 'red').length]).toEqual(['red', 8, 8])
+    const { rival, resource } = slots[0] as unknown as { rival: FactionId; resource: Resource }
+    expect(take(sow, slots[0]!).state.outraged[rival]).toContain(resource)
+
+    const decry = asked('power-bloc-decry.json')
+    expect(attachedCards(decry.result.state, COUNCIL_SLOT)).toEqual([])
+    const attached = answered(decry, (state) => attachedCards(state, COUNCIL_SLOT).length > 0)
+    expect([attachedCards(attached, COUNCIL_SLOT), campaignState(attached).council]).toEqual([['cc13'], 'in session'])
+
+    const council = asked('power-bloc-council.json')
+    expect(attachedCards(council.result.state, COUNCIL_SLOT)).toEqual(['cc13'])
+    const secured = take(council, council.actions.find((a) => a.type === 'action/secure' && a['slot'] === COUNCIL_SLOT)!).state
+    expect([attachedCards(secured, COUNCIL_SLOT), campaignState(secured).councilSecuredBy]).toEqual([[], council.asks])
+
+    const strike = asked('power-bloc-strike.json')
+    expect(strike.actions.map((a) => a.type)).toEqual([EVENT_CONTINUE])
+    const { step } = campaignState(strike.result.state)
+    expect(step).toMatchObject({ kind: 'court' })
+    for (const s of (step as { systems: readonly SystemId[] }).systems) {
+      expect(contentsOf(strike.result.state.figures, Location.system(s)).filter((id) => strike.result.state.damaged.includes(id)), s).toEqual([])
+    }
+
+    for (const [file, met, power] of [['power-bloc-one.json', 1, 2], ['power-bloc-both.json', 2, 8]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const scored = answered(chapter, (x) => grandResults(x) !== before && grandResults(x).length > 0)
+      const result = grandResults(scored).find((x) => x.faction === 'red')!
+      expect([result.tests.filter((t) => t.met).length, result.power], file).toEqual([met, power])
+    }
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

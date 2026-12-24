@@ -95,9 +95,13 @@ describe('the steps of a Resolution card', () => {
     expect(campaignState(TABLE).scrappedEdicts).toBeUndefined()
   })
 
-  it('refuse a law taken out of force, an edict brought in, or a step with no rule to apply it by', () => {
+  it('bring an edict into the rules booklet, once', () => {
+    const edict = { kind: 'edict', id: 'f06-19', on: true, named: 'Guilds Decry Terror' } as const
+    expect(campaignState(apply([edict, edict])).edicts).toEqual(['f06-19'])
+  })
+
+  it('refuse a law taken out of force, or a step with no rule to apply it by', () => {
     expect(() => apply([{ kind: 'law', id: 'f01-08', on: false, named: 'Imperial Protectors' }])).toThrow(/no rules/)
-    expect(() => apply([{ kind: 'edict', id: 'x', on: true, named: 'Use Imperial Foundries' }])).toThrow(/no rules/)
     expect(() => apply([{ kind: 'custom', text: 'unwritten', cards: [] }])).toThrow(/no rules/)
   })
 })
@@ -123,10 +127,12 @@ describe('the rules version a Resolution card is applied from', () => {
         expect(resolutionApplies(fate, 1, from)).toBe(true)
         expect(resolutionApplies(fate, 1, from - 1)).toBe(false)
       }
-      // Of the Act II cards, the Hegemon's is applied, from the version that built its Act III.
-      expect(resolutionApplies(fate, 2)).toBe(fate === 'hegemon')
+      // Of the Act II cards, the Hegemon's and the Partisan's are applied, each from the version
+      // that built its Act III.
+      expect(resolutionApplies(fate, 2)).toBe(['hegemon', 'partisan'].includes(fate))
     }
     expect([44, 45].map((version) => resolutionApplies('hegemon', 2, version))).toEqual([false, true])
+    expect([45, 46].map((version) => resolutionApplies('partisan', 2, version))).toEqual([false, true])
     for (const fate of FATES) {
       if (APPLIED[fate] === undefined) expect(notApplied(fate, 1)).toBe('not applied yet, as its cards are not built')
       else expect(notApplied(fate, 1)).toBe('not applied, as this game began before its cards were built')

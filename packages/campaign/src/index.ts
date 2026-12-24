@@ -260,6 +260,9 @@ export {
 export { GRAND_POWER, grandAmbitionsNow, grandChapter, grandPower, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
 export type { GrandAmbition } from './grand-tests.js'
 export { HEGEMON_ACT_THREE, hostingBanners, hostsReady, manipulable, pacifiable } from './happy-hosts.js'
+// The Partisan kept for Act III, and the cards their Act II Resolution card carries there.
+export { PARTISAN_ACT_THREE, sowable } from './sower.js'
+export { DIPLOMATIC_FIASCO, GUILDS_DECRY_TERROR } from './terror.js'
 export { keepsBy, keptCaptives } from './kept-captives.js'
 export {
   BANNERS,

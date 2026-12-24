@@ -46,6 +46,7 @@ import {
   STEWARD_OBJECTIVE,
   SURVIVALIST_OBJECTIVE,
   WARDEN_OBJECTIVE,
+  actDrawnFor,
   balanced,
   conspiraciesLeft,
   conspiraciesUnscored,
@@ -72,7 +73,7 @@ import {
   subduedNow,
   tendedNow,
 } from '@arcs/campaign'
-import type { Act, FateId, GrandTest, Standing } from '@arcs/campaign'
+import type { Act, FateActInfo, FateId, GrandTest, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 
@@ -202,6 +203,14 @@ function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where
 }
 
 /**
+ * What the table reads of a fate in the acts before `act`, the last of them first: none in the act
+ * it is drawn for, and two for an "A" fate in Act III.
+ */
+export function earlierActs(fate: FateId, act: Act): readonly FateActInfo[] {
+  return ([2, 1] as const).filter((a) => a < act && a >= actDrawnFor(fate)).map((a) => fateInfo(fate, a))
+}
+
+/**
  * Everything the table can know about a player's fate, or undefined before setup has given them
  * one, and in a base game.
  */
@@ -227,7 +236,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     ...(grand === undefined ? {} : { grand }),
     start,
     standing: standing(state, faction),
-    cards: [...new Set([...info.cards, ...FATE[fate].cards])].map((id) => {
+    cards: [...new Set([...info.cards, ...earlierActs(fate, act).flatMap((e) => e.cards)])].map((id) => {
       const card = courtCard(id)
       return { id, name: card.name, kind: card.kind === 'lore' ? 'lore' : 'guild', ...whereIs(state, id) }
     }),

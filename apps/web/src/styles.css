@@ -2512,6 +2512,34 @@ button {
   align-items: center;
   gap: 3px;
 }
+/* Campaign: Sower of Division, an empty Outrage slot its holder may put an agent on. On a board too
+   narrow for five of them beside the tallies, they go below. */
+.pb-mini-foot:has(.pb-sow) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.pb-mini-outrage.asked {
+  gap: 7px;
+}
+.pb-sow {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 1px;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  background: rgba(201, 169, 97, 0.12);
+  cursor: pointer;
+}
+.pb-sow .pb-res {
+  width: 100%;
+  height: 100%;
+}
+.pb-sow:hover,
+.pb-sow:focus-visible {
+  background: var(--gold);
+  box-shadow: 0 0 6px var(--gold);
+}
 .pb-mini-tally em {
   font-family: var(--font-display);
   font-style: normal;
@@ -8974,6 +9002,11 @@ button {
     /* Under the hand, so a raised card is over it. */
     position: relative;
     z-index: 0;
+  }
+  /* An Outrage slot to put an agent on, at a size for a thumb. */
+  .pb-sow {
+    width: 36px;
+    height: 36px;
   }
   /* Safari gives an empty slot's place no width of its own. */
   .slot-empty {

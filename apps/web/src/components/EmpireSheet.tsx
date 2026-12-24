@@ -19,6 +19,7 @@ import {
   CAMPAIGN_MODULE,
   FATE,
   GAIN_MONOPOLIES,
+  GUILDS_DECRY_TERROR,
   IMPERIAL_QUORUM,
   POLICIES,
   POLICY_NAME,
@@ -269,6 +270,20 @@ export function EmpireSheetBody({
                   name: "Advocate's Demand",
                   kind: 'Edict',
                   note: "The Advocate's, resolved after the Policy.",
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, GUILDS_DECRY_TERROR)
+            ? thumb(
+                {
+                  art: fateCardArt(GUILDS_DECRY_TERROR)!,
+                  name: 'Guilds Decry Terror',
+                  kind: 'Edict',
+                  note:
+                    "The Partisan's, resolved after the Policy. With no Diplomatic Fiasco in the Court, one in the Court deck is " +
+                    'attached to the Imperial Council, which goes back In Session.',
                 },
                 ' on',
                 'in force',

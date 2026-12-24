@@ -367,6 +367,11 @@ const MAP = [
   'campaign/flagship-keep',
   'campaign/flagship-resettle-build',
   'campaign/flagship-resettle-ship',
+  /*
+   * Campaign: Sower of Division (`sower.ts`). Each empty Outrage slot is a button on its Rival's
+   * board (`PlayerBoards`), and the map's hint bar names the ask and carries Decline.
+   */
+  'campaign/sow',
   // Campaign: the Pirate's Act II setup, a ship to a gate when the supply is short. A system pick.
   'campaign/pirate-gate',
   // Campaign: the planet where the Pathfinder's Portal is, chosen in secret (`pathfinder.ts`).

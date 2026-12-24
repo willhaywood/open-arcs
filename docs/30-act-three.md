@@ -1,6 +1,7 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 are built, on their defaults (4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8, L1 and L2 are built, on their defaults
+(4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -840,6 +841,34 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `happy-hosts-setup.json`, `happy-hosts-pacify.json`, `happy-hosts-keep.json`,
   `happy-hosts-minds.json`, `happy-hosts-one.json`, `happy-hosts-both.json` and
   `happy-hosts-against.json`, games of four with no option.
+
+**PR L2** (rules version 46), the Partisan, in `sower.ts` and `terror.ts`:
+
+- **Guild cards are counted by kind** in play areas, and strictly more than each Rival's.
+- **The marker** is held by whoever seized it this round, or else by the first in the order of
+  play. A chapter is scored after the round has settled it, so the two agree there.
+- **Sower of Division is asked between the round's end and what follows it**: the next round, the
+  Council, an Event or the scoring. It is asked only where the marker came to its holder from
+  another player with nobody having seized, so a Surpass with a 7, which seizes, does not count.
+  With no agent in supply it is not asked, and the log says so.
+- **An agent on a Rival's slot is its owner's piece.** Clearing any Outrage returns each slot's
+  agent to its own color's supply (`clearOutrage`).
+- **Guilds Decry Terror** (75) looks for Diplomatic Fiasco in the Court, attached cards and the
+  Advocate's printing among them, then in the Court deck. Found, it is attached to the Council,
+  which goes In Session, and the deck is shuffled. It is attached beside any card already there.
+- **A Diplomatic Fiasco attached to the Council** has its Crisis there, first of the Court Crises,
+  and is buried without the Council's agents. Whoever secures or ransacks the Council takes it:
+  each of their Rivals resolves it, and it is buried.
+- **Terror Strike** is two copies of one card. Its Crisis destroys every damaged piece at a planet
+  of a type any player is Outraged in, a Flagship's Upgrades and Armor there among them. When
+  Secured it spares the securer's own. Nobody takes a Trophy or provokes Outrage, and it is
+  shuffled into the deck either way. An owner who loses a city sees to their slots before play goes
+  on.
+- **On the screen:** each empty slot is a button on its Rival's board, and the map's hint bar names
+  the question and has Decline. A phone brings up the Players tab for it.
+- **Saves:** `power-bloc-setup.json`, `power-bloc-sow.json`, `power-bloc-decry.json`,
+  `power-bloc-council.json`, `power-bloc-strike.json`, `power-bloc-one.json` and
+  `power-bloc-both.json`, games of three with no option.
 
 ## 5. The Act II Resolution cards
 

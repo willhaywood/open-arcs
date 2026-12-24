@@ -12,6 +12,7 @@ import { useLayoutEffect, useRef } from 'react'
 
 import { surfaceFor } from '../surfaces.js'
 import { flagshipPicks } from './FlagshipPanel.js'
+import { sowPicks } from './PlayerBoards.js'
 
 export type Tab = 'hand' | 'court' | 'ambitions' | 'players'
 
@@ -33,8 +34,11 @@ export function askedOn(state: GameState, cont: Continue, mine: boolean): readon
   const surface = surfaceFor(cont)
   if (surface === 'event') return ['hand']
   if (!mine) return []
-  // Campaign: what is built, repaired or pruned on a Flagship is answered on its player's board.
-  const boards: readonly Tab[] = state.factions.some((f) => flagshipPicks(cont, f) !== undefined) ? ['players'] : []
+  // Campaign: what is built, repaired or pruned on a Flagship is answered on its player's board,
+  // and where Sower of Division's agent goes on a Rival's.
+  const boards: readonly Tab[] = state.factions.some((f) => (flagshipPicks(cont, f) ?? sowPicks(cont, f)) !== undefined)
+    ? ['players']
+    : []
   switch (surface) {
     case 'ambitions':
       return ['ambitions']
@@ -64,16 +68,17 @@ export function PhoneTabs({
   const bar = useRef<HTMLElement>(null)
   /*
    * The parts share one box that scrolls, and each is read from its top. But a board with a question
-   * on its Flagship is read from the Flagship, which is a good way down it. The ambitions bring
-   * their own rows into view (`AmbitionTrack`), after this: they come later on the page.
+   * on its Flagship is read from the Flagship, which is a good way down it, and one on the Rivals'
+   * Outrage from the first of theirs. The ambitions bring their own rows into view
+   * (`AmbitionTrack`), after this: they come later on the page.
    */
   const onBoard = tab === 'players' && asked.includes('players')
   useLayoutEffect(() => {
     const box = bar.current?.parentElement?.querySelector('.board-rest')
-    const flagship = onBoard ? box?.querySelector('.pb-flagship:has(button)') : null
+    const at = onBoard ? box?.querySelector('.pb-flagship:has(button), .pboard:has(.pb-sow)') : null
     if (!box) return
     box.scrollTop = 0
-    if (flagship) box.scrollTop = flagship.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
+    if (at) box.scrollTop = at.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
   }, [tab, onBoard])
   return (
     <nav className="phone-tabs" ref={bar}>
