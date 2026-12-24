@@ -245,8 +245,6 @@ export function App(): JSX.Element {
 
       <main className="layout">
         <section className="board-col">
-          <CourtPanel state={state} />
-          <PlayedCards state={state} />
           <div className="board-cell">
             {/*
               * Every click on the map dispatches an action, so it is gated like any other surface.
@@ -261,12 +259,6 @@ export function App(): JSX.Element {
             {/* Joined games: a banner when another seat takes an action back (docs/17 7a). */}
             <TakeBackCallout notices={store.takeBackNotices()} />
           </div>
-          <AmbitionTrack
-            state={state}
-            cont={cont}
-            view={seatView}
-            onEmpire={hasEmpire(state) ? () => setEmpireOpen(true) : undefined}
-          />
           {/*
             * The decision surfaces. Wrapped so a watcher sees them and cannot touch them —
             * `Watching` is `display: contents`, so `.hand-row` and its siblings stay grid items of
@@ -294,8 +286,23 @@ export function App(): JSX.Element {
               <EventStop state={state} cont={cont} />
             </Watching>
           )}
-          {/* The boards take a click only for an ask on a player's own board, and only from whoever may answer it. */}
-          <PlayerBoards state={state} current={current} cont={acting ? cont : undefined} />
+          {/*
+            * What is read rather than answered. On a phone this is one box that scrolls between the
+            * map and the hand; on anything larger it is `display: contents`, and the four are grid
+            * items of `.board-col` with an area each (docs/10 section 2ca).
+            */}
+          <div className="board-rest">
+            <CourtPanel state={state} />
+            <PlayedCards state={state} />
+            <AmbitionTrack
+              state={state}
+              cont={cont}
+              view={seatView}
+              onEmpire={hasEmpire(state) ? () => setEmpireOpen(true) : undefined}
+            />
+            {/* The boards take a click only for an ask on a player's own board, and only from whoever may answer it. */}
+            <PlayerBoards state={state} current={current} cont={acting ? cont : undefined} />
+          </div>
         </section>
         {logOpen ? (
           <div className="log-drawer" role="complementary" aria-label="Game log">
