@@ -20,6 +20,14 @@
  * behind a cast. That is contained here rather than repeated at every surface, which is most of the
  * point of this component. React 19 types it properly and the cast can go.
  *
+ * ## A portal leaves it
+ *
+ * `inert` and the `.watching` styles go by the DOM, not by the component tree, so a surface that
+ * portals to `body` has walked out of the wrapper. Five dialogs did, and each was a live, full-screen
+ * window for everyone waiting on it. `App` renders them at its top level, where `position: fixed`
+ * already covers the app, so they need no portal. A surface that does need one takes a `Watching`
+ * along with it, as the ambition track's declare flags do.
+ *
  * ## What this does *not* do
  *
  * It is not a security boundary and must never be treated as one. `store.mayAct` refuses the action

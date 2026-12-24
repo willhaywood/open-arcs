@@ -35,8 +35,6 @@ import { gameRegistry } from '../src/registry.js'
 import { surfaceFor } from '../src/surfaces.js'
 import { systemControl } from '../src/system-control.js'
 
-vi.mock('react-dom', async (original) => ({ ...(await original<object>()), createPortal: (node: unknown) => node }))
-
 beforeEach(() => void vi.stubGlobal('document', { body: {} }))
 afterEach(() => {
   vi.unstubAllGlobals()

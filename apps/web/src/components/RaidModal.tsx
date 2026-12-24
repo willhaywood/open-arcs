@@ -14,7 +14,6 @@
 import { courtCard, parseFigureId, tallyOf } from '@arcs/engine'
 import type { Action, Continue, DieRoll, DieType, GameState } from '@arcs/engine'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { courtArt } from '../court-slot.js'
 import { dieArt } from '../dice-art.js'
@@ -124,7 +123,7 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
       </section>
     )
 
-  return createPortal(
+  return (
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
       <div ref={drag.ref} className="da-modal raid-modal" style={drag.style}>
         <div className="da-head" {...drag.handle}>
@@ -237,7 +236,6 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
           </div>
         </CardZoom>
       ) : null}
-    </div>,
-    document.body,
+    </div>
   )
 }

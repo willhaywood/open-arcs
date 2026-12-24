@@ -34,7 +34,6 @@
 import { arrangePlaces, citiesInReserve, contentsOf } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { named, playerName } from '../names.js'
 import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
@@ -175,7 +174,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
 
   const legal = (slot: string): boolean => held !== null && moveFor(held, slot) !== undefined
 
-  return createPortal(
+  return (
     <div
       className={`da-backdrop${drag.dragged ? ' aside' : ''}`}
       onClick={() => put(null)}
@@ -296,8 +295,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
       {at !== null && held !== null ? (
         <img className="sb-ghost" src={tokenArt(state, held).src} alt="" style={{ left: at.x, top: at.y }} />
       ) : null}
-    </div>,
-    document.body,
+    </div>
   )
 }
 
