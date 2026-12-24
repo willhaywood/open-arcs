@@ -4700,10 +4700,12 @@ button {
 .board-rest {
   display: contents;
 }
-/* A phone's own: a watcher's sheet over the map, the way back to all of it, and a tapped system. */
+/* A phone's own: a watcher's sheet over the map, the way back to all of it, a tapped system, and
+   the tabs. */
 .map-glass,
 .map-whole,
-.sys-pick {
+.sys-pick,
+.phone-tabs {
   display: none;
 }
 
@@ -8780,8 +8782,15 @@ button {
       "hint"
       "pick"
       "rest"
-      "hand";
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+      "hand"
+      "tray"
+      "tabs";
+    /* A tray gives way where there is not room for all of it, and scrolls. The map never does. */
+    grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) auto;
+  }
+  /* With no tray, the hand and the played cards have the room between them. */
+  .board-col[data-tab='hand']:has(.hand):not(:has(.at-tray, .pr-tray)) {
+    --hand-row: minmax(96px, 1fr);
   }
   /* So the map and its hint are items of the grid, and the hint has a row instead of the map. */
   .board-cell,
@@ -8910,6 +8919,12 @@ button {
     white-space: normal;
     box-shadow: none;
   }
+  /* One way out is beside the words, and more than one is under them. */
+  .board-hint:has(.hint-out):not(:has(.hint-out ~ .hint-out)) {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    text-align: left;
+  }
   .board-hint .hint-out {
     min-height: 40px;
     margin-left: 0;
@@ -8917,41 +8932,124 @@ button {
     font-size: 11px;
   }
 
+  /* The tabs, and what each has: the hand's is the played cards, the hand and what is asked. */
+  .phone-tabs {
+    grid-area: tabs;
+    display: flex;
+    /* Clear of an event's shadow. */
+    z-index: 61;
+    border-top: 1px solid rgba(201, 169, 97, 0.45);
+    background: rgb(10, 12, 18);
+  }
+  .phone-tabs button {
+    position: relative;
+    flex: 1 1 auto;
+    height: 44px;
+    padding: 0 2px;
+    border: 0;
+    border-top: 2px solid transparent;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-display);
+    /* The four fit the narrowest column, 280px. */
+    font-size: clamp(9px, calc(var(--col) * 0.0335), 11px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  /* As wide as either of its names, so that the others keep their places. */
+  .phone-tabs button:first-child {
+    flex-basis: 7.4em;
+  }
+  .phone-tabs button[aria-pressed='true'] {
+    border-color: var(--gold);
+    background: rgba(201, 169, 97, 0.1);
+    color: var(--gold);
+  }
+  .phone-tabs .asked {
+    color: var(--text);
+  }
+  .phone-tabs .asked::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    background: var(--gold);
+    transform: rotate(45deg);
+  }
+  .board-col:not([data-tab='hand']) :is(.play-rail, .hand-row, .at-tray, .pr-tray, .event-band),
+  .board-col:not([data-tab='court']) .court-rail,
+  .board-col:not([data-tab='ambitions']) :is(.ambition-track, .amb-wrap),
+  .board-col:not([data-tab='players']) .player-boards {
+    display: none;
+  }
+
   .board-rest {
     grid-area: rest;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 84px;
-    grid-template-areas:
-      "play   ambitions"
-      "court  ambitions"
-      "boards boards";
-    grid-template-rows: repeat(3, max-content);
-    gap: 10px 8px;
+    display: block;
     padding: 8px;
     overflow: hidden auto;
+    /* What is in it is sized to it. */
+    container: rest / size;
     /* Under the hand, so a raised card is over it. */
     position: relative;
     z-index: 0;
   }
+  /* Safari gives an empty slot's place no width of its own. */
+  .slot-empty {
+    width: var(--card-w);
+  }
+  /* A tray on a small phone can leave less of the played cards than says anything. */
+  @container rest (max-height: 40px) {
+    .play-rail {
+      visibility: hidden;
+    }
+  }
+  /* The ambitions as tall as the box, at the right, with what else is in their column at the left.
+     Between the two is room for the flags that declare one. */
   .ambition-track {
+    display: grid;
+    grid-template-columns: 96px max(116px, calc(100cqh * 431 / 1224));
+    grid-template-rows: repeat(4, auto) 1fr;
+    justify-content: space-between;
+    justify-items: start;
+    gap: 10px;
     overflow: visible;
   }
-  /* The Court in rows of three, its heading along the top. */
+  .ambition-panel {
+    grid-area: 1 / 2 / -1 / 2;
+  }
+  .supply-row {
+    gap: 6px 14px;
+  }
+  .supply-chip {
+    font-size: 15px;
+  }
+  .supply-chip img {
+    width: 20px;
+    height: 20px;
+  }
+  .empire-panel {
+    min-height: 44px;
+  }
+  /* The Court in two rows, as large as the box has room for. Its heading is the tab's. */
   .court-rail {
+    --slot-h: max(104px, min(50cqh - 4px, (100cqw - 16px) / 3 * 1.4));
     flex-flow: row wrap;
     align-content: flex-start;
+    justify-content: center;
+    gap: 8px;
     height: auto;
   }
   .court-head {
-    flex: 0 0 100%;
-    flex-direction: row;
-    writing-mode: horizontal-tb;
-    transform: none;
+    display: none;
   }
   .court-draw,
   .court-slot {
-    flex: 0 0 74px;
-    height: 104px;
+    flex: 0 0 calc(var(--slot-h) / 1.4);
+    height: var(--slot-h);
   }
   /* The boards one under another, each the full width. The leader's or the fate's name on a board
      opens what its portrait does, which is what makes the room. */
@@ -8975,28 +9073,41 @@ button {
   /* The fan fits its row, however many cards are in it. */
   .hand {
     --gap: min(78px, calc((var(--col) - 116px) / var(--gaps)));
-    bottom: -44px;
+    top: 4px;
+    bottom: auto;
+    height: 134px;
   }
   .hand-row {
     z-index: 1;
+    height: auto;
+    container-type: size;
+  }
+  .at-tray,
+  .pr-tray {
+    grid-area: tray;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
   .hand-row:empty {
     display: none;
   }
-  /* With none of them to be played, their tops are enough. */
-  .hand-row:not(:has(.playable)) {
+  /* Over a tray, their tops are enough. */
+  .board-col:has(.at-tray, .pr-tray) .hand-row {
     height: 56px;
   }
-  .hand-row:not(:has(.playable)) .hand {
-    bottom: -84px;
-  }
   .hand-card {
+    width: 96px;
+    height: 134px;
     transform: translateX(var(--tx)) translateY(var(--ty)) rotate(calc(var(--rot) / 2));
   }
-  /* The raised card stays on the screen, and so do its buttons, one above another. */
+  /* The raised card stays on the screen, clear of the row's foot, and so do its buttons, one above
+     another. */
   .hand-card:hover {
     --edge: calc(var(--col) / 2 - 82px);
-    transform: translateX(clamp(-1 * var(--edge), var(--tx), var(--edge))) translateY(-64px) scale(1.5);
+    --lift: min(0px, 100cqh - 158px);
+    transform: translateX(clamp(-1 * var(--edge), var(--tx), var(--edge))) translateY(var(--lift)) scale(1.5);
   }
   .hand-card:hover .card-plays {
     flex-direction: column;
@@ -9007,7 +9118,7 @@ button {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
-    max-height: 44dvh;
+    max-height: none;
     padding: 8px 10px 10px;
     border-width: 1px 0 0;
     border-radius: 0;
@@ -9068,6 +9179,7 @@ button {
     align-items: stretch;
     gap: 8px;
     height: auto;
+    overflow-y: auto;
     padding: 8px 10px 10px;
     border-width: 1px 0 0;
     border-radius: 0;
@@ -9095,6 +9207,14 @@ button {
   }
   .pr-tile {
     flex-shrink: 0;
+  }
+  /* As many choices side by side as fit the panel. */
+  .pr-panel-side {
+    flex: 1;
+  }
+  .pr-choices {
+    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)) !important;
+    justify-content: stretch;
   }
   .pr-choice {
     min-height: 44px;
@@ -9137,11 +9257,12 @@ button {
   .am-card-slot.am-fate img {
     width: 100%;
   }
-  /* Another player's dialog is a panel along the bottom, with the map clear above it. */
+  /* Another player's dialog is a panel along the bottom, with the map clear above it and the tabs,
+     which are 45px with their edge, clear below. */
   .dialogs:has(> .watching > .da-backdrop) {
-    inset: auto 8px 8px;
+    inset: auto 8px 53px;
     width: auto;
-    max-height: calc(44dvh - 8px);
+    max-height: calc(44dvh - 53px);
   }
 
   /* The chapter's end and the game's: what is side by side goes under when it does not fit. */
@@ -9154,29 +9275,46 @@ button {
     max-width: 100%;
   }
 
-  /* An event's stop has everything but the map: what it asks, what happened, and the way on. */
+  /* An event's stop has everything but the map: what it asks and what happened scroll as one, and
+     the way on stays at the foot. */
   .event-band {
     grid-column: 1;
-    grid-row: rest-start / hand-end;
+    grid-row: rest-start / tray-end;
   }
   .da-modal.event-stop {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: fit-content(45%) minmax(0, 1fr) auto;
-    grid-template-areas:
-      "lead"
-      "detail"
-      "foot";
-    gap: 8px;
-    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 10px 0;
+    overflow-y: auto;
     border-width: 1px 0 0;
     border-radius: 0;
   }
-  .es-foot {
-    flex-flow: row wrap;
+  .es-lead,
+  .es-detail {
+    flex: none;
+    overflow: visible;
   }
-  .es-foot button {
-    flex: 1;
+  .es-foot {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    flex-flow: row wrap;
+    padding-block: 8px 10px;
+    background: #0b0d13;
+  }
+  .es-foot :is(.ghost, .sb-done) {
+    flex: 1 1 40%;
     min-height: 44px;
+    padding-inline: 4px;
+    letter-spacing: 0.05em;
+  }
+}
+
+/* On the shortest, the hand under a tray goes too, which is every one held sideways. */
+@media (max-width: 640px) and (max-height: 600px), (max-height: 500px) {
+  .board-col:has(.at-tray, .pr-tray) .hand-row {
+    display: none;
   }
 }
 
@@ -9208,9 +9346,11 @@ button {
       "map hint"
       "map pick"
       "map rest"
-      "map hand";
+      "map hand"
+      "map tray"
+      "map tabs";
     /* The hand gives way first, so that the rows never grow taller than the map beside them. */
-    grid-template-rows: auto max-content minmax(0, 1fr) minmax(0, auto);
+    grid-template-rows: auto max-content minmax(0, 1fr) var(--hand-row, minmax(0, auto)) minmax(0, auto) auto;
   }
   .map-view {
     align-self: stretch;
@@ -9231,20 +9371,23 @@ button {
   }
   .dialogs:has(> .watching > .da-backdrop) {
     left: calc(var(--map) + 8px);
-    max-height: calc(100dvh - 62px);
+    max-height: calc(100dvh - 107px);
   }
-  .at-inner {
-    max-height: 52dvh;
-  }
-  /* What a Prelude tile offers opens beside the tray, over the map: above it there is no room. */
+  /* What a Prelude tile offers opens beside the tray, over the map: above it there is no room. It
+     goes down to the foot of the map, past the tabs, which are 45px with their edge. */
   .pr-panel {
     --room: calc(100dvh - 63px) !important;
     left: auto !important;
     right: calc(100% + 8px);
-    bottom: 8px;
+    bottom: -37px;
     max-width: calc(var(--map) - 16px);
   }
-  /* No room over a raised card, so its buttons are on its lower half. */
+  /* A raised card fits between the header and the tabs of the shortest, 200px apart. */
+  .hand-card:hover {
+    --lift: min(0px, 100cqh - 142px);
+    transform: translateX(clamp(-1 * var(--edge), var(--tx), var(--edge))) translateY(var(--lift)) scale(1.4);
+  }
+  /* No room over it, so its buttons are on its lower half. */
   .hand-card:hover .card-plays {
     bottom: 26px;
     padding: 0;

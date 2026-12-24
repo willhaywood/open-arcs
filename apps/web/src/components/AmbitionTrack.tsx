@@ -367,9 +367,10 @@ export function AmbitionTrack({
    * panel that only moves keeps its size.
    *
    * On a phone the track is in a box that scrolls (`.board-rest`). A declare question brings its
-   * rows to the middle of the box, or its first to the top if they do not all fit. A flag scrolled
-   * out of the box is not drawn, nor one past its top edge, where it would lie over the hint's
-   * button. On anything larger the box has no size, and every flag is drawn.
+   * rows to the middle of the box, or its first to the top if they do not all fit, and so does
+   * coming back to it from another tab. A flag scrolled out of the box is not drawn, nor one past
+   * its top edge, where it would lie over the hint's button. None is while another tab is up, when
+   * the panel has no size. On anything larger the box has none, and every flag is drawn.
    */
   const panelRef = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -377,12 +378,18 @@ export function AmbitionTrack({
   const rows = [...declarable.keys()].map((a) => layout.row(a))
   useLayoutEffect(() => {
     const rest = panelRef.current?.closest('.board-rest')
-    if (rest && panelRef.current && rows.length > 0) {
-      const [b, p] = [rest.getBoundingClientRect(), panelRef.current.getBoundingClientRect()]
+    const bringRows = (p: DOMRect): void => {
+      if (!rest || rows.length === 0) return
+      const b = rest.getBoundingClientRect()
       const [first, last] = [Math.min(...rows), Math.max(...rows)].map((row) => p.top + p.height * row - b.top)
       rest.scrollTop += Math.min((first! + last! - b.height) / 2, first! - 24)
     }
+    let shown = false
     const measure = (): void => {
+      const p = panelRef.current?.getBoundingClientRect()
+      if (p !== undefined && p.height > 0 && !shown) bringRows(p)
+      shown = p !== undefined && p.height > 0
+      // Read again, as bringing its rows into view has moved it.
       setAnchor(panelRef.current?.getBoundingClientRect() ?? null)
       setBox(rest?.getBoundingClientRect() ?? null)
     }
@@ -426,7 +433,7 @@ export function AmbitionTrack({
    */
   const mayDeclare = view === undefined || cont === undefined || canAct(cont, view)
   const claims =
-    declarable.size === 0 || anchor === null
+    declarable.size === 0 || anchor === null || anchor.height === 0
       ? null
       : createPortal(
           <Watching canAct={mayDeclare}>
