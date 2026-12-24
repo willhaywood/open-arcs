@@ -9,6 +9,7 @@ import type {
   Ambition,
   ColorId,
   Continue,
+  DieRoll,
   FactionId,
   FaithfulSide,
   FigureId,
@@ -164,6 +165,19 @@ export type EventStep =
       readonly lines: readonly string[]
       /** The systems it changed, for the map to mark. */
       readonly systems: readonly SystemId[]
+    }
+  /**
+   * The skirmish dice for Planet-Eater Loose as it is secured or ransacked (`planet-eater.ts`),
+   * before what they lead to. `faction` rolled them, and sends the game on.
+   */
+  | {
+      readonly kind: 'subdue'
+      readonly card: string
+      readonly faction: FactionId
+      readonly rolls: readonly DieRoll[]
+      readonly hits: number
+      /** The hits it takes. */
+      readonly needs: number
     }
   /**
    * The Blight a new act's setup spreads (`next-act.ts`), shown a part at a time: one damaged

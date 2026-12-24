@@ -10,7 +10,8 @@
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
- * the Hegemon and the Partisan. Any other fate dealt for it is inert (`fateActOf`).
+ * the Hegemon, the Partisan and the Planet Breaker. Any other fate dealt for it is inert
+ * (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -46,6 +47,7 @@ import { PEACEKEEPER_ACT_TWO } from './peacekeeper.js'
 import { PARTISAN_ACT_TWO } from './peoples-hero.js'
 import { PIRATE_ACT_TWO } from './pirate.js'
 import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
+import { PLANET_BREAKER_ACT_THREE } from './planet-eater.js'
 import { STEWARD_ACT_TWO } from './quorum.js'
 import { REDEEMER_ACT_THREE } from './redeemer.js'
 import { PARTISAN_ACT_THREE } from './sower.js'
@@ -120,7 +122,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   believer: { 1: BELIEVER_ACT_ONE, 2: BELIEVER_ACT_TWO },
   pathfinder: { 2: PATHFINDER_ACT_TWO },
   hegemon: { 2: HEGEMON_ACT_TWO, 3: HEGEMON_ACT_THREE },
-  'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO },
+  'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO, 3: PLANET_BREAKER_ACT_THREE },
   pirate: { 2: PIRATE_ACT_TWO },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
   pacifist: { 2: PACIFIST_ACT_TWO },
@@ -146,7 +148,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   pirate: { 2: 2 },
   pathfinder: { 2: 3 },
   hegemon: { 2: 4, 3: 45 },
-  'planet-breaker': { 2: 5 },
+  'planet-breaker': { 2: 5, 3: 47 },
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
   warden: { 2: 20 },
@@ -194,6 +196,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   steward: { 1: STEWARD_RESOLVED_FROM },
   admiral: { 1: ADMIRAL_RESOLVED_FROM },
   hegemon: { 2: 45 },
+  'planet-breaker': { 2: 47 },
 }
 
 /**

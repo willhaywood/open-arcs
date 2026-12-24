@@ -397,6 +397,13 @@ the Imperial Council, and in `power-bloc-council.json` secure the Council to hav
 it. `power-bloc-strike.json` is the Crisis of Terror Strike: the panel lists what it destroyed. In
 `power-bloc-one.json` and `power-bloc-both.json` the answer the table names ends the chapter.
 
+The `planet-eater-` games are games of three with a Planet Breaker in Act II. In the first three
+they completed the objective and kept the fate: in `planet-eater-setup.json` the next click sets
+them up for Act III, and in `planet-eater-one.json` and `planet-eater-both.json` the answer the
+table names ends the chapter. In the others they failed, and Planet-Eater Loose is in the Court.
+`planet-eater-loose.json` is its Crisis, with the planet it broke. In `planet-eater-secure.json`
+secure it to roll a die for each agent on it, and `planet-eater-roll.json` shows such a roll.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -616,6 +623,12 @@ it. `power-bloc-strike.json` is the Crisis of Terror Strike: the panel lists wha
 | `power-bloc-strike.json` | red Partisan, yellow Steward, blue Founder | Act III, chapter 1: the Court Crisis of Terror Strike, which destroyed damaged pieces in 5-Arrow and 5-Crescent and 5-Hex and 6-Arrow and 6-Crescent and 6-Hex | 153 | 991 |
 | `power-bloc-one.json` | red Partisan, yellow Steward, blue Founder | the end of Act III, chapter 1: blue's Catapult from yellow's starport, lose it, and break 2-Gate scores it, and red, the Partisan, fulfills one grand ambition for 2 Power | 111 | 1137 |
 | `power-bloc-both.json` | red Partisan, yellow Steward, blue Founder | the end of Act III, chapter 2: blue's Continue scores it, and red, the Partisan, fulfills both grand ambitions for 8 Power | 197 | 1228 |
+| `planet-eater-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: blue's Continue sets up red, the Planet Breaker, whose Act II objective is complete | 25 | 945 |
+| `planet-eater-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: yellow's Influence Claims of Nobility scores it, and red, the Planet Breaker, fulfills one grand ambition for 3 Power | 25 | 1208 |
+| `planet-eater-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: blue's Continue scores it, and blue, the Planet Breaker, fulfills both grand ambitions for 4 Power | 188 | 1068 |
+| `planet-eater-loose.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: the Court Crisis of Planet-Eater Loose, which broke 4-Crescent | 72 | 1301 |
+| `planet-eater-secure.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue is at a Secure with Planet-Eater Loose on offer, and 4 agents on it | 45 | 1584 |
+| `planet-eater-roll.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: the dice of blue, who secured Planet-Eater Loose: 3 of the 3 hits it takes | 45 | 1585 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

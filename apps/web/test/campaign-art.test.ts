@@ -107,6 +107,7 @@ describe('campaign art', () => {
       'f11/f11-07.webp',
       'f11/f11-08.webp',
       'f11/f11-09.webp',
+      'f11/f11-11.webp',
       'fate/fate12.webp',
       'f12/f12-01a.webp',
       'f12/f12-01b.webp',

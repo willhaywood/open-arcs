@@ -56,8 +56,11 @@
  *     and scraps their own Refugees. The 6 for a planet broken is the Planet Breaker's own objective,
  *     so another holder's break moves nobody's marker.
  *
- * The Resolution card is `PLANET_BREAKER_ACT_TWO.resolve`. The cards it names are Act III's, so
- * neither side of it is applied yet (`effects.ts`). Nor is Empathy for All, an Act III card.
+ *   - **Six tokens, six Broken Worlds** (docs/30 section 7.3). Each token turned over stays on its
+ *     planet, across Acts II and III, so with six there is none left to Prepare with.
+ *
+ * The Resolution card is `PLANET_BREAKER_ACT_TWO.resolve`. The Planet Breaker of Act III, and
+ * Planet-Eater Loose, which the failed side adds to the Court deck, are `planet-eater.ts`.
  *
  * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it.
  */
@@ -66,6 +69,7 @@ import {
   Continue as C,
   CourtPile,
   Location,
+  PLANET_EATER_LOOSE,
   PLANET_HAMMER,
   REFUGEES,
   SYCOPHANTS,
@@ -116,7 +120,7 @@ export const PLANET_BREAKER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 1
 /** The setup card's piece: a fresh starport on the Slipstream Drive. */
 export const PLANET_BREAKER_START: StartingPieces = { slipstream: 'Starport' }
 
-/** The Hammer Fragment tokens. */
+/** The Hammer Fragment tokens. Turned over, each is a Hammer token and then a Broken World. */
 export const FRAGMENTS = 6
 
 /** Repair Hammer's ship, and Sycophants' ships. */
@@ -409,6 +413,9 @@ export function brokenWorlds(state: Pick<GameState, 'ext'>): readonly SystemId[]
   return campaignState(state).hammer?.broken ?? []
 }
 
+/** Whether every token is a Broken World, so that no more planets can break. */
+export const noTokenLeft = (state: Pick<GameState, 'ext'>): boolean => brokenWorlds(state).length >= FRAGMENTS
+
 /** "Broken World planets have no building slots" (`RuleHooks.slotsClosed`). */
 export function isBrokenWorld(state: Pick<GameState, 'ext'>, s: SystemId): boolean {
   return brokenWorlds(state).includes(s)
@@ -421,9 +428,10 @@ const holdsHammer = (state: GameState, faction: FactionId): boolean => hasLore(s
 /**
  * The planets Prepare may place the Hammer token at: those the Hammer's holder controls, less the one
  * it stands at, where Prepare would change nothing, and the Broken Worlds, which are broken already.
+ * None once every token is a Broken World.
  */
 export function preparePlanets(state: GameState, faction: FactionId): SystemId[] {
-  if (!holdsHammer(state, faction)) return []
+  if (!holdsHammer(state, faction) || noTokenLeft(state)) return []
   const token = hammerToken(state)
   return state.board.systems.filter((s) => isPlanet(s) && s !== token && !isBrokenWorld(state, s) && rules(state, faction, s))
 }
@@ -621,8 +629,7 @@ function performHold(state: GameState, action: Action): RuleResult {
  */
 function breakWorld(state: GameState, faction: FactionId, system: SystemId, then: Action, advance: Advance): RuleResult {
   const hammer = campaignState(state).hammer
-  const type = planetResource(state, system)
-  if (hammer === undefined || type === undefined) throw new Error(`${system} cannot be broken`)
+  if (hammer === undefined) throw new Error(`${system} cannot be broken`)
   if (!rules(state, faction, system)) {
     return {
       state: said(state, `${faction} does not control ${system} after the battles: it does not break, and the Hammer token stays`),
@@ -630,23 +637,47 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
     }
   }
   const { token: _token, ...rest } = hammer
-  let next = said(
-    withCampaignState(state, { hammer: { ...rest, broken: [...(hammer.broken ?? []), system] } }),
+  const turned = said(
+    withCampaignState(state, { hammer: rest }),
     `The Planet Hammer breaks ${system}: its Hammer token turns to a Broken World`,
   )
-  // 1. "All players Provoke Outrage of this planet's type", from the Planet Breaker in turn order.
-  for (const f of [faction, ...rivalsAfter(next, faction)]) next = provokeOutrage(next, f, type)
-  // A Free building destroyed is one harmed, which a Member of the Commonwealth is Disgraced for.
-  // The Lord or a Vassal of the Planet Breaker's with a building there is harmed too (Feudal Law).
-  const owners = breakable(next, system).map((id) => parseFigureId(id).color)
-  next = harmOutside(next, buildingsOntoCard(next, system), faction, owners, system)
-  if (owners.includes('free')) next = disgrace(next, faction)
-  next = refugeesToCourt(next, type)
-  next = scrapGuilds(next, type)
+  let next = breakPlanet(turned, system, [faction, ...rivalsAfter(turned, faction)], (before) => {
+    // A Free building destroyed is one harmed, which a Member of the Commonwealth is Disgraced for.
+    // The Lord or a Vassal of the Planet Breaker's with a building there is harmed too, by Feudal
+    // Law.
+    const owners = breakable(before, system).map((id) => parseFigureId(id).color)
+    const after = harmOutside(before, buildingsOntoCard(before, system), faction, owners, system)
+    return owners.includes('free') ? disgrace(after, faction) : after
+  })
   // The holder of the Hammer who breaks the planet is the Planet Breaker unless they gave it away.
   // The Hammer may be kept into Act III with another fate, whose objective a break does not move.
   if (planetBreakerOf(next) === faction && actTwoObjective(next)) next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
   return { state: next, continue: C.then(then) }
+}
+
+/**
+ * A planet breaks: a Broken World token on it, and Breaking Worlds' four steps, in the errata's
+ * order. `order` is every player, in the order they Provoke Outrage. `destroy` is the second step,
+ * as a player who breaks the planet has harmed its owners and Planet-Eater Loose's Crisis has
+ * nobody who did.
+ */
+export function breakPlanet(
+  state: GameState,
+  system: SystemId,
+  order: readonly FactionId[],
+  destroy: (state: GameState) => GameState = (s) => buildingsOntoCard(s, system),
+): GameState {
+  const { hammer } = campaignState(state)
+  const type = planetResource(state, system)
+  if (hammer === undefined || type === undefined || isBrokenWorld(state, system) || noTokenLeft(state)) {
+    throw new Error(`${system} cannot be broken`)
+  }
+  let next = withCampaignState(state, { hammer: { ...hammer, broken: [...(hammer.broken ?? []), system] } })
+  // 1. "All players Provoke Outrage of this planet's type."
+  for (const f of order) next = provokeOutrage(next, f, type)
+  next = destroy(next)
+  next = refugeesToCourt(next, type)
+  return scrapGuilds(next, type)
 }
 
 /** 2. "Destroy all buildings on the planet and place them on this card, not in Trophies." No Ransack. */
@@ -818,30 +849,41 @@ export function scrapRefugees(state: GameState, next: Continue): RuleResult | un
 
 // --- The fate ------------------------------------------------------------------------------------
 
+/**
+ * The Breaking Worlds card and the Hammer tokens in the supply: no Fragment and no Hammer token is
+ * on the map. A planet broken, by whoever was given the Hammer, stays broken.
+ */
+function tokensToSupply(state: GameState): GameState {
+  const { hammer } = campaignState(state)
+  if (hammer === undefined) return state
+  const { token: _token, ...rest } = hammer
+  return withCampaignState(state, { hammer: { ...rest, fragments: [] } })
+}
+
 /** The Planet Breaker in Act II: its setup and its Resolution card (`f11-10`). */
 export const PLANET_BREAKER_ACT_TWO: FateAct = {
   setUp: setUpPlanetBreaker,
   resolve: (_state, _faction, completed) =>
     completed
       ? [
-          { kind: 'scrap', cards: ['f11-11'], named: 'Planet-Eater Loose' },
-          {
-            kind: 'custom',
-            text: 'record the pieces on the Breaking Worlds card on the log sheet; they stay on it in Act III',
-            cards: [],
-          },
+          { kind: 'scrap', cards: [PLANET_EATER_LOOSE], named: 'Planet-Eater Loose' },
+          // Nothing moves them, so there is nothing to apply.
+          { kind: 'record', text: 'record the pieces on the Breaking Worlds card on the log sheet; they stay on it in Act III' },
         ]
       : [
-          { kind: 'to-court-deck', cards: ['f11-11'], named: 'Planet-Eater Loose' },
+          { kind: 'to-court-deck', cards: [PLANET_EATER_LOOSE], named: 'Planet-Eater Loose' },
           {
             kind: 'custom',
             text: 'if the Planet Hammer is not repaired, resolve the six Fragments steps of Hammer Fragments',
             cards: [],
+            // Gaining the Hammer to scrap it below, and turning the card over: nothing lasts of it.
+            apply: (state) => state,
           },
           {
             kind: 'custom',
             text: 'put the Breaking Worlds card and the 6 Hammer tokens in the supply, for Planet-Eater Loose in Act III',
             cards: [],
+            apply: tokensToSupply,
           },
           { kind: 'scrap', cards: [PLANET_HAMMER], named: 'the Planet Hammer' },
         ],

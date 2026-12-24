@@ -7353,6 +7353,18 @@ button {
   gap: 8px;
   margin: 0 0 12px;
 }
+/* Planet-Eater Loose's skirmish dice, by their faces. */
+.es-skirmish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.es-skirmish img {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+}
 .es-die {
   padding: 4px 10px;
   border: 1px solid var(--line);

@@ -193,10 +193,11 @@ const provoked = (state: GameState, r: Resource, faction: FactionId = 'red'): Ru
   advance(provokeOutrage(state, faction, r), STOP)
 
 describe('the Planet Breaker is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, and a table to read', () => {
+  it('has an entry for Act II and none for Act I, and a table to read', () => {
     expect(isBuilt('planet-breaker', 2)).toBe(true)
     expect(isBuilt('planet-breaker', 1)).toBe(false)
-    expect(isBuilt('planet-breaker', 3)).toBe(false)
+    // Act III's is `planet-eater.test.ts`.
+    expect(isBuilt('planet-breaker', 3, 46)).toBe(false)
     expect(FATE['planet-breaker'].objective).toBe('Repair the Planet Hammer')
     expect(FATE['planet-breaker'].cards).toEqual([SYCOPHANTS])
     expect(FATE['planet-breaker'].abilities).toEqual([
@@ -252,7 +253,7 @@ describe("the Planet Breaker's setup", () => {
 
   it('records the Resolution card, whose cards are Act III’s', () => {
     const resolve = FATE_ACTS['planet-breaker'][2]!.resolve!
-    expect(resolve(breaker(), 'red', true).map((e) => e.kind)).toEqual(['scrap', 'custom'])
+    expect(resolve(breaker(), 'red', true).map((e) => e.kind)).toEqual(['scrap', 'record'])
     expect(resolve(breaker(), 'red', false)).toContainEqual({ kind: 'scrap', cards: [PLANET_HAMMER], named: 'the Planet Hammer' })
     expect(resolve(breaker(), 'red', false)).toContainEqual({ kind: 'to-court-deck', cards: ['f11-11'], named: 'Planet-Eater Loose' })
     // The objective moves only as Fragments are taken: no count at a win or a chapter's end.

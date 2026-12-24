@@ -150,6 +150,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
       'Every player gives a Favor to the player on their left (Arrow), their right (Hex), or both (Crescent). Then the card is buried.',
     ]),
   ),
+  'f11-11':
+    'The event die is rolled again. On the same symbol, the rolled planet breaks: every player provokes Outrage of its type, its buildings go onto Breaking Worlds, and every Guild card of the type is scrapped from the Court. The card stays.',
   'f22-06': 'Each piece in the Twisted Passage takes a hit. Then the card goes under the top card of the Court deck.',
   'f05-08': 'Whoever has the Harvester Golem discards every resource in their slots.',
   'f05-09': "Whoever has the Seeker Golem places their ships from planets of the rolled symbol at the rolled cluster's gate.",

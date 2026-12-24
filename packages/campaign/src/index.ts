@@ -399,12 +399,15 @@ export {
   hammerReady,
   hammerToken,
   isBrokenWorld,
+  noTokenLeft,
   planetBreakerOf,
   preparePlanets,
   resettlePlanets,
   sycophantPlanets,
   takeableFragments,
 } from './planet-breaker.js'
+// The Planet Breaker kept for Act III, and Planet-Eater Loose.
+export { EATER_HITS, EATER_POWER, PLANET_BREAKER_ACT_THREE, buildingsBroken, securesEater } from './planet-eater.js'
 export { STEWARD_OBJECTIVE } from './steward.js'
 export { STEWARD_ACT_TWO_OBJECTIVE, quorumCount } from './quorum.js'
 export type { QuorumCount } from './quorum.js'

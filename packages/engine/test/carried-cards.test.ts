@@ -155,7 +155,8 @@ describe('the printings, as cards', () => {
     // The Advocate's Diplomatic Fiasco prints the campaign Court's, and its Guild Struggle the
     // base card. The Steward's Council Intrigue prints the campaign Court's, and Empire Falls is a
     // card of its own, as are the Admiral's Imperial Defectors, the Hegemon's Against Hegemony
-    // and the Partisan's Terror Strike, each printed twice.
+    // and the Partisan's Terror Strike, each printed twice, and the Planet Breaker's Planet-Eater
+    // Loose.
     expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'],
       ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f08-17'],
@@ -164,6 +165,7 @@ describe('the printings, as cards', () => {
       ...['f07-10', 'f07-10'],
       ...['f10-09', 'f10-09'],
       ...['f06-20', 'f06-20'],
+      'f11-11',
     ])
   })
 
