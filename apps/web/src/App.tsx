@@ -254,6 +254,8 @@ export function App(): JSX.Element {
             <Watching canAct={acting}>
               <Board state={state} cont={cont} />
             </Watching>
+            {/* On a phone, what a watcher moves the map by and taps to look at a system (`map-touch.ts`). */}
+            {acting ? null : <div className="map-glass" />}
             {/* Campaign: a banner over the map as an objective marker moves. Every seat sees it. */}
             <FateCallout state={state} />
             {/* Joined games: a banner when another seat takes an action back (docs/17 7a). */}

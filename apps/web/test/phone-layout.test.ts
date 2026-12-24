@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { Hand } from '../src/components/Hand.js'
+import { PHONE_QUERY } from '../src/components/map-touch.js'
 import { gameRegistry } from '../src/registry.js'
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -39,7 +40,31 @@ describe('the phone layout', () => {
     const phones = styles.indexOf('/* --- phones ---')
     expect(styles.slice(0, phones)).toMatch(/\.board-rest \{\s*display: contents;/)
     // Last in the file, or a wider screen's rules would have the last word over it.
-    expect(styles.slice(phones)).toContain('@media (max-width: 640px), (max-height: 500px)')
+    expect(styles.slice(phones)).toContain(`@media ${PHONE_QUERY}`)
     expect(styles.slice(phones)).not.toContain('/* --- the notice')
+  })
+
+  it('leaves the frame of the map, its sheet and the row under it out of anything larger too', () => {
+    const wide = styles.slice(0, styles.indexOf('/* --- phones ---'))
+    expect(wide).toMatch(/\.map-view[^{}]*\{\s*display: contents;/)
+    for (const name of ['map-glass', 'map-whole', 'sys-pick']) {
+      expect(wide).toMatch(new RegExp(`\\.${name}\\b[^{}]*\\{\\s*display: none;`))
+    }
+  })
+
+  it('has the sheet that takes the fingers of a watcher outside what is closed to them', () => {
+    const cell = read('../src/App.tsx').split('className="board-cell"')[1]!
+    const [closed, open] = cell.split('</Watching>')
+    expect(closed).toContain('<Board ')
+    expect(closed).not.toContain('map-glass')
+    expect(open).toContain('{acting ? null : <div className="map-glass" />}')
+  })
+
+  it('lights a system under a pointer only where there is one', () => {
+    // A finger leaves `:hover` on what it last touched, which would light a system nobody chose.
+    const outside = styles.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}/g, '')
+    expect(styles).toContain('.sys-hit:hover .ret')
+    expect(outside).toContain('.sys-hit.picked .ret')
+    expect(outside).not.toMatch(/\.sys-hit(\.battle)?:hover|\.sys-target:hover/)
   })
 })

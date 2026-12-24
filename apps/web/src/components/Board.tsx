@@ -45,11 +45,13 @@ import {
 } from '@arcs/campaign'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 
 import { store, useBotUi } from '../store.js'
 import { stepMarks } from '../event-step.js'
 import { modeOf } from './Hand.js'
-import { SystemTip } from './SystemTip.js'
+import { SystemFacts, SystemTip, systemNear } from './SystemTip.js'
+import { onPhone, useMapTouch } from './map-touch.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
 import type { BotEvent } from '../bot-events.js'
 import { named, playerName, systemName } from '../names.js'
@@ -57,6 +59,8 @@ import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
 import type { HitCircle } from '../hit-areas.js'
+import { areaSeen, unitsPerPixel } from '../map-view.js'
+import type { MapArea } from '../map-view.js'
 
 interface Props {
   state: GameState
@@ -308,12 +312,12 @@ function scrapChoice(state: GameState, cont: Continue): { fate: string; left: nu
 function piecePickTargets(
   state: GameState,
   cont: Continue,
-): { key: string; type: string; at: readonly [number, number]; action: Action; title: string }[] {
+): { key: string; type: string; system: string; at: readonly [number, number]; action: Action; title: string }[] {
   if (cont.kind !== 'ask') return []
   const picks = cont.actions.filter((a) => PIECE_PICK_TYPES.includes(a.type))
   const out = new Map<
     string,
-    { key: string; type: string; at: readonly [number, number]; action: Action; title: string }
+    { key: string; type: string; system: string; at: readonly [number, number]; action: Action; title: string }
   >()
   for (const a of picks) {
     const id = String(a['city'] ?? a['figure'] ?? '')
@@ -337,7 +341,7 @@ function piecePickTargets(
       at = systemInfo(system).render.anchor
     }
     if (!out.has(key)) {
-      out.set(key, { key, type: a.type, at, action: a, title: String(a['label'] ?? a.type) })
+      out.set(key, { key, type: a.type, system, at, action: a, title: String(a['label'] ?? a.type) })
     }
   }
   return [...out.values()]
@@ -1097,23 +1101,54 @@ export function Board({ state, cont }: Props): JSX.Element {
    * sized in map units scaled by this, or it shrinks with the map.
    */
   const svgRef = useRef<SVGSVGElement>(null)
-  const [unitsPerPx, setUnitsPerPx] = useState(MAP_SIZE.width / 800)
+  const [box, setBox] = useState({ width: 800, height: (800 * MAP_SIZE.height) / MAP_SIZE.width })
+  // The viewBox is fitted with `meet`, so the *smaller* of the two scales wins and the
+  // other axis is letterboxed. Measuring width alone under-reports the units-per-pixel
+  // whenever the box is height-limited, and the chrome then renders too small.
+  const unitsPerPx = unitsPerPixel(box, MAP_SIZE)
   useEffect(() => {
     const el = svgRef.current
     if (el === null) return
     const measure = (): void => {
       const { width, height } = el.getBoundingClientRect()
       if (width <= 0 || height <= 0) return
-      // The viewBox is fitted with `meet`, so the *smaller* of the two scales wins and the
-      // other axis is letterboxed. Measuring width alone under-reports the units-per-pixel
-      // whenever the box is height-limited, and the chrome then renders too small.
-      setUnitsPerPx(Math.max(MAP_SIZE.width / width, MAP_SIZE.height / height))
+      setBox((b) => (b.width === width && b.height === height ? b : { width, height }))
     }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  /*
+   * A phone's map can be enlarged (`map-touch.ts`), and a tap on it never acts by itself. It puts
+   * the system in a row under the map (`.sys-pick`), and where the tap was on a choice, the row has
+   * the button that makes it. `key` is the choice's, or null for a look at a system that is none.
+   */
+  const [picked, setPicked] = useState<{ system: string; key: string | null } | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const { view, showWhole, cell } = useMapTouch(frameRef, svgRef, (x, y) => {
+    const system = systemNear(state, x, y)
+    setPicked((p) => (system === null || (p?.key === null && p.system === system) ? null : { system, key: null }))
+  })
+  const seen = areaSeen(view, box, MAP_SIZE)
+  /** What each choice drawn this frame does, by its key, for the row's button. */
+  const choices = new Map<string, { label: string; run: () => void }>()
+  /** The click on a choice: with a mouse it is made, and on a phone it is shown first. */
+  const choose = (key: string, system: string, label: string, run: () => void): (() => void) => {
+    choices.set(key, { label, run })
+    return () => (onPhone() ? look(key, system) : run())
+  }
+  /** Shows the system a choice is in, or puts it away again if that is the one shown. */
+  function look(key: string, system: string): void {
+    setPicked((p) => (p?.key === key ? null : { system, key }))
+  }
+  /** The click on a choice with a list of answers, which opens the list on a phone too. */
+  const list = (open: () => void): (() => void) => () => {
+    setPicked(null)
+    open()
+  }
+  const lit = (key: string): string => (picked?.key === key ? ' picked' : '')
 
   // The cluster a Seed's roll is to be changed to, while the hint bar asks for whose agent.
   const [seedTo, setSeedTo] = useState<number | null>(null)
@@ -1126,6 +1161,9 @@ export function Board({ state, cont }: Props): JSX.Element {
     setStrikeAt(null)
     setSeedTo(null)
   }, [askKey])
+  // The next question can have as many options as the last. So the button under a phone's map goes
+  // with its question, or a second tap on it could answer the next. A look at a system stays.
+  useEffect(() => setPicked((p) => (p?.key === null ? p : null)), [cont])
 
   const picking = origins.size > 0 || onward.size > 0
   /*
@@ -1333,65 +1371,47 @@ export function Board({ state, cont }: Props): JSX.Element {
 
   return (
     <div className="board">
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.height}`}
-        className="board-svg"
-      >
-        <defs>
+      <div className="map-view" ref={frameRef}>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.height}`}
+          className="board-svg"
+        >
+          <defs>
+            {/*
+              The holographic bloom every selector wears. One filter, two users — a targeting
+              overlay that does not glow reads as printed on the board rather than projected over it.
+            */}
+            <filter id="sel-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            {/* The head on a movement route, in the route's own colour. */}
+            <marker
+              id="route-head"
+              viewBox="0 0 12 12"
+              refX="9"
+              refY="6"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto-start-reverse"
+            >
+              <path className="route-head" d="M 1 1 L 11 6 L 1 11 z" />
+            </marker>
+          </defs>
           {/*
-            The holographic bloom every selector wears. One filter, two users — a targeting
-            overlay that does not glow reads as printed on the board rather than projected over it.
+            The real map. Fully opaque and carrying its own shadow: it sits on the cover art now,
+            and at 95% it blended into it — the board has to read as an object on the table rather
+            than as one more layer of illustration. The shadow follows the image's own edge, which
+            a shadow on the element could not: the viewBox is fitted with `meet`, so the SVG box is
+            always taller or wider than the painted map.
           */}
-          <filter id="sel-glow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          {/* The head on a movement route, in the route's own colour. */}
-          <marker
-            id="route-head"
-            viewBox="0 0 12 12"
-            refX="9"
-            refY="6"
-            markerWidth="5"
-            markerHeight="5"
-            orient="auto-start-reverse"
-          >
-            <path className="route-head" d="M 1 1 L 11 6 L 1 11 z" />
-          </marker>
-        </defs>
-        {/*
-          The real map. Fully opaque and carrying its own shadow: it sits on the cover art now,
-          and at 95% it blended into it — the board has to read as an object on the table rather
-          than as one more layer of illustration. The shadow follows the image's own edge, which
-          a shadow on the element could not: the viewBox is fitted with `meet`, so the SVG box is
-          always taller or wider than the painted map.
-        */}
-        <image
-          className="map-plate"
-          href={asset('game-assets/map-no-slots.webp')}
-          x={0}
-          y={0}
-          width={MAP_SIZE.width}
-          height={MAP_SIZE.height}
-          onError={(e) => {
-            ;(e.target as SVGImageElement).style.display = 'none'
-          }}
-        />
-
-        {/*
-          Clusters not in play at this player count are covered by the board's own overlay
-          art. Each `map-out-N` is a full-map-size transparent layer carrying both the dark
-          starfield that blanks the cluster and the gold gate arrow showing where the gate
-          ring now routes around it. Drawn at (0,0) like HRF (arcs/ui.scala:539-543).
-        */}
-        {outOfPlayClusters(state.board.clusters).map((i) => (
           <image
-            key={`out-${i}`}
-            href={asset(`game-assets/map-out-${i}.webp`)}
+            className="map-plate"
+            href={asset('game-assets/map-no-slots.webp')}
             x={0}
             y={0}
             width={MAP_SIZE.width}
@@ -1400,251 +1420,306 @@ export function Board({ state, cont }: Props): JSX.Element {
               ;(e.target as SVGImageElement).style.display = 'none'
             }}
           />
-        ))}
 
-        <PassagesOnMap state={state} />
-
-        {/*
-          The board's frame, drawn after the out-of-play overlays so it sits on the board proper.
-
-          Borrowed from the printed ambition track: a heavy gold bracket at each corner that
-          thins into a light rule along each edge. A uniform hairline read as a web border on
-          artwork that has no uniform hairlines anywhere; this is the game's own way of framing
-          a panel. Laid out in map units, so it scales with the board.
-        */}
-        <MapFrame />
-
-        {/* Movement routes from the chosen origin, drawn under the pieces. */}
-        {from !== null &&
-          [...(dests?.keys() ?? [])].map((to) => (
-            <Route key={`route-${to}`} from={centreOf(state, from)} to={centreOf(state, to)} />
+          {/*
+            Clusters not in play at this player count are covered by the board's own overlay
+            art. Each `map-out-N` is a full-map-size transparent layer carrying both the dark
+            starfield that blanks the cluster and the gold gate arrow showing where the gate
+            ring now routes around it. Drawn at (0,0) like HRF (arcs/ui.scala:539-543).
+          */}
+          {outOfPlayClusters(state.board.clusters).map((i) => (
+            <image
+              key={`out-${i}`}
+              href={asset(`game-assets/map-out-${i}.webp`)}
+              x={0}
+              y={0}
+              width={MAP_SIZE.width}
+              height={MAP_SIZE.height}
+              onError={(e) => {
+                ;(e.target as SVGImageElement).style.display = 'none'
+              }}
+            />
           ))}
 
-        {systems.map((s) => {
-          const items = slotsAndPieces(state, s.id, groupPieces(state, s.id))
-          const positions = positionsFor(s, items)
-          return (
-            <g key={s.id}>
-              {items.map((r, i) => {
-                const at = positions[i]!
-                return r.kind === 'slot' ? (
-                  <EmptySlot key={`slot-${i}`} at={at} />
-                ) : (
-                  <PieceBadge key={r.group.key} at={at} piece={r.group} />
-                )
-              })}
-            </g>
-          )
-        })}
+          <PassagesOnMap state={state} />
 
-        <GolemsOnMap state={state} />
-        <CluesOnMap state={state} />
-        <FragmentsOnMap state={state} />
-        <HammerOnMap state={state} />
+          {/*
+            The board's frame, drawn after the out-of-play overlays so it sits on the board proper.
 
-        {fleet !== null ? (
-          <FleetPicker state={state} choice={fleet} scale={unitsPerPx} />
-        ) : null}
-
-        {/*
-          * Campaign: where an event's step happened (`EventStop`). A mark and not a choice, so
-          * there is no hit area: struck by the Blight in the battle kit, changed by a Vox card
-          * or about to be spared a Crisis locked on, and the systems the dice point at ahead of
-          * time as bare rings.
+            Borrowed from the printed ambition track: a heavy gold bracket at each corner that
+            thins into a light rule along each edge. A uniform hairline read as a web border on
+            artwork that has no uniform hairlines anywhere; this is the game's own way of framing
+            a panel. Laid out in map units, so it scales with the board.
           */}
-        {eventMarks?.systems.map((id) => {
-          const { cx, cy } = centreOf(state, id)
-          return (
-            <g key={`step-${id}`} className={`sys-mark ${eventMarks.mark}`}>
-              <title>{systemName(id)}</title>
-              <Reticle
-                cx={cx}
-                cy={cy}
-                kind={eventMarks.mark === 'struck' ? 'battle' : eventMarks.mark === 'changed' ? 'locked' : 'idle'}
-              />
-            </g>
-          )
-        })}
+          <MapFrame />
 
-        {/*
-          Mass Uprising — the whole cluster lights up, then the systems ships land in. Two such
-          systems side by side (Spore Ships' Spawn) share their overlap (`HitArea`).
-        */}
-        {uprising.map.size > 0 &&
-          [...uprising.map.entries()]
-            .map(([id, action]) => ({ id, action, ...centreOf(state, id) }))
-            .map(({ id, action, cx, cy, r }) => (
-              <g
-                key={`uprising-${id}`}
-                className="sys-hit battle"
-                onClick={() => store.apply(action)}
-              >
-                <title>{String(action['label'])}</title>
-                <Reticle cx={cx} cy={cy} kind="battle" />
-                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
-              </g>
+          {/* Movement routes from the chosen origin, drawn under the pieces. */}
+          {from !== null &&
+            [...(dests?.keys() ?? [])].map((to) => (
+              <Route key={`route-${to}`} from={centreOf(state, from)} to={centreOf(state, to)} />
             ))}
 
-        {/*
-          Galactic Rifles: pick the firing system, then the system it strikes. The popover asks who
-          is fired at where more than one color could be.
-        */}
-        {rifles.map.size > 0 &&
-          [...rifles.map.entries()].map(([id, opts]) => {
-            const { cx, cy, r } = centreOf(state, id)
+          {systems.map((s) => {
+            const items = slotsAndPieces(state, s.id, groupPieces(state, s.id))
+            const positions = positionsFor(s, items)
             return (
-              <g
-                key={`rifles-${id}`}
-                className={`sys-hit battle${strikeAt === id ? ' selected' : ''}`}
-                onClick={() => {
-                  if (opts.length === 1) {
-                    setStrikeAt(null)
-                    store.apply(opts[0]!)
-                  } else {
-                    setStrikeAt(strikeAt === id ? null : id)
-                  }
-                }}
-              >
-                <title>
-                  {rifles.kind === 'from'
-                    ? `Fire Rifles from ${systemName(id)}`
-                    : opts.length === 1
-                      ? fireLabel(opts[0]!, true)
-                      : `Fire Rifles into ${systemName(id)}…`}
-                </title>
-                <Reticle cx={cx} cy={cy} kind={strikeAt === id ? 'locked' : 'battle'} />
-                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
-              </g>
-            )
-          })}
-        {strikeAt !== null && rifles.kind === 'at' && rifles.map.has(strikeAt) ? (
-          <ChoicePopover
-            state={state}
-            system={strikeAt}
-            options={rifles.map.get(strikeAt)!.map((a) => ({ label: fireLabel(a), full: fireLabel(a, true), action: a }))}
-            scale={unitsPerPx}
-            onPick={(a) => {
-              setStrikeAt(null)
-              store.apply(a)
-            }}
-          />
-        ) : null}
-
-        {/* Repair — the damaged pieces themselves, ringed: click one to fix it. */}
-        {repairs.map((t) => (
-          <g
-            key={`repair-${t.key}`}
-            className="sys-hit repair"
-            onClick={() => store.apply(t.action)}
-          >
-            {/* The Protector can mend anyone's ships, so its targets say whose. */}
-            <title>
-              {protecting
-                ? named(`Repair ${withArticle(`${colorWord(t.color as ColorId)} ship`)} in ${t.system}`)
-                : `Repair ${t.piece} in ${systemName(t.system)}`}
-            </title>
-            <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
-            <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
-          </g>
-        ))}
-
-        {/* Build — the systems something could go up in; the popover offers the pieces. */}
-        {[...builds.entries()].map(([id, opts]) => {
-          const { cx, cy, r } = centreOf(state, id)
-          return (
-            <g
-              key={`build-${id}`}
-              className={`sys-hit${buildAt === id ? ' selected' : ''}`}
-              onClick={() => {
-                if (opts.length === 1) {
-                  setBuildAt(null)
-                  store.apply(opts[0]!)
-                } else {
-                  setBuildAt(buildAt === id ? null : id)
-                }
-              }}
-            >
-              <title>
-                {opts.length === 1
-                  ? String(opts[0]!['label'])
-                  : `${placing || resettled.length > 0 ? 'Place' : 'Build'} in ${systemName(id)}…`}
-              </title>
-              <Reticle cx={cx} cy={cy} kind={buildAt === id ? 'locked' : 'dest'} />
-              <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
-            </g>
-          )
-        })}
-        {buildAt !== null && builds.has(buildAt) ? (
-          <ChoicePopover
-            state={state}
-            system={buildAt}
-            options={builds.get(buildAt)!.map((a) => ({ label: buildChipLabel(a), full: String(a['label'] ?? ''), action: a }))}
-            scale={unitsPerPx}
-            onPick={(a) => {
-              setBuildAt(null)
-              store.apply(a)
-            }}
-          />
-        ) : null}
-
-        {/* Tax, Song of Freedom, Prune, Claim Fief — the city or building itself, ringed. */}
-        {piecePicks.map((t) => (
-          <g key={t.key} className="sys-hit" onClick={() => store.apply(t.action)}>
-            <title>{t.title}</title>
-            <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
-            <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
-          </g>
-        ))}
-
-        {/* Battle — systems you may fight in: click the system to attack there. */}
-        {battleSys.size > 0 &&
-          [...battleSys.entries()].map(([id, action]) => {
-            const { cx, cy, r } = centreOf(state, id)
-            return (
-              <g
-                key={`battle-sys-${id}`}
-                className="sys-hit battle"
-                onClick={() => store.apply(action)}
-              >
-                <title>{`Battle in ${systemName(id)}`}</title>
-                <Reticle cx={cx} cy={cy} kind="battle" />
-                <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
+              <g key={s.id}>
+                {items.map((r, i) => {
+                  const at = positions[i]!
+                  return r.kind === 'slot' ? (
+                    <EmptySlot key={`slot-${i}`} at={at} />
+                  ) : (
+                    <PieceBadge key={r.group.key} at={at} piece={r.group} />
+                  )
+                })}
               </g>
             )
           })}
 
+          <GolemsOnMap state={state} />
+          <CluesOnMap state={state} />
+          <FragmentsOnMap state={state} />
+          <HammerOnMap state={state} />
 
-        {/* Click targets last, so they sit above the art and the tokens. */}
-        {picking &&
-          systems.map((s) => {
-            const role = roleOf(s.id)
-            if (role === null) return null
-            const { cx, cy, r } = centreOf(state, s.id)
-            const selected = s.id === from
+          {fleet !== null ? (
+            <FleetPicker state={state} choice={fleet} scale={unitsPerPx} within={seen} />
+          ) : null}
+
+          {/*
+            * Campaign: where an event's step happened (`EventStop`). A mark and not a choice, so
+            * there is no hit area: struck by the Blight in the battle kit, changed by a Vox card
+            * or about to be spared a Crisis locked on, and the systems the dice point at ahead of
+            * time as bare rings.
+            */}
+          {eventMarks?.systems.map((id) => {
+            const { cx, cy } = centreOf(state, id)
             return (
-              <g
-                key={`hit-${s.id}`}
-                className={`sys-hit ${role}${selected ? ' selected' : (slipping || storming) && from === null ? ' sole' : ''}`}
-                onClick={() => onSystem(s.id)}
-              >
-                <title>
-                  {role === 'origin'
-                    ? `Move from ${systemName(s.id)}`
-                    : role === 'onward'
-                      ? `Continue to ${systemName(s.id)}`
-                      : `Move to ${systemName(s.id)}`}
-                </title>
+              <g key={`step-${id}`} className={`sys-mark ${eventMarks.mark}`}>
+                <title>{systemName(id)}</title>
                 <Reticle
                   cx={cx}
                   cy={cy}
-                  kind={role === 'origin' ? (selected ? 'locked' : 'idle') : 'dest'}
+                  kind={eventMarks.mark === 'struck' ? 'battle' : eventMarks.mark === 'changed' ? 'locked' : 'idle'}
                 />
+              </g>
+            )
+          })}
+
+          {/*
+            Mass Uprising — the whole cluster lights up, then the systems ships land in. Two such
+            systems side by side (Spore Ships' Spawn) share their overlap (`HitArea`).
+          */}
+          {uprising.map.size > 0 &&
+            [...uprising.map.entries()]
+              .map(([id, action]) => ({ id, action, ...centreOf(state, id) }))
+              .map(({ id, action, cx, cy, r }) => (
+                <g
+                  key={`uprising-${id}`}
+                  className={`sys-hit battle${lit(`uprising-${id}`)}`}
+                  onClick={choose(`uprising-${id}`, id, String(action['label']), () => store.apply(action))}
+                >
+                  <title>{String(action['label'])}</title>
+                  <Reticle cx={cx} cy={cy} kind="battle" />
+                  <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
+                </g>
+              ))}
+
+          {/*
+            Galactic Rifles: pick the firing system, then the system it strikes. The popover asks who
+            is fired at where more than one color could be.
+          */}
+          {rifles.map.size > 0 &&
+            [...rifles.map.entries()].map(([id, opts]) => {
+              const { cx, cy, r } = centreOf(state, id)
+              const key = `rifles-${id}`
+              const title =
+                rifles.kind === 'from'
+                  ? `Fire Rifles from ${systemName(id)}`
+                  : opts.length === 1
+                    ? fireLabel(opts[0]!, true)
+                    : `Fire Rifles into ${systemName(id)}…`
+              const strike = (): void => {
+                setStrikeAt(null)
+                store.apply(opts[0]!)
+              }
+              return (
+                <g
+                  key={key}
+                  className={`sys-hit battle${strikeAt === id ? ' selected' : ''}${lit(key)}`}
+                  onClick={opts.length === 1 ? choose(key, id, title, strike) : list(() => setStrikeAt(strikeAt === id ? null : id))}
+                >
+                  <title>{title}</title>
+                  <Reticle cx={cx} cy={cy} kind={strikeAt === id ? 'locked' : 'battle'} />
+                  <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
+                </g>
+              )
+            })}
+          {strikeAt !== null && rifles.kind === 'at' && rifles.map.has(strikeAt) ? (
+            <ChoicePopover
+              state={state}
+              system={strikeAt}
+              options={rifles.map.get(strikeAt)!.map((a) => ({ label: fireLabel(a), full: fireLabel(a, true), action: a }))}
+              scale={unitsPerPx}
+              within={seen}
+              onPick={(a) => {
+                setStrikeAt(null)
+                store.apply(a)
+              }}
+            />
+          ) : null}
+
+          {/* Repair — the damaged pieces themselves, ringed: click one to fix it. */}
+          {repairs.map((t) => {
+            const key = `repair-${t.key}`
+            // The Protector can mend anyone's ships, so its targets say whose.
+            const title = protecting
+              ? named(`Repair ${withArticle(`${colorWord(t.color as ColorId)} ship`)} in ${t.system}`)
+              : `Repair ${t.piece} in ${systemName(t.system)}`
+            return (
+              <g
+                key={key}
+                className={`sys-hit repair${lit(key)}`}
+                onClick={choose(key, t.system, title, () => store.apply(t.action))}
+              >
+                <title>{title}</title>
+                <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
+                <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
+              </g>
+            )
+          })}
+
+          {/* Build — the systems something could go up in; the popover offers the pieces. */}
+          {[...builds.entries()].map(([id, opts]) => {
+            const { cx, cy, r } = centreOf(state, id)
+            const key = `build-${id}`
+            const title =
+              opts.length === 1
+                ? String(opts[0]!['label'])
+                : `${placing || resettled.length > 0 ? 'Place' : 'Build'} in ${systemName(id)}…`
+            const build = (): void => {
+              setBuildAt(null)
+              store.apply(opts[0]!)
+            }
+            return (
+              <g
+                key={key}
+                className={`sys-hit${buildAt === id ? ' selected' : ''}${lit(key)}`}
+                onClick={opts.length === 1 ? choose(key, id, title, build) : list(() => setBuildAt(buildAt === id ? null : id))}
+              >
+                <title>{title}</title>
+                <Reticle cx={cx} cy={cy} kind={buildAt === id ? 'locked' : 'dest'} />
                 <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
               </g>
             )
           })}
-        <BotEventLayer state={state} />
-      </svg>
+          {buildAt !== null && builds.has(buildAt) ? (
+            <ChoicePopover
+              state={state}
+              system={buildAt}
+              options={builds.get(buildAt)!.map((a) => ({ label: buildChipLabel(a), full: String(a['label'] ?? ''), action: a }))}
+              scale={unitsPerPx}
+              within={seen}
+              onPick={(a) => {
+                setBuildAt(null)
+                store.apply(a)
+              }}
+            />
+          ) : null}
+
+          {/* Tax, Song of Freedom, Prune, Claim Fief — the city or building itself, ringed. */}
+          {piecePicks.map((t) => (
+            <g
+              key={t.key}
+              className={`sys-hit${lit(t.key)}`}
+              onClick={choose(t.key, t.system, t.title, () => store.apply(t.action))}
+            >
+              <title>{t.title}</title>
+              <Reticle cx={t.at[0]} cy={t.at[1]} kind="dest" />
+              <HitArea cx={t.at[0]} cy={t.at[1]} r={PIECE_HIT_R} rivals={targets} />
+            </g>
+          ))}
+
+          {/* Battle — systems you may fight in: click the system to attack there. */}
+          {battleSys.size > 0 &&
+            [...battleSys.entries()].map(([id, action]) => {
+              const { cx, cy, r } = centreOf(state, id)
+              return (
+                <g
+                  key={`battle-sys-${id}`}
+                  className={`sys-hit battle${lit(`battle-sys-${id}`)}`}
+                  onClick={choose(`battle-sys-${id}`, id, `Battle in ${systemName(id)}`, () => store.apply(action))}
+                >
+                  <title>{`Battle in ${systemName(id)}`}</title>
+                  <Reticle cx={cx} cy={cy} kind="battle" />
+                  <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
+                </g>
+              )
+            })}
+
+
+          {/* Click targets last, so they sit above the art and the tokens. */}
+          {picking &&
+            systems.map((s) => {
+              const role = roleOf(s.id)
+              if (role === null) return null
+              const { cx, cy, r } = centreOf(state, s.id)
+              const selected = s.id === from
+              const key = `hit-${s.id}`
+              const title =
+                role === 'origin'
+                  ? `Move from ${systemName(s.id)}`
+                  : role === 'onward'
+                    ? `Continue to ${systemName(s.id)}`
+                    : `Move to ${systemName(s.id)}`
+              // Where a move leaves from is only a choice to look onward from, so a tap makes it.
+              const leave = (): void => {
+                onSystem(s.id)
+                if (onPhone()) look(key, s.id)
+              }
+              return (
+                <g
+                  key={key}
+                  className={`sys-hit ${role}${selected ? ' selected' : (slipping || storming) && from === null ? ' sole' : ''}${lit(key)}`}
+                  onClick={role === 'origin' ? leave : choose(key, s.id, title, () => onSystem(s.id))}
+                >
+                  <title>{title}</title>
+                  <Reticle
+                    cx={cx}
+                    cy={cy}
+                    kind={role === 'origin' ? (selected ? 'locked' : 'idle') : 'dest'}
+                  />
+                  <HitArea cx={cx} cy={cy} r={r} rivals={targets} />
+                </g>
+              )
+            })}
+          <BotEventLayer state={state} />
+        </svg>
+      </div>
+      {/*
+        * Out of the map's own wrapper, which is `inert` for a watcher: they may look and move the
+        * map about as anyone may. Phones only; nothing else opens these.
+        */}
+      {cell !== null
+        ? createPortal(
+            <>
+              {/* A list of answers may need the button's corner, and keeps itself in view. */}
+              {view.k > 1 && fleet === null && buildAt === null && strikeAt === null ? (
+                <button className="map-whole" onClick={showWhole}>
+                  Whole map
+                </button>
+              ) : null}
+              {picked !== null ? (
+                <PickedSystem
+                  state={state}
+                  system={picked.system}
+                  choice={picked.key === null ? undefined : choices.get(picked.key)}
+                  onClose={() => setPicked(null)}
+                />
+              ) : null}
+            </>,
+            cell,
+          )
+        : null}
       {/* Who controls the system under the pointer, in icons. */}
       <SystemTip state={state} svgRef={svgRef} />
       {fleet !== null ? (
@@ -1997,13 +2072,68 @@ export function Board({ state, cont }: Props): JSX.Element {
 }
 
 /**
- * "How many carry on?" drawn as rows of ships beside the destination: four ships, then three,
- * then two, then one. You click the row you want to keep moving with; the rest stay put.
- *
- * A count is a poor thing to read as a word when the pieces are right there — and the rows
- * make the trade-off visible, because the gap between the row you pick and the row above it
- * *is* the detachment you are leaving behind.
+ * The row under a phone's map: what is in the system last tapped, and the button for the choice
+ * there, if the tap was on one.
  */
+function PickedSystem({
+  state,
+  system,
+  choice,
+  onClose,
+}: {
+  state: GameState
+  system: string
+  choice: { label: string; run: () => void } | undefined
+  onClose: () => void
+}): JSX.Element {
+  return (
+    <div className="sys-pick">
+      <div className="sys-pick-facts">
+        <SystemFacts state={state} system={system} />
+      </div>
+      <button className="sys-pick-close" aria-label="Close" onClick={onClose}>
+        ×
+      </button>
+      {choice !== undefined ? (
+        <button
+          className="sys-pick-do"
+          onClick={() => {
+            onClose()
+            choice.run()
+          }}
+        >
+          {choice.label}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/** How tall a list's rows are: `least`, or on a phone a thumb's height if they all fit in view. */
+function rowHeight(least: number, rows: number, within: MapArea, scale: number): number {
+  return onPhone() ? Math.max(least, Math.min(42 * scale, (within.height - 34 * scale) / rows)) : least
+}
+
+/**
+ * Where a list of answers goes: above its system, or below it if that would leave what is in view
+ * of the map. A list too tall for either (fresh and damaged Imperial ships, mixed every way) is
+ * kept in view.
+ */
+function listAt(
+  target: HitCircle,
+  list: { width: number; height: number },
+  within: MapArea,
+  scale: number,
+): { left: number; top: number } {
+  const edge = 8 * scale
+  let top = target.cy - target.r - list.height - 12 * scale
+  if (top < within.y + edge) top = target.cy + target.r + 12 * scale
+  return {
+    top: Math.max(within.y + edge, Math.min(top, within.y + within.height - list.height - edge)),
+    left: Math.min(Math.max(within.x + edge, target.cx - list.width / 2), within.x + within.width - list.width - edge),
+  }
+}
+
 /**
  * A short menu pinned to a system: Build's "which piece goes up here?", and Galactic Rifles' "at
  * whom?".
@@ -2017,26 +2147,27 @@ function ChoicePopover({
   system,
   options,
   scale,
+  within,
   onPick,
 }: {
   state: GameState
   system: string
   options: { label: string; full: string; action: Action }[]
   scale: number
+  /** The part of the map in view, which the list stays in. */
+  within: MapArea
   onPick: (a: Action) => void
 }): JSX.Element {
   const target = centreOf(state, system)
   const px = (n: number): number => n * scale
-  const ROW_H = px(30)
+  const ROW_H = rowHeight(px(30), options.length, within, scale)
   const PAD = px(9)
   const CHAR_W = px(7.4)
   const widest = Math.max(...options.map((o) => o.label.length))
   const boxW = PAD * 2 + widest * CHAR_W + px(16)
   const boxH = options.length * ROW_H + PAD * 2
 
-  let top = target.cy - target.r - boxH - px(12)
-  if (top < px(8)) top = target.cy + target.r + px(12)
-  const left = Math.min(Math.max(px(8), target.cx - boxW / 2), MAP_SIZE.width - boxW - px(8))
+  const { left, top } = listAt(target, { width: boxW, height: boxH }, within, scale)
 
   return (
     <g className="choice-popover">
@@ -2085,15 +2216,26 @@ const tokensOf = (o: FleetRow): readonly (string | null)[] => [
   ...Array.from({ length: o.blight?.damaged ?? 0 }, () => figureArt('blight', 'blight', true)),
 ]
 
+/**
+ * "How many carry on?" drawn as rows of ships beside the destination: four ships, then three,
+ * then two, then one. You click the row you want to keep moving with; the rest stay put.
+ *
+ * A count is a poor thing to read as a word when the pieces are right there — and the rows
+ * make the trade-off visible, because the gap between the row you pick and the row above it
+ * *is* the detachment you are leaving behind.
+ */
 function FleetPicker({
   state,
   choice,
   scale,
+  within,
 }: {
   state: GameState
   choice: FleetChoice
   /** Map units per CSS pixel, so this chrome keeps a fixed on-screen size. */
   scale: number
+  /** The part of the map in view, which the list stays in. */
+  within: MapArea
 }): JSX.Element {
   const art = figureArt(choice.faction, 'ship')
   const hurtArt = figureArt(choice.faction, 'ship', true)
@@ -2113,7 +2255,7 @@ function FleetPicker({
   const anyToken = choice.options.some((o) => tokensOf(o).length > 0)
   const TOKEN = px(26)
   const TALLEST = anyFlagship ? FLAG_H : anyToken ? TOKEN : ICON_H
-  const ROW_H = TALLEST + px(12)
+  const ROW_H = rowHeight(TALLEST + px(12), choice.options.length, within, scale)
   const PAD = px(9)
 
   /** How wide some ships are, and their Flagship after them. */
@@ -2142,15 +2284,7 @@ function FleetPicker({
   const boxW = PAD * 2 + widestRow + NUM_GAP + NUM_W
   const boxH = choice.options.length * ROW_H + PAD * 2
 
-  // Prefer above the destination; drop below if that would leave the map. A list too tall for
-  // either (fresh and damaged Imperial ships, mixed every way) is kept on the board.
-  let top = target.cy - target.r - boxH - px(12)
-  if (top < px(8)) top = target.cy + target.r + px(12)
-  top = Math.max(px(8), Math.min(top, MAP_SIZE.height - boxH - px(8)))
-  const left = Math.min(
-    Math.max(px(8), target.cx - boxW / 2),
-    MAP_SIZE.width - boxW - px(8),
-  )
+  const { left, top } = listAt(target, { width: boxW, height: boxH }, within, scale)
 
   return (
     <g className="fleet-picker">
@@ -2164,7 +2298,9 @@ function FleetPicker({
         style={{ strokeWidth: px(2) }}
       />
       {choice.options.map((o, i) => {
-        const rowY = top + PAD + i * ROW_H
+        const rowTop = top + PAD + i * ROW_H
+        // Its pieces, in the middle of it.
+        const rowY = rowTop + (ROW_H - px(12) - TALLEST) / 2
         const rowX = left + PAD
         return (
           <g
@@ -2177,7 +2313,7 @@ function FleetPicker({
             <rect
               className="fp-hit"
               x={rowX - px(4)}
-              y={rowY - px(4)}
+              y={rowTop - px(4)}
               width={boxW - PAD * 2 + px(8)}
               height={ROW_H - px(4)}
               rx={px(6)}
