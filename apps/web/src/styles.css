@@ -2693,36 +2693,72 @@ button {
  * Hover is where the weight went. Everything the resting state gave up comes back at once — the
  * disc fills, the ring and sweep thicken to full colour, the ticks light, and the whole reticle
  * lifts — so the system under the cursor is unmistakably the one you are about to pick.
+ *
+ * `.picked` is the same for a phone, where a tap shows a system before anything is done there. A
+ * touch screen's own hover stays on whatever a finger last rested on, so it lights nothing.
  */
-.sys-hit:hover .ret {
+@media (hover: hover) {
+  .sys-hit:hover .ret {
+    transform: scale(1.07);
+  }
+  .sys-hit:hover .ret-disc {
+    fill: rgba(201, 169, 97, 0.16);
+  }
+  .sys-hit:hover .ret-ring {
+    stroke: var(--gold);
+    stroke-width: 3;
+  }
+  .sys-hit:hover .ret-sweep {
+    stroke: var(--gold);
+    stroke-width: 3.5;
+  }
+  .sys-hit:hover .ret-ticks line {
+    stroke: var(--gold);
+  }
+  .sys-hit.battle:hover .ret-disc {
+    fill: rgba(224, 96, 78, 0.18);
+  }
+  .sys-hit.battle:hover .ret-ring,
+  .sys-hit.battle:hover .ret-sweep,
+  .sys-hit.battle:hover .ret-cross line {
+    stroke: #e0604e;
+  }
+  .sys-hit.battle:hover .ret-cross line {
+    stroke-width: 2.5;
+  }
+  .sys-hit.battle:hover .ret-ticks line {
+    stroke: rgba(224, 96, 78, 0.9);
+  }
+}
+.sys-hit.picked .ret {
   transform: scale(1.07);
 }
-.sys-hit:hover .ret-disc {
+.sys-hit.picked .ret-disc {
   fill: rgba(201, 169, 97, 0.16);
 }
-.sys-hit:hover .ret-ring {
+.sys-hit.picked .ret-ring {
   stroke: var(--gold);
   stroke-width: 3;
 }
-.sys-hit:hover .ret-sweep {
+.sys-hit.picked .ret-sweep {
   stroke: var(--gold);
   stroke-width: 3.5;
 }
-.sys-hit:hover .ret-ticks line {
+.sys-hit.picked .ret-ticks line {
   stroke: var(--gold);
 }
-.sys-hit.battle:hover .ret-disc {
+.sys-hit.battle.picked .ret-disc {
   fill: rgba(224, 96, 78, 0.18);
 }
-.sys-hit.battle:hover .ret-ring,
-.sys-hit.battle:hover .ret-sweep,
-.sys-hit.battle:hover .ret-cross line {
+.sys-hit.battle.picked .ret-ring,
+.sys-hit.battle.picked .ret-sweep,
+.sys-hit.battle.picked .ret-cross line {
   stroke: #e0604e;
 }
-.sys-hit.battle:hover .ret-cross line {
+.sys-hit.battle.picked .ret-cross line {
   stroke-width: 2.5;
 }
-.sys-hit.battle:hover .ret-ticks line {
+.sys-hit.battle.picked .ret-ticks line {
   stroke: rgba(224, 96, 78, 0.9);
 }
 
@@ -2857,7 +2893,7 @@ button {
     transform: none;
   }
   /* The lift is motion too; the fill and the weight still carry the hover state without it. */
-  .sys-hit:hover .ret {
+  .sys-hit:is(:hover, .picked) .ret {
     transform: none;
   }
 }
@@ -3272,8 +3308,10 @@ button {
 /* --- battle -------------------------------------------------------------- */
 
 /* The battle reticle's own colours live with the rest of the reticle rules above. */
-.sys-hit.battle .sys-target:hover {
-  fill: rgba(224, 96, 78, 0.34);
+@media (hover: hover) {
+  .sys-hit.battle .sys-target:hover {
+    fill: rgba(224, 96, 78, 0.34);
+  }
 }
 
 /* Stepper buttons, shared by the gather cards. */
@@ -4657,8 +4695,15 @@ button {
  * move them. `display: contents` puts the children back in the parent's grid.
  */
 .surfaces,
+.map-view,
 .board-rest {
   display: contents;
+}
+/* A phone's own: a watcher's sheet over the map, the way back to all of it, and a tapped system. */
+.map-glass,
+.map-whole,
+.sys-pick {
+  display: none;
 }
 
 /*
@@ -8715,22 +8760,114 @@ button {
     grid-template-areas:
       "map"
       "hint"
+      "pick"
       "rest"
       "hand";
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   }
   /* So the map and its hint are items of the grid, and the hint has a row instead of the map. */
   .board-cell,
   .board {
     display: contents;
   }
-  .board-svg {
+  /* The map's frame. Fingers on it are the map's, and not the page's to scroll or zoom by. */
+  .map-view {
+    display: block;
     grid-area: map;
+    align-self: start;
+    width: 100%;
     /* A window nearly as wide as it is tall leaves half its height for the rest. */
     max-height: 50dvh;
     aspect-ratio: 2528 / 1776;
-    height: auto;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .board-svg {
+    display: block;
     border-radius: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  /* Its shadow falls outside the frame, and is dear to paint at three times the size. */
+  .map-plate {
+    filter: none;
+  }
+  .map-glass {
+    display: block;
+    grid-area: map;
+    z-index: 1;
+    touch-action: none;
+  }
+  .map-whole {
+    display: block;
+    grid-area: map;
+    align-self: end;
+    justify-self: end;
+    z-index: 2;
+    min-height: 40px;
+    margin: 6px;
+    padding: 3px 14px;
+    border: 1px solid rgba(201, 169, 97, 0.45);
+    border-radius: 4px;
+    background: rgba(10, 12, 18, 0.92);
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* The system tapped: its facts side by side, and the button for the choice there. */
+  .sys-pick {
+    grid-area: pick;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 4px 10px 6px;
+    border-bottom: 1px solid rgba(201, 169, 97, 0.45);
+    background: rgba(8, 10, 16, 0.96);
+    font-size: 13px;
+  }
+  .sys-pick-facts {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    min-width: 0;
+  }
+  .sys-pick .sys-tip-title {
+    margin: 0;
+    font-size: 14px;
+  }
+  .sys-pick .sys-tip-label {
+    width: auto;
+  }
+  .sys-pick-close {
+    width: 44px;
+    height: 40px;
+    margin-right: -10px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 22px;
+    line-height: 1;
+  }
+  .sys-pick-do {
+    flex: 1 0 100%;
+    min-height: 44px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--gold);
+    color: #14100a;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
   .board-hint,
   .board-hint.wide,
@@ -9056,13 +9193,25 @@ button {
     grid-template-columns: var(--map) minmax(0, 1fr);
     grid-template-areas:
       "map hint"
+      "map pick"
       "map rest"
       "map hand";
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    /* The hand gives way first, so that the rows never grow taller than the map beside them. */
+    grid-template-rows: auto max-content minmax(0, 1fr) minmax(0, auto);
   }
-  .board-svg {
+  .map-view {
+    align-self: stretch;
     max-height: none;
-    height: 100%;
+    aspect-ratio: auto;
+  }
+  /* What is left under the header and a hint of two lines. Longer facts scroll over the button. */
+  .sys-pick {
+    max-height: calc(100dvh - 125px);
+    overflow-y: auto;
+  }
+  .sys-pick-do {
+    position: sticky;
+    bottom: 0;
   }
   .event-band {
     grid-column: 2;
@@ -9076,6 +9225,14 @@ button {
   }
   .at-inner {
     max-height: 52dvh;
+  }
+  /* What a Prelude tile offers opens beside the tray, over the map: above it there is no room. */
+  .pr-panel {
+    --room: calc(100dvh - 63px) !important;
+    left: auto !important;
+    right: calc(100% + 8px);
+    bottom: 8px;
+    max-width: calc(var(--map) - 16px);
   }
   /* No room over a raised card, so its buttons are on its lower half. */
   .hand-card:hover .card-plays {

@@ -1,6 +1,6 @@
 /**
  * The map's hover: who controls the system under the pointer and the ships there, in icons
- * (`system-control.ts`).
+ * (`system-control.ts`). A phone has no hover: a tap puts the same facts under its map (`Board`).
  *
  * Nothing is drawn on the map for it, and there are no hit areas: the system under the pointer is
  * the one with the nearest placement point (board-topology `render.placements`, well-spread points
@@ -14,7 +14,7 @@
  */
 
 import { system as systemInfo } from '@arcs/engine'
-import type { ColorId, GameState } from '@arcs/engine'
+import type { ColorId, GameState, SystemId } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -106,7 +106,6 @@ export function SystemTip({
   }, [svgRef])
 
   if (tip === null) return null
-  const control = systemControl(state, tip.id)
   // Below and right of the pointer, or left of it or above it near the right or bottom edge.
   const left = tip.x > window.innerWidth - 220
   const up = tip.y > window.innerHeight - 120
@@ -119,6 +118,17 @@ export function SystemTip({
         transform: `translate(${left ? '-100%' : '0'}, ${up ? '-100%' : '0'})`,
       }}
     >
+      <SystemFacts state={state} system={tip.id} />
+    </div>,
+    document.body,
+  )
+}
+
+/** A system's name, and who controls it and has ships there: the tip's contents, a row to a fact. */
+export function SystemFacts({ state, system }: { state: GameState; system: SystemId }): JSX.Element {
+  const control = systemControl(state, system)
+  return (
+    <>
       <div className="sys-tip-title">{systemName(control.system).replace(/^the /, 'The ')}</div>
       <div className="sys-tip-row">
         <span className="sys-tip-label">Control</span>
@@ -232,8 +242,7 @@ export function SystemTip({
           </div>
         </>
       ) : null}
-    </div>,
-    document.body,
+    </>
   )
 }
 
