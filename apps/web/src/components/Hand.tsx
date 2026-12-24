@@ -24,6 +24,7 @@ import type { CSSProperties } from 'react'
 import { store } from '../store.js'
 import { handOwner } from '../multiplayer/seat.js'
 import { CardFace } from './CardFace.js'
+import { TOUCH_QUERY } from './MobileNotice.js'
 
 // `campaign/mirror` is the Event card's play: it acts as the lead card does.
 const PLAY_TYPES = ['turn/lead', 'turn/surpass', 'turn/copy', 'turn/pivot', 'campaign/mirror']
@@ -154,11 +155,10 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
   const step = n > 1 ? spread / (n - 1) : 0
 
   return (
-    <div className="hand">
+    <div className="hand" style={{ '--gaps': Math.max(1, n - 1) } as CSSProperties}>
       {cards.map((cardId, i) => {
         const mid = (n - 1) / 2
         const rot = (i - mid) * step
-        const tx = (i - mid) * 78
         const ty = Math.abs(i - mid) ** 2 * 3
         const plays = playsByCard.get(cardId) ?? []
         const playable = plays.length > 0
@@ -171,7 +171,7 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
             style={
               {
                 '--rot': `${rot}deg`,
-                '--tx': `${tx}px`,
+                '--off': i - mid,
                 '--ty': `${ty}px`,
                 zIndex: i,
               } as CSSProperties
@@ -180,9 +180,12 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
               /*
                * Only an ordinary play applies from the card body. A seize or Farseers discard
                * costs the card, so it takes the explicit button on the raised card — a stray
-               * click on the fan must never pay a cost.
+               * click on the fan must never pay a cost. Nor does a tap play it, which is what
+               * raises a card on a touch screen: it would be played before it had been seen.
                */
-              if (plays.length === 1 && PLAY_TYPES.includes(plays[0]!.type)) store.apply(plays[0]!)
+              if (plays.length !== 1 || !PLAY_TYPES.includes(plays[0]!.type)) return
+              if (window.matchMedia(TOUCH_QUERY).matches) return
+              store.apply(plays[0]!)
             }}
           >
             <CardFace cardId={cardId} />

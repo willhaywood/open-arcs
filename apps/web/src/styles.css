@@ -405,6 +405,8 @@ button {
 /* --- app layout --- */
 .app {
   height: 100vh;
+  /* What is left when a phone's browser has its bars up; 100vh reaches under them. */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -1754,6 +1756,7 @@ button {
 
 /* --- hand (fanned cards) --- */
 .hand {
+  --gap: 78px;
   position: absolute;
   left: 50%;
   /* Hangs past the row so the lower two thirds of each card sit behind the player boards. */
@@ -1768,7 +1771,9 @@ button {
 }
 .hand-card {
   --rot: 0deg;
-  --tx: 0px;
+  /* How many cards this one is from the middle of the fan, times the space between two. */
+  --off: 0;
+  --tx: calc(var(--off) * var(--gap));
   --ty: 0px;
   position: absolute;
   bottom: 0;
@@ -3157,7 +3162,9 @@ button {
  * played on still reads upright (`turnedOver`).
  */
 @media (min-width: 921px) and (max-width: 1150px) and (max-aspect-ratio: 9/8),
-  (max-width: 920px) and (max-aspect-ratio: 6/7) {
+  (max-width: 920px) and (max-aspect-ratio: 6/7),
+  (max-width: 640px),
+  (max-height: 500px) {
   .play-rail {
     flex-direction: row;
     align-items: flex-start;
@@ -4649,7 +4656,8 @@ button {
  * are grid items of `.board-col` and share grid areas deliberately, so a box around them would
  * move them. `display: contents` puts the children back in the parent's grid.
  */
-.surfaces {
+.surfaces,
+.board-rest {
   display: contents;
 }
 
@@ -8649,4 +8657,432 @@ button {
 .portal-secret b {
   color: var(--gold);
   letter-spacing: 0.04em;
+}
+
+/* --- phones ------------------------------------------------------------------
+ *
+ * Two shapes, one set of rules (docs/10 section 2ca). Upright is 640px wide or less; sideways is
+ * 500px tall or less, which no tablet or laptop is. The map has all of the width or all of the
+ * height, whatever is being asked. Beside it, or under it, come the hint, what is read
+ * (`.board-rest`, which scrolls) and then the hand and its trays, under the thumbs.
+ *
+ * Last in the file, so that it has the last word over the breakpoints above.
+ */
+@media (max-width: 640px), (max-height: 500px) {
+  /* Safari on a phone zooms the page in on a field with smaller text, and leaves it there. */
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 10px;
+  }
+  .brand,
+  .board-name {
+    display: none;
+  }
+  /* A joined game's seat goes under the round. */
+  .topbar-left {
+    flex-wrap: wrap;
+    gap: 1px 10px;
+    min-width: 0;
+  }
+  .turn-meta,
+  .seat-badge {
+    min-width: 0;
+    letter-spacing: 0.06em;
+    white-space: normal;
+  }
+  .toolbar {
+    flex: none;
+  }
+  .topbar .ghost {
+    min-height: 40px;
+  }
+
+  .board-col {
+    /* The width of the column the hand is in, and of the hand's row in it. */
+    --col: 100vw;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "map"
+      "hint"
+      "rest"
+      "hand";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  /* So the map and its hint are items of the grid, and the hint has a row instead of the map. */
+  .board-cell,
+  .board {
+    display: contents;
+  }
+  .board-svg {
+    grid-area: map;
+    /* A window nearly as wide as it is tall leaves half its height for the rest. */
+    max-height: 50dvh;
+    aspect-ratio: 2528 / 1776;
+    height: auto;
+    border-radius: 0;
+  }
+  .board-hint,
+  .board-hint.wide,
+  .board-hint.clear-flags {
+    grid-area: hint;
+    position: static;
+    transform: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 10px;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 6px 10px;
+    border-width: 1px 0;
+    border-radius: 0;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-align: center;
+    white-space: normal;
+    box-shadow: none;
+  }
+  .board-hint .hint-out {
+    min-height: 40px;
+    margin-left: 0;
+    padding: 3px 14px;
+    font-size: 11px;
+  }
+
+  .board-rest {
+    grid-area: rest;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-areas:
+      "play   ambitions"
+      "court  ambitions"
+      "boards boards";
+    grid-template-rows: repeat(3, max-content);
+    gap: 10px 8px;
+    padding: 8px;
+    overflow: hidden auto;
+    /* Under the hand, so a raised card is over it. */
+    position: relative;
+    z-index: 0;
+  }
+  .ambition-track {
+    overflow: visible;
+  }
+  /* The Court in rows of three, its heading along the top. */
+  .court-rail {
+    flex-flow: row wrap;
+    align-content: flex-start;
+    height: auto;
+  }
+  .court-head {
+    flex: 0 0 100%;
+    flex-direction: row;
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+  .court-draw,
+  .court-slot {
+    flex: 0 0 74px;
+    height: 104px;
+  }
+  /* The boards one under another, each the full width. The leader's or the fate's name on a board
+     opens what its portrait does, which is what makes the room. */
+  .player-boards,
+  .mini-boards {
+    flex-flow: column;
+    overflow: visible;
+  }
+  .player-boards .pboard .pb-portrait {
+    display: none;
+  }
+  .pb-head,
+  .pb-slots-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pb-fband-obj {
+    white-space: normal;
+  }
+
+  /* The fan fits its row, however many cards are in it. */
+  .hand {
+    --gap: min(78px, calc((var(--col) - 116px) / var(--gaps)));
+    bottom: -44px;
+  }
+  .hand-row {
+    z-index: 1;
+  }
+  .hand-row:empty {
+    display: none;
+  }
+  /* With none of them to be played, their tops are enough. */
+  .hand-row:not(:has(.playable)) {
+    height: 56px;
+  }
+  .hand-row:not(:has(.playable)) .hand {
+    bottom: -84px;
+  }
+  .hand-card {
+    transform: translateX(var(--tx)) translateY(var(--ty)) rotate(calc(var(--rot) / 2));
+  }
+  /* The raised card stays on the screen, and so do its buttons, one above another. */
+  .hand-card:hover {
+    --edge: calc(var(--col) / 2 - 82px);
+    transform: translateX(clamp(-1 * var(--edge), var(--tx), var(--edge))) translateY(-64px) scale(1.5);
+  }
+  .hand-card:hover .card-plays {
+    flex-direction: column;
+  }
+
+  /* The trays: who is asked along the top, then the choices, then the way out. */
+  .at-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    max-height: 44dvh;
+    padding: 8px 10px 10px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .at-head,
+  .ask-strip .at-head {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px 10px;
+    max-width: none;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .at-rows {
+    display: block;
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+  .at-rail {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    padding: 4px 0 6px;
+    border: 0;
+  }
+  .at-entries {
+    padding: 0 0 8px;
+  }
+  .strip-actions {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+  .at-btn,
+  .strip-btn,
+  .at-end {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+  .at-btn,
+  .strip-btn {
+    font-size: 14px;
+  }
+  .at-end {
+    font-size: 11px;
+  }
+  .at-src {
+    min-height: 40px;
+  }
+  .amb-flag {
+    min-height: 34px;
+  }
+
+  .pr-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    height: auto;
+    padding: 8px 10px 10px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .pr-head {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 10px;
+    height: auto;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .pr-head-actions {
+    flex-direction: row;
+    width: auto;
+  }
+  .pr-head-actions button {
+    flex: 1;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .pr-tiles {
+    flex: none;
+  }
+  .pr-tile {
+    flex-shrink: 0;
+  }
+  .pr-choice {
+    min-height: 44px;
+  }
+
+  /* A dialog keeps clear of the header, which is over it, and scrolls in what is left. */
+  .da-backdrop {
+    padding: 54px 8px 8px;
+  }
+  .da-backdrop > .da-modal {
+    max-height: 100%;
+    padding: 12px;
+  }
+  .da-backdrop button {
+    min-height: 36px;
+  }
+  .da-head {
+    flex-wrap: wrap;
+  }
+  .dg-cards {
+    gap: 6px;
+  }
+  .dg-card {
+    min-width: 0;
+    padding: 10px 2px;
+  }
+  .dg-stepper {
+    gap: 4px;
+  }
+  .bt-step {
+    min-width: 36px;
+  }
+  .am-fates {
+    gap: 8px;
+  }
+  .am-card-slot.am-fate {
+    flex: 0 1 210px;
+    min-width: 0;
+  }
+  .am-card-slot.am-fate img {
+    width: 100%;
+  }
+  /* Another player's dialog is a panel along the bottom, with the map clear above it. */
+  .watching .da-backdrop {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 44dvh;
+    padding: 0 8px 8px;
+  }
+  .watching .da-backdrop > .da-modal {
+    width: 100%;
+    max-height: calc(44dvh - 8px);
+  }
+
+  /* The chapter's end and the game's: what is side by side goes under when it does not fit. */
+  .gos-hero-row,
+  .il-award {
+    flex-wrap: wrap;
+  }
+  .gos-portrait.hero,
+  .gos-leader.hero {
+    max-width: 100%;
+  }
+
+  /* An event's stop has everything but the map: what it asks, what happened, and the way on. */
+  .event-band {
+    grid-column: 1;
+    grid-row: rest-start / hand-end;
+  }
+  .da-modal.event-stop {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: fit-content(45%) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead"
+      "detail"
+      "foot";
+    gap: 8px;
+    padding: 10px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .es-foot {
+    flex-flow: row wrap;
+  }
+  .es-foot button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+/* Upright, a joined game's seat has room for the two names and not for "You are". */
+@media (max-width: 640px) {
+  .seat-badge:not(.seat-watching) .seat-label {
+    display: none;
+  }
+  /* Who is waited for is cut last: a player knows their own name, and its color is on the frame. */
+  .seat-who {
+    flex-shrink: 20;
+    min-width: 48px;
+  }
+  .seat-wait,
+  .seat-turn {
+    white-space: nowrap;
+  }
+}
+
+/* Sideways: the map on the left with all of the height under the header, and the rest beside it. */
+@media (min-width: 641px) and (max-height: 500px) {
+  :root {
+    --map: min(calc((100dvh - 47px) * 2528 / 1776), calc(100vw - 280px));
+  }
+  .board-col {
+    --col: calc(100vw - var(--map));
+    grid-template-columns: var(--map) minmax(0, 1fr);
+    grid-template-areas:
+      "map hint"
+      "map rest"
+      "map hand";
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .board-svg {
+    max-height: none;
+    height: 100%;
+  }
+  .event-band {
+    grid-column: 2;
+  }
+  .watching .da-backdrop {
+    left: var(--map);
+    max-height: calc(100dvh - 54px);
+  }
+  .watching .da-backdrop > .da-modal {
+    max-height: calc(100dvh - 62px);
+  }
+  .at-inner {
+    max-height: 52dvh;
+  }
+  /* No room over a raised card, so its buttons are on its lower half. */
+  .hand-card:hover .card-plays {
+    bottom: 26px;
+    padding: 0;
+  }
+  .hand-card:hover .card-plays button:not(:hover) {
+    background: rgba(9, 11, 16, 0.94);
+  }
 }

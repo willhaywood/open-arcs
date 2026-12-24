@@ -259,6 +259,9 @@ export function closedAmbitions(state: GameState, cont: Continue | undefined): r
   })
 }
 
+/** Half the height of a declare flag on a phone (`.amb-flag`, 34px), in px. */
+const FLAG_HALF = 17
+
 export function AmbitionTrack({
   state,
   cont,
@@ -360,18 +363,32 @@ export function AmbitionTrack({
    * boards below taller. That moves the panel down, and a column left too short for its contents
    * gets a scrollbar, which narrows the panel. The column is watched as well as the panel because a
    * panel that only moves keeps its size.
+   *
+   * On a phone the track is in a box that scrolls (`.board-rest`). A declare question brings its
+   * rows to the middle of the box, or its first to the top if they do not all fit. A flag scrolled
+   * out of the box is not drawn, nor one past its top edge, where it would lie over the hint's
+   * button. On anything larger the box has no size, and every flag is drawn.
    */
   const panelRef = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const [box, setBox] = useState<DOMRect | null>(null)
+  const rows = [...declarable.keys()].map((a) => layout.row(a))
   useLayoutEffect(() => {
+    const rest = panelRef.current?.closest('.board-rest')
+    if (rest && panelRef.current && rows.length > 0) {
+      const [b, p] = [rest.getBoundingClientRect(), panelRef.current.getBoundingClientRect()]
+      const [first, last] = [Math.min(...rows), Math.max(...rows)].map((row) => p.top + p.height * row - b.top)
+      rest.scrollTop += Math.min((first! + last! - b.height) / 2, first! - 24)
+    }
     const measure = (): void => {
       setAnchor(panelRef.current?.getBoundingClientRect() ?? null)
+      setBox(rest?.getBoundingClientRect() ?? null)
     }
     measure()
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
     const ro = new ResizeObserver(measure)
-    for (const el of [panelRef.current, panelRef.current?.parentElement]) if (el) ro.observe(el)
+    for (const el of [panelRef.current, panelRef.current?.parentElement, rest]) if (el) ro.observe(el)
     return () => {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
@@ -380,6 +397,10 @@ export function AmbitionTrack({
     // Re-measure when the ask changes: the flags only exist during a declare moment. And when the
     // art fails, which swaps the panel for the plain list.
   }, [cont, artBroken])
+
+  const flagTop = (a: Ambition): number => (anchor === null ? 0 : anchor.top + anchor.height * layout.row(a))
+  const inView = (a: Ambition): boolean =>
+    box === null || box.height === 0 || (flagTop(a) >= box.top + FLAG_HALF && flagTop(a) < box.bottom)
 
   const declaredByAmbition = new Map<Ambition, AmbitionMarker[]>()
   for (const d of state.declared) {
@@ -402,13 +423,13 @@ export function AmbitionTrack({
       ? null
       : createPortal(
           <>
-            {[...declarable.entries()].map(([a, action]) => (
+            {[...declarable.entries()].filter(([a]) => inView(a)).map(([a, action]) => (
               <button
                 key={`declare-${a}`}
                 type="button"
                 className="amb-flag"
                 style={{
-                  top: anchor.top + anchor.height * layout.row(a),
+                  top: flagTop(a),
                   left: anchor.left - 10,
                 }}
                 title={String(action['label'] ?? `Declare ${a}`)}
@@ -421,11 +442,11 @@ export function AmbitionTrack({
                     : `Declare ${a}`}
               </button>
             ))}
-            {closed.map(([a, why]) => (
+            {closed.filter(([a]) => inView(a)).map(([a, why]) => (
               <span
                 key={`closed-${a}`}
                 className="amb-flag closed"
-                style={{ top: anchor.top + anchor.height * layout.row(a), left: anchor.left - 10 }}
+                style={{ top: flagTop(a), left: anchor.left - 10 }}
               >
                 {why}
               </span>
