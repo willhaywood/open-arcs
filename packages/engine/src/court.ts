@@ -133,6 +133,16 @@ export const TERROR_STRIKE = 'f06-20'
  * breaks a planet, so it is the mode's to resolve.
  */
 export const PLANET_EATER_LOOSE = 'f11-11'
+/**
+ * The cards the Blight Speaker's Act II Resolution card carries into Act III (docs/30 section 5.2).
+ * Blight Purge is printed three times, and the others, f13-08 and f13-09, play as this one. Blight
+ * Looms (f13-11) prints the campaign Court's. All of them turn on the Blight, so what they do is
+ * the mode's to resolve.
+ */
+export const BLIGHT_HUNTERS = 'f13-05'
+export const BLIGHT_REAPERS = 'f13-06'
+export const BLIGHT_PURGE = 'f13-07'
+export const BLIGHT_PANIC = 'f13-10'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -500,12 +510,16 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Partisan's (f06-18), into Act III.
   printing('f06-22', 'bc10'), // Spacing Union
   printing('f06-23', 'bc11'), // Arms Union
+  // The Blight Speaker's (f13-03), into Act III.
+  guild(BLIGHT_HUNTERS, 'Blight Hunters', 'Weapon', 2),
+  guild(BLIGHT_REAPERS, 'Blight Reapers', 'Material', 2),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
 const imperialDefectors = vox(IMPERIAL_DEFECTORS, 'Imperial Defectors')
 const againstHegemony = vox(AGAINST_HEGEMONY, 'Against Hegemony')
 const terrorStrike = vox(TERROR_STRIKE, 'Terror Strike')
+const blightPurge = vox(BLIGHT_PURGE, 'Blight Purge')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -545,6 +559,13 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   { ...terrorStrike, id: 'f06-21', printingOf: TERROR_STRIKE },
   // The Planet Breaker's (f11-10), into Act III.
   vox(PLANET_EATER_LOOSE, 'Planet-Eater Loose'),
+  // The Blight Speaker's (f13-03), into Act III: a card of its own printed three times, one more,
+  // and a printing of the campaign Court's Blight Looms.
+  blightPurge,
+  { ...blightPurge, id: 'f13-08', printingOf: BLIGHT_PURGE },
+  { ...blightPurge, id: 'f13-09', printingOf: BLIGHT_PURGE },
+  vox(BLIGHT_PANIC, 'Blight Panic'),
+  { ...vox('f13-11', 'Blight Looms'), printingOf: 'cc15' },
 ]
 
 /**

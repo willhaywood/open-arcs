@@ -51,6 +51,9 @@ export function stepMarks(state: GameState, cont: Continue): { systems: readonly
   // locked on, as the question is about them.
   const prevent = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/blight-prevent') : undefined
   if (prevent !== undefined) return { systems: prevent['spared'] as readonly string[], mark: 'changed' }
+  // Where Anger's roll would have Blight Crises, before they happen (`blight-hunger.ts`).
+  const anger = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/anger-go') : undefined
+  if (anger !== undefined) return { systems: anger['systems'] as readonly string[], mark: 'ahead' }
   // The Bunker named in Captive Release, while the Survivalist answers for it (`survivalist.ts`).
   const named = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/release-return') : undefined
   if (named !== undefined) return { systems: [named['system'] as string], mark: 'changed' }
@@ -152,6 +155,9 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   ),
   'f11-11':
     'The event die is rolled again. On the same symbol, the rolled planet breaks: every player provokes Outrage of its type, its buildings go onto Breaking Worlds, and every Guild card of the type is scrapped from the Court. The card stays.',
+  'f13-07': 'Every player gains 2 Power for each Blight Trophy they have. Then the card is buried.',
+  'f13-10':
+    'In turn order, each player returns one of their agents from the Court for each Blight where they have a building or their Flagship. Then the card is buried.',
   'f22-06': 'Each piece in the Twisted Passage takes a hit. Then the card goes under the top card of the Court deck.',
   'f05-08': 'Whoever has the Harvester Golem discards every resource in their slots.',
   'f05-09': "Whoever has the Seeker Golem places their ships from planets of the rolled symbol at the rolled cluster's gate.",

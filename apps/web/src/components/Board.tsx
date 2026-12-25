@@ -13,6 +13,7 @@
  */
 
 import {
+  BLIGHT_PANIC,
   IMPERIAL_DEFECTORS,
   Location,
   TWISTED_PASSAGE,
@@ -184,6 +185,8 @@ function uprisingSystems(
       a.type === 'campaign/overlord-outrage' ||
       // The Naturalist's Seed: a system of the cluster rolled, to place a damaged Blight in.
       a.type === 'campaign/seed-place' ||
+      // Blight Reapers' Harvest: a system with a damaged Blight a player controls.
+      a.type === 'campaign/reap' ||
       // The Survivalist's Captive Release: a Bunker a player controls, to name.
       a.type === 'campaign/release-name' ||
       // The Gate Wraith's setup: the gate the first Passage goes on.
@@ -442,6 +445,48 @@ export function seedBar(cont: Continue, to: number | null): { text: string; butt
           : { label, title: `Return an agent from the Court: cluster ${cluster}`, to: cluster }
       }),
       ...(nothing === undefined ? [] : [{ label: String(nothing['label']), answer: nothing }]),
+    ],
+  }
+}
+
+/**
+ * Campaign: the Blight Speaker's Anger, for the hint bar: the roll, the Blight Crises it has now,
+ * which the map marks, and a button for each cluster a Psionic would change it to. With Loyal
+ * Empaths there may be several resources to spend as one, and then the bar asks which, as Seed's
+ * does for the agent.
+ */
+export function angerBar(cont: Continue, to: number | null): { text: string; buttons: SeedButton[]; top: boolean } | null {
+  if (cont.kind !== 'ask') return null
+  const go = cont.actions.find((a) => a.type === 'campaign/anger-go')
+  if (go === undefined) return null
+  const changes = cont.actions.filter((a) => a.type === 'campaign/anger-change')
+  const systems = go['systems'] as readonly SystemId[]
+  const top = underBar(systems)
+  const spends = changes.filter((a) => a['to'] === to)
+  if (spends.length > 0) {
+    return {
+      top,
+      text: `Anger: cluster ${to}, spending`,
+      buttons: [
+        ...spends.map((a) => ({ label: String(a['resource']), title: String(a['label']), answer: a })),
+        { label: 'Back', to: null },
+      ],
+    }
+  }
+  const rolled = (cont.prompt ?? 'Anger').split('. ')[0]!.replace('you rolled', 'rolled')
+  const cluster = Number(go['cluster'])
+  const strikes = systems.length === 1 ? 'a Blight Crisis where marked' : 'Blight Crises where marked'
+  return {
+    top,
+    text: `${rolled} — ${systems.length === 0 ? `no ship stands with Blight in cluster ${cluster}` : strikes}`,
+    buttons: [
+      { label: systems.length === 0 ? 'Go on' : `Strike cluster ${cluster}`, title: String(go['label']), answer: go },
+      ...[...new Set(changes.map((a) => Number(a['to'])))].map((cluster) => {
+        const ways = changes.filter((a) => a['to'] === cluster)
+        return ways.length === 1
+          ? { label: `${String(ways[0]!['resource'])} for cluster ${cluster}`, title: String(ways[0]!['label']), answer: ways[0]! }
+          : { label: `Spend for cluster ${cluster}`, title: `Spend a resource as Psionic: cluster ${cluster}`, to: cluster }
+      }),
     ],
   }
 }
@@ -1164,7 +1209,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   }
   const lit = (key: string): string => (picked?.key === key ? ' picked' : '')
 
-  // The cluster a Seed's roll is to be changed to, while the hint bar asks for whose agent.
+  // The cluster a Seed's or an Anger's roll is to be changed to, while the hint bar asks by what.
   const [seedTo, setSeedTo] = useState<number | null>(null)
 
   // A new decision invalidates any half-made selection.
@@ -1336,7 +1381,7 @@ export function Board({ state, cont }: Props): JSX.Element {
       : undefined
   // Captive Release's Bunkers, where the bar would cover them.
   const namingLow = placeType === 'campaign/release-name' && underBar([...uprising.map.keys()] as SystemId[])
-  const seeding = seedBar(cont, seedTo)
+  const seeding = seedBar(cont, seedTo) ?? angerBar(cont, seedTo)
   const barred = barAsk(cont)
   // And whether they spend a Psionic to prevent the Blight Crises in the systems the map marks.
   const prevents = cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/blight-prevent') : []
@@ -1997,8 +2042,8 @@ export function Board({ state, cont }: Props): JSX.Element {
       ) : uprising.map.size > 0 ? (
         <div className={`board-hint battle${warriorFeudal.length > 0 ? ' wide' : ''}${namingLow ? ' top' : ''}`}>
           {uprising.kind === 'cluster'
-            ? [...uprising.map.values()][0]?.['card'] === 'cc15'
-              ? 'Blight Looms — click a cluster to destroy the damaged Blight in it'
+            ? ['cc15', BLIGHT_PANIC].includes(rulesOf(String([...uprising.map.values()][0]?.['card'])))
+              ? `${courtCard(String([...uprising.map.values()][0]?.['card'])).name} — click a cluster to destroy the damaged Blight in it`
               : rulesOf(String([...uprising.map.values()][0]?.['card'])) === IMPERIAL_DEFECTORS
                 ? 'Imperial Defectors — click a cluster to resolve its Crisis there'
                 : 'Mass Uprising — click any system in the cluster you want'
@@ -2046,6 +2091,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                   ? `Resettle — click a system with your pieces to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                                                   : placeType === 'campaign/overlord-outrage'
                                                     ? 'Overlord — click a planet to provoke Outrage of its type and place 2 ships there'
+                                                    : placeType === 'campaign/reap'
+                                                      ? 'Harvest — click a system to destroy a damaged Blight there and gain a resource'
                                                     : placeType === 'campaign/release-name'
                                                       ? `Captive Release — ${playerName(cont.kind === 'ask' ? cont.faction : '')}, click a Bunker you control to name it`
                                                       : placeType === 'campaign/passage-place'

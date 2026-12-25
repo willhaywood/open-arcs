@@ -40,6 +40,8 @@ import {
   takesRecover,
 } from './advocate.js'
 import { performAdvocateGive, performAdvocateKeep, performAdvocateName, performAdvocatesDemand } from './advocates-demand.js'
+import { perform as performBlightCards, reapAsk, takesReap } from './blight-cards.js'
+import { hungerReturn, perform as performBlightHunger, performAnger, takesAnger } from './blight-hunger.js'
 import { perform as performBlightSpeaker, spawnAsk, takesSpawn } from './blight-speaker.js'
 import { perform as performFlagshipResettle } from './flagship-resettle.js'
 import { perform as performFlagship } from './flagship.js'
@@ -425,6 +427,8 @@ function afterAdvocate(result: RuleResult, action: Action, by: number, why: stri
  */
 const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advance) => RuleResult | undefined)[] = [
   performBlightSpeaker,
+  performBlightHunger,
+  performBlightCards,
   performPathfinder,
   performHegemon,
   performPirate,
@@ -509,11 +513,12 @@ const ACTIONS = {
         if (keep !== undefined) return { state, continue: keep }
         const before = advanceBeforeScoring(state)
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
-        // The ships on The Dead Live come back, now that every ambition is scored
-        // (`gate-wraith.ts`). And the Conspiracies on them are revealed (`conspirator.ts`).
+        // The pieces on Blight Hunger come back, now that every ambition is scored
+        // (`blight-hunger.ts`), and then the ships on The Dead Live (`gate-wraith.ts`). And the
+        // Conspiracies on them are revealed (`conspirator.ts`).
         const revealed = revealConspiracies(before, forgetKept(scored.state))
         const granted = scoreGrandAmbitions(before, revealed)
-        return afterScoring({ ...scored, state: deadReturn(advanceAtScoring(before, granted)) })
+        return afterScoring({ ...scored, state: deadReturn(hungerReturn(advanceAtScoring(before, granted))) })
       }
       case 'ambition/check-win':
         return performCheckAct(state)
@@ -716,7 +721,7 @@ const ACTIONS = {
       case 'campaign/event-roll':
         return performEventRoll(state, action)
       case 'campaign/crises':
-        return crisesBegun(performCrises(state, action), advance)
+        return crisesBegun(performCrises(state, action), action, advance)
       // The event's stops: the dice, each Blight, Fate and Court Crisis (`steps.ts`).
       case 'campaign/blight-crisis':
         return crisisResolved(performBlightCrisis(state, action), action, advance)
@@ -866,6 +871,8 @@ const ACTIONS = {
         if (takesResettle(action)) return { state, continue: resettleAsk(state, action) }
         if (takesClaim(action)) return { state, continue: claimAsk(state, action) }
         if (takesSeed(action)) return performSeed(state, action)
+        if (takesAnger(action)) return performAnger(state, action)
+        if (takesReap(action)) return { state, continue: reapAsk(state, action) }
         return performHosting(state, action) ?? unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':

@@ -104,6 +104,7 @@ import {
   planetBreakerOf,
   portalSearch,
   quorumCount,
+  reapable,
   relicsHeld,
   resettlePlanets,
   resolutionOf,
@@ -125,6 +126,8 @@ import {
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
   AGAINST_HEGEMONY,
+  BLIGHT_PURGE,
+  BLIGHT_REAPERS,
   COMMAND_CHAOS,
   CourtPile,
   DEALMAKERS,
@@ -2186,6 +2189,107 @@ function brokenWorldsKept(): Parked[] {
     }
   }
   throw new Error(`not every stop of the kept Planet Breaker's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/** The Blight Speaker kept into Act III. */
+const SPEAKER: FateId = 'blight-speaker'
+
+/**
+ * The seeded player, but the Blight Speaker Spawns whenever they can and replenishes beside fresh
+ * Blight, and in Act III goes after Blight Reapers in the Court, Harvests with it, and uses Anger.
+ * In every third game all play as anyone else, so the Blight Speaker fails.
+ */
+function gorging(ask: Ask, state: GameState, speaker: FactionId | undefined, seed: number, i: number): Action {
+  if (seed % 3 === 0 || state.act < 2) return summiteer(ask, seed, i)
+  const angry = ask.actions.find((a) => a.type === 'campaign/anger-go')
+  if (angry !== undefined && (angry['systems'] as readonly SystemId[]).length === 0) return summiteer(ask, seed, i)
+  const alt = ask.actions.find((a) => a.type === 'action/guild-alt' && ['spawn', 'anger', 'reap'].includes(String(a['alt'])))
+  const reapers = slotsInCourt(state).find((n) => contentsOf(state.courtCards, CourtPile.slot(n))[0] === BLIGHT_REAPERS)
+  const at = (type: string): Action | undefined => ask.actions.find((a) => a.type === type && a['slot'] === reapers)
+  const taking = (action: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === action)
+  const next =
+    ask.faction !== speaker
+      ? undefined
+      : state.act === 2
+        ? taking('Build')
+        : (reapers === undefined ? undefined : (at('action/secure') ?? at('action/influence') ?? taking('Secure') ?? taking('Influence'))) ??
+          (hasGuild(state, ask.faction, BLIGHT_REAPERS) && reapable(state, ask.faction).length > 0 ? taking('Tax') : undefined) ??
+          taking('Battle')
+  return angry ?? alt ?? besideFreshBlight(state, ask) ?? next ?? summiteer(ask, seed, i)
+}
+
+/**
+ * The Blight Speaker kept into Act III (docs/30 PR L4), in games of three where they complete Act
+ * II's objective, with Act III played over `KEPT_TRIES` times from each. The stops are the answer
+ * that sets them up; Anger's roll, with a resource to change it; Harvest's systems to click; and
+ * the ends of a chapter that fulfills one grand ambition and of one that fulfills both. The Crisis
+ * of Blight Purge that paid someone is from either kind of game, and that of Blight Panic, with a
+ * player to pick which agents return, from one where they failed.
+ */
+function gorgedBlight(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'anger', 'harvest', 'one', 'both', 'purge', 'panic'].map((stop) => `blight-hunger-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const fails = seed % 3 === 0
+    const wanted = (): boolean => files.slice(fails ? 5 : 0, fails ? 7 : 5).some((file) => !found.has(file))
+    if (!wanted()) continue
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let speaker: FactionId | undefined
+    /** Played on by the seeded player of `salt`, to the start of Act III or, from there, to the end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const park = (stop: string, what: string): void => {
+          const file = `blight-hunger-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${r.state.chapter}`
+        const choice = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === SPEAKER)
+        if (r.state.act === 2) speaker = r.state.factions.find((f) => campaignState(r.state).fates[f] === SPEAKER)
+        // A game with nothing to find in it: nobody drew the fate, or it did not go as meant.
+        if (r.state.act === 2 && speaker === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+        const go = ask.actions.find((a) => a.type === 'campaign/anger-go')
+        const strikes = (go?.['systems'] ?? []) as readonly SystemId[]
+        if (strikes.length > 0 && ask.actions.length > 1) {
+          park('anger', `${when}: the roll of ${ask.faction}'s Anger, with a Blight Crisis in ${strikes.join(' and ')}, or a resource to spend to change it`)
+        }
+        const reaps = ask.actions.filter((a) => a.type === 'campaign/reap')
+        if (reaps.length > 1) park('harvest', `${when}: ${ask.faction} is at a Tax with Blight Reapers' Harvest, with ${reaps.length} systems to Harvest in`)
+        const returns = ask.actions.filter((a) => a.type === 'campaign/panic-return')
+        if (returns.length > 0) {
+          park('panic', `${when}: the Court Crisis of Blight Panic, with ${ask.faction} to return ${String(returns[0]!['left'])} of their agents, from ${returns.length} cards`)
+        }
+        const step = campaignState(r.state).step
+        if (step?.kind === 'court' && rulesOf(step.card) === BLIGHT_PURGE && step.lines.some((line) => / gained \d+ Power/.test(line))) {
+          park('purge', `${when}: the Court Crisis of Blight Purge, which paid for Blight Trophies`)
+        }
+        const answer = choice ?? gorging(ask, r.state, speaker, salt, i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(last.state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Blight Speaker: Gorge the Blight/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up ${speaker}, the Blight Speaker, whose Act II objective is complete`)
+        }
+        const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and ${speaker}, the Blight Speaker, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (last.state.act === 2 && r.state.act === 3) return r
+      }
+      return undefined
+    }
+    const begun = walk(startGame(options, registry), seed)
+    if (begun === undefined || resolutionOf(begun.state, speaker!)?.completed === fails) continue
+    // The same share of the tries goes to each kind of game, as `gorging` tells them by the seed.
+    for (let t = 0; t < KEPT_TRIES && wanted(); t++) walk(begun, seed + 3 * BREAKING_SEEDS * t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Blight Speaker's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4640,7 +4744,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5060,6 +5164,14 @@ const readme = [
   'table names ends the chapter. In the others they failed, and Planet-Eater Loose is in the Court.',
   '`planet-eater-loose.json` is its Crisis, with the planet it broke. In `planet-eater-secure.json`',
   'secure it to roll a die for each agent on it, and `planet-eater-roll.json` shows such a roll.',
+  '',
+  'The `blight-hunger-` games are games of three with a Blight Speaker in Act II. In the first six',
+  'they completed the objective and kept the fate: in `blight-hunger-setup.json` the next click sets',
+  'them up for Act III. In `blight-hunger-anger.json` strike the cluster rolled by the button on the',
+  'map\'s hint bar, or spend a resource there to change it. In `blight-hunger-harvest.json` click a',
+  'system to Harvest in. In `blight-hunger-one.json` and `blight-hunger-both.json` the answer the',
+  'table names ends the chapter, and `blight-hunger-purge.json` is the Crisis of Blight Purge. In',
+  '`blight-hunger-panic.json` they failed: click a Court card to return an agent from it.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

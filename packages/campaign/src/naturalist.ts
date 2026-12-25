@@ -185,7 +185,7 @@ const withTheirShips = (state: GameState, faction: FactionId, struck: readonly S
   )
 
 /** What may be spent as a Psionic: one of each type held with Loyal Empaths, or a Psionic. */
-const asPsionic = (state: GameState, faction: FactionId): readonly Resource[] => {
+export const asPsionic = (state: GameState, faction: FactionId): readonly Resource[] => {
   const held = spendable(state, faction)
   return loyalSuits(state, faction).includes('Psionic') ? held : held.filter((r) => r === 'Psionic')
 }

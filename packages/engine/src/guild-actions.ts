@@ -29,6 +29,7 @@ import {
   slotsOf,
 } from './control.js'
 import {
+  BLIGHT_REAPERS,
   CourtPile,
   DEALMAKERS,
   GUILD_INVESTIGATORS,
@@ -49,6 +50,7 @@ import {
 } from './court.js'
 import { Location, parseFigureId } from './ids.js'
 import {
+  BLIGHT_FURY,
   FORCE_BEAMS,
   GALACTIC_RIFLES,
   LIVING_STRUCTURES,
@@ -587,6 +589,26 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: "Manipulate — look at a captive's player's hand, take 1 card and give 1 back",
     on: 'Influence',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'manipulate') === true,
+  },
+  // Blight Fury, "Anger (Battle)": roll the number die, change it by 1 for each Psionic spent, and
+  // a Blight Crisis happens in each system of that cluster. Whether one could strike anything is
+  // the mode's to say.
+  {
+    id: 'anger',
+    card: BLIGHT_FURY,
+    source: 'lore',
+    label: 'Anger — roll the number die for a Blight Crisis in each system of that cluster',
+    on: 'Battle',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'anger') === true,
+  },
+  // Blight Reapers, "Harvest (Tax)": destroy a damaged Blight in a system you control to gain a
+  // resource of its planet, or any resource at a gate. Where the Blight is, is the mode's to say.
+  {
+    id: 'reap',
+    card: BLIGHT_REAPERS,
+    label: 'Harvest — destroy a damaged Blight you control to gain a resource there',
+    on: 'Tax',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'reap') === true,
   },
 ]
 

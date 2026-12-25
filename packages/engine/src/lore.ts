@@ -179,6 +179,15 @@ export const CATAPULT_OVERDRIVE = 'f22-02'
 export const SOWER_OF_DIVISION = 'f06-25'
 
 /**
+ * The Blight Speaker's lore: Blight Fury, which their Act II Resolution card gives them with the
+ * objective completed, and Blight Hunger, which one kept for Act III begins with. Whose Blight
+ * moves, what Anger rolls and what goes onto the card are the campaign's to resolve (docs/30
+ * sections 5.2 and 7.5).
+ */
+export const BLIGHT_FURY = 'f13-04'
+export const BLIGHT_HUNGER = 'f13-13'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -202,6 +211,8 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(CATAPULT_OVERDRIVE, 'Catapult Overdrive', 'fate'),
   lore(VOW_OF_FAIRNESS, 'Vow of Fairness', 'fate'),
   lore(SOWER_OF_DIVISION, 'Sower of Division', 'fate'),
+  lore(BLIGHT_FURY, 'Blight Fury', 'fate'),
+  lore(BLIGHT_HUNGER, 'Blight Hunger', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

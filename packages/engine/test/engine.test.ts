@@ -605,6 +605,24 @@ describe('rule hooks: where a mode changes a base rule', () => {
     expect(after.continue.kind === 'ask' && after.continue.actions[0]!.type).toBe('battle/finish')
   })
 
+  it('hitsToHarm: is told who attacks in a battle, and of nobody for the volley of Galactic Rifles', () => {
+    const agent = contentsOf(state.figures, Location.reserve('yellow')).find((id) => id.startsWith('yellow/Agent/'))!
+    const told: unknown[] = []
+    const field: GameState = {
+      ...state,
+      figures: move(state.figures, agent, Location.system(home)),
+      hooks: { hitsToHarm: (_state, piece, attacker) => (piece === agent ? (told.push(attacker), 1) : undefined) },
+    }
+    const ctx = { faction: 'red', system: home, enemy: 'yellow', self: 0, ships: 2, buildings: 0, keys: 0, razed: false, then: { type: 'turn/lead-main', faction: 'red' } }
+    const hit = (extra: object) =>
+      advance(field, { type: 'battle/hit', ctx: { ...ctx, ...extra }, phase: 'ships', target: agent }, defaultRegistry())
+    expect(hit({}).state.damaged).toContain(agent)
+    expect(new Set(told)).toEqual(new Set(['red']))
+    told.length = 0
+    hit({ rifles: true })
+    expect(new Set(told)).toEqual(new Set([undefined]))
+  })
+
   describe('the later hooks', () => {
     const STOP = { type: 'turn/lead-main', faction: 'red' } as const
     const reserveOf = (st: GameState, color: string, piece: string): string =>

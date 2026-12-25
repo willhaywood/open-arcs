@@ -278,6 +278,12 @@ function BlightStep({ step }: { step: Extract<EventStep, { kind: 'blight' }> }):
             rightmost Upgrade when there is no Armor. The Flagship itself cannot be destroyed.
           </li>
         ) : null}
+        {step.eaten === undefined ? null : (
+          <li>
+            {plural(step.eaten, 'piece')} destroyed here went onto Blight Hunger, and{' '}
+            {step.eaten === 1 ? 'comes' : 'come'} back after scoring.
+          </li>
+        )}
         {step.buildings > 0 ? (
           <li>
             The {plural(step.buildings, 'building')} here {step.buildings === 1 ? 'was' : 'were'} not hit. Blight hits
@@ -544,7 +550,10 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
     case 'roll':
       return { title: 'The event dice', sub: undefined }
     case 'blight':
-      return { title: `Blight Crisis in ${systemName(step.system)}`, sub: `${step.at} of ${step.of}` }
+      return {
+        title: `Blight Crisis in ${systemName(step.system)}`,
+        sub: `${step.at} of ${step.of}${step.anger === undefined ? '' : ', by Anger'}`,
+      }
     case 'fate':
       return { title: `Fate Crisis: ${courtCard(step.card).name}`, sub: step.of > 1 ? `${step.at} of ${step.of}` : undefined }
     case 'court':
@@ -566,6 +575,10 @@ export function headOf(step: EventStep): { title: string; sub: string | undefine
         : { title: `Act ${ACT_NAME[step.act]} setup: Blight at the planets`, sub: '2 of 2' }
   }
 }
+
+/** Whether the event dice led to this step, so that the panel shows them. */
+const hasDice = (step: EventStep): boolean =>
+  !['edict', 'act-blight', 'subdue'].includes(step.kind) && !(step.kind === 'blight' && step.anger !== undefined)
 
 /**
  * The panel's three columns: what the step is, with the dice; what happened; and the way on.
@@ -589,11 +602,12 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
           <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span> sends the game on
         </div>
         {/*
-         * The engine never stops on the Crises without a roll. If it did, the way on is still drawn.
-         * The Edicts' stops have no dice: the Council's Edicts are chosen, and the roll held then
-         * is an earlier event's. So is the one held at Planet-Eater Loose's, which shows its own.
+         * The engine never stops on the Crises without a roll. If it did, the way on is still
+         * drawn. The Edicts' stops have no dice: the Council's Edicts are chosen, and the roll held
+         * then is an earlier event's. So is the one held at Planet-Eater Loose's, which shows its
+         * own, and at a Blight Crisis of Blight Fury's Anger, which rolled the number die alone.
          */}
-        {step !== undefined && !['edict', 'act-blight', 'subdue'].includes(step.kind) && roll !== undefined ? (
+        {step !== undefined && hasDice(step) && roll !== undefined ? (
           <Dice roll={roll} from={step.kind === 'roll' ? step.from : undefined} />
         ) : null}
         {/* A new act's setup rolls the event die for its symbol alone. */}

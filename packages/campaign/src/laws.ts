@@ -31,6 +31,8 @@ import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { buryRogueAdmiralsOfOutlaws, ignoresTruce, rogueAdmiralsPreludes } from './admiral-cards.js'
 import { overseersAllow } from './advocate.js'
 import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.js'
+import { huntsBlight, reapReady } from './blight-cards.js'
+import { angerReady } from './blight-hunger.js'
 import { spawnReady } from './blight-speaker.js'
 import { awakenReady, golemPreludes, hearthRaidable, settleGolems } from './caretaker.js'
 import { spyReady } from './partisan.js'
@@ -276,7 +278,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // attached to it (`warden.ts`), and Spore Guides' Seed while there is a Blight to place and a
   // system with none (`naturalist.ts`), and Happy Hosts' Pacify while its holder controls a damaged
   // ship to capture, and Mind Managers' Manipulate while they have a Captive of a Rival with a card
-  // in hand (`happy-hosts.ts`).
+  // in hand (`happy-hosts.ts`), and Blight Fury's Anger while a Blight Crisis could strike
+  // something (`blight-hunger.ts`), and Blight Reapers' Harvest while its holder controls a damaged
+  // Blight (`blight-cards.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
@@ -287,7 +291,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     worldsReady(state, faction, alt) ??
     claimReady(state, faction, alt) ??
     seedReady(state, faction, alt) ??
-    hostsReady(state, faction, alt),
+    hostsReady(state, faction, alt) ??
+    angerReady(state, faction, alt) ??
+    reapReady(state, faction, alt),
 
   // Not a law: "Broken World planets have no building slots" (`planet-breaker.ts`).
   slotsClosed: isBrokenWorld,
@@ -705,10 +711,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * The Blight is Tough (campaign rulebook p19): two hits to damage a fresh one, two more to
    * destroy a damaged one, and a single hit does nothing. It takes ordinary hits and not
    * building hits, which is where the base rules consult this hook, and a destroyed Blight is
-   * the attacker's trophy, which is the base rule for any destroyed piece.
+   * the attacker's trophy, which is the base rule for any destroyed piece. An attacker with Blight
+   * Hunters needs one hit for each (`blight-cards.ts`).
    */
-  hitsToHarm(_state, piece) {
-    return parseFigureId(piece).piece === 'Blight' ? BLIGHT_TOUGHNESS : undefined
+  hitsToHarm(state, piece, attacker) {
+    if (parseFigureId(piece).piece !== 'Blight') return undefined
+    return huntsBlight(state, attacker) ? 1 : BLIGHT_TOUGHNESS
   },
 
   /*

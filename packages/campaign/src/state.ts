@@ -141,6 +141,10 @@ export type EventStep =
       readonly left: number
       /** The buildings in the system, which a Blight Crisis does not hit. */
       readonly buildings: number
+      /** The pieces it destroyed that went onto Blight Hunger, where any did (`blight-hunger.ts`). */
+      readonly eaten?: number
+      /** Who used Blight Fury's Anger, where that and no event brought the Crisis. */
+      readonly anger?: FactionId
     }
   /** A Fate Crisis: one card a player holds, and what its Crisis did (`magnate.ts`). */
   | {

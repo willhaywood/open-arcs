@@ -1,6 +1,6 @@
 /**
  * Moving the Blight (docs/30 section 6.5): the Naturalist's Blight Society has its holder "move
- * Blight you control". The same rule is the Blight Speaker's Blight Fury's (docs/30 section 7.5).
+ * Blight you control", and the Blight Speaker's Blight Fury the same (docs/30 section 7.5).
  *
  * Blight moves as ships do: a Move takes any number of it from a system its holder controls to one
  * next to it. The FAQ has it go beside ships, and it never Catapults, which the errata makes a
@@ -26,6 +26,7 @@
  */
 
 import {
+  BLIGHT_FURY,
   BLIGHT_SOCIETY,
   Continue as C,
   Location,
@@ -58,7 +59,8 @@ export const mixed = ({ fresh, damaged }: Mix): string =>
   damaged === 0 ? `${fresh} fresh Blight` : fresh === 0 ? `${damaged} damaged Blight` : `${fresh + damaged} Blight (${fresh} fresh, ${damaged} damaged)`
 
 /** Whether a player has a card that lets them move and repair the Blight they control. */
-export const tendsBlight = (state: GameState, faction: FactionId): boolean => hasLore(state, faction, BLIGHT_SOCIETY)
+export const tendsBlight = (state: GameState, faction: FactionId): boolean =>
+  hasLore(state, faction, BLIGHT_SOCIETY) || hasLore(state, faction, BLIGHT_FURY)
 
 /** The Blight a player may move from a system or repair there: all of it, if they control it. */
 export function blightTended(state: GameState, faction: FactionId, s: SystemId): readonly FigureId[] {

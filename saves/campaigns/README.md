@@ -404,6 +404,14 @@ table names ends the chapter. In the others they failed, and Planet-Eater Loose 
 `planet-eater-loose.json` is its Crisis, with the planet it broke. In `planet-eater-secure.json`
 secure it to roll a die for each agent on it, and `planet-eater-roll.json` shows such a roll.
 
+The `blight-hunger-` games are games of three with a Blight Speaker in Act II. In the first six
+they completed the objective and kept the fate: in `blight-hunger-setup.json` the next click sets
+them up for Act III. In `blight-hunger-anger.json` strike the cluster rolled by the button on the
+map's hint bar, or spend a resource there to change it. In `blight-hunger-harvest.json` click a
+system to Harvest in. In `blight-hunger-one.json` and `blight-hunger-both.json` the answer the
+table names ends the chapter, and `blight-hunger-purge.json` is the Crisis of Blight Purge. In
+`blight-hunger-panic.json` they failed: click a Court card to return an agent from it.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -629,6 +637,13 @@ secure it to roll a die for each agent on it, and `planet-eater-roll.json` shows
 | `planet-eater-loose.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: the Court Crisis of Planet-Eater Loose, which broke 4-Crescent | 72 | 1301 |
 | `planet-eater-secure.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue is at a Secure with Planet-Eater Loose on offer, and 4 agents on it | 45 | 1584 |
 | `planet-eater-roll.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: the dice of blue, who secured Planet-Eater Loose: 3 of the 3 hits it takes | 45 | 1585 |
+| `blight-hunger-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: blue's Continue sets up blue, the Blight Speaker, whose Act II objective is complete | 8 | 867 |
+| `blight-hunger-anger.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: the roll of red's Anger, with a Blight Crisis in 3-Crescent, or a resource to spend to change it | 53 | 1044 |
+| `blight-hunger-harvest.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: blue is at a Tax with Blight Reapers' Harvest, with 3 systems to Harvest in | 11 | 992 |
+| `blight-hunger-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: blue's End turn (forfeit 1) scores it, and blue, the Blight Speaker, fulfills one grand ambition for 2 Power | 8 | 998 |
+| `blight-hunger-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: red's Confirm scores it, and blue, the Blight Speaker, fulfills both grand ambitions for 8 Power | 8 | 1089 |
+| `blight-hunger-purge.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: the Court Crisis of Blight Purge, which paid for Blight Trophies | 8 | 1297 |
+| `blight-hunger-panic.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: the Court Crisis of Blight Panic, with red to return 3 of their agents, from 3 cards | 12 | 1167 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

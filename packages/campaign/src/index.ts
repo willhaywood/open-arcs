@@ -100,6 +100,9 @@ export {
   youngLightHolder,
 } from './doctrine.js'
 export { BLIGHT_SPEAKER_OBJECTIVE, FLEET_REPLENISHED, blightBesideShips, spawnSystems } from './blight-speaker.js'
+// The Blight Speaker kept for Act III, and the cards their Resolution card carries there.
+export { PURGE_POWER, reapable } from './blight-cards.js'
+export { BLIGHT_SPEAKER_ACT_THREE, ON_BLIGHT_HUNGER, onBlightHunger } from './blight-hunger.js'
 export {
   CARETAKER_OBJECTIVE,
   GOLEMS,

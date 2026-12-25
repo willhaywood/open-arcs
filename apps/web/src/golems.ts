@@ -38,6 +38,8 @@ export interface TokenArt {
    * the card pills and the board, so a dark edge sets it off, gold when Awake. Empty for a resource.
    */
   readonly ring: string
+  /** How many of it there are, where one stands for several alike. */
+  readonly count?: number
 }
 
 export function golemArt(face: GolemFace): TokenArt {

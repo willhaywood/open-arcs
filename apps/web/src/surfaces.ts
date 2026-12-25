@@ -244,6 +244,7 @@ export const SHELF = [
   'campaign/armistice-attach',
   'campaign/armistice-move',
   'campaign/storms-attach',
+  'campaign/panic-return',
 ]
 
 /**
@@ -441,6 +442,14 @@ const MAP = [
   'campaign/seed-place',
   'campaign/seed-change',
   'campaign/seed-nothing',
+  /*
+   * Campaign: the Blight Speaker's cards for Act III. Harvest's damaged Blight is a system pick
+   * (`blight-cards.ts`). Anger's roll is the hint bar's, with a Psionic for the clusters beside it,
+   * and the map marks where the Blight Crises would be (`blight-hunger.ts`).
+   */
+  'campaign/reap',
+  'campaign/anger-go',
+  'campaign/anger-change',
   // Campaign: whether Blight Society's holder spends a Psionic to prevent the Blight Crises where
   // their ships are. The map marks those systems (`event-step.ts`), and the hint bar asks.
   'campaign/blight-prevent',
@@ -602,6 +611,8 @@ const MODAL = [
    */
   'campaign/golem-harvest',
   'campaign/golem-place',
+  // Campaign: the resource Blight Reapers' Harvest gains at a gate, drawn as the tokens too.
+  'campaign/reap-gain',
   /*
    * Campaign: the Advocate's cards carried into Act II (`liaisons.ts`). A Liaison's gain, drawn as
    * the token; Guild Overseers' search, drawn as the cards of both piles; and Guild Struggle's

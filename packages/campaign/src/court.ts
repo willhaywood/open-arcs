@@ -30,6 +30,8 @@ import {
   AGAINST_HEGEMONY,
   CAMPAIGN_VOX,
   ARMISTICE,
+  BLIGHT_PANIC,
+  BLIGHT_PURGE,
   COMMAND_CHAOS,
   Continue as C,
   CourtPile,
@@ -84,6 +86,7 @@ import {
 import type { Action, Continue, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { blightToPlace } from './blight.js'
+import { panicCrisis, purgeCrisis, purgeSecured } from './blight-cards.js'
 import { scrapForBlight } from './naturalist.js'
 import { Favors, trustTokens } from './edicts.js'
 import { PLANET_SYMBOLS, campaignState, isRegent, withCampaignState } from './state.js'
@@ -624,6 +627,12 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return { state: eaterCrisis(opened), continue: C.then(report) }
     case POLITICAL_INTRIGUE:
       return { state: buryFromRow(politicalCrisis(opened), slot), continue: C.then(report) }
+    case BLIGHT_PURGE:
+      // The Blight Speaker's two: Power for Blight Trophies, and agents back from the Court
+      // (`blight-cards.ts`).
+      return { state: buryFromRow(purgeCrisis(opened), slot), continue: C.then(report) }
+    case BLIGHT_PANIC:
+      return { state: opened, continue: panicCrisis(opened, { type: 'campaign/bury-slot', slot, then: report }) }
     case UNSTABLE_HARVESTER:
     case UNSTABLE_SEEKER:
     case UNSTABLE_PROTECTOR:
@@ -1096,6 +1105,7 @@ export function buriesWhenDone(action: Action): boolean {
     card === COUNCIL_INTRIGUE ||
     card === DIPLOMATIC_FIASCO ||
     card === BLIGHT_LOOMS ||
+    card === BLIGHT_PANIC ||
     card === GUILD_STRUGGLE ||
     card === EMPIRE_FALLS
   )
@@ -1137,7 +1147,10 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
     case SONG_OF_FREEDOM:
       return songSecured(state, faction, then)
     case BLIGHT_LOOMS:
-      return bloomSecured(state, faction, then)
+    case BLIGHT_PANIC:
+      return bloomSecured(state, faction, card, then)
+    case BLIGHT_PURGE:
+      return { state: purgeSecured(state, faction), continue: C.then(done(faction, card, then)) }
     case POLITICAL_INTRIGUE:
       return { state: politicalSecured(state, faction), continue: C.then(done(faction, card, then)) }
     case UNSTABLE_HARVESTER:
@@ -1193,8 +1206,9 @@ function politicalSecured(state: GameState, faction: FactionId): GameState {
 /**
  * Blight Looms, secured: "You may destroy all damaged Blight in a cluster with Loyal pieces."
  * Asked as Mass Uprising asks for a cluster, so the map draws it. Destroyed Blight is a trophy.
+ * Blight Panic's is the same, but the securer must while there is any such cluster.
  */
-function bloomSecured(state: GameState, faction: FactionId, then: unknown): RuleResult {
+function bloomSecured(state: GameState, faction: FactionId, card: string, then: unknown): RuleResult {
   const clusters = state.board.clusters.filter((cluster) => {
     const here = state.board.systems.filter((s) => system(s).cluster === cluster)
     const loyal = here.some((s) =>
@@ -1202,8 +1216,8 @@ function bloomSecured(state: GameState, faction: FactionId, then: unknown): Rule
     )
     return loyal && here.some((s) => blightAt(state, s).some((id) => state.damaged.includes(id)))
   })
-  const skip = done(faction, BLIGHT_LOOMS, then, 'Destroy nothing')
-  if (clusters.length === 0) return { state, continue: C.then(skip) }
+  if (clusters.length === 0) return { state, continue: C.then(done(faction, card, then)) }
+  const skip = rulesOf(card) === BLIGHT_PANIC ? [] : [done(faction, card, then, 'Destroy nothing')]
   return {
     state,
     continue: C.ask(
@@ -1213,25 +1227,27 @@ function bloomSecured(state: GameState, faction: FactionId, then: unknown): Rule
           type: 'vox/uprising',
           faction,
           cluster,
-          card: BLIGHT_LOOMS,
+          card,
           then,
           label: `Destroy the damaged Blight in cluster ${cluster}`,
         })),
-        skip,
+        ...skip,
       ],
-      'Blight Looms: destroy all damaged Blight in a cluster where you have pieces',
+      `${courtCard(card).name}: destroy all damaged Blight in a cluster where you have pieces`,
     ),
   }
 }
 
-/** True for a cluster choice that is Blight Looms', not Mass Uprising's. */
+/** True for a cluster choice that is Blight Looms' or Blight Panic's, not Mass Uprising's. */
 export function isBlightLooms(action: Action): boolean {
-  return action['card'] === BLIGHT_LOOMS
+  const card = action['card']
+  return typeof card === 'string' && [BLIGHT_LOOMS, BLIGHT_PANIC].includes(rulesOf(card))
 }
 
 export function performBloomDestroy(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const cluster = action['cluster'] as number
+  const card = action['card'] as string
   let figures = state.figures
   let damaged = [...state.damaged]
   let destroyed = 0
@@ -1245,14 +1261,14 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
     }
   }
   const cleared: GameState = {
-    ...said(state, `${faction} destroyed ${destroyed} damaged Blight in cluster ${cluster} (Blight Looms)`),
+    ...said(state, `${faction} destroyed ${destroyed} damaged Blight in cluster ${cluster} (${courtCard(card).name})`),
     figures,
     damaged,
   }
   return {
     // Which costs a holder of Blight Society an agent (`naturalist.ts`).
     state: destroyed > 0 ? scrapForBlight(cleared, faction) : cleared,
-    continue: C.then(done(faction, BLIGHT_LOOMS, action['then'])),
+    continue: C.then(done(faction, card, action['then'])),
   }
 }
 

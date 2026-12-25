@@ -1015,6 +1015,13 @@ describe('the fate reader', () => {
         ['Fate card', 'fate/fate13.webp'],
         ['Setup', 'f13/f13-01a.webp'],
         ['Spore Ships', 'f13/f13-02.webp'],
+        // And what its Resolution card does.
+        ['Blight Fury', 'f13/f13-04.webp'],
+        ['Blight Hunters', 'f13/f13-05.webp'],
+        ['Blight Reapers', 'f13/f13-06.webp'],
+        ...['07', '08', '09'].map((n) => ['Blight Purge', `f13/f13-${n}.webp`]),
+        ['Blight Panic', 'f13/f13-10.webp'],
+        ['Blight Looms', 'f13/f13-11.webp'],
       ])
     }
     const html = renderToStaticMarkup(
