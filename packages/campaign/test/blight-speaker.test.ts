@@ -183,10 +183,11 @@ const withSporeShips = (state: GameState, faction: FactionId = 'red'): GameState
 const [A, B, D] = table().board.systems.filter((s) => !system(s).isGate) as [SystemId, SystemId, SystemId]
 
 describe('the Blight Speaker is built for Act II', () => {
-  it('and only for Act II, with its objective, its card and what moves it for the table to read', () => {
+  it('and not for Act I, with its objective, its card and what moves it for the table to read', () => {
     expect(isBuilt('blight-speaker', 1)).toBe(false)
     expect(isBuilt('blight-speaker', 2)).toBe(true)
-    expect(isBuilt('blight-speaker', 3)).toBe(false)
+    // Act III's is `blight-hunger.test.ts`.
+    expect(isBuilt('blight-speaker', 3, 47)).toBe(false)
     expect(FATE['blight-speaker']).toMatchObject({ set: 13, actTwo: 1, cards: [SPORE_SHIPS], objective: 'Contact an Ancient Intelligence' })
     expect(FATE['blight-speaker'].advances).toHaveLength(2)
     expect(BLIGHT_SPEAKER_OBJECTIVE).toEqual({ 2: 18, 3: 16, 4: 14 })
@@ -523,7 +524,8 @@ describe('Spore Ships', () => {
   })
 })
 
-describe("the Blight Speaker's Resolution card", () => {
+// This table's rules are the first, so nothing is applied: `blight-hunger.test.ts` does that.
+describe("the Blight Speaker's Resolution card, in a game begun before its cards were built", () => {
   /** Act II's last chapter scored with red's objective as given, to the end of the game. */
   function ended(left: number): GameState {
     const state = table()
@@ -533,7 +535,7 @@ describe("the Blight Speaker's Resolution card", () => {
     return r.state
   }
 
-  it('completed: its steps are read out, and are not applied, as its cards are not built', () => {
+  it('completed: its steps are read out, and are not applied', () => {
     const state = ended(0)
     expect(resolutionOf(state, 'red', 2)).toMatchObject({
       act: 2,
@@ -547,7 +549,7 @@ describe("the Blight Speaker's Resolution card", () => {
         'scrap Blight Panic and Blight Looms',
       ],
     })
-    expect(state.log).toContain("red's Resolution: not applied yet, as its cards are not built")
+    expect(state.log).toContain("red's Resolution: not applied, as this game began before its cards were built")
   })
 
   it('failed: the Power it costs is lost, and its steps are read out', () => {

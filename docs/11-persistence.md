@@ -348,6 +348,10 @@ applied, and has no Act III for the Planet Breaker. One change takes no version:
 can no longer Prepare once six planets are broken, as there are six tokens. No recorded game comes
 near a seventh.
 
+Version 48 builds the Blight Speaker for Act III ([30](30-act-three.md) section 7.5) and applies its
+Act II Resolution card, both sides. A game under 47 or before goes on saying that card is not
+applied, and has no Act III for the Blight Speaker.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

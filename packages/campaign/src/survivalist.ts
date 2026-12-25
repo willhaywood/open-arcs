@@ -71,7 +71,7 @@ import type { Action, Ambition, AmbitionWin, ColorId, Continue, FactionId, Figur
 
 import { controls } from './control.js'
 import type { Advance, FateAct } from './fate-acts.js'
-import { blightGround } from './steps.js'
+import { blightGround, inCluster } from './steps.js'
 import { campaignState, withCampaignState } from './state.js'
 import { isWinning } from './winning.js'
 
@@ -437,11 +437,13 @@ function sheltered(state: GameState, systems: readonly SystemId[], advance: Adva
 
 /**
  * The Crises have begun: the Blight with no ship beside it has its Crisis too, and hits nothing. It
- * is no step of its own, so it counts here, once it is settled which Crises are prevented.
+ * is no step of its own, so it counts here, once it is settled which Crises are prevented. Blight
+ * Fury's Anger has the Crises of one cluster alone.
  */
-export function crisesBegun(result: RuleResult, advance: Advancing): RuleResult {
+export function crisesBegun(result: RuleResult, action: Action, advance: Advancing): RuleResult {
   if (result.continue.kind === 'ask') return result
-  return { ...result, state: sheltered(result.state, blightGround(result.state).quiet, advance) }
+  const quiet = blightGround(result.state).quiet.filter(inCluster(action['cluster'] as number | undefined))
+  return { ...result, state: sheltered(result.state, quiet, advance) }
 }
 
 /** One Blight Crisis has been resolved, in the first of the action's systems. */

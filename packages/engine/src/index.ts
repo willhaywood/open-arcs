@@ -280,8 +280,10 @@ export interface NewGameOptions {
  * 46. The Partisan is built for Act III, and its Act II Resolution card is applied (docs/30 PR L2).
  * 47. The Planet Breaker is built for Act III, and its Act II Resolution card is applied (docs/30
  *     PR L3).
+ * 48. The Blight Speaker is built for Act III, and its Act II Resolution card is applied (docs/30
+ *     PR L4).
  */
-export const RULES_VERSION = 47
+export const RULES_VERSION = 48
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

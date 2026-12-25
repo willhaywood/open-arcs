@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L3 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L4 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -753,8 +753,7 @@ In every PR, beside the full test run and the typecheck:
   waits for the next ones.
 - **In its Crisis each piece takes one hit.** That does nothing to Blight or a Bunker, and a
   Flagship takes it on its board. Its secure asks for one move at a time until the player is done.
-- **Not tested: The Dead Live with Blight Hunger**, which no PR has built. It is the Blight
-  Speaker's (section 7.5), whose PR tests the two together.
+- **The Dead Live with Blight Hunger** is tested by the Blight Speaker's PR (PR L4).
 - **Not changed: three places that read the gates in an act before any Passage**,
   `gatesWithoutShips` in `pirate.ts`, `imperialClusters` in `quorum.ts` and `placeGolems` in
   `caretaker.ts`. A setup for Act III that uses one of them must read `gatePlaces`.
@@ -894,6 +893,39 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `planet-eater-setup.json`, `planet-eater-one.json`, `planet-eater-both.json`,
   `planet-eater-loose.json`, `planet-eater-secure.json` and `planet-eater-roll.json`, games of three
   with no option.
+
+**PR L4** (rules version 48), the Blight Speaker, in `blight-hunger.ts` and `blight-cards.ts` beside
+`blight-speaker.ts`:
+
+- **Blight Hunger takes the pieces where a Blight Crisis destroys them** (`hungerTakes`), before The
+  Dead Live, which takes no ship from it afterward. While nobody holds the card they go where they
+  did.
+- **A city off a Flagship's board leaves its resource slot open** until it is returned, as it is in
+  no supply before then.
+- **Anger is the Blight Crises of one cluster** (`campaign/crises` with a cluster), with their stops
+  and no others: Blight Society may prevent them, Imperial Protectors spares its systems, and one at
+  a planet with a Bunker counts for the Survivalist. A broken gate and the map's center are in no
+  cluster.
+- **The Psionic for Anger are spent after the roll is seen**, one at a time. Anger is offered only
+  while a ship or a Flagship stands with Blight somewhere, or a Bunker does.
+- **Blight Hunters is for a battle**, so not for Galactic Rifles, which is none.
+- **Harvest reads control as the turn does.** The Blight goes to the supply. It may be done for a
+  resource the supply has none of. Like any harm to Blight it costs Blight Society's holder an
+  agent.
+- **Blight Purge asks nothing.** Secured, it pays the securer alone, and the Rivals' Blight Trophies
+  go to the supply.
+- **Blight Panic counts a Blight once**, however many buildings stand with it. Its player picks
+  which agents return, and is asked only while that is a choice. Its When Secured is Blight Looms',
+  but not optional, and it is buried even when nothing is destroyed.
+- **For later PRs:** whether a piece destroyed by Anger is harm by its player, for Ceasefires and
+  Empathy for All, is theirs to settle.
+- **On the screen:** Anger's roll is on the map's hint bar, with the systems it would strike marked
+  and a button for each cluster a Psionic reaches. Its Crises are the event panel's, which says who
+  used it and what went onto Blight Hunger. Harvest is a click on the map, and the pieces on Blight
+  Hunger are on its pill on the player's board.
+- **Saves:** `blight-hunger-setup.json`, `blight-hunger-anger.json`, `blight-hunger-harvest.json`,
+  `blight-hunger-one.json`, `blight-hunger-both.json`, `blight-hunger-purge.json` and
+  `blight-hunger-panic.json`, games of three with no option.
 
 ## 5. The Act II Resolution cards
 
@@ -1572,7 +1604,7 @@ map.
    the Planet Breaker's card, not this one, and is not copied.
 6. **The card works for whoever holds it.** Only the Blight Speaker's objective reads it.
 
-**Screens.** Blight Hunger with the pieces on it.
+**Screens.** Blight Hunger with the pieces on it, and Anger's roll on the map (PR L4).
 
 ### 7.6 The Pacifist (F14)
 

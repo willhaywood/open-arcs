@@ -29,6 +29,7 @@ import {
   courtSlots,
   parseFigureId,
   rulesOf,
+  system as systemInfo,
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
@@ -86,6 +87,15 @@ export function blightGround(state: GameState): { struck: SystemId[]; quiet: Sys
   }
   return spared.length === 0 ? { struck, quiet } : { struck, quiet, spared }
 }
+
+/**
+ * Whether a system is in a cluster, for Blight Fury's Anger, which has the Crises of one alone
+ * (`blight-hunger.ts`). With no cluster every system is, as for an event's.
+ */
+export const inCluster =
+  (cluster: number | undefined) =>
+  (s: SystemId): boolean =>
+    cluster === undefined || systemInfo(s).cluster === cluster
 
 /**
  * Whether a Court card is one of the campaign's Vox cards that has a Crisis: Act I's, those an Act

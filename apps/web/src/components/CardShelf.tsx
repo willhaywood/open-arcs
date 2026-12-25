@@ -135,6 +135,13 @@ const COPY: Record<string, { title: string; note: string }> = {
       'from the Twisted Passage to any planets, and in a Court Crisis there it hits each piece in the ' +
       'Twisted Passage.',
   },
+  // Campaign: Blight Panic's Crisis. The prompt says how many agents are still to return.
+  'campaign/panic-return': {
+    title: 'Blight Panic',
+    note:
+      'Each player returns an agent of theirs from the Court for each Blight where they have a ' +
+      'building or their Flagship. Click a card to return one of yours from it.',
+  },
 }
 
 /**
@@ -239,8 +246,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                   className="shelf-item"
                   title={
                     // A Bargain's label names who secures and how often you then influence, a
-                    // Recover's, a Teach's or Librarians' the card it attaches, and an Armistice's
-                    // whose agent moves.
+                    // Recover's, a Teach's or Librarians' the card it attaches, an Armistice's
+                    // whose agent moves, and Blight Panic's that an agent comes back.
                     action.type === 'campaign/bargain' ||
                     action.type === 'campaign/recover' ||
                     action.type === 'campaign/liaison-attach' ||
@@ -250,7 +257,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                     action.type === 'campaign/librarians-attach' ||
                     action.type === 'campaign/armistice-attach' ||
                     action.type === 'campaign/armistice-move' ||
-                    action.type === 'campaign/storms-attach'
+                    action.type === 'campaign/storms-attach' ||
+                    action.type === 'campaign/panic-return'
                       ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                       : `${copy.title} ${slot.name}`
                   }

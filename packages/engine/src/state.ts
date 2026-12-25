@@ -60,9 +60,11 @@ export interface RuleHooks {
   ) => boolean | undefined
   /**
    * For an enemy piece that is neither a ship nor a building: how many ship-hits it takes to
-   * damage it when fresh, or to destroy it when damaged. Base: such a piece cannot be hit.
+   * damage it when fresh, or to destroy it when damaged. `attacker` is who is attacking in a
+   * battle, and absent for the volley of Galactic Rifles, which is none. Base: such a piece cannot
+   * be hit.
    */
-  readonly hitsToHarm?: (state: GameState, piece: FigureId) => number | undefined
+  readonly hitsToHarm?: (state: GameState, piece: FigureId, attacker: ColorId | undefined) => number | undefined
   /**
    * The ships that fight as `color`'s in a battle in `system`: they give it dice and interception,
    * and take the hits meant for its ships. `role` says which side of the battle it is on, for ships

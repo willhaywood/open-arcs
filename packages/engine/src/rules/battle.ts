@@ -1096,6 +1096,9 @@ function selfHitTargets(state: GameState, system: SystemId, color: ColorId): str
   return [...standingFleet(state, system, color, 'attacker'), ...alsoHit(state, system, color, 'attacker')]
 }
 
+/** Who is attacking in this battle, or nobody for the volley of Galactic Rifles, which is none. */
+const battler = (ctx: Resolve): FactionId | undefined => (ctx.rifles === true ? undefined : ctx.faction)
+
 /**
  * The enemy pieces a ship-hit can land on, and how many hits each takes.
  *
@@ -1109,7 +1112,7 @@ function shipHitTargets(state: GameState, ctx: Resolve): { id: string; hits: num
   if (hitsToHarm === undefined) return targets
   const others = standing(state, ctx.system, ctx.enemy, (p) => !isShip(p) && !isBuilding(p))
   for (const id of others) {
-    const hits = hitsToHarm(state, id)
+    const hits = hitsToHarm(state, id, battler(ctx))
     if (hits !== undefined) targets.push({ id, hits })
   }
   return targets
@@ -1149,7 +1152,7 @@ function offerAssign(state: GameState, ctx: Resolve): Continue {
   if (ctx.buildings > 0) {
     const targets = [
       ...standing(state, ctx.system, ctx.enemy, isBuilding),
-      ...alsoHit(state, ctx.system, ctx.enemy, 'defender').filter((id) => hitsPerStep(state, 'buildings', id) <= ctx.buildings),
+      ...alsoHit(state, ctx.system, ctx.enemy, 'defender').filter((id) => hitsPerStep(state, ctx, 'buildings', id) <= ctx.buildings),
     ]
     if (targets.length > 0) {
       return hitAsk(state, ctx, 'buildings', targets, `${ctx.faction} — assign ${ctx.buildings} building hit(s)`)
@@ -1205,11 +1208,12 @@ function hitName(state: GameState, id: string): string {
  * mode says this piece takes more (`RuleHooks.hitsToHarm`, `RuleHooks.buildingHitsToHarm`). The
  * base rule for a ship or a building is not the hooks' to change.
  */
-function hitsPerStep(state: GameState, phase: 'self' | 'ships' | 'buildings', id: string): number {
+function hitsPerStep(state: GameState, ctx: Resolve, phase: 'self' | 'ships' | 'buildings', id: string): number {
   const { piece } = parseFigureId(id)
   if (isShip(piece) || isBuilding(piece) || phase === 'self') return 1
-  const more = phase === 'ships' ? state.hooks.hitsToHarm : state.hooks.buildingHitsToHarm
-  return more?.(state, id) ?? 1
+  const more =
+    phase === 'ships' ? state.hooks.hitsToHarm?.(state, id, battler(ctx)) : state.hooks.buildingHitsToHarm?.(state, id)
+  return more ?? 1
 }
 
 /** Apply one assigned hit: damage a fresh piece, or destroy a damaged one. */
@@ -1289,7 +1293,7 @@ function performHit(
    * off. Losing your own ships is not that.
    */
   const tookTrophies = ctx.tookTrophies === true || (wasDamaged && phase !== 'self')
-  const cost = hitsPerStep(state, phase, target)
+  const cost = hitsPerStep(state, ctx, phase, target)
   const next = {
     ...ctx,
     razed,

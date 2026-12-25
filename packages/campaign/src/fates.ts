@@ -43,6 +43,8 @@ import {
   PARADE_FLEETS,
   PASSAGE_STORMS,
   ARSENAL_KEEPERS,
+  BLIGHT_FURY,
+  BLIGHT_HUNGER,
   OATH_OF_PEACE,
   PEOPLES_HERO,
   OVERLORD_SYCOPHANTS,
@@ -597,11 +599,28 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     actTwo: 1,
     actThree: 12,
     cards: [SPORE_SHIPS],
+    // What its Act II Resolution card gives them and adds to the Court deck for Act III
+    // (`blight-hunger.ts`, `blight-cards.ts`).
+    gained: [{ id: BLIGHT_FURY, name: 'Blight Fury', when: 'at the end of Act II, with the objective complete' }],
+    toCourt: [
+      ...['f13-05', 'f13-06', 'f13-07', 'f13-08'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective complete',
+      })),
+      { id: 'f13-09', name: courtCard('f13-09').name, when: 'at the end of Act II' },
+      ...['f13-10', 'f13-11'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective failed',
+      })),
+    ],
     advances: [
       '1 for each Blight in a system with their ships, on each ambition won',
       '1 for each Spawn',
     ],
     when: 'at any time',
+    last: { objective: 'Gorge the Blight with Bodies', cards: [BLIGHT_HUNGER] },
   },
   pacifist: {
     name: 'Pacifist',

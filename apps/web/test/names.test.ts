@@ -367,6 +367,8 @@ describe("a named player's color", () => {
     store.start(withNames(options, ALL))
     Object.assign(store, { result: startGame(options, registry) })
     const found: string[] = []
+    // A color nobody plays has no name to go by: the Conspirator always has tokens of all four.
+    const played = new RegExp(`\\b(${options.factions.join('|')})\\b`, 'i')
     const look = (): void => {
       const c = store.getSnapshot()!.continue
       const asked = c.kind === 'ask' ? [...new Set(c.actions.map((a) => a.type))].sort().join() : c.kind
@@ -375,7 +377,7 @@ describe("a named player's color", () => {
       seen.add(kind)
       const markup = renderToStaticMarkup(createElement(App))
       for (const text of readable(markup)) {
-        if (/\b(red|yellow|blue|white)\b/i.test(text)) found.push(`${kind.slice(0, 80)}: ${text.slice(0, 160)}`)
+        if (played.test(text)) found.push(`${kind.slice(0, 80)}: ${text.slice(0, 160)}`)
       }
     }
     look()

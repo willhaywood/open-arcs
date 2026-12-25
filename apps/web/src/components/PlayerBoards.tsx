@@ -15,6 +15,7 @@
 import {
   AGENTS_PER_FACTION,
   ARSENAL_KEEPERS,
+  BLIGHT_HUNGER,
   CardLocation,
   Location,
   RESOURCES,
@@ -71,6 +72,7 @@ import type { Standing } from '@arcs/campaign'
 import type { Action, Ambition, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useState } from 'react'
 
+import { eatenTokens } from '../blight-hunger.js'
 import { fateArt } from '../campaign-art.js'
 import { FINAL_OBJECTIVE_WINS, fateSheet, grandMet, grandPays, stackLine } from '../fates.js'
 import { golemArt, tokenArt } from '../golems.js'
@@ -155,6 +157,8 @@ interface FactionBoard {
    * to spend and counts toward their ambitions.
    */
   well: readonly TokenArt[]
+  /** Campaign only, and only for Blight Hunger's holder: the pieces Blight Crises put on the card. */
+  eaten: readonly TokenArt[]
   /**
    * Campaign only, and only for the player to the Pathfinder's right while the Portal is unfound:
    * the Pathfinder whose Clues to the Portal they hold. The planet is secret, and not on any board
@@ -281,6 +285,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
         : [],
     hoard: hoardTokens(state, faction).map((id) => tokenArt(state, id)),
     well: wellTokens(state, faction).map((id) => tokenArt(state, id)),
+    eaten: hasLore(state, faction, BLIGHT_HUNGER) ? eatenTokens(state) : [],
     clues: cluesHeld(state, faction),
     fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
     monopolies: monopoliesHeld(state, faction),
@@ -849,11 +854,17 @@ function wellOnCard(psionic: readonly TokenArt[]): OnCard {
   }
 }
 
-/** What a lore card carries, for the three that carry anything. */
+/** The pieces on Blight Hunger, as its card carries them. Nobody raids them. */
+function hungerOnCard(eaten: readonly TokenArt[]): OnCard {
+  return { tokens: eaten, note: 'Pieces on Blight Hunger, returned after scoring' }
+}
+
+/** What a lore card carries, for the four that carry anything. */
 function onLoreCard(id: string, board: FactionBoard): OnCard | undefined {
   if (id === GOLEM_HEARTH) return hearthOnCard(board.hearth)
   if (id === PIRATE_HOARD) return hoardOnCard(board.hoard)
   if (id === WELL_OF_EMPATHY) return wellOnCard(board.well)
+  if (id === BLIGHT_HUNGER) return hungerOnCard(board.eaten)
   return undefined
 }
 

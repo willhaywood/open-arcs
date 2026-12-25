@@ -13,7 +13,7 @@
 import { FATE, fateOf } from '@arcs/campaign'
 import { leaderCard, loreCard } from '@arcs/engine'
 import type { Action, FactionId, GameState } from '@arcs/engine'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -138,7 +138,10 @@ export function CardPill({
         {carried === undefined ? null : (
           <>
             {carried.tokens.map((t, i) => (
-              <img key={i} className={`pb-card-token ${t.ring}`} src={t.src} alt={t.label} />
+              <Fragment key={i}>
+                <img className={`pb-card-token ${t.ring}`} src={t.src} alt={t.label} />
+                {(t.count ?? 1) > 1 ? <span className="pb-card-count">×{t.count}</span> : null}
+              </Fragment>
             ))}
             {carried.badge === undefined ? null : (
               <img className="pb-guild-keys" src={carried.badge} alt={carried.badgeLabel ?? ''} />

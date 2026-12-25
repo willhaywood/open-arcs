@@ -3008,6 +3008,12 @@ function offerGuildAlt(
     // And Mind Managers' Manipulate.
     case 'manipulate':
       throw new Error('Manipulate is not resolved by the base rules')
+    // And Blight Fury's Anger.
+    case 'anger':
+      throw new Error('Anger is not resolved by the base rules')
+    // And Blight Reapers' Harvest.
+    case 'reap':
+      throw new Error('Harvest is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

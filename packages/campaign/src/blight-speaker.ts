@@ -29,8 +29,9 @@
  *   - **Spawn moves the objective for the Blight Speaker only**, in Act II, whoever else may come
  *     to hold the card.
  *
- * The Resolution card is `BLIGHT_SPEAKER_ACT_TWO.resolve`. The eight cards it names are Act III's
- * and have no rules, so neither side of it is applied yet (`effects.ts`).
+ * The Resolution card is `BLIGHT_SPEAKER_ACT_TWO.resolve`. Both sides of it are applied from rules
+ * version 48, and the eight cards it names are Act III's (`blight-hunger.ts`, `blight-cards.ts`).
+ * The fate kept for Act III is `blight-hunger.ts` too.
  *
  * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it. The objective's
  * `advance` is passed in.

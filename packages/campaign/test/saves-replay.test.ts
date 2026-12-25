@@ -132,6 +132,7 @@ import {
   leagueTokens,
   lordOf,
   objectiveOf,
+  onBlightHunger,
   openSlots,
   passagesOnMap,
   placedConspiracies,
@@ -206,7 +207,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2241,6 +2242,53 @@ describe('the Magnate\'s saves', () => {
     expect(campaignState(roll.result.state).step).toMatchObject({ kind: 'subdue', hits: 3, needs: 3 })
     const buried = applyExternal(roll.result, roll.actions[0]!, registry).state
     expect(contentsOf(buried.courtCards, CourtPile.deck()).at(-1)).toBe(PLANET_EATER)
+  })
+
+  it("the Blight Speaker in Act III: the setup, Anger, Harvest, one grand ambition and both, and two Crises", () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const { fates } = campaignState(result.state)
+      return { result, actions: result.continue.actions, who: result.state.factions.find((f) => fates[f] === 'blight-speaker')! }
+    }
+    const answered = (at: { result: RuleResult; actions: readonly Action[] }, found: (after: GameState) => boolean): GameState =>
+      at.actions.map((a) => applyExternal(at.result, a, registry).state).find(found)!
+
+    const setup = asked('blight-hunger-setup.json')
+    const begun = answered(setup, (state) => state.log.some((l) => l.includes('is the Blight Speaker: Gorge the Blight with Bodies')))
+    expect([begun.act, objectiveOf(begun, setup.who), onBlightHunger(begun)]).toEqual([3, undefined, []])
+    expect(begun.lores[setup.who]).toEqual(expect.arrayContaining(['f13-04', 'f13-13']))
+
+    const anger = asked('blight-hunger-anger.json')
+    const go = anger.actions.find((a) => a.type === 'campaign/anger-go')!
+    expect(anger.actions.filter((a) => a.type === 'campaign/anger-change').length).toBeGreaterThan(0)
+    const struck = applyExternal(anger.result, go, registry)
+    expect(campaignState(struck.state).step).toMatchObject({ kind: 'blight', system: (go['systems'] as readonly SystemId[])[0], anger: anger.who })
+
+    const harvest = asked('blight-hunger-harvest.json')
+    const reaps = harvest.actions.filter((a) => a.type === 'campaign/reap')
+    expect(reaps).toHaveLength(3)
+    const planet = reaps.find((a) => !String(a['system']).endsWith('Gate'))
+    if (planet !== undefined) {
+      expect(applyExternal(harvest.result, planet, registry).state.log.some((l) => l.includes('destroyed a damaged Blight') && l.includes('Blight Reapers'))).toBe(true)
+    }
+
+    for (const [file, met, power] of [['blight-hunger-one.json', 1, 2], ['blight-hunger-both.json', 2, 8]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const scored = answered(chapter, (x) => grandResults(x) !== before && grandResults(x).length > 0)
+      const [result] = grandResults(scored)
+      expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power], file).toEqual([chapter.who, met, power])
+      // What was on Blight Hunger went home once it had counted.
+      expect(onBlightHunger(scored), file).toEqual([])
+    }
+
+    expect(campaignState(asked('blight-hunger-purge.json').result.state).step).toMatchObject({ kind: 'court' })
+    const panic = asked('blight-hunger-panic.json')
+    expect(panic.actions.map((a) => [a.type, a['left']])).toEqual(Array(3).fill(['campaign/panic-return', 3]))
+    const slot = Number(panic.actions[0]!['slot'])
+    const agents = (state: GameState): number => contentsOf(state.figures, Location.court(slot)).length
+    expect(agents(applyExternal(panic.result, panic.actions[0]!, registry).state)).toBe(agents(panic.result.state) - 1)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

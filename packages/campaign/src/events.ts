@@ -51,6 +51,7 @@ import {
 import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { faithfulInPlay, scrapped } from './believer.js'
+import { hungerTakes, onBlightHunger } from './blight-hunger.js'
 import { hearthCrisis } from './caretaker.js'
 import { COUNCIL_SLOT } from './court.js'
 import { boardPieces, crisisOrder, flagshipSystem, slotLabel } from './flagship.js'
@@ -62,7 +63,7 @@ import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { fiascoAttachedAt } from './terror.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
-import { blightGround, pause, pauseOnRoll } from './steps.js'
+import { blightGround, inCluster, pause, pauseOnRoll } from './steps.js'
 import { claimCrisis } from './warden.js'
 
 /** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
@@ -348,7 +349,8 @@ interface Struck {
 /**
  * Deal up to `hits` to a color's ships in a system, "fresh ships take hits before damaged
  * ships": every fresh ship is damaged before any ship is destroyed. A destroyed ship goes home
- * (`destroyedHome`), and nobody takes it as a trophy.
+ * (`destroyedHome`), or onto Blight Hunger while someone holds that card (`blight-hunger.ts`), and
+ * nobody takes it as a trophy.
  *
  * `board` is a Flagship's that stands there, in the order it is hit (`crisisOrder`). "Your
  * Flagship only takes hits if no other fresh Loyal ships remain in the system" (p24), and it is a
@@ -367,6 +369,7 @@ function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number
   const struck = new Map<FigureId, number>()
   for (const id of queue) struck.set(id, (struck.get(id) ?? 0) + 1)
 
+  const hunger = hungerTakes(state)
   let figures = state.figures
   let damaged = [...state.damaged]
   const nowDestroyed = new Set<FigureId>()
@@ -374,7 +377,7 @@ function strikeShips(state: GameState, color: ColorId, s: SystemId, hits: number
   for (const [id, n] of struck) {
     const wasDamaged = state.damaged.includes(id)
     if (wasDamaged || n >= 2) {
-      figures = move(figures, id, destroyedHome(state, id))
+      figures = move(figures, id, hunger ?? destroyedHome(state, id))
       damaged = damaged.filter((d) => d !== id)
       nowDestroyed.add(id)
     } else {
@@ -415,12 +418,20 @@ function boardTally(struck: Struck, whose: string): string[] {
   return [...told('destroyed', struck.boardDestroyed), ...told('damaged', struck.boardDamaged)]
 }
 
-const BlightCrisis = (systems: readonly SystemId[], at: number, of: number, then: Action): Action => ({
+const BlightCrisis = (
+  systems: readonly SystemId[],
+  at: number,
+  of: number,
+  then: Action,
+  anger: FactionId | undefined,
+): Action => ({
   type: 'campaign/blight-crisis',
   systems,
   at,
   of,
   then,
+  // Who used Blight Fury's Anger, where that and no event brought these.
+  ...(anger === undefined ? {} : { anger }),
 })
 
 const struckAs = (whose: ColorId, struck: Struck): BlightStrike => ({
@@ -446,13 +457,18 @@ const BUILDINGS = ['City', 'Starport']
  *
  * A player's Flagship there takes hits on its board, after their fresh ships (`strikeShips`). A
  * city destroyed on it goes back to the supply and covers a resource slot again, so its player
- * sees to their slots before the next Crisis.
+ * sees to their slots before the next Crisis. Onto Blight Hunger it covers none.
+ *
+ * Blight Fury's Anger brings the Crises of one cluster (`blight-hunger.ts`), and once they are done
+ * its player's turn goes on, with no Fate or Court Crisis.
  */
 export function performBlightCrisis(state: GameState, action: Action): RuleResult {
   const [s, ...rest] = action['systems'] as readonly SystemId[]
   const then = action['then'] as Action
   const at = action['at'] as number
   const of = action['of'] as number
+  const anger = action['anger'] as FactionId | undefined
+  if (s === undefined && anger !== undefined) return { state, continue: C.then(then) }
   if (s === undefined) {
     // Passage Storms has its Crisis where it is attached, the Imperial Council among the hosts, and
     // so does a Diplomatic Fiasco there (`terror.ts`).
@@ -503,8 +519,11 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
     const onLoyal = tally(loyal, faction)
     if (onLoyal !== undefined) results.push(onLoyal)
     results.push(...boardTally(loyal, faction))
-    if (loyal.boardDestroyed.some((p) => p.piece === 'City')) uncovered.push(faction)
+    const home = Location.reserve(faction)
+    if (loyal.boardDestroyed.some((p) => p.piece === 'City' && next.figures.at.get(p.id) === home)) uncovered.push(faction)
   }
+  const eaten = onBlightHunger(next).length - onBlightHunger(state).length
+  if (eaten > 0) results.push(`${eaten} piece${eaten === 1 ? '' : 's'} went onto Blight Hunger`)
   // Only where a Flagship with an empty board stood alone.
   if (results.length === 0) results.push('nothing was hit')
 
@@ -513,9 +532,23 @@ export function performBlightCrisis(state: GameState, action: Action): RuleResul
   ).length
   return pause(
     { ...next, log: [...next.log, `Blight crisis in ${s}: ${results.join(', ')}`] },
-    { kind: 'blight', system: s, at, of, fresh, damaged: blight.length - fresh, hits, strikes, left, buildings },
-    uncovered.reduceRight((after, f) => settleSlots(f, after) as Action, BlightCrisis(rest, at + 1, of, then)),
+    {
+      kind: 'blight',
+      system: s,
+      at,
+      of,
+      fresh,
+      damaged: blight.length - fresh,
+      hits,
+      strikes,
+      left,
+      buildings,
+      ...(eaten > 0 ? { eaten } : {}),
+      ...(anger === undefined ? {} : { anger }),
+    },
+    uncovered.reduceRight((after, f) => settleSlots(f, after) as Action, BlightCrisis(rest, at + 1, of, then, anger)),
     `The Blight Crisis in ${s}`,
+    anger,
   )
 }
 
@@ -584,16 +617,21 @@ export function performFateReport(state: GameState, action: Action): RuleResult 
  * order, one at a time. A system with Blight and no ship beside it has nothing to hit and is
  * passed by. Blight Society's holder may first prevent those in the systems with their ships
  * (`naturalist.ts`), and their answer comes back here with the ones that are left, `struck`.
+ *
+ * With `anger`, these are the Blight Crises of one cluster alone, by Blight Fury.
  */
 export function performCrises(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
   const answered = action['struck'] as readonly SystemId[] | undefined
-  const struck = answered ?? blightGround(state).struck
+  const anger = action['anger'] as FactionId | undefined
+  const cluster = action['cluster'] as number | undefined
+  const struck = answered ?? blightGround(state).struck.filter(inCluster(cluster))
   const ask = answered === undefined ? preventAsk(state, struck, action) : undefined
   if (ask !== undefined) return { state, continue: ask }
+  const where = cluster === undefined ? '' : ` in cluster ${cluster}`
   const next =
     struck.length > 0 || answered !== undefined
       ? state
-      : { ...state, log: [...state.log, 'Blight crises: no ships stood with the Blight'] }
-  return { state: next, continue: C.then(BlightCrisis(struck, 1, struck.length, then)) }
+      : { ...state, log: [...state.log, `Blight crises: no ships stood with the Blight${where}`] }
+  return { state: next, continue: C.then(BlightCrisis(struck, 1, struck.length, then, anger)) }
 }

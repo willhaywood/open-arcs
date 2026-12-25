@@ -10,8 +10,8 @@
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
- * the Hegemon, the Partisan and the Planet Breaker. Any other fate dealt for it is inert
- * (`fateActOf`).
+ * the Hegemon, the Partisan, the Planet Breaker and the Blight Speaker. Any other fate dealt for it
+ * is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -21,6 +21,7 @@ import { ADMIRAL_ACT_ONE, ADMIRAL_RESOLVED_FROM } from './admiral.js'
 import { ADVOCATE_ACT_ONE } from './advocate.js'
 import { ADVOCATE_ACT_TWO } from './advocates-demand.js'
 import { BELIEVER_ACT_ONE } from './believer.js'
+import { BLIGHT_SPEAKER_ACT_THREE } from './blight-hunger.js'
 import { BLIGHT_SPEAKER_ACT_TWO } from './blight-speaker.js'
 import { CARETAKER_ACT_ONE } from './caretaker.js'
 import { ADMIRAL_ACT_TWO } from './command-chaos.js'
@@ -124,7 +125,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   hegemon: { 2: HEGEMON_ACT_TWO, 3: HEGEMON_ACT_THREE },
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO, 3: PLANET_BREAKER_ACT_THREE },
   pirate: { 2: PIRATE_ACT_TWO },
-  'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO },
+  'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO, 3: BLIGHT_SPEAKER_ACT_THREE },
   pacifist: { 2: PACIFIST_ACT_TWO },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
   warden: { 2: WARDEN_ACT_TWO },
@@ -149,6 +150,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   pathfinder: { 2: 3 },
   hegemon: { 2: 4, 3: 45 },
   'planet-breaker': { 2: 5, 3: 47 },
+  'blight-speaker': { 3: 48 },
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
   warden: { 2: 20 },
@@ -197,6 +199,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   admiral: { 1: ADMIRAL_RESOLVED_FROM },
   hegemon: { 2: 45 },
   'planet-breaker': { 2: 47 },
+  'blight-speaker': { 2: 48 },
 }
 
 /**

@@ -31,6 +31,8 @@ import {
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
+  BLIGHT_FURY,
+  BLIGHT_HUNGER,
   BLIGHT_SOCIETY,
   VOW_OF_FAIRNESS,
   SOWER_OF_DIVISION,
@@ -379,6 +381,8 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       CATAPULT_OVERDRIVE,
       VOW_OF_FAIRNESS,
       SOWER_OF_DIVISION,
+      BLIGHT_FURY,
+      BLIGHT_HUNGER,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })
