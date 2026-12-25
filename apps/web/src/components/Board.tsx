@@ -21,6 +21,7 @@ import {
   contentsOf,
   courtCard,
   freeSlots,
+  hasShipyard,
   isFaction,
   parseFigureId,
   rulesOf,
@@ -39,8 +40,10 @@ import {
   golemsInPlay,
   hammerToken,
   harmDisgraces,
+  judgeFor,
   portalSearch,
   seatsOnMap,
+  shipsLeftAtFlagship,
   warriorProvokes,
 } from '@arcs/campaign'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -371,6 +374,17 @@ function buildPicks(cont: Continue): Map<string, Action[]> {
     m.set(s, [...(m.get(s) ?? []), a])
   }
   return m
+}
+
+/**
+ * Whether an empty supply is all that keeps a ship out of this player's Build, which the hint bar
+ * then says. Without it the starport they have just built looks like the thing at fault. Campaign:
+ * a ship is also built at a Flagship, the player's own or, with Judge's Chosen, the Judge's.
+ */
+export function outOfShips(state: GameState, faction: FactionId): boolean {
+  if (contentsOf(state.figures, Location.reserve(faction)).some((id) => parseFigureId(id).piece === 'Ship')) return false
+  const hosts = [faction, judgeFor(state, faction)]
+  return hasShipyard(state, faction) || hosts.some((f) => f !== undefined && shipsLeftAtFlagship(state, f) > 0)
 }
 
 /** A volley at one color: "Fire at yellow", and with its system for the hover text. */
@@ -1252,6 +1266,8 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && (builds.size > 0 || boardBuilds)
       ? cont.actions.find(isWayOut)
       : undefined
+  const askingWhere = (builds.size > 0 || boardBuilds) && !placing && buildAt === null
+  const noShips = askingWhere && cont.kind === 'ask' && outOfShips(state, cont.faction)
   /*
    * The hand-shaped asks (seize, the mulligan, Farseers, the lead). The cards live on the fan, but
    * their prompt and every way out belong up here, in the hint bar — the fan is a field of costly
@@ -1883,7 +1899,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               : `Resettle — no slot is empty: click a system to replace a Free building with your ${resettledKinds.join(' or ')}`}
         </div>
       ) : builds.size > 0 || boardBuilds ? (
-        <div className="board-hint">
+        <div className={`board-hint${noShips ? ' wide' : ''}`}>
           {placing
             ? buildAt === null
               ? 'Place a building and 3 ships — click a system the Empire holds'
@@ -1895,6 +1911,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                 : builds.size > 0
                   ? 'Build — click a system, or a slot on your Flagship board'
                   : 'Build — click a slot on your Flagship board'}
+          {noShips ? ' (no ships left in supply)' : ''}
           {buildOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(buildOut)}>
               {String(buildOut['label'] ?? 'Cancel')}
