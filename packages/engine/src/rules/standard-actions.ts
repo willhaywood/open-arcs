@@ -1410,6 +1410,34 @@ const BuildPiece = (
   then: PipReturn,
 ): Action => ({ type: 'action/build', faction, piece, system, then })
 
+/** Where a faction may build: the systems it has a piece in, and any a mode opens (`mayBuildIn`). */
+const buildSites = (state: GameState, faction: FactionId): SystemId[] =>
+  state.board.systems.filter(
+    (s) => present(state, faction, s) || state.hooks.mayBuildIn?.(state, faction, s) === true,
+  )
+
+/** The first starport in `s` that this faction may still build a ship at this turn, if any. */
+function readyStarport(state: GameState, faction: FactionId, s: SystemId): string | undefined {
+  // Empath's Bond builds at *any* starport, not just your own.
+  const anyPort = loreActive(state, faction, EMPATHS_BOND)
+  return contentsOf(state.figures, Location.system(s)).find(
+    (id) =>
+      parseFigureId(id).piece === 'Starport' &&
+      (anyPort || usesStarport(state, faction, id, s, 'build')) &&
+      !state.workedThisTurn.includes(id),
+  )
+}
+
+/**
+ * Whether this faction's Build would offer a ship on the map, had it one in its supply. It reads
+ * what `offerBuild` reads, so that a screen can say when an empty supply is all that stops a ship.
+ */
+export function hasShipyard(state: GameState, faction: FactionId): boolean {
+  return buildSites(state, faction).some(
+    (s) => readyStarport(state, faction, s) !== undefined || toolPriestCity(state, faction, s) !== undefined,
+  )
+}
+
 /**
  * Build a City or Starport into an open building slot of a system the faction is **present** in
  * (rulebook 7.2.1), or one a mode opens to it, or a Ship at one of its starports. Building where someone else rules is
@@ -1421,12 +1449,8 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
   const hasCityPiece = reservePiece(state, faction, 'City') !== undefined
   const hasPortPiece = reservePiece(state, faction, 'Starport') !== undefined
   const hasShipPiece = reservePiece(state, faction, 'Ship') !== undefined
-  // A mode may let a faction build where it has no piece, as if it had one (`mayBuildIn`).
-  const sites = state.board.systems.filter(
-    (s) => present(state, faction, s) || state.hooks.mayBuildIn?.(state, faction, s) === true,
-  )
 
-  for (const s of sites) {
+  for (const s of buildSites(state, faction)) {
     // A mode may close the building slots to a faction that builds elsewhere (`mayBuildInSlots`).
     const slotsOpen = state.hooks.mayBuildInSlots?.(state, faction, s) !== false
     const slotFree = slotsOpen && freeSlots(state, s) > 0
@@ -1449,17 +1473,11 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
     // A Ship may be built at a friendly Starport — but each Starport produces at most one
     // Ship per turn, so they are offered individually and used ones are withheld.
     if (hasShipPiece) {
-      // Empath's Bond builds at *any* starport, not just your own.
-      const anyPort = loreActive(state, faction, EMPATHS_BOND)
-      const starports = contentsOf(state.figures, Location.system(s)).filter((id) => {
-        const f = parseFigureId(id)
-        return f.piece === 'Starport' && (anyPort || usesStarport(state, faction, id, s, 'build'))
-      })
-      const available = starports.filter((id) => !state.workedThisTurn.includes(id))
-      if (available.length > 0) {
+      const starport = readyStarport(state, faction, s)
+      if (starport !== undefined) {
         options.push({
           ...BuildPiece(faction, 'Ship', s, then),
-          starport: available[0]!,
+          starport,
           faction,
           label: `Build Ship in ${s}`,
         })

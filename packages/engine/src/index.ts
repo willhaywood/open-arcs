@@ -72,6 +72,7 @@ export {
   catapultPorts,
   endsCatapult,
   gatePortsCapture,
+  hasShipyard,
   moveDestinations,
   offerMoveMore,
   offerSprint,
