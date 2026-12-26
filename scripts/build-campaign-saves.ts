@@ -55,7 +55,9 @@ import {
   FATE,
   armisticeAt,
   bannersOnMap,
+  barredFrom,
   boardPieces,
+  boundByMartialLaw,
   campaignOptions,
   campaignRegistry,
   campaignState,
@@ -135,6 +137,7 @@ import {
   FUEL_LIAISONS,
   IMPERIAL_DEFECTORS,
   Location,
+  MASS_UPRISING,
   MATERIAL_LIAISONS,
   PASSAGE_STORMS,
   PLANET_EATER_LOOSE,
@@ -2290,6 +2293,95 @@ function gorgedBlight(): Parked[] {
     if (found.size === files.length) return files.map((file) => found.get(file)!)
   }
   throw new Error(`not every stop of the kept Blight Speaker's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/**
+ * The Admiral's play in every act: as `admiralling`, though in Act II they first secure a card with
+ * a rival Regent's agents, and attack Outlaws before anyone.
+ */
+function monopolizing(ask: Ask, state: GameState, seed: number, i: number): Action {
+  const { regents } = campaignState(state)
+  if (state.act === 2) {
+    const captures = (a: Action): number =>
+      contentsOf(state.figures, Location.court(a['slot'] as number)).filter((id) => {
+        const { color } = parseFigureId(id)
+        return color !== ask.faction && regents.some((f) => f === color)
+      }).length
+    const [secure] = ask.actions.filter((a) => a.type === 'action/secure').sort((x, y) => captures(y) - captures(x))
+    const outlaw = ask.actions.find(
+      (a) => a.type === 'battle/target' && state.factions.some((f) => f === a['enemy'] && !regents.includes(f)) && a['alone'] !== true,
+    )
+    const next = secure !== undefined && captures(secure) > 0 ? secure : outlaw
+    if (next !== undefined) return next
+  }
+  return admiralling(ask, seed, i)
+}
+
+/**
+ * The Admiral kept into Act III (docs/30 PR L5), in games of three where they complete the
+ * objectives of Acts I and II, with Act III played over `KEPT_TRIES` times from each. The stops are
+ * the answer that sets them up; the turn of a Regent whom Martial Law binds, with ships beside
+ * Imperial ones; the Crisis of Mass Uprising that destroyed ships; and the end of a chapter that
+ * fulfills one grand ambition. In Act II blue leaves the Empire, for the Admiral to attack.
+ */
+function monopolyOnForce(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'bound', 'uprising', 'one'].map((stop) => `martial-law-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'admiral', yellow: 'magnate', blue: 'advocate' }
+  for (let seed = 1; seed <= ADMIRAL_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    /** Played on by the seeded player of `salt`, to the start of the next act or to the end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `martial-law-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        if (state.act === 3 && ask.actions.some((a) => a.type === 'action/take' && a['action'] === 'Move') && boundByMartialLaw(state, ask.faction)) {
+          const beside = state.board.systems.filter(
+            (s) => barredFrom(state, s).includes(ask.faction) && shipsBeside(state, ask.faction, s) > 1 && ask.actions.some((a) => a['action'] === 'Battle'),
+          )
+          if (beside.length > 0) {
+            park('bound', `${when}: the turn of ${ask.faction}, a Regent whom Martial Law binds, with ships beside Imperial ships in ${beside.join(' and ')}`)
+          }
+        }
+        const step = campaignState(state).step
+        if (step?.kind === 'court' && rulesOf(step.card) === MASS_UPRISING && step.lines.some((line) => line.includes('every damaged ship was destroyed'))) {
+          park('uprising', `${when}: the Court Crisis of Mass Uprising, which destroyed every damaged ship on the map`)
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'admiral')
+        const leaves = ask.actions.find((a) => state.act === 2 && ask.faction === 'blue' && /-leave$|leave-empire$/.test(a.type))
+        const answer = kept ?? leaves ?? (ask.faction === 'red' ? monopolizing(ask, state, salt, i) : summiteer(ask, salt, i))
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Admiral: Keep the Monopoly on Force/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up red, the Admiral, whose Act II objective is complete`)
+        }
+        const power = said.map((line) => /fulfilled one grand ambition for (\d+) Power/.exec(line)?.[1]).find((n) => n !== undefined)
+        if (power !== undefined && r.continue.kind !== 'gameOver') {
+          park('one', `the end of ${when}: ${press} scores it, and red, the Admiral, fulfills one grand ambition for ${power} Power`)
+        }
+        if (r.state.act > state.act) return resolutionOf(r.state, 'red')?.completed === true ? r : undefined
+        if (state.act === 2 && campaignState(state).fates['red'] !== 'admiral' && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined) continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) {
+      const three = walk(two, seed + ADMIRAL_SEEDS * t)
+      for (let u = 0; three !== undefined && u < KEPT_TRIES && found.size < files.length; u++) walk(three, seed + ADMIRAL_SEEDS * u)
+    }
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Admiral's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4744,7 +4836,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5172,6 +5264,12 @@ const readme = [
   'system to Harvest in. In `blight-hunger-one.json` and `blight-hunger-both.json` the answer the',
   'table names ends the chapter, and `blight-hunger-purge.json` is the Crisis of Blight Purge. In',
   '`blight-hunger-panic.json` they failed: click a Court card to return an agent from it.',
+  '',
+  'The `martial-law-` games are games of three with the Admiral, red, who completed the objective of',
+  'both acts and kept the fate: in `martial-law-setup.json` the next click sets them up for Act III.',
+  'In `martial-law-bound.json` move from the system the table names, and no question asks about the',
+  'Imperial ships there, as Martial Law binds the player. `martial-law-uprising.json` is the Crisis',
+  'of Mass Uprising, and in `martial-law-one.json` the answer the table names ends the chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

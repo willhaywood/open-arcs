@@ -95,6 +95,11 @@ export const LESSER_REGENT = 'f01-10'
 export const HONOR_GUARD = 'f07-05'
 export const ROGUE_ADMIRALS = 'f07-06'
 export const IMPERIAL_DEFECTORS = 'f07-10'
+/**
+ * Mass Uprising, the base game's. The Admiral's two for Act III (f07-17, f07-18) print it, with a
+ * Crisis of their own, which is the mode's to resolve.
+ */
+export const MASS_UPRISING = 'bc26'
 
 /**
  * Command Chaos, the Admiral's Vox card for Act II. It is shuffled into the Court deck as a kept
@@ -273,7 +278,7 @@ export const BASE_COURT: readonly CourtCard[] = [
   guild('bc23', 'Elder Broker', 'Relic', 2),
   guild('bc24', 'Relic Fence', 'Relic', 2),
   guild('bc25', 'Galactic Bards', 'Relic', 1),
-  vox('bc26', 'Mass Uprising'),
+  vox(MASS_UPRISING, 'Mass Uprising'),
   vox('bc27', 'Populist Demands'),
   vox('bc28', 'Outrage Spreads'),
   vox('bc29', 'Song of Freedom'),
@@ -566,6 +571,12 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   { ...blightPurge, id: 'f13-09', printingOf: BLIGHT_PURGE },
   vox(BLIGHT_PANIC, 'Blight Panic'),
   { ...vox('f13-11', 'Blight Looms'), printingOf: 'cc15' },
+  // The Admiral's (f07-14), into Act III: two more Imperial Defectors, and two printings of the
+  // base Mass Uprising, with the base card's When Secured and a Crisis of their own.
+  { ...imperialDefectors, id: 'f07-15', printingOf: IMPERIAL_DEFECTORS },
+  { ...imperialDefectors, id: 'f07-16', printingOf: IMPERIAL_DEFECTORS },
+  printing('f07-17', MASS_UPRISING),
+  printing('f07-18', MASS_UPRISING),
 ]
 
 /**

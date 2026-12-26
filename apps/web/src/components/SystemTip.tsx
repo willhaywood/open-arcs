@@ -209,6 +209,21 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
           )}
         </div>
       ) : null}
+      {control.barred !== undefined ? (
+        // Campaign: why a Regent with a piece here does not command the Imperial ships.
+        <div className="sys-tip-row">
+          <span className="sys-tip-label stacked">
+            Martial
+            <br />
+            Law bars
+          </span>
+          {control.barred.map((f) => (
+            <span key={f} className="sys-tip-count dim">
+              <Mark color={f} />
+            </span>
+          ))}
+        </div>
+      ) : null}
       {control.passage !== undefined ? (
         // Campaign: the Gate Wraith's Twisted Passage, by the event die, and the ships to return to
         // it.

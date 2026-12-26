@@ -20,6 +20,8 @@
  * own, offered beside the holder's fleets on a Move. Its opening leg is made here, catapult
  * included, and further legs go by the base rules' catapult, as a fleet's do.
  *
+ * A regent Martial Law binds (`control.ts`) moves no Imperial ships, and is not asked.
+ *
  * A regent's Flagship "is a fresh Loyal ship" (p22), so it is one of the Loyal ships the law
  * counts, with a fleet or moving alone, and the move this module hands on may be one that takes
  * it (`flagship-move.ts`).
@@ -44,6 +46,7 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, Syst
 import { escortsAny } from './admiral.js'
 import { blightAlone, performWithBlight } from './blight-move.js'
 import { performWithJudges } from './chosen-move.js'
+import { commandsFleet } from './control.js'
 import { flagshipSystem } from './flagship.js'
 import { FLAGSHIP_MOVE, performFlagshipMove } from './flagship-move.js'
 import { lanesFrom, overdrivePort, passageEnds } from './passages.js'
@@ -173,13 +176,13 @@ function takeImperial(state: GameState, ships: readonly FigureId[], n: number, d
 
 /**
  * The question to put before a move, or undefined when there is none to ask: the mover is not a
- * regent, the move carries no ship of its own, or no Imperial ship that may go stands where it
- * starts.
+ * regent who commands the Imperial Fleet, the move carries no ship of its own, or no Imperial ship
+ * that may go stands where it starts.
  */
 export function escortAsk(state: GameState, moving: Action): Continue | undefined {
   if (!isMove(moving)) return undefined
   const faction = moving['faction'] as FactionId
-  if (!isRegent(state, faction)) return undefined
+  if (!commandsFleet(state, faction)) return undefined
   const from = originOf(state, moving)
   if (from === undefined) return undefined
 

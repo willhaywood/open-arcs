@@ -147,11 +147,17 @@ describe('campaign art', () => {
       ),
     ])
     // An "A" fate built for a player who keeps it has its Act II objective card and that act's
-    // cards too: the Admiral's, below its Act I set. Its Act III objective card comes after.
-    expect(asked.filter((f) => /^f07\//.test(f)).slice(-5)).toEqual([
+    // cards too: the Admiral's, below its Act I set, with what its Act II Resolution card brings.
+    // Then its Act III law, and its Act III objective card.
+    expect(asked.filter((f) => /^f07\//.test(f)).slice(-10)).toEqual([
       'f07/f07-12a.webp',
       'f07/f07-12b.webp',
       'f07/f07-13.webp',
+      'f07/f07-17.webp',
+      'f07/f07-18.webp',
+      'f07/f07-15.webp',
+      'f07/f07-16.webp',
+      'f07/f07-20.webp',
       'f07/f07-19a.webp',
       'f07/f07-19b.webp',
     ])

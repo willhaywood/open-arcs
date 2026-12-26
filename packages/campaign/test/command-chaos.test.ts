@@ -231,7 +231,8 @@ describe('the setup', () => {
   it('has its information by act: Act I as printed, and its own objective in Act II', () => {
     expect(fateInfo('admiral', 1).objective).toBe('Prove Yourself as a New Admiral')
     expect(fateInfo('admiral', 2).objective).toBe("Expand the Navy's Holdings")
-    expect(fateInfo('admiral', 2).toCourt?.map((c) => c.id)).toEqual([COMMAND_CHAOS])
+    // What its setup puts in the Court, then what its Resolution card does, completed and failed.
+    expect(fateInfo('admiral', 2).toCourt?.map((c) => c.id)).toEqual([COMMAND_CHAOS, 'f07-17', 'f07-18', 'f07-15', 'f07-16'])
     // A fate drawn for Act II has one act's information, and that is what it is given.
     expect(fateInfo('warden', 2).objective).toBe(fateInfo('warden', 1).objective)
   })

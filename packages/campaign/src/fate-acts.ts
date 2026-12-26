@@ -10,8 +10,8 @@
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
- * the Hegemon, the Partisan, the Planet Breaker and the Blight Speaker. Any other fate dealt for it
- * is inert (`fateActOf`).
+ * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker and the Admiral. Any other fate
+ * dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -39,6 +39,7 @@ import { HEGEMON_ACT_TWO } from './hegemon.js'
 import { CARETAKER_ACT_TWO } from './librarians.js'
 import { MAGNATE_ACT_ONE } from './magnate.js'
 import { MAGNATE_ACT_TWO } from './monopolies.js'
+import { ADMIRAL_ACT_THREE } from './monopoly-on-force.js'
 import { NATURALIST_ACT_THREE } from './naturalist.js'
 import { OVERLORD_ACT_THREE } from './overlord.js'
 import { PACIFIST_ACT_TWO } from './pacifist.js'
@@ -119,7 +120,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   advocate: { 1: ADVOCATE_ACT_ONE, 2: ADVOCATE_ACT_TWO },
   caretaker: { 1: CARETAKER_ACT_ONE, 2: CARETAKER_ACT_TWO },
   partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO, 3: PARTISAN_ACT_THREE },
-  admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO },
+  admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO, 3: ADMIRAL_ACT_THREE },
   believer: { 1: BELIEVER_ACT_ONE, 2: BELIEVER_ACT_TWO },
   pathfinder: { 2: PATHFINDER_ACT_TWO },
   hegemon: { 2: HEGEMON_ACT_TWO, 3: HEGEMON_ACT_THREE },
@@ -154,7 +155,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
   warden: { 2: 20 },
-  admiral: { 2: 22 },
+  admiral: { 2: 22, 3: 49 },
   steward: { 2: 24 },
   partisan: { 2: 25, 3: 46 },
   advocate: { 2: 26 },
@@ -196,7 +197,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   believer: { 1: 12 },
   advocate: { 1: 13 },
   steward: { 1: STEWARD_RESOLVED_FROM },
-  admiral: { 1: ADMIRAL_RESOLVED_FROM },
+  admiral: { 1: ADMIRAL_RESOLVED_FROM, 2: 49 },
   hegemon: { 2: 45 },
   'planet-breaker': { 2: 47 },
   'blight-speaker': { 2: 48 },

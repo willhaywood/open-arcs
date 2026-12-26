@@ -50,6 +50,7 @@ import {
   MEMBER_TITLES,
   MONOPOLIES,
   POLICY_NAME,
+  boundByMartialLaw,
   campaignState,
   commonwealthOn,
   fateInfo,
@@ -82,7 +83,7 @@ import { store } from '../store.js'
 import { colorOf, figureArt, numberText } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
-import { EmpireSheet, STANDING_MARK, STANDING_MEANS } from './EmpireSheet.js'
+import { EmpireSheet, STANDING_MARK, standingMeans } from './EmpireSheet.js'
 import { FateReader } from './FateReader.js'
 import { FlagshipPanel, flagshipOn, flagshipPicks } from './FlagshipPanel.js'
 import type { FlagshipBoard, FlagshipPicks } from './FlagshipPanel.js'
@@ -130,6 +131,10 @@ interface FactionBoard {
   secured: readonly string[]
   /** Campaign only: where this player stands with the Empire. Undefined in a base game. */
   standing: Standing | undefined
+  /** Campaign only: what that standing means for them (`standingMeans`). */
+  means: string
+  /** Campaign only: whether Martial Law binds them. */
+  bound: boolean
   /**
    * Campaign only, and only for the First Regent: the Imperial Policy and what the Imperial Trust
    * holds. The Trust is on the First Regent's tile and counts toward their ambitions.
@@ -270,6 +275,8 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     secured: securedCards(state, faction),
     handSize: contentsOf(state.cards, CardLocation.hand(faction)).length,
     standing: standing(state, faction),
+    means: standing(state, faction) === undefined ? '' : standingMeans(state, faction),
+    bound: standing(state, faction) !== undefined && boundByMartialLaw(state, faction),
     empire:
       standing(state, faction) === 'First Regent'
         ? {
@@ -410,7 +417,7 @@ function FullBoard({
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} />
-        <StandingTag standing={board.standing} empire={board.empire} onOpen={onEmpire} />
+        <StandingTag board={board} onOpen={onEmpire} />
         <Supply board={board} />
         <HandCount board={board} />
         <span className="pb-power">
@@ -488,7 +495,7 @@ function MiniBoard({
       <div className="pb-body">
       <header className="pb-head">
         <NamePlate faction={board.faction} mini />
-        <StandingTag standing={board.standing} empire={board.empire} onOpen={onEmpire} />
+        <StandingTag board={board} onOpen={onEmpire} />
         <Supply board={board} mini />
         <HandCount board={board} mini />
         <span className="pb-power">
@@ -1316,12 +1323,10 @@ function Supply({ board, mini = false }: { board: FactionBoard; mini?: boolean }
  * everyone's standing on it. Any board's mark opens the same sheet.
  */
 function StandingTag({
-  standing,
-  empire,
+  board: { standing, means, bound, empire },
   onOpen,
 }: {
-  standing: Standing | undefined
-  empire: FactionBoard['empire']
+  board: Pick<FactionBoard, 'standing' | 'means' | 'bound' | 'empire'>
   onOpen: () => void
 }): JSX.Element | null {
   if (standing === undefined) return null
@@ -1334,8 +1339,9 @@ function StandingTag({
   const held = [...new Set(trust)].map((r) => `${trust.filter((t) => t === r).length} ${r}`).join(', ')
   const title =
     (empire === undefined
-      ? `${standing}. ${STANDING_MEANS[standing]}`
-      : `${standing}. Imperial Policy: ${empire.policy}. Imperial Trust: ${held === '' ? 'empty' : held}.`) +
+      ? `${standing}. ${means}`
+      : `${standing}. Imperial Policy: ${empire.policy}. Imperial Trust: ${held === '' ? 'empty' : held}.` +
+        (bound ? ' By Martial Law they do not command the Imperial ships.' : '')) +
     ' Click for the Empire.'
   const tone = standing === 'First Regent' ? 'first' : standing === 'Regent' ? 'regent' : 'outlaw'
   return (

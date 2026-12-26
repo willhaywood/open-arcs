@@ -1,5 +1,6 @@
 /**
- * The Admiral's cards that its Act I Resolution card carries into Act II (docs/27 section 9).
+ * The Admiral's cards that its Resolution cards carry into the next act: Act I's (docs/27 section
+ * 9), and the Mass Uprisings of Act II's (docs/30 section 5.2).
  *
  *   - **Honor Guard** (f07-05), a Guild card an Admiral who completed gains. Its holder's Weapon
  *     Guild cards cannot be stolen while they have any Weapons, which the engine checks wherever
@@ -14,6 +15,9 @@
  *     each Imperial ship is replaced with a ship of the Outlaw first in turn order, and the card is
  *     buried. Secured, by the errata: the securer may resolve the Crisis in a cluster they choose,
  *     then buries or discards the card. The Crisis and the secure are dispatched in `court.ts`.
+ *     Two more go into Act III (f07-15, f07-16), and play as these.
+ *   - **The two Mass Uprisings** (f07-17, f07-18), Vox cards for Act III. Crisis: every damaged
+ *     ship on the map is destroyed, and the card is buried. Secured, they are the base game's.
  *
  * Rulings and readings, each in docs/27 section 9:
  *   - The FAQ's two battles are `regent-battle.ts`'s. Attacking the Empire, the holder attacks
@@ -28,6 +32,8 @@
  *   - Imperial Defectors: with no Outlaw no ship is replaced, and the card is still buried. A
  *     damaged Imperial ship is replaced with a damaged ship. Where the Outlaw has fewer ships in
  *     their reserve than there are Imperial ships to replace, they choose which, one at a time.
+ *   - Mass Uprising's Crisis takes everyone's damaged ships, the Empire's too, each back to its
+ *     owner's supply. A Flagship is a ship, but is never damaged itself, so it stays.
  *
  * This file imports none of `laws.ts`, `court.ts` or `module.ts`: they import it.
  */
@@ -40,6 +46,7 @@ import {
   ROGUE_ADMIRALS,
   contentsOf,
   courtCard,
+  destroyedHome,
   hasGuild,
   heldCard,
   move,
@@ -325,4 +332,39 @@ export function performDefectorsDispose(state: GameState, action: Action): RuleR
     },
     continue: C.then(then),
   }
+}
+
+// --- Mass Uprising -------------------------------------------------------------------------------
+
+/** "2 red ships", "1 Imperial ship". */
+const shipsOfColor = (n: number, color: ColorId): string => plural(n, `${color === 'empire' ? 'Imperial' : color} ship`)
+
+/**
+ * Mass Uprising's Crisis: "Destroy every damaged ship." Nobody destroyed them in battle, so each
+ * goes where a destroyed ship goes home to. The caller buries the card.
+ */
+export function uprisingCrisis(state: GameState): GameState {
+  const bySystem = state.board.systems
+    .map((s) => ({
+      s,
+      doomed: contentsOf(state.figures, Location.system(s)).filter(
+        (id) => parseFigureId(id).piece === 'Ship' && state.damaged.includes(id),
+      ),
+    }))
+    .filter(({ doomed }) => doomed.length > 0)
+  if (bySystem.length === 0) return said(state, 'Mass Uprising: no ship on the map is damaged')
+  const gone = bySystem.flatMap(({ doomed }) => doomed)
+  const figures = gone.reduce((t, id) => move(t, id, destroyedHome(state, id)), state.figures)
+  const told = bySystem.map(({ s, doomed }) => {
+    const colors = doomed.map((id) => parseFigureId(id).color)
+    const each = [...new Set(colors)].map((color) => shipsOfColor(colors.filter((c) => c === color).length, color))
+    return `${each.join(', ')} in ${s}`
+  })
+  return markStep(
+    said(
+      { ...state, figures, damaged: state.damaged.filter((id) => !gone.includes(id)) },
+      `Mass Uprising: every damaged ship was destroyed, ${told.join('; ')}`,
+    ),
+    bySystem.map(({ s }) => s),
+  )
 }

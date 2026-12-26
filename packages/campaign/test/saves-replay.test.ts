@@ -86,6 +86,7 @@ import {
   GUILD_NEGOTIATIONS,
   KNOWLEDGE_SET_FREE,
   IMPERIAL_QUORUM,
+  MARTIAL_LAW,
   SEATS_AND_FIEFS,
   WARDEN_OBJECTIVE,
   armisticeAt,
@@ -94,6 +95,8 @@ import {
   bannerSystems,
   bannersInSupply,
   bannersOnMap,
+  barredFrom,
+  boundByMartialLaw,
   bunkerPlanets,
   bunkersInSupply,
   boardPieces,
@@ -207,7 +210,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2289,6 +2292,44 @@ describe('the Magnate\'s saves', () => {
     const slot = Number(panic.actions[0]!['slot'])
     const agents = (state: GameState): number => contentsOf(state.figures, Location.court(slot)).length
     expect(agents(applyExternal(panic.result, panic.actions[0]!, registry).state)).toBe(agents(panic.result.state) - 1)
+  })
+
+  it('the Admiral in Act III: the setup, the turn of a Regent bound by Martial Law, Mass Uprising, and a grand ambition', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction }
+    }
+    const setup = asked('martial-law-setup.json')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Admiral: Keep the Monopoly on Force')))!
+    expect([begun.act, objectiveOf(begun, 'red'), campaignState(begun).laws?.includes(MARTIAL_LAW)]).toEqual([3, undefined, true])
+
+    // Yellow has ships beside Imperial ones, and is not asked about them.
+    const bound = asked('martial-law-bound.json')
+    const state = bound.result.state
+    expect([bound.faction, boundByMartialLaw(state, 'yellow'), barredFrom(state, '5-Arrow')]).toEqual(['yellow', true, ['yellow']])
+    const take = (action: string): RuleResult =>
+      applyExternal(bound.result, bound.actions.find((a) => a.type === 'action/take' && a['action'] === action)!, registry)
+    const moving = take('Move')
+    const pick = moving.continue.kind === 'ask' ? moving.continue.actions.find((a) => a['from'] === '5-Arrow') : undefined
+    let moved = applyExternal(moving, pick!, registry)
+    if (moved.continue.kind === 'ask' && moved.continue.actions[0]!.type === 'action/move-ships') {
+      moved = applyExternal(moved, moved.continue.actions[0]!, registry)
+    }
+    expect(moved.continue.kind === 'ask' ? moved.continue.prompt : '').not.toContain('Imperial')
+
+    const uprising = campaignState(asked('martial-law-uprising.json').result.state).step
+    expect(uprising).toMatchObject({ kind: 'court' })
+    expect(uprising?.kind === 'court' ? uprising.lines.join() : '').toContain('every damaged ship was destroyed')
+
+    const chapter = asked('martial-law-one.json')
+    const before = grandResults(chapter.result.state)
+    const [result] = chapter.actions
+      .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
+      .find((x) => x !== before && x.length > 0)!
+    expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power]).toEqual(['red', 1, 4])
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

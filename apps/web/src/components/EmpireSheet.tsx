@@ -21,12 +21,14 @@ import {
   GAIN_MONOPOLIES,
   GUILDS_DECRY_TERROR,
   IMPERIAL_QUORUM,
+  MARTIAL_LAW,
   POLICIES,
   POLICY_NAME,
   REACH_REJECTS_OVERLORD,
   REBUKE_OF_THE_KEEPERS,
   SET_DOCTRINE,
   armisticesLeft,
+  boundByMartialLaw,
   campaignState,
   edictInForce,
   faithInForce,
@@ -59,6 +61,7 @@ import { colorOf, textOn } from '../theme.js'
 import { ArtZoom } from './ArtZoom.js'
 import type { ArtCard } from './ArtZoom.js'
 import { FateReader } from './FateReader.js'
+import { martialLawNote } from './MartialLaw.js'
 
 /** Whether this game has an Empire to show. */
 export function hasEmpire(state: Pick<GameState, 'ruleChain'>): boolean {
@@ -78,6 +81,15 @@ export const STANDING_MEANS: Readonly<Record<Standing, string>> = {
     'Speaks for the Empire: the systems it controls count as theirs for ambitions, objectives and events, and they govern when the Edicts resolve.',
   Regent: 'Inside the Empire: plays under its laws, and commands its ships where they have pieces of their own.',
   Outlaw: 'Outside the Empire: the laws that bind a regent do not bind them, and they may attack its ships.',
+}
+
+/** The same, for one player: a Regent Martial Law binds does not command the Empire's ships. */
+export function standingMeans(state: GameState, faction: FactionId): string {
+  const s = standing(state, faction) ?? 'Outlaw'
+  if (!boundByMartialLaw(state, faction)) return STANDING_MEANS[s]
+  return s === 'First Regent'
+    ? 'Speaks for the Empire, and governs when the Edicts resolve. By Martial Law they do not command its ships, and no system it controls counts as theirs.'
+    : 'Inside the Empire: plays under its laws. By Martial Law they do not command its ships.'
 }
 
 const titleCard = (s: Standing): ArtCard => ({
@@ -108,10 +120,10 @@ export function EmpireSheetBody({
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing,
   // Doctrinal Faith, War Profiteering and the Commonwealth's two by the setups of a Partisan, a
-  // Believer, a Magnate and a Founder kept for Act II. A kept Advocate's Guild Negotiations, a kept
-  // Caretaker's Knowledge Set Free and a kept Magnate's Monopoly Consent are held with them, and
-  // are cards for the Summit.
-  const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? [])])
+  // Believer, a Magnate and a Founder kept for Act II, and Martial Law by that of an Admiral kept
+  // for Act III. A kept Advocate's Guild Negotiations, a kept Caretaker's Knowledge Set Free and a
+  // kept Magnate's Monopoly Consent are held with them, and are cards for the Summit.
+  const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
   const added = (held.laws ?? []).map((id) => {
     const summit = summitCards.find((l) => l.id === id)
@@ -149,7 +161,7 @@ export function EmpireSheetBody({
                 <button
                   type="button"
                   className={`es-standing ${s === 'Outlaw' ? 'outlaw' : s === 'Regent' ? 'regent' : 'first'}`}
-                  title={`${STANDING_MEANS[s]} Click to read the title card.`}
+                  title={`${standingMeans(state, f)} Click to read the title card.`}
                   onClick={() => onArt(titleCard(s))}
                 >
                   <i aria-hidden="true">{STANDING_MARK[s]}</i>
@@ -361,7 +373,14 @@ export function EmpireSheetBody({
         </p>
         <div className="es-cards">
           {LAW_CARDS.map((l) => thumb({ art: empireArt(l.id), name: l.name, kind: 'Law' }))}
-          {added.map((l) => thumb({ art: fateCardArt(l.id)!, name: l.name, kind: l.kind }))}
+          {added.map((l) =>
+            thumb({
+              art: fateCardArt(l.id)!,
+              name: l.name,
+              kind: l.kind,
+              ...(l.id === MARTIAL_LAW ? { note: martialLawNote(state) } : {}),
+            }),
+          )}
           {doctrine === undefined
             ? null
             : thumb({

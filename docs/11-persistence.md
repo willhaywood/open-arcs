@@ -352,6 +352,10 @@ Version 48 builds the Blight Speaker for Act III ([30](30-act-three.md) section 
 Act II Resolution card, both sides. A game under 47 or before goes on saying that card is not
 applied, and has no Act III for the Blight Speaker.
 
+Version 49 builds the Admiral for Act III ([30](30-act-three.md) section 8.7) and applies their Act
+II Resolution card, both sides. A game under 48 or before goes on saying that card is not applied,
+and has no Act III for the Admiral. Martial Law is a law the setup adds, so no older game has it.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

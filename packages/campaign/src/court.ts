@@ -38,6 +38,7 @@ import {
   EMPIRE_FALLS,
   IMPERIAL_COUNCIL,
   IMPERIAL_DEFECTORS,
+  MASS_UPRISING,
   Location,
   PASSAGE_STORMS,
   PLANET_EATER_LOOSE,
@@ -94,7 +95,7 @@ import { hasCrisis, markStep, openCourtStep, pause, pauseOnRoll } from './steps.
 import { Struggle, recycleGuilds } from './liaisons.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
 import { empireFalls } from './steward-cards.js'
-import { defectorsCrisis, defectorsSecured } from './admiral-cards.js'
+import { defectorsCrisis, defectorsSecured, uprisingCrisis } from './admiral-cards.js'
 import { chaosCrisis, chaosSecured } from './command-chaos.js'
 import { armisticeSecured } from './commonwealth.js'
 import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
@@ -663,6 +664,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       if (cluster === undefined) throw new Error('Imperial Defectors has no rolled cluster')
       return defectorsCrisis(opened, cluster, { type: 'campaign/bury-slot', slot, then: report })
     }
+    case MASS_UPRISING:
+      // The Admiral's printing: every damaged ship, then buried (`admiral-cards.ts`).
+      return { state: buryFromRow(uprisingCrisis(opened), slot), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
