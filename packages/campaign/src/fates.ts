@@ -92,6 +92,7 @@ import { WITNESSES_ABILITY } from './pacifist.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { PARTISAN_SEIZING, PARTISAN_SEIZING_LAW } from './partisan.js'
 import { CONSPIRACIES, FOILING_CONSPIRACIES, SCORING_CONSPIRACIES } from './conspirator.js'
+import { MARTIAL_LAW } from './control.js'
 import { BREAKING_GATES } from './gate-wraith.js'
 import { EDENGUARD_AMBITION } from './guardian.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
@@ -466,13 +467,32 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     kept: {
       objective: "Expand the Navy's Holdings",
       cards: [],
-      toCourt: [{ id: COMMAND_CHAOS, name: 'Command Chaos', when: 'at the setup of Act II' }],
+      // Command Chaos, and what its Act II Resolution card carries into Act III
+      // (`admiral-cards.ts`).
+      toCourt: [
+        { id: COMMAND_CHAOS, name: 'Command Chaos', when: 'at the setup of Act II' },
+        ...['f07-17', 'f07-18'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective complete',
+        })),
+        ...['f07-15', 'f07-16'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective failed',
+        })),
+      ],
       advances: [
         "1 for each planet the Empire controls, at each chapter's end",
         '2 for each Outlaw piece taken as a Trophy in battle',
         '2 for each Regent agent captured',
       ],
       when: 'while a Regent',
+    },
+    last: {
+      objective: 'Keep the Monopoly on Force',
+      cards: [],
+      laws: [{ id: MARTIAL_LAW, name: 'Martial Law' }],
     },
   },
   believer: {

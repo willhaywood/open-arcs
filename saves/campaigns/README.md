@@ -412,6 +412,12 @@ system to Harvest in. In `blight-hunger-one.json` and `blight-hunger-both.json` 
 table names ends the chapter, and `blight-hunger-purge.json` is the Crisis of Blight Purge. In
 `blight-hunger-panic.json` they failed: click a Court card to return an agent from it.
 
+The `martial-law-` games are games of three with the Admiral, red, who completed the objective of
+both acts and kept the fate: in `martial-law-setup.json` the next click sets them up for Act III.
+In `martial-law-bound.json` move from the system the table names, and no question asks about the
+Imperial ships there, as Martial Law binds the player. `martial-law-uprising.json` is the Crisis
+of Mass Uprising, and in `martial-law-one.json` the answer the table names ends the chapter.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -644,6 +650,10 @@ table names ends the chapter, and `blight-hunger-purge.json` is the Crisis of Bl
 | `blight-hunger-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: red's Confirm scores it, and blue, the Blight Speaker, fulfills both grand ambitions for 8 Power | 8 | 1089 |
 | `blight-hunger-purge.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: the Court Crisis of Blight Purge, which paid for Blight Trophies | 8 | 1297 |
 | `blight-hunger-panic.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: the Court Crisis of Blight Panic, with red to return 3 of their agents, from 3 cards | 12 | 1167 |
+| `martial-law-setup.json` | red Admiral, yellow Magnate, blue Advocate | Act III's setup in a game of three: red's Continue sets up red, the Admiral, whose Act II objective is complete | 173 | 904 |
+| `martial-law-bound.json` | red Admiral, yellow Magnate, blue Advocate | Act III, chapter 4: the turn of yellow, a Regent whom Martial Law binds, with ships beside Imperial ships in 5-Arrow | 173 | 1390 |
+| `martial-law-uprising.json` | red Admiral, yellow Magnate, blue Advocate | Act III, chapter 4: the Court Crisis of Mass Uprising, which destroyed every damaged ship on the map | 173 | 1390 |
+| `martial-law-one.json` | red Admiral, yellow Magnate, blue Advocate | the end of Act III, chapter 3: yellow's End turn (forfeit 1) scores it, and red, the Admiral, fulfills one grand ambition for 4 Power | 173 | 1284 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

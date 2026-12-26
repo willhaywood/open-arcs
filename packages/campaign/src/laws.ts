@@ -74,6 +74,7 @@ import {
   judgesFlagshipBuilds,
 } from './flagship.js'
 import { askConspiracy, conspiracyLock, conspiredThisRound, conspires, noConspiracyLeft } from './conspirator.js'
+import { boundByMartialLaw, commandsFleet } from './control.js'
 import { flagshipMoves, slipstreamPreludes } from './flagship-move.js'
 import { campaignDeck } from './events.js'
 import { overseersSearch } from './fate-acts.js'
@@ -147,12 +148,15 @@ function shipsOf(state: GameState, color: ColorId, s: SystemId): FigureId[] {
 
 /**
  * The Imperial ships that fight for `faction` in `s` (`battleFleet`): a regent's by the Presence
- * Law, unless they are attacking and said they do so without.
+ * Law, unless they are attacking and said they do so without. A regent Martial Law binds brings
+ * none to an attack, and is still defended by them: the Truce, which the law leaves alone, says
+ * they must be added, and it is no action of theirs (docs/30 section 8.7, ruling 5).
  */
-function imperialBeside(state: GameState, faction: FactionId, s: SystemId): FigureId[] {
+function imperialBeside(state: GameState, faction: FactionId, s: SystemId, role?: 'attacker' | 'defender'): FigureId[] {
   if (!isRegent(state, faction)) return []
   const answer = regentAttack(state, faction, s)
   if (answer === 'alone') return []
+  if (answer === undefined && role === 'attacker' && boundByMartialLaw(state, faction)) return []
   if (answer === undefined && !present(state, faction, s) && !commandsAnywhere(state, faction)) return []
   return imperialFighting(state, faction, s)
 }
@@ -498,7 +502,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * Imperial ships." And its Presence Law: "during their turn, Regents command the Imperial Fleet
    * in systems with their Loyal pieces, inheriting Empire control as it applies." Imperial
    * Officers' holder ignores the Presence Law, and commands it with no Loyal piece there
-   * (`admiral.ts`).
+   * (`admiral.ts`). A regent Martial Law binds commands it nowhere (`control.ts`).
    *
    * Not a law: a Flagship "is a fresh Loyal ship" (p22), and so counts as one where it stands
    * (`flagship.ts`).
@@ -508,7 +512,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Blight and the Free cities hold no ships and control nothing.
     if (!isFaction(color)) return 0
     const commands =
-      isRegent(state, color) &&
+      commandsFleet(state, color) &&
       state.current === color &&
       freshShips(state, 'empire', s) > 0 &&
       (present(state, color, s) || commandsAnywhere(state, color))
@@ -616,7 +620,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * the Imperial ships they chose, and the rest defend with that Regent (`imperialFighting`).
    *
    * Imperial Officers' holder, on their turn, battles with the Imperial ships anywhere, with or
-   * without ships of their own there (`admiral.ts`).
+   * without ships of their own there (`admiral.ts`). A regent Martial Law binds attacks with none
+   * (`imperialBeside`).
    *
    * Not a law: Judge's Chosen's holder attacks with the Judge's ships too, or with those and none
    * of their own (`chosen.ts`). Those ships never defend for them.
@@ -624,7 +629,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   battleFleet(state, color, s, role) {
     if (!isFaction(color)) return undefined
     const attacking = role === 'attacker'
-    const others = [...imperialBeside(state, color, s), ...(attacking ? judgesAttackers(state, color, s) : [])]
+    const others = [...imperialBeside(state, color, s, role), ...(attacking ? judgesAttackers(state, color, s) : [])]
     const own = !attacking || ownAttack(state, color, s)
     if (others.length === 0 && own) return undefined
     return [...(own ? shipsOf(state, color, s) : []), ...others]
@@ -642,7 +647,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   mayAttack(state, attacker, enemy, s) {
     const dice = (f: FactionId): number => shipsOf(state, f, s).length + (flagshipDice(state, f, s) ?? 0)
     const judge = judgeFor(state, attacker)
-    if (enemy === judge) return dice(attacker) > 0 || imperialBeside(state, attacker, s).length > 0
+    if (enemy === judge) return dice(attacker) > 0 || imperialBeside(state, attacker, s, 'attacker').length > 0
     if (enemy !== 'empire' || !isRegent(state, attacker)) return undefined
     return dice(attacker) > 0 || (judge !== undefined && dice(judge) > 0)
   },
@@ -657,11 +662,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   },
 
   /*
-   * Repairs beyond a player's own pieces (campaign rulebook p10 and p15): a regent repairs
-   * Imperial ships where the Presence Law lets it command them (anywhere, for Imperial
-   * Officers' holder on their turn), and whoever controls a system repairs the Free buildings in it.
-   * So does a Member of the Commonwealth, wherever the Empire does not control them
-   * (`commonwealth.ts`). And Blight Society's holder repairs the Blight they control
+   * Repairs beyond a player's own pieces (campaign rulebook p10 and p15): a regent repairs Imperial
+   * ships where the Presence Law lets it command them (anywhere, for Imperial Officers' holder on
+   * their turn; nowhere, under Martial Law), and whoever controls a system repairs the Free
+   * buildings in it. So does a Member of the Commonwealth, wherever the Empire does not control
+   * them (`commonwealth.ts`). And Blight Society's holder repairs the Blight they control
    * (`blight-move.ts`), and that of Judge's Chosen the Judge's ships (`chosen.ts`).
    */
   mayRepair(state, faction, piece) {
@@ -669,7 +674,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     if (s === undefined) return undefined
     const owner = parseFigureId(piece).color
     if (owner === 'empire') {
-      return isRegent(state, faction) && (present(state, faction, s) || commandsAnywhere(state, faction))
+      return commandsFleet(state, faction) && (present(state, faction, s) || commandsAnywhere(state, faction))
     }
     if (owner === 'free') return rules(state, faction, s) || memberUses(state, faction, s)
     if (owner === 'blights') return blightTended(state, faction, s).length > 0
@@ -730,7 +735,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * A regent moving alone is left to the base rule, which reads rival players only: any rival's
    * control stops it and the Empire's never does. A regent with Imperial ships in its fleet is
-   * stopped by an outlaw's control and by nothing else.
+   * stopped by an outlaw's control and by nothing else. Martial Law: the Empire's control stops a
+   * regent it binds, who has no Imperial ships along.
    *
    * Blight in the gate, fresh or damaged, ends anyone's run (campaign rulebook p19), except Spore
    * Ships' holder's: "When you take a Catapult move, Blight no longer ends it." The card lifts the
@@ -745,7 +751,7 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const passage = passageEnds(state, faction, gate)
     if (passage !== undefined) return passage
     if (present(state, 'blights', gate) && !hasGuild(state, faction, SPORE_SHIPS)) return true
-    if (!isRegent(state, faction)) return rules(state, 'empire', gate) ? true : undefined
+    if (!commandsFleet(state, faction)) return rules(state, 'empire', gate) ? true : undefined
     if (!campaignState(state).escorting) return undefined
     return endsImperialRun(state, faction, gate)
   },

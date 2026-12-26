@@ -1681,6 +1681,11 @@ button {
   color: var(--gold);
   border-color: var(--gold);
 }
+/* Martial Law's reminder card, under the Empire's button: longer words in the same width. */
+.empire-panel.law {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
 .chapter-strip img {
   width: 100%;
   display: block;

@@ -38,6 +38,9 @@
  * they are asked as any regent is. Their question is asked wherever Imperial ships stand, with
  * ships of their own there or not, and goes straight on where it has one answer.
  *
+ * A regent Martial Law binds (`control.ts`) may not attack with Imperial ships at all, so none is
+ * offered, and they are not asked.
+ *
  * **Judge's Chosen** (`chosen.ts`; docs/30 section 6.8). Its holder may add the Judge's ships to
  * their attackers against anyone but the Judge, or attack with those alone (FAQ). So where some of
  * the Judge's stand they are asked, of each target, which ships attack: their own, the Judge's, and
@@ -67,6 +70,7 @@ import type { Action, ColorId, Continue, FactionId, FigureId, GameState, RuleRes
 import { ignoresTruce } from './admiral-cards.js'
 import { commandsAnywhere } from './admiral.js'
 import { judgesPieces } from './chosen.js'
+import { commandsFleet } from './control.js'
 import { flagshipDice } from './flagship.js'
 import { campaignState, isRegent, judgeFor, withCampaignState } from './state.js'
 
@@ -185,7 +189,7 @@ const together = (sides: readonly string[]): string =>
 function chosenAsk(state: GameState, faction: FactionId, system: SystemId, judge: FactionId, then: unknown): Continue {
   const dice = (color: FactionId): number => shipsOf(state, color, system) + (flagshipDice(state, color, system) ?? 0)
   const mine = shipsOf(state, faction, system) > 0 || flagshipDice(state, faction, system) !== undefined
-  const commands = isRegent(state, faction) && (present(state, faction, system) || commandsAnywhere(state, faction))
+  const commands = commandsFleet(state, faction) && (present(state, faction, system) || commandsAnywhere(state, faction))
   const imperial = commands ? imperialShips(state, system) : []
 
   // The Imperial ships that may go, and none: as a count where the rest defend (`rogueAsk`).
@@ -252,7 +256,7 @@ export function aloneAsk(state: GameState, action: Action): Continue | undefined
   if (judge !== undefined && judgesPieces(state, faction, system).length > 0) {
     return chosenAsk(state, faction, system, judge, action['then'])
   }
-  if (!isRegent(state, faction)) return undefined
+  if (!commandsFleet(state, faction)) return undefined
   if (shipsOf(state, 'empire', system) > 0 && ignoresTruce(state, faction)) {
     return rogueAsk(state, faction, system, action['then'])
   }

@@ -504,6 +504,11 @@ describe('the Admiral kept for Act II', () => {
       ['Fate card', 'fate/fate07.webp', undefined],
       ['Setup', 'f07/f07-12a.webp', undefined],
       ['Command Chaos', 'f07/f07-13.webp', 'into the Court at the setup of Act II'],
+      // What the Resolution card does, completed and failed.
+      ['Mass Uprising', 'f07/f07-17.webp', 'into the Court at the end of Act II, with the objective complete'],
+      ['Mass Uprising', 'f07/f07-18.webp', 'into the Court at the end of Act II, with the objective complete'],
+      ['Imperial Defectors', 'f07/f07-15.webp', 'into the Court at the end of Act II, with the objective failed'],
+      ['Imperial Defectors', 'f07/f07-16.webp', 'into the Court at the end of Act II, with the objective failed'],
       ['Imperial Officers', 'f07/f07-02.webp', 'held by red'],
       ['Use Imperial Foundries', 'f07/f07-03.webp', 'an edict in the rules booklet'],
       ['Honor Guard', 'f07/f07-05.webp', 'gained at the end of Act I, with the objective complete'],

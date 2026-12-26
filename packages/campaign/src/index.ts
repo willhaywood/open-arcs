@@ -27,7 +27,7 @@ import type { FateId } from './state.js'
 export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
 export { CAMPAIGN_COURT, CAMPAIGN_GUILDS, COUNCIL_SLOT } from './court.js'
 // Control for ambitions, objectives and events (law 14), beside the engine's `rules` for actions.
-export { commandersOf, controls } from './control.js'
+export { MARTIAL_LAW, barredFrom, boundByMartialLaw, commandersOf, commandsFleet, controls } from './control.js'
 export { Favors, IMPERIAL_ACTION_NAME, IMPERIAL_QUORUM, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
 export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'
@@ -259,6 +259,7 @@ export {
   monopolist,
   warProfiteering,
 } from './monopolies.js'
+export { PLANETS_TO_HOLD, planetsHeld, shipsOnMap } from './monopoly-on-force.js'
 // Grand ambitions, and the Hegemon kept for Act III, the first fate with them.
 export { GRAND_POWER, grandAmbitionsNow, grandChapter, grandPower, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
 export type { GrandAmbition } from './grand-tests.js'

@@ -26,8 +26,8 @@
  *     bury it (`chaosPending`), so an Outlaw who becomes a Regent by it keeps Imperial Officers. A
  *     Regent of an Empire with none is the First Regent, as Revive the Empire makes them.
  *
- * The Resolution card is `ADMIRAL_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * The Resolution card is `ADMIRAL_ACT_TWO.resolve`. The cards it carries into Act III are in
+ * `admiral-cards.ts`.
  *
  * This file imports none of `laws.ts`, `court.ts`, `fates.ts` or `module.ts`: they import it. The
  * objective's `advance` is passed in.

@@ -282,8 +282,9 @@ export interface NewGameOptions {
  *     PR L3).
  * 48. The Blight Speaker is built for Act III, and its Act II Resolution card is applied (docs/30
  *     PR L4).
+ * 49. The Admiral is built for Act III, and its Act II Resolution card is applied (docs/30 PR L5).
  */
-export const RULES_VERSION = 48
+export const RULES_VERSION = 49
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

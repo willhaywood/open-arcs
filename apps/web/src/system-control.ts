@@ -14,6 +14,9 @@
  * control where it has a piece, which is `commanding`. And for ambitions, objectives and events the
  * system is the First Regent's on anyone's turn (law 14), which is `scoring`.
  *
+ * Regents Martial Law keeps from that command are `barred`, so that the hover can say why they have
+ * none.
+ *
  * In a cluster with one of the Warden's Seats, its Lord and their Vassals are shown too: who may
  * tax any city there, and whose attacks on whom provoke Outrage.
  *
@@ -21,7 +24,17 @@
  * campaign's `controls` and `commandersOf`.
  */
 
-import { CAMPAIGN_MODULE, DEAD_LIVE, campaignState, commandersOf, controls, flagshipSystem, lordOf, vassalsIn } from '@arcs/campaign'
+import {
+  CAMPAIGN_MODULE,
+  DEAD_LIVE,
+  barredFrom,
+  campaignState,
+  commandersOf,
+  controls,
+  flagshipSystem,
+  lordOf,
+  vassalsIn,
+} from '@arcs/campaign'
 import { Location, TWISTED_PASSAGE, contentsOf, isFaction, parseFigureId, present, rules, system } from '@arcs/engine'
 import type { ColorId, FactionId, GameState, SystemId } from '@arcs/engine'
 
@@ -42,6 +55,8 @@ export interface SystemControl {
   readonly imperial: boolean
   /** In a campaign where Imperial ships stand: the regents who command them on their own turn. */
   readonly commanders: readonly FactionId[] | undefined
+  /** The regents with a piece here whom Martial Law keeps from it, where there are any. */
+  readonly barred: readonly FactionId[] | undefined
   /**
    * In an Imperial system: who controls it for ambitions, objectives and events, the First Regent,
    * or `null` with none. Elsewhere that is the controller, and this is `undefined`.
@@ -83,6 +98,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
   const controller = state.colors.find((c) => rules(state, c, s))
   const { cluster } = system(s)
   const lord = lordOf(state, cluster)
+  const barred = campaign ? barredFrom(state, s) : []
   const { passages } = campaignState(state)
   const dead = passages === undefined ? [] : contentsOf(state.figures, DEAD_LIVE).map((id) => parseFigureId(id).color)
   return {
@@ -93,6 +109,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     damaged,
     imperial,
     commanders: campaign && present(state, 'empire', s) ? commandersOf(state, s) : undefined,
+    barred: barred.length > 0 ? barred : undefined,
     scoring: imperial ? (state.factions.find((f) => controls(state, f, s)) ?? null) : undefined,
     fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster) },
     passage:

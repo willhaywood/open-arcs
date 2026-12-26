@@ -76,6 +76,7 @@ import { CommonwealthMark } from './CommonwealthMark.js'
 import { Conspiracy, conspiracyTip, seesConspiracies } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
+import { MartialLawPanel } from './MartialLaw.js'
 import { WarProfiteer } from './WarProfiteer.js'
 import { Watching } from './Watching.js'
 
@@ -471,13 +472,17 @@ export function AmbitionTrack({
 
   /*
    * The Empire sheet's door, in Imperial purple as on the First Regent's standing tag. It was a
-   * toolbar button; down here it costs the header nothing (docs/10 section 2ca).
+   * toolbar button; down here it costs the header nothing (docs/10 section 2ca). Under it, while
+   * the law is in force, is Martial Law's reminder card.
    */
   const empire =
     onEmpire === undefined ? null : (
-      <button type="button" className="empire-panel" onClick={onEmpire}>
-        Empire
-      </button>
+      <>
+        <button type="button" className="empire-panel" onClick={onEmpire}>
+          Empire
+        </button>
+        <MartialLawPanel state={state} />
+      </>
     )
 
   if (artBroken) {

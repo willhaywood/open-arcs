@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L4 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L5 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -926,6 +926,35 @@ In every PR, beside the full test run and the typecheck:
 - **Saves:** `blight-hunger-setup.json`, `blight-hunger-anger.json`, `blight-hunger-harvest.json`,
   `blight-hunger-one.json`, `blight-hunger-both.json`, `blight-hunger-purge.json` and
   `blight-hunger-panic.json`, games of three with no option.
+
+**PR L5** (rules version 49), the Admiral, in `monopoly-on-force.ts`, with Martial Law in
+`control.ts` and Mass Uprising's Crisis in `admiral-cards.ts`:
+
+- **Martial Law is one test**, `boundByMartialLaw`, and command of the Imperial Fleet one more,
+  `commandsFleet`. Control in a turn, control for objectives, the fleet of an attack, the question
+  that brings the Empire to one, moving and repairing Imperial ships, and passing an Empire gate all
+  read them. A later card that reads a Regent's command must read `commandsFleet`, not whether they
+  are a Regent.
+- **A bound Regent repairs no Imperial ship**, as that is an action with one.
+- **They attack without being asked** about the Empire, and need a piece of their own to attack
+  with.
+- **Attacked, they still have the Imperial ships there** on their side (section 8.7, reading 5).
+- **Catapult Overdrive wins in the Twisted Passage**: nothing there ends its holder's run, so the
+  Empire's control there does not either.
+- **Mass Uprising is the base game's card**, printed twice. Its Crisis is the campaign's: every
+  damaged ship on the map is destroyed, the Empire's too, and nobody takes one as a Trophy. A
+  Flagship is never damaged, so it stays, and so do buildings. The Crisis asks nothing.
+- **For later PRs:** Mass Uprising's Crisis is nobody's harm as built. Ceasefires and Empathy for
+  All must settle whether they agree.
+- **The fleets are read as the chapter ends**, with every ship on the map, damaged or not. Ships on
+  The Dead Live or Blight Hunger are not on the map.
+- **On the screen:** the reminder card is a button under the Empire's, which names the Regents it
+  binds and opens the card. The Empire sheet has the card among its laws, a bound Regent's standing
+  says they do not command the fleet, and the map's hover has a row for the Regents the law bars
+  in a system.
+- **Saves:** `martial-law-setup.json`, `martial-law-bound.json`, `martial-law-uprising.json` and
+  `martial-law-one.json`, games of three with no option. No random game had both grand ambitions,
+  so the tests cover that and no save does.
 
 ## 5. The Act II Resolution cards
 
@@ -1969,7 +1998,8 @@ the Golems law already does at an act's setup.
    it is not their action). The reference was not read for it.
 6. **An Admiral who is an Outlaw** meets neither ambition, and the law still binds the Regents.
 
-**Screens.** The reminder card by the map. An Imperial ship a bound Regent cannot move says why.
+**Screens.** The reminder card by the map, a button under the Empire's. The hover of a system names
+the Regents Martial Law bars there (PR L5).
 
 ### 8.8 The Believer (F8)
 
