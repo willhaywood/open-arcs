@@ -175,6 +175,11 @@ export interface RuleHooks {
    */
   readonly warlordCountsWeapons?: (state: GameState) => boolean | undefined
   /**
+   * Whether each Guild card counts twice toward the ambition its suit feeds, for every player: the
+   * campaign's Guild Supremacy. With no answer, once.
+   */
+  readonly guildsCountTwice?: (state: GameState) => boolean | undefined
+  /**
    * What `faction` counts toward an ambition the base game does not have (`ADDED_AMBITIONS`): the
    * campaign's Edenguard, the Material and Fuel planets they control, and its Blightkin, the
    * systems with fresh Blight they do. It is declared, ranked and paid as any other. With no

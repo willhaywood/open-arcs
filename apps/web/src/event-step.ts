@@ -165,6 +165,8 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   'f05-11': 'Whoever has the Warrior Golem loses every damaged ship of theirs.',
   'f04-11':
     "In turn order, each player gives a Guild card to the player on their left, not the one just given to them. The card is buried.",
+  'f04-16': 'In turn order, each player secures every Guild card in the Court where they have the most agents. Then the card is buried.',
+  'f04-22': 'On a Hex or an Arrow, each player in turn order buries one of their Guild cards. On any symbol the card is then buried.',
   'f08-17':
     'The Young Light is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
   'f01-09':

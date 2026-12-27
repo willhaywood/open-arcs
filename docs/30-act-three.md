@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L5 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L6 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -956,6 +956,41 @@ In every PR, beside the full test run and the typecheck:
   `martial-law-one.json`, games of three with no option. No random game had both grand ambitions,
   so the tests cover that and no save does.
 
+**PR L6** (rules version 50), the Advocate, in `guild-supremacy.ts`, with the Court cards their Act
+II Resolution card carries in `guildmasters.ts`:
+
+- **Guild Supremacy is one hook**, `guildsCountTwice`, read where a Guild card is counted for an
+  ambition (`metric`). So it is in the scoring, in who is winning, in the Commonwealth's pooled
+  count and in every card that asks who would win. No base game answers it, so none changes.
+- **Guild Loyalty shares lore29's one line**, in `provokeOutrage`: the two come to the same (section
+  8.4, ruling 4), so either card keeps the Guild cards.
+- **Guild Fair's secures are each a player's own secure.** Who can secure what is read once, as the
+  Fair begins: in turn order, and a player's cards from left to right. Then each goes through the
+  same action as any other, so agents are captured, attached cards come too, and what a card adds
+  to a secure is added. A card that refills the Court has no agents, so it is not one of them.
+  They are not a choice.
+- **When it is secured**, the Rivals' agents on Guild cards go to their own supplies, and nobody
+  captures them.
+- **Guilds Withdraw** has each player bury a Guild card on a Hex or an Arrow, and only itself on a
+  Crescent. The reference has them bury on every symbol, which is not what the card says. A
+  protected card cannot be buried, and a player with no other buries none.
+- **A Guildmasters answers every way to declare** its ambition, the Conspirator's with no marker
+  too, and not Edenguard or Blightkin declared in its place. It steals as Silver-Tongues does: Sworn
+  Guardians goes before any other card and is buried, and a card its holder keeps cannot be taken.
+  It is asked before People's Hero, which counts the card stolen. Guild Overseers does not limit
+  it, as it is not an action.
+- **Advocate's Demand is scrapped** by the failed side, and as Act III begins with nobody the
+  Advocate (section 5.1, item 6).
+- **On the screen:** the reminder card is a button by the ambition boxes, under the Empire's, which
+  says what a Guild card counts for and opens the card. The Empire sheet has it among its laws. The
+  War Profiteer marker says a Guild card is worth 2. The Court's count is on the grand ambitions'
+  callout. A Guildmasters' steal and Guilds Withdraw's bury are asked in a window, drawn as the
+  cards.
+- **Saves:** `guild-supremacy-setup.json`, `guild-supremacy-steal.json`,
+  `guild-supremacy-fair.json`, `guild-supremacy-one.json`, `guild-supremacy-both.json` and, of a
+  game where the Advocate failed Act II, `guild-supremacy-withdraw.json`: games of three with no
+  option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1908,7 +1943,8 @@ reminder.
    to the same, and the fate's PR compares them before sharing a design.
 5. **A former Advocate** has Advocate's Demand scrapped (section 5.1).
 
-**Screens.** The count of the Court on the callout, as it stands.
+**Screens.** The count of the Court on the callout, as it stands. Guild Supremacy's reminder card
+is a button by the ambition boxes (PR L6).
 
 ### 8.5 The Caretaker (F5)
 

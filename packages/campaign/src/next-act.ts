@@ -51,10 +51,11 @@ import {
 } from '@arcs/engine'
 import type { Action, AmbitionMarker, FactionId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
+import { scrapDemand } from './advocates-demand.js'
 import { wakeAtSetup } from './caretaker.js'
 import { dealActCourt } from './court.js'
 import { list } from './effects.js'
-import { actOf, fateActOf, isBuilt } from './fate-acts.js'
+import { actOf, fateActOf, isBuilt, resolutionApplies } from './fate-acts.js'
 import { FATE } from './fates.js'
 import { mayResettleFlagship, resettleFlagshipAsk } from './flagship-resettle.js'
 import { isShiplike } from './flagship.js'
@@ -165,7 +166,10 @@ export function performActSetup(state: GameState): RuleResult {
     said({ ...state, act, chapter: 0 }, `Act ${ACT_NAME[act]} begins. The fates: ${list(fates)}`),
     { fates: { ...nextFates }, nextFates: {}, nextFateDraw: {}, objectives: {}, actPower: {} },
   )
-  return { state: dealActCourt(wakeAtSetup(turned, act)), continue: C.then(ActBlight('gates')) }
+  // A game begun before the Advocate's Resolution card was applied keeps the edict, which does
+  // nothing without them (`edict-order.ts`).
+  const scrapped = resolutionApplies('advocate', 2, state.rulesVersion) ? scrapDemand(turned) : turned
+  return { state: dealActCourt(wakeAtSetup(scrapped, act)), continue: C.then(ActBlight('gates')) }
 }
 
 const piecesIn = (state: GameState, s: SystemId): ReturnType<typeof parseFigureId>[] =>

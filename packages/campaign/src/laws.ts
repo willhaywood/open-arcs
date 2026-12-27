@@ -80,6 +80,8 @@ import { campaignDeck } from './events.js'
 import { overseersSearch } from './fate-acts.js'
 import { advance } from './fates.js'
 import { freeBuilds, paradeOnDeclare } from './founder.js'
+import { guildSupremacy } from './guild-supremacy.js'
+import { guildmastersOnDeclare } from './guildmasters.js'
 import { edenguardCount, noteVault, tycoonsForbid, tycoonsForbidTax, vaultBeforeSettle, vaultHolding } from './guardian.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
@@ -220,9 +222,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * and Stone-Speakers last, since it may end the turn. Faithful Disciples adds a pip to the
    * card's actions (`believer.ts`), so it wraps them directly and the others come before it.
    * People's Hero is lore (`peoples-hero.ts`), so any player may come to hold it beside one of
-   * them. It changes nothing the others read, and goes before them all. The Founder's Commonwealth
-   * Ambition marker is asked about first (`commonwealth.ts`), while the declaration is what the
-   * table is looking at.
+   * them. It changes nothing the others read, and goes before them all. A Guildmasters, which any
+   * player may hold too (`guildmasters.ts`), goes before it, as the Guild card it steals may be
+   * what People's Hero needs. The Founder's Commonwealth Ambition marker is asked about first
+   * (`commonwealth.ts`), while the declaration is what the table is looking at.
    */
   afterDeclare(state, faction, then) {
     const disciples = disciplesOnDeclare(state, faction, then)
@@ -230,7 +233,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const stone = stoneOnDeclare(state, faction, inner)
     const league = leagueOnDeclare(state, faction, stone ?? inner)
     const own = paradeOnDeclare(state, faction, league ?? stone ?? inner) ?? league ?? stone ?? disciples
-    const all = heroOnDeclare(state, faction, own ?? then) ?? own
+    const hero = heroOnDeclare(state, faction, own ?? then) ?? own
+    const all = guildmastersOnDeclare(state, faction, hero ?? then) ?? hero
     return commonwealthOnDeclare(state, faction, all ?? then) ?? all
   },
 
@@ -260,6 +264,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // resources and cards" (`monopolies.ts`).
   keepsSupply: monopolyKeeps,
   warlordCountsWeapons: warProfiteering,
+
+  // Guild Supremacy: "When scoring, Guild cards count twice" (`guild-supremacy.ts`).
+  guildsCountTwice: guildSupremacy,
 
   // Edenguard Ambition: "There is now a new ambition, Edenguard: control the most Fuel and Material
   // planets" (`guardian.ts`). And Blightkin Ambition's, of the systems with fresh Blight

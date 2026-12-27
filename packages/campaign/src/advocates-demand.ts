@@ -23,8 +23,9 @@
  *     once the Favor has changed hands (`laws.ts`, the `interrupt` hook).
  *   - **The suits the Advocate has** are those of every Guild card they hold, protected ones too.
  *
- * The Resolution card is `ADVOCATE_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * The Resolution card is `ADVOCATE_ACT_TWO.resolve`. The cards it names are Act III's
+ * (`guildmasters.ts`). Its failed side scraps Advocate's Demand, and the edict's own card scraps it
+ * from an act with no Advocate in play (`scrapDemand`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `summit.ts` or `module.ts`: they
  * import it.
@@ -33,6 +34,8 @@
 import {
   Continue as C,
   CourtPile,
+  GUILDS_WITHDRAW,
+  GUILD_FAIR,
   Location,
   RESOURCES,
   contentsOf,
@@ -46,6 +49,7 @@ import type { Action, FactionId, FigureId, GameState, RuleResult } from '@arcs/e
 
 import { Favors } from './edicts.js'
 import type { FateAct } from './fate-acts.js'
+import { GUILDMASTERS } from './guildmasters.js'
 import { campaignState, lawInForce, withCampaignState } from './state.js'
 
 /** Advocate's Demand, Edict 45. */
@@ -92,7 +96,7 @@ function setUpAdvocate(state: GameState, faction: FactionId, then: Action): Rule
   }
 }
 
-const GUILDMASTERS = ['f04-17', 'f04-18', 'f04-19', 'f04-20', 'f04-21']
+const FAIR_AND_GUILDMASTERS = [GUILD_FAIR, ...GUILDMASTERS.map((g) => g.id)]
 
 /** The Advocate in Act II: its setup, what a chapter's end is worth, and its Resolution card (`f04-15`). */
 export const ADVOCATE_ACT_TWO: FateAct = {
@@ -111,17 +115,29 @@ export const ADVOCATE_ACT_TWO: FateAct = {
   resolve: (_state, _faction, completed) =>
     completed
       ? [
-          { kind: 'to-court-deck', cards: ['f04-16', ...GUILDMASTERS], named: 'Guild Fair and the 5 Guildmasters' },
-          { kind: 'scrap', cards: ['f04-22'], named: 'Guilds Withdraw' },
+          { kind: 'to-court-deck', cards: FAIR_AND_GUILDMASTERS, named: 'Guild Fair and the 5 Guildmasters' },
+          { kind: 'scrap', cards: [GUILDS_WITHDRAW], named: 'Guilds Withdraw' },
         ]
       : [
-          { kind: 'to-court-deck', cards: ['f04-22'], named: 'Guilds Withdraw' },
-          { kind: 'scrap', cards: ['f04-16', ...GUILDMASTERS], named: 'Guild Fair and the 5 Guildmasters' },
+          { kind: 'to-court-deck', cards: [GUILDS_WITHDRAW], named: 'Guilds Withdraw' },
+          { kind: 'scrap', cards: FAIR_AND_GUILDMASTERS, named: 'Guild Fair and the 5 Guildmasters' },
           { kind: 'edict', id: ADVOCATES_DEMAND, on: false, named: "Advocate's Demand" },
         ],
 }
 
 // --- Advocate's Demand -----------------------------------------------------------------------------
+
+/**
+ * "Scrap this if the Advocate is not in play": as an act begins whose fates have no Advocate among
+ * them, which is one after a completed objective whose player took another fate.
+ */
+export function scrapDemand(state: GameState): GameState {
+  const { edicts } = campaignState(state)
+  if (edicts?.includes(ADVOCATES_DEMAND) !== true || advocateOf(state) !== undefined) return state
+  return withCampaignState(said(state, "Advocate's Demand was scrapped, as the Advocate is not in play"), {
+    edicts: edicts.filter((id) => id !== ADVOCATES_DEMAND),
+  })
+}
 
 const agentOf = (state: GameState, faction: FactionId): FigureId | undefined =>
   contentsOf(state.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')

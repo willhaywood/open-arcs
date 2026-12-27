@@ -242,6 +242,7 @@ import {
   takesPrepare,
   takesResettle,
 } from './planet-breaker.js'
+import { perform as performGuildmasters } from './guildmasters.js'
 import { performSecureEater, perform as performPlanetEater, rollForEater, securesEater } from './planet-eater.js'
 import {
   afterInitiative,
@@ -446,6 +447,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performHappyHosts,
   performSower,
   performTerror,
+  performGuildmasters,
   performJudge,
   performGateWraith,
   performPassageStorms,

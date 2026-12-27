@@ -135,6 +135,7 @@ import {
   DEALMAKERS,
   EMPIRE_FALLS,
   FUEL_LIAISONS,
+  GUILD_FAIR,
   IMPERIAL_DEFECTORS,
   Location,
   MASS_UPRISING,
@@ -2382,6 +2383,91 @@ function monopolyOnForce(): Parked[] {
     if (found.size === files.length) return files.map((file) => found.get(file)!)
   }
   throw new Error(`not every stop of the kept Admiral's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/**
+ * The Advocate's play in Acts II and III: demand a card, steal one, secure one, or work toward it,
+ * and declare whenever they may, which is what the Guildmasters answer. In Act I it is
+ * `advocating`.
+ */
+function guilding(ask: Ask, state: GameState, seed: number, i: number): Action {
+  if (state.act === 1) return advocating(ask, seed, i)
+  const picks = [
+    ask.actions.filter((a) => a.type === 'campaign/advocate-name' || a.type === 'campaign/guildmasters-steal'),
+    ask.actions.filter((a) => a.type === 'action/secure'),
+    ask.actions.filter((a) => a.type === 'ambition/declare'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? summiteer(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * The Advocate kept into Act III (docs/30 PR L6), in games of three, with Act III played over
+ * `KEPT_TRIES` times from each. Where red completes the objectives of Acts I and II the stops are
+ * the answer that sets them up; a Guildmasters' steal; Guild Fair's Crisis, which secured a card;
+ * and the ends of a chapter that fulfill one grand ambition and both. Where they fail Act II's it
+ * is Guilds Withdraw's Crisis, with a Guild card to choose.
+ */
+function guildSupremacies(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'steal', 'fair', 'one', 'both', 'withdraw'].map((stop) => `guild-supremacy-${stop}.json`)
+  const wanted = (completed: boolean): boolean => (completed ? files.slice(0, 5) : files.slice(5)).some((file) => !found.has(file))
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'advocate', yellow: 'magnate', blue: 'steward' }
+  for (let seed = 1; seed <= ADVOCATE_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    /** Played on by the seeded player of `salt`, to the start of the next act or to the end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `guild-supremacy-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const steals = ask.actions.filter((a) => a.type === 'campaign/guildmasters-steal')
+        if (steals.length > 0) {
+          park('steal', `${when}: ${ask.faction} declared, and may steal ${steals.map((a) => `${courtCard(String(a['stolen'])).name} from ${String(a['from'])}`).join(' or ')} with ${courtCard(String(steals[0]!['card'])).name}`)
+        }
+        const buries = ask.actions.filter((a) => a.type === 'campaign/withdraw-bury')
+        if (buries.length > 1) park('withdraw', `${when}: the Court Crisis of Guilds Withdraw, with ${ask.faction} to bury one of ${buries.length} Guild cards`)
+        const step = campaignState(state).step
+        if (step?.kind === 'court' && step.card === GUILD_FAIR && step.lines.some((line) => / secured /.test(line))) {
+          park('fair', `${when}: the Court Crisis of Guild Fair, which had Guild cards secured`)
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'advocate')
+        const answer = kept ?? (ask.faction === 'red' ? guilding(ask, state, salt, i) : summiteer(ask, salt, i))
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Advocate: Consolidate Guild Supremacy/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up red, the Advocate, whose Act II objective is complete`)
+        }
+        const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and red, the Advocate, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (r.state.act > state.act) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined || campaignState(two.state).fates['red'] !== 'advocate') continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) {
+      const three = walk(two, seed + ADVOCATE_SEEDS * t)
+      if (three === undefined) continue
+      const completed = resolutionOf(three.state, 'red', 2)?.completed === true
+      if (completed && campaignState(three.state).fates['red'] !== 'advocate') continue
+      for (let u = 0; u < KEPT_TRIES && wanted(completed); u++) walk(three, seed + ADVOCATE_SEEDS * u)
+    }
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Advocate's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
 /** "red the Pirate, yellow the Blight Speaker, ...": an act's fates, chosen or being played. */
@@ -4836,7 +4922,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5270,6 +5356,13 @@ const readme = [
   'In `martial-law-bound.json` move from the system the table names, and no question asks about the',
   'Imperial ships there, as Martial Law binds the player. `martial-law-uprising.json` is the Crisis',
   'of Mass Uprising, and in `martial-law-one.json` the answer the table names ends the chapter.',
+  '',
+  'The `guild-supremacy-` games are games of three with the Advocate, red, in Act II. In all but the',
+  'last they completed the objective of both acts and kept the fate: in `guild-supremacy-setup.json`',
+  'the next click sets them up for Act III. In `guild-supremacy-steal.json` pick a Guild card to',
+  'steal, or none, for an ambition just declared. `guild-supremacy-fair.json` is the Crisis of Guild',
+  'Fair, and in `guild-supremacy-one.json` and `guild-supremacy-both.json` the answer the table names',
+  'ends the chapter. In `guild-supremacy-withdraw.json` they failed: pick a Guild card to bury.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

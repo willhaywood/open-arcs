@@ -21,12 +21,15 @@ import {
   CONSPIRATOR_FARSEERS,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
+  ADVOCATE_GUILD_LOYALTY,
   Continue as C,
   DEALMAKERS,
   FAITHFUL_DISCIPLES,
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GREEN_VAULT,
+  GUILDS_WITHDRAW,
+  GUILD_FAIR,
   GUILD_INVESTIGATORS,
   GUILD_OVERSEERS,
   HAMMER_FRAGMENTS,
@@ -96,6 +99,8 @@ import { MARTIAL_LAW } from './control.js'
 import { BREAKING_GATES } from './gate-wraith.js'
 import { EDENGUARD_AMBITION } from './guardian.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
+import { GUILD_SUPREMACY } from './guild-supremacy.js'
+import { GUILDMASTERS } from './guildmasters.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
 import { PASSAGES_LAW, THE_DEAD_LIVE } from './passages.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
@@ -338,8 +343,22 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       cards: [],
       edicts: [{ id: ADVOCATES_DEMAND, name: "Advocate's Demand" }],
       summits: [{ id: GUILD_NEGOTIATIONS, name: 'Guild Negotiations' }],
+      // What its Act II Resolution card carries into Act III (`guildmasters.ts`).
+      toCourt: [
+        ...[GUILD_FAIR, ...GUILDMASTERS.map((g) => g.id)].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective complete',
+        })),
+        { id: GUILDS_WITHDRAW, name: 'Guilds Withdraw', when: 'at the end of Act II, with the objective failed' },
+      ],
       advances: ['1 for each different suit of Guild card they have', '1 for each rival with fewer Guild cards'],
       when: "at each chapter's end",
+    },
+    last: {
+      objective: 'Consolidate Guild Supremacy',
+      cards: [ADVOCATE_GUILD_LOYALTY],
+      laws: [{ id: GUILD_SUPREMACY, name: 'Guild Supremacy' }],
     },
   },
   caretaker: {

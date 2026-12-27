@@ -64,6 +64,8 @@ const CARD_TYPES = [
   'campaign/overseers-take',
   'campaign/struggle-give',
   'campaign/conspirator-card',
+  'campaign/guildmasters-steal',
+  'campaign/withdraw-bury',
 ]
 /**
  * Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. Under the
@@ -125,6 +127,8 @@ const TITLES: Record<string, string> = {
   'campaign/vault': 'Green Vault',
   'campaign/overseers-take': 'Guild Overseers',
   'campaign/struggle-give': 'Guild Struggle',
+  'campaign/guildmasters-steal': 'Guildmasters',
+  'campaign/withdraw-bury': 'Guilds Withdraw',
   'campaign/tax-collectors': 'Tax Collectors',
   'campaign/defectors-replace': 'Imperial Defectors',
   'campaign/defectors-dispose': 'Imperial Defectors',
@@ -561,9 +565,11 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                       `Take from the ${a['from'] === 'deck' ? 'deck' : 'discard'}`
                     ) : a.type === 'campaign/conspirator-card' ? (
                       'Refill the Court with it'
+                    ) : a.type === 'campaign/withdraw-bury' ? (
+                      'Bury it'
                     ) : (
                       <>
-                        {a.type === 'vox/steal-guild' ? 'Steal from ' : 'Give to '}
+                        {a.type === 'vox/steal-guild' || a.type === 'campaign/guildmasters-steal' ? 'Steal from ' : 'Give to '}
                         <span className="am-who" style={{ background: colorOf(to), color: textOn(to) }}>
                           {playerName(to)}
                         </span>

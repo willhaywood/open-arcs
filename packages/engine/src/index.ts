@@ -67,6 +67,7 @@ export {
   arrangePlaces,
   arrangeThen,
   canCatapult,
+  canSecure,
   canTake,
   captured,
   catapultPorts,
@@ -283,8 +284,9 @@ export interface NewGameOptions {
  * 48. The Blight Speaker is built for Act III, and its Act II Resolution card is applied (docs/30
  *     PR L4).
  * 49. The Admiral is built for Act III, and its Act II Resolution card is applied (docs/30 PR L5).
+ * 50. The Advocate is built for Act III, and its Act II Resolution card is applied (docs/30 PR L6).
  */
-export const RULES_VERSION = 49
+export const RULES_VERSION = 50
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

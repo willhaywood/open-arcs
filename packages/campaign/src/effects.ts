@@ -139,10 +139,10 @@ export function scrapSetAside(state: GameState, fate: FateId): GameState {
  * rules apply it (`resolutionApplies`). A card added to the Court deck goes to its bottom, and the
  * next act's setup shuffles the deck (`dealActCourt`).
  *
- * A law into the rules booklet is in force from here (`CampaignState.laws`), and an edict out of
- * it is not (`CampaignState.scrappedEdicts`). An edict into it, a law out of it, or a step with no
- * `apply`, has no rules to apply it by, and throws: a fate's Resolution is not applied until every
- * step of it is built.
+ * A law or an edict into the rules booklet is in force from here (`CampaignState.laws` and
+ * `edicts`), and an edict out of it is not (`CampaignState.scrappedEdicts`). A law out of it, or a
+ * step with no `apply`, has no rules to apply it by, and throws: a fate's Resolution is not applied
+ * until every step of it is built.
  */
 export function applyEffects(state: GameState, faction: FactionId, fate: FateId, effects: readonly Effect[]): GameState {
   let next = state
@@ -172,8 +172,10 @@ export function applyEffects(state: GameState, faction: FactionId, fate: FateId,
           if (!edicts.includes(e.id)) next = withCampaignState(next, { edicts: [...edicts, e.id] })
           break
         }
-        const scrapped = campaignState(next).scrappedEdicts ?? []
+        const { edicts, scrappedEdicts: scrapped = [] } = campaignState(next)
         if (!scrapped.includes(e.id)) next = withCampaignState(next, { scrappedEdicts: [...scrapped, e.id] })
+        // One a fate's setup added goes from where it was added.
+        if (edicts?.includes(e.id) === true) next = withCampaignState(next, { edicts: edicts.filter((id) => id !== e.id) })
         break
       }
       case 'custom':

@@ -110,14 +110,18 @@ export interface MetricView extends SlotView {
  *   - **Weapon guilds score nothing**, exactly as Weapon tokens do not: the rulebook says so
  *     outright, and it falls out here because no ambition asks for Weapons. In a campaign with War
  *     Profiteering in force, Warlord asks for both (`RuleHooks.warlordCountsWeapons`).
+ *
+ * In a campaign with Guild Supremacy in force each card counts twice
+ * (`RuleHooks.guildsCountTwice`).
  */
 export function metric(state: MetricView, faction: FactionId, ambition: Ambition): number {
   const slots = slotsOf(state, faction)
   const res = (r: Parameters<typeof countResource>[2]) =>
     countResource(state.resources, slots, r)
-  // A secured Guild card contributes a single icon of its suit.
+  // A secured Guild card contributes a single icon of its suit, or two where a mode says so.
+  const icons = (state as Partial<GameState>).hooks?.guildsCountTwice?.(state as GameState) === true ? 2 : 1
   const guilds = (r: Resource): number =>
-    securedCards(state, faction).filter((id) => courtCard(id).suit === r).length
+    icons * securedCards(state, faction).filter((id) => courtCard(id).suit === r).length
   // A mode may have a faction hold resources somewhere other than its slots
   // (`RuleHooks.alsoHolds`). Only a full game state carries hooks; an observed one has none.
   const elsewhere = (r: Resource): number =>

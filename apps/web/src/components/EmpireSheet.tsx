@@ -20,6 +20,7 @@ import {
   FATE,
   GAIN_MONOPOLIES,
   GUILDS_DECRY_TERROR,
+  GUILD_SUPREMACY,
   IMPERIAL_QUORUM,
   MARTIAL_LAW,
   POLICIES,
@@ -61,6 +62,7 @@ import { colorOf, textOn } from '../theme.js'
 import { ArtZoom } from './ArtZoom.js'
 import type { ArtCard } from './ArtZoom.js'
 import { FateReader } from './FateReader.js'
+import { guildSupremacyNote } from './GuildSupremacy.js'
 import { martialLawNote } from './MartialLaw.js'
 
 /** Whether this game has an Empire to show. */
@@ -379,6 +381,7 @@ export function EmpireSheetBody({
               name: l.name,
               kind: l.kind,
               ...(l.id === MARTIAL_LAW ? { note: martialLawNote(state) } : {}),
+              ...(l.id === GUILD_SUPREMACY ? { note: guildSupremacyNote(state) } : {}),
             }),
           )}
           {doctrine === undefined
