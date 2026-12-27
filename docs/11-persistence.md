@@ -368,6 +368,11 @@ has no Act III for the Believer, and keeps Set Doctrine and Doctrinal Faith in f
 objective. The new laws and the new edict come only with the setup or the Resolution card, so no
 older game has them.
 
+Version 52 builds the Warden for Act III ([30](30-act-three.md) section 7.8) and applies their Act
+II Resolution card, both sides. A game under 51 or before goes on saying that card is not applied,
+has no Act III for the Warden, and keeps Claims of Nobility in play. Court tokens come only with the
+setup, and the ships on Warden's Levy only with that card, so no older game has either.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

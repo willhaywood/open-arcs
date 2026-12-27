@@ -128,6 +128,8 @@ import { placingPreludes } from './young-light.js'
 import { campaignState, isRegent, judgeFor } from './state.js'
 import { authorityReaches } from './steward.js'
 import { claimReady, feudalRaze, inFiefOf, settleSeats } from './warden.js'
+import { feastForbids, isLevied, levyLabel, levyReady, levyTakesHits, settleLevy } from './warden-cards.js'
+import { courtOpenTo, courtRansackOpen } from './feudal-courts.js'
 import { witnessMoves } from './witness-move.js'
 
 /*
@@ -291,7 +293,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // ship to capture, and Mind Managers' Manipulate while they have a Captive of a Rival with a card
   // in hand (`happy-hosts.ts`), and Blight Fury's Anger while a Blight Crisis could strike
   // something (`blight-hunger.ts`), and Blight Reapers' Harvest while its holder controls a damaged
-  // Blight (`blight-cards.ts`).
+  // Blight (`blight-cards.ts`), and Warden's Levy's Levy while a Vassal has a ship to take
+  // (`warden-cards.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
@@ -304,7 +307,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     seedReady(state, faction, alt) ??
     hostsReady(state, faction, alt) ??
     angerReady(state, faction, alt) ??
-    reapReady(state, faction, alt),
+    reapReady(state, faction, alt) ??
+    levyReady(state, faction, alt),
 
   // Not a law: "Broken World planets have no building slots" (`planet-breaker.ts`).
   slotsClosed: isBrokenWorld,
@@ -432,8 +436,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   },
 
   // The Dead Live: a ship destroyed waits on the card, and not in a supply
-  // (`passages.ts`).
-  destroyedTo: restsOnTheDeadLive,
+  // (`passages.ts`). One on Warden's Levy is returned to its player's (`warden-cards.ts`).
+  destroyedTo: (state, piece) => (isLevied(state, piece) ? undefined : restsOnTheDeadLive(state, piece)),
 
   // Banners of Hegemony: "When scoring Warlord, gain 2 extra Power for each Banner you have in your
   // Trophies" (`hegemon.ts`).
@@ -478,12 +482,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Weapon Arsenal Keepers' holder takes without a question of slots, asked about before play goes
   // on (`peacekeeper.ts`). And the Material and Fuel Green Vault's holder has and did not take
   // (`guardian.ts`). And Seats & Fiefs: a Seat goes back with its city, however it left the map,
-  // before anything reads it (`warden.ts`). And Passage Storms, attached when it is drawn
+  // before anything reads it (`warden.ts`), and then the ships on Warden's Levy that its holder has
+  // no Fief for (`warden-cards.ts`). And Passage Storms, attached when it is drawn
   // (`passage-storms.ts`). And Against Hegemony: "Scrap this if no Banners are on the map"
   // (`happy-hosts.ts`). And the Conspirator's pick of a token, before what answers a declaration
   // (`conspirator.ts`).
   interrupt: (state, next) =>
     settleSeats(state, next) ??
+    settleLevy(state, next) ??
     settleGolems(state, next) ??
     afterChaos(buryOfficersOfOutlaws(state, next), next) ??
     askSycophants(state, next) ??
@@ -500,6 +506,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
+
+  // Feudal Courts: a Court card with a Fief's Court token is for its Lord and Vassals to influence
+  // and secure, and to be Ransacked only for a city destroyed there (`feudal-courts.ts`).
+  mayUseCourtCard: courtOpenTo,
+  mayRansack: (state, _faction, slot, s) => courtRansackOpen(state, slot, s),
 
   // Not a law: Guild Overseers closes its holder's Guild card actions unless they place in a
   // declared ambition (`advocate.ts`).
@@ -550,8 +561,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     ...bunkerBuilds(state, faction, then),
   ],
 
-  // A building on a Flagship board is named by its slot, "Ship Crane Armor" (`flagship.ts`).
-  pieceLabel: boardPieceLabel,
+  // A building on a Flagship board is named by its slot, "Ship Crane Armor" (`flagship.ts`), and a
+  // ship on Warden's Levy by the card (`warden-cards.ts`).
+  pieceLabel: (state, id) => boardPieceLabel(state, id) ?? levyLabel(state, id),
 
   // A Flagship in battle (p23-25; `flagship.ts`): its dice, its Defense Array, the limit on raid
   // dice against its player, and the board that takes its hits. Not a law: the Pirate Fleet opens
@@ -579,6 +591,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
         ]
       : undefined,
   buildingHitsToHarm: (_state, piece) => bunkerToughness(piece),
+  // Not a law: Warden's Levy, whose ships take the hits on its holder's attack before any other
+  // (`warden-cards.ts`).
+  hitFirst: levyTakesHits,
 
   // Lore and a Flagship (p25; `flagship.ts`): the piece is a fresh Loyal ship, and its board's
   // buildings are in its system.
@@ -610,6 +625,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Not a law: an Armistice in the Court, "Members of the Commonwealth cannot harm each other or
     // Free buildings" (`commonwealth.ts`).
     if (armisticeForbids(state, attacker, target)) return false
+    // And a Feast Day there: players cannot harm each other in Fiefs (`warden-cards.ts`).
+    if (feastForbids(state, target, s)) return false
     return undefined
   },
 

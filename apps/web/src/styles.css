@@ -1005,6 +1005,18 @@ button {
   border-radius: 3px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
 }
+/*
+ * Campaign: a Court token of the Warden's, across from an attached card. A row short of room shows
+ * a strip of each card, so the token is no taller than that, and the agents start beside it.
+ */
+.court-token {
+  position: absolute;
+  left: 3px;
+  top: max(2px, calc(50% - 20px));
+  height: min(calc(100% - 4px), 40px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
 .court-agents {
   position: absolute;
   left: 2px;
@@ -1013,6 +1025,9 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
+}
+.court-token + .court-agents {
+  left: 45px;
 }
 /*
  * The agent token plus a count, on a dark chip so it stays readable over the card art beneath.
@@ -1208,6 +1223,10 @@ button {
   flex: 0 0 auto;
   border: 1px solid var(--gold-dim);
   border-radius: 3px;
+}
+/* A token is not a card, so it has no frame. */
+.cm-attached.cm-court img {
+  border: 0;
 }
 .cm-none {
   color: var(--muted);
@@ -6266,6 +6285,19 @@ button {
   gap: 6px;
 }
 
+/* The Warden's Court tokens, and the Vassals Warden's Levy may take a ship of. */
+.am-tile.am-court {
+  width: 170px;
+}
+.am-tile.am-court img {
+  width: 72px;
+  height: 72px;
+}
+.am-levy b {
+  display: block;
+  text-transform: capitalize;
+}
+
 /* The Conspirator's choice of a token, what they have placed, and a Rival's guess. */
 .am-conspiracy .conspiracy {
   width: 56px;
@@ -6887,6 +6919,24 @@ button {
   font-size: 9.5px;
   color: var(--gold);
   text-align: center;
+}
+.shelf-item .shelf-court img {
+  width: 34px;
+  height: 34px;
+}
+/* The one card of the edict Lords Gain Power, whose answers are buttons under it. */
+.shelf-item.fixed,
+.shelf-item.fixed:hover {
+  cursor: default;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(201, 169, 97, 0.22);
+  box-shadow: none;
+  transform: none;
+}
+.shelf-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }
 .shelf-agents {
   display: inline-flex;
@@ -8443,6 +8493,10 @@ button {
 /* In the battle window the board sits under its player's pieces, clear of their badges. */
 .da-force .pb-flagship {
   margin-top: 12px;
+}
+/* The ships on Warden's Levy, a row of their own in the force of its holder. */
+.da-force .da-force {
+  margin: 12px 0 0;
 }
 /* A slot open to a Build: the pieces that could go up in it, side by side, each a button. */
 .pb-flagship-open {

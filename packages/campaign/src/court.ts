@@ -36,6 +36,7 @@ import {
   Continue as C,
   CourtPile,
   EMPIRE_FALLS,
+  FEAST_DAY,
   GUILDS_WITHDRAW,
   GUILD_FAIR,
   IMPERIAL_COUNCIL,
@@ -107,6 +108,7 @@ import { stormsHit, stormsUnder } from './passage-storms.js'
 import { eaterCrisis } from './planet-eater.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
+import { feastCrisis, feastSecured, scrapFeast } from './warden-cards.js'
 import { kidnapCrisis, kidnapSecured } from './young-light.js'
 
 /** The campaign Court's ten Guild cards, by the base ids their rules are written under. */
@@ -676,6 +678,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return fairCrisis(opened, { type: 'campaign/bury-slot', slot, then: report })
     case GUILDS_WITHDRAW:
       return withdrawCrisis(opened, { type: 'campaign/bury-slot', slot, then: report })
+    case FEAST_DAY:
+      // The Warden's two for Act III: scrapped, and the agents on it too (`warden-cards.ts`).
+      return { state: leaveRow(feastCrisis(opened, slot), slot, scrapFeast), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1122,7 +1127,8 @@ export function buriesWhenDone(action: Action): boolean {
     card === GUILD_STRUGGLE ||
     card === EMPIRE_FALLS ||
     card === GUILD_FAIR ||
-    card === GUILDS_WITHDRAW
+    card === GUILDS_WITHDRAW ||
+    card === FEAST_DAY
   )
 }
 
@@ -1161,6 +1167,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
     }
     case GUILD_FAIR:
       return fairSecured(state, faction, done(faction, card, then))
+    case FEAST_DAY:
+      return feastSecured(state, faction, done(faction, card, then))
     case GUILDS_WITHDRAW: {
       // "When Secured: Each Rival must bury 1 Guild card."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)

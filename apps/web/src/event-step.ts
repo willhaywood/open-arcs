@@ -155,6 +155,9 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   ),
   'f11-11':
     'The event die is rolled again. On the same symbol, the rolled planet breaks: every player provokes Outrage of its type, its buildings go onto Breaking Worlds, and every Guild card of the type is scrapped from the Court. The card stays.',
+  ...Object.fromEntries(
+    ['f16-13', 'f16-14'].map((id) => [id, 'The card is scrapped, and every agent on it is scrapped too.']),
+  ),
   'f13-07': 'Every player gains 2 Power for each Blight Trophy they have. Then the card is buried.',
   'f13-10':
     'In turn order, each player returns one of their agents from the Court for each Blight where they have a building or their Flagship. Then the card is buried.',

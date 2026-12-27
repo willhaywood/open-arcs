@@ -18,6 +18,7 @@ import { useState } from 'react'
 
 import { courtFlashSlot, liveFlash } from '../bot-events.js'
 import { councilDecided, courtArt, railSlots, readSlot } from '../court-slot.js'
+import { courtTokenArt, courtTokenWords, leadWords } from '../feudal-courts.js'
 import { playerName } from '../names.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf, figureArt } from '../theme.js'
@@ -99,7 +100,9 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               ? 'Empty slot'
               : `${
                   s.kind === 'council' ? `${s.name}, ${decided ? 'Decided: closed to agents' : 'In Session'}` : s.name
-                }${s.attached.length === 0 ? '' : `, with ${s.attached.map((a) => a.name).join(' and ')} attached`} — click to enlarge`
+                }${s.attached.length === 0 ? '' : `, with ${s.attached.map((a) => a.name).join(' and ')} attached`}${
+                  s.court === undefined ? '' : `. ${courtTokenWords(state, s.court)}`
+                } — click to enlarge`
           }
         >
           {s.cardId !== undefined && (
@@ -126,6 +129,10 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
               alt={`${a.name}, attached`}
             />
           ))}
+          {/* Campaign: a Court token, on the left, as an attached card is on the right. */}
+          {s.court === undefined ? null : (
+            <img className="court-token" src={courtTokenArt(s.court)} alt={`The Court token of Cluster ${s.court}`} />
+          )}
           {/*
             The rail is ~74px wide, so this keeps the count: there is no room to draw one figure
             per agent as the enlarged card does. The agent token replaces the coloured disc that
@@ -182,10 +189,17 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
             ))
           )}
           <div className="cm-note">
-            {zoomed.leader === undefined
-              ? 'Tied — nobody may secure this card.'
-              : `${playerName(zoomed.leader)} leads and may secure it.`}
+            {leadWords(state, zoomed.n, zoomed.leader)}
           </div>
+          {zoomed.court === undefined ? null : (
+            <>
+              <div className="cm-agents-head">Feudal Courts</div>
+              <div className="cm-attached cm-court">
+                <img src={courtTokenArt(zoomed.court)} alt="" />
+                <span>{courtTokenWords(state, zoomed.court)}</span>
+              </div>
+            </>
+          )}
           {zoomed.attached.length === 0 ? null : (
             <>
               <div className="cm-agents-head">Attached</div>

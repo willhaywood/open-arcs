@@ -23,11 +23,13 @@
  *
  * In the campaign a Flagship stands in its player's force, and its board is drawn under them: the
  * pieces on it take hits too, and are clicked there. The holder of Judge's Chosen may attack with
- * the Judge's ships and Flagship, which then stand in their force, with their own or without.
+ * the Judge's ships and Flagship, which then stand in their force, with their own or without. The
+ * ships on Warden's Levy are in no system, and take the hits on its holder's attack before any
+ * other: they are a row of their own under the attacker's force.
  */
 
-import { BUNKER_TOUGHNESS, attackingFlagships, seatsOnMap } from '@arcs/campaign'
-import { Location, RAILGUN_ARRAYS, battleFleet, contentsOf, isFaction, parseFigureId } from '@arcs/engine'
+import { BUNKER_TOUGHNESS, attackingFlagships, onWardensLevy, seatsOnMap } from '@arcs/campaign'
+import { Location, RAILGUN_ARRAYS, WARDENS_LEVY, battleFleet, contentsOf, hasLore, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
 import { named, playerName } from '../names.js'
@@ -124,8 +126,9 @@ const onFlagshipBoard = (state: GameState, id: string): boolean => state.figures
  * hit that killed it says which side it stood on, the attacker's own for a self-hit. An attacker's
  * own ships that are not in the fleet stay out of the battle, and out of the roster.
  *
- * A piece hit on a Flagship board and still there is left to the board. One destroyed there is
- * listed like any other piece destroyed, as its slot is empty.
+ * A piece hit on a Flagship board and still there is left to the board, and so is a ship on
+ * Warden's Levy to its row. One destroyed there is listed like any other piece destroyed, as it has
+ * gone.
  */
 function rosterFor(
   state: GameState,
@@ -141,11 +144,39 @@ function rosterFor(
     // The Pacifist's Witnesses cannot be harmed, so they take no part (`pacifist.ts`).
     return f.color === color && f.piece !== 'Witness' && !(attacking && f.piece === 'Ship')
   })
-  const hit = placed.filter((p) => p.self === attacking && !onFlagshipBoard(state, p.target)).map((p) => p.target)
+  const levied = onWardensLevy(state)
+  const hit = placed
+    .filter((p) => p.self === attacking && !onFlagshipBoard(state, p.target) && !levied.includes(p.target))
+    .map((p) => p.target)
   return [...new Set([...here, ...hit])]
     .map((id) => ({ id, ...parseFigureId(id) }))
     .map((f) => ({ id: f.id, color: f.color, piece: f.piece }))
     .sort((a, b) => (ORDER[a.piece] ?? 9) - (ORDER[b.piece] ?? 9) || a.id.localeCompare(b.id))
+}
+
+/** The ships on Warden's Levy, hit first, under the force of its holder while they attack. */
+function LeviedShips({
+  state,
+  faction,
+  hits = new Map(),
+}: {
+  state: GameState
+  faction: string
+  hits?: ReadonlyMap<string, Action>
+}): JSX.Element | null {
+  const ships = onWardensLevy(state)
+  if (ships.length === 0 || !hasLore(state, faction as FactionId, WARDENS_LEVY)) return null
+  return (
+    <Force
+      label="On Warden's Levy, hit first"
+      color={faction}
+      pieces={ships.map((id) => ({ id, ...parseFigureId(id) }))}
+      onBoard={new Set(ships)}
+      damaged={state.damaged}
+      byTarget={hits}
+      active
+    />
+  )
 }
 
 /** The boards of the Flagships attacking, the attacker's own and the Judge's (`chosen.ts`). */
@@ -202,6 +233,9 @@ function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): stri
     case undefined:
       return undefined
     case 'self':
+      if (hits.some((a) => onWardensLevy(state).includes(String(a['target'])))) {
+        return `${some(ctx.self, 'self-hit')} — the ships on Warden's Levy are hit first`
+      }
       return `${some(ctx.self, 'self-hit')} — pick ${
         boarded === 0 ? 'ships from your force' : boarded < hits.length ? `ships, or pieces on ${board}` : `pieces on ${board}`
       }`
@@ -321,6 +355,7 @@ export function DamageAssign({
             active={phase === 'self'}
           >
             <AttackingFlagships state={state} system={ctx.system} faction={ctx.faction} hits={byTarget} />
+            <LeviedShips state={state} faction={ctx.faction} hits={byTarget} />
           </Force>
           <Force
             label={piecesName(ctx.enemy, 'force')}
@@ -396,6 +431,7 @@ export function Forces({
         active
       >
         <AttackingFlagships state={state} system={system} faction={faction} />
+        <LeviedShips state={state} faction={faction} />
       </Force>
       <Force
         label={piecesName(enemy, 'force')}

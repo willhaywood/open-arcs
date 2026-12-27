@@ -228,6 +228,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
  *
  * `campaign/storms-attach` (the Gate Wraith's Passage Storms, as it is drawn) picks a court card to
  * attach it to, by the player with the initiative. Same `slot` field.
+ *
+ * The edict Lords Gain Power asks here too: an `action/influence` and an `action/secure` of the one
+ * card, with `campaign/lord-pass` its way out (`court-slot.ts`).
  */
 export const SHELF = [
   'action/influence',
@@ -318,6 +321,8 @@ const MAP = [
   'vox/free-city',
   // Campaign: the city a Seat goes above, in the Warden's Claim Fief (`warden.ts`).
   'campaign/claim-seat',
+  // And the Seat city the securer of a Feast Day puts one of theirs in the place of.
+  'campaign/feast-seat',
   /*
    * Campaign setup: a building and three ships in a system the Empire holds. The same gesture as
    * Build — the systems ring, and the popover offers City or Starport.
@@ -630,6 +635,11 @@ const MODAL = [
   // (`guildmasters.ts`), both drawn as the cards.
   'campaign/guildmasters-steal',
   'campaign/withdraw-bury',
+  // Campaign: the Court token a Lord or Vassal places on an empty card they influenced, drawn as
+  // the tokens, or none (`feudal-courts.ts`); and the Vassal whose ship Warden's Levy takes.
+  'campaign/court-token',
+  'campaign/court-token-none',
+  'campaign/levy',
   // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
   'campaign/pirate-stash',
   // Campaign: whether a Weapon Arsenal Keepers' holder took goes onto the card. Two labels.

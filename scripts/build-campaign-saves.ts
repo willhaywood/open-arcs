@@ -67,6 +67,7 @@ import {
   closedWithoutIdeal,
   conspiraciesUnscored,
   conspirator,
+  courtTokenAt,
   demandCards,
   edictInForce,
   faithInForce,
@@ -102,6 +103,7 @@ import {
   oathForbidsWar,
   pacifiable,
   objectiveOf,
+  onWardensLevy,
   openSlots,
   passageControlled,
   passagesOnMap,
@@ -134,10 +136,12 @@ import {
   AGAINST_HEGEMONY,
   BLIGHT_PURGE,
   BLIGHT_REAPERS,
+  CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
   CourtPile,
   DEALMAKERS,
   EMPIRE_FALLS,
+  FEAST_DAY,
   FUEL_LIAISONS,
   GUILD_FAIR,
   IMPERIAL_DEFECTORS,
@@ -157,6 +161,7 @@ import {
   UNSTABLE_PROTECTOR,
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
+  WARDENS_LEVY,
   WEAPONS_LIAISONS,
   ambitionsForStrength,
   applyExternal,
@@ -165,6 +170,7 @@ import {
   attachedCards,
   attachedTo,
   canCatapult,
+  canSecure,
   catapultPorts,
   connectedSystems,
   contentsOf,
@@ -4200,6 +4206,164 @@ function guidedFlocks(): Parked[] {
   throw new Error(`not every stop of the kept Believer's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
+/** The slot of the row whose card Claims of Nobility is attached to. */
+const claimsAt = (state: GameState): number | undefined =>
+  slotsInCourt(state).find((n) => attachedCards(state, n).includes(CLAIMS_OF_NOBILITY))
+
+/**
+ * The seeded player in the Act II of a Warden who completes it: the Warden claims each Fief they
+ * can, the one with the most cities first, wins the Court card with Claims of Nobility on it back,
+ * and builds cities in their Fiefs. Nobody battles, or takes that card from them, and all build
+ * there.
+ */
+function ennobling(ask: Ask, state: GameState, warden: FactionId | undefined, seed: number, i: number): Action {
+  const mine = ask.faction === warden
+  const held = claimsAt(state)
+  const cities = (s: SystemId): number =>
+    state.board.systems
+      .filter((x) => system(x).cluster === system(s).cluster)
+      .reduce((n, x) => n + contentsOf(state.figures, Location.system(x)).filter((id) => parseFigureId(id).piece === 'City').length, 0)
+  const claim = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'claim')
+  if (claim !== undefined) return claim
+  const seats = ask.actions.filter((a) => a.type === 'campaign/claim-seat')
+  if (seats.length > 0) return [...seats].sort((a, b) => cities(b['system'] as SystemId) - cities(a['system'] as SystemId))[0]!
+  const at = (type: string): Action | undefined => ask.actions.find((a) => a.type === type && a['slot'] === held)
+  const taking = (action: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === action)
+  const build = ask.actions.find(
+    (a) => a.type === 'action/build' && a['piece'] === 'City' && warden !== undefined && inFiefOf(state, warden, a['system'] as SystemId),
+  )
+  const next = mine
+    ? (held === undefined ? undefined : (at('action/secure') ?? at('action/influence'))) ??
+      build ??
+      (held === undefined
+        ? seatCities(state, ask.faction).length > 0
+          ? taking('Tax')
+          : undefined
+        : canSecure(state, ask.faction, held)
+          ? taking('Secure')
+          : taking('Influence')) ??
+      taking('Build')
+    : (build ?? ((seed + i) % 2 === 0 ? taking('Build') : undefined))
+  if (next !== undefined) return next
+  const spoils = (a: Action): boolean =>
+    (a.type === 'action/take' && a['action'] === 'Battle') || (!mine && a.type === 'action/secure' && a['slot'] === held)
+  const calm = ask.actions.filter((a) => !spoils(a))
+  return summiteer(calm.length > 0 ? { ...ask, actions: calm } : ask, seed, i)
+}
+
+/**
+ * The seeded player where a Warden is kept into Act III: `ennobling` in Act II, and then every
+ * player goes to the Court more, places a token wherever they may, and goes after Feast Day there;
+ * and the holder of Warden's Levy takes a ship with it when they can, and attacks with ships on it.
+ */
+function courting(ask: Ask, state: GameState, warden: FactionId | undefined, seed: number, i: number): Action {
+  if (state.act < 3) return state.act === 2 ? ennobling(ask, state, warden, seed, i) : summiteer(ask, seed, i)
+  const tokens = ask.actions.filter((a) => a.type === 'campaign/court-token')
+  if (tokens.length > 0) return tokens[(seed + i) % tokens.length]!
+  const alt = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'levy')
+  if (alt !== undefined) return alt
+  const feast = slotsInCourt(state).find((n) => {
+    const card = contentsOf(state.courtCards, CourtPile.slot(n))[0]
+    return card !== undefined && rulesOf(card) === FEAST_DAY
+  })
+  const at = (type: string): Action | undefined => ask.actions.find((a) => a.type === type && a['slot'] === feast)
+  const taking = (action: string): Action | undefined => ask.actions.find((a) => a.type === 'action/take' && a['action'] === action)
+  const levy = hasLore(state, ask.faction, WARDENS_LEVY)
+  const rolls = levy ? ask.actions.filter((a) => a.type === 'battle/roll') : []
+  if (rolls.length > 0) {
+    return [...rolls].sort((a, b) => Number(b['assault'] ?? 0) - Number(a['assault'] ?? 0))[0]!
+  }
+  const next =
+    (feast === undefined ? undefined : (at('action/secure') ?? at('action/influence'))) ??
+    ((seed + i) % 3 === 0 || !levy ? undefined : onWardensLevy(state).length > 0 ? taking('Battle') : taking('Tax')) ??
+    ((seed + i) % 2 === 0 ? (taking('Secure') ?? taking('Influence')) : undefined)
+  return next ?? summiteer(ask, seed, i)
+}
+
+/**
+ * The Warden kept for Act III (docs/30 PR L8), in games of three with whoever drew the fate for Act
+ * II and completed it. Nine saves: the setup; the Court token of either of two Fiefs to place on a
+ * card just influenced; a player choosing a card to influence with one closed to them by its token;
+ * Lords Gain Power, with both an Influence and a Secure on offer; Warden's Levy, with two Vassals
+ * to levy; the self-hits of an attack with ships on it; Feast Day secured, with a Seat city to
+ * replace; and the end of a chapter that fulfills one grand ambition and of one that fulfills both.
+ */
+function oldWays(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'token', 'closed', 'edict', 'levy', 'hits', 'feast', 'one', 'both'].map((stop) => `feudal-courts-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let warden: FactionId | undefined
+    /** Played on by the seeded player of `salt`, to the start of Act III or, from there, its end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `feudal-courts-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const choice = of('campaign/choose-fate').find((a) => a['fate'] === 'warden')
+        if (state.act === 2) warden = state.factions.find((f) => campaignState(state).fates[f] === 'warden')
+        // A game with nothing to find in it: nobody drew the fate.
+        if (state.act === 2 && warden === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+        const who = ask.faction === warden ? `${ask.faction}, the Warden,` : ask.faction
+        const tokens = of('campaign/court-token')
+        if (tokens.length > 1) {
+          park('token', `${when}: ${who} influenced an empty card, and may place the Court token of Cluster ${tokens.map((a) => String(a['cluster'])).join(' or ')} on it`)
+        }
+        const pass = of('campaign/lord-pass')[0]
+        const influences = of('action/influence')
+        if (pass === undefined && state.act === 3 && influences.length > 1) {
+          const closed = slotsInCourt(state).filter((n) => courtTokenAt(state, n) !== undefined && !influences.some((a) => a['slot'] === n))
+          if (closed.length === 1) {
+            const n = closed[0]!
+            park('closed', `${when}: ${who} is to influence a card, with ${courtCard(contentsOf(state.courtCards, CourtPile.slot(n))[0]!).name} closed to them by the Court token of Cluster ${courtTokenAt(state, n)}`)
+          }
+        }
+        if (pass !== undefined && influences.length > 0 && of('action/secure').length > 0) {
+          park('edict', `${when}: Lords Gain Power, with ${who} to influence or secure ${courtCard(contentsOf(state.courtCards, CourtPile.slot(Number(influences[0]!['slot'])))[0]!).name}, which has their Court token`)
+        }
+        const levies = of('campaign/levy')
+        if (levies.length > 1) park('levy', `${when}: ${who} is at a Tax with Warden's Levy, with ${levies.map((a) => String(a['vassal'])).join(' or ')} to levy a ship of`)
+        const hits = of('battle/hit').filter((a) => onWardensLevy(state).includes(String(a['target'])))
+        if (hits.length > 1 && hits[0]!['phase'] === 'self') {
+          park('hits', `${when}: ${who} is placing self-hits in an attack in ${String((hits[0]!['ctx'] as { system: string }).system)}, and the ships on Warden's Levy take them first`)
+        }
+        const seats = of('campaign/feast-seat')
+        if (seats.length > 0) {
+          park('feast', `${when}: ${who} secured Feast Day, and may replace the Seat city in ${seats.map((a) => String(a['system'])).join(' or ')} with one of theirs`)
+        }
+        const answer = choice ?? courting(ask, state, warden, salt, i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Warden: Return to the Old Ways/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up ${warden}, the Warden, whose Act II objective is complete`)
+        }
+        const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and ${warden}, the Warden, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (state.act === 2 && r.state.act === 3) return r
+      }
+      return undefined
+    }
+    const begun = walk(startGame(options, registry), seed)
+    if (begun === undefined || resolutionOf(begun.state, warden!)?.completed !== true) continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) walk(begun, seed + BREAKING_SEEDS * t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Warden's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 /**
  * The Believer kept for Act II (docs/29 PR K6), in games of three with red the Believer, recorded as a
  * new game records them. Red plays Act I as `spreading` has it, completes the objective and keeps the
@@ -5028,7 +5192,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5479,6 +5643,16 @@ const readme = [
   'chapter. In the last two they failed: `guide-the-flock-lay.json` is Set Lay Doctrine, and in',
   '`guide-the-flock-repressed.json` declare for a Faithful lead, with an ambition closed for want of',
   'an Ideal.',
+  '',
+  'The `feudal-courts-` games are games of three with a Warden in Act II, who completed the objective',
+  'and kept the fate: in `feudal-courts-setup.json` the next click sets them up for Act III. In',
+  '`feudal-courts-token.json` pick the Court token to place on the card just influenced, or none. In',
+  '`feudal-courts-closed.json` influence a card: the note under them names the one a Court token',
+  'closes. In `feudal-courts-edict.json` influence or secure the card with their token, or do',
+  'neither. `feudal-courts-levy.json` is Levy, with two Vassals to take a ship of, and in',
+  "`feudal-courts-hits.json` click the ships on Warden's Levy, under the force, to take the hits. In",
+  '`feudal-courts-feast.json` click the Seat city to replace, or none. In `feudal-courts-one.json`',
+  'and `feudal-courts-both.json` the answer the table names ends the chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

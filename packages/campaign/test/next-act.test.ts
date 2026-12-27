@@ -468,9 +468,14 @@ describe("Act III, to the campaign's end", () => {
     return { r, chapters, between: between!, begun: begun! }
   }
 
-  for (const players of [2, 3, 4]) {
+  // A game at each table that nobody wins by their final objective.
+  for (const [players, seed] of [
+    [2, 11],
+    [3, 12],
+    [4, 11],
+  ] as const) {
     it(`plays four chapters after Act II to a winner on Power, at a table of ${players}`, () => {
-      const { r, chapters, between, begun } = played(players, 11, RULES_VERSION)
+      const { r, chapters, between, begun } = played(players, seed, RULES_VERSION)
       expect(chapters.slice(6)).toEqual([
         // From the second chapter on the three highest markers are out, whatever their order.
         '3.1 5/3 4/2 6/3',

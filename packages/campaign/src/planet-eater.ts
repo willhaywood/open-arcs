@@ -167,6 +167,10 @@ const DICE = 6
 export const securesEater = (state: GameState, action: Action): boolean =>
   contentsOf(state.courtCards, CourtPile.slot(action['slot'] as number))[0] === PLANET_EATER_LOOSE
 
+/** Whether it is, with too few hits, so that the card and the agents on it stay. */
+export const eaterStays = (state: GameState, action: Action): boolean =>
+  securesEater(state, action) && ((action['hits'] as number | undefined) ?? 0) < EATER_HITS
+
 const agentsHere = (state: GameState, slot: number): readonly FigureId[] => contentsOf(state.figures, Location.court(slot))
 
 /**

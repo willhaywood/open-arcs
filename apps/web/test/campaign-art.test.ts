@@ -141,6 +141,7 @@ describe('campaign art', () => {
       'f16/f16-06.webp',
       'f16/f16-07.webp',
       'f16/f16-08.webp',
+      ...['12', '13', '14', '15', '16', '18', '19'].map((n) => `f16/f16-${n}.webp`),
       // Their Act III objective cards, which the choice after Act II reads.
       ...['f09/f09-07', 'f10/f10-11', 'f11/f11-12', 'f12/f12-08', 'f13/f13-12', 'f14/f14-08', 'f15/f15-07', 'f16/f16-17'].flatMap(
         (card) => [`${card}a.webp`, `${card}b.webp`],

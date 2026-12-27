@@ -19,6 +19,8 @@
  *     ambitions are scored, how many they have, and a button for each rival with room for it.
  *   - **Conspiracies**: in a campaign, the Conspirator's choice of a token, by the color it names, and
  *     a Rival's guess, a row for each token with a button for each color (`Conspiracy.tsx`).
+ *   - **The Warden's**: in a campaign, the Court token a card just influenced is given, by whom it
+ *     would keep the card for, and the Vassal whose ship Warden's Levy takes (`FeudalCourts.tsx`).
  *   - **Doctrine**: in a campaign, the Set Doctrine edict, or Set Lay Doctrine: the two sides of
  *     the Doctrine card, each with its answer, leave it or turn it over, and the ambitions with its
  *     Ideal.
@@ -46,6 +48,7 @@ import { store } from '../store.js'
 import { ESCAPES, owns } from '../surfaces.js'
 import { colorOf, figureArt, textOn } from '../theme.js'
 import { ConspiracyGuess, ConspiracyPick } from './Conspiracy.js'
+import { CourtTokenPick, LevyPick } from './FeudalCourts.js'
 import { FateReader } from './FateReader.js'
 
 const TILE_TYPES = [
@@ -83,7 +86,7 @@ const POLICY_ACT: Readonly<Record<string, string>> = {
 }
 
 /** The ways out of a dialog that are its own: "Skip", "Steal nothing", "Done". */
-const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass']
+const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass', 'campaign/court-token-none']
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -140,6 +143,8 @@ const TITLES: Record<string, string> = {
   'campaign/conspiracy-place': 'Conspiracies',
   'campaign/conspirator-card': 'Conspiracies',
   'campaign/foil-guess': 'Foiling Conspiracies',
+  'campaign/court-token': 'Feudal Courts',
+  'campaign/levy': "Warden's Levy",
 }
 
 /**
@@ -359,7 +364,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
 
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
   // So do the Redeemer's "Done", The Arbiter's "Done giving", the Conspirator's "Draw from the Court
-  // deck" and a Rival's "Guess nothing".
+  // deck", a Rival's "Guess nothing" and "Place no Court token".
   const escapes = cont.actions.filter(
     (a) =>
       (ESCAPES.includes(a.type) || WAYS_DONE.includes(a.type)) &&
@@ -381,6 +386,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const gifts = cont.actions.filter((a) => a.type === 'campaign/arbiter-give')
   const conspiracies = cont.actions.filter((a) => a.type === 'campaign/conspiracy-place')
   const guesses = cont.actions.filter((a) => a.type === 'campaign/foil-guess')
+  const courts = cont.actions.filter((a) => a.type === 'campaign/court-token')
+  const levies = cont.actions.filter((a) => a.type === 'campaign/levy')
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -399,6 +406,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !gifts.includes(a) &&
       !conspiracies.includes(a) &&
       !guesses.includes(a) &&
+      !courts.includes(a) &&
+      !levies.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
       !fates.includes(a) &&
@@ -409,15 +418,16 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? courts[0] ?? levies[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const lay = doctrines.length > 0 && edictInForce(state, SET_LAY_DOCTRINE)
   const title = first === undefined ? 'Choose' : lay ? 'Set Lay Doctrine' : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
   // So it is behind what the Conspirator foretells, and a guess at it.
   const giving = gifts.length > 0
   const plotting = conspiracies.length > 0 || guesses.length > 0 || cards.some((a) => a.type === 'campaign/conspirator-card')
-  const aside = giving || plotting
-  const prompt = aside ? cont.prompt?.replace(/^(?:The Arbiter|Conspiracies|Foiling Conspiracies): /, '') : cont.prompt
+  // And whose Fief a card is kept for, or who has a ship in supply, is read off the board too.
+  const aside = giving || plotting || courts.length > 0 || levies.length > 0
+  const prompt = aside ? cont.prompt?.replace(/^(?:The Arbiter|Conspiracies|Foiling Conspiracies|Feudal Courts|Levy): /, '') : cont.prompt
 
   return (
     <div className={`da-backdrop${drag.dragged || aside ? ' aside' : ''}`}>
@@ -591,6 +601,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {giving ? <ArbiterGifts state={state} gifts={gifts} /> : null}
         {conspiracies.length > 0 ? <ConspiracyPick state={state} picks={conspiracies} /> : null}
         {guesses.length > 0 ? <ConspiracyGuess state={state} guesses={guesses} /> : null}
+        {courts.length > 0 ? <CourtTokenPick state={state} picks={courts} /> : null}
+        {levies.length > 0 ? <LevyPick state={state} picks={levies} /> : null}
 
         {trades.length > 0 ? (
           <div className="am-trades">

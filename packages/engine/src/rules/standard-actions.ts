@@ -1889,7 +1889,7 @@ function performRuthlessHit(
   const repeat = RuthlessAgain(faction, system, building, kind, then, resource)
   const victim = destroyed && p.piece === 'City' ? cityOwner(next, faction, building) : undefined
   if (victim === undefined) return { state: next, continue: C.then(repeat) }
-  return { state: next, continue: offerRuthlessRansack(next, faction, victim, repeat) }
+  return { state: next, continue: offerRuthlessRansack(next, faction, victim, system, repeat) }
 }
 
 /** Take the action again with the building just hit — the second half of Ruthless. */
@@ -1914,8 +1914,13 @@ function performRuthlessAgain(
  * Court when they **battle** you", and a Ruthless demolition is not a battle — the battle-path
  * shield in battle.ts is where that clause lives.
  */
-const offerRuthlessRansack = (state: GameState, faction: FactionId, victim: FactionId, then: Action): Continue =>
-  offerRansackOf(state, faction, victim, then, `${faction} destroyed a ${victim} city — ransack the court`)
+const offerRuthlessRansack = (
+  state: GameState,
+  faction: FactionId,
+  victim: FactionId,
+  system: SystemId,
+  then: Action,
+): Continue => offerRansackOf(state, faction, victim, system, then, `${faction} destroyed a ${victim} city — ransack the court`)
 
 /**
  * The rules version from which each city destroyed in a battle is ransacked for, before the raid,
@@ -1928,20 +1933,22 @@ const offerRuthlessRansack = (state: GameState, faction: FactionId, victim: Fact
 export const RANSACK_DUE_FROM = 42
 
 /**
- * A Ransack of `victim`'s for `faction`: one card, only from slots the victim has an agent on,
- * among the slots a Secure reads (`slotsInCourt`), a mode's own included, such as the campaign's
- * Council. Goes on to `then` where there is none. `prompt` is asked as a question where it can be
- * passed.
+ * A Ransack of `victim`'s for `faction`, for the city destroyed in `system`: one card, only from
+ * slots the victim has an agent on, among the slots a Secure reads (`slotsInCourt`), a mode's own
+ * included, such as the campaign's Council, less any a mode keeps from it (`RuleHooks.mayRansack`).
+ * Goes on to `then` where there is none. `prompt` is asked as a question where it can be passed.
  */
 export function offerRansackOf(
   state: GameState,
   faction: FactionId,
   victim: FactionId,
+  system: SystemId,
   then: Action,
   prompt: string,
 ): Continue {
   const options: Action[] = slotsInCourt(state)
     .filter((n) => cardInSlot(state, n) !== undefined)
+    .filter((n) => state.hooks.mayRansack?.(state, faction, n, system) !== false)
     .filter((n) =>
       contentsOf(state.figures, Location.court(n)).some(
         (id) => parseFigureId(id).color === victim,
@@ -2045,6 +2052,15 @@ function agentsOn(state: GameState, n: number, color: string): string[] {
   )
 }
 
+/** Whether a mode keeps `faction` from the card in slot `n` (`RuleHooks.mayUseCourtCard`). */
+const barredFrom = (state: GameState, faction: FactionId, n: number): boolean =>
+  state.hooks.mayUseCourtCard?.(state, faction, n) === false
+
+/** The court slots `faction` may influence: those with a card a mode does not keep them from. */
+export function influenceSlots(state: GameState, faction: FactionId): readonly number[] {
+  return slotsInCourt(state).filter((n) => cardInSlot(state, n) !== undefined && !barredFrom(state, faction, n))
+}
+
 /**
  * Influence: place one agent from reserve onto a court card
  * (`game-common.scala:1086` — `f.reserve --> Agent --> Influence(n)`).
@@ -2065,8 +2081,7 @@ function offerInfluence(state: GameState, faction: FactionId, then: PipReturn): 
    */
   const mustSecure = then.type === 'leaders/must-follow' && then['act'] === 'Secure'
   const secureSomewhere = mustSecure && slotsInCourt(state).some((n) => canSecure(state, faction, n))
-  const options: Action[] = slotsInCourt(state)
-    .filter((n) => cardInSlot(state, n) !== undefined)
+  const options: Action[] = influenceSlots(state, faction)
     .filter((n) => !mustSecure || secureSomewhere || securesWithOneMore(state, faction, n))
     .map((n) => ({
       ...InfluenceSlot(faction, n, then),
@@ -2075,7 +2090,8 @@ function offerInfluence(state: GameState, faction: FactionId, then: PipReturn): 
     }))
   const all = withAlts(state, faction, 'Influence', then, options)
   if (all.length === 0) {
-    return C.ask(faction, [cancel(faction, then)], 'the court is empty')
+    const closed = slotsInCourt(state).some((n) => cardInSlot(state, n) !== undefined)
+    return C.ask(faction, [cancel(faction, then)], closed ? 'no court card is open to you' : 'the court is empty')
   }
   return C.ask(faction, [...all, cancel(faction, then)], `${faction} — Influence`)
 }
@@ -2116,14 +2132,12 @@ function performInfluence(
 /** The Noble's second influence: the same menu, marked so it cannot buy a third. */
 function offerSecondInfluence(state: GameState, faction: FactionId, then: PipReturn): Continue {
   if (reservePiece(state, faction, 'Agent') === undefined) return C.then(then as Action)
-  const options: Action[] = slotsInCourt(state)
-    .filter((n) => cardInSlot(state, n) !== undefined)
-    .map((n) => ({
-      ...InfluenceSlot(faction, n, then),
-      faction,
-      again: true,
-      label: `Influence ${courtCard(cardInSlot(state, n)!).name} again`,
-    }))
+  const options: Action[] = influenceSlots(state, faction).map((n) => ({
+    ...InfluenceSlot(faction, n, then),
+    faction,
+    again: true,
+    label: `Influence ${courtCard(cardInSlot(state, n)!).name} again`,
+  }))
   if (options.length === 0) return C.then(then as Action)
   return C.ask(
     faction,
@@ -2141,7 +2155,7 @@ function offerSecondInfluence(state: GameState, faction: FactionId, then: PipRet
 /** Would one more of my agents on slot `n` make it securable? Charismatic's rider reads this. */
 function securesWithOneMore(state: GameState, faction: FactionId, n: number): boolean {
   const card = cardInSlot(state, n)
-  if (card === undefined) return false
+  if (card === undefined || barredFrom(state, faction, n)) return false
   const mine = agentsOn(state, n, faction).length + 1
   // Mirror canSecure's Paranoid clause, so the two never drift (no leader carries both traits,
   // but the hypothetical must answer the same question canSecure will be asked afterwards).
@@ -2165,7 +2179,7 @@ export function canMustSecureInfluence(state: GameState, faction: FactionId): bo
 
 export function canSecure(state: GameState, faction: FactionId, n: number): boolean {
   const card = cardInSlot(state, n)
-  if (card === undefined) return false
+  if (card === undefined || barredFrom(state, faction, n)) return false
   const mine = agentsOn(state, n, faction).length
   if (mine === 0) return false
   // Paranoid (Demagogue): Guild cards need more than a single agent of your own. Vox cards are

@@ -151,6 +151,16 @@ export interface RuleHooks {
    */
   readonly courtSlots?: (state: GameState) => readonly number[] | undefined
   /**
+   * Whether `faction` may influence or secure the card in court slot `slot`, over the rules on
+   * agents: the campaign's Court tokens keep a card for the players of one Fief. Base: yes.
+   */
+  readonly mayUseCourtCard?: (state: GameState, faction: FactionId, slot: number) => boolean | undefined
+  /**
+   * Whether a Ransack for a city `faction` destroyed in `system` may take the card in court slot
+   * `slot`: the campaign's Court tokens again, which ask where the city was. Base: yes.
+   */
+  readonly mayRansack?: (state: GameState, faction: FactionId, slot: number, system: SystemId) => boolean | undefined
+  /**
    * Resources of one kind a faction holds outside its own slots, which count toward an ambition
    * as its tokens do. Base: none.
    */
@@ -479,6 +489,13 @@ export interface RuleHooks {
     system: SystemId,
     role: 'attacker' | 'defender',
   ) => readonly FigureId[] | undefined
+  /**
+   * Pieces that must take the hits `color` takes as the attacker in `system` before any other of
+   * theirs does: the ships on the campaign's Warden's Levy, which stand in no system and roll no
+   * dice. One that is destroyed goes home, and is nobody's Trophy. Asked again after each hit.
+   * Base: none.
+   */
+  readonly hitFirst?: (state: GameState, color: ColorId, system: SystemId) => readonly FigureId[] | undefined
   /**
    * The building hits it takes to damage a fresh `piece`, and again to destroy a damaged one, for a
    * piece `alsoHit` has a defender take hits on: the campaign's Bunkers, which take 2. Fewer hits

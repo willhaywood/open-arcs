@@ -965,6 +965,22 @@ describe('the fate reader', () => {
       ['Lord of the 4th Cluster', 'f16/f16-06.webp', title],
       ['Lord of the 5th Cluster', 'f16/f16-07.webp', title],
       ['Lord of the 6th Cluster', 'f16/f16-08.webp', title],
+      ["Warden's Levy", 'f16/f16-12.webp', 'gained at the end of Act II, with the objective complete'],
+      ['Feast Day', 'f16/f16-13.webp', 'into the Court at the end of Act II, with the objective complete'],
+      ['Feast Day', 'f16/f16-14.webp', 'into the Court at the end of Act II, with the objective complete'],
+      ['Skirmishers', 'f16/f16-15.webp', 'into the Court at the end of Act II, with the objective failed'],
+      ['Sworn Guardians', 'f16/f16-16.webp', 'into the Court at the end of Act II, with the objective failed'],
+    ])
+    // And for Act III, its law and its edict before what they still have from Act II.
+    expect(readInFull('warden', 3)).toBe(true)
+    expect(
+      fateFaces('warden', undefined, 3).slice(0, 5).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
+    ).toEqual([
+      ['Objective', 'f16/f16-17b.webp', undefined],
+      ['Fate card', 'fate/fate16.webp', undefined],
+      ['Setup', 'f16/f16-17a.webp', undefined],
+      ['Feudal Courts', 'f16/f16-18.webp', 'a law in force for every player'],
+      ['Lords Gain Power', 'f16/f16-19.webp', 'an edict in the rules booklet'],
     ])
     // The Pacifist's lore and its ability.
     expect(

@@ -47,6 +47,7 @@ import {
   SOWER_OF_DIVISION,
   VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
+  WARDENS_LEVY,
   WELL_OF_EMPATHY,
   applyExternal,
   attachedCards,
@@ -142,6 +143,10 @@ import {
   inFiefOf,
   leagueTokens,
   lordOf,
+  FEUDAL_COURTS,
+  LORDS_GAIN_POWER,
+  onWardensLevy,
+  vassalsIn,
   objectiveOf,
   onBlightHunger,
   openSlots,
@@ -218,7 +223,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2418,6 +2423,61 @@ describe('the Magnate\'s saves', () => {
     const repressed = asked('repressed')
     const { state } = repressed.result
     expect(state.ambitions.filter((a) => closedWithoutIdeal(state, repressed.faction, a))).toEqual(state.ambitions.filter((a) => ideals(state)[a] === undefined))
+  })
+
+  it("the Warden in Act III: the setup, a Court token to place and one that closes a card, the edict, Warden's Levy, Feast Day and the grand ambitions", () => {
+    const asked = (file: string) => {
+      const { result } = load(`feudal-courts-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction, types: result.continue.actions.map((a) => a.type) }
+    }
+    const courts = (state: GameState) => campaignState(state).courts ?? {}
+    const setup = asked('setup')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Warden: Return to the Old Ways')))!
+    expect([begun.act, objectiveOf(begun, 'blue'), hasLore(begun, 'blue', WARDENS_LEVY)]).toEqual([3, undefined, true])
+    expect([lawInForce(begun, FEUDAL_COURTS), edictInForce(begun, LORDS_GAIN_POWER), courts(begun)]).toEqual([true, true, {}])
+
+    const token = asked('token')
+    expect(token.types).toEqual(['campaign/court-token', 'campaign/court-token', 'campaign/court-token-none'])
+    const [first] = token.actions
+    expect(courts(applyExternal(token.result, first!, registry).state)[first!['slot'] as number]).toBe(first!['cluster'])
+
+    const closed = asked('closed')
+    const shut = Object.entries(courts(closed.result.state)).filter(([slot]) => !closed.actions.some((a) => a['slot'] === Number(slot)))
+    expect(shut).toHaveLength(1)
+    const cluster = shut[0]![1]!
+    expect(lordOf(closed.result.state, cluster)).not.toBe(closed.faction)
+    expect(vassalsIn(closed.result.state, cluster)).not.toContain(closed.faction)
+
+    const edict = asked('edict')
+    expect(edict.types).toEqual(['action/influence', 'action/secure', 'campaign/lord-pass'])
+    expect(lordOf(edict.result.state, courts(edict.result.state)[edict.actions[0]!['slot'] as number]!)).toBe(edict.faction)
+
+    const levy = asked('levy')
+    expect(levy.actions.map((a) => a['vassal'])).toEqual(['yellow', 'blue', undefined])
+    const levied = applyExternal(levy.result, levy.actions[0]!, registry).state
+    expect(onWardensLevy(levied)).toHaveLength(onWardensLevy(levy.result.state).length + 1)
+    const hits = asked('hits')
+    expect(hits.types.length).toBeGreaterThan(1)
+    expect(hits.actions.map((a) => a['target'])).toEqual(expect.arrayContaining([...onWardensLevy(hits.result.state)]))
+    expect(hits.types).toEqual(onWardensLevy(hits.result.state).map(() => 'battle/hit'))
+
+    const feast = asked('feast')
+    expect(feast.types).toEqual(['campaign/feast-seat', 'vox/done'])
+    const [seat] = feast.actions
+    expect(lordOf(feast.result.state, seat!['cluster'] as number)).not.toBe(feast.faction)
+    expect(lordOf(applyExternal(feast.result, seat!, registry).state, seat!['cluster'] as number)).toBe(feast.faction)
+
+    for (const [file, warden, met, power] of [['one', 'blue', 1, 2], ['both', 'red', 2, 4]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const [result] = chapter.actions
+        .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
+        .find((x) => x !== before && x.length > 0)!
+      expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power]).toEqual([warden, met, power])
+    }
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

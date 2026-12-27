@@ -24,6 +24,7 @@ import {
   GUILDS_DECRY_TERROR,
   GUILD_SUPREMACY,
   IMPERIAL_QUORUM,
+  LORDS_GAIN_POWER,
   MARTIAL_LAW,
   POLICIES,
   POLICY_NAME,
@@ -126,11 +127,11 @@ export function EmpireSheetBody({
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing,
   // Doctrinal Faith, War Profiteering and the Commonwealth's two by the setups of a Partisan, a
-  // Believer, a Magnate and a Founder kept for Act II, and Martial Law and Breaking the Faith by
-  // those of an Admiral and a Believer kept for Act III. The Believer's Dominant Faith goes over
-  // Doctrinal Faith, and is shown in its place. A kept Advocate's Guild Negotiations, a kept
-  // Caretaker's Knowledge Set Free and a kept Magnate's Monopoly Consent are held with them, and
-  // are cards for the Summit.
+  // Believer, a Magnate and a Founder kept for Act II, and Martial Law, Breaking the Faith and
+  // Feudal Courts by those of an Admiral, a Believer and a Warden kept for Act III. The Believer's
+  // Dominant Faith goes over Doctrinal Faith, and is shown in its place. A kept Advocate's Guild
+  // Negotiations, a kept Caretaker's Knowledge Set Free and a kept Magnate's Monopoly Consent are
+  // held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
   const inForce = held.laws ?? []
@@ -331,6 +332,20 @@ export function EmpireSheetBody({
                   note:
                     `The Redeemer's, resolved after the Policy. With Keeper declared and the Redeemer not winning it, they lose Power equal to its first place. ` +
                     `With Keeper not declared, the player with the most Relics may declare it, but not the Redeemer.`,
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, LORDS_GAIN_POWER)
+            ? thumb(
+                {
+                  art: fateCardArt(LORDS_GAIN_POWER)!,
+                  name: 'Lords Gain Power',
+                  kind: 'Edict',
+                  note:
+                    "The Warden's, resolved after the Policy. From Cluster 1 on, the Lord of each Fief gains 3 Power, and may then " +
+                    'influence or secure the card with its Court token.',
                 },
                 ' on',
                 'in force',

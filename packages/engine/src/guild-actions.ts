@@ -59,6 +59,7 @@ import {
   GOLEM_BEACON,
   PLANET_HAMMER,
   SONG_OF_THE_BANNER,
+  WARDENS_LEVY,
   hasLore,
 } from './lore.js'
 import { riflesSources } from './rules/battle.js'
@@ -389,7 +390,8 @@ export interface BargainSlot {
 
 /**
  * The court cards some rival of `faction` could secure: the rival has more agents on the card
- * than any other player. Only one player can, so each slot names at most one rival.
+ * than any other player, and no mode keeps the card from them. Only one player can, so each slot
+ * names at most one rival.
  */
 export function bargainSlots(state: GameState, faction: FactionId): readonly BargainSlot[] {
   const out: BargainSlot[] = []
@@ -400,7 +402,8 @@ export function bargainSlots(state: GameState, faction: FactionId): readonly Bar
     const rival = state.factions.find(
       (r) => r !== faction && count(r) > 0 && state.factions.every((o) => o === r || count(o) < count(r)),
     )
-    if (rival !== undefined) out.push({ slot, rival, agents: count(rival) })
+    if (rival === undefined || state.hooks.mayUseCourtCard?.(state, rival, slot) === false) continue
+    out.push({ slot, rival, agents: count(rival) })
   }
   return out
 }
@@ -529,6 +532,16 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Claim Fief — attach this card to a Court card, then place a Seat',
     on: 'Tax',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'claim') === true,
+  },
+  // Warden's Levy, "Levy (Tax)": place a ship on the card from a Vassal's supply, up to one of a
+  // Vassal for each Fief where you are their Lord. Who that is, is the mode's to say.
+  {
+    id: 'levy',
+    card: WARDENS_LEVY,
+    source: 'lore',
+    label: "Levy — place a ship from a Vassal's supply on this card",
+    on: 'Tax',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'levy') === true,
   },
   // Hammer Fragments — "Repair Hammer (Repair)": take a Hammer Fragment you control and place a
   // fresh ship there. Where the Fragments are is the mode's to say.

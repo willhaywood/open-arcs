@@ -17,6 +17,7 @@ import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { CALL_FOR_ARMISTICE } from './commonwealth.js'
 import { SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
+import { LORDS_GAIN_POWER } from './feudal-courts.js'
 import { JUDGE_SETS_AGENDA } from './judge.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
@@ -61,6 +62,8 @@ const EDICTS: readonly Edict[] = [
   { number: 70, inForce: (state) => edictInForce(state, REBUKE_OF_THE_KEEPERS), step: 'campaign/rebuke-of-the-keepers' },
   // Guilds Decry Terror, the Partisan's, which their Act II Resolution card adds (`terror.ts`).
   { number: 75, inForce: (state) => edictInForce(state, GUILDS_DECRY_TERROR), step: 'campaign/guilds-decry-terror' },
+  // Lords Gain Power, the Warden's in Act III (`feudal-courts.ts`).
+  { number: 80, inForce: (state) => edictInForce(state, LORDS_GAIN_POWER), step: 'campaign/lords-gain-power' },
   // Captive Release, the Survivalist's in Act III (`survivalist.ts`).
   { number: 85, inForce: (state) => edictInForce(state, CAPTIVE_RELEASE), step: 'campaign/captive-release' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).

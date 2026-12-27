@@ -71,6 +71,7 @@ import {
   PLOT_TO_KIDNAP,
   STONE_SPEAKERS,
   SYCOPHANTS,
+  WARDENS_LEVY,
   WELL_OF_EMPATHY,
   courtCard,
   shuffle,
@@ -114,6 +115,7 @@ import type { Act, FateId } from './state.js'
 import { JUDGES_CHOSEN, JUDGE_SETS_AGENDA } from './judge.js'
 import { BUILDING_BUNKERS, BUNKERS_LAW, CAPTIVE_RELEASE } from './survivalist.js'
 import { GUILDS_DECRY_TERROR } from './terror.js'
+import { FEUDAL_COURTS, LORDS_GAIN_POWER } from './feudal-courts.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
 /** What the table reads of a fate in one act, off its cards for that act. */
@@ -735,8 +737,29 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       { id: FEUDAL_LAW, name: 'Feudal Law' },
     ],
     titles: Object.values(LORD_TITLES).map((title) => ({ ...title, held: 'by the player whose city has the Seat of its cluster' })),
+    // What its Act II Resolution card gives them and adds to the Court deck for Act III
+    // (`warden-cards.ts`).
+    gained: [{ id: WARDENS_LEVY, name: "Warden's Levy", when: 'at the end of Act II, with the objective complete' }],
+    toCourt: [
+      ...['f16-13', 'f16-14'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective complete',
+      })),
+      ...['f16-15', 'f16-16'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective failed',
+      })),
+    ],
     advances: ['2 for each Seat they control', '1 for each city on the map in the Fiefs they are Lord of'],
     when: 'at the end of each chapter',
+    last: {
+      objective: 'Return to the Old Ways',
+      cards: [],
+      laws: [{ id: FEUDAL_COURTS, name: 'Feudal Courts' }],
+      edicts: [{ id: LORDS_GAIN_POWER, name: 'Lords Gain Power' }],
+    },
   },
 
   // The "C" fates, drawn for Act III. One not built has a name and a set, read off the Fate cards.
