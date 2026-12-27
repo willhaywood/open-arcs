@@ -72,8 +72,8 @@ function table(...at: readonly SystemId[]): GameState {
   }
   const before = withCampaignState(
     { ...state, figures, act: 2, chapter: 1, current: 'red', declared: [] },
-    // White is no kept fate with grand ambitions, whose Power would be beside what is tested.
-    { fates: { ...campaignState(state).fates, red: 'hegemon', white: 'naturalist' }, objectives: {}, regents: [], firstRegent: undefined },
+    // Yellow and White have fates with no grand ambitions, whose Power would be beside the tested.
+    { fates: { ...campaignState(state).fates, red: 'hegemon', yellow: 'survivalist', white: 'naturalist' }, objectives: {}, regents: [], firstRegent: undefined },
   )
   const kept = { ...FATE_ACTS.hegemon[2]!.setUp(before, 'red', STOP).state, act: 3 }
   const { state: set } = FATE_ACTS.hegemon[3]!.setUp(kept, 'red', STOP)

@@ -202,6 +202,13 @@ export const ADVOCATE_GUILD_LOYALTY = 'f04-24'
 export const WARDENS_LEVY = 'f16-12'
 
 /**
+ * Spirit of Freedom, the lore the Founder's Act II Resolution card gives them with the objective
+ * completed. Its holder may secure a court card they are tied for the most agents on. With whom, is
+ * the campaign's to say (`RuleHooks.securesTied`).
+ */
+export const SPIRIT_OF_FREEDOM = 'f02-24'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -229,6 +236,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(BLIGHT_HUNGER, 'Blight Hunger', 'fate'),
   lore(ADVOCATE_GUILD_LOYALTY, 'Guild Loyalty', 'fate'),
   lore(WARDENS_LEVY, "Warden's Levy", 'fate'),
+  lore(SPIRIT_OF_FREEDOM, 'Spirit of Freedom', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

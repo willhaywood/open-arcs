@@ -315,9 +315,9 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act III: no fate is built for it. Every one is for Act II.
+    // Act III, for a fate not built for it yet. Every one is for Act II.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'founder' }, objectives: {} })
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'magnate' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -830,7 +830,8 @@ describe('the Founder kept for Act II', () => {
     expect(sheet).toMatchObject({ act: 2, objective: 'Distribute Power Fairly', left: 10, start: 16, members: ['red', 'white'] })
     const court = 'into the Court when a Member attaches it, by Call for Armistice'
     const faces = fateFaces('founder', sheet).map((f) => [f.label, art(f.art), f.note])
-    expect(faces.slice(0, 10)).toEqual([
+    const failed = 'into the Court at the end of Act II, with the objective failed'
+    expect(faces.slice(0, 15)).toEqual([
       ['Objective', 'f02/f02-12b.webp', undefined],
       ['Fate card', 'fate/fate02.webp', undefined],
       ['Setup', 'f02/f02-12a.webp', undefined],
@@ -839,15 +840,70 @@ describe('the Founder kept for Act II', () => {
       ['Founder of the Commonwealth', 'f02/f02-13.webp', 'held by the Founder'],
       ['Member of the Commonwealth', 'f02/f02-18.webp', 'held by red, white'],
       ['Call for Armistice', 'f02/f02-15.webp', 'an edict in the rules booklet'],
+      ['Spirit of Freedom', 'f02/f02-24.webp', 'gained at the end of Act II, with the objective complete'],
       ['Armistice', 'f02/f02-16.webp', court],
       ['Armistice', 'f02/f02-17.webp', court],
+      ['Construction Union', 'f02/f02-08.webp', failed],
+      ['Construction Union', 'f02/f02-09.webp', failed],
+      ['Admin Union', 'f02/f02-10.webp', failed],
+      ['Admin Union', 'f02/f02-11.webp', failed],
     ])
     // What Act I gave it is still theirs, and is read after them.
-    expect(faces.slice(10).map(([label]) => label)).toEqual(['Parade Fleets', 'Book of Liberation'])
+    expect(faces.slice(15).map(([label]) => label)).toEqual(['Parade Fleets', 'Book of Liberation'])
     const member = (s: typeof sheet): string | undefined => fateFaces('founder', s, 2).find((f) => f.label === 'Member of the Commonwealth')?.note
     expect(member(undefined)).toBe('held by every player until they harm a Free building')
     expect(member(fateSheet(founder([]), 'white'))).toBe('held by nobody now')
     expect(fateFaces('founder', undefined, 1).map((f) => f.label)).not.toContain('Member of the Commonwealth')
+  })
+
+  it('has for Act III its Guild card and its edict in place of the one that is scrapped, with the Armistices', () => {
+    expect(readInFull('founder', 3)).toBe(true)
+    const attached = 'into the Court when a Member or the Founder attaches it, by Mass Call for Armistice'
+    const faces = fateFaces('founder', undefined, 3).map((f) => [f.label, art(f.art), f.note])
+    expect(faces.slice(0, 7)).toEqual([
+      ['Objective', 'f02/f02-25b.webp', undefined],
+      ['Fate card', 'fate/fate02.webp', undefined],
+      ['Setup', 'f02/f02-25a.webp', undefined],
+      ['Freedom Fighters', 'f02/f02-27.webp', undefined],
+      ['Mass Call for Armistice', 'f02/f02-26.webp', 'an edict in the rules booklet'],
+      ['Armistice', 'f02/f02-16.webp', attached],
+      ['Armistice', 'f02/f02-17.webp', attached],
+    ])
+    // Then what the acts before gave it, less Call for Armistice.
+    expect(faces.slice(7).map(([label]) => label)).toEqual([
+      'Commonwealth Ambition',
+      'Commonwealth Membership',
+      'Founder of the Commonwealth',
+      'Member of the Commonwealth',
+      'Spirit of Freedom',
+      'Parade Fleets',
+      'Book of Liberation',
+    ])
+  })
+
+  it('has for Act III its Guild card and its edict in place of the one that is scrapped, with the Armistices', () => {
+    expect(readInFull('founder', 3)).toBe(true)
+    const attached = 'into the Court when a Member or the Founder attaches it, by Mass Call for Armistice'
+    const faces = fateFaces('founder', undefined, 3).map((f) => [f.label, art(f.art), f.note])
+    expect(faces.slice(0, 7)).toEqual([
+      ['Objective', 'f02/f02-25b.webp', undefined],
+      ['Fate card', 'fate/fate02.webp', undefined],
+      ['Setup', 'f02/f02-25a.webp', undefined],
+      ['Freedom Fighters', 'f02/f02-27.webp', undefined],
+      ['Mass Call for Armistice', 'f02/f02-26.webp', 'an edict in the rules booklet'],
+      ['Armistice', 'f02/f02-16.webp', attached],
+      ['Armistice', 'f02/f02-17.webp', attached],
+    ])
+    // Then what the acts before gave it, less Call for Armistice.
+    expect(faces.slice(7).map(([label]) => label)).toEqual([
+      'Commonwealth Ambition',
+      'Commonwealth Membership',
+      'Founder of the Commonwealth',
+      'Member of the Commonwealth',
+      'Spirit of Freedom',
+      'Parade Fleets',
+      'Book of Liberation',
+    ])
   })
 
   it("has each player's titles on their board, and the marker with the Founder until it is put down", () => {
@@ -1087,9 +1143,9 @@ describe('the fate reader', () => {
 
   it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('founder')).toEqual(['f02/f02-25b.webp', 'fate/fate02.webp', 'f02/f02-25a.webp'])
+    expect(faces('magnate')).toEqual(['f03/f03-25b.webp', 'fate/fate03.webp', 'f03/f03-25a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    for (const fate of ['founder', 'pirate'] as const) {
+    for (const fate of ['magnate', 'pirate'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )

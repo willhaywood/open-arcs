@@ -12,6 +12,7 @@ import {
   OATH_OF_PEACE,
   RULES_VERSION,
   ResourceSlot,
+  SPIRIT_OF_FREEDOM,
   advance,
   applyExternal,
   contentsOf,
@@ -66,8 +67,8 @@ import {
   isBuilt,
   membersOf,
   nextFateOf,
-  notApplied,
   objectiveOf,
+  resolutionApplies,
   resolutionOf,
   withCampaignState,
 } from '../src/index.js'
@@ -289,7 +290,11 @@ describe('the setup', () => {
         { id: MEMBER_TITLES[0], held: 'by every player until they harm a Free building' },
       ],
       edicts: [{ id: CALL_FOR_ARMISTICE, name: 'Call for Armistice' }],
-      toCourt: ARMISTICES.map((id) => ({ id, name: 'Armistice' })),
+      gained: [{ id: SPIRIT_OF_FREEDOM, name: 'Spirit of Freedom' }],
+      toCourt: [
+        ...ARMISTICES.map((id) => ({ id, name: 'Armistice', when: 'when a Member attaches it, by Call for Armistice' })),
+        ...['Construction Union', 'Construction Union', 'Admin Union', 'Admin Union'].map((name) => ({ name, when: 'at the end of Act II, with the objective failed' })),
+      ],
     })
   })
 })
@@ -816,14 +821,14 @@ describe('an Armistice secured', () => {
 describe('the Resolution card (f02-23)', () => {
   const steps = (completed: boolean): string[] => FOUNDER_ACT_TWO.resolve!(table(), 'yellow', completed).map((e) => describeEffect(e, 'Founder'))
 
-  it('is told by its steps, and not applied, as its cards are Act III\'s', () => {
+  it('is told by its steps, and applied from the version that built the Founder for Act III', () => {
     expect(steps(true)).toEqual(['gain Spirit of Freedom', 'scrap the 2 Construction Unions and 2 Admin Unions'])
     expect(steps(false)).toEqual([
       'scrap Spirit of Freedom',
       'scrap Founder of the Commonwealth and the Commonwealth Ambition marker',
       'add the 2 Construction Unions and 2 Admin Unions to the Court deck',
     ])
-    expect(notApplied('founder', 2)).toBe('not applied yet, as its cards are not built')
+    expect([52, 53].map((version) => resolutionApplies('founder', 2, version))).toEqual([false, true])
   })
 })
 

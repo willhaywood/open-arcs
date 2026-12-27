@@ -52,9 +52,12 @@ export function systemNear(state: Pick<GameState, 'board'>, x: number, y: number
 export function SystemTip({
   state,
   svgRef,
+  revolts,
 }: {
   state: GameState
   svgRef: RefObject<SVGSVGElement>
+  /** Campaign: what the Founder's Incite Revolt would destroy, in each system it is offered at. */
+  revolts?: ReadonlyMap<SystemId, string>
 }): JSX.Element | null {
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null)
   const stateRef = useRef(state)
@@ -128,6 +131,12 @@ export function SystemTip({
       }}
     >
       <SystemFacts state={state} system={tip.id} />
+      {revolts?.has(tip.id) === true ? (
+        <div className="sys-tip-row">
+          <span className="sys-tip-label">Revolt</span>
+          Destroys {revolts.get(tip.id)}
+        </div>
+      ) : null}
     </div>,
     document.body,
   )

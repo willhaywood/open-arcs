@@ -36,6 +36,7 @@ import { asset } from '../assets.js'
 import { courtArt, shelfParts } from '../court-slot.js'
 import type { CourtSlot } from '../court-slot.js'
 import { courtTokenArt, courtTokenNote, courtTokenWords } from '../feudal-courts.js'
+import { callForArmisticeTitle, spiritNote } from '../freedom.js'
 import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -234,7 +235,9 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
   // The edict Lords Gain Power is one card and what may be done with it, so the card is drawn once
   // with its answers under it.
   const edict = escape?.type === 'campaign/lord-pass'
-  const copy = edict ? LORDS : (COPY[items[0]!.action.type] ?? { title: 'Court', note: '' })
+  const listed = edict ? LORDS : (COPY[items[0]!.action.type] ?? { title: 'Court', note: '' })
+  // The Founder's edict for Act III has a name of its own, and asks the same.
+  const copy = items[0]!.action.type === 'campaign/armistice-attach' ? { ...listed, title: callForArmisticeTitle(state) } : listed
   const actions = items.map((i) => i.action)
 
   return (
@@ -348,6 +351,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
           {noSeatNote(state, items[0]!.action)}
           {armisticeNote(state, actions)}
           {eaterNote(state, actions)}
+          {spiritNote(state, cont.faction, actions)}
           {courtTokenNote(state, cont.faction, actions)} Use the magnifier to read a card without acting on it.
         </p>
       </div>

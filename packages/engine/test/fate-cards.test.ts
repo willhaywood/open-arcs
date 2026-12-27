@@ -28,6 +28,7 @@ import {
   FATE_ALTS,
   FATE_GUILD,
   FATE_LORE,
+  FREEDOM_FIGHTERS,
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GUILD_INVESTIGATORS,
@@ -71,6 +72,7 @@ import {
   REDEEMER_RELIC_FENCE,
   REFUGEES,
   SONG_OF_THE_BANNER,
+  SPIRIT_OF_FREEDOM,
   SPREADING_THE_FAITH,
   SYCOPHANTS,
   THE_ARBITER,
@@ -171,6 +173,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       SPORE_GUIDES,
       THE_ARBITER,
       HAPPY_HOSTS,
+      FREEDOM_FIGHTERS,
     ])
   })
 
@@ -312,6 +315,17 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect([THE_PROPHET, THE_YOUNG_LIGHT].map(isProtected)).toEqual([true, false])
   })
 
+  it("the Founder's cards for Act III: Freedom Fighters, a protected Weapon Guild card, and Spirit of Freedom, lore", () => {
+    expect(courtCard(FREEDOM_FIGHTERS)).toMatchObject({ id: 'f02-27', name: 'Freedom Fighters', kind: 'guild', suit: 'Weapon', keys: 0 })
+    expect(isProtected(FREEDOM_FIGHTERS)).toBe(true)
+    expect(loreCard(SPIRIT_OF_FREEDOM)).toEqual({ id: 'f02-24', name: 'Spirit of Freedom', set: 'fate' })
+    // Incite Revolt is a Battle, open where a mode says so and the mode's to resolve.
+    expect(FATE_ALTS.find((a) => a.id === 'revolt')).toMatchObject({ card: FREEDOM_FIGHTERS, on: 'Battle' })
+    expect(altsFor(holding(base(), 'red', FREEDOM_FIGHTERS), 'red', 'Battle').map((a) => a.id)).not.toContain('revolt')
+    const take: Action = { type: 'action/guild-alt', faction: 'red', alt: 'revolt', then: THEN }
+    expect(() => advance(holding(base(), 'red', FREEDOM_FIGHTERS), take, registry)).toThrow('Incite Revolt is not resolved by the base rules')
+  })
+
   it("the Survivalist's card: Vow of Survival, lore", () => {
     expect(loreCard(VOW_OF_SURVIVAL)).toEqual({ id: 'f18-02', name: 'Vow of Survival', set: 'fate' })
   })
@@ -399,6 +413,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       BLIGHT_HUNGER,
       ADVOCATE_GUILD_LOYALTY,
       WARDENS_LEVY,
+      SPIRIT_OF_FREEDOM,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

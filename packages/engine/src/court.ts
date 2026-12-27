@@ -379,6 +379,12 @@ export const THE_ARBITER = 'f24-03'
  */
 export const HAPPY_HOSTS = 'f10-12'
 
+/**
+ * Freedom Fighters, the Founder's protected Guild card for Act III. Its Incite Revolt is a Battle
+ * action the mode resolves.
+ */
+export const FREEDOM_FIGHTERS = 'f02-27'
+
 /** Pirate Fleet, the Pirate's Guild card. The raid dice it opens are the mode's to allow. */
 export const PIRATE_FLEET = 'f12-03'
 
@@ -468,6 +474,7 @@ export const FATE_GUILD: readonly CourtCard[] = [
   guild(SPORE_GUIDES, 'Spore Guides', 'Psionic', 0),
   guild(THE_ARBITER, 'The Arbiter', 'Relic', 0),
   guild(HAPPY_HOSTS, 'Happy Hosts', 'Weapon', 0),
+  guild(FREEDOM_FIGHTERS, 'Freedom Fighters', 'Weapon', 0),
 ]
 
 /** A campaign printing of a base card: its own id, and the printed card's name, kind and costs. */

@@ -445,6 +445,15 @@ neither. `feudal-courts-levy.json` is Levy, with two Vassals to take a ship of, 
 `feudal-courts-feast.json` click the Seat city to replace, or none. In `feudal-courts-one.json`
 and `feudal-courts-both.json` the answer the table names ends the chapter.
 
+The `secure-freedom-` games are games of three with red the Founder, kept through Acts I and II with
+both objectives complete: in `secure-freedom-setup.json` the next click sets them up for Act III.
+In `secure-freedom-member.json` and `secure-freedom-founder.json` pick a Court card for an
+Armistice, or none, as the Member with the least Power and as the Founder. In
+`secure-freedom-revolt.json` choose Incite Revolt at the Battle and then the system, and in
+`secure-freedom-spared.json` the system, where an Armistice spares some of the ships. In
+`secure-freedom-tie.json` secure the card red is tied on. In `secure-freedom-one.json` and
+`secure-freedom-both.json` the answer the table names ends the chapter.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -703,6 +712,14 @@ and `feudal-courts-both.json` the answer the table names ends the chapter.
 | `feudal-courts-feast.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: red secured Feast Day, and may replace the Seat city in 3-Hex with one of theirs | 20 | 1013 |
 | `feudal-courts-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: blue's Influence Feast Day scores it, and blue, the Warden, fulfills one grand ambition for 2 Power | 20 | 905 |
 | `feudal-courts-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: yellow's Return the blue Agent Captive to blue's supply scores it, and red, the Warden, fulfills both grand ambitions for 4 Power | 193 | 991 |
+| `secure-freedom-setup.json` | red Founder, yellow Magnate, blue Steward | Act III's setup in a game of three: red's Continue sets up red, the Founder, whose Act II objective is complete | 42 | 775 |
+| `secure-freedom-member.json` | red Founder, yellow Magnate, blue Steward | Act III, chapter 1: Mass Call for Armistice, and blue, the Member with the least Power, may attach an Armistice to a Court card | 200 | 1001 |
+| `secure-freedom-founder.json` | red Founder, yellow Magnate, blue Steward | Act III, chapter 1: Mass Call for Armistice, and red, as Founder, may attach an Armistice to a Court card | 200 | 1002 |
+| `secure-freedom-revolt.json` | red Founder, yellow Magnate, blue Steward | Act III, chapter 1: red is at a Battle with Freedom Fighters, and may Incite Revolt in 2-Arrow or 2-Crescent | 42 | 888 |
+| `secure-freedom-spared.json` | red Founder, yellow Magnate, blue Steward | Act III, chapter 3: red is choosing where to Incite Revolt, and an Armistice spares blue's ships in 4-Hex | 200 | 1247 |
+| `secure-freedom-tie.json` | red Founder, yellow Magnate, blue Steward | Act III, chapter 2: red, with Spirit of Freedom, may secure Psionic Cartel, on which they are tied with yellow and blue | 42 | 1062 |
+| `secure-freedom-one.json` | red Founder, yellow Magnate, blue Steward | the end of Act III, chapter 2: blue's Build Ship in 4-Hex scores it, and red, the Founder, fulfills one grand ambition for 3 Power | 42 | 1013 |
+| `secure-freedom-both.json` | red Founder, yellow Magnate, blue Steward | the end of Act III, chapter 3: blue's Confirm scores it, and red, the Founder, fulfills both grand ambitions for 14 Power | 42 | 1122 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

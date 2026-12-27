@@ -11,7 +11,7 @@
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
  * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
- * Believer and the Warden. Any other fate dealt for it is inert (`fateActOf`).
+ * Believer, the Warden and the Founder. Any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -31,6 +31,7 @@ import { CONSPIRATOR_ACT_THREE } from './conspirator.js'
 import type { Effect } from './effects.js'
 import { WARDEN_ACT_THREE } from './feudal-courts.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
+import { FOUNDER_ACT_THREE } from './freedom-for-all.js'
 import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
 import { GUARDIAN_ACT_THREE } from './guardian.js'
 import { JUDGE_ACT_THREE } from './judge.js'
@@ -118,7 +119,7 @@ export interface FateAct {
 
 export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
   steward: { 1: STEWARD_ACT_ONE, 2: STEWARD_ACT_TWO },
-  founder: { 1: FOUNDER_ACT_ONE, 2: FOUNDER_ACT_TWO },
+  founder: { 1: FOUNDER_ACT_ONE, 2: FOUNDER_ACT_TWO, 3: FOUNDER_ACT_THREE },
   magnate: { 1: MAGNATE_ACT_ONE, 2: MAGNATE_ACT_TWO },
   advocate: { 1: ADVOCATE_ACT_ONE, 2: ADVOCATE_ACT_TWO, 3: ADVOCATE_ACT_THREE },
   caretaker: { 1: CARETAKER_ACT_ONE, 2: CARETAKER_ACT_TWO },
@@ -165,7 +166,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   caretaker: { 2: 27 },
   believer: { 2: 28, 3: 51 },
   magnate: { 2: 29 },
-  founder: { 2: 30 },
+  founder: { 2: 30, 3: 53 },
   overlord: { 3: 35 },
   redeemer: { 3: 36 },
   guardian: { 3: 37 },
@@ -195,7 +196,7 @@ export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VER
 const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
   partisan: { 1: 8, 2: 46 },
   magnate: { 1: 9 },
-  founder: { 1: 10 },
+  founder: { 1: 10, 2: 53 },
   caretaker: { 1: 11 },
   believer: { 1: 12, 2: 51 },
   advocate: { 1: 13, 2: 50 },

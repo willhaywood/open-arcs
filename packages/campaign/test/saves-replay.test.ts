@@ -47,6 +47,8 @@ import {
   SOWER_OF_DIVISION,
   VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
+  FREEDOM_FIGHTERS,
+  SPIRIT_OF_FREEDOM,
   WARDENS_LEVY,
   WELL_OF_EMPATHY,
   applyExternal,
@@ -174,6 +176,9 @@ import {
   commonwealthOn,
   freedCities,
   membersOf,
+  CALL_FOR_ARMISTICE,
+  MASS_CALL_FOR_ARMISTICE,
+  revoltAt,
 } from '../src/index.js'
 
 import { UNSTABLE as UNSTABLE_OF, golemKind, golemsHeld } from '../src/caretaker.js'
@@ -223,7 +228,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2477,6 +2482,67 @@ describe('the Magnate\'s saves', () => {
         .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
         .find((x) => x !== before && x.length > 0)!
       expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power]).toEqual([warden, met, power])
+    }
+  })
+
+  it('the Founder in Act III: the setup, both halves of Mass Call for Armistice, Incite Revolt, a tie with Spirit of Freedom and the grand ambitions', () => {
+    const asked = (file: string) => {
+      const { result } = load(`secure-freedom-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction, types: result.continue.actions.map((a) => a.type) }
+    }
+    const setup = asked('setup')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Founder: Secure Freedom for All')))!
+    expect([begun.act, objectiveOf(begun, 'red'), hasLore(begun, 'red', SPIRIT_OF_FREEDOM), hasGuild(begun, 'red', FREEDOM_FIGHTERS)]).toEqual([3, undefined, true, true])
+    expect([edictInForce(begun, MASS_CALL_FOR_ARMISTICE), edictInForce(begun, CALL_FOR_ARMISTICE)]).toEqual([true, false])
+
+    const powers = (state: GameState): number[] => membersOf(state).map((f) => state.power[f]!)
+    const member = asked('member')
+    expect(member.result.state.power[member.faction]).toBe(Math.min(...powers(member.result.state)))
+    const founder = asked('founder')
+    expect(founder.faction).toBe('red')
+    for (const { result, actions, types } of [member, founder]) {
+      expect(new Set(types.slice(0, -1))).toEqual(new Set(['campaign/armistice-attach']))
+      const slot = actions[0]!['slot'] as number
+      expect(armisticeAt(result.state, slot)).toBeUndefined()
+      expect(armisticeAt(applyExternal(result, actions[0]!, registry).state, slot)).toBeDefined()
+    }
+
+    const revolt = asked('revolt')
+    const where = applyExternal(revolt.result, revolt.actions.find((a) => a['alt'] === 'revolt')!, registry)
+    const at = where.continue.kind === 'ask' ? where.continue.actions.filter((a) => a.type === 'campaign/revolt') : []
+    expect(at).toHaveLength(2)
+    for (const a of at) {
+      const { doomed } = revoltAt(where.state, 'red', a['system'] as string)!
+      const { figures } = applyExternal(where, a, registry).state
+      expect(doomed.filter((id) => figures.at.get(id) === `system:${String(a['system'])}`)).toEqual([])
+    }
+    const spared = asked('spared')
+    const some = spared.actions.find((a) => String(a['label']).includes('cannot be harmed now'))!
+    const { spared: safe } = revoltAt(spared.result.state, 'red', some['system'] as string)!
+    expect(membersOf(spared.result.state)).toEqual(expect.arrayContaining(['red', ...safe]))
+    const after = applyExternal(spared.result, some, registry).state
+    const ships = (state: GameState) => contentsOf(state.figures, Location.system(some['system'] as string)).filter((id) => safe.some((c) => id.startsWith(`${c}/Ship/`)))
+    expect(ships(after)).toEqual(ships(spared.result.state))
+
+    const tie = asked('tie')
+    const agents = (slot: number, f: string): number =>
+      contentsOf(tie.result.state.figures, Location.court(slot)).filter((id) => id.startsWith(`${f}/Agent/`)).length
+    const card = tie.actions.find((a) => a.type === 'action/secure' && ['yellow', 'blue'].some((f) => agents(a['slot'] as number, f) === agents(a['slot'] as number, 'red')))!
+    const rivals = ['yellow', 'blue'].filter((f) => agents(card['slot'] as number, f) === agents(card['slot'] as number, 'red'))
+    expect(rivals.some((f) => !membersOf(tie.result.state).includes(f as FactionId))).toBe(true)
+    const [prize] = contentsOf(tie.result.state.courtCards, CourtPile.slot(card['slot'] as number))
+    expect(hasGuild(applyExternal(tie.result, card, registry).state, 'red', prize!)).toBe(true)
+
+    for (const [file, met, power] of [['one', 1, 3], ['both', 2, 14]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const [result] = chapter.actions
+        .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
+        .find((x) => x !== before && x.length > 0)!
+      expect([result!.faction, result!.tests.filter((q) => q.met).length, result!.power]).toEqual(['red', met, power])
     }
   })
 

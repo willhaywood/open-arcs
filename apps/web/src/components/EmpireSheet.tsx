@@ -26,6 +26,7 @@ import {
   IMPERIAL_QUORUM,
   LORDS_GAIN_POWER,
   MARTIAL_LAW,
+  MASS_CALL_FOR_ARMISTICE,
   POLICIES,
   POLICY_NAME,
   REACH_REJECTS_OVERLORD,
@@ -280,6 +281,18 @@ export function EmpireSheetBody({
                   name: 'Call for Armistice',
                   kind: 'Edict',
                   note: `The Founder's, resolved after the Policy. The Member of the Commonwealth with the least Power may attach an Armistice to a Court card. ${armisticesLeft(state).length} left under it.`,
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, MASS_CALL_FOR_ARMISTICE)
+            ? thumb(
+                {
+                  art: fateCardArt(MASS_CALL_FOR_ARMISTICE)!,
+                  name: 'Mass Call for Armistice',
+                  kind: 'Edict',
+                  note: `The Founder's, resolved after the Policy. The Member of the Commonwealth with the least Power may attach an Armistice to a Court card, and then the Founder may. ${armisticesLeft(state).length} left under it.`,
                 },
                 ' on',
                 'in force',

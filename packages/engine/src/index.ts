@@ -288,8 +288,9 @@ export interface NewGameOptions {
  * 50. The Advocate is built for Act III, and its Act II Resolution card is applied (docs/30 PR L6).
  * 51. The Believer is built for Act III, and its Act II Resolution card is applied (docs/30 PR L7).
  * 52. The Warden is built for Act III, and its Act II Resolution card is applied (docs/30 PR L8).
+ * 53. The Founder is built for Act III, and its Act II Resolution card is applied (docs/30 PR L9).
  */
-export const RULES_VERSION = 52
+export const RULES_VERSION = 53
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

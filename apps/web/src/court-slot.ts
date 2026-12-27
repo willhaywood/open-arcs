@@ -15,6 +15,7 @@ import {
   attachedCards,
   contentsOf,
   courtCard,
+  hasMostAgents,
   isFaithfulCard,
   parseCardId,
   parseFigureId,
@@ -67,7 +68,10 @@ export interface CourtSlot {
   name: string
   kind: CourtCardKind | undefined
   agents: { faction: FactionId; count: number }[]
-  /** Ahead on agents by a **strict** majority, so genuinely able to secure. A tie leaves nobody. */
+  /**
+   * Who has the agents to secure it: a **strict** majority. A tie leaves nobody, but for Spirit of
+   * Freedom's holder in a campaign (`hasMostAgents`).
+   */
   leader: FactionId | undefined
   /**
    * The cards attached above this one (campaign), which go with it to whoever secures it. One at
@@ -86,11 +90,7 @@ export function readSlot(state: GameState, n: number): CourtSlot {
     .filter((a) => a.count > 0)
     .sort((a, b) => b.count - a.count)
 
-  // Strict majority only — a tie leaves nobody able to secure.
-  const leader =
-    agents.length > 0 && (agents.length === 1 || agents[0]!.count > agents[1]!.count)
-      ? agents[0]!.faction
-      : undefined
+  const leader = state.factions.find((f) => hasMostAgents(state, f, n))
 
   const card = cardId === undefined ? undefined : courtCard(cardId)
   const attached = attachedCards(state, n).map((id) => ({ id, name: courtCard(id).name }))

@@ -238,6 +238,7 @@ export {
   COMMONWEALTH_MEMBERSHIP,
   FOUNDER_ACT_TWO_OBJECTIVE,
   FOUNDER_OF_THE_COMMONWEALTH,
+  MASS_CALL_FOR_ARMISTICE,
   MEMBER_TITLES,
   UNDER_CALL_FOR_ARMISTICE,
   armisticeAt,
@@ -246,6 +247,7 @@ export {
   callerForArmistice,
   commonwealthInPlay,
   commonwealthOn,
+  commonwealthWins,
   founderOfCommonwealth,
   freedCities,
   harmDisgraces,
@@ -270,6 +272,17 @@ export { BREAKING_THE_FAITH, markersOfFaith, removableIdeals } from './guide-the
 export { theLight } from './young-light.js'
 export { GUILD_SUPREMACY, guildSuits, guildSupremacy, guildsInCourt } from './guild-supremacy.js'
 export { GUILDMASTERS, stealableGuilds } from './guildmasters.js'
+// The Founder kept for Act III, and the lore their Act II Resolution card gives them.
+export {
+  FOUNDER_ACT_THREE,
+  FREE_CITIES_ASKED,
+  citiesFreed,
+  revoltAt,
+  revoltProvokes,
+  revoltReady,
+  spiritSecures,
+} from './freedom-for-all.js'
+export type { Revolt } from './freedom-for-all.js'
 // Grand ambitions, and the Hegemon kept for Act III, the first fate with them.
 export { GRAND_POWER, grandAmbitionsNow, grandChapter, grandPower, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
 export type { GrandAmbition } from './grand-tests.js'

@@ -43,6 +43,7 @@ import {
   harmDisgraces,
   judgeFor,
   portalSearch,
+  revoltProvokes,
   seatsOnMap,
   shipsLeftAtFlagship,
   warriorProvokes,
@@ -53,6 +54,7 @@ import { createPortal } from 'react-dom'
 
 import { store, useBotUi } from '../store.js'
 import { stepMarks } from '../event-step.js'
+import { revoltHint, revoltsOffered } from '../freedom.js'
 import { modeOf } from './Hand.js'
 import { SystemFacts, SystemTip, systemNear } from './SystemTip.js'
 import { onPhone, useMapTouch } from './map-touch.js'
@@ -157,6 +159,8 @@ function uprisingSystems(
       a.type === 'campaign/rogue-admirals-place' ||
       // And the Warrior Golem's system, where every damaged ship is destroyed.
       a.type === 'campaign/golem-warrior' ||
+      // And the Founder's Incite Revolt, where every damaged ship but their own is.
+      a.type === 'campaign/revolt' ||
       // The Blight Speaker's replenishing ship, and the system whose Blight Spore Ships spawns. And
       // the replenishing ship of the fates that share it (`replenish.ts`).
       a.type === 'campaign/blight-speaker-replenish' ||
@@ -1382,8 +1386,8 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && uprising.map.size > 0
       ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || DECLINES.includes(a.type))
       : undefined
-  // Captive Release's Bunkers, where the bar would cover them.
-  const namingLow = placeType === 'campaign/release-name' && underBar([...uprising.map.keys()] as SystemId[])
+  // Captive Release's Bunkers and Incite Revolt's systems, where the bar would cover them.
+  const placesLow = ['campaign/release-name', 'campaign/revolt'].includes(String(placeType)) && underBar([...uprising.map.keys()] as SystemId[])
   const seeding = seedBar(cont, seedTo) ?? angerBar(cont, seedTo)
   const barred = barAsk(cont)
   // And whether they spend a Psionic to prevent the Blight Crises in the systems the map marks.
@@ -1401,12 +1405,16 @@ export function Board({ state, cont }: Props): JSX.Element {
       harmDisgraces(state, a['faction'] as FactionId, a['enemy'] as ColorId),
     )
 
-  // Campaign: the systems on offer where a Warrior Golem's destruction would provoke Outrage under
-  // Feudal Law. The hint is cut short to name them, so it stays on one line.
-  const warriorFeudal =
-    placeType === 'campaign/golem-warrior'
-      ? [...uprising.map].filter(([s, a]) => warriorProvokes(state, a['faction'] as FactionId, s) !== undefined).map(([s]) => s)
-      : []
+  // Campaign: the systems on offer where a Warrior Golem's destruction, or Incite Revolt's, would
+  // provoke Outrage under Feudal Law. The hint is cut short to name them, so it stays on one line.
+  const provokes = placeType === 'campaign/golem-warrior' ? warriorProvokes : placeType === 'campaign/revolt' ? revoltProvokes : undefined
+  const outrageIn =
+    provokes === undefined
+      ? []
+      : [...uprising.map].filter(([s, a]) => provokes(state, a['faction'] as FactionId, s) !== undefined).map(([s]) => s)
+  // Campaign: what Incite Revolt would destroy, for the hint where there is one system, and for the
+  // map's hover.
+  const revolts = revoltsOffered(state, cont.kind === 'ask' ? cont.actions : [])
 
   /** What a click on this system does right now, if anything. */
   function roleOf(id: string): 'origin' | 'dest' | 'onward' | null {
@@ -1788,7 +1796,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           )
         : null}
       {/* Who controls the system under the pointer, in icons. */}
-      <SystemTip state={state} svgRef={svgRef} />
+      <SystemTip state={state} svgRef={svgRef} revolts={revolts} />
       {fleet !== null ? (
         <div className="board-hint">
           {fleet.hint}
@@ -2047,7 +2055,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ))}
         </div>
       ) : uprising.map.size > 0 ? (
-        <div className={`board-hint battle${warriorFeudal.length > 0 ? ' wide' : ''}${namingLow ? ' top' : ''}`}>
+        <div className={`board-hint battle${outrageIn.length > 0 || revolts.size > 0 ? ' wide' : ''}${placesLow ? ' top' : ''}`}>
           {uprising.kind === 'cluster'
             ? ['cc15', BLIGHT_PANIC].includes(rulesOf(String([...uprising.map.values()][0]?.['card'])))
               ? `${courtCard(String([...uprising.map.values()][0]?.['card'])).name} — click a cluster to destroy the damaged Blight in it`
@@ -2065,8 +2073,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                     : placeType === 'campaign/parade-place'
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
                       : placeType === 'campaign/golem-warrior'
-                        ? warriorFeudal.length > 0
-                          ? `Warrior Golem — click a system. Outrage in ${warriorFeudal.join(', ')}`
+                        ? outrageIn.length > 0
+                          ? `Warrior Golem — click a system. Outrage in ${outrageIn.join(', ')}`
                           : 'Warrior Golem — click a system to destroy every damaged ship in it'
                         : placeType === 'campaign/blight-speaker-replenish' || placeType === 'campaign/replenish'
                           ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
@@ -2102,6 +2110,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                       ? 'Harvest — click a system to destroy a damaged Blight there and gain a resource'
                                                     : placeType === 'campaign/release-name'
                                                       ? `Captive Release — ${playerName(cont.kind === 'ask' ? cont.faction : '')}, click a Bunker you control to name it`
+                                                      : placeType === 'campaign/revolt'
+                                                        ? revoltHint(revolts, outrageIn)
                                                       : placeType === 'campaign/passage-place'
                                                         ? 'Placing Passages — click a gate to break it'
                   : 'Mass Uprising — click a system to place a ship'}

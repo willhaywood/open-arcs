@@ -130,9 +130,10 @@ describe('a Court token on the row', () => {
   })
 
   it('keeps the card from a leader who is no Lord or Vassal, in its reader', () => {
-    expect(leadWords(table(), 1, 'white')).toBe('white leads and may secure it.')
-    expect(leadWords(token(table()), 1, 'yellow')).toBe('yellow leads and may secure it.')
-    expect(leadWords(token(table()), 1, 'white')).toBe('white leads, but is neither Lord nor Vassal in Cluster 2, so nobody may secure it.')
+    const led = (f: FactionId): GameState => agent(table(), 1, f)
+    expect(leadWords(led('white'), 1, 'white')).toBe('white leads and may secure it.')
+    expect(leadWords(token(led('yellow')), 1, 'yellow')).toBe('yellow leads and may secure it.')
+    expect(leadWords(token(led('white')), 1, 'white')).toBe('white leads, but is neither Lord nor Vassal in Cluster 2, so nobody may secure it.')
     expect(leadWords(token(table()), 1, undefined)).toBe('Tied — nobody may secure this card.')
   })
 })
