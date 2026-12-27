@@ -76,6 +76,7 @@ import {
   THE_ARBITER,
   THE_PROPHET,
   THE_YOUNG_LIGHT,
+  WARDENS_LEVY,
   WELL_OF_EMPATHY,
   advance,
   altsFor,
@@ -351,6 +352,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
     expect(courtCard(CLAIMS_OF_NOBILITY)).toEqual({ id: CLAIMS_OF_NOBILITY, name: 'Claims of Nobility', kind: 'lore' })
   })
 
+  it("the Warden's card for Act III: Warden's Levy, lore", () => {
+    expect(loreCard(WARDENS_LEVY)).toEqual({ id: 'f16-12', name: "Warden's Levy", set: 'fate' })
+    expect(courtCard(WARDENS_LEVY)).toEqual({ id: WARDENS_LEVY, name: "Warden's Levy", kind: 'lore' })
+  })
+
   it("the Hegemon's card: Song of the Banner, lore", () => {
     expect(loreCard(SONG_OF_THE_BANNER)).toEqual({ id: 'f10-04', name: 'Song of the Banner', set: 'fate' })
     expect(courtCard(SONG_OF_THE_BANNER)).toEqual({ id: SONG_OF_THE_BANNER, name: 'Song of the Banner', kind: 'lore' })
@@ -392,6 +398,7 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       BLIGHT_FURY,
       BLIGHT_HUNGER,
       ADVOCATE_GUILD_LOYALTY,
+      WARDENS_LEVY,
     ])
     expect(courtCard(IMPERIAL_AUTHORITY)).toEqual({ id: IMPERIAL_AUTHORITY, name: 'Imperial Authority', kind: 'lore' })
   })

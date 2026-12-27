@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L7 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L8 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -1028,6 +1028,42 @@ Lay Doctrine beside Doctrinal Faith in `doctrine.ts`, and The Prophet in `young-
   games where the Believer failed Act II, `guide-the-flock-lay.json` and
   `guide-the-flock-repressed.json`: games of three with no option.
 
+**PR L8** (rules version 52), the Warden, in `feudal-courts.ts`, with the cards their Act II
+Resolution card carries in `warden-cards.ts`:
+
+- **The Court tokens are state**, kept by the slot each is on. The engine asks one hook,
+  `mayUseCourtCard`, wherever it offers a card to influence or secure, so an action, a Prelude, a
+  leader and Dealmakers are all held to a token alike. Another hook, `mayRansack`, asks where the
+  city destroyed was.
+- **Only an influence is an influence.** Council Intrigue, an Armistice and a Summit's Delegate
+  Authority move agents to a card with a token, and place no token.
+- **A Lord's Ransack returns the token** and their Vassals' agents, as a Lord's secure does. The
+  reference takes those agents as Trophies. A Vassal is read after the city was destroyed, so a
+  victim who lost their last city in the Fief is no longer one, and loses the agents.
+- **A Ransack in the Fief is open to whoever destroyed a city there**, a stranger to it included.
+- **Lords Gain Power reads each Fief's Lord as it comes to it.** A Lord who secures a card for one
+  Fief may change what the next has.
+- **Warden's Levy** takes the attacker's own hits, the defender's intercepts and Railgun Arrays'
+  volley. A ship destroyed on it goes to its player's supply, and The Dead Live does not take it.
+  Ships over the limit go back at once, damaged ones first, but not while a battle's hits may still
+  be dealt again.
+- **Feast Day is between players**, in any cluster with a Lord. The Empire, the Free States and
+  Blight may be harmed. Its Crisis scraps its agents even where another card is attached to it. The
+  city it replaces keeps its damage and is not harmed, and a player with a Flagship may not replace
+  one. The reference asks only for a city in supply.
+- **The Skirmishers and Sworn Guardians it adds are second copies** of the base game's. A player
+  with both Skirmishers rerolls once for each.
+- **On the screen:** a Court token is drawn on its card, whose tip and reader say whose Fief it is.
+  The choice of a token is a window with the art of each and whom it would keep the card for. The
+  shelf of Court cards names a card a token closes to the player, and tells a Lord what taking one
+  returns. Lords Gain Power is one card on that shelf with its answers under it. The ships on
+  Warden's Levy are on its pill, and in a battle a row under the attacker's force. Feast Day's Seat
+  is a click on the map, and the hover of a system in a Fief says no harm between players.
+- **Saves:** `feudal-courts-setup.json`, `feudal-courts-token.json`, `feudal-courts-closed.json`,
+  `feudal-courts-edict.json`, `feudal-courts-levy.json`, `feudal-courts-hits.json`,
+  `feudal-courts-feast.json`, `feudal-courts-one.json` and `feudal-courts-both.json`: games of
+  three with no option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1820,9 +1856,10 @@ booklet.
    allow a second after a Vassal secures.
 2. **Lord or Vassal is tested at the influence or the secure.** Agents already on the card stay.
    One whose owner is no longer a Vassal is captured as usual.
-3. **A Lord securing** sends the token to the supply and Vassals' agents home uncaptured.
+3. **A Lord securing** sends the token to the supply and Vassals' agents home uncaptured. So does a
+   Lord's Ransack (PR L8). Any other player's Ransack leaves the token.
 4. **The token belongs to the slot**: it stays when its card is buried or discarded, as when a
-   Vassal secures (inference, and the reference's behavior).
+   Vassal secures (inference, and the reference's behavior). It goes when its Fief's Seat does.
 5. **The edict runs clusters 1 to 6**, skipping a cluster with no Lord. The reference runs 6 to
    1. A Lord of two Fiefs gains twice. Its influence is one free agent from the supply. Its secure
    needs the usual majority and resolves in full. The Lord does one, or neither.
@@ -1830,7 +1867,7 @@ booklet.
    whoever is their Lord. The first needs at least one Fief.
 
 **Screens.** The Court tokens on Court cards (the art exists), the offer on an influence, and the
-edict's question.
+edict's question on the shelf of Court cards (PR L8).
 
 ## 8. Act III of the "A" fates
 

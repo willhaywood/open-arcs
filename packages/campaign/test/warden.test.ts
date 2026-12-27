@@ -40,6 +40,7 @@ import type { Action, ColorId, FactionId, FigureId, GameState, RuleResult, Syste
 import { describe, expect, it } from 'vitest'
 
 import {
+  COURT_SCRAP,
   EVENT_CONTINUE,
   FATE,
   FATE_ACTS,
@@ -219,11 +220,10 @@ function rolling(state: GameState, roll: (state: GameState) => RuleResult, want:
 }
 
 describe('the Warden is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, under rules version 20 and later', () => {
+  it('has an entry for Act II and none for Act I, under rules version 20 and later', () => {
     expect(isBuilt('warden', 2)).toBe(true)
     expect(isBuilt('warden', 2, 19)).toBe(false)
     expect(isBuilt('warden', 1)).toBe(false)
-    expect(isBuilt('warden', 3)).toBe(false)
     expect(FATE.warden.cards).toEqual([CLAIMS_OF_NOBILITY])
     expect(FATE.warden.laws?.map((l) => l.id)).toEqual([SEATS_AND_FIEFS, FEUDAL_LAW])
     expect(FATE.warden.titles?.map((t) => t.id)).toEqual(['f16-03', 'f16-04', 'f16-05', 'f16-06', 'f16-07', 'f16-08'])
@@ -834,7 +834,9 @@ describe('whole games with a Warden', () => {
         for (const seat of seatsOnMap(r.state)) expect(system(seat.system).cluster).toBe(seat.cluster)
         const holders = r.state.factions.filter((f) => hasLore(r.state, f, CLAIMS_OF_NOBILITY)).length
         const attached = row(r.state).filter((n) => attachedCards(r.state, n).includes(CLAIMS_OF_NOBILITY)).length
-        const elsewhere = /court:(slot|deck|discard)/.test(r.state.courtCards.at.get(CLAIMS_OF_NOBILITY) ?? '') ? 1 : 0
+        const at = r.state.courtCards.at.get(CLAIMS_OF_NOBILITY) ?? ''
+        // Or scrapped, by the Resolution card of a Warden who failed.
+        const elsewhere = /court:(slot|deck|discard)/.test(at) || at === COURT_SCRAP ? 1 : 0
         expect(holders + attached + elsewhere, `seed ${seed}`).toBe(1)
       }
       expect(actTwoOver(r), `seed ${seed}`).toBe(true)

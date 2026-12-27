@@ -195,6 +195,13 @@ export const BLIGHT_HUNGER = 'f13-13'
 export const ADVOCATE_GUILD_LOYALTY = 'f04-24'
 
 /**
+ * Warden's Levy, the lore the Warden's Act II Resolution card gives them with the objective
+ * completed. The ships its Levy takes, which must be hit first, are the campaign's to keep (docs/30
+ * section 5.2).
+ */
+export const WARDENS_LEVY = 'f16-12'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -221,6 +228,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(BLIGHT_FURY, 'Blight Fury', 'fate'),
   lore(BLIGHT_HUNGER, 'Blight Hunger', 'fate'),
   lore(ADVOCATE_GUILD_LOYALTY, 'Guild Loyalty', 'fate'),
+  lore(WARDENS_LEVY, "Warden's Levy", 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

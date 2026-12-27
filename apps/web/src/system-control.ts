@@ -18,7 +18,8 @@
  * none.
  *
  * In a cluster with one of the Warden's Seats, its Lord and their Vassals are shown too: who may
- * tax any city there, and whose attacks on whom provoke Outrage.
+ * tax any city there, and whose attacks on whom provoke Outrage. And whether a Feast Day keeps the
+ * players there from harming each other.
  *
  * Nothing here decides anything: control is the engine's `rules`, and the Empire's half is the
  * campaign's `controls` and `commandersOf`.
@@ -31,6 +32,7 @@ import {
   campaignState,
   commandersOf,
   controls,
+  feastOn,
   flagshipSystem,
   lordOf,
   vassalsIn,
@@ -62,8 +64,11 @@ export interface SystemControl {
    * or `null` with none. Elsewhere that is the controller, and this is `undefined`.
    */
   readonly scoring: FactionId | null | undefined
-  /** In a campaign with the Warden, in a cluster with a Seat: its Lord, and their Vassals there. */
-  readonly fief: { readonly lord: FactionId; readonly vassals: readonly FactionId[] } | undefined
+  /**
+   * In a campaign with the Warden, in a cluster with a Seat: its Lord, their Vassals there, and
+   * whether a Feast Day in the Court keeps players from harming each other in it.
+   */
+  readonly fief: { readonly lord: FactionId; readonly vassals: readonly FactionId[]; readonly feast: boolean } | undefined
   /**
    * For the map's center once a gate is broken: the symbol on the event die, whose planets it leads
    * to, and the ships on The Dead Live, which come back to it after the ambitions are scored.
@@ -111,7 +116,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     commanders: campaign && present(state, 'empire', s) ? commandersOf(state, s) : undefined,
     barred: barred.length > 0 ? barred : undefined,
     scoring: imperial ? (state.factions.find((f) => controls(state, f, s)) ?? null) : undefined,
-    fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster) },
+    fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster), feast: feastOn(state) },
     passage:
       passages === undefined || s !== TWISTED_PASSAGE
         ? undefined

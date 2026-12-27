@@ -289,7 +289,7 @@ const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaig
 const isWayOut = (a: Action): boolean => ['action/skip', 'action/back', 'campaign/storms-done'].includes(a.type)
 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
-const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', ...Object.keys(SCRAPS)]
+const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', 'campaign/feast-seat', ...Object.keys(SCRAPS)]
 
 /** Campaign: a player's ships on the map, which a replenishing fleet counts up to 8. */
 function fleetOnMap(state: GameState, faction: string): number {
@@ -1987,6 +1987,8 @@ export function Board({ state, cont }: Props): JSX.Element {
               ? 'Song of Freedom — click a city to free it'
               : piecePicks[0]?.type === 'campaign/claim-seat'
                 ? 'Claim Fief — click your city to take its cluster’s Seat'
+                : piecePicks[0]?.type === 'campaign/feast-seat'
+                ? 'Feast Day — click a Rival’s Seat city to put yours in its place'
                 : !boardPrunes
                   ? 'Prune — click the building to swap it'
                   : piecePicks.length > 0

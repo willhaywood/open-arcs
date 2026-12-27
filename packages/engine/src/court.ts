@@ -163,6 +163,13 @@ export const WEAPONS_GUILDMASTERS = 'f04-19'
 export const RELIC_GUILDMASTERS = 'f04-20'
 export const PSIONIC_GUILDMASTERS = 'f04-21'
 export const GUILDS_WITHDRAW = 'f04-22'
+/**
+ * Feast Day, a card the Warden's Act II Resolution card carries into Act III with the objective
+ * completed (docs/30 section 5.2). It is printed twice, and the other, f16-14, plays as this one.
+ * All of it turns on Fiefs and Seats, so it is the mode's to resolve. The Skirmishers and Sworn
+ * Guardians of the other side (f16-15, f16-16) print the base game's.
+ */
+export const FEAST_DAY = 'f16-13'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -542,6 +549,9 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Believer's (f08-24), into Act III.
   guild(THE_PROPHET, 'The Prophet', 'Psionic', 0),
   printing('f08-26', 'bc18'), // Secret Order
+  // The Warden's (f16-11), into Act III.
+  printing('f16-15', SKIRMISHERS),
+  printing('f16-16', SWORN_GUARDIANS),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -549,6 +559,7 @@ const imperialDefectors = vox(IMPERIAL_DEFECTORS, 'Imperial Defectors')
 const againstHegemony = vox(AGAINST_HEGEMONY, 'Against Hegemony')
 const terrorStrike = vox(TERROR_STRIKE, 'Terror Strike')
 const blightPurge = vox(BLIGHT_PURGE, 'Blight Purge')
+const feastDay = vox(FEAST_DAY, 'Feast Day')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -604,6 +615,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Advocate's (f04-15), into Act III: one for each side of the card.
   vox(GUILD_FAIR, 'Guild Fair'),
   vox(GUILDS_WITHDRAW, 'Guilds Withdraw'),
+  // The Warden's (f16-11), into Act III: a card of its own, printed twice.
+  feastDay,
+  { ...feastDay, id: 'f16-14', printingOf: FEAST_DAY },
 ]
 
 /**

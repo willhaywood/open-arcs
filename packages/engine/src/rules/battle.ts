@@ -89,6 +89,8 @@ import {
   courtCard,
   GATEKEEPERS,
   hasGuild,
+  heldCard,
+  rulesOf,
   securedCards,
 } from '../court.js'
 import type { GameState } from '../state.js'
@@ -890,9 +892,12 @@ function rerollSources(
   }
 
   const skirmish = rolls.filter((r) => r.die === 'Skirmish').length
-  if (skirmish > 0 && hasGuild(state, faction, SKIRMISHERS)) {
+  if (skirmish > 0) {
+    // Once for each copy: a mode may have a printing of it in play beside the card itself.
     const limit = Math.min(skirmish, weaponReach(state, faction))
-    if (limit > 0) out.push({ id: SKIRMISHERS, name: 'Skirmishers', die: 'Skirmish', limit })
+    for (const id of securedCards(state, faction)) {
+      if (rulesOf(id) === SKIRMISHERS && limit > 0) out.push({ id, name: 'Skirmishers', die: 'Skirmish', limit })
+    }
   }
 
   /*
@@ -1091,8 +1096,19 @@ function standing(state: GameState, system: SystemId, color: ColorId, kind: (p: 
 const alsoHit = (state: GameState, system: SystemId, color: ColorId, role: 'attacker' | 'defender'): readonly string[] =>
   state.hooks.alsoHit?.(state, color, system, role) ?? []
 
-/** What an attacker may place a self-hit on: its fleet, and a mode's pieces that are hit like it. */
+/** The pieces that must take an attacker's hits first, damaged first (`RuleHooks.hitFirst`). */
+function hitFirst(state: GameState, system: SystemId, color: ColorId): string[] {
+  const all = state.hooks.hitFirst?.(state, color, system) ?? []
+  return [...all.filter((id) => state.damaged.includes(id)), ...all.filter((id) => !state.damaged.includes(id))]
+}
+
+/**
+ * What an attacker may place a self-hit on: its fleet, and a mode's pieces that are hit like it.
+ * Where a mode has pieces that must take them first, those alone while any is left.
+ */
 function selfHitTargets(state: GameState, system: SystemId, color: ColorId): string[] {
+  const first = hitFirst(state, system, color)
+  if (first.length > 0) return first
   return [...standingFleet(state, system, color, 'attacker'), ...alsoHit(state, system, color, 'attacker')]
 }
 
@@ -1248,18 +1264,22 @@ function performHit(
      * A defender that is not a seated player has no Trophies box, so those pieces do return to
      * reserve — the only case where the old routing was right. A mode's may take none
      * (`RuleHooks.takesNoTrophies`), and those go home the same way. So does a piece that would be
-     * its own owner's Trophy, where a mode's attack is made with another player's ships.
+     * its own owner's Trophy, where a mode's attack is made with another player's ships, and one
+     * that had to be hit first (`RuleHooks.hitFirst`).
      */
     damaged = damaged.filter((id) => id !== target)
     const defender = defendingFaction(state, ctx.enemy)
+    const spared = phase === 'self' && hitFirst(state, ctx.system, ctx.faction).includes(target)
     const takes =
       phase !== 'self'
         ? ctx.faction
-        : defender === undefined
-          ? state.hooks.takesLosses?.(state, ctx.enemy, ctx.faction)
-          : state.hooks.takesNoTrophies?.(state, defender) === true
-            ? undefined
-            : defender
+        : spared
+          ? undefined
+          : defender === undefined
+            ? state.hooks.takesLosses?.(state, ctx.enemy, ctx.faction)
+            : state.hooks.takesNoTrophies?.(state, defender) === true
+              ? undefined
+              : defender
     const taker = takes === p.color ? undefined : takes
     // Home is the piece's own reserve: in a base game the attacker's, since only its own ships
     // take self-hits there.
@@ -1432,7 +1452,9 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
   if (limited && (ctx.cap ?? 0) <= 0) {
     return C.log(`${ctx.faction} may raid no more resources here`, C.then(settle))
   }
-  if (limited && hasGuild(state, victim, SWORN_GUARDIANS)) {
+  // The card itself, or a mode's printing of it. With two held, one is taken after the other.
+  const guardians = heldCard(state, victim, SWORN_GUARDIANS)
+  if (limited && guardians !== undefined) {
     return C.log(`Sworn Guardians keeps ${ctx.faction}'s raid from ${victim}'s resources`, C.then(settle))
   }
 
@@ -1460,14 +1482,14 @@ function offerRaid(state: GameState, ctx: Resolve): Continue {
    * court deck, the card's own definition), and the remaining keys then shop normally, which
    * `performRaidTake` re-entering `offerRaid` provides for free once the card is gone.
    */
-  if (hasGuild(state, victim, SWORN_GUARDIANS)) {
-    const cost = courtCard(SWORN_GUARDIANS).keys ?? 1
+  if (guardians !== undefined) {
+    const cost = courtCard(guardians).keys ?? 1
     if (cost <= ctx.keys) {
       options.push({
         type: 'battle/raid-take',
         ctx,
         kind: 'guardians',
-        target: SWORN_GUARDIANS,
+        target: guardians,
         cost,
         label: `Take Sworn Guardians — buried (${cost} key${cost === 1 ? '' : 's'})`,
       })
@@ -1645,7 +1667,7 @@ function performRaidTake(
  * **Beloved (Elder) forbids it**: "Rivals cannot Ransack the Court when they battle you."
  */
 const offerRansack = (state: GameState, ctx: Resolve, victim: FactionId, then: Action): Continue =>
-  offerRansackOf(state, ctx.faction, victim, then, `${ctx.faction} razed a city — ransack the court`)
+  offerRansackOf(state, ctx.faction, victim, ctx.system, then, `${ctx.faction} razed a city — ransack the court`)
 
 /** The one ransack of the rules before `RANSACK_DUE_FROM`, once the raid is over. */
 function offerLateRansack(state: GameState, ctx: Resolve, then: Action): Continue {

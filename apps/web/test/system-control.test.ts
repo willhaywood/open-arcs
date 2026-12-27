@@ -141,7 +141,7 @@ describe('a campaign', () => {
     const cityAlso = (f: FactionId): boolean => r.state.board.systems.some((x) => system(x).cluster === cluster && cityIn(f, x) !== undefined)
     const seated = withCampaignState(r.state, { seats: { [cluster]: cityIn('red', at)! } })
     expect(systemControl(r.state, at).fief).toBeUndefined()
-    expect(systemControl(seated, at).fief).toEqual({ lord: 'red', vassals: r.state.factions.filter((f) => f !== 'red' && cityAlso(f)) })
+    expect(systemControl(seated, at).fief).toEqual({ lord: 'red', vassals: r.state.factions.filter((f) => f !== 'red' && cityAlso(f)), feast: false })
     const away = r.state.board.systems.find((x) => system(x).cluster !== cluster)!
     expect(systemControl(seated, away).fief).toBeUndefined()
   })

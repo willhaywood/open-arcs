@@ -244,7 +244,7 @@ import {
   takesResettle,
 } from './planet-breaker.js'
 import { perform as performGuildmasters } from './guildmasters.js'
-import { performSecureEater, perform as performPlanetEater, rollForEater, securesEater } from './planet-eater.js'
+import { eaterStays, performSecureEater, perform as performPlanetEater, rollForEater, securesEater } from './planet-eater.js'
 import {
   afterInitiative,
   partisan,
@@ -262,6 +262,8 @@ import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
 import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, performMartyr, takesClaim } from './warden.js'
+import { levyAsk, perform as performWardenCards, takesLevy } from './warden-cards.js'
+import { influenceEmpty, lordTakes, perform as performFeudalCourts } from './feudal-courts.js'
 import { CAMPAIGN_MODULE, CHAPTERS_IN_ACT } from './state.js'
 import { performEventContinue } from './steps.js'
 import { bargainAsk, performBargain, performBargainInfluence, takesBargain } from './steward.js'
@@ -401,11 +403,11 @@ function trophiesTaken(before: GameState, action: Action, result: RuleResult): R
 function secured(state: GameState, asked: Action, take: (state: GameState, action: Action) => RuleResult): RuleResult {
   const action = withGuess(state, asked)
   const own = (s: GameState, a: Action): RuleResult => withOwnRefill(s, a, (t, b) => overseen(t, b, take(t, b)))
-  return (
-    beforeSecure(state, action) ??
-    rollForEater(state, action) ??
-    withStorms(state, action, (s, a) => withLibrarians(s, a, own, advance))
-  )
+  const first = beforeSecure(state, action) ?? rollForEater(state, action)
+  if (first !== undefined) return first
+  // Feudal Courts, unless the card and the agents on it are to stay (`feudal-courts.ts`).
+  const open = eaterStays(state, action) ? state : lordTakes(state, action)
+  return withStorms(open, action, (s, a) => withLibrarians(s, a, own, advance))
 }
 
 /** Guild Overseers' When Secured, in the games that have it (`overseersSearch`). */
@@ -450,6 +452,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performTerror,
   performGuildmasters,
   performGuideTheFlock,
+  performFeudalCourts,
+  performWardenCards,
   performJudge,
   performGateWraith,
   performPassageStorms,
@@ -817,7 +821,10 @@ const ACTIONS = {
       // the rest is done (`passage-storms.ts`). Planet-Eater Loose is rolled for once the agents on
       // it are settled, before all of these (`planet-eater.ts`). The Conspirator may refill the
       // slot as the secure ends, and a Rival of theirs has their guess after everything
-      // (`conspirator.ts`).
+      // (`conspirator.ts`). A Lord's returns the Court token on the card and their Vassals' agents
+      // before it is taken, and an influence of an empty card may place one (`feudal-courts.ts`).
+      case 'action/influence':
+        return influenceEmpty(state, action) ?? unhandled(state)
       case 'action/secure':
         return secured(state, action, secure)
       case 'action/ransack':
@@ -865,8 +872,8 @@ const ACTIONS = {
       // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
       // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
       // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, the Planet Breaker's
-      // Hammer Fragments, Planet Hammer and Refugees, the Warden's Claims of Nobility, the
-      // Naturalist's Spore Guides, and the Hegemon's Happy Hosts and Mind Managers.
+      // Hammer Fragments, Planet Hammer and Refugees, the Warden's Claims of Nobility and Warden's
+      // Levy, the Naturalist's Spore Guides, and the Hegemon's Happy Hosts and Mind Managers.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
@@ -880,6 +887,7 @@ const ACTIONS = {
         if (takesBreak(action)) return startBreak(state, action)
         if (takesResettle(action)) return { state, continue: resettleAsk(state, action) }
         if (takesClaim(action)) return { state, continue: claimAsk(state, action) }
+        if (takesLevy(action)) return { state, continue: levyAsk(state, action) }
         if (takesSeed(action)) return performSeed(state, action)
         if (takesAnger(action)) return performAnger(state, action)
         if (takesReap(action)) return { state, continue: reapAsk(state, action) }

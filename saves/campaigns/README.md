@@ -435,6 +435,16 @@ chapter. In the last two they failed: `guide-the-flock-lay.json` is Set Lay Doct
 `guide-the-flock-repressed.json` declare for a Faithful lead, with an ambition closed for want of
 an Ideal.
 
+The `feudal-courts-` games are games of three with a Warden in Act II, who completed the objective
+and kept the fate: in `feudal-courts-setup.json` the next click sets them up for Act III. In
+`feudal-courts-token.json` pick the Court token to place on the card just influenced, or none. In
+`feudal-courts-closed.json` influence a card: the note under them names the one a Court token
+closes. In `feudal-courts-edict.json` influence or secure the card with their token, or do
+neither. `feudal-courts-levy.json` is Levy, with two Vassals to take a ship of, and in
+`feudal-courts-hits.json` click the ships on Warden's Levy, under the force, to take the hits. In
+`feudal-courts-feast.json` click the Seat city to replace, or none. In `feudal-courts-one.json`
+and `feudal-courts-both.json` the answer the table names ends the chapter.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -684,6 +694,15 @@ an Ideal.
 | `guide-the-flock-both.json` | red Believer, yellow Magnate, blue Steward | the end of Act III, chapter 1: red's Influence Hidden Harbors scores it, and red, the Believer, fulfills both grand ambitions for 4 Power | 1326 | 1012 |
 | `guide-the-flock-lay.json` | red Believer, yellow Magnate, blue Steward | Act III, chapter 1: Set Lay Doctrine, with red to set the Doctrine, by the highest Faithful card in hand | 1326 | 864 |
 | `guide-the-flock-repressed.json` | red Believer, yellow Magnate, blue Steward | Act III, chapter 1: yellow led Faithful 8 as Zeal, and cannot declare Tyrant or Empath or Blightkin, by Repressed Faith | 1326 | 795 |
+| `feudal-courts-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: blue's Continue sets up blue, the Warden, whose Act II objective is complete | 20 | 757 |
+| `feudal-courts-token.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: yellow influenced an empty card, and may place the Court token of Cluster 1 or 2 on it | 91 | 1235 |
+| `feudal-courts-closed.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: yellow is to influence a card, with Deadworld Refugees closed to them by the Court token of Cluster 3 | 20 | 1313 |
+| `feudal-courts-edict.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: Lords Gain Power, with blue, the Warden, to influence or secure Weapon Cartel, which has their Court token | 20 | 1055 |
+| `feudal-courts-levy.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: red, the Warden, is at a Tax with Warden's Levy, with yellow or blue to levy a ship of | 193 | 865 |
+| `feudal-courts-hits.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: red, the Warden, is placing self-hits in an attack in 5-Crescent, and the ships on Warden's Levy take them first | 193 | 1157 |
+| `feudal-courts-feast.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: red secured Feast Day, and may replace the Seat city in 3-Hex with one of theirs | 20 | 1013 |
+| `feudal-courts-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: blue's Influence Feast Day scores it, and blue, the Warden, fulfills one grand ambition for 2 Power | 20 | 905 |
+| `feudal-courts-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: yellow's Return the blue Agent Captive to blue's supply scores it, and red, the Warden, fulfills both grand ambitions for 4 Power | 193 | 991 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

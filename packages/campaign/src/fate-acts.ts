@@ -10,8 +10,8 @@
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
- * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate and
- * the Believer. Any other fate dealt for it is inert (`fateActOf`).
+ * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
+ * Believer and the Warden. Any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -29,6 +29,7 @@ import { FOUNDER_ACT_TWO } from './commonwealth.js'
 import { BELIEVER_ACT_TWO } from './doctrine.js'
 import { CONSPIRATOR_ACT_THREE } from './conspirator.js'
 import type { Effect } from './effects.js'
+import { WARDEN_ACT_THREE } from './feudal-courts.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
 import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
 import { GUARDIAN_ACT_THREE } from './guardian.js'
@@ -131,7 +132,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO, 3: BLIGHT_SPEAKER_ACT_THREE },
   pacifist: { 2: PACIFIST_ACT_TWO },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
-  warden: { 2: WARDEN_ACT_TWO },
+  warden: { 2: WARDEN_ACT_TWO, 3: WARDEN_ACT_THREE },
   overlord: { 3: OVERLORD_ACT_THREE },
   survivalist: { 3: SURVIVALIST_ACT_THREE },
   redeemer: { 3: REDEEMER_ACT_THREE },
@@ -156,7 +157,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   'blight-speaker': { 3: 48 },
   peacekeeper: { 2: 18 },
   pacifist: { 2: 19 },
-  warden: { 2: 20 },
+  warden: { 2: 20, 3: 52 },
   admiral: { 2: 22, 3: 49 },
   steward: { 2: 24 },
   partisan: { 2: 25, 3: 46 },
@@ -203,6 +204,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   hegemon: { 2: 45 },
   'planet-breaker': { 2: 47 },
   'blight-speaker': { 2: 48 },
+  warden: { 2: 52 },
 }
 
 /**

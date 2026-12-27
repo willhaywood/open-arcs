@@ -548,6 +548,11 @@ export interface CampaignState {
    */
   readonly seats: Readonly<Partial<Record<number, FigureId>>> | undefined
   /**
+   * The Warden's Court tokens on the Court in Act III, by slot: the cluster whose Fief each is of
+   * (`feudal-courts.ts`). The rest are in supply. Undefined in a game without them.
+   */
+  readonly courts: Readonly<Partial<Record<number, number>>> | undefined
+  /**
    * How the attacker and the defender of the battle last rolled for stand under Feudal Law, as its
    * dice were rolled (`warden.ts`). Undefined where the law has nothing to say of them, and once the
    * battle's hits are dealt.
@@ -806,6 +811,7 @@ const NOT_STARTED: CampaignState = {
   chosen: undefined,
   oathSettles: undefined,
   seats: undefined,
+  courts: undefined,
   feudal: undefined,
   faith: undefined,
   monopolies: undefined,

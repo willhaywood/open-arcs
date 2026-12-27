@@ -7,7 +7,7 @@
  * `surfaces.ts` started, and agent counts are the whole basis of whether a card can be secured.
  */
 
-import { CAMPAIGN_MODULE, campaignState } from '@arcs/campaign'
+import { CAMPAIGN_MODULE, campaignState, courtTokenAt } from '@arcs/campaign'
 import {
   CourtPile,
   IMPERIAL_COUNCIL,
@@ -74,6 +74,8 @@ export interface CourtSlot {
    * most, but for a second that a Crisis forces on where every card has one (`warden.ts`).
    */
   attached: readonly { id: string; name: string }[]
+  /** Campaign: the cluster whose Court token is here, for that Fief's Lord and Vassals. */
+  court: number | undefined
 }
 
 export function readSlot(state: GameState, n: number): CourtSlot {
@@ -92,7 +94,7 @@ export function readSlot(state: GameState, n: number): CourtSlot {
 
   const card = cardId === undefined ? undefined : courtCard(cardId)
   const attached = attachedCards(state, n).map((id) => ({ id, name: courtCard(id).name }))
-  return { n, cardId, name: card?.name ?? 'empty', kind: card?.kind, agents, leader, attached }
+  return { n, cardId, name: card?.name ?? 'empty', kind: card?.kind, agents, leader, attached, court: courtTokenAt(state, n) }
 }
 
 /**
@@ -119,7 +121,7 @@ export function shelfItems(state: GameState, cont: Continue): ShelfItem[] {
 }
 
 /** Escapes belong to whichever surface drew the menu, so they never need their own claim. */
-const SHELF_ESCAPES = ['action/skip', 'action/back', 'action/cancel']
+const SHELF_ESCAPES = ['action/skip', 'action/back', 'action/cancel', 'campaign/lord-pass']
 
 /**
  * Everything the shelf draws, partitioned — and the partition is **total**.

@@ -74,6 +74,7 @@ export {
   endsCatapult,
   gatePortsCapture,
   hasShipyard,
+  influenceSlots,
   moveDestinations,
   offerMoveMore,
   offerSprint,
@@ -286,8 +287,9 @@ export interface NewGameOptions {
  * 49. The Admiral is built for Act III, and its Act II Resolution card is applied (docs/30 PR L5).
  * 50. The Advocate is built for Act III, and its Act II Resolution card is applied (docs/30 PR L6).
  * 51. The Believer is built for Act III, and its Act II Resolution card is applied (docs/30 PR L7).
+ * 52. The Warden is built for Act III, and its Act II Resolution card is applied (docs/30 PR L8).
  */
-export const RULES_VERSION = 51
+export const RULES_VERSION = 52
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

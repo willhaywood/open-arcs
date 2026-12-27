@@ -264,6 +264,12 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
               control.fief.vassals.map((f) => <Mark key={f} color={f} />)
             )}
           </div>
+          {control.fief.feast ? (
+            <div className="sys-tip-row">
+              <span className="sys-tip-label">Feast Day</span>
+              No harm between players
+            </div>
+          ) : null}
         </>
       ) : null}
     </>

@@ -31,8 +31,8 @@
  *     stood before it, and one action is one harm, however many Vassals it reaches.
  *   - **"All the Fief's cities"** is one Outrage for each type of planet there with a city.
  *
- * The Resolution card is `WARDEN_ACT_TWO.resolve`. The cards it names are Act III's, so neither side
- * of it is applied yet (`effects.ts`).
+ * The Resolution card is `WARDEN_ACT_TWO.resolve`. The cards it carries into Act III are
+ * `warden-cards.ts`, and the Warden kept for that act is `feudal-courts.ts`.
  *
  * This file imports none of `laws.ts`, `court.ts`, `events.ts`, `fates.ts` or `module.ts`: they
  * import it.
@@ -177,9 +177,11 @@ export function vassalsIn(state: GameState, cluster: number): FactionId[] {
  * and a city replaced counts as removed (the official FAQ): battle, Ruthless, Annex, Prune, Song of
  * Freedom, a Summit's cede, a broken world, the Intermission and a Flagship gained each remove one,
  * and no one rule does it for them, so it is looked for after every step.
+ *
+ * Its Court token, in Act III, goes back with it (the errata, `feudal-courts.ts`).
  */
 export function settleSeats(state: GameState, next: Continue): RuleResult | undefined {
-  const { seats } = campaignState(state)
+  const { seats, courts } = campaignState(state)
   if (seats === undefined) return undefined
   const gone = Object.entries(seats).filter(([cluster, city]) => {
     const at = city === undefined ? undefined : standsIn(state, city)
@@ -191,7 +193,12 @@ export function settleSeats(state: GameState, next: Continue): RuleResult | unde
     ([cluster, city]) =>
       `The Seat of Cluster ${cluster} was returned with its city: ${parseFigureId(city!).color} is no longer ${LORD_TITLES[Number(cluster)]!.name}`,
   )
-  return { state: withCampaignState(said(state, ...lines), { seats: left }), continue: next }
+  const settled = withCampaignState(said(state, ...lines), { seats: left })
+  const tokens = Object.entries(courts ?? {}).filter(([, cluster]) => gone.some(([of]) => Number(of) === cluster))
+  if (tokens.length === 0) return { state: settled, continue: next }
+  const kept = Object.fromEntries(Object.entries(courts ?? {}).filter(([slot]) => !tokens.some(([at]) => at === slot)))
+  const returned = tokens.map(([, cluster]) => `The Court token of Cluster ${cluster} was returned with its Seat`)
+  return { state: withCampaignState(said(settled, ...returned), { courts: kept }), continue: next }
 }
 
 // --- Setup ---------------------------------------------------------------------------------------
@@ -580,7 +587,16 @@ export const WARDEN_ACT_TWO: FateAct = {
       { kind: 'scrap', cards: [CLAIMS_OF_NOBILITY], named: 'Claims of Nobility' },
       ...(titles.length === 0
         ? []
-        : [{ kind: 'custom' as const, text: `scrap the ${count(titles.length, 'Seat')} not on the map and the matching titles`, cards: titles }]),
+        : [
+            {
+              kind: 'custom' as const,
+              text: `scrap the ${count(titles.length, 'Seat')} not on the map and the matching titles`,
+              cards: titles,
+              // Only Claims of Nobility, scrapped above, places a Seat, so none of these comes
+              // back.
+              apply: (table: GameState) => table,
+            },
+          ]),
       { kind: 'scrap', cards: ['f16-12', 'f16-13', 'f16-14'], named: "Warden's Levy and the 2 Feast Days" },
       { kind: 'to-court-deck', cards: ['f16-15', 'f16-16'], named: 'Skirmishers and Sworn Guardians' },
     ]

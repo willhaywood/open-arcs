@@ -42,6 +42,7 @@ import {
   ROGUE_ADMIRALS,
   contentsOf,
   courtCard,
+  influenceSlots,
   locationOf,
   move,
   moveAll,
@@ -250,7 +251,7 @@ const JOIN = 'campaign/chaos-join'
 export function chaosSecured(state: GameState, faction: FactionId, then: unknown): RuleResult {
   const after: Action = { type: REGENT, faction, card: COMMAND_CHAOS, then }
   const agent = contentsOf(state.figures, Location.reserve(faction)).some((id) => parseFigureId(id).piece === 'Agent')
-  const slots = slotsInCourt(state).filter((n) => contentsOf(state.courtCards, CourtPile.slot(n)).length > 0)
+  const slots = influenceSlots(state, faction)
   if (!agent || slots.length === 0) {
     const why = agent ? 'the Court has no card to influence' : `${faction} has no agent in supply to influence with`
     return { state: said(state, `Command Chaos: ${why}`), continue: C.then(after) }

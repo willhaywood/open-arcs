@@ -29,6 +29,7 @@ import {
   metric,
   GOLEM_HEARTH,
   PIRATE_HOARD,
+  WARDENS_LEVY,
   WELL_OF_EMPATHY,
   outragedResources,
   parseFigureId,
@@ -76,6 +77,7 @@ import { useState } from 'react'
 import { eatenTokens } from '../blight-hunger.js'
 import { fateArt } from '../campaign-art.js'
 import { FINAL_OBJECTIVE_WINS, fateSheet, grandMet, grandPays, stackLine } from '../fates.js'
+import { leviedTokens } from '../feudal-courts.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
@@ -164,6 +166,8 @@ interface FactionBoard {
   well: readonly TokenArt[]
   /** Campaign only, and only for Blight Hunger's holder: the pieces Blight Crises put on the card. */
   eaten: readonly TokenArt[]
+  /** Campaign only, and only for Warden's Levy's holder: their Vassals' ships on the card. */
+  levied: readonly TokenArt[]
   /**
    * Campaign only, and only for the player to the Pathfinder's right while the Portal is unfound:
    * the Pathfinder whose Clues to the Portal they hold. The planet is secret, and not on any board
@@ -293,6 +297,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     hoard: hoardTokens(state, faction).map((id) => tokenArt(state, id)),
     well: wellTokens(state, faction).map((id) => tokenArt(state, id)),
     eaten: hasLore(state, faction, BLIGHT_HUNGER) ? eatenTokens(state) : [],
+    levied: hasLore(state, faction, WARDENS_LEVY) ? leviedTokens(state) : [],
     clues: cluesHeld(state, faction),
     fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
     monopolies: monopoliesHeld(state, faction),
@@ -866,12 +871,18 @@ function hungerOnCard(eaten: readonly TokenArt[]): OnCard {
   return { tokens: eaten, note: 'Pieces on Blight Hunger, returned after scoring' }
 }
 
-/** What a lore card carries, for the four that carry anything. */
+/** The ships on Warden's Levy, as its card carries them. Nobody raids them. */
+function levyOnCard(levied: readonly TokenArt[]): OnCard {
+  return { tokens: levied, note: 'Ships on the Levy, hit first when its holder attacks' }
+}
+
+/** What a lore card carries, for the five that carry anything. */
 function onLoreCard(id: string, board: FactionBoard): OnCard | undefined {
   if (id === GOLEM_HEARTH) return hearthOnCard(board.hearth)
   if (id === PIRATE_HOARD) return hoardOnCard(board.hoard)
   if (id === WELL_OF_EMPATHY) return wellOnCard(board.well)
   if (id === BLIGHT_HUNGER) return hungerOnCard(board.eaten)
+  if (id === WARDENS_LEVY) return levyOnCard(board.levied)
   return undefined
 }
 

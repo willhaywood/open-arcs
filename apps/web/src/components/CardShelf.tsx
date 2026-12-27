@@ -35,6 +35,7 @@ import { useState } from 'react'
 import { asset } from '../assets.js'
 import { courtArt, shelfParts } from '../court-slot.js'
 import type { CourtSlot } from '../court-slot.js'
+import { courtTokenArt, courtTokenNote, courtTokenWords } from '../feudal-courts.js'
 import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -144,6 +145,12 @@ const COPY: Record<string, { title: string; note: string }> = {
   },
 }
 
+/** The Warden's edict in Act III, whose two answers are an Influence and a Secure. */
+const LORDS = {
+  title: 'Lords Gain Power',
+  note: 'Influence it with an agent from your supply, or secure it with the most agents there.',
+}
+
 /**
  * The part of the engine's prompt the header does not already say.
  *
@@ -158,7 +165,8 @@ function detail(faction: string, prompt: string | undefined, title: string): str
   const text = (prompt ?? '').trim()
   const who = playerName(faction)
   const bare = text.startsWith(who) ? text.slice(who.length).replace(/^\s*(?:[—-]\s*)?/, '') : text
-  return bare === '' || bare.toLowerCase() === title.toLowerCase() ? '' : ` — ${bare}`
+  const rest = bare.startsWith(`${title}: `) ? bare.slice(title.length + 2) : bare
+  return rest === '' || rest.toLowerCase() === title.toLowerCase() ? '' : ` — ${rest}`
 }
 
 /**
@@ -223,7 +231,11 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
   const { items, others, escape } = shelfParts(state, cont)
   if (items.length === 0) return null
 
-  const copy = COPY[items[0]!.action.type] ?? { title: 'Court', note: '' }
+  // The edict Lords Gain Power is one card and what may be done with it, so the card is drawn once
+  // with its answers under it.
+  const edict = escape?.type === 'campaign/lord-pass'
+  const copy = edict ? LORDS : (COPY[items[0]!.action.type] ?? { title: 'Court', note: '' })
+  const actions = items.map((i) => i.action)
 
   return (
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
@@ -237,58 +249,72 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
           </span>
         </div>
 
-        <div className="shelf-items">
-          {items.map(({ action, slot }) => {
-            const id = slot.cardId!
-            return (
-              <div key={`${action.type}-${slot.n}`} className="shelf-slot">
-                <button
-                  className="shelf-item"
-                  title={
-                    // A Bargain's label names who secures and how often you then influence, a
-                    // Recover's, a Teach's or Librarians' the card it attaches, an Armistice's
-                    // whose agent moves, and Blight Panic's that an agent comes back.
-                    action.type === 'campaign/bargain' ||
-                    action.type === 'campaign/recover' ||
-                    action.type === 'campaign/liaison-attach' ||
-                    action.type === 'campaign/teach' ||
-                    action.type === 'campaign/claim-fief' ||
-                    action.type === 'campaign/librarians-draw' ||
-                    action.type === 'campaign/librarians-attach' ||
-                    action.type === 'campaign/armistice-attach' ||
-                    action.type === 'campaign/armistice-move' ||
-                    action.type === 'campaign/storms-attach' ||
-                    action.type === 'campaign/panic-return'
-                      ? String(action['label'] ?? `${copy.title} ${slot.name}`)
-                      : `${copy.title} ${slot.name}`
-                  }
-                  onClick={() => store.apply(action)}
-                >
-                  <img src={courtArt(id, state)} alt={slot.name} />
-                  <span className="shelf-name">{slot.name}</span>
-                  {/* A card recovered onto this one goes with it to whoever secures it. */}
-                  {slot.attached.length > 0 ? (
-                    <span className="shelf-attached">+ {slot.attached.map((a) => a.name).join(', ')}</span>
-                  ) : null}
-                  <Agents slot={slot} />
-                </button>
-                {/*
-                 * The magnifier reads; the card itself acts. Court art carries body text no
-                 * thumbnail can hold, and securing or ransacking is irreversible — so studying a
-                 * card must not be a click on the thing that takes it. Same split as RaidModal.
-                 */}
-                <button
-                  type="button"
-                  className="shelf-read"
-                  title={`Read ${slot.name}`}
-                  onClick={() => setReading(id)}
-                >
-                  ⌕
-                </button>
+        {edict ? (
+          <div className="shelf-items">
+            <div className="shelf-slot">
+              <div className="shelf-item fixed">
+                <CardFace state={state} slot={items[0]!.slot} />
+                <div className="shelf-acts">
+                  {actions.map((a) => (
+                    <button key={a.type} type="button" className="am-act" title={String(a['label'] ?? '')} onClick={() => store.apply(a)}>
+                      {a.type === 'action/secure' ? 'Secure it' : 'Influence it'}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )
-          })}
-        </div>
+              <button type="button" className="shelf-read" title={`Read ${items[0]!.slot.name}`} onClick={() => setReading(items[0]!.slot.cardId!)}>
+                ⌕
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="shelf-items">
+            {items.map(({ action, slot }) => {
+              const id = slot.cardId!
+              return (
+                <div key={`${action.type}-${slot.n}`} className="shelf-slot">
+                  <button
+                    className="shelf-item"
+                    title={
+                      // A Bargain's label names who secures and how often you then influence, a
+                      // Recover's, a Teach's or Librarians' the card it attaches, an Armistice's
+                      // whose agent moves, and Blight Panic's that an agent comes back.
+                      action.type === 'campaign/bargain' ||
+                      action.type === 'campaign/recover' ||
+                      action.type === 'campaign/liaison-attach' ||
+                      action.type === 'campaign/teach' ||
+                      action.type === 'campaign/claim-fief' ||
+                      action.type === 'campaign/librarians-draw' ||
+                      action.type === 'campaign/librarians-attach' ||
+                      action.type === 'campaign/armistice-attach' ||
+                      action.type === 'campaign/armistice-move' ||
+                      action.type === 'campaign/storms-attach' ||
+                      action.type === 'campaign/panic-return'
+                        ? String(action['label'] ?? `${copy.title} ${slot.name}`)
+                        : `${copy.title} ${slot.name}`
+                    }
+                    onClick={() => store.apply(action)}
+                  >
+                    <CardFace state={state} slot={slot} />
+                  </button>
+                  {/*
+                   * The magnifier reads; the card itself acts. Court art carries body text no
+                   * thumbnail can hold, and securing or ransacking is irreversible — so studying a
+                   * card must not be a click on the thing that takes it. Same split as RaidModal.
+                   */}
+                  <button
+                    type="button"
+                    className="shelf-read"
+                    title={`Read ${slot.name}`}
+                    onClick={() => setReading(id)}
+                  >
+                    ⌕
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         {/*
           * Everything else the Ask offers, as labelled buttons: guild alternatives from `withAlts`,
@@ -320,13 +346,34 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
         <p className="da-note">
           {copy.note}
           {noSeatNote(state, items[0]!.action)}
-          {armisticeNote(state, items.map((i) => i.action))}
-          {eaterNote(state, items.map((i) => i.action))} Use the magnifier to read a card without acting on it.
+          {armisticeNote(state, actions)}
+          {eaterNote(state, actions)}
+          {courtTokenNote(state, cont.faction, actions)} Use the magnifier to read a card without acting on it.
         </p>
       </div>
 
       {reading !== null ? <CardZoom state={state} cardId={reading} onClose={() => setReading(null)} /> : null}
     </div>
+  )
+}
+
+/** A card as the shelf draws it: its art, its name, what is on it, and its agents. */
+function CardFace({ state, slot }: { state: GameState; slot: CourtSlot }): JSX.Element {
+  return (
+    <>
+      <img src={courtArt(slot.cardId!, state)} alt={slot.name} />
+      <span className="shelf-name">{slot.name}</span>
+      {/* A card recovered onto this one goes with it to whoever secures it. */}
+      {slot.attached.length > 0 ? (
+        <span className="shelf-attached">+ {slot.attached.map((a) => a.name).join(', ')}</span>
+      ) : null}
+      {slot.court === undefined ? null : (
+        <span className="shelf-court" title={courtTokenWords(state, slot.court)}>
+          <img src={courtTokenArt(slot.court)} alt={`The Court token of Cluster ${slot.court}`} />
+        </span>
+      )}
+      <Agents slot={slot} />
+    </>
   )
 }
 
