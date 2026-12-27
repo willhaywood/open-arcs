@@ -39,7 +39,7 @@
 import { CourtPile, courtCard, securedCards } from './court.js'
 import { Location, parseFigureId } from './ids.js'
 import type { FactionId } from './ids.js'
-import { ANCIENT_HOLDINGS, GUILD_LOYALTY, hasLore } from './lore.js'
+import { ADVOCATE_GUILD_LOYALTY, ANCIENT_HOLDINGS, GUILD_LOYALTY, hasLore } from './lore.js'
 import { RESOURCES } from './resources.js'
 import type { Resource } from './resources.js'
 import { ResourceSlot, parseResourceToken } from './resources.js'
@@ -129,13 +129,14 @@ export function provokeOutrage(
    *   - a **Loyal** guild stays ("If you Provoke Outrage, keep this card"), which is the first
    *     clause on all five Loyal cards;
    *   - a card the campaign marks `keptOnOutrage`, its Sycophants, stays for the same words;
-   *   - **Guild Loyalty** (lore29, one of the two fan-made cards) keeps all of them.
+   *   - **Guild Loyalty** keeps all of them: lore29, one of the two fan-made cards, and the
+   *     campaign's own card of that name.
    *
    * Only guild cards go, and only of the outraged suit; Vox cards are already discarded on use.
    */
   let courtCards = state.courtCards
   const lost: string[] = []
-  if (!hasLore(state, faction, GUILD_LOYALTY)) {
+  if (!keepsGuilds(state, faction)) {
     for (const id of securedCards(state, faction)) {
       const card = courtCard(id)
       if (card.kind !== 'guild' || card.suit !== r || card.loyal === true || card.keptOnOutrage === true) continue
@@ -163,6 +164,10 @@ export function provokeOutrage(
   // And what a mode does when a player provokes one: the campaign's Sycophants (`RuleHooks`).
   return state.hooks.outrageProvoked?.(next, faction, r) ?? next
 }
+
+/** Whether `faction` holds a Guild Loyalty, the fan-made one or the Advocate's for Act III. */
+const keepsGuilds = (state: GameState, faction: FactionId): boolean =>
+  hasLore(state, faction, GUILD_LOYALTY) || hasLore(state, faction, ADVOCATE_GUILD_LOYALTY)
 
 function agentInSupply(figures: GameState['figures'], faction: FactionId): string | undefined {
   return contentsOf(figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')

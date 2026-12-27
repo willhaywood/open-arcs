@@ -2163,7 +2163,7 @@ export function canMustSecureInfluence(state: GameState, faction: FactionId): bo
   )
 }
 
-function canSecure(state: GameState, faction: FactionId, n: number): boolean {
+export function canSecure(state: GameState, faction: FactionId, n: number): boolean {
   const card = cardInSlot(state, n)
   if (card === undefined) return false
   const mine = agentsOn(state, n, faction).length

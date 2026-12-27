@@ -188,6 +188,13 @@ export const BLIGHT_FURY = 'f13-04'
 export const BLIGHT_HUNGER = 'f13-13'
 
 /**
+ * Guild Loyalty, the lore of an Advocate kept for Act III: its holder discards no Guild cards when
+ * they Provoke Outrage. The fan-made card of that name (`GUILD_LOYALTY`) does the same, so both are
+ * read in one place (`keepsGuilds`).
+ */
+export const ADVOCATE_GUILD_LOYALTY = 'f04-24'
+
+/**
  * Lore from the campaign's Fate sets. It is not in `LORE`, so it is in no draft and no deck: a
  * fate gives a card to its player. It is listed here because a held lore card has to have a name.
  */
@@ -213,6 +220,7 @@ export const FATE_LORE: readonly LoreCard[] = [
   lore(SOWER_OF_DIVISION, 'Sower of Division', 'fate'),
   lore(BLIGHT_FURY, 'Blight Fury', 'fate'),
   lore(BLIGHT_HUNGER, 'Blight Hunger', 'fate'),
+  lore(ADVOCATE_GUILD_LOYALTY, 'Guild Loyalty', 'fate'),
 ]
 
 const BY_ID = new Map([...LORE, ...FATE_LORE].map((c) => [c.id, c]))

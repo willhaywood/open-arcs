@@ -36,6 +36,8 @@ import {
   Continue as C,
   CourtPile,
   EMPIRE_FALLS,
+  GUILDS_WITHDRAW,
+  GUILD_FAIR,
   IMPERIAL_COUNCIL,
   IMPERIAL_DEFECTORS,
   MASS_UPRISING,
@@ -98,6 +100,7 @@ import { empireFalls } from './steward-cards.js'
 import { defectorsCrisis, defectorsSecured, uprisingCrisis } from './admiral-cards.js'
 import { chaosCrisis, chaosSecured } from './command-chaos.js'
 import { armisticeSecured } from './commonwealth.js'
+import { Withdraw, fairCrisis, fairSecured, withdrawCrisis } from './guildmasters.js'
 import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
@@ -667,6 +670,12 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
     case MASS_UPRISING:
       // The Admiral's printing: every damaged ship, then buried (`admiral-cards.ts`).
       return { state: buryFromRow(uprisingCrisis(opened), slot), continue: C.then(report) }
+    case GUILD_FAIR:
+      // The Advocate's two for Act III: Guild cards secured, and Guild cards buried
+      // (`guildmasters.ts`).
+      return fairCrisis(opened, { type: 'campaign/bury-slot', slot, then: report })
+    case GUILDS_WITHDRAW:
+      return withdrawCrisis(opened, { type: 'campaign/bury-slot', slot, then: report })
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1111,7 +1120,9 @@ export function buriesWhenDone(action: Action): boolean {
     card === BLIGHT_LOOMS ||
     card === BLIGHT_PANIC ||
     card === GUILD_STRUGGLE ||
-    card === EMPIRE_FALLS
+    card === EMPIRE_FALLS ||
+    card === GUILD_FAIR ||
+    card === GUILDS_WITHDRAW
   )
 }
 
@@ -1147,6 +1158,13 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       // "When Secured: Rivals resolve the Crisis."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)
       return { state, continue: C.then(Fiasco(rivals, done(faction, card, then))) }
+    }
+    case GUILD_FAIR:
+      return fairSecured(state, faction, done(faction, card, then))
+    case GUILDS_WITHDRAW: {
+      // "When Secured: Each Rival must bury 1 Guild card."
+      const rivals = state.initiativeOrder.filter((f) => f !== faction)
+      return { state, continue: C.then(Withdraw(rivals, done(faction, card, then))) }
     }
     case SONG_OF_FREEDOM:
       return songSecured(state, faction, then)

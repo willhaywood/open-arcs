@@ -148,6 +148,18 @@ export const BLIGHT_HUNTERS = 'f13-05'
 export const BLIGHT_REAPERS = 'f13-06'
 export const BLIGHT_PURGE = 'f13-07'
 export const BLIGHT_PANIC = 'f13-10'
+/**
+ * The cards the Advocate's Act II Resolution card carries into Act III (docs/30 section 5.2). Guild
+ * Fair secures cards and Guilds Withdraw buries them, and a Guildmasters steals one as its holder
+ * declares, so all of them are the mode's to resolve.
+ */
+export const GUILD_FAIR = 'f04-16'
+export const MATERIAL_GUILDMASTERS = 'f04-17'
+export const FUEL_GUILDMASTERS = 'f04-18'
+export const WEAPONS_GUILDMASTERS = 'f04-19'
+export const RELIC_GUILDMASTERS = 'f04-20'
+export const PSIONIC_GUILDMASTERS = 'f04-21'
+export const GUILDS_WITHDRAW = 'f04-22'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -518,6 +530,12 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Blight Speaker's (f13-03), into Act III.
   guild(BLIGHT_HUNTERS, 'Blight Hunters', 'Weapon', 2),
   guild(BLIGHT_REAPERS, 'Blight Reapers', 'Material', 2),
+  // The Advocate's (f04-15), into Act III. The card names Weapon's Guildmasters "Weapons".
+  guild(MATERIAL_GUILDMASTERS, 'Material Guildmasters', 'Material', 3),
+  guild(FUEL_GUILDMASTERS, 'Fuel Guildmasters', 'Fuel', 3),
+  guild(WEAPONS_GUILDMASTERS, 'Weapons Guildmasters', 'Weapon', 3),
+  guild(RELIC_GUILDMASTERS, 'Relic Guildmasters', 'Relic', 3),
+  guild(PSIONIC_GUILDMASTERS, 'Psionic Guildmasters', 'Psionic', 3),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -577,6 +595,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   { ...imperialDefectors, id: 'f07-16', printingOf: IMPERIAL_DEFECTORS },
   printing('f07-17', MASS_UPRISING),
   printing('f07-18', MASS_UPRISING),
+  // The Advocate's (f04-15), into Act III: one for each side of the card.
+  vox(GUILD_FAIR, 'Guild Fair'),
+  vox(GUILDS_WITHDRAW, 'Guilds Withdraw'),
 ]
 
 /**

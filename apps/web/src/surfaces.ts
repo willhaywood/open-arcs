@@ -621,6 +621,10 @@ const MODAL = [
   'campaign/liaison-take',
   'campaign/overseers-take',
   'campaign/struggle-give',
+  // Campaign: the Guild card a Guildmasters steals, and the one Guilds Withdraw has a player bury
+  // (`guildmasters.ts`), both drawn as the cards.
+  'campaign/guildmasters-steal',
+  'campaign/withdraw-bury',
   // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
   'campaign/pirate-stash',
   // Campaign: whether a Weapon Arsenal Keepers' holder took goes onto the card. Two labels.

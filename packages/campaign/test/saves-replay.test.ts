@@ -116,6 +116,8 @@ import {
   keepersRebuke,
   finalRanking,
   grandResults,
+  guildSupremacy,
+  resolutionOf,
   hostingBanners,
   pacifiable,
   heroOutrages,
@@ -210,7 +212,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2330,6 +2332,42 @@ describe('the Magnate\'s saves', () => {
       .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
       .find((x) => x !== before && x.length > 0)!
     expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power]).toEqual(['red', 1, 4])
+  })
+
+  it('the Advocate in Act III: the setup, a steal, Guild Fair, the grand ambitions, and Guilds Withdraw', () => {
+    const asked = (file: string) => {
+      const { result } = load(file)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction }
+    }
+    const setup = asked('guild-supremacy-setup.json')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Advocate: Consolidate Guild Supremacy')))!
+    expect([begun.act, objectiveOf(begun, 'red'), guildSupremacy(begun)]).toEqual([3, undefined, true])
+
+    const steal = asked('guild-supremacy-steal.json')
+    expect(steal.actions.map((a) => a.type)).toEqual(['campaign/guildmasters-steal', 'action/skip'])
+    const [taken] = steal.actions
+    const after = applyExternal(steal.result, taken!, registry).state
+    expect(securedCards(steal.result.state, 'red')).toContain(taken!['stolen'])
+    expect(securedCards(after, steal.faction)).toContain(taken!['stolen'])
+
+    const fair = campaignState(asked('guild-supremacy-fair.json').result.state).step
+    expect(fair?.kind === 'court' ? fair.lines.join() : '').toMatch(/players secure every Guild card they can.* secured /)
+
+    for (const [file, met, power] of [['one', 1, 3], ['both', 2, 4]] as const) {
+      const chapter = asked(`guild-supremacy-${file}.json`)
+      const before = grandResults(chapter.result.state)
+      const [result] = chapter.actions
+        .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
+        .find((x) => x !== before && x.length > 0)!
+      expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power]).toEqual(['red', met, power])
+    }
+
+    const withdraw = asked('guild-supremacy-withdraw.json')
+    expect(withdraw.actions.map((a) => a.type)).toEqual(Array(3).fill('campaign/withdraw-bury'))
+    expect(resolutionOf(withdraw.result.state, 'red', 2)?.completed).toBe(false)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

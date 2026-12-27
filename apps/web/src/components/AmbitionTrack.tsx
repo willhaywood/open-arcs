@@ -41,6 +41,7 @@ import {
   monopoliesInPlay,
   monopolist,
   placedConspiracies,
+  guildSupremacy,
   warProfiteering,
 } from '@arcs/campaign'
 import {
@@ -76,6 +77,7 @@ import { CommonwealthMark } from './CommonwealthMark.js'
 import { Conspiracy, conspiracyTip, seesConspiracies } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
+import { GuildSupremacyPanel } from './GuildSupremacy.js'
 import { MartialLawPanel } from './MartialLaw.js'
 import { WarProfiteer } from './WarProfiteer.js'
 import { Watching } from './Watching.js'
@@ -145,7 +147,8 @@ export function warlordTip(state: GameState): string {
     const weapons = all - trophies
     return `${playerName(f)} ${all} (${trophies} ${trophies === 1 ? 'Trophy' : 'Trophies'}, ${weapons} Weapon${weapons === 1 ? '' : 's'})`
   })
-  return `War Profiteering: Warlord counts the Weapons a player has with their Trophies, Guild cards among them. Now: ${counts.join(', ')}.`
+  const twice = guildSupremacy(state) ? ', each Guild card as 2' : ''
+  return `War Profiteering: Warlord counts the Weapons a player has with their Trophies, Guild cards among them${twice}. Now: ${counts.join(', ')}.`
 }
 
 /**
@@ -473,7 +476,7 @@ export function AmbitionTrack({
   /*
    * The Empire sheet's door, in Imperial purple as on the First Regent's standing tag. It was a
    * toolbar button; down here it costs the header nothing (docs/10 section 2ca). Under it, while
-   * the law is in force, is Martial Law's reminder card.
+   * the law is in force, is the reminder card of Martial Law, and of Guild Supremacy.
    */
   const empire =
     onEmpire === undefined ? null : (
@@ -482,6 +485,7 @@ export function AmbitionTrack({
           Empire
         </button>
         <MartialLawPanel state={state} />
+        <GuildSupremacyPanel state={state} />
       </>
     )
 

@@ -193,6 +193,10 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['campaign/advocate-name', 'campaign/advocate-give', 'campaign/advocate-keep']) {
       expect(lone(type), type).toBe('modal')
     }
+    // What it carries into Act III: a Guildmasters' steal, and Guilds Withdraw's bury.
+    for (const type of ['campaign/guildmasters-steal', 'campaign/withdraw-bury']) {
+      expect(lone(type), type).toBe('modal')
+    }
     // The kept Believer's Set Doctrine: the two sides of the Doctrine card.
     expect(lone('campaign/doctrine')).toBe('modal')
     // The Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.

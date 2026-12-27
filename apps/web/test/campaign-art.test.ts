@@ -182,6 +182,11 @@ describe('campaign art', () => {
       'f05/f05-20a.webp',
       'f05/f05-20b.webp',
     ])
+    // The Advocate's: what its Act II Resolution card brings, then its Act III lore and law.
+    expect(asked.filter((f) => /^f04\//.test(f)).slice(-11)).toEqual([
+      ...['f04-16', 'f04-17', 'f04-18', 'f04-19', 'f04-20', 'f04-21', 'f04-22'].map((id) => `f04/${id}.webp`),
+      ...['f04-24', 'f04-25', 'f04-23a', 'f04-23b'].map((id) => `f04/${id}.webp`),
+    ])
     const kept = ['f01/f01-13', 'f04/f04-13', 'f04/f04-14', 'f05/f05-13', 'f05/f05-14', 'f06/f06-16', 'f06/f06-17']
     // The Believer's: Set Doctrine, both sides of the Doctrine card, and Doctrinal Faith.
     kept.push('f08/f08-21', 'f08/f08-22a', 'f08/f08-22b', 'f08/f08-23')

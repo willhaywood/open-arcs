@@ -102,7 +102,8 @@ function table(players = 4): GameState {
   for (const f of seats) for (const id of securedCards(r.state, f)) courtCards = move(courtCards, id, CourtPile.discard())
   const state = { ...r.state, resources, courtCards, act: 3, chapter: 1, declared: [], ruleChain: [...r.state.ruleChain, 'test-terminal'] }
   return withCampaignState(state, {
-    fates: { ...campaignState(state).fates, red: 'guardian' },
+    // White is no kept fate with grand ambitions, whose Power would be beside what is tested.
+    fates: { ...campaignState(state).fates, red: 'guardian', white: 'naturalist' },
     objectives: {},
     regents: [],
     firstRegent: undefined,

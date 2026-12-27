@@ -611,6 +611,17 @@ describe('the Advocate kept for Act II', () => {
       ["Advocate's Demand", 'f04/f04-13.webp', 'an edict in the rules booklet'],
       ['Guild Negotiations', 'f04/f04-14.webp', 'a rule of the Summit, for every player'],
     ])
+    // What the Resolution card does, completed and failed.
+    const completed = 'into the Court at the end of Act II, with the objective complete'
+    expect(faces.slice(5, 12)).toEqual([
+      ['Guild Fair', 'f04/f04-16.webp', completed],
+      ['Material Guildmasters', 'f04/f04-17.webp', completed],
+      ['Fuel Guildmasters', 'f04/f04-18.webp', completed],
+      ['Weapons Guildmasters', 'f04/f04-19.webp', completed],
+      ['Relic Guildmasters', 'f04/f04-20.webp', completed],
+      ['Psionic Guildmasters', 'f04/f04-21.webp', completed],
+      ['Guilds Withdraw', 'f04/f04-22.webp', 'into the Court at the end of Act II, with the objective failed'],
+    ])
     const html = renderToStaticMarkup(createElement(PlayerBoards, { state: advocate(), current: 'white' }))
     expect(html).toContain('5/12')
     // Neither is an Act I Advocate's.

@@ -260,6 +260,8 @@ export {
   warProfiteering,
 } from './monopolies.js'
 export { PLANETS_TO_HOLD, planetsHeld, shipsOnMap } from './monopoly-on-force.js'
+export { GUILD_SUPREMACY, guildSuits, guildSupremacy, guildsInCourt } from './guild-supremacy.js'
+export { GUILDMASTERS, stealableGuilds } from './guildmasters.js'
 // Grand ambitions, and the Hegemon kept for Act III, the first fate with them.
 export { GRAND_POWER, grandAmbitionsNow, grandChapter, grandPower, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
 export type { GrandAmbition } from './grand-tests.js'

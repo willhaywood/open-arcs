@@ -418,6 +418,13 @@ In `martial-law-bound.json` move from the system the table names, and no questio
 Imperial ships there, as Martial Law binds the player. `martial-law-uprising.json` is the Crisis
 of Mass Uprising, and in `martial-law-one.json` the answer the table names ends the chapter.
 
+The `guild-supremacy-` games are games of three with the Advocate, red, in Act II. In all but the
+last they completed the objective of both acts and kept the fate: in `guild-supremacy-setup.json`
+the next click sets them up for Act III. In `guild-supremacy-steal.json` pick a Guild card to
+steal, or none, for an ambition just declared. `guild-supremacy-fair.json` is the Crisis of Guild
+Fair, and in `guild-supremacy-one.json` and `guild-supremacy-both.json` the answer the table names
+ends the chapter. In `guild-supremacy-withdraw.json` they failed: pick a Guild card to bury.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -654,6 +661,12 @@ of Mass Uprising, and in `martial-law-one.json` the answer the table names ends 
 | `martial-law-bound.json` | red Admiral, yellow Magnate, blue Advocate | Act III, chapter 4: the turn of yellow, a Regent whom Martial Law binds, with ships beside Imperial ships in 5-Arrow | 173 | 1390 |
 | `martial-law-uprising.json` | red Admiral, yellow Magnate, blue Advocate | Act III, chapter 4: the Court Crisis of Mass Uprising, which destroyed every damaged ship on the map | 173 | 1390 |
 | `martial-law-one.json` | red Admiral, yellow Magnate, blue Advocate | the end of Act III, chapter 3: yellow's End turn (forfeit 1) scores it, and red, the Admiral, fulfills one grand ambition for 4 Power | 173 | 1284 |
+| `guild-supremacy-setup.json` | red Advocate, yellow Magnate, blue Steward | Act III's setup in a game of three: red's Continue sets up red, the Advocate, whose Act II objective is complete | 93 | 868 |
+| `guild-supremacy-steal.json` | red Advocate, yellow Magnate, blue Steward | Act III, chapter 2: blue declared, and may steal Mining Interest from red with Material Guildmasters | 93 | 1066 |
+| `guild-supremacy-fair.json` | red Advocate, yellow Magnate, blue Steward | Act III, chapter 4: the Court Crisis of Guild Fair, which had Guild cards secured | 93 | 1331 |
+| `guild-supremacy-one.json` | red Advocate, yellow Magnate, blue Steward | the end of Act III, chapter 2: yellow's Move 2 ships to 5-Arrow scores it, and red, the Advocate, fulfills one grand ambition for 3 Power | 93 | 1084 |
+| `guild-supremacy-both.json` | red Advocate, yellow Magnate, blue Steward | the end of Act III, chapter 1: yellow's End turn (forfeit 1) scores it, and red, the Advocate, fulfills both grand ambitions for 4 Power | 93 | 965 |
+| `guild-supremacy-withdraw.json` | red Advocate, yellow Magnate, blue Steward | Act III, chapter 4: the Court Crisis of Guilds Withdraw, with blue to bury one of 3 Guild cards | 93 | 1514 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.
