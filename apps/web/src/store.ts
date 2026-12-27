@@ -45,7 +45,7 @@ import type { GameLink } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
-import { buildGameHistory, chapterFollows, scoringReport } from './chapter-report.js'
+import { ScoringWatch, buildGameHistory, chapterFollows, scoringOpen } from './chapter-report.js'
 import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
@@ -254,11 +254,14 @@ class GameStore {
   /*
    * Chapter scoring happens inside a single engine step — the milestone never surfaces as a
    * continue — so the store watches for the boundary itself: every path that moves the position
-   * hands its before/after pair to `detectInterlude`. Presentation only, like the bot events:
-   * nothing here reaches the journal.
+   * hands its before/after pair to `detectInterlude`. A scoring in Act III that asks a player
+   * something is told once they have answered (`ScoringWatch`). Presentation only, like the bot
+   * events: nothing here reaches the journal.
    */
   interlude: Interlude | null = null
   private interludeVersion = 0
+  /** Made anew with each game opened, so that one's scoring is never told in another. */
+  private scoring = new ScoringWatch()
   getInterludeSnapshot = (): number => this.interludeVersion
 
   private openInterlude(v: Interlude): void {
@@ -328,17 +331,20 @@ class GameStore {
 
   /** The chapter's or the game's end between two positions, as the screen it calls for. */
   private boundaryCrossed(prev: RuleResult, next: RuleResult): Interlude | null {
+    if (this.options !== null && scoringOpen(prev) && !this.scoring.waiting) {
+      this.scoring = ScoringWatch.replayed(this.options, prev.state.journal, this.registry)
+    }
+    const scored = this.scoring.step(prev, next)
     if (next.state.isOver && !prev.state.isOver) return { kind: 'gameOver' }
     if (betweenActs(next.continue) && !betweenActs(prev.continue)) return { kind: 'actOver' }
     // An act's last chapter is told with the act's end, after what the Intermission asks.
-    const report = scoringReport(prev.state, next.state)
-    if (report !== null && chapterFollows(prev.state, next)) {
+    if (scored !== null && chapterFollows(scored.from, next)) {
       // The hold is enforced by the caller, not left to chance: any timer already armed when
       // the boundary is crossed would play a move under the screen.
       return {
         kind: 'chapter',
-        report,
-        prevState: prev.state,
+        report: scored.report,
+        prevState: scored.from,
       }
     }
     return null
@@ -554,6 +560,7 @@ class GameStore {
         joined = true
         this.takeBackList = history
         this.play(options)
+        this.scoring = new ScoringWatch()
         this.result = result
         this.generation += 1
         this.botEvents = []
@@ -662,6 +669,7 @@ class GameStore {
     // A new game keeps the rules it begins under, so its save replays after they change.
     const recorded = recordRulesVersion(options)
     this.play(recorded)
+    this.scoring = new ScoringWatch()
     this.generation += 1
     this.result = startGame(recorded, this.registry)
     this.botEvents = []
@@ -859,6 +867,7 @@ class GameStore {
     this.forgetBotTurn()
     const { options, result } = loadGame(json, this.registry)
     this.play(options)
+    this.scoring = new ScoringWatch()
     this.result = result
     this.botEvents = []
     this.clearInterlude()

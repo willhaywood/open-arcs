@@ -93,6 +93,7 @@ import {
   MEMBER_TITLES,
   UNIONS,
 } from './commonwealth.js'
+import { GOLEMS_SATE_THEIR_APPETITE } from './consume-lore.js'
 import { DOCTRINAL_FAITH, DOMINANT_FAITH, REPRESSED_FAITH, SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
@@ -414,12 +415,23 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       objective: "Collect the Galaxy's Knowledge",
       cards: [LIBRARIANS],
       summits: [{ id: KNOWLEDGE_SET_FREE, name: 'Knowledge Set Free' }],
+      // What its Act II Resolution card carries into Act III (`golem-worship.ts`).
+      toCourt: ['f05-17', 'f05-18', 'f05-19'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective complete',
+      })),
       advances: [
         '2 for each lore card secured',
         '1 for each lore card a rival gives them in Negotiations',
         '1 for each rival with fewer lore cards, at the end of a chapter',
       ],
       when: 'at any time',
+    },
+    last: {
+      objective: 'Consume Dangerous Lore',
+      cards: [],
+      edicts: [{ id: GOLEMS_SATE_THEIR_APPETITE, name: 'Golems Sate Their Appetite' }],
     },
   },
   partisan: {

@@ -16,7 +16,7 @@
  * Presentation-only throughout: nothing here writes state or touches the journal.
  */
 
-import { COMMONWEALTH, FATE, actPowerOf, commonwealthOn, finalRanking, fateOf, grandResults, keepsBy, objectiveOf, resolutionOf } from '@arcs/campaign'
+import { COMMONWEALTH, FATE, actPowerOf, commonwealthOn, finalRanking, fateOf, grandChoosing, grandResults, keepsBy, objectiveOf, resolutionOf } from '@arcs/campaign'
 import type { Act, FateId, GrandResult } from '@arcs/campaign'
 import {
   ADDED_AMBITIONS,
@@ -348,6 +348,58 @@ export function scoringReport(prev: GameState, next: GameState): ChapterReport |
 }
 
 /**
+ * Campaign: whether a chapter's scoring waits on a player, in Act III: the Caretaker, who chooses
+ * whether to fulfill their grand ambitions, or the Redeemer, who scraps Relics. What the chapter
+ * paid is not all known until they have answered.
+ */
+export function scoringOpen({ state, continue: c }: RuleResult): boolean {
+  if (grandChoosing(state)) return true
+  return c.kind === 'ask' && c.actions.some((a) => (a['then'] as Action | undefined)?.type === 'ambition/check-win')
+}
+
+/** A chapter's scoring once it is done: the state it began from, and its report. */
+export interface Scoring {
+  readonly from: GameState
+  readonly report: ChapterReport
+}
+
+/**
+ * Follows a game step by step, and tells each chapter's scoring once: at its step, or, where a
+ * player is asked something in it, at the step that answers the last of the questions.
+ */
+export class ScoringWatch {
+  private from: GameState | undefined
+
+  /**
+   * A watch brought to the end of a journal, for a game that is taken up in the middle of a
+   * scoring: a save, a page opened again, or an answer taken back once the chapter was told.
+   */
+  static replayed(options: NewGameOptions, journal: readonly string[], registry: RuleRegistry): ScoringWatch {
+    const watch = new ScoringWatch()
+    let result: RuleResult = startGame(options, registry)
+    for (const encoded of journal) {
+      const prev = result
+      result = applyExternal(prev, decodeAction(encoded), registry)
+      watch.step(prev, result)
+    }
+    return watch
+  }
+
+  /** Whether it has a scoring's start in hand, and waits for its last answer. */
+  get waiting(): boolean {
+    return this.from !== undefined
+  }
+
+  step(prev: RuleResult, next: RuleResult): Scoring | null {
+    const from = scoringOpen(prev) ? this.from : prev.state
+    this.from = scoringOpen(next) ? from : undefined
+    if (from === undefined || this.from !== undefined) return null
+    const report = scoringReport(from, next.state)
+    return report === null ? null : { from, report }
+  }
+}
+
+/**
  * Every chapter's report, rebuilt by replaying the journal from the start.
  *
  * Replayed on demand rather than accumulated as the game runs: the store would otherwise have
@@ -361,13 +413,14 @@ export function buildGameHistory(
   registry: RuleRegistry,
 ): GameHistory {
   let result: RuleResult = startGame(options, registry)
+  const watch = new ScoringWatch()
   const chapters: ChapterReport[] = []
   const acts: GameHistory['acts'][number][] = []
   for (const encoded of journal) {
     const prev = result
     result = applyExternal(prev, decodeAction(encoded), registry)
-    const scored = scoringReport(prev.state, result.state)
-    if (scored !== null) chapters.push(scored)
+    const scored = watch.step(prev, result)
+    if (scored !== null) chapters.push(scored.report)
     // The stop between two acts is the last the state holds of the first. A base game is act 0.
     if (prev.state.act >= 1 && result.state.act !== prev.state.act) acts.push(actResult(prev.state))
   }

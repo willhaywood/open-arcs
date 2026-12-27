@@ -40,11 +40,12 @@ const FLAGSHIP_COLUMN: Readonly<Record<Slot, number>> = {
 const FLAGSHIP_ROW: Readonly<Record<Row, number>> = { armor: 0.248, upgrade: 0.6 }
 
 /**
- * What an ask offers on a Flagship board. Its player is offered a city or a starport for each
- * slot open to a Build, each damaged piece a Repair could mend, and each piece Living Structures
- * could Prune. The Protector Golem's holder is offered the damaged pieces of every board. In a
- * battle, whoever places the hits is offered the pieces one may land on, in the battle window. And
- * as Act III is set up, its player may be offered to Resettle, or to keep, the Flagship itself.
+ * What an ask offers on a Flagship board. Its player is offered a city or a starport for each slot
+ * open to a Build, each damaged piece a Repair could mend, each piece Living Structures could
+ * Prune, and each city Golem Worship could return. The Protector Golem's holder is offered the
+ * damaged pieces of every board. In a battle, whoever places the hits is offered the pieces one may
+ * land on, in the battle window. And as Act III is set up, its player may be offered to Resettle,
+ * or to keep, the Flagship itself.
  */
 export interface FlagshipPicks {
   /** The pieces that may be built in a slot, keyed "crane armor". */
@@ -53,6 +54,8 @@ export interface FlagshipPicks {
   readonly repairs?: ReadonlyMap<string, Action>
   /** The Prune of a piece into the other kind, by its figure id. */
   readonly prunes?: ReadonlyMap<string, Action>
+  /** The return of a city to its player's board, by its figure id: Golem Worship's Crisis. */
+  readonly returns?: ReadonlyMap<string, Action>
   /** The hit on a piece, by its figure id. */
   readonly hits?: ReadonlyMap<string, Action>
   /** Resettle the Flagship, and keep it. */
@@ -68,6 +71,7 @@ export function flagshipPicks(cont: Continue | undefined, faction: FactionId): F
   const builds = new Map<string, Action[]>()
   const repairs = new Map<string, Action>()
   const prunes = new Map<string, Action>()
+  const returns = new Map<string, Action>()
   const resettle = cont.actions.filter((a) => a.type === 'campaign/flagship-resettle' || a.type === 'campaign/flagship-keep')
   if (resettle.length > 0) return cont.faction === faction ? { resettle } : undefined
   for (const a of cont.actions) {
@@ -78,11 +82,11 @@ export function flagshipPicks(cont: Continue | undefined, faction: FactionId): F
       continue
     }
     const repair = a.type === 'action/repair' || a.type === 'campaign/golem-repair' || a.type === 'campaign/unstable-repair'
-    const into = repair ? repairs : a.type === 'action/lore-prune' ? prunes : undefined
+    const into = repair ? repairs : a.type === 'action/lore-prune' ? prunes : a.type === 'campaign/worship-city' ? returns : undefined
     const figure = String(a['figure'])
     if (into !== undefined && parseFigureId(figure).color === faction) into.set(figure, a)
   }
-  return builds.size + repairs.size + prunes.size === 0 ? undefined : { builds, repairs, prunes }
+  return builds.size + repairs.size + prunes.size + returns.size === 0 ? undefined : { builds, repairs, prunes, returns }
 }
 
 /** What a click on a piece does, in words: "Repair the Hull", "Prune the Hull into a starport". */
@@ -90,6 +94,7 @@ function pickLabel(p: BoardPiece, picks: FlagshipPicks): string {
   const name = slotLabel(p.slot, p.row)
   if (picks.repairs?.has(p.id) === true) return `Repair the ${name}`
   if (picks.prunes?.has(p.id) === true) return `Prune the ${name} into a ${p.piece === 'City' ? 'starport' : 'city'}`
+  if (picks.returns?.has(p.id) === true) return `Return the city on the ${name}`
   return `${p.damaged ? 'Destroy' : 'Damage'} the ${name}`
 }
 
@@ -99,9 +104,9 @@ function pickLabel(p: BoardPiece, picks: FlagshipPicks): string {
  * under it.
  *
  * It takes the clicks of the asks that are about it (`picks`): a slot open to a Build shows the
- * pieces that could go up, each a button, and a piece that could be repaired, pruned or hit is one
- * too. Whether to Resettle is two buttons over the whole of it. The map's hint bar names each ask
- * but the hits and carries its way out (`Board`), and the battle window names the hits.
+ * pieces that could go up, each a button, and a piece that could be repaired, pruned, returned or
+ * hit is one too. Whether to Resettle is two buttons over the whole of it. The map's hint bar names
+ * each ask but the hits and carries its way out (`Board`), and the battle window names the hits.
  *
  * Nothing for a player without a Flagship, so a base game's board is as it was.
  */
@@ -135,7 +140,7 @@ export function FlagshipPanel({
         const art = figureArt(faction, p.piece.toLowerCase(), p.damaged)
         if (art === null) return null
         const hit = picks?.hits?.get(p.id)
-        const pick = picks?.repairs?.get(p.id) ?? picks?.prunes?.get(p.id) ?? hit
+        const pick = picks?.repairs?.get(p.id) ?? picks?.prunes?.get(p.id) ?? picks?.returns?.get(p.id) ?? hit
         if (picks !== undefined && pick !== undefined) {
           const does = pickLabel(p, picks)
           return (

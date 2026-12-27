@@ -45,6 +45,7 @@ import {
   memberBuildsIn,
   memberUses,
 } from './commonwealth.js'
+import { taxesTypeless } from './consume-lore.js'
 import { blightMoves, blightTended } from './blight-move.js'
 import {
   attackingBoards,
@@ -380,7 +381,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Not a law: Merchant League lost to a Fuel Outrage takes its resources back to the supply
   // (`magnate.ts`), and Arsenal Keepers lost to a Weapon Outrage its Weapons (`peacekeeper.ts`).
+  // Golems Sate Their Appetite may scrap either (`consume-lore.ts`).
   cardLost: (state, faction, card) => leagueLost(state, faction, card) ?? arsenalLost(state, faction, card),
+
+  // Not a law: once a kept Caretaker has scrapped Gate Stations, a city at a gate has no type and
+  // can still be taxed (`consume-lore.ts`).
+  taxesTypeless,
 
   // Sycophants: "When you Provoke Outrage, ... once per turn you may place 2 fresh ships at a
   // planet of the Outrage type". The offer is noted here and asked by `interrupt`

@@ -23,6 +23,7 @@ import {
   GAIN_MONOPOLIES,
   GUILDS_DECRY_TERROR,
   GUILD_SUPREMACY,
+  GOLEMS_SATE_THEIR_APPETITE,
   IMPERIAL_QUORUM,
   LORDS_GAIN_POWER,
   MARTIAL_LAW,
@@ -269,6 +270,20 @@ export function EmpireSheetBody({
                   name: 'Gain Monopolies',
                   kind: 'Edict',
                   note: "The Magnate's, resolved after the Policy. A player with more than half of a resource takes its Monopoly.",
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, GOLEMS_SATE_THEIR_APPETITE)
+            ? thumb(
+                {
+                  art: fateCardArt(GOLEMS_SATE_THEIR_APPETITE)!,
+                  name: 'Golems Sate Their Appetite',
+                  kind: 'Edict',
+                  note:
+                    "The Caretaker's, resolved after the Policy. Each player scraps a Guild card for each Awake Golem they have, or one " +
+                    'from the Court with agents on it where they have none left. Then every Sleeping Golem wakes.',
                 },
                 ' on',
                 'in force',

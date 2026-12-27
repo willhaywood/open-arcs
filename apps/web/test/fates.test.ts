@@ -675,6 +675,31 @@ describe('the Caretaker kept for Act II', () => {
     expect(html).toContain('f05/f05-14.webp')
     expect(html).toContain('Knowledge Set Free')
   })
+
+  it('has for Act III its edict, and in Act II the cards it may send into the Court there', () => {
+    expect(readInFull('caretaker', 3)).toBe(true)
+    const faces = (act: Act) => fateFaces('caretaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
+    expect(faces(3).slice(0, 4)).toEqual([
+      ['Objective', 'f05/f05-20b.webp', undefined],
+      ['Fate card', 'fate/fate05.webp', undefined],
+      ['Setup', 'f05/f05-20a.webp', undefined],
+      ['Golems Sate Their Appetite', 'f05/f05-21.webp', 'an edict in the rules booklet'],
+    ])
+    // Then what the acts before gave it, less what went into the Court.
+    expect(faces(3).slice(4).map(([label]) => label)).toEqual([
+      'Librarians',
+      'Knowledge Set Free',
+      'Golem Beacon',
+      'Golem Hearth',
+      'Stone-Speakers',
+      'Golems',
+      'Golem Actions',
+    ])
+    const court = 'into the Court at the end of Act II, with the objective complete'
+    expect(faces(2).filter(([label]) => label === 'Golem Worship')).toEqual(
+      ['f05-17', 'f05-18', 'f05-19'].map((id) => ['Golem Worship', `f05/${id}.webp`, court]),
+    )
+  })
 })
 
 describe('the Believer kept for Act II', () => {

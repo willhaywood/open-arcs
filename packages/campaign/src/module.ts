@@ -119,6 +119,7 @@ import {
   performRepair,
   performSeek,
   performWarrior,
+  settleGolems,
   takesAwaken,
 } from './caretaker.js'
 import {
@@ -156,10 +157,12 @@ import {
   perform as performSurvivalist,
   settleBunkerBroken,
 } from './survivalist.js'
-import { scoreGrandAmbitions } from './grand-ambitions.js'
+import { chooseGrandAmbitions, scoreGrandAmbitions } from './grand-ambitions.js'
 import { perform as performHappyHosts, performHosting } from './happy-hosts.js'
 import { arbiterAsk, perform as performJudge } from './judge.js'
 import { forgetKept, keepAsk, perform as performKeptCaptives } from './kept-captives.js'
+import { answerGrand, perform as performConsumeLore } from './consume-lore.js'
+import { perform as performGolemWorship } from './golem-worship.js'
 import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
   judgesAsk,
@@ -356,6 +359,31 @@ function afterScoring(scored: RuleResult): RuleResult {
 }
 
 /**
+ * What a scoring goes on to, its declared ambitions scored and the grand ambitions that are tests
+ * paid (docs/30 section 4.5). The grand ambitions a player chooses to fulfill are asked, one
+ * question at a time, and paid. Then the pieces on Blight Hunger come back, now that every ambition
+ * is scored (`blight-hunger.ts`), and the ships on The Dead Live (`gate-wraith.ts`), and a fate may
+ * have more to do. With nobody to ask, all of it is in the scoring's own action.
+ */
+function afterAmbitions(scored: RuleResult): RuleResult {
+  const { state, continue: next } = scored
+  if (next.kind !== 'then') throw new Error('a scoring goes on to a step')
+  const chosen = chooseGrandAmbitions(state, next.action)
+  if (chosen.asks !== undefined) return { state: chosen.state, continue: chosen.asks }
+  return afterScoring({ ...scored, state: deadReturn(hungerReturn(chosen.state)) })
+}
+
+/**
+ * The Caretaker answered: the next question, or what the scoring goes on to. A Golem that was on a
+ * lore card they scrapped goes to its Rival first, as they may scrap it only if it comes back.
+ */
+function performAnswerGrand(state: GameState, action: Action): RuleResult {
+  const answered = answerGrand(state, action)
+  const then = action['then'] as Action
+  return settleGolems(answered, C.then({ type: 'campaign/grand-choose', then })) ?? afterAmbitions({ state: answered, continue: C.then(then) })
+}
+
+/**
  * A chapter starts as the base game's do, with the chapter's ambition markers set by the act
  * (setup A, p7): the base rules know only Act I's.
  */
@@ -463,6 +491,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performCommandChaos,
   performCommonwealth,
   performFreedom,
+  performConsumeLore,
+  performGolemWorship,
   performWitnessMoves,
   performBlightMoves,
   performJudgesMoves,
@@ -523,13 +553,18 @@ const ACTIONS = {
         if (keep !== undefined) return { state, continue: keep }
         const before = advanceBeforeScoring(state)
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
-        // The pieces on Blight Hunger come back, now that every ambition is scored
-        // (`blight-hunger.ts`), and then the ships on The Dead Live (`gate-wraith.ts`). And the
-        // Conspiracies on them are revealed (`conspirator.ts`).
+        // The Conspiracies on them are revealed (`conspirator.ts`).
         const revealed = revealConspiracies(before, forgetKept(scored.state))
         const granted = scoreGrandAmbitions(before, revealed)
-        return afterScoring({ ...scored, state: deadReturn(hungerReturn(advanceAtScoring(before, granted))) })
+        return afterAmbitions({ ...scored, state: advanceAtScoring(before, granted) })
       }
+      // The Caretaker's two answers, and then the next question (`consume-lore.ts`).
+      case 'campaign/consume-lore':
+      case 'campaign/silence-golem':
+      case 'campaign/grand-decline':
+        return performAnswerGrand(state, action)
+      case 'campaign/grand-choose':
+        return afterAmbitions({ state, continue: C.then(action['then'] as Action) })
       case 'ambition/check-win':
         return performCheckAct(state)
       // The Intermission's steps, in the order they run (`intermission.ts`).

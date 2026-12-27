@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L9 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L10 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -1093,6 +1093,36 @@ Commonwealth stays in `commonwealth.ts`:
   `secure-freedom-tie.json`, `secure-freedom-one.json` and `secure-freedom-both.json`: games of
   three with no option.
 
+**PR L10** (rules version 54), the Caretaker, in `consume-lore.ts`, with Golem Worship in
+`golem-worship.ts`. The Golems stay in `caretaker.ts`:
+
+- **The scoring can now stop to ask.** `GrandAmbition` has an optional `choose`, and
+  `chooseGrandAmbitions` asks each in turn order between the declared ambitions and the grand ones'
+  pay (section 4.5, step 3). The answers are kept in the campaign's state until they are paid. With
+  nothing to ask the scoring stays one action, so older journals replay. The Pirate (L16) uses the
+  same.
+- **The questions are asked only where there is something to scrap**, with what the chapter pays for
+  one and for both. The Golem may go after the lore card, so one Golem is enough for both.
+- **What is on a scrapped card leaves it.** Resources go to the supply. A Golem on Ancient Holdings
+  is discarded as any Golem is, to a Rival with room, and with none back to the Hearth. The pieces
+  on Blight Hunger come back at the end of that same scoring, and the ships on Warden's Levy go
+  home.
+- **After Gate Stations** the cities at gates have no type, and may still be taxed for nothing: the
+  hook `taxesTypeless`, which the engine asks as it offers a Tax.
+- **A scrapped Golem's Unstable card is scrapped at once**, wherever it is. The reference waits for
+  the next refill of the Court.
+- **The edict asks only a player with more Guild cards than Awake Golems.** Any other has no choice,
+  and the log says what went. The slot a card leaves refills before the next Golem is paid for.
+- **Golem Worship's city** may be an Upgrade or Armor on a Flagship board that is a city. The Golem
+  it gives may be the taker's own, or one still at a gate.
+- **On the screen:** the lore cards, the Golems and the edict's Guild cards are windows with the art
+  of each, a Sleeping Golem by its back. The city to return is a click on the map, or on the
+  Flagship board. The chapter report opens after the last answer, also in a game opened between the
+  questions. It opens after the Redeemer's scrap of a Relic too, which it did not before.
+- **Saves:** `consume-lore-setup.json`, `consume-lore-lore.json`, `consume-lore-golem.json`,
+  `consume-lore-guild.json`, `consume-lore-court.json`, `consume-lore-crisis.json` and
+  `consume-lore-secured.json`: games of three with no option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -2075,7 +2105,7 @@ the Golems law already does at an act's setup.
 3. **The lore card** is one in their play area. Resources on it go to the supply (FAQ). The
    reference gives Ancient Holdings' to the Caretaker and handles no other card. The FAQ's three
    after-effects, for Gate Stations, Gate Ports and Green Vault, are built with it. A Golem on a
-   scrapped Ancient Holdings is the fate's PR to settle from the Golems FAQ.
+   scrapped Ancient Holdings is discarded, so it falls Sleeping and goes to a Rival (PR L10).
 4. **A scrapped Golem leaves the game**, and takes its Unstable card with it wherever that is
    (the errata on each Unstable card). The reference tests for it at each Court refill.
 5. **The edict.** Who has Awake Golems is fixed as it begins, as the FAQ fixes Golem Worship. The
@@ -2084,7 +2114,8 @@ the Golems law already does at an act's setup.
    that Court card is scrapped, whoever's, and the slot refills at once. With no such card,
    nothing. Resources on a scrapped Guild card go to the supply.
 
-**Screens.** The two questions at the chapter's end, on the board. The edict's choice of card.
+**Screens.** The two questions at the chapter's end and the edict's choice of card, each in a window
+with the art of what may go (PR L10).
 
 ### 8.6 The Partisan (F6)
 

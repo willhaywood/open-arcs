@@ -182,6 +182,12 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   ),
   'f07-10':
     'In the rolled cluster, every Imperial ship is replaced with a ship of the Outlaw first in turn order, a damaged one with a damaged one. Then the card is buried.',
+  ...Object.fromEntries(
+    ['f05-17', 'f05-18', 'f05-19'].map((id) => [
+      id,
+      'In turn order, each player with any Golems as the Crisis begins returns one of their cities to their player board. Then the card is buried.',
+    ]),
+  ),
   'f07-13':
     'Imperial Officers is taken from whoever has it, or from the Court, and attached to this card, and every Rogue Admirals in the Court discard pile is shuffled into the Court deck. Nothing happens while Imperial Officers is in the Court deck or the discard pile.',
 }

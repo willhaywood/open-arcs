@@ -42,6 +42,7 @@ import { Fragment, useState } from 'react'
 import { asset } from '../assets.js'
 import { POLICY_ART, TITLE_ART, doctrineArt, empireArt, fateArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
+import { tokenArt } from '../golems.js'
 import { useModalDrag } from '../modal-drag.js'
 import { named, playerName } from '../names.js'
 import { store } from '../store.js'
@@ -70,7 +71,11 @@ const CARD_TYPES = [
   'campaign/conspirator-card',
   'campaign/guildmasters-steal',
   'campaign/withdraw-bury',
+  'campaign/consume-lore',
+  'campaign/sate-guild',
 ]
+/** Campaign: a Golem to choose, drawn as its token. */
+const GOLEM_TYPES = ['campaign/silence-golem', 'campaign/worship-take']
 /**
  * Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. Under the
  * Imperial Quorum the Policy is the one to leave, and its card alone is the Imperial Action to take.
@@ -86,7 +91,7 @@ const POLICY_ACT: Readonly<Record<string, string>> = {
 }
 
 /** The ways out of a dialog that are its own: "Skip", "Steal nothing", "Done". */
-const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass', 'campaign/court-token-none']
+const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass', 'campaign/court-token-none', 'campaign/grand-decline']
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -119,6 +124,10 @@ const TITLES: Record<string, string> = {
   'campaign/golem-harvest': 'Harvester Golem',
   'campaign/reap-gain': 'Blight Reapers',
   'campaign/golem-place': 'Golems',
+  'campaign/consume-lore': 'Consume Dangerous Lore',
+  'campaign/silence-golem': 'Silence the Golems',
+  'campaign/sate-guild': 'Golems Sate Their Appetite',
+  'campaign/worship-take': 'Golem Worship',
   'campaign/stone-end': 'Stone-Speakers',
   'campaign/stone-take': 'Stone-Speakers',
   'campaign/spy-give': 'Informants',
@@ -176,6 +185,27 @@ function Who({ faction }: { faction: string }): JSX.Element {
     <span className="am-who" style={{ background: colorOf(faction), color: textOn(faction) }}>
       {playerName(faction)}
     </span>
+  )
+}
+
+/**
+ * A Golem to choose, as the token the table sees: an Awake one by its face, a Sleeping one by the
+ * back that says only that it sleeps. Where it is, or whose, is in its words.
+ */
+export function GolemPicks({ state, picks }: { state: GameState; picks: readonly Action[] }): JSX.Element {
+  return (
+    <div className="am-tiles">
+      {picks.map((a) => {
+        const { src, ring } = tokenArt(state, String(a['golem']))
+        const label = named(String(a['label']))
+        return (
+          <button key={label} type="button" className="am-tile am-golem" title={label} onClick={() => store.apply(a)}>
+            <img className={ring} src={src} alt="" />
+            <span>{label}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -364,7 +394,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
 
   // `vox/done` is the vox cards' own way out ("Skip", "Steal nothing"); it belongs in the footer.
   // So do the Redeemer's "Done", The Arbiter's "Done giving", the Conspirator's "Draw from the Court
-  // deck", a Rival's "Guess nothing" and "Place no Court token".
+  // deck", a Rival's "Guess nothing", "Place no Court token" and the Caretaker's "Scrap no Golem".
   const escapes = cont.actions.filter(
     (a) =>
       (ESCAPES.includes(a.type) || WAYS_DONE.includes(a.type)) &&
@@ -377,6 +407,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
     if (typeof a['captive'] === 'string') captives.set(a['captive'], [...(captives.get(a['captive']) ?? []), a])
   }
   const cards = cont.actions.filter((a) => CARD_TYPES.includes(a.type))
+  const golems = cont.actions.filter((a) => GOLEM_TYPES.includes(a.type))
   // People's Hero shows every Outrage the player has: these are the ones it cannot clear now.
   const hero = tiles.some((a) => a.type === 'campaign/hero-clear')
   const closed = hero ? heroOutrages(state, cont.faction).filter((o) => !o.open) : []
@@ -400,6 +431,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !escapes.includes(a) &&
       !tiles.includes(a) &&
       !cards.includes(a) &&
+      !golems.includes(a) &&
       !demands.includes(a) &&
       !answers.includes(a) &&
       !doctrines.includes(a) &&
@@ -418,7 +450,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? courts[0] ?? levies[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? golems[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? courts[0] ?? levies[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const lay = doctrines.length > 0 && edictInForce(state, SET_LAY_DOCTRINE)
   const title = first === undefined ? 'Choose' : lay ? 'Set Lay Doctrine' : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
@@ -580,6 +612,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                       'Refill the Court with it'
                     ) : a.type === 'campaign/withdraw-bury' ? (
                       'Bury it'
+                    ) : a.type === 'campaign/consume-lore' || a.type === 'campaign/sate-guild' ? (
+                      'Scrap it'
                     ) : (
                       <>
                         {a.type === 'vox/steal-guild' || a.type === 'campaign/guildmasters-steal' ? 'Steal from ' : 'Give to '}
@@ -595,6 +629,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           </div>
         ) : null}
 
+        {golems.length > 0 ? <GolemPicks state={state} picks={golems} /> : null}
         {demands.length > 0 ? <DemandCards state={state} advocate={cont.faction} names={demands} /> : null}
         {answers.length > 0 ? <DemandAnswer state={state} answers={answers} /> : null}
         {doctrines.length > 0 ? <DoctrineSides state={state} sides={doctrines} /> : null}

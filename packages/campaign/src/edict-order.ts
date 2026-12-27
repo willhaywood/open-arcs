@@ -15,6 +15,7 @@ import type { Action, GameState, RuleResult } from '@arcs/engine'
 import { foundriesInForce } from './admiral.js'
 import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { CALL_FOR_ARMISTICE, MASS_CALL_FOR_ARMISTICE } from './commonwealth.js'
+import { GOLEMS_SATE_THEIR_APPETITE } from './consume-lore.js'
 import { SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { LORDS_GAIN_POWER } from './feudal-courts.js'
@@ -41,6 +42,8 @@ const EDICTS: readonly Edict[] = [
   { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
   // Govern the Imperial Reach (`edicts.ts`).
   { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
+  // Golems Sate Their Appetite, the Caretaker's in Act III (`consume-lore.ts`).
+  { number: 10, inForce: (state) => edictInForce(state, GOLEMS_SATE_THEIR_APPETITE), step: 'campaign/golems-appetite' },
   // Judge Sets Agenda, the Judge's in Act III (`judge.ts`).
   { number: 15, inForce: (state) => edictInForce(state, JUDGE_SETS_AGENDA), step: 'campaign/judge-sets-agenda' },
   // Gain Monopolies, the Magnate's in Act II (`monopolies.ts`).
