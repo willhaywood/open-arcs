@@ -501,6 +501,7 @@ const MAP = [
  * "Do not declare".
  *
  * And the kept Founder's Commonwealth Ambition marker, asked as they declare: it goes on that row.
+ * And Breaking the Faith's Ideal, which comes off its row.
  */
 const AMBITIONS_SURFACE = [
   'vox/populist',
@@ -516,6 +517,9 @@ const AMBITIONS_SURFACE = [
   // The Conspirator, refilling the Court: the ambition a Conspiracy goes on, or no refill of theirs.
   'campaign/conspirator-box',
   'campaign/conspirator-draw',
+  // Breaking the Faith, by a Rival who destroyed the Believer's city: an Ideal removed, or none.
+  'campaign/remove-ideal',
+  'campaign/leave-ideals',
 ]
 
 const TRAY = ['action/take', 'action/guild-alt']
@@ -603,7 +607,8 @@ const MODAL = [
   'campaign/advocate-name',
   'campaign/advocate-give',
   'campaign/advocate-keep',
-  // Campaign: Set Doctrine, drawn as the two sides of the Doctrine card (`doctrine.ts`).
+  // Campaign: Set Doctrine and Set Lay Doctrine, drawn as the Doctrine card's two sides
+  // (`doctrine.ts`).
   'campaign/doctrine',
   /*
    * Campaign: the Harvester Golem's resource, drawn as the tokens like the League's, and which

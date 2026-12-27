@@ -140,9 +140,9 @@ export function scrapSetAside(state: GameState, fate: FateId): GameState {
  * next act's setup shuffles the deck (`dealActCourt`).
  *
  * A law or an edict into the rules booklet is in force from here (`CampaignState.laws` and
- * `edicts`), and an edict out of it is not (`CampaignState.scrappedEdicts`). A law out of it, or a
- * step with no `apply`, has no rules to apply it by, and throws: a fate's Resolution is not applied
- * until every step of it is built.
+ * `edicts`), and one out of it is not (`CampaignState.scrappedEdicts`, for an edict). A step with
+ * no `apply` has no rules to apply it by, and throws: a fate's Resolution is not applied until
+ * every step of it is built.
  */
 export function applyEffects(state: GameState, faction: FactionId, fate: FateId, effects: readonly Effect[]): GameState {
   let next = state
@@ -161,9 +161,9 @@ export function applyEffects(state: GameState, faction: FactionId, fate: FateId,
         for (const card of e.cards) next = { ...next, courtCards: moveCard(next.courtCards, card, SET_ASIDE(fate)) }
         break
       case 'law': {
-        if (!e.on) throw new Error(`the ${e.named} law has no rules to take it out of force yet`)
         const laws = campaignState(next).laws ?? []
-        if (!laws.includes(e.id)) next = withCampaignState(next, { laws: [...laws, e.id] })
+        if (laws.includes(e.id) === e.on) break
+        next = withCampaignState(next, { laws: e.on ? [...laws, e.id] : laws.filter((id) => id !== e.id) })
         break
       }
       case 'edict': {

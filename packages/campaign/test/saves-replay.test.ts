@@ -39,6 +39,7 @@ import {
   PIRATE_FLEET,
   PIRATE_HOARD,
   SONG_OF_THE_BANNER,
+  THE_PROPHET,
   SPORE_GUIDES,
   SPORE_SHIPS,
   SYCOPHANTS,
@@ -106,7 +107,11 @@ import {
   fragmentsOnMap,
   campaignRegistry,
   campaignState,
+  BREAKING_THE_FAITH,
+  DOMINANT_FAITH,
   closedByIdeal,
+  closedToUnfaithful,
+  closedWithoutIdeal,
   conspiraciesLeft,
   demandCards,
   edictInForce,
@@ -121,6 +126,7 @@ import {
   hostingBanners,
   pacifiable,
   heroOutrages,
+  highestFaithfulHolder,
   monopoliesOf,
   monopolist,
   PARTISAN_SEIZING_LAW,
@@ -212,7 +218,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2368,6 +2374,50 @@ describe('the Magnate\'s saves', () => {
     const withdraw = asked('guild-supremacy-withdraw.json')
     expect(withdraw.actions.map((a) => a.type)).toEqual(Array(3).fill('campaign/withdraw-bury'))
     expect(resolutionOf(withdraw.result.state, 'red', 2)?.completed).toBe(false)
+  })
+
+  it('the Believer in Act III: the setup, the ambitions closed, Breaking the Faith, the grand ambitions, and a failed Act II', () => {
+    const asked = (file: string) => {
+      const { result } = load(`guide-the-flock-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction, types: result.continue.actions.map((a) => a.type) }
+    }
+    const ideals = (state: GameState) => campaignState(state).faith!.ideals
+    const setup = asked('setup')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Believer: Guide the Flock')))!
+    expect([begun.act, objectiveOf(begun, 'red'), securedCards(begun, 'red').includes(THE_PROPHET)]).toEqual([3, undefined, true])
+    expect(campaignState(begun).laws?.slice(-2)).toEqual([DOMINANT_FAITH, BREAKING_THE_FAITH])
+    expect(ideals(begun)).toEqual(ideals(setup.result.state))
+
+    const closed = asked('closed')
+    expect(closed.result.state.lead?.cardId).toBe('Administration-2')
+    expect(closed.actions.map((a) => a['ambition'])).toEqual(['Edenguard', undefined])
+    expect(closedToUnfaithful(closed.result.state, closed.faction, 'Tycoon')).toBe(true)
+
+    const broken = asked('break')
+    expect(broken.types).toEqual([...Array(broken.types.length - 1).fill('campaign/remove-ideal'), 'campaign/leave-ideals'])
+    const [off] = broken.actions
+    const without = applyExternal(broken.result, off!, registry).state
+    expect(Object.keys(ideals(without))).toEqual(Object.keys(ideals(broken.result.state)).filter((a) => a !== off!['ambition']))
+
+    for (const [file, met] of [['one', 1], ['both', 2]] as const) {
+      const chapter = asked(file)
+      const before = grandResults(chapter.result.state)
+      const [result] = chapter.actions
+        .map((a) => grandResults(applyExternal(chapter.result, a, registry).state))
+        .find((x) => x !== before && x.length > 0)!
+      expect([result!.faction, result!.tests.filter((t) => t.met).length, result!.power]).toEqual(['red', met, 4])
+    }
+
+    const lay = asked('lay')
+    expect(lay.types).toEqual(['campaign/doctrine', 'campaign/doctrine'])
+    expect(highestFaithfulHolder(lay.result.state)).toBe(lay.faction)
+    expect(resolutionOf(lay.result.state, 'red', 2)?.completed).toBe(false)
+    const repressed = asked('repressed')
+    const { state } = repressed.result
+    expect(state.ambitions.filter((a) => closedWithoutIdeal(state, repressed.faction, a))).toEqual(state.ambitions.filter((a) => ideals(state)[a] === undefined))
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

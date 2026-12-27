@@ -309,6 +309,8 @@ describe('the campaign\'s own asks', () => {
     // The kept Founder's: the marker on the track, as a declaration is, and the Court cards an
     // Armistice and the agents under one go to.
     expect(lone('campaign/commonwealth-mark')).toBe('ambitions')
+    // Breaking the Faith's Ideal, which comes off its row, or none.
+    for (const type of ['remove-ideal', 'leave-ideals']) expect(lone(`campaign/${type}`), type).toBe('ambitions')
     expect(lone('campaign/armistice-attach')).toBe('shelf')
     expect(lone('campaign/armistice-move')).toBe('shelf')
   })

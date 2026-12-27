@@ -132,7 +132,8 @@ import {
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
-import { performDoctrine, performSetDoctrine } from './doctrine.js'
+import { performDoctrine, performSetDoctrine, performSetLayDoctrine } from './doctrine.js'
+import { breaksFaith, noteFaithBroken, perform as performGuideTheFlock, settleFaithBroken } from './guide-the-flock.js'
 import { performMonopolies } from './monopolies.js'
 import { perform as performOverlord } from './overlord.js'
 import { perform as performRedeemer } from './redeemer.js'
@@ -448,6 +449,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performSower,
   performTerror,
   performGuildmasters,
+  performGuideTheFlock,
   performJudge,
   performGateWraith,
   performPassageStorms,
@@ -637,9 +639,10 @@ const ACTIONS = {
       // A Member of the Commonwealth who attacked the Free States is Disgraced (`commonwealth.ts`),
       // and Feudal Law is resolved (`warden.ts`), with the hits dealt and before the raid. And one
       // of Blight Society who harmed Blight scraps an agent for it (`naturalist.ts`). One who
-      // destroyed a Bunker scraps a Captive before all of it (`survivalist.ts`).
+      // destroyed a Bunker scraps a Captive before all of it (`survivalist.ts`), and one who
+      // destroyed a city of the Believer's is asked about the Ideals (`guide-the-flock.ts`).
       case 'battle/finish': {
-        const broken = settleBunkerBroken(state, action)
+        const broken = settleBunkerBroken(state, action) ?? settleFaithBroken(state, action)
         if (broken !== undefined) return broken
         const after = settleBlightHarmed(disgraceByAttack(state, action), action)
         const result = finishFeudal(after, action) ?? afterVolley(after, action)
@@ -681,15 +684,17 @@ const ACTIONS = {
       }
       // The Well of Empathy counts the pieces it sends home as they are destroyed (`pacifist.ts`),
       // and a hit on Blight by Blight Society's holder is noted (`naturalist.ts`), and one that
-      // destroys a Bunker (`survivalist.ts`).
+      // destroys a Bunker (`survivalist.ts`) or a city of the Believer's (`guide-the-flock.ts`).
       case 'battle/hit': {
         const well = state.factions.some((f) => wellReturns(state, f) === true)
         const blight = hitsBlight(state, action)
         const bunker = breaksBunker(state, action)
-        if (admiral(state) === undefined && !well && !blight && !bunker) return unhandled(state)
+        const faith = breaksFaith(state, action)
+        if (admiral(state) === undefined && !well && !blight && !bunker && !faith) return unhandled(state)
         const dealt = wellGains(state, action, BattleModule.perform(state, action))
         const noted = blight ? noteBlightHarmed(dealt.state, action) : dealt.state
-        const hit = { ...dealt, state: bunker ? noteBunkerBroken(noted, action) : noted }
+        const faithless = faith ? noteFaithBroken(noted, action) : noted
+        const hit = { ...dealt, state: bunker ? noteBunkerBroken(faithless, action) : faithless }
         return admiral(state) === undefined ? hit : trophiesTaken(state, action, hit)
       }
       // Event cards: the play, the mulligan that keeps them, and the event a round with one ends in.
@@ -766,9 +771,12 @@ const ACTIONS = {
         return performAdvocateGive(state, action)
       case 'campaign/advocate-keep':
         return performAdvocateKeep(state, action)
-      // Set Doctrine, asked of whoever has The Young Light (`doctrine.ts`).
+      // Set Doctrine, asked of whoever has The Young Light, and Set Lay Doctrine, asked of whoever
+      // reveals the highest Faithful card (`doctrine.ts`).
       case 'campaign/set-doctrine':
         return performSetDoctrine(state, action)
+      case 'campaign/set-lay-doctrine':
+        return performSetLayDoctrine(state, action)
       case 'campaign/doctrine':
         return performDoctrine(state, action)
       case 'campaign/foundries':

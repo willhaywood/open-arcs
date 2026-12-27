@@ -69,13 +69,15 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: Act 
   // A kept fate completed the objective of each act before: what those acts gave it, less the cards
   // sent into the Court, and with its edicts in the rules booklet for good. An ability of its own
   // that Act II makes a law gives way to the law: the Partisan's Partisan Seizing. And the
-  // Believer's Spreading the Faith is scrapped as Act I ends.
+  // Believer's Spreading the Faith is scrapped as Act I ends. A law or an edict that comes only
+  // with an objective failed never came.
   const earlier = earlierActs(fate, actReadFor(fate, act))
   const laws = [fateInfo(fate, act), ...earlier].flatMap((info) => info.laws ?? [])
-  const kept = earlier.map(({ toCourt: _sent, edicts, abilities, ...before }) => ({
-    ...before,
+  const kept = earlier.map(({ toCourt: _sent, laws: before, edicts, abilities, ...rest }) => ({
+    ...rest,
+    laws: (before ?? []).filter((l) => l.failed !== true),
     abilities: (abilities ?? []).filter((a) => a.id !== SPREADING_THE_FAITH && !laws.some((l) => l.name === a.name)),
-    edicts: (edicts ?? []).map(({ id, name }) => ({ id, name })),
+    edicts: (edicts ?? []).filter((e) => e.failed !== true).map(({ id, name }) => ({ id, name })),
   }))
   return [...faces, ...kept.flatMap((info) => cardFaces(fate, info, sheet))]
 }

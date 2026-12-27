@@ -19,8 +19,9 @@
  *     ambitions are scored, how many they have, and a button for each rival with room for it.
  *   - **Conspiracies**: in a campaign, the Conspirator's choice of a token, by the color it names, and
  *     a Rival's guess, a row for each token with a button for each color (`Conspiracy.tsx`).
- *   - **Doctrine**: in a campaign, the Set Doctrine edict: the two sides of the Doctrine card, each
- *     with its answer, leave it or turn it over, and the ambitions with its Ideal.
+ *   - **Doctrine**: in a campaign, the Set Doctrine edict, or Set Lay Doctrine: the two sides of
+ *     the Doctrine card, each with its answer, leave it or turn it over, and the ambitions with its
+ *     Ideal.
  *
  *   - **Fates** — in a campaign's setup, which of two drawn Fate cards to keep: the two Fate cards
  *     side by side, one or the other, each with its choice. A card opens the whole fate to read.
@@ -30,7 +31,7 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, demandCards, faithInForce, fateInfo, giveable, heroOutrages, tiedForFirst } from '@arcs/campaign'
+import { FATE, SET_LAY_DOCTRINE, demandCards, edictInForce, faithInForce, fateInfo, giveable, heroOutrages, tiedForFirst } from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
 import { FACTION_IDS, Location, colorWord, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName, withArticle } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece } from '@arcs/engine'
@@ -304,8 +305,9 @@ function giftOf(state: GameState, a: Action): { art: string | undefined; name: s
 }
 
 /**
- * Set Doctrine: the two sides of the Doctrine card, each with its answer under it and the ambitions
- * with its Ideal, which are the ones a side leaves open and the track behind the dialog hides.
+ * Set Doctrine, or Set Lay Doctrine: the Doctrine card's two sides, each with its answer under it
+ * and the ambitions with its Ideal, which are the ones a side leaves open and the track behind the
+ * dialog hides.
  */
 export function DoctrineSides({ state, sides }: { state: GameState; sides: readonly Action[] }): JSX.Element {
   const ideals = faithInForce(state)?.ideals ?? {}
@@ -408,7 +410,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
 
   // An ask with none of the drawn families is titled by its first plain option.
   const first = tiles[0] ?? cards[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
-  const title = first !== undefined ? (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose') : 'Choose'
+  const lay = doctrines.length > 0 && edictInForce(state, SET_LAY_DOCTRINE)
+  const title = first === undefined ? 'Choose' : lay ? 'Set Lay Doctrine' : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
   // So it is behind what the Conspirator foretells, and a guess at it.
   const giving = gifts.length > 0

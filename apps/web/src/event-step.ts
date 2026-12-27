@@ -168,7 +168,7 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
   'f04-16': 'In turn order, each player secures every Guild card in the Court where they have the most agents. Then the card is buried.',
   'f04-22': 'On a Hex or an Arrow, each player in turn order buries one of their Guild cards. On any symbol the card is then buried.',
   'f08-17':
-    'The Young Light is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
+    'The Young Light, or The Prophet, is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
   'f01-09':
     'On an Arrow, every Regent becomes an Outlaw and every Imperial ship takes a hit, and the card is discarded. On any other symbol nothing happens, and it stays.',
   ...Object.fromEntries(

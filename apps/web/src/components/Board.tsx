@@ -1336,22 +1336,25 @@ export function Board({ state, cont }: Props): JSX.Element {
         a.type === 'campaign/rebuke-declare' ||
         a.type === 'campaign/agenda-ambition' ||
         a.type === 'campaign/commonwealth-mark' ||
-        a.type === 'campaign/conspirator-box',
+        a.type === 'campaign/conspirator-box' ||
+        a.type === 'campaign/remove-ideal',
     )
   /** The row the kept Founder may put the Commonwealth Ambition marker on, as they declare it. */
   const markable =
     cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/commonwealth-mark')?.['ambition'] : undefined
   /** The Guild card the Conspirator refills the Court with, as they choose the row its token goes on. */
   const refilling = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/conspirator-box')?.['card'] : undefined
+  /** Breaking the Faith, of whoever destroyed the Believer's cities: how many are still to answer. */
+  const breaking = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/remove-ideal')?.['cities'] : undefined
   /** Rebuke of the Keepers, which offers one ambition, on nobody's turn. */
   const rebuke = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/rebuke-declare')
   /** Judge Sets Agenda, on nobody's turn too, which costs what its marker pays for second place. */
   const agenda = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/agenda-ambition')
   // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip. The
-  // Conspirator's is a refill from the deck.
+  // Conspirator's is a refill from the deck, and Breaking the Faith's leaves the Ideals.
   const declareOut =
     cont.kind === 'ask' && declareAsk
-      ? cont.actions.find((a) => ['ambition/skip-declare', 'turn/bards-skip', 'campaign/conspirator-draw'].includes(a.type) || isWayOut(a))
+      ? cont.actions.find((a) => ['ambition/skip-declare', 'turn/bards-skip', 'campaign/conspirator-draw', 'campaign/leave-ideals'].includes(a.type) || isWayOut(a))
       : undefined
   /*
    * Where a flag could cover the declare hint's way out, the hint moves left of the flags
@@ -1821,7 +1824,9 @@ export function Board({ state, cont }: Props): JSX.Element {
                 ? agendaHint(state)
                 : refilling !== undefined
                   ? `${courtCard(String(refilling)).name} refills the Court — click the Conspiracy’s row on the track`
-                  : 'Declare an ambition — click its row on the track'}
+                  : breaking !== undefined
+                    ? `Breaking the Faith — click an ambition on the track to remove its Ideal${breaking === 1 ? '' : `, the first of ${String(breaking)}`}`
+                    : 'Declare an ambition — click its row on the track'}
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
               {String(declareOut['label'] ?? 'Do not declare')}

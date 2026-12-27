@@ -441,7 +441,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Not a law: Oath of Peace, "You cannot declare Warlord, and you gain no Power from scoring it"
   // (`peacekeeper.ts`). And Doctrinal Faith: an ambition whose Ideal is not the Doctrine's cannot be
-  // declared on the turn of a Faithful card (`doctrine.ts`). And Ire of the Keepers: "You cannot
+  // declared on the turn of a Faithful card, with what Dominant Faith and Repressed Faith add to it
+  // in Act III (`doctrine.ts`). And Ire of the Keepers: "You cannot
   // declare the Keeper ambition" (`redeemer.ts`). And Ire of the Tycoons: "You cannot declare
   // Tycoon, and you cannot gain Power from scoring it" (`guardian.ts`). And Vow of Survival: "You
   // cannot declare the Tyrant ambition" (`survivalist.ts`). And the Conspirator cannot with no

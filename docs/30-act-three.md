@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L6 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L7 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -990,6 +990,43 @@ II Resolution card carries in `guildmasters.ts`:
   `guild-supremacy-fair.json`, `guild-supremacy-one.json`, `guild-supremacy-both.json` and, of a
   game where the Advocate failed Act II, `guild-supremacy-withdraw.json`: games of three with no
   option.
+
+**PR L7** (rules version 51), the Believer, in `guide-the-flock.ts`, with the laws on faith and Set
+Lay Doctrine beside Doctrinal Faith in `doctrine.ts`, and The Prophet in `young-light.ts`:
+
+- **The three laws on faith are read by one hook**, `mayDeclare`, from the card the player last
+  played this round. So the lead's declaration, Galactic Bards', a Prelude's, a Vox card's and a
+  Conspiracy are all barred alike.
+- **An Edict's declaration is not barred.** Judge Sets Agenda and Rebuke of the Keepers declare
+  between turns, when nobody has played a card, and the law speaks of the turn a player plays one.
+  This corrects section 8.8, ruling 3, which had an Edict barred.
+- **A Faithful card played face down is still a Faithful card**, so Dominant Faith does not bar its
+  player. A face-down card of any other suit does. Repressed Faith and Doctrinal Faith read the
+  card's side, which a face-down card has none of, so neither reaches one.
+- **Repressed Faith** closes an ambition with no Ideal, and one with the other side's, on a Faithful
+  card's turn. It places no Ideal, so none is added in an Act III under it.
+- **Set Lay Doctrine** has every player's Faithful cards in hand written to the log. Whoever has the
+  highest number chooses the Doctrine. With no Faithful card in any hand it does nothing.
+- **The Ideals never leave the state** between the acts, so the Resolution records nothing and the
+  setup only turns the Doctrine.
+- **The Prophet does what The Young Light does**, and is protected. Set Doctrine and Plot to Kidnap
+  name whichever of the two is in play. Plot to Kidnap takes The Prophet from its holder all the
+  same, as the card names what it takes.
+- **Breaking the Faith is asked once the hits are confirmed**, of a Rival who destroyed the
+  Believer's cities with them, in a battle or by Galactic Rifles, and after Break World. Leaving the
+  Ideals once answers for every city. Crises, Terror Strike, Planet-Eater Loose and a gate the Gate
+  Wraith breaks ask nobody.
+- **An ambition with a Conspiracy alone is undeclared**, for Breaking the Faith and for the grand
+  ambitions, as a Conspiracy is no ambition marker.
+- **On the screen:** Breaking the Faith is asked on the ambition track. Each row it can be taken off
+  is a click, the hint says how many are left, and one button leaves the Ideals. A closed row says
+  why, and says so of Ire of the Keepers too where a Faithful card is left one ambition. The Empire
+  sheet shows Dominant Faith in place of Doctrinal Faith. Set Lay Doctrine opens Set Doctrine's
+  window. A fate's list of cards scrolls where it is taller than the window.
+- **Saves:** `guide-the-flock-setup.json`, `guide-the-flock-closed.json`,
+  `guide-the-flock-break.json`, `guide-the-flock-one.json`, `guide-the-flock-both.json` and, of
+  games where the Believer failed Act II, `guide-the-flock-lay.json` and
+  `guide-the-flock-repressed.json`: games of three with no option.
 
 ## 5. The Act II Resolution cards
 
@@ -2058,14 +2095,16 @@ Ideals go back on the ambitions they were on.
    with an Ideal meet the first. They are counted as scoring began, before they leave the boxes.
 2. **The Ideals are in the game's state across the turnover.** The completed Resolution records
    them, and the setup's last step is a check. The Doctrine is set from them.
-3. **Dominant Faith binds every player**, whatever card they play and however they declare:
-   Galactic Bards, an Edict's declaration, a Conspiracy.
+3. **Dominant Faith binds every player**, whatever card they play and however they declare on their
+   turn: Galactic Bards, a Prelude's, a Vox card's, a Conspiracy. An Edict's declaration is on
+   nobody's turn and is not barred (PR L7). A Faithful card played face down is still Faithful.
 4. **Breaking the Faith** answers any destruction with a player behind it, in battle or not, and
    never a Crisis. One question for each city. An undeclared ambition has no marker this chapter.
    The Ideal goes back to its supply and may be placed again.
 5. **Set Doctrine stays in the booklet.**
 
 **Screens.** The Ideals on the ambitions, as today. An ambition a card cannot declare says why.
+Breaking the Faith is asked on the ambition track (PR L7).
 
 ## 9. Rulings for the project owner
 

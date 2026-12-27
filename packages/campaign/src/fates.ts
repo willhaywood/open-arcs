@@ -64,6 +64,7 @@ import {
   SPREADING_THE_FAITH,
   THE_ARBITER,
   THE_PRODIGAL_ONE,
+  THE_PROPHET,
   THE_YOUNG_LIGHT,
   VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
@@ -87,7 +88,7 @@ import {
   FOUNDER_OF_THE_COMMONWEALTH,
   MEMBER_TITLES,
 } from './commonwealth.js'
-import { DOCTRINAL_FAITH, SET_DOCTRINE } from './doctrine.js'
+import { DOCTRINAL_FAITH, DOMINANT_FAITH, REPRESSED_FAITH, SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { KNOWLEDGE_SET_FREE } from './librarians.js'
@@ -99,6 +100,7 @@ import { MARTIAL_LAW } from './control.js'
 import { BREAKING_GATES } from './gate-wraith.js'
 import { EDENGUARD_AMBITION } from './guardian.js'
 import { BANNERS_OF_HEGEMONY, PLANTING_BANNERS } from './hegemon.js'
+import { BREAKING_THE_FAITH } from './guide-the-flock.js'
 import { GUILD_SUPREMACY } from './guild-supremacy.js'
 import { GUILDMASTERS } from './guildmasters.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
@@ -123,9 +125,10 @@ export interface FateActInfo {
   /**
    * The laws the fate brings into force, printed as cards of its set: `fNN-xx` and the law's name.
    * `when` is for a law its Resolution card brings in, as the Steward's Imperial Protectors;
-   * absent for one its setup does. Absent for a fate that adds none.
+   * absent for one its setup does. `failed` is for one that comes only with the objective failed,
+   * so that a fate kept for the next act never has it. Absent for a fate that adds none.
    */
-  readonly laws?: readonly { readonly id: string; readonly name: string; readonly when?: string }[]
+  readonly laws?: readonly { readonly id: string; readonly name: string; readonly when?: string; readonly failed?: true }[]
   /**
    * The title cards of its set, which a law of it gives to whichever player meets it: the Warden's
    * six Lords, one for each cluster, and the kept Founder's two. `held` says who has it. Absent for
@@ -135,10 +138,16 @@ export interface FateActInfo {
   /**
    * The edicts the fate adds to the rules booklet, printed as cards of its set, and until when,
    * where a Resolution card scraps one. `when` is for one its Resolution card adds, as the
-   * Partisan's Guilds Decry Terror; absent for one its setup does. Absent for a fate that adds
-   * none.
+   * Partisan's Guilds Decry Terror; absent for one its setup does. `failed` is as for a law.
+   * Absent for a fate that adds none.
    */
-  readonly edicts?: readonly { readonly id: string; readonly name: string; readonly until?: string; readonly when?: string }[]
+  readonly edicts?: readonly {
+    readonly id: string
+    readonly name: string
+    readonly until?: string
+    readonly when?: string
+    readonly failed?: true
+  }[]
   /**
    * The cards the fate's setup adds to the Summit's rules, printed as cards of its set: the kept
    * Advocate's Guild Negotiations, the kept Caretaker's Knowledge Set Free and the kept Magnate's
@@ -542,10 +551,39 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     kept: {
       objective: 'Develop the Ideals of your Faith',
       cards: [],
-      laws: [{ id: DOCTRINAL_FAITH, name: 'Doctrinal Faith' }],
-      edicts: [{ id: SET_DOCTRINE, name: 'Set Doctrine' }],
+      laws: [
+        { id: DOCTRINAL_FAITH, name: 'Doctrinal Faith' },
+        {
+          id: REPRESSED_FAITH,
+          name: 'Repressed Faith',
+          when: 'from the end of Act II, with the objective failed, in place of Doctrinal Faith',
+          failed: true,
+        },
+      ],
+      edicts: [
+        { id: SET_DOCTRINE, name: 'Set Doctrine' },
+        {
+          id: SET_LAY_DOCTRINE,
+          name: 'Set Lay Doctrine',
+          when: 'from the end of Act II, with the objective failed, in place of Set Doctrine',
+          failed: true,
+        },
+      ],
+      // What its Act II Resolution card carries into Act III (`doctrine.ts`).
+      gained: [
+        { id: THE_PROPHET, name: 'The Prophet', when: 'at the end of Act II, with the objective complete, for The Young Light' },
+      ],
+      toCourt: [{ id: 'f08-26', name: 'Secret Order', when: 'at the end of Act II, with the objective failed' }],
       advances: ['the Power of each ambition won that has an Ideal on it'],
       when: 'at any time',
+    },
+    last: {
+      objective: 'Guide the Flock',
+      cards: [],
+      laws: [
+        { id: DOMINANT_FAITH, name: 'Dominant Faith' },
+        { id: BREAKING_THE_FAITH, name: 'Breaking the Faith' },
+      ],
     },
   },
 
