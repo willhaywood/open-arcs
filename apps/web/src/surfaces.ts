@@ -323,6 +323,8 @@ const MAP = [
   'campaign/claim-seat',
   // And the Seat city the securer of a Feast Day puts one of theirs in the place of.
   'campaign/feast-seat',
+  // And the city of theirs a player with a Golem returns in Golem Worship's Crisis.
+  'campaign/worship-city',
   /*
    * Campaign setup: a building and three ships in a system the Empire holds. The same gesture as
    * Build — the systems ring, and the popover offers City or Starport.
@@ -569,6 +571,15 @@ const MODAL = [
   'campaign/redeemer-cartel-first',
   'campaign/redeemer-first',
   'campaign/redeemer-scrap',
+  /*
+   * Campaign: the Caretaker's two grand ambitions (`consume-lore.ts`), asked once the declared ones
+   * are scored: the lore card to scrap, drawn as the cards, and the Golem, drawn as the tokens. And
+   * the Guild card Golems Sate Their Appetite has a player scrap, drawn as the cards.
+   */
+  'campaign/consume-lore',
+  'campaign/silence-golem',
+  'campaign/grand-decline',
+  'campaign/sate-guild',
   // Campaign: The Arbiter's gifts as a scoring begins, a row for each thing its holder may give
   // with a button for each rival, one gift at a time (`judge.ts`).
   'campaign/arbiter-give',
@@ -623,6 +634,8 @@ const MODAL = [
    */
   'campaign/golem-harvest',
   'campaign/golem-place',
+  // And the Golem a player takes as they secure Golem Worship, drawn as the tokens.
+  'campaign/worship-take',
   // Campaign: the resource Blight Reapers' Harvest gains at a gate, drawn as the tokens too.
   'campaign/reap-gain',
   /*

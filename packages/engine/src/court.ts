@@ -170,6 +170,12 @@ export const GUILDS_WITHDRAW = 'f04-22'
  * Guardians of the other side (f16-15, f16-16) print the base game's.
  */
 export const FEAST_DAY = 'f16-13'
+/**
+ * Golem Worship, a card the Caretaker's Act II Resolution card carries into Act III with the
+ * objective completed (docs/30 section 5.2). It is printed three times, and the others, f05-18 and
+ * f05-19, play as this one. All of it turns on the Golems, so it is the mode's to resolve.
+ */
+export const GOLEM_WORSHIP = 'f05-17'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -567,6 +573,7 @@ const againstHegemony = vox(AGAINST_HEGEMONY, 'Against Hegemony')
 const terrorStrike = vox(TERROR_STRIKE, 'Terror Strike')
 const blightPurge = vox(BLIGHT_PURGE, 'Blight Purge')
 const feastDay = vox(FEAST_DAY, 'Feast Day')
+const golemWorship = vox(GOLEM_WORSHIP, 'Golem Worship')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -625,6 +632,10 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Warden's (f16-11), into Act III: a card of its own, printed twice.
   feastDay,
   { ...feastDay, id: 'f16-14', printingOf: FEAST_DAY },
+  // The Caretaker's (f05-16), into Act III: a card of its own, printed three times.
+  golemWorship,
+  { ...golemWorship, id: 'f05-18', printingOf: GOLEM_WORSHIP },
+  { ...golemWorship, id: 'f05-19', printingOf: GOLEM_WORSHIP },
 ]
 
 /**

@@ -284,8 +284,12 @@ export {
 } from './freedom-for-all.js'
 export type { Revolt } from './freedom-for-all.js'
 // Grand ambitions, and the Hegemon kept for Act III, the first fate with them.
-export { GRAND_POWER, grandAmbitionsNow, grandChapter, grandPower, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
+export { chooseGrandAmbitions, grandAmbitionsNow, grandChapter, grandChoosing, grandResults, scoreGrandAmbitions } from './grand-ambitions.js'
+export { GRAND_POWER, grandPower } from './grand-tests.js'
 export type { GrandAmbition } from './grand-tests.js'
+// The Caretaker kept for Act III, and the card their Act II Resolution card carries there.
+export { CARETAKER_ACT_THREE, GOLEMS_SATE_THEIR_APPETITE, loreToConsume } from './consume-lore.js'
+export { loyalCities } from './golem-worship.js'
 export { HEGEMON_ACT_THREE, hostingBanners, hostsReady, manipulable, pacifiable } from './happy-hosts.js'
 // The Partisan kept for Act III, and the cards their Act II Resolution card carries there.
 export { PARTISAN_ACT_THREE, sowable } from './sower.js'

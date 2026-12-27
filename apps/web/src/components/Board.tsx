@@ -293,7 +293,7 @@ const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaig
 const isWayOut = (a: Action): boolean => ['action/skip', 'action/back', 'campaign/storms-done'].includes(a.type)
 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
-const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', 'campaign/feast-seat', ...Object.keys(SCRAPS)]
+const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', 'campaign/feast-seat', 'campaign/worship-city', ...Object.keys(SCRAPS)]
 
 /** Campaign: a player's ships on the map, which a replenishing fleet counts up to 8. */
 function fleetOnMap(state: GameState, faction: string): number {
@@ -1282,6 +1282,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   // And the Unstable Protector's Crisis, in which each rival repairs a piece of their own.
   const boardRepairs = onFlagshipBoard('action/repair', 'campaign/golem-repair', 'campaign/unstable-repair')
   const boardPrunes = onFlagshipBoard('action/lore-prune')
+  const boardReturns = onFlagshipBoard('campaign/worship-city')
   /** Repair Drones asks its attacker by the Repair gesture, and goes back into the battle. */
   const droning =
     cont.kind === 'ask' &&
@@ -1377,7 +1378,7 @@ export function Board({ state, cont }: Props): JSX.Element {
     return () => ro.disconnect()
   }, [cont])
   const pieceOut =
-    cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes)
+    cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes || boardReturns)
       ? cont.actions.find((a) => isWayOut(a) || a.type === 'vox/done')
       : undefined
   // The place bucket serves three cards' asks, so the hint names whichever is actually up.
@@ -1987,7 +1988,7 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
-      ) : piecePicks.length > 0 || boardPrunes ? (
+      ) : piecePicks.length > 0 || boardPrunes || boardReturns ? (
         <div className="board-hint">
           {piecePicks[0]?.type === 'action/tax-city'
             ? 'Tax — click a city'
@@ -1997,6 +1998,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                 ? 'Claim Fief — click your city to take its cluster’s Seat'
                 : piecePicks[0]?.type === 'campaign/feast-seat'
                 ? 'Feast Day — click a Rival’s Seat city to put yours in its place'
+                : boardReturns || piecePicks[0]?.type === 'campaign/worship-city'
+                ? `Golem Worship — click a city to return it to your player board${boardReturns ? ', on the map or on your Flagship board' : ''}`
                 : !boardPrunes
                   ? 'Prune — click the building to swap it'
                   : piecePicks.length > 0

@@ -363,6 +363,12 @@ export interface RuleHooks {
    */
   readonly cardLost?: (state: GameState, faction: FactionId, card: string) => GameState | undefined
   /**
+   * Whether a city at a gate may be taxed for nothing with no Gate Stations in play. The official
+   * FAQ has a gate city lose its type once that card is scrapped, and a city with no type can still
+   * be taxed. With no answer it cannot: no base game takes the card out of play.
+   */
+  readonly taxesTypeless?: (state: GameState) => boolean | undefined
+  /**
    * `faction` has just provoked Outrage of `r` (`outrage.ts`), its tokens and cards gone. A mode
    * answers with what it keeps of that: the campaign notes an offer of Sycophants' ships, which
    * `interrupt` then asks. With no answer, nothing more happens.

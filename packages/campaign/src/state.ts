@@ -533,6 +533,11 @@ export interface CampaignState {
    */
   readonly grandScored: readonly GrandResult[] | undefined
   /**
+   * The answers so far of the players who fulfill their grand ambitions by choice, while a scoring
+   * asks them (`grand-ambitions.ts`). Undefined at every other time.
+   */
+  readonly grandChosen: readonly GrandChoice[] | undefined
+  /**
    * The Rival who holds Judge's Chosen, by the last Edicts (`judge.ts`). Undefined while the Judge
    * has it still, as at the start of Act III, and in every game without a Judge.
    */
@@ -688,6 +693,11 @@ export interface GrandTest {
   readonly why: string
 }
 
+/** A grand ambition a player fulfills by choice, as they answered it. */
+export interface GrandChoice extends GrandTest {
+  readonly faction: FactionId
+}
+
 /** What a player's two grand ambitions came to at a scoring, and the Power they paid. */
 export interface GrandResult {
   readonly faction: FactionId
@@ -808,6 +818,7 @@ const NOT_STARTED: CampaignState = {
   faithBroken: undefined,
   captivesKept: undefined,
   grandScored: undefined,
+  grandChosen: undefined,
   chosen: undefined,
   oathSettles: undefined,
   seats: undefined,

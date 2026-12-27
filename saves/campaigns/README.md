@@ -454,6 +454,14 @@ Armistice, or none, as the Member with the least Power and as the Founder. In
 `secure-freedom-tie.json` secure the card red is tied on. In `secure-freedom-one.json` and
 `secure-freedom-both.json` the answer the table names ends the chapter.
 
+The `consume-lore-` games are games of three with red the Caretaker, kept through Acts I and II with
+both objectives complete: in `consume-lore-setup.json` the next click sets them up for Act III. In
+`consume-lore-lore.json` scrap a lore card, or none, and then a Golem, or none, and the chapter
+report follows; `consume-lore-golem.json` is at the second of the two. In
+`consume-lore-guild.json` pick the Guild card to scrap, and in `consume-lore-court.json` the answer
+the table names has a card go from the Court instead. In `consume-lore-crisis.json` click the city
+to return, and in `consume-lore-secured.json` pick the Golem to take.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -720,6 +728,13 @@ Armistice, or none, as the Member with the least Power and as the Founder. In
 | `secure-freedom-tie.json` | red Founder, yellow Magnate, blue Steward | Act III, chapter 2: red, with Spirit of Freedom, may secure Psionic Cartel, on which they are tied with yellow and blue | 42 | 1062 |
 | `secure-freedom-one.json` | red Founder, yellow Magnate, blue Steward | the end of Act III, chapter 2: blue's Build Ship in 4-Hex scores it, and red, the Founder, fulfills one grand ambition for 3 Power | 42 | 1013 |
 | `secure-freedom-both.json` | red Founder, yellow Magnate, blue Steward | the end of Act III, chapter 3: blue's Confirm scores it, and red, the Founder, fulfills both grand ambitions for 14 Power | 42 | 1122 |
+| `consume-lore-setup.json` | red Caretaker, yellow Magnate, blue Steward | Act III's setup in a game of three: red's Continue sets up red, the Caretaker, whose Act II objective is complete | 466 | 922 |
+| `consume-lore-lore.json` | red Caretaker, yellow Magnate, blue Steward | the end of Act III, chapter 1: red, the Caretaker, may scrap 1 of 2 lore cards, and then a Golem | 466 | 1081 |
+| `consume-lore-golem.json` | red Caretaker, yellow Magnate, blue Steward | the end of Act III, chapter 2: red has scrapped a lore card, and may scrap 1 of their Golems too | 466 | 1309 |
+| `consume-lore-guild.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 4: Golems Sate Their Appetite, and yellow is to scrap 1 of 3 Guild cards for an Awake Golem | 466 | 1520 |
+| `consume-lore-court.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 4: red's Continue goes on to Golems Sate Their Appetite, where blue has no Guild card, so Relic Cartel goes from the Court | 466 | 1501 |
+| `consume-lore-crisis.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 2: Golem Worship's Crisis, and red, who has a Golem, is to return a city from 3-Crescent or 3-Hex | 466 | 1163 |
+| `consume-lore-secured.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 1: blue secured Golem Worship, and may take any Golem, one of 4 choices | 466 | 1080 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

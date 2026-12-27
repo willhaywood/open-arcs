@@ -6082,6 +6082,10 @@ button {
   width: 44px;
   height: 44px;
 }
+/* A Golem to choose: which it is, and where or whose, is a line or two of words. */
+.am-tile.am-golem {
+  width: 150px;
+}
 .am-cards {
   display: flex;
   flex-wrap: wrap;

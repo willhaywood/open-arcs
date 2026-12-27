@@ -303,6 +303,12 @@ describe('the campaign\'s own asks', () => {
     // Feast Day's Seat city on the map.
     for (const type of ['court-token', 'court-token-none', 'levy']) expect(lone(`campaign/${type}`), type).toBe('modal')
     expect(lone('campaign/feast-seat')).toBe('map')
+    // The Caretaker's in Act III: what they scrap at a chapter's end, the Guild card their edict
+    // takes and the Golem Golem Worship gives are dialogs, and the city it returns is on the map.
+    for (const type of ['consume-lore', 'silence-golem', 'grand-decline', 'sate-guild', 'worship-take']) {
+      expect(lone(`campaign/${type}`), type).toBe('modal')
+    }
+    expect(lone('campaign/worship-city')).toBe('map')
     // The Founder's Incite Revolt: the system it rises in, on the map.
     expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.

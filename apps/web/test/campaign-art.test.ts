@@ -196,6 +196,8 @@ describe('campaign art', () => {
     // The Founder's: its two laws, two titles (the four Members' are alike, so one), Call for
     // Armistice and the two Armistices.
     kept.push(...[13, 14, 15, 16, 17, 18, 22].map((n) => `f02/f02-${n}`))
+    // The Caretaker's three Golem Worships, and for Act III Golems Sate Their Appetite.
+    kept.push(...['17', '18', '19', '20a', '20b', '21'].map((n) => `f05/f05-${n}`))
     // And for Act III Spirit of Freedom, Mass Call for Armistice and Freedom Fighters.
     kept.push(...['24', '25a', '25b', '26', '27'].map((n) => `f02/f02-${n}`))
     for (const card of kept.map((f) => `${f}.webp`)) {

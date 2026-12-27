@@ -219,7 +219,7 @@ const MAGNATE_SEEDS = 600
  */
 const FOUNDER_SEEDS = 600
 
-/** Games tried for the Caretaker's Resolution saves (`caretakerResolution`). */
+/** Games tried for the Caretaker's Resolution saves (`caretakerResolution`), and for those kept. */
 const CARETAKER_SEEDS = 600
 
 /** Games tried for the Believer's Resolution saves (`believerResolution`). */
@@ -4478,6 +4478,93 @@ function citiesFreedom(): Parked[] {
 }
 
 /**
+ * The seeded player where a Caretaker is kept into Act III, in Acts II and III: red draws and
+ * secures lore, everyone works toward a secure, and red scraps what they may as a chapter ends.
+ */
+function collecting(ask: Ask, salt: number, i: number): Action {
+  const picks = [
+    ask.actions.filter((a) => a.type === 'campaign/consume-lore' || a.type === 'campaign/silence-golem'),
+    ask.actions.filter((a) => a.type === 'campaign/librarians-draw'),
+    ask.actions.filter((a) => a.type === 'action/secure'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? summiteer(ask, salt, i) : picks[(salt * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * The Caretaker kept into Act III (docs/30 PR L10), in games of three with red the Caretaker, with
+ * Act III played over `KEPT_TRIES` times from each game that completes the objectives of Acts I and
+ * II. Seven saves: the setup; the two questions at a chapter's end, the lore card and then the
+ * Golem; Golems Sate Their Appetite, with Guild cards to choose from, and with none, so that a card
+ * goes from the Court; and Golem Worship's Crisis, and what it gives as it is secured.
+ */
+function dangerousLore(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'lore', 'golem', 'guild', 'court', 'crisis', 'secured'].map((stop) => `consume-lore-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'caretaker', yellow: 'magnate', blue: 'steward' }
+  for (let seed = 1; seed <= CARETAKER_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    /** Played on by the seeded player of `salt`, to the start of the next act or to the end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `consume-lore-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const lore = of('campaign/consume-lore')
+        if (lore.length > 1) {
+          park('lore', `the end of ${when}: red, the Caretaker, may scrap 1 of ${lore.length} lore cards, and then a Golem`)
+        }
+        if (of('campaign/silence-golem').length > 1 && state.log.at(-1)!.startsWith('red scrapped the lore')) {
+          park('golem', `the end of ${when}: red has scrapped a lore card, and may scrap 1 of their Golems too`)
+        }
+        const guild = of('campaign/sate-guild')
+        if (guild.length > 0) {
+          park('guild', `${when}: Golems Sate Their Appetite, and ${ask.faction} is to scrap 1 of ${guild.length} Guild cards for an Awake Golem`)
+        }
+        const cities = of('campaign/worship-city')
+        if (cities.length > 0) {
+          park('crisis', `${when}: Golem Worship's Crisis, and ${ask.faction}, who has a Golem, is to return a city from ${cities.map((a) => String(a['system'])).join(' or ')}`)
+        }
+        const take = of('campaign/worship-take')
+        if (take.length > 1) park('secured', `${when}: ${ask.faction} secured Golem Worship, and may take any Golem, one of ${take.length} choices`)
+        const kept = of('campaign/choose-fate').find((a) => a['fate'] === 'caretaker')
+        const play = state.act > 1 ? collecting : ask.faction === 'red' ? awakening : summiteer
+        const answer = kept ?? play(ask, salt, i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Caretaker: Consume Dangerous Lore/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up red, the Caretaker, whose Act II objective is complete`)
+        }
+        const taken = said.map((line) => /^Golems Sate Their Appetite: (\w+) has no Guild card, so (.+) was scrapped/.exec(line)).find((m) => m !== null)
+        if (taken !== undefined) {
+          park('court', `${when}: ${press} goes on to Golems Sate Their Appetite, where ${taken![1]} has no Guild card, so ${taken![2]} goes from the Court`)
+        }
+        if (r.state.act > state.act) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined || campaignState(two.state).fates['red'] !== 'caretaker') continue
+    const three = walk(two, seed)
+    if (three === undefined || resolutionOf(three.state, 'red', 2)?.completed !== true) continue
+    if (campaignState(three.state).fates['red'] !== 'caretaker') continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) walk(three, seed + t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Caretaker's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/**
  * The Believer kept for Act II (docs/29 PR K6), in games of three with red the Believer, recorded as a
  * new game records them. Red plays Act I as `spreading` has it, completes the objective and keeps the
  * fate. Five saves: the choice, the Believer beside the fate drawn; a lead with a Faithful card in hand,
@@ -5305,7 +5392,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5775,6 +5862,14 @@ const readme = [
   '`secure-freedom-spared.json` the system, where an Armistice spares some of the ships. In',
   '`secure-freedom-tie.json` secure the card red is tied on. In `secure-freedom-one.json` and',
   '`secure-freedom-both.json` the answer the table names ends the chapter.',
+  '',
+  'The `consume-lore-` games are games of three with red the Caretaker, kept through Acts I and II with',
+  'both objectives complete: in `consume-lore-setup.json` the next click sets them up for Act III. In',
+  '`consume-lore-lore.json` scrap a lore card, or none, and then a Golem, or none, and the chapter',
+  'report follows; `consume-lore-golem.json` is at the second of the two. In',
+  '`consume-lore-guild.json` pick the Guild card to scrap, and in `consume-lore-court.json` the answer',
+  'the table names has a card go from the Court instead. In `consume-lore-crisis.json` click the city',
+  'to return, and in `consume-lore-secured.json` pick the Golem to take.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

@@ -11,34 +11,23 @@
  *     would always be met.
  *   - **"No Rival wins" an ambition** where it was not declared, where nobody was first, where first
  *     place was tied, and where the fate's own player took it. To win is to be first, untied (p8).
+ *   - **Two fates fulfill theirs by choice** (`GrandAmbition.choose`). They are asked once the
+ *     declared ambitions are scored, in turn order, and paid after the last answer.
  *   - Rivals gain nothing, and a fate that is not built has none (`fateActOf`).
  *
  * What each came to is kept until the next scoring, for the chapter's screen, and said in one log
  * line a player.
  */
 
-import type { AmbitionWin, FactionId, GameState } from '@arcs/engine'
+import type { Action, AmbitionWin, Continue, FactionId, GameState } from '@arcs/engine'
 
 import { fateActOf } from './fate-acts.js'
+import type { FateAct } from './fate-acts.js'
+import { chose, grandPower } from './grand-tests.js'
 import type { Scored } from './grand-tests.js'
 import { campaignState, withCampaignState } from './state.js'
 import type { GrandResult, GrandTest } from './state.js'
 import { isWinning } from './winning.js'
-
-/** The Power for one fulfilled and for both, by the chapter: the grand ambitions chart. */
-export const GRAND_POWER: Readonly<Record<number, readonly [one: number, both: number]>> = {
-  1: [2, 4],
-  2: [3, 8],
-  3: [4, 14],
-  4: [5, 20],
-}
-
-/** What fulfilling `met` of the two pays in a chapter. */
-export function grandPower(chapter: number, met: number): number {
-  const pays = GRAND_POWER[chapter]
-  if (pays === undefined) throw new Error(`Act III has no chapter ${chapter}`)
-  return met === 0 ? 0 : pays[Math.min(met, 2) - 1]!
-}
 
 /** Both of a player's grand ambitions, tested, or undefined for a player with none. */
 function tested(table: GameState, faction: FactionId, scored: Scored): readonly GrandTest[] | undefined {
@@ -58,20 +47,75 @@ function line({ faction, power, tests }: GrandResult): string {
   return `${faction} fulfilled one grand ambition for ${power} Power: ${list(met)}. Not the other: ${list(missed)}`
 }
 
+/** What a player's two came to in `chapter`, and what that pays. */
+const result = (chapter: number, faction: FactionId, tests: readonly GrandTest[]): GrandResult => ({
+  faction,
+  tests,
+  power: grandPower(chapter, tests.filter((t) => t.met).length),
+})
+
+/** Each result paid, with its line in the log. */
+function paid(state: GameState, results: readonly GrandResult[]): GameState {
+  const power = { ...state.power }
+  for (const r of results) power[r.faction] = (power[r.faction] ?? 0) + r.power
+  return { ...state, power, log: [...state.log, ...results.map(line)] }
+}
+
+/**
+ * The two a player fulfills by choice, or undefined for a player whose are tested or who has none.
+ */
+function chosenBy(state: GameState, faction: FactionId): FateAct['grandAmbitions'] {
+  if (state.act !== 3) return undefined
+  const both = fateActOf(state, faction)?.grandAmbitions
+  return both?.every((g) => g.choose !== undefined) === true ? both : undefined
+}
+
 /**
  * The chapter's declared ambitions are scored: each player's grand ambitions are too, on the table
- * as the scoring began, `table`, and paid.
+ * as the scoring began, `table`, and paid. Those a player fulfills by choice are left for
+ * `chooseGrandAmbitions`.
  */
 export function scoreGrandAmbitions(table: GameState, scored: GameState): GameState {
+  const choosing = table.factions.filter((f) => chosenBy(table, f) !== undefined)
   const results = table.factions.flatMap((faction): GrandResult[] => {
-    const tests = tested(table, faction, scored)
-    if (tests === undefined) return []
-    return [{ faction, tests, power: grandPower(table.chapter, tests.filter((t) => t.met).length) }]
+    const tests = choosing.includes(faction) ? undefined : tested(table, faction, scored)
+    return tests === undefined ? [] : [result(table.chapter, faction, tests)]
   })
-  if (results.length === 0) return scored
-  const power = { ...scored.power }
-  for (const r of results) power[r.faction] = (power[r.faction] ?? 0) + r.power
-  return withCampaignState({ ...scored, power, log: [...scored.log, ...results.map(line)] }, { grandScored: results })
+  if (results.length === 0 && choosing.length === 0) return scored
+  return withCampaignState(paid(scored, results), { grandScored: results, ...(choosing.length === 0 ? {} : { grandChosen: [] }) })
+}
+
+/** Whether a scoring waits on a player who fulfills their grand ambitions by choice. */
+export const grandChoosing = (state: Pick<GameState, 'ext'>): boolean => campaignState(state).grandChosen !== undefined
+
+/**
+ * The next grand ambition a player may choose to fulfill, in turn order, each player's two in the
+ * order their card has them. With every one answered they are paid, and nothing is asked. A table
+ * with no such player comes back as it was.
+ */
+export function chooseGrandAmbitions(state: GameState, then: Action): { readonly state: GameState; readonly asks?: Continue } {
+  if (!grandChoosing(state)) return { state }
+  const choosing = state.initiativeOrder.filter((f) => chosenBy(state, f) !== undefined)
+  const answered = (s: GameState, faction: FactionId): readonly GrandTest[] =>
+    (campaignState(s).grandChosen ?? []).filter((c) => c.faction === faction).map(({ asks, met, why }) => ({ asks, met, why }))
+
+  let next = state
+  for (const faction of choosing) {
+    for (const { asks, choose } of chosenBy(state, faction)!) {
+      if (answered(next, faction).some((t) => t.asks === asks)) continue
+      const question = choose!(next, faction, then)
+      if (!('why' in question)) return { state: next, asks: question }
+      next = chose(next, faction, { asks, met: false, why: question.why })
+    }
+  }
+  const results = choosing.map((faction) => result(state.chapter, faction, answered(next, faction)))
+  const all = [...grandResults(next), ...results]
+  return {
+    state: withCampaignState(paid(next, results), {
+      grandChosen: undefined,
+      grandScored: state.factions.flatMap((f) => all.filter((r) => r.faction === f)),
+    }),
+  }
 }
 
 /**

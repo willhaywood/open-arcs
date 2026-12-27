@@ -123,7 +123,12 @@ import {
   fearAlone,
   keepersRebuke,
   finalRanking,
+  GOLEMS_SATE_THEIR_APPETITE,
+  golemsInPlay,
+  grandChoosing,
+  grandPower,
   grandResults,
+  isAwake,
   guildSupremacy,
   resolutionOf,
   hostingBanners,
@@ -138,7 +143,6 @@ import {
   flagshipSystem,
   freshBoardStarports,
   golemGate,
-  golemsInPlay,
   hammerToken,
   harmProvokes,
   hoardTokens,
@@ -228,7 +232,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2544,6 +2548,52 @@ describe('the Magnate\'s saves', () => {
         .find((x) => x !== before && x.length > 0)!
       expect([result!.faction, result!.tests.filter((q) => q.met).length, result!.power]).toEqual(['red', met, power])
     }
+  })
+
+  it("the Caretaker in Act III: the setup, both questions at a chapter's end, Golems Sate Their Appetite and Golem Worship", () => {
+    const asked = (file: string) => {
+      const { result } = load(`consume-lore-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction }
+    }
+    const setup = asked('setup')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Caretaker: Consume Dangerous Lore')))!
+    expect([begun.act, objectiveOf(begun, 'red'), edictInForce(begun, GOLEMS_SATE_THEIR_APPETITE)]).toEqual([3, undefined, true])
+    for (const id of ['f05-17', 'f05-18', 'f05-19']) expect(begun.courtCards.at.has(id), id).toBe(true)
+
+    // A lore card and then a Golem, and the chapter is paid and over.
+    const lore = asked('lore')
+    expect([lore.faction, grandChoosing(lore.result.state)]).toEqual(['red', true])
+    const card = lore.actions[0]!['card'] as string
+    const then = applyExternal(lore.result, lore.actions[0]!, registry)
+    expect(then.state.courtCards.at.get(card)).toBe(COURT_SCRAP)
+    for (const from of [then, asked('golem').result]) {
+      if (from.continue.kind !== 'ask') throw new Error('not asked for a Golem')
+      expect(from.continue.actions.map((a) => a.type)).toContain('campaign/silence-golem')
+      const { state } = applyExternal(from, from.continue.actions[0]!, registry)
+      const { chapter } = from.state
+      expect(grandResults(state).find((r) => r.faction === 'red')).toMatchObject({ tests: [{ met: true }, { met: true }], power: grandPower(chapter, 2) })
+      expect(state.power['red']! - from.state.power['red']!).toBe(grandPower(chapter, 2))
+      expect(golemsInPlay(state)).toHaveLength(golemsInPlay(from.state).length - 1)
+    }
+
+    const guild = asked('guild')
+    const spent = guild.actions[0]!['card'] as string
+    expect(applyExternal(guild.result, guild.actions[0]!, registry).state.courtCards.at.get(spent)).toBe(COURT_SCRAP)
+    const court = asked('court')
+    const lines = court.actions.flatMap((a) => applyExternal(court.result, a, registry).state.log.slice(court.result.state.log.length))
+    expect(lines.some((l) => /^Golems Sate Their Appetite: blue has no Guild card, so Relic Cartel was scrapped/.test(l))).toBe(true)
+
+    const crisis = asked('crisis')
+    const city = crisis.actions[1]!
+    const home = applyExternal(crisis.result, city, registry).state
+    expect([city.type, home.figures.at.get(city['figure'] as string)]).toEqual(['campaign/worship-city', 'reserve:red'])
+    const secured = asked('secured')
+    const take = secured.actions.find((a) => a.type === 'campaign/worship-take')!
+    const taken = applyExternal(secured.result, take, registry).state
+    expect([golemsHeld(taken, secured.faction).includes(take['golem'] as string), isAwake(taken, take['golem'] as string)]).toEqual([true, true])
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

@@ -30,8 +30,8 @@
  *   - **A gift the Caretaker gave first is worth nothing back**: "unless you gave them that same lore
  *     card during the same Summit".
  *
- * The Resolution card is `CARETAKER_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * The Resolution card is `CARETAKER_ACT_TWO.resolve`. What Golem Worship, the card it adds with the
+ * objective complete, does in Act III is `golem-worship.ts`'s.
  *
  * This file imports none of `laws.ts`, `events.ts`, `fates.ts`, `summit.ts` or `module.ts`: they
  * import it.

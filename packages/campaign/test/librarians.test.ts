@@ -81,6 +81,7 @@ import {
   nextFateOf,
   objectiveOf,
   notApplied,
+  resolutionApplies,
   withCampaignState,
 } from '../src/index.js'
 import { COUNCIL_SLOT } from '../src/court.js'
@@ -804,7 +805,7 @@ describe('Transfer Golem', () => {
 // --- the Resolution card ------------------------------------------------------------------------------
 
 describe('the Resolution card', () => {
-  it('adds the Golem Worship cards, or returns the discarded Unstable cards, and is recorded but not applied', () => {
+  it('adds the Golem Worship cards, or returns the discarded Unstable cards, applied from the version that built Act III', () => {
     const state = table()
     expect(CARETAKER_ACT_TWO.resolve!(state, 'yellow', true)).toEqual([
       { kind: 'to-court-deck', cards: ['f05-17', 'f05-18', 'f05-19'], named: 'the 3 Golem Worship cards' },
@@ -817,6 +818,7 @@ describe('the Resolution card', () => {
       ['scrap', ['f05-17', 'f05-18', 'f05-19']],
       ['to-court-deck', ['f05-08', 'f05-10']],
     ])
-    expect(notApplied('caretaker', 2)).toBe('not applied yet, as its cards are not built')
+    expect([53, 54].map((version) => resolutionApplies('caretaker', 2, version))).toEqual([false, true])
+    expect(notApplied('caretaker', 2)).toBe('not applied, as this game began before its cards were built')
   })
 })

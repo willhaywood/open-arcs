@@ -1131,18 +1131,20 @@ function offerTax(state: GameState, faction: FactionId, then: PipReturn): Contin
        * The FAQ's typeless case (docs/21 B6): "If a Gate Station is in a cluster with no other
        * city, it has no type... Taxing it yields no resource, **but it can still be taxed**."
        * One option, no resource — the tax still marks the city, captures off a rival's, and
-       * feeds tax-triggered effects.
+       * feeds tax-triggered effects. A mode that scraps the card leaves the cities there
+       * (`taxesTypeless`).
        */
       const stationsInPlay = state.factions.some((f) => hasLore(state, f, GATE_STATIONS))
-      if (types.length === 0 && systemInfo(s).isGate && stationsInPlay) {
+      const why = stationsInPlay ? ', Gate Stations' : ''
+      if (types.length === 0 && systemInfo(s).isGate && (stationsInPlay || state.hooks.taxesTypeless?.(state) === true)) {
         options.push({
           ...TaxCity(faction, s, then),
           city,
           faction,
           label:
             cityOwner(state, faction, city) === undefined
-              ? `Tax ${s} (no type — nothing gained, Gate Stations)`
-              : `Tax ${cityOwner(state, faction, city)!}'s city in ${s} (no type, Gate Stations)`,
+              ? `Tax ${s} (no type — nothing gained${why})`
+              : `Tax ${cityOwner(state, faction, city)!}'s city in ${s} (no type${why})`,
         })
       }
     }

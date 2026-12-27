@@ -37,6 +37,7 @@ import {
   CourtPile,
   EMPIRE_FALLS,
   FEAST_DAY,
+  GOLEM_WORSHIP,
   GUILDS_WITHDRAW,
   GUILD_FAIR,
   IMPERIAL_COUNCIL,
@@ -102,6 +103,7 @@ import { defectorsCrisis, defectorsSecured, uprisingCrisis } from './admiral-car
 import { chaosCrisis, chaosSecured } from './command-chaos.js'
 import { armisticeSecured } from './commonwealth.js'
 import { Withdraw, fairCrisis, fairSecured, withdrawCrisis } from './guildmasters.js'
+import { worshipCrisis, worshipSecured } from './golem-worship.js'
 import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
@@ -308,7 +310,7 @@ function discard(state: GameState, card: string): GameState {
  * A Crisis takes a card out of the row: "return all agents on it and draw a card from the Court
  * deck to refill the Court" (p18). `away` is where the card goes.
  */
-function leaveRow(state: GameState, slot: number, away: (state: GameState, card: string) => GameState): GameState {
+export function leaveRow(state: GameState, slot: number, away: (state: GameState, card: string) => GameState): GameState {
   const card = cardIn(state, slot)
   if (card === undefined) return state
   const refilled = refill(away(agentsHome(state, slot), card), slot)
@@ -681,6 +683,10 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
     case FEAST_DAY:
       // The Warden's two for Act III: scrapped, and the agents on it too (`warden-cards.ts`).
       return { state: leaveRow(feastCrisis(opened, slot), slot, scrapFeast), continue: C.then(report) }
+    case GOLEM_WORSHIP:
+      // The Caretaker's for Act III: a city back from each player with a Golem
+      // (`golem-worship.ts`).
+      return worshipCrisis(opened, { type: 'campaign/bury-slot', slot, then: report })
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1169,6 +1175,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return fairSecured(state, faction, done(faction, card, then))
     case FEAST_DAY:
       return feastSecured(state, faction, done(faction, card, then))
+    case GOLEM_WORSHIP:
+      return worshipSecured(state, faction, done(faction, card, then))
     case GUILDS_WITHDRAW: {
       // "When Secured: Each Rival must bury 1 Guild card."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)
