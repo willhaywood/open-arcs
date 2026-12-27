@@ -37,8 +37,10 @@
  *     securer must move every one, their own too. With no other card to take them they go home.
  *   - **An Armistice left alone in a slot** still stands, and can be secured.
  *
- * The Resolution card is `FOUNDER_ACT_TWO.resolve`. The lore it gives is Act III's, so neither side
- * of it is applied yet (`effects.ts`).
+ * The Resolution card is `FOUNDER_ACT_TWO.resolve`. The lore it gives, Spirit of Freedom, and what
+ * a Founder kept for Act III adds are in `freedom-for-all.ts`. Mass Call for Armistice, which takes
+ * Edict 25's place there, asks the same of the Member with the least Power, so its first half is
+ * here.
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `court.ts` or `module.ts`: they
  * import it.
@@ -67,6 +69,7 @@ import type {
   Action,
   Ambition,
   ColorId,
+  Continue,
   FactionId,
   FigureId,
   GameState,
@@ -80,7 +83,7 @@ import type {
 import { empireControls } from './control.js'
 import { COURT_SCRAP } from './effects.js'
 import type { FateAct } from './fate-acts.js'
-import { campaignState, justDeclared, withCampaignState } from './state.js'
+import { campaignState, edictInForce, justDeclared, withCampaignState } from './state.js'
 import { claimSlots, courtSlotsHeld } from './warden.js'
 
 /** The Founder's own title, which is the marker's. */
@@ -91,6 +94,9 @@ export const COMMONWEALTH_AMBITION = 'f02-14'
 
 /** Call for Armistice, Edict 25. */
 export const CALL_FOR_ARMISTICE = 'f02-15'
+
+/** Mass Call for Armistice, which takes its place and number in Act III (`freedom-for-all.ts`). */
+export const MASS_CALL_FOR_ARMISTICE = 'f02-26'
 
 /** The two Armistices. */
 export const ARMISTICES: readonly string[] = [ARMISTICE, 'f02-17']
@@ -178,7 +184,8 @@ function setUpCommonwealth(state: GameState, faction: FactionId, then: Action): 
   }
 }
 
-const UNIONS = ['f02-08', 'f02-09', 'f02-10', 'f02-11']
+/** The Founder's four Unions: 2 Construction Unions and 2 Admin Unions. */
+export const UNIONS: readonly string[] = ['f02-08', 'f02-09', 'f02-10', 'f02-11']
 const UNIONS_NAMED = 'the 2 Construction Unions and 2 Admin Unions'
 
 /**
@@ -265,9 +272,20 @@ export function commonwealthScores(state: GameState, ambition: Ambition): Scorin
 }
 
 /**
+ * Whether the Commonwealth wins the ambition its marker is on, as the table stands: it was
+ * declared, and the Members together are first in it, untied.
+ */
+export function commonwealthWins(state: GameState): boolean {
+  const marker = commonwealthOn(state)
+  if (marker === undefined || !state.declared.some((d) => d.ambition === marker)) return false
+  return scoreAsOne(state, marker)?.first === 'group'
+}
+
+/**
  * The chapter's ambitions scored with the marker on a box: the Founder's objective moves where the
  * Commonwealth won, 2 for each Member there is now, and the marker goes back. It goes back where the
- * ambition paid nobody, and where it was not scored, its own marker having been taken off.
+ * ambition paid nobody, and where it was not scored, its own marker having been taken off. In Act
+ * III the Founder has no objective marker to move, and their grand ambitions read the win.
  *
  * Undefined while the Founder has the marker, so that the action goes on as it did.
  */
@@ -276,9 +294,8 @@ export function scoreCommonwealth(state: GameState, action: Action, advance: Adv
   const founder = founderOfCommonwealth(state)
   if (commonwealth?.marker === undefined || founder === undefined) return undefined
   const { marker, members } = commonwealth
-  const won = state.declared.some((d) => d.ambition === marker) && scoreAsOne(state, marker)?.first === 'group'
   const result = AmbitionsModule.perform(state, action)
-  const moved = won
+  const moved = commonwealthWins(state)
     ? advance(result.state, founder, FOR_EACH_MEMBER * members.length, `the Commonwealth winning ${marker}, with ${members.length} in it`)
     : result.state
   return {
@@ -322,7 +339,8 @@ export function memberBuildsFresh(
 
 /**
  * A Member who harms a Free building "scraps their Member title", and cannot become one again. With
- * no Member left, Call for Armistice is scrapped, and the Armistices under it with it.
+ * no Member left, Call for Armistice is scrapped, or the edict that took its place, and the
+ * Armistices under it with it.
  */
 export function disgrace(state: GameState, faction: FactionId): GameState {
   const { commonwealth, edicts } = campaignState(state)
@@ -335,8 +353,8 @@ export function disgrace(state: GameState, faction: FactionId): GameState {
   let courtCards: Tracker = has(next.courtCards, COURT_SCRAP) ? next.courtCards : register(next.courtCards, COURT_SCRAP)
   for (const card of contentsOf(courtCards, UNDER_CALL_FOR_ARMISTICE)) courtCards = move(courtCards, card, COURT_SCRAP)
   return withCampaignState(
-    { ...said(next, 'The Commonwealth has no Members: Call for Armistice was scrapped, with its Armistices'), courtCards },
-    { edicts: (edicts ?? []).filter((id) => id !== CALL_FOR_ARMISTICE) },
+    { ...said(next, `The Commonwealth has no Members: ${callName(state)} was scrapped, with its Armistices`), courtCards },
+    { edicts: (edicts ?? []).filter((id) => id !== CALL_FOR_ARMISTICE && id !== MASS_CALL_FOR_ARMISTICE) },
   )
 }
 
@@ -356,6 +374,10 @@ export const harmDisgraces = (state: Pick<GameState, 'ext'>, attacker: FactionId
 // --- the Armistices -------------------------------------------------------------------------------------
 
 const isArmistice = (card: string): boolean => rulesOf(card) === ARMISTICE
+
+/** The edict the Armistices are under now, by name. */
+export const callName = (state: GameState): string =>
+  edictInForce(state, MASS_CALL_FOR_ARMISTICE) ? 'Mass Call for Armistice' : 'Call for Armistice'
 
 /** Whether an Armistice is in the Court, attached to a card or in a slot of its own. */
 export const armisticeStands = (state: GameState): boolean =>
@@ -390,42 +412,64 @@ export function callerForArmistice(state: GameState): FactionId | undefined {
   return lowest.length === 1 ? lowest[0] : undefined
 }
 
+/** Why nobody can attach an Armistice now, or undefined where one can be. */
+export function noArmistice(state: GameState): string | undefined {
+  if (armisticesLeft(state).length === 0) return 'both Armistices are in the Court'
+  return claimSlots(state).length === 0 ? 'every Court card has a card attached to it' : undefined
+}
+
+/**
+ * One player asked whether to attach an Armistice, and to which Court card. The two are the same
+ * card, so which one is not asked. `asFounder` is Mass Call for Armistice's second half, which the
+ * Founder has whatever their Power (`freedom-for-all.ts`).
+ */
+export function armisticeAsk(state: GameState, faction: FactionId, then: Action, asFounder = false): Continue {
+  const who = asFounder ? 'as Founder, you' : 'you'
+  return C.ask(
+    faction,
+    [
+      ...claimSlots(state).map((slot) => ({
+        type: 'campaign/armistice-attach',
+        faction,
+        slot,
+        ...(asFounder ? { asFounder } : {}),
+        then,
+        label: `Attach an Armistice to ${nameIn(state, slot)}`,
+      })),
+      { type: 'action/skip', faction, then, label: 'Attach none' },
+    ],
+    `${callName(state)}: ${who} may attach an Armistice to a Court card`,
+  )
+}
+
 /**
  * Edict 25: "The Member of the Commonwealth with the least Power may untuck 1 Armistice ... and
- * attach it to a card in the Court." The two are the same card, so which one is not asked.
+ * attach it to a card in the Court."
  */
-function performCall(state: GameState, action: Action): RuleResult {
+export function performCall(state: GameState, action: Action): RuleResult {
   const then = action['then'] as Action
-  const over = (line: string): RuleResult => ({ state: said(state, `Call for Armistice: ${line}`), continue: C.then(then) })
-  if (armisticesLeft(state).length === 0) return over('both Armistices are in the Court')
+  const over = (line: string): RuleResult => ({ state: said(state, `${callName(state)}: ${line}`), continue: C.then(then) })
+  const left = armisticesLeft(state).length
   const caller = callerForArmistice(state)
-  if (caller === undefined) return over('the Members with the least Power are tied, so nobody attaches one')
-  const slots = claimSlots(state)
-  if (slots.length === 0) return over('every Court card has a card attached to it')
-  return {
-    state,
-    continue: C.ask(
-      caller,
-      [
-        ...slots.map((slot) => ({
-          type: 'campaign/armistice-attach',
-          faction: caller,
-          slot,
-          then,
-          label: `Attach an Armistice to ${nameIn(state, slot)}`,
-        })),
-        { type: 'action/skip', faction: caller, then, label: 'Attach none' },
-      ],
-      'Call for Armistice: you may attach an Armistice to a Court card',
-    ),
-  }
+  if (left > 0 && caller === undefined) return over('the Members with the least Power are tied, so nobody attaches one')
+  const none = noArmistice(state)
+  if (none !== undefined) return over(none)
+  return { state, continue: armisticeAsk(state, caller!, then) }
 }
+
+/** Whether Edict 25 lets `faction` attach an Armistice now: a Member's half, or the Founder's. */
+const mayAttach = (state: GameState, faction: FactionId, asFounder: boolean): boolean =>
+  asFounder
+    ? edictInForce(state, MASS_CALL_FOR_ARMISTICE) && founderOfCommonwealth(state) === faction
+    : callerForArmistice(state) === faction
 
 function performAttach(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const slot = action['slot'] as number
   const card = armisticesLeft(state)[0]
-  if (card === undefined || callerForArmistice(state) !== faction) throw new Error(`${faction} has no Armistice to attach`)
+  if (card === undefined || !mayAttach(state, faction, action['asFounder'] === true)) {
+    throw new Error(`${faction} has no Armistice to attach`)
+  }
   if (!claimSlots(state).includes(slot)) throw new Error(`a card cannot be attached in court slot ${slot}`)
   const pile = CourtPile.attached(slot)
   const piled = has(state.courtCards, pile) ? state.courtCards : register(state.courtCards, pile)
@@ -454,9 +498,9 @@ const agentsOn = (state: GameState, slot: number): readonly FigureId[] => {
   return state.factions.flatMap((f) => all.filter((id) => parseFigureId(id).color === f))
 }
 
-/** An Armistice back under Call for Armistice, from the Court or the discard a secure left it in. */
+/** An Armistice back under its edict, from the Court or the discard a secure left it in. */
 const tucked = (state: GameState, card: string): GameState => ({
-  ...said(state, 'The Armistice went back under Call for Armistice'),
+  ...said(state, `The Armistice went back under ${callName(state)}`),
   courtCards: move(state.courtCards, card, UNDER_CALL_FOR_ARMISTICE),
 })
 

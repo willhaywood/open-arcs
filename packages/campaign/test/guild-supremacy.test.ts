@@ -107,7 +107,7 @@ function table(act = 3, rulesVersion?: number, players = 4): GameState {
     ruleChain: [...r.state.ruleChain, 'test-terminal'],
   }
   return withCampaignState(state, {
-    fates: { ...campaignState(state).fates, red: 'advocate' },
+    fates: { ...campaignState(state).fates, red: 'advocate', yellow: 'survivalist' },
     objectives: {},
     regents: [],
     firstRegent: undefined,

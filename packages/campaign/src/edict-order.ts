@@ -14,7 +14,7 @@ import type { Action, GameState, RuleResult } from '@arcs/engine'
 
 import { foundriesInForce } from './admiral.js'
 import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
-import { CALL_FOR_ARMISTICE } from './commonwealth.js'
+import { CALL_FOR_ARMISTICE, MASS_CALL_FOR_ARMISTICE } from './commonwealth.js'
 import { SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { LORDS_GAIN_POWER } from './feudal-courts.js'
@@ -47,6 +47,8 @@ const EDICTS: readonly Edict[] = [
   { number: 20, inForce: (state) => edictInForce(state, GAIN_MONOPOLIES), step: 'campaign/monopolies' },
   // Call for Armistice, the Founder's in Act II (`commonwealth.ts`).
   { number: 25, inForce: (state) => edictInForce(state, CALL_FOR_ARMISTICE), step: 'campaign/armistice' },
+  // Mass Call for Armistice, which takes its place in Act III (`freedom-for-all.ts`).
+  { number: 25, inForce: (state) => edictInForce(state, MASS_CALL_FOR_ARMISTICE), step: 'campaign/mass-armistice' },
   // Advocate's Demand, the Advocate's in Act II (`advocates-demand.ts`): "Scrap this if the Advocate
   // is not in play."
   {

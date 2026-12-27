@@ -47,7 +47,8 @@ function tested(table: GameState, faction: FactionId, scored: Scored): readonly 
   return both?.map(({ asks, fulfilled }) => ({ asks, ...fulfilled(table, faction, scored) }))
 }
 
-const list = (tests: readonly GrandTest[]): string => tests.map((t) => t.why).join(', and ')
+/** Why, once where both come to the same (the Founder's, with the Commonwealth's win missed). */
+const list = (tests: readonly GrandTest[]): string => [...new Set(tests.map((t) => t.why))].join(', and ')
 
 /** The log's line for what a player's two came to. */
 function line({ faction, power, tests }: GrandResult): string {

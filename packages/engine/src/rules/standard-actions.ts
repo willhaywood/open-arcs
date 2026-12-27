@@ -82,6 +82,7 @@ import {
   guidable,
   guideLanes,
   guildAlt,
+  hasMostAgents,
   martyrPairs,
   rivalAgentsOn,
   shipsIn,
@@ -2189,11 +2190,7 @@ export function canSecure(state: GameState, faction: FactionId, n: number): bool
   if (hasTrait(state, faction, 'Paranoid') && courtCard(card).kind === 'guild' && mine <= 1) {
     return false
   }
-  const best = Math.max(
-    0,
-    ...state.factions.filter((f) => f !== faction).map((f) => agentsOn(state, n, f).length),
-  )
-  return mine > best
+  return hasMostAgents(state, faction, n)
 }
 
 function offerSecure(state: GameState, faction: FactionId, then: PipReturn): Continue {
@@ -3028,6 +3025,9 @@ function offerGuildAlt(
     // And Blight Reapers' Harvest.
     case 'reap':
       throw new Error('Harvest is not resolved by the base rules')
+    // And Freedom Fighters' Incite Revolt.
+    case 'revolt':
+      throw new Error('Incite Revolt is not resolved by the base rules')
     default:
       return { state, continue: C.then(then as Action) }
   }

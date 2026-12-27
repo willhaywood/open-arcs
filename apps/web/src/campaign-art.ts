@@ -162,5 +162,7 @@ export function campaignArtFiles(): string[] {
     ...Object.values(TITLE_ART),
     ...LAW_CARDS.map((l) => l.id),
   ].map((id) => `empire/${id}.webp`)
-  return [...fates, ...actThree, ...empire]
+  // Once each: the Founder's Unions may go into the Court after either act, and its Armistices in
+  // either.
+  return [...new Set([...fates, ...actThree, ...empire])]
 }

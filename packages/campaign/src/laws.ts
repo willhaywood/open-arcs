@@ -83,6 +83,7 @@ import { freeBuilds, paradeOnDeclare } from './founder.js'
 import { guildSupremacy } from './guild-supremacy.js'
 import { guildmastersOnDeclare } from './guildmasters.js'
 import { edenguardCount, noteVault, tycoonsForbid, tycoonsForbidTax, vaultBeforeSettle, vaultHolding } from './guardian.js'
+import { revoltReady, spiritSecures } from './freedom-for-all.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
 import { monopolyKeeps, warProfiteering } from './monopolies.js'
@@ -294,7 +295,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // in hand (`happy-hosts.ts`), and Blight Fury's Anger while a Blight Crisis could strike
   // something (`blight-hunger.ts`), and Blight Reapers' Harvest while its holder controls a damaged
   // Blight (`blight-cards.ts`), and Warden's Levy's Levy while a Vassal has a ship to take
-  // (`warden-cards.ts`).
+  // (`warden-cards.ts`), and Freedom Fighters' Incite Revolt while a damaged ship its holder may
+  // harm stands by a fresh Free city (`freedom-for-all.ts`).
   altReady: (state, faction, alt) =>
     awakenReady(state, faction, alt) ??
     spyReady(state, faction, alt) ??
@@ -308,7 +310,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     hostsReady(state, faction, alt) ??
     angerReady(state, faction, alt) ??
     reapReady(state, faction, alt) ??
-    levyReady(state, faction, alt),
+    levyReady(state, faction, alt) ??
+    revoltReady(state, faction, alt),
 
   // Not a law: "Broken World planets have no building slots" (`planet-breaker.ts`).
   slotsClosed: isBrokenWorld,
@@ -507,6 +510,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // The Imperial Council has a court slot of its own while it is In Session (`court.ts`).
   courtSlots: campaignCourtSlots,
 
+  // Not a law: Spirit of Freedom, whose holder may secure a card tied for the most agents on it
+  // with a Rival who is no Member of the Commonwealth (`freedom-for-all.ts`).
+  securesTied: spiritSecures,
+
   // Feudal Courts: a Court card with a Fief's Court token is for its Lord and Vassals to influence
   // and secure, and to be Ransacked only for a city destroyed there (`feudal-courts.ts`).
   mayUseCourtCard: courtOpenTo,
@@ -612,16 +619,20 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * and Rival Regents where Imperial ships stand (`underTruce`).
    *
    * Passages & The Twisted Passage: no player harms a Rival in the map's center (`passages.ts`).
+   *
+   * Freedom Fighters' Incite Revolt takes no notice of the Truce, and asks `despite` it. The rest
+   * here still protects (`freedom-for-all.ts`).
    */
-  mayHarm(state, attacker, target, s) {
+  mayHarm(state, attacker, target, s, despite) {
     if (passageForbids(state, target, s)) return false
     // Not a law: a Witness "cannot be harmed", and there is no battle where there is nothing else
     // of the Pacifist's (`pacifist.ts`).
     if (onlyWitnesses(state, target, s)) return false
-    if (target === 'empire') return !isRegent(state, attacker) || ignoresTruce(state, attacker)
+    const truce = despite !== 'truce'
+    if (target === 'empire') return !truce || !isRegent(state, attacker) || ignoresTruce(state, attacker)
     // Book of Liberation: "You cannot harm Free buildings." The Free States have no other pieces.
     if (target === 'free' && hasLore(state, attacker, BOOK_OF_LIBERATION)) return false
-    if (underTruce(state, attacker, target, s)) return false
+    if (truce && underTruce(state, attacker, target, s)) return false
     // Not a law: an Armistice in the Court, "Members of the Commonwealth cannot harm each other or
     // Free buildings" (`commonwealth.ts`).
     if (armisticeForbids(state, attacker, target)) return false

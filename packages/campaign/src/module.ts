@@ -170,6 +170,7 @@ import {
   withJudgesOnly,
 } from './chosen-move.js'
 import { beforeSecure, disgraceByAttack, perform as performCommonwealth, scoreCommonwealth } from './commonwealth.js'
+import { perform as performFreedom, revoltAsk, takesRevolt } from './freedom-for-all.js'
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, fateActOf, overseersSearch } from './fate-acts.js'
@@ -461,6 +462,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performLibrarians,
   performCommandChaos,
   performCommonwealth,
+  performFreedom,
   performWitnessMoves,
   performBlightMoves,
   performJudgesMoves,
@@ -869,11 +871,12 @@ const ACTIONS = {
         return performDefectorsReplace(state, action)
       case 'campaign/defectors-dispose':
         return performDefectorsDispose(state, action)
-      // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators (`advocate.ts`),
-      // the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's Spreading the Faith,
-      // the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner, the Planet Breaker's
-      // Hammer Fragments, Planet Hammer and Refugees, the Warden's Claims of Nobility and Warden's
-      // Levy, the Naturalist's Spore Guides, and the Hegemon's Happy Hosts and Mind Managers.
+      // The Steward's Dealmakers (`steward.ts`), the Advocate's Guild Investigators
+      // (`advocate.ts`), the Caretaker's Golem Beacon, the Partisan's Informants, the Believer's
+      // Spreading the Faith, the Blight Speaker's Spore Ships, the Hegemon's Song of the Banner,
+      // the Planet Breaker's Hammer Fragments, Planet Hammer and Refugees, the Warden's Claims of
+      // Nobility and Warden's Levy, the Naturalist's Spore Guides, the Founder's Freedom Fighters,
+      // and the Hegemon's Happy Hosts and Mind Managers.
       case 'action/guild-alt':
         if (takesBargain(action)) return { state, continue: bargainAsk(state, action) }
         if (takesRecover(action)) return { state, continue: recoverAsk(state, action) }
@@ -891,6 +894,7 @@ const ACTIONS = {
         if (takesSeed(action)) return performSeed(state, action)
         if (takesAnger(action)) return performAnger(state, action)
         if (takesReap(action)) return { state, continue: reapAsk(state, action) }
+        if (takesRevolt(action)) return { state, continue: revoltAsk(state, action) }
         return performHosting(state, action) ?? unhandled(state)
       // The Believer's Spreading the Faith (`believer.ts`).
       case 'campaign/teach':

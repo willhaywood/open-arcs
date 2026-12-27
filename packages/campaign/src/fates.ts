@@ -25,6 +25,7 @@ import {
   Continue as C,
   DEALMAKERS,
   FAITHFUL_DISCIPLES,
+  FREEDOM_FIGHTERS,
   GOLEM_BEACON,
   GOLEM_HEARTH,
   GREEN_VAULT,
@@ -61,6 +62,7 @@ import {
   SOWER_OF_DIVISION,
   SPORE_GUIDES,
   SPORE_SHIPS,
+  SPIRIT_OF_FREEDOM,
   SPREADING_THE_FAITH,
   THE_ARBITER,
   THE_PRODIGAL_ONE,
@@ -87,7 +89,9 @@ import {
   COMMONWEALTH_AMBITION,
   COMMONWEALTH_MEMBERSHIP,
   FOUNDER_OF_THE_COMMONWEALTH,
+  MASS_CALL_FOR_ARMISTICE,
   MEMBER_TITLES,
+  UNIONS,
 } from './commonwealth.js'
 import { DOCTRINAL_FAITH, DOMINANT_FAITH, REPRESSED_FAITH, SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
@@ -264,7 +268,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
         name: courtCard(id).name,
         when: 'at the end of Act I, with the objective complete',
       })),
-      ...['f02-08', 'f02-09', 'f02-10', 'f02-11'].map((id) => ({
+      ...UNIONS.map((id) => ({
         id,
         name: courtCard(id).name,
         when: 'at the end of Act I, with the objective failed',
@@ -285,12 +289,27 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
         { id: MEMBER_TITLES[0]!, name: 'Member of the Commonwealth', held: 'by every player until they harm a Free building' },
       ],
       edicts: [{ id: CALL_FOR_ARMISTICE, name: 'Call for Armistice' }],
-      toCourt: ARMISTICES.map((id) => ({ id, name: courtCard(id).name, when: 'when a Member attaches it, by Call for Armistice' })),
+      // What its Act II Resolution card carries into Act III (`freedom-for-all.ts`).
+      gained: [{ id: SPIRIT_OF_FREEDOM, name: 'Spirit of Freedom', when: 'at the end of Act II, with the objective complete' }],
+      toCourt: [
+        ...ARMISTICES.map((id) => ({ id, name: courtCard(id).name, when: 'when a Member attaches it, by Call for Armistice' })),
+        ...UNIONS.map((id) => ({ id, name: courtCard(id).name, when: 'at the end of Act II, with the objective failed' })),
+      ],
       advances: [
         '2 for each Member of the Commonwealth, when it wins the ambition with its marker',
         "1 for each Free city the Empire does not control, at each chapter's end",
       ],
       when: 'at any time',
+    },
+    last: {
+      objective: 'Secure Freedom for All',
+      cards: [FREEDOM_FIGHTERS],
+      edicts: [{ id: MASS_CALL_FOR_ARMISTICE, name: 'Mass Call for Armistice' }],
+      toCourt: ARMISTICES.map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'when a Member or the Founder attaches it, by Mass Call for Armistice',
+      })),
     },
   },
   magnate: {

@@ -42,12 +42,16 @@ export interface ScoringGroup {
 export interface RuleHooks {
   /** What `color` is worth toward controlling `system`. Base: its fresh ships there. */
   readonly ruleValue?: (state: GameState, color: ColorId, system: SystemId) => number | undefined
-  /** Whether `attacker` may battle or fire on `target`'s pieces in `system`. Base: yes. */
+  /**
+   * Whether `attacker` may battle or fire on `target`'s pieces in `system`. Base: yes. `despite` is
+   * a protection that what does the harm takes no notice of: the campaign's Imperial Truce.
+   */
   readonly mayHarm?: (
     state: GameState,
     attacker: FactionId,
     target: ColorId,
     system: SystemId,
+    despite?: 'truce',
   ) => boolean | undefined
   /**
    * Whether gate `gate` ends `faction`'s catapult run. Base: when a rival controls it. Asked of
@@ -155,6 +159,11 @@ export interface RuleHooks {
    * agents: the campaign's Court tokens keep a card for the players of one Fief. Base: yes.
    */
   readonly mayUseCourtCard?: (state: GameState, faction: FactionId, slot: number) => boolean | undefined
+  /**
+   * Whether `faction` may secure a court card they are tied for the most agents on with `tied`: the
+   * campaign's Spirit of Freedom. Base: no, a card takes more agents than each rival has.
+   */
+  readonly securesTied?: (state: GameState, faction: FactionId, tied: readonly FactionId[]) => boolean | undefined
   /**
    * Whether a Ransack for a city `faction` destroyed in `system` may take the card in court slot
    * `slot`: the campaign's Court tokens again, which ask where the city was. Base: yes.

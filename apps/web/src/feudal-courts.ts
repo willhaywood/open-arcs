@@ -5,7 +5,7 @@
  */
 
 import { courtTokenAt, isVassal, lordOf, onWardensLevy, vassalsIn } from '@arcs/campaign'
-import { CourtPile, contentsOf, courtCard, courtSlots, parseFigureId } from '@arcs/engine'
+import { CourtPile, Location, contentsOf, courtCard, courtSlots, parseFigureId } from '@arcs/engine'
 import type { Action, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
@@ -34,15 +34,20 @@ export const courtTokenWords = (state: GameState, cluster: number): string =>
 
 /**
  * Who leads on a card and whether they may secure it, for its reader. A Court token may keep it
- * from the player with the most agents, and then nobody may.
+ * from the player with the most agents, and then nobody may. A tie is nobody's but Spirit of
+ * Freedom's holder's.
  */
 export function leadWords(state: GameState, slot: number, leader: FactionId | undefined): string {
   if (leader === undefined) return 'Tied — nobody may secure this card.'
   const cluster = courtTokenAt(state, slot)
   const open = cluster === undefined || lordOf(state, cluster) === leader || isVassal(state, leader, cluster)
+  const on = contentsOf(state.figures, Location.court(slot)).map((id) => parseFigureId(id).color)
+  const count = (f: FactionId): number => on.filter((color) => color === f).length
+  const tied = state.factions.some((f) => f !== leader && count(f) === count(leader))
+  if (open && tied) return `${playerName(leader)} is tied for the most agents, and may secure it with Spirit of Freedom.`
   return open
     ? `${playerName(leader)} leads and may secure it.`
-    : `${playerName(leader)} leads, but is neither Lord nor Vassal in Cluster ${cluster}, so nobody may secure it.`
+    : `${playerName(leader)} ${tied ? 'may secure a tie with Spirit of Freedom' : 'leads'}, but is neither Lord nor Vassal in Cluster ${cluster}, so nobody may secure it.`
 }
 
 /**

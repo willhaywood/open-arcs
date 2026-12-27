@@ -341,6 +341,8 @@ const MAP = [
    * ships are rung where they stand as Repair's are, and the Seeker's move is chosen as a move is.
    */
   'campaign/golem-warrior',
+  // Campaign: the system the Founder's Incite Revolt rises in, a system pick as the Warrior's is.
+  'campaign/revolt',
   'campaign/golem-repair',
   'campaign/golem-seek',
   // Campaign: the Unstable Protector's Crisis, a piece of the player's own Flagship, rung as above.

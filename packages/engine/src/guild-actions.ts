@@ -32,6 +32,7 @@ import {
   BLIGHT_REAPERS,
   CourtPile,
   DEALMAKERS,
+  FREEDOM_FIGHTERS,
   GUILD_INVESTIGATORS,
   HAMMER_FRAGMENTS,
   HAPPY_HOSTS,
@@ -389,9 +390,23 @@ export interface BargainSlot {
 }
 
 /**
- * The court cards some rival of `faction` could secure: the rival has more agents on the card
- * than any other player, and no mode keeps the card from them. Only one player can, so each slot
- * names at most one rival.
+ * Whether `faction` has the agents to secure the card in a court slot: more there than each rival
+ * has. A mode may let one who is tied for the most secure it too (`RuleHooks.securesTied`).
+ */
+export function hasMostAgents(state: GameState, faction: FactionId, slot: number): boolean {
+  const on = contentsOf(state.figures, Location.court(slot)).map((id) => parseFigureId(id).color)
+  const count = (f: FactionId): number => on.filter((color) => color === f).length
+  const mine = count(faction)
+  if (mine === 0) return false
+  const rivals = state.factions.filter((f) => f !== faction && count(f) >= mine)
+  if (rivals.length === 0) return true
+  return rivals.every((f) => count(f) === mine) && state.hooks.securesTied?.(state, faction, rivals) === true
+}
+
+/**
+ * The court cards some rival of `faction` could secure: the rival has the most agents on the card
+ * (`hasMostAgents`), and no mode keeps the card from them. Only one player can, so each slot names
+ * at most one rival.
  */
 export function bargainSlots(state: GameState, faction: FactionId): readonly BargainSlot[] {
   const out: BargainSlot[] = []
@@ -399,9 +414,7 @@ export function bargainSlots(state: GameState, faction: FactionId): readonly Bar
     if (contentsOf(state.courtCards, CourtPile.slot(slot)).length === 0) continue
     const on = contentsOf(state.figures, Location.court(slot))
     const count = (f: FactionId): number => on.filter((id) => parseFigureId(id).color === f).length
-    const rival = state.factions.find(
-      (r) => r !== faction && count(r) > 0 && state.factions.every((o) => o === r || count(o) < count(r)),
-    )
+    const rival = state.factions.find((r) => r !== faction && hasMostAgents(state, r, slot))
     if (rival === undefined || state.hooks.mayUseCourtCard?.(state, rival, slot) === false) continue
     out.push({ slot, rival, agents: count(rival) })
   }
@@ -622,6 +635,16 @@ export const FATE_ALTS: readonly GuildAlt[] = [
     label: 'Harvest — destroy a damaged Blight you control to gain a resource there',
     on: 'Tax',
     available: (state, faction) => state.hooks.altReady?.(state, faction, 'reap') === true,
+  },
+  // Freedom Fighters, "Incite Revolt (Battle)": in a system with a fresh Free city, destroy every
+  // damaged Rival ship and Imperial ship, and take no Trophies. Which may be harmed is the mode's
+  // to say.
+  {
+    id: 'revolt',
+    card: FREEDOM_FIGHTERS,
+    label: 'Incite Revolt — destroy damaged Rival and Imperial ships by a fresh Free city',
+    on: 'Battle',
+    available: (state, faction) => state.hooks.altReady?.(state, faction, 'revolt') === true,
   },
 ]
 

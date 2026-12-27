@@ -303,6 +303,8 @@ describe('the campaign\'s own asks', () => {
     // Feast Day's Seat city on the map.
     for (const type of ['court-token', 'court-token-none', 'levy']) expect(lone(`campaign/${type}`), type).toBe('modal')
     expect(lone('campaign/feast-seat')).toBe('map')
+    // The Founder's Incite Revolt: the system it rises in, on the map.
+    expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.
     expect(lone('campaign/claim-fief')).toBe('shelf')
     // The kept Caretaker's Librarians: the card that refilled the Court, to attach a lore card to or

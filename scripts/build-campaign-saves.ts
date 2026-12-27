@@ -116,6 +116,8 @@ import {
   relicsHeld,
   resettlePlanets,
   resolutionOf,
+  revoltAt,
+  revoltReady,
   seatCities,
   slipstreamReady,
   slotLabel,
@@ -4365,6 +4367,117 @@ function oldWays(): Parked[] {
 }
 
 /**
+ * The seeded player where a Founder is kept into Act III: red declares, with the Commonwealth's
+ * marker on it, and nobody attacks the Free States, but in Act III where `salt` is odd. Red builds
+ * Free cities, incites revolts and secures the cards they are tied on, and all attach Armistices.
+ */
+function freeing(ask: Ask, state: GameState, salt: number, i: number): Action {
+  const red = ask.faction === 'red'
+  const alt = ask.actions.find((a) => a.type === 'action/guild-alt' && a['alt'] === 'revolt')
+  const picks = [
+    ask.actions.filter((a) => a.type === 'campaign/commonwealth-mark'),
+    red ? ask.actions.filter((a) => a.type === 'ambition/declare') : [],
+    alt === undefined ? [] : [alt],
+    ask.actions.filter((a) => a.type === 'campaign/revolt'),
+    ask.actions.filter((a) => a.type === 'campaign/armistice-attach'),
+    red ? ask.actions.filter((a) => a.type === 'action/secure') : [],
+    ask.actions.filter((a) => a.type === 'campaign/free-build' && a['piece'] === 'City'),
+    red && state.act === 3 && revoltReady(state, 'red', 'revolt') === true
+      ? ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Battle')
+      : [],
+    red && i % 3 !== 0 ? ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Build') : [],
+  ].find((some) => some.length > 0)
+  if (picks !== undefined) return picks[(salt * 7 + i * 13) % picks.length]!
+  if (state.act === 3 && salt % 2 === 1) return summiteer(ask, salt, i)
+  const calm = ask.actions.filter((a) => a['enemy'] !== 'free')
+  return summiteer(calm.length > 0 ? { ...ask, actions: calm } : ask, salt, i)
+}
+
+/**
+ * The Founder kept into Act III (docs/30 PR L9), in games of three with red the Founder, with Act
+ * III played over `KEPT_TRIES` times from each game that completes the objectives of Acts I and II.
+ * Eight saves: the setup; Mass Call for Armistice, asked of the Member with the least Power and of
+ * the Founder; a Battle with Incite Revolt on offer in two systems; a revolt that spares a player,
+ * by an Armistice; a tie red may secure with Spirit of Freedom; and the ends of a chapter that
+ * fulfill one grand ambition and both.
+ */
+function citiesFreedom(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'member', 'founder', 'revolt', 'spared', 'tie', 'one', 'both'].map((stop) => `secure-freedom-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'founder', yellow: 'magnate', blue: 'steward' }
+  for (let seed = 1; seed <= FOUNDER_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    /** Played on by the seeded player of `salt`, to the start of the next act or to the end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `secure-freedom-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const calls = of('campaign/armistice-attach')
+        if (state.act === 3 && calls.length > 1) {
+          const half = calls[0]!['asFounder'] === true
+          park(half ? 'founder' : 'member', `${when}: Mass Call for Armistice, and ${half ? 'red, as Founder,' : `${ask.faction}, the Member with the least Power,`} may attach an Armistice to a Court card`)
+        }
+        if (state.act === 3 && of('action/guild-alt').some((a) => a['alt'] === 'revolt')) {
+          const at = state.board.systems.filter((s) => revoltAt(state, 'red', s) !== undefined)
+          if (at.length === 2) park('revolt', `${when}: red is at a Battle with Freedom Fighters, and may Incite Revolt in ${at.join(' or ')}`)
+        }
+        const spared = of('campaign/revolt').find((a) => revoltAt(state, 'red', a['system'] as SystemId)!.spared.length > 0)
+        if (spared !== undefined) {
+          const at = spared['system'] as SystemId
+          park('spared', `${when}: red is choosing where to Incite Revolt, and an Armistice spares ${revoltAt(state, 'red', at)!.spared.join(' and ')}'s ships in ${at}`)
+        }
+        const count = (slot: number, f: FactionId): number =>
+          contentsOf(state.figures, Location.court(slot)).filter((id) => parseFigureId(id).color === f).length
+        const cardIn = (slot: number) => courtCard(contentsOf(state.courtCards, CourtPile.slot(slot))[0]!)
+        // A Guild card, which red keeps: an Outlaw buries Imperial Authority at once.
+        const tie = of('action/secure').find((a) => {
+          const slot = a['slot'] as number
+          return cardIn(slot).kind === 'guild' && state.factions.some((f) => f !== 'red' && count(slot, f) === count(slot, 'red'))
+        })
+        if (tie !== undefined && ask.faction === 'red') {
+          const slot = tie['slot'] as number
+          const { name } = cardIn(slot)
+          const others = state.factions.filter((f) => f !== 'red' && count(slot, f) === count(slot, 'red'))
+          park('tie', `${when}: red, with Spirit of Freedom, may secure ${name}, on which they are tied with ${others.join(' and ')}`)
+        }
+        const kept = of('campaign/choose-fate').find((a) => a['fate'] === 'founder')
+        const answer = kept ?? (state.act === 1 ? summiteer(ask, salt, i) : freeing(ask, state, salt, i))
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Founder: Secure Freedom for All/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up red, the Founder, whose Act II objective is complete`)
+        }
+        const paid = said.map((line) => /red fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and red, the Founder, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (r.state.act > state.act) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined || campaignState(two.state).fates['red'] !== 'founder') continue
+    const three = walk(two, seed)
+    if (three === undefined || resolutionOf(three.state, 'red', 2)?.completed !== true) continue
+    if (campaignState(three.state).fates['red'] !== 'founder') continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) walk(three, seed + t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Founder's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
+/**
  * The Believer kept for Act II (docs/29 PR K6), in games of three with red the Believer, recorded as a
  * new game records them. Red plays Act I as `spreading` has it, completes the objective and keeps the
  * fate. Five saves: the choice, the Believer beside the fate drawn; a lead with a Faithful card in hand,
@@ -5192,7 +5305,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5653,6 +5766,15 @@ const readme = [
   "`feudal-courts-hits.json` click the ships on Warden's Levy, under the force, to take the hits. In",
   '`feudal-courts-feast.json` click the Seat city to replace, or none. In `feudal-courts-one.json`',
   'and `feudal-courts-both.json` the answer the table names ends the chapter.',
+  '',
+  'The `secure-freedom-` games are games of three with red the Founder, kept through Acts I and II with',
+  'both objectives complete: in `secure-freedom-setup.json` the next click sets them up for Act III.',
+  'In `secure-freedom-member.json` and `secure-freedom-founder.json` pick a Court card for an',
+  'Armistice, or none, as the Member with the least Power and as the Founder. In',
+  '`secure-freedom-revolt.json` choose Incite Revolt at the Battle and then the system, and in',
+  '`secure-freedom-spared.json` the system, where an Armistice spares some of the ships. In',
+  '`secure-freedom-tie.json` secure the card red is tied on. In `secure-freedom-one.json` and',
+  '`secure-freedom-both.json` the answer the table names ends the chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L8 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L9 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -1064,6 +1064,35 @@ Resolution card carries in `warden-cards.ts`:
   `feudal-courts-feast.json`, `feudal-courts-one.json` and `feudal-courts-both.json`: games of
   three with no option.
 
+**PR L9** (rules version 53), the Founder, in `freedom-for-all.ts`, with Spirit of Freedom. The
+Commonwealth stays in `commonwealth.ts`:
+
+- **"Won" is the scoring's own answer.** The grand ambitions ask what Act II's objective asks, in
+  the chapter's places before anything is discarded. An ambition whose own marker was taken off
+  since, as Populist Demands does, was not won.
+- **Mass Call for Armistice is two questions of one kind.** The second says it is the Founder's.
+  Neither is asked with no Armistice left under the edict, or no Court card free to take one, and
+  the log says which.
+- **Incite Revolt sets aside the Imperial Truce and nothing else.** The hook `mayHarm` is told so,
+  and what else forbids harm still does: under an Armistice a Founder who is a Member spares the
+  other Members' ships, and with a Feast Day the other players' in a Fief. The option says whose
+  ships are spared. It is offered where at least one ship would be destroyed.
+- **The ships it destroys go to supply**, or where The Dead Live sends them, and are nobody's
+  Trophies. It is harm, so Feudal Law's Outrage may follow.
+- **Spirit of Freedom** is one hook, `securesTied`, that the engine asks of a tie wherever it asks
+  who has the most agents, Dealmakers included. A tie with a Member and a player who is no Member
+  may be secured.
+- **On the screen:** the systems to rise are clicks on the map. The hint names the ships where there
+  is one system, warns of Outrage, and goes to the top of the map where every system on offer is at
+  its foot. The hover of each says what it would destroy and whose ships it would spare. The shelf
+  of Court cards is headed by the edict in force, and tells a holder of Spirit of Freedom whom they
+  may be tied with. A card they may secure on a tie is ringed as theirs in the Court. The Empire
+  sheet has the edict with the Armistices left under it.
+- **Saves:** `secure-freedom-setup.json`, `secure-freedom-member.json`,
+  `secure-freedom-founder.json`, `secure-freedom-revolt.json`, `secure-freedom-spared.json`,
+  `secure-freedom-tie.json`, `secure-freedom-one.json` and `secure-freedom-both.json`: games of
+  three with no option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1948,13 +1977,17 @@ Armistice cards under it. Gain Freedom Fighters.
 3. **The Founder's Armistice** does not depend on the Member's: it is offered after a tie, to a
    Founder who is no Member, and a second time to one who was also the Member with the least
    Power. Each needs a Court card with nothing attached.
-4. **The edict is tested for Members when it comes up to resolve.**
+4. **The edict is scrapped as the last Member leaves**, as Call for Armistice is in Act II, and a
+   setup with no Members adds none (PR L9). Nobody becomes a Member again, so to test for Members
+   when it comes up to resolve would come to the same.
 5. **Incite Revolt is an action a Battle pip pays for, not a battle**: no defender, no raid, no
-   presence needed. It is harm, for Ceasefires and Empathy for All. A Flagship is not destroyed.
+   presence needed. It is harm, for Feudal Law, Ceasefires and Empathy for All. A Flagship is not
+   destroyed.
 6. **Under an Armistice** a Member's ships are spared and the rest are destroyed (the FAQ's
    "against"). The reference withholds the whole system, which is stricter.
 
-**Screens.** Incite Revolt on the map, with what it will destroy.
+**Screens.** Incite Revolt on the map, with what it will destroy in the hint, on each system's label
+and in its hover (PR L9).
 
 ### 8.3 The Magnate (F3)
 
