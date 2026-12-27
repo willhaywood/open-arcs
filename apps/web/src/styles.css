@@ -7940,8 +7940,10 @@ button {
   width: calc(min(78vh, 900px) * 0.716);
   max-width: 56vw;
 }
+/* A fate with many cards, as the Believer's in Act III, has a longer list than the card is tall. */
 .fate-side {
   width: 236px;
+  overflow-y: auto;
 }
 .fate-objective {
   display: flex;
@@ -9522,6 +9524,7 @@ button {
     min-width: 0;
     position: sticky;
     top: 0;
+    overflow: visible;
   }
   .court-modal-side > .ghost,
   .draft-reader-actions {

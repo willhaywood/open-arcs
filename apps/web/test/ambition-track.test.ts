@@ -140,6 +140,12 @@ describe("the Redeemer's Ire of the Keepers", () => {
     expect(closedAmbitions(state, any)).toEqual([['Keeper', 'Keeper closed: you hold Ire of the Keepers']])
     // A card that declares one ambition closes no other, and Keeper is open to everyone else.
     expect(closedAmbitions(state, asks('yellow', 'ambition/declare', 'Tyrant'))).toEqual([])
+    // A Faithful card declares any, even where the laws on faith leave it one.
+    const led = (cardId: string): GameState => ({ ...state, roundPlays: [{ faction: 'yellow', cardId, kind: 'lead' }] })
+    expect(closedAmbitions(led('Aggression-3'), asks('yellow', 'ambition/declare', 'Tyrant'))).toEqual([])
+    expect(closedAmbitions(led('Faithful-8'), asks('yellow', 'ambition/declare', 'Tyrant'))).toEqual([
+      ['Keeper', 'Keeper closed: you hold Ire of the Keepers'],
+    ])
     expect(closedAmbitions(state, asks('red', 'ambition/declare', ...AMBITIONS))).toEqual([])
     // Rebuke of the Keepers offers Keeper and nothing else.
     expect(closedAmbitions(state, asks('red', 'campaign/rebuke-declare', 'Keeper'))).toEqual([])

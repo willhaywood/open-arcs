@@ -517,6 +517,12 @@ export interface CampaignState {
    */
   readonly bunkerBroken: FactionId | undefined
   /**
+   * The Rival who has destroyed cities of the Believer's with the hits they are dealing, and how
+   * many: each may take an Ideal off an ambition once they confirm the damage
+   * (`guide-the-flock.ts`). Undefined at every other time.
+   */
+  readonly faithBroken: FaithBroken | undefined
+  /**
    * The Captives the holders of Vow of Survival and Happy Hosts have picked to keep, as a chapter
    * that scores Tyrant is about to be scored (`kept-captives.ts`). Undefined at every other time.
    */
@@ -631,6 +637,12 @@ export interface Commonwealth {
    * it.
    */
   readonly marker: Ambition | undefined
+}
+
+/** Cities of the Believer's a Rival has destroyed with one lot of hits (`guide-the-flock.ts`). */
+export interface FaithBroken {
+  readonly by: FactionId
+  readonly cities: number
 }
 
 /** The faith a kept Believer develops in Act II (`doctrine.ts`). */
@@ -788,6 +800,7 @@ const NOT_STARTED: CampaignState = {
   vault: undefined,
   blightHarmed: undefined,
   bunkerBroken: undefined,
+  faithBroken: undefined,
   captivesKept: undefined,
   grandScored: undefined,
   chosen: undefined,

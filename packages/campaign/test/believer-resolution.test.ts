@@ -25,6 +25,7 @@ import {
   PLOT_TO_KIDNAP,
   SPREADING_THE_FAITH,
   THE_PRODIGAL_ONE,
+  THE_PROPHET,
   THE_YOUNG_LIGHT,
   advance,
   applyExternal,
@@ -196,6 +197,24 @@ describe('The Young Light (f08-16) and The Prodigal One (f08-18)', () => {
     expect(placings(prelude(both))).toHaveLength(4)
   })
 
+  it('The Prophet has it too, in the place of The Young Light (docs/30 section 5.2)', () => {
+    const base = atPrelude()
+    const state = holding({ ...base, courtCards: move(base.courtCards, THE_YOUNG_LIGHT, CourtPile.discard()) }, 'yellow', THE_PROPHET)
+    const offers = placings(prelude(state))
+    expect(labels(offers)).toEqual([
+      "The Prophet: place it by red's Faithful 5",
+      "The Prophet: place it by blue's face-down Faithful card",
+    ])
+    const ask = advance(state, offers[0]!, registry)
+    const out = advance(ask.state, asked(ask)[0]!, registry).state
+    expect(contentsOf(out.cards, PLACED('yellow'))).toEqual(['Faithful-5'])
+    expect(securedBy(out, 'yellow')).not.toContain(THE_PROPHET)
+    // Both are back as the round ends.
+    const ended = advance(out, { type: 'round/end' }, registry).state
+    expect(securedBy(ended, 'yellow')).toContain(THE_PROPHET)
+    expect(handOf(ended, 'yellow')).toContain('Faithful-5')
+  })
+
   it('are not offered with no non-Event card to discard, nor with no Faithful card played', () => {
     expect(placings(prelude(hand(atPrelude(), 'yellow', ['Event-1'])))).toEqual([])
     const state = atPrelude()
@@ -297,6 +316,19 @@ describe('Plot to Kidnap (f08-17)', () => {
     expect(slotCard(out, 2)).toBe(PLOT_TO_KIDNAP)
     expect(out.log).toContain('Plot to Kidnap: The Young Light was taken from blue and attached to it')
     expect(out.log).toContain('Plot to Kidnap: red discarded their highest Faithful card')
+  })
+
+  it('Crisis: takes The Prophet where that is in play, protected as it is', () => {
+    const base = afterSetup()
+    const scrapped = { ...base, courtCards: place(register(base.courtCards, COURT_SCRAP), [THE_YOUNG_LIGHT], COURT_SCRAP) }
+    const out = crises(rowWith(holding(scrapped, 'yellow', THE_PROPHET), PLOT_TO_KIDNAP)).state
+    expect(attachedTo(out, 2)).toBe(THE_PROPHET)
+    expect(out.log).toContain('Plot to Kidnap: The Prophet was taken from yellow and attached to it')
+    expect(crises(out).state.log).toContain('Plot to Kidnap: The Prophet is attached to it already')
+    // Scrapped, as where the Believer failed, it is The Young Light the card looks for.
+    const failed = { ...base, courtCards: place(register(base.courtCards, COURT_SCRAP), [THE_PROPHET], COURT_SCRAP) }
+    const other = crises(rowWith(holding(failed, 'blue', THE_YOUNG_LIGHT), PLOT_TO_KIDNAP)).state
+    expect(attachedTo(other, 2)).toBe(THE_YOUNG_LIGHT)
   })
 
   it('Crisis: with The Young Light attached already, or held by nobody, and no Faithful card in hand', () => {

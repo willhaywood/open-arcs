@@ -40,7 +40,7 @@ export { FATE_ACTS, isBuilt, resolutionApplies } from './fate-acts.js'
 export type { Advance, FateAct } from './fate-acts.js'
 export { COURT_SCRAP, describeEffect } from './effects.js'
 export type { Effect } from './effects.js'
-export { campaignState, edictInForce, isFirstRegent, isRegent, judge, judgeFor, standing, withCampaignState } from './state.js'
+export { campaignState, edictInForce, isFirstRegent, isRegent, judge, judgeFor, lawInForce, standing, withCampaignState } from './state.js'
 export { ACT_NAME, ACT_TWO_FATES, CHAPTERS_IN_ACT, FATES, FATE_SETS, POLICIES, SET_OF_ACT } from './state.js'
 export { ACT_THREE_FROM, chapterMarkers, nextActPlayable } from './next-act.js'
 export { finalRanking } from './campaign-end.js'
@@ -94,9 +94,15 @@ export {
   BELIEVER_ACT_TWO_OBJECTIVE,
   DOCTRINAL_FAITH,
   DOCTRINE_CARD,
+  DOMINANT_FAITH,
+  REPRESSED_FAITH,
   SET_DOCTRINE,
+  SET_LAY_DOCTRINE,
   closedByIdeal,
+  closedToUnfaithful,
+  closedWithoutIdeal,
   faithInForce,
+  highestFaithfulHolder,
   youngLightHolder,
 } from './doctrine.js'
 export { BLIGHT_SPEAKER_OBJECTIVE, FLEET_REPLENISHED, blightBesideShips, spawnSystems } from './blight-speaker.js'
@@ -260,6 +266,8 @@ export {
   warProfiteering,
 } from './monopolies.js'
 export { PLANETS_TO_HOLD, planetsHeld, shipsOnMap } from './monopoly-on-force.js'
+export { BREAKING_THE_FAITH, markersOfFaith, removableIdeals } from './guide-the-flock.js'
+export { theLight } from './young-light.js'
 export { GUILD_SUPREMACY, guildSuits, guildSupremacy, guildsInCourt } from './guild-supremacy.js'
 export { GUILDMASTERS, stealableGuilds } from './guildmasters.js'
 // Grand ambitions, and the Hegemon kept for Act III, the first fate with them.

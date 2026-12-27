@@ -53,6 +53,7 @@ import {
   EATER_HITS,
   EVENT_CONTINUE,
   FATE,
+  SET_LAY_DOCTRINE,
   armisticeAt,
   bannersOnMap,
   barredFrom,
@@ -62,9 +63,12 @@ import {
   campaignRegistry,
   campaignState,
   closedByIdeal,
+  closedToUnfaithful,
+  closedWithoutIdeal,
   conspiraciesUnscored,
   conspirator,
   demandCards,
+  edictInForce,
   faithInForce,
   fearAlone,
   fatesForSeats,
@@ -137,6 +141,7 @@ import {
   FUEL_LIAISONS,
   GUILD_FAIR,
   IMPERIAL_DEFECTORS,
+  IRE_OF_THE_TYCOONS,
   Location,
   MASS_UPRISING,
   MATERIAL_LIAISONS,
@@ -153,6 +158,7 @@ import {
   UNSTABLE_SEEKER,
   UNSTABLE_WARRIOR,
   WEAPONS_LIAISONS,
+  ambitionsForStrength,
   applyExternal,
   captiveTokens,
   TERROR_STRIKE,
@@ -4082,6 +4088,118 @@ function keptCaretaker(): Parked[] {
   })
 }
 
+const faithful = (a: Action): boolean => String(a['card']).startsWith('Faithful-')
+
+/**
+ * Anyone's play in Acts II and III of the games with a kept Believer: lead and play Faithful cards,
+ * declare, and turn the Doctrine whenever they can, and work toward a secure.
+ */
+function preaching(ask: Ask, seed: number, i: number): Action {
+  const picks = [
+    ask.actions.filter((a) => a.type === 'turn/lead' && faithful(a)),
+    ask.actions.filter((a) => a.type === 'ambition/declare'),
+    ask.actions.filter((a) => a.type === 'campaign/doctrine' && String(a['label']).startsWith('Turn')),
+    ask.actions.filter((a) => a.type === 'action/secure'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? summiteer(keepingFaithful(ask), seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * A Rival's play in Act III: battle red wherever they can, and hit the cities first. Else as
+ * `preaching` has it.
+ */
+function besieging(ask: Ask, seed: number, i: number): Action {
+  const picks = [
+    ask.actions.filter((a) => a.type === 'battle/target' && a['enemy'] === 'red'),
+    ask.actions.filter((a) => a.type === 'battle/hit' && String(a['target']).startsWith('red/City')),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Battle'),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? preaching(ask, seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * The Believer kept into Act III (docs/30 PR L7), in games of three, with Act III played over
+ * `KEPT_TRIES` times from each. Where red completes the objectives of Acts I and II the stops are
+ * the answer that sets them up; a lead that is not Faithful, with an ambition closed by its Ideal;
+ * Breaking the Faith, asked of a Rival who destroyed red's city; and the ends of a chapter that
+ * fulfill one grand ambition and both. Where they fail Act II's they are Set Lay Doctrine, and a
+ * Faithful lead with an ambition closed for want of an Ideal.
+ */
+function guidedFlocks(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'closed', 'break', 'one', 'both', 'lay', 'repressed'].map((stop) => `guide-the-flock-${stop}.json`)
+  const wanted = (completed: boolean): boolean => (completed ? files.slice(0, 5) : files.slice(5)).some((file) => !found.has(file))
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'believer', yellow: 'magnate', blue: 'steward' }
+  for (let seed = 1; seed <= BELIEVER_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    /** Played on by the seeded player of `salt`, to the start of the next act or to the end. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `guide-the-flock-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const first = ask.actions[0]!
+        if (state.act === 3 && first.type === 'ambition/declare') {
+          const led = String(state.lead?.cardId).replace('-', ' ')
+          const names = ambitionsForStrength(Number(led.split(' ')[1]), state.ambitions)
+          const closed = names.filter((a) => closedToUnfaithful(state, ask.faction, a))
+          // The Guardian's own lore closes Tycoon to them in any case.
+          if (closed.length > 0 && !hasLore(state, ask.faction, IRE_OF_THE_TYCOONS)) {
+            park('closed', `${when}: ${ask.faction} led ${led}, which is not Faithful, so Dominant Faith closes ${closed.join(' and ')}, and leaves ${ask.actions.slice(0, -1).map((a) => String(a['ambition'])).join(' and ')}`)
+          }
+          const bare = state.ambitions.filter((a) => closedWithoutIdeal(state, ask.faction, a))
+          if (bare.length > 0) {
+            park('repressed', `${when}: ${ask.faction} led ${led} as ${String(state.lead?.suit)}, and cannot declare ${bare.join(' or ')}, by Repressed Faith`)
+          }
+        }
+        if (first.type === 'campaign/remove-ideal') {
+          const cities = Number(first['cities'])
+          park('break', `${when}: ${ask.faction} destroyed ${cities === 1 ? 'a city' : `${cities} cities`} of red, the Believer's, and may remove an Ideal from ${ask.actions.slice(0, -1).map((a) => String(a['ambition'])).join(' or ')}`)
+        }
+        if (state.act === 3 && first.type === 'campaign/doctrine' && edictInForce(state, SET_LAY_DOCTRINE)) {
+          park('lay', `${when}: Set Lay Doctrine, with ${ask.faction} to set the Doctrine, by the highest Faithful card in hand`)
+        }
+        const kept = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'believer')
+        const play = state.act === 1 ? (ask.faction === 'red' ? spreading : summiteer) : state.act === 3 && ask.faction !== 'red' ? besieging : preaching
+        const answer = kept ?? play(ask, salt, i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Believer: Guide the Flock/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up red, the Believer, whose Act II objective is complete`)
+        }
+        const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and red, the Believer, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (r.state.act > state.act) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined || campaignState(two.state).fates['red'] !== 'believer') continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) {
+      const three = walk(two, seed + BELIEVER_SEEDS * t)
+      if (three === undefined) continue
+      const completed = resolutionOf(three.state, 'red', 2)?.completed === true
+      if (completed && campaignState(three.state).fates['red'] !== 'believer') continue
+      for (let u = 0; u < KEPT_TRIES && wanted(completed); u++) walk(three, seed + BELIEVER_SEEDS * u)
+    }
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Believer's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 /**
  * The Believer kept for Act II (docs/29 PR K6), in games of three with red the Believer, recorded as a
  * new game records them. Red plays Act I as `spreading` has it, completes the objective and keeps the
@@ -4099,18 +4217,6 @@ function keptBeliever(): Parked[] {
   const keys = ['choose', 'lead', 'declare', 'doctrine', 'win'] as const
   const found: Partial<Record<(typeof keys)[number], Parked>> = {}
   const all = (): boolean => keys.every((key) => found[key] !== undefined)
-  const faithful = (a: Action): boolean => String(a['card']).startsWith('Faithful-')
-  const preaching = (ask: Ask, seed: number, i: number): Action => {
-    const picks = [
-      ask.actions.filter((a) => a.type === 'turn/lead' && faithful(a)),
-      ask.actions.filter((a) => a.type === 'ambition/declare'),
-      ask.actions.filter((a) => a.type === 'campaign/doctrine' && String(a['label']).startsWith('Turn')),
-      ask.actions.filter((a) => a.type === 'action/secure'),
-      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Secure'),
-      ask.actions.filter((a) => a.type === 'action/take' && a['action'] === 'Influence'),
-    ].find((some) => some.length > 0)
-    return picks === undefined ? summiteer(keepingFaithful(ask), seed, i) : picks[(seed * 7 + i * 13) % picks.length]!
-  }
   for (let seed = 1; seed <= BELIEVER_SEEDS && !all(); seed++) {
     const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
     let act = startGame(options, registry)
@@ -4922,7 +5028,7 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5363,6 +5469,16 @@ const readme = [
   'steal, or none, for an ambition just declared. `guild-supremacy-fair.json` is the Crisis of Guild',
   'Fair, and in `guild-supremacy-one.json` and `guild-supremacy-both.json` the answer the table names',
   'ends the chapter. In `guild-supremacy-withdraw.json` they failed: pick a Guild card to bury.',
+  '',
+  'The `guide-the-flock-` games are games of three with the Believer, red, in Act II. In the first',
+  'five they completed the objective of both acts and kept the fate: in `guide-the-flock-setup.json`',
+  'the next click sets them up for Act III. In `guide-the-flock-closed.json` declare for a lead that',
+  'is not Faithful, to which Dominant Faith closes an ambition. In `guide-the-flock-break.json`',
+  "pick the ambition that loses its Ideal, for the Believer's city destroyed, or none. In",
+  '`guide-the-flock-one.json` and `guide-the-flock-both.json` the answer the table names ends the',
+  'chapter. In the last two they failed: `guide-the-flock-lay.json` is Set Lay Doctrine, and in',
+  '`guide-the-flock-repressed.json` declare for a Faithful lead, with an ambition closed for want of',
+  'an Ideal.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

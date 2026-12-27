@@ -139,6 +139,7 @@ describe('the printings, as cards', () => {
       expect(rulesOf(card.id)).toBe(printed.id)
       expect(courtCard(card.id).name).toBe(printed.name)
     }
+    // The Believer's second Secret Order prints the base card, as its first does.
     expect(CARRIED_GUILD.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc01', 'bc07', 'bc15', 'bc19', 'bc21', 'bc25', 'bc10', 'bc11'],
       ...['bc23', 'bc24', 'bc12', 'bc03', 'bc06', 'f03-09', 'f03-10', 'f03-11'],
@@ -151,6 +152,7 @@ describe('the printings, as cards', () => {
       ...['bc10', 'bc11'],
       ...['f13-05', 'f13-06'],
       ...['f04-17', 'f04-18', 'f04-19', 'f04-20', 'f04-21'],
+      ...['f08-25', 'bc18'],
     ])
     // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
     // Caretaker's four Unstable cards and the Believer's Plot to Kidnap are each a card of its own.

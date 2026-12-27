@@ -17,6 +17,8 @@ import {
   ADVOCATES_DEMAND,
   CALL_FOR_ARMISTICE,
   CAMPAIGN_MODULE,
+  DOCTRINAL_FAITH,
+  DOMINANT_FAITH,
   FATE,
   GAIN_MONOPOLIES,
   GUILDS_DECRY_TERROR,
@@ -28,6 +30,7 @@ import {
   REACH_REJECTS_OVERLORD,
   REBUKE_OF_THE_KEEPERS,
   SET_DOCTRINE,
+  SET_LAY_DOCTRINE,
   armisticesLeft,
   boundByMartialLaw,
   campaignState,
@@ -36,10 +39,11 @@ import {
   favorsOf,
   quorumCount,
   standing,
+  theLight,
   trustTokens,
 } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
-import { parseResourceToken } from '@arcs/engine'
+import { courtCard, parseResourceToken } from '@arcs/engine'
 import type { FactionId, GameState } from '@arcs/engine'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -122,12 +126,15 @@ export function EmpireSheetBody({
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing,
   // Doctrinal Faith, War Profiteering and the Commonwealth's two by the setups of a Partisan, a
-  // Believer, a Magnate and a Founder kept for Act II, and Martial Law by that of an Admiral kept
-  // for Act III. A kept Advocate's Guild Negotiations, a kept Caretaker's Knowledge Set Free and a
-  // kept Magnate's Monopoly Consent are held with them, and are cards for the Summit.
+  // Believer, a Magnate and a Founder kept for Act II, and Martial Law and Breaking the Faith by
+  // those of an Admiral and a Believer kept for Act III. The Believer's Dominant Faith goes over
+  // Doctrinal Faith, and is shown in its place. A kept Advocate's Guild Negotiations, a kept
+  // Caretaker's Knowledge Set Free and a kept Magnate's Monopoly Consent are held with them, and
+  // are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
-  const added = (held.laws ?? []).map((id) => {
+  const inForce = held.laws ?? []
+  const added = inForce.filter((id) => id !== DOCTRINAL_FAITH || !inForce.includes(DOMINANT_FAITH)).map((id) => {
     const summit = summitCards.find((l) => l.id === id)
     return { id, name: summit?.name ?? lawCards.find((l) => l.id === id)?.name ?? id, kind: summit === undefined ? 'Law' : 'Summit' }
   })
@@ -335,7 +342,21 @@ export function EmpireSheetBody({
                   art: fateCardArt(SET_DOCTRINE)!,
                   name: 'Set Doctrine',
                   kind: 'Edict',
-                  note: "The Believer's, resolved last, by whoever has The Young Light.",
+                  note: `The Believer's, resolved last, by whoever has ${courtCard(theLight(state)).name}.`,
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, SET_LAY_DOCTRINE)
+            ? thumb(
+                {
+                  art: fateCardArt(SET_LAY_DOCTRINE)!,
+                  name: 'Set Lay Doctrine',
+                  kind: 'Edict',
+                  note:
+                    "The Believer's, resolved last. Every player reveals the Faithful cards in their hand, and whoever has the highest " +
+                    'may turn the Doctrine over.',
                 },
                 ' on',
                 'in force',
@@ -390,7 +411,9 @@ export function EmpireSheetBody({
                 art: doctrineArt(doctrine),
                 name: `Doctrine of ${doctrine}`,
                 kind: 'Doctrine',
-                note: 'The side that is up. Faithful cards are played on it, until Set Doctrine turns it over.',
+                note:
+                  'The side that is up. Faithful cards are played on it, until ' +
+                  `${edictInForce(state, SET_LAY_DOCTRINE) ? 'Set Lay Doctrine' : 'Set Doctrine'} turns it over.`,
               })}
           {thumb(titleCard('Regent'))}
           {thumb(titleCard('Outlaw'))}

@@ -74,6 +74,8 @@ import {
   SPREADING_THE_FAITH,
   SYCOPHANTS,
   THE_ARBITER,
+  THE_PROPHET,
+  THE_YOUNG_LIGHT,
   WELL_OF_EMPATHY,
   advance,
   altsFor,
@@ -302,6 +304,11 @@ describe('the Fate sets’ cards are known by name and held by no deck', () => {
       const take: Action = { type: 'action/guild-alt', faction: 'red', alt: id, then: THEN }
       expect(() => advance(holding(base(), 'red', card), take, registry)).toThrow(/is not resolved by the base rules/)
     }
+  })
+
+  it("the Believer's card for Act III: The Prophet, a protected Psionic Guild card", () => {
+    expect(courtCard(THE_PROPHET)).toMatchObject({ id: 'f08-25', name: 'The Prophet', kind: 'guild', suit: 'Psionic', keys: 0 })
+    expect([THE_PROPHET, THE_YOUNG_LIGHT].map(isProtected)).toEqual([true, false])
   })
 
   it("the Survivalist's card: Vow of Survival, lore", () => {

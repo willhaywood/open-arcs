@@ -425,6 +425,16 @@ steal, or none, for an ambition just declared. `guild-supremacy-fair.json` is th
 Fair, and in `guild-supremacy-one.json` and `guild-supremacy-both.json` the answer the table names
 ends the chapter. In `guild-supremacy-withdraw.json` they failed: pick a Guild card to bury.
 
+The `guide-the-flock-` games are games of three with the Believer, red, in Act II. In the first
+five they completed the objective of both acts and kept the fate: in `guide-the-flock-setup.json`
+the next click sets them up for Act III. In `guide-the-flock-closed.json` declare for a lead that
+is not Faithful, to which Dominant Faith closes an ambition. In `guide-the-flock-break.json`
+pick the ambition that loses its Ideal, for the Believer's city destroyed, or none. In
+`guide-the-flock-one.json` and `guide-the-flock-both.json` the answer the table names ends the
+chapter. In the last two they failed: `guide-the-flock-lay.json` is Set Lay Doctrine, and in
+`guide-the-flock-repressed.json` declare for a Faithful lead, with an ambition closed for want of
+an Ideal.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -667,6 +677,13 @@ ends the chapter. In `guild-supremacy-withdraw.json` they failed: pick a Guild c
 | `guild-supremacy-one.json` | red Advocate, yellow Magnate, blue Steward | the end of Act III, chapter 2: yellow's Move 2 ships to 5-Arrow scores it, and red, the Advocate, fulfills one grand ambition for 3 Power | 93 | 1084 |
 | `guild-supremacy-both.json` | red Advocate, yellow Magnate, blue Steward | the end of Act III, chapter 1: yellow's End turn (forfeit 1) scores it, and red, the Advocate, fulfills both grand ambitions for 4 Power | 93 | 965 |
 | `guild-supremacy-withdraw.json` | red Advocate, yellow Magnate, blue Steward | Act III, chapter 4: the Court Crisis of Guilds Withdraw, with blue to bury one of 3 Guild cards | 93 | 1514 |
+| `guide-the-flock-setup.json` | red Believer, yellow Magnate, blue Steward | Act III's setup in a game of three: red's Continue sets up red, the Believer, whose Act II objective is complete | 1326 | 853 |
+| `guide-the-flock-closed.json` | red Believer, yellow Magnate, blue Steward | Act III, chapter 4: yellow led Administration 2, which is not Faithful, so Dominant Faith closes Tycoon, and leaves Edenguard | 1326 | 1414 |
+| `guide-the-flock-break.json` | red Believer, yellow Magnate, blue Steward | Act III, chapter 2: blue destroyed a city of red, the Believer's, and may remove an Ideal from Tycoon or Edenguard or Warlord or Keeper or Empath | 1326 | 1067 |
+| `guide-the-flock-one.json` | red Believer, yellow Magnate, blue Steward | the end of Act III, chapter 3: red's Done scores it, and red, the Believer, fulfills one grand ambition for 4 Power | 1326 | 1279 |
+| `guide-the-flock-both.json` | red Believer, yellow Magnate, blue Steward | the end of Act III, chapter 1: red's Influence Hidden Harbors scores it, and red, the Believer, fulfills both grand ambitions for 4 Power | 1326 | 1012 |
+| `guide-the-flock-lay.json` | red Believer, yellow Magnate, blue Steward | Act III, chapter 1: Set Lay Doctrine, with red to set the Doctrine, by the highest Faithful card in hand | 1326 | 864 |
+| `guide-the-flock-repressed.json` | red Believer, yellow Magnate, blue Steward | Act III, chapter 1: yellow led Faithful 8 as Zeal, and cannot declare Tyrant or Empath or Blightkin, by Repressed Faith | 1326 | 795 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

@@ -15,7 +15,7 @@ import type { Action, GameState, RuleResult } from '@arcs/engine'
 import { foundriesInForce } from './admiral.js'
 import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { CALL_FOR_ARMISTICE } from './commonwealth.js'
-import { SET_DOCTRINE } from './doctrine.js'
+import { SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { JUDGE_SETS_AGENDA } from './judge.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
@@ -65,6 +65,8 @@ const EDICTS: readonly Edict[] = [
   { number: 85, inForce: (state) => edictInForce(state, CAPTIVE_RELEASE), step: 'campaign/captive-release' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).
   { number: 90, inForce: (state) => edictInForce(state, SET_DOCTRINE), step: 'campaign/set-doctrine' },
+  // Set Lay Doctrine, which takes its place in Act III where the Believer failed Act II.
+  { number: 90, inForce: (state) => edictInForce(state, SET_LAY_DOCTRINE), step: 'campaign/set-lay-doctrine' },
 ]
 
 /** Resolve the Edicts: each in force, lowest number first, and then what play was about to do. */

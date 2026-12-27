@@ -699,13 +699,18 @@ describe('the Believer kept for Act II', () => {
     const sheet = fateSheet(believer(), 'white')
     expect(sheet).toMatchObject({ act: 2, objective: 'Develop the Ideals of your Faith', left: 11, start: 16, doctrine: 'Wisdom' })
     const faces = fateFaces('believer', sheet).map((f) => [f.label, art(f.art), f.note])
-    expect(faces.slice(0, 6)).toEqual([
+    const failed = 'from the end of Act II, with the objective failed, in place of'
+    expect(faces.slice(0, 10)).toEqual([
       ['Objective', 'f08/f08-20b.webp', undefined],
       ['Fate card', 'fate/fate08.webp', undefined],
       ['Setup', 'f08/f08-20a.webp', undefined],
       ['Doctrinal Faith', 'f08/f08-23.webp', 'a law in force for every player'],
+      ['Repressed Faith', 'f08/f08-28.webp', `a law in force for every player ${failed} Doctrinal Faith`],
       ['Doctrine', 'f08/f08-22b.webp', 'Wisdom, until Set Doctrine turns it over'],
       ['Set Doctrine', 'f08/f08-21.webp', 'an edict in the rules booklet'],
+      ['Set Lay Doctrine', 'f08/f08-27.webp', `an edict in the rules booklet ${failed} Set Doctrine`],
+      ['The Prophet', 'f08/f08-25.webp', 'gained at the end of Act II, with the objective complete, for The Young Light'],
+      ['Secret Order', 'f08/f08-26.webp', 'into the Court at the end of Act II, with the objective failed'],
     ])
     expect(fateFaces('believer', fateSheet(believer('Zeal'), 'white')).map((f) => art(f.art))).toContain('f08/f08-22a.webp')
     expect(renderToStaticMarkup(createElement(PlayerBoards, { state: believer(), current: 'white' }))).toContain('5/16')

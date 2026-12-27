@@ -3,6 +3,9 @@
  * completed as the Believer; the setup, which turns the Doctrine by the initiative; the side a
  * Faithful card is played on; the Ideal each way of declaring places, and the ambitions an Ideal
  * closes; the objective, by the Power of each win with an Ideal on it; and Set Doctrine.
+ *
+ * And, from PR L7 of docs/30, what Act III has of them: Dominant Faith, Repressed Faith and Set Lay
+ * Doctrine. The Believer's own Act III is in `guide-the-flock.test.ts`.
  */
 
 import {
@@ -14,6 +17,7 @@ import {
   Location,
   RULES_VERSION,
   SECRET_ORDER,
+  THE_PROPHET,
   THE_YOUNG_LIGHT,
   WEAPONS_LIAISONS,
   advance,
@@ -36,13 +40,18 @@ import {
   BELIEVER_ACT_TWO_OBJECTIVE,
   DOCTRINAL_FAITH,
   DOCTRINE_CARD,
+  DOMINANT_FAITH,
   FAITHFUL_IDS,
   FATE,
+  REPRESSED_FAITH,
   SET_DOCTRINE,
+  SET_LAY_DOCTRINE,
   campaignOptions,
   campaignRegistry,
   campaignState,
   closedByIdeal,
+  closedToUnfaithful,
+  closedWithoutIdeal,
   faithInForce,
   fateInfo,
   fatesForSeats,
@@ -50,6 +59,7 @@ import {
   nextFateOf,
   notApplied,
   objectiveOf,
+  resolutionApplies,
   withCampaignState,
   youngLightHolder,
 } from '../src/index.js'
@@ -258,8 +268,9 @@ describe('the setup', () => {
     expect(fateInfo('believer', 2)).toMatchObject({
       objective: 'Develop the Ideals of your Faith',
       cards: [],
-      laws: [{ id: DOCTRINAL_FAITH, name: 'Doctrinal Faith' }],
-      edicts: [{ id: SET_DOCTRINE, name: 'Set Doctrine' }],
+      // The second of each comes only with the objective failed.
+      laws: [{ id: DOCTRINAL_FAITH }, { id: REPRESSED_FAITH, failed: true }],
+      edicts: [{ id: SET_DOCTRINE }, { id: SET_LAY_DOCTRINE, failed: true }],
     })
     expect(FATE.believer.kept?.objective).toBe('Develop the Ideals of your Faith')
     expect(DOCTRINE_CARD).toEqual({ Zeal: 'f08-22a', Wisdom: 'f08-22b' })
@@ -612,6 +623,173 @@ describe('Set Doctrine', () => {
   })
 })
 
+// --- Dominant Faith ---------------------------------------------------------------------------
+
+/** Act III with Dominant Faith over Doctrinal Faith, as a kept Believer's setup leaves the laws. */
+const dominant = (faith: Partial<Faith> = {}, players = 3): GameState =>
+  withCampaignState({ ...table(faith, players), act: 3 }, { laws: [DOCTRINAL_FAITH, DOMINANT_FAITH] })
+
+/** The ambition a way of declaring is tried for. */
+const targetOf = (way: (typeof WAYS)[number]): Ambition => way.only ?? 'Tyrant'
+
+describe('Dominant Faith', () => {
+  it('closes each ambition with an Ideal, of either side, to a lead that is not Faithful', () => {
+    // Four players, whose deck has the 7s.
+    const state = dominant({ doctrine: 'Zeal', ideals: { Tycoon: 'Wisdom', Keeper: 'Zeal' } }, 4)
+    for (const faction of ['yellow', 'red'] as const) {
+      const asks = run(leading(state, faction, 'Aggression-7'), { type: 'turn/lead', faction, card: 'Aggression-7', suit: 'Aggression' })
+      expect(declares(asks)).toEqual(['Tyrant', 'Warlord', 'Empath'])
+      expect(state.ambitions.filter((a) => closedToUnfaithful(asks.state, faction, a))).toEqual(['Tycoon', 'Keeper'])
+      // None is placed by it.
+      const r = applyExternal(asks, asked(asks).find((a) => a['ambition'] === 'Tyrant')!, registry)
+      expect(ideals(r.state)).toEqual({ Tycoon: 'Wisdom', Keeper: 'Zeal' })
+    }
+    // A card that names one ambition alone asks nothing where that one is closed.
+    const two = run(leading(state, 'red', 'Aggression-2'), { type: 'turn/lead', faction: 'red', card: 'Aggression-2', suit: 'Aggression' })
+    expect(declares(two)).toEqual([])
+  })
+
+  it("leaves a Faithful card's turn as Doctrinal Faith has it", () => {
+    const asks = leadFaithful(dominant({ doctrine: 'Zeal', ideals: { Tycoon: 'Wisdom', Keeper: 'Zeal' } }))
+    expect(declares(asks)).toEqual(['Tyrant', 'Warlord', 'Keeper', 'Empath'])
+    const r = applyExternal(asks, asked(asks).find((a) => a['ambition'] === 'Tyrant')!, registry)
+    expect(ideals(r.state)).toEqual({ Tycoon: 'Wisdom', Keeper: 'Zeal', Tyrant: 'Zeal' })
+  })
+
+  it.each(WAYS.map((way) => [way.name, way] as const))('%s: is closed on a turn with no Faithful card, by any Ideal', (_name, way) => {
+    const target = targetOf(way)
+    const offers = (ideal: FaithfulSide | undefined, card: string): (Ambition | undefined)[] => {
+      const state = dominant({ doctrine: 'Zeal', ideals: ideal === undefined ? {} : { [target]: ideal } })
+      return way.offers(way.ask(playing(state, 'red', card), 'red')).map((a) => a['ambition'] as Ambition)
+    }
+    for (const ideal of ['Zeal', 'Wisdom'] as const) expect(offers(ideal, 'Aggression-7'), ideal).not.toContain(target)
+    expect(offers(undefined, 'Aggression-7')).toContain(target)
+    expect(offers('Zeal', 'Faithful-5')).toContain(target)
+  })
+
+  it('is closed after an Event card, which is no Faithful card', () => {
+    const way = WAYS.find((w) => w.name === 'Lesser Regent')!
+    const state = playing(dominant({ ideals: { Tyrant: 'Zeal' } }), 'red', 'Event-1', 'mirror')
+    expect(way.offers(way.ask(state, 'red')).map((a) => a['ambition'])).toEqual(['Tycoon', 'Warlord', 'Keeper', 'Empath'])
+  })
+
+  it('reads a card played face down for what it is', () => {
+    const way = WAYS.find((w) => w.name === 'Lesser Regent')!
+    const offers = (card: string): unknown[] =>
+      way.offers(way.ask(playing(dominant({ doctrine: 'Zeal', ideals: { Tyrant: 'Wisdom' } }), 'red', card, 'copy'), 'red')).map((a) => a['ambition'])
+    // A Faithful card is one either way up, and face down has no side for the Doctrine to close.
+    expect(offers('Faithful-5')).toContain('Tyrant')
+    expect(offers('Aggression-5')).not.toContain('Tyrant')
+  })
+
+  it("binds by the declarer's own card, and nobody between turns", () => {
+    const state = dominant({ doctrine: 'Zeal', ideals: { Tyrant: 'Zeal' } })
+    const table = {
+      ...state,
+      roundPlays: [
+        { faction: 'red' as const, cardId: 'Faithful-3', kind: 'lead' as const },
+        { faction: 'yellow' as const, cardId: 'Aggression-6', kind: 'surpass' as const },
+      ],
+    }
+    expect(state.factions.map((f) => closedToUnfaithful(table, f, 'Tyrant'))).toEqual([false, true, false])
+    // An Edict declares with no card played, as Judge Sets Agenda does.
+    expect(closedToUnfaithful({ ...table, roundPlays: [] }, 'yellow', 'Tyrant')).toBe(false)
+  })
+})
+
+// --- Repressed Faith and Set Lay Doctrine -----------------------------------------------------
+
+/** Act III where the Believer failed Act II: nobody is one, and the other law and edict are on. */
+function repressed(faith: Partial<Faith> = {}): GameState {
+  const state = table(faith)
+  return withCampaignState(
+    { ...state, act: 3 },
+    { laws: [REPRESSED_FAITH], edicts: [SET_LAY_DOCTRINE], fates: { ...campaignState(state).fates, yellow: 'overlord' } },
+  )
+}
+
+describe('Repressed Faith', () => {
+  it("closes an ambition with no Ideal, or with the other side's, to a Faithful card, and places none", () => {
+    const state = repressed({ doctrine: 'Zeal', ideals: { Tycoon: 'Wisdom', Keeper: 'Zeal' } })
+    const asks = leadFaithful(state, 'red')
+    expect(asks.state.lead?.suit).toBe('Zeal')
+    expect(declares(asks)).toEqual(['Keeper'])
+    expect(state.ambitions.filter((a) => closedWithoutIdeal(asks.state, 'red', a))).toEqual(['Tyrant', 'Warlord', 'Empath'])
+    expect(closedByIdeal(asks.state, 'red', 'Tycoon')).toBe('Wisdom')
+    const r = applyExternal(asks, asked(asks).find((a) => a['ambition'] === 'Keeper')!, registry)
+    expect(ideals(r.state)).toEqual({ Tycoon: 'Wisdom', Keeper: 'Zeal' })
+  })
+
+  it.each(WAYS.map((way) => [way.name, way] as const))('%s: needs the Ideal of the Doctrine, on a turn with a Faithful card', (_name, way) => {
+    const target = targetOf(way)
+    const offers = (ideals: Faith['ideals'], card: string): unknown[] =>
+      way.offers(way.ask(playing(repressed({ doctrine: 'Zeal', ideals }), 'red', card), 'red')).map((a) => a['ambition'])
+    expect(offers({}, 'Faithful-5')).not.toContain(target)
+    expect(offers({ [target]: 'Wisdom' }, 'Faithful-5')).not.toContain(target)
+    expect(offers({ [target]: 'Zeal' }, 'Faithful-5')).toContain(target)
+    // Every other card declares as it would with no such law, and places no Ideal.
+    expect(offers({}, 'Aggression-7')).toContain(target)
+    expect(offers({ [target]: 'Wisdom' }, 'Aggression-7')).toContain(target)
+  })
+})
+
+describe('Set Lay Doctrine', () => {
+  const edict = (state: GameState): RuleResult => run(state, { type: 'campaign/set-lay-doctrine', then: STOP })
+  const hands = (red: readonly string[], yellow: readonly string[], blue: readonly string[], faith: Partial<Faith> = {}): GameState =>
+    leads(withHand(withHand(withHand(repressed(faith), 'red', red), 'yellow', yellow), 'blue', blue), 'red')
+
+  it('shows every Faithful card in hand, and asks whoever has the highest', () => {
+    const state = hands(['Faithful-4', 'Aggression-6'], ['Faithful-2', 'Faithful-6'], ['Aggression-2'], { doctrine: 'Wisdom' })
+    const r = edict(state)
+    expect(since(state, r.state)).toEqual([
+      'Set Lay Doctrine: red revealed Faithful 4',
+      'Set Lay Doctrine: yellow revealed Faithful 6 and Faithful 2',
+    ])
+    expect(askedOf(r)).toBe('yellow')
+    expect(labels(r)).toEqual(['Turn the Doctrine to Zeal', 'Leave the Doctrine at Wisdom'])
+    const turned = choose(r, 'Turn the Doctrine to Zeal')
+    expect(stopped(turned)).toBe(true)
+    expect(doctrine(turned.state)).toBe('Zeal')
+    expect(turned.state.log.at(-1)).toBe('Set Lay Doctrine: yellow turned the Doctrine to Zeal')
+    // The cards stay in their hands.
+    expect(handOf(turned.state, 'yellow')).toEqual(handOf(state, 'yellow'))
+  })
+
+  it("asks nobody for The Young Light, whose holder has no say in it", () => {
+    const r = edict(guild(hands([], [], ['Faithful-1']), 'yellow', THE_YOUNG_LIGHT))
+    expect(askedOf(r)).toBe('blue')
+  })
+
+  it('passes with a line when nobody has one', () => {
+    const r = edict(hands(['Aggression-6'], [], []))
+    expect(stopped(r)).toBe(true)
+    expect(r.state.log.at(-1)).toBe('Set Lay Doctrine: nobody has a Faithful card to reveal')
+  })
+
+  it("resolves last of the Edicts, in Set Doctrine's place", () => {
+    let r = run(hands(['Faithful-4'], [], []), { type: 'campaign/edicts', then: STOP })
+    const types: string[] = []
+    for (let i = 0; i < 60 && !stopped(r); i++) {
+      types.push(asked(r)[0]!.type)
+      r = applyExternal(r, asked(r)[0]!, registry)
+    }
+    expect(stopped(r)).toBe(true)
+    expect(types.at(-1)).toBe('campaign/doctrine')
+    expect(r.state.log.filter((l) => l.startsWith('Set Doctrine:'))).toEqual([])
+  })
+})
+
+describe('The Prophet, in The Young Light\'s place', () => {
+  it('lets its holder set the Doctrine', () => {
+    const base = table({ doctrine: 'Zeal' })
+    const state = guild({ ...base, courtCards: move(base.courtCards, THE_YOUNG_LIGHT, CourtPile.discard()) }, 'blue', THE_PROPHET)
+    const r = run(state, { type: 'campaign/set-doctrine', then: STOP })
+    expect(askedOf(r)).toBe('blue')
+    const lost = run({ ...state, courtCards: move(state.courtCards, THE_PROPHET, CourtPile.discard()) }, { type: 'campaign/set-doctrine', then: STOP })
+    expect(lost.state.log.at(-1)).toBe('Set Doctrine: nobody has The Prophet')
+  })
+})
+
 // --- the Resolution card ---------------------------------------------------------------------------
 
 describe('the Resolution card (f08-24)', () => {
@@ -645,7 +823,8 @@ describe('the Resolution card (f08-24)', () => {
     ])
   })
 
-  it('is told and not applied, as its cards are Act III\'s', () => {
-    expect(notApplied('believer', 2)).toBe('not applied yet, as its cards are not built')
+  it('is applied, and said to be too late in a game begun before version 51', () => {
+    expect([50, 51].map((version) => resolutionApplies('believer', 2, version))).toEqual([false, true])
+    expect(notApplied('believer', 2)).toBe('not applied, as this game began before its cards were built')
   })
 })

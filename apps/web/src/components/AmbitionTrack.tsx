@@ -12,7 +12,9 @@
  * cannot see what the phantom holds cannot tell whether declaring is worth anything.
  *
  * In a campaign whose Believer kept their fate, an ambition may have an Ideal in its box, and one
- * closed by its Ideal is flagged with the reason as the others are offered (docs/29 section 7).
+ * closed by its Ideal is flagged with the reason as the others are offered (docs/29 section 7). In
+ * Act III one may be closed for want of an Ideal, or for want of a Faithful card, and a Rival who
+ * destroys the Believer's city is asked here which Ideal to remove (docs/30 section 8.8).
  *
  * In one whose Magnate kept theirs, a Monopoly's supply is a count in the box it goes toward, as a
  * Cartel's is, the Warlord box has the War Profiteer marker, and the supply under the panel says
@@ -31,13 +33,17 @@
  */
 
 import {
+  DOMINANT_FAITH,
   MONOPOLIES,
   believer,
   closedByIdeal,
+  closedToUnfaithful,
+  closedWithoutIdeal,
   commonwealthOn,
   faithInForce,
   hasTheMost,
   inPlay,
+  lawInForce,
   monopoliesInPlay,
   monopolist,
   placedConspiracies,
@@ -51,17 +57,20 @@ import {
   Location,
   RESOURCES,
   ResourceSlot,
+  ambitionsForStrength,
   contentsOf,
   courtCard,
   hasGuild,
   hasLore,
+  isFaithfulCard,
   metric,
+  parseCardId,
   phantomHolding,
   resourcesHad,
   scoreAsOne,
   supplyOf,
 } from '@arcs/engine'
-import type { Action, Ambition, AmbitionMarker, Continue, FactionId, GameState, Resource } from '@arcs/engine'
+import type { Action, Ambition, AmbitionMarker, Continue, FactionId, FaithfulSide, GameState, Resource } from '@arcs/engine'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -213,11 +222,14 @@ const MARK = 'campaign/commonwealth-mark'
 /** The Conspirator's, as they refill the Court: which row, of those with no marker, a token goes on. */
 const PLOT = 'campaign/conspirator-box'
 
+/** Breaking the Faith's, of whoever destroyed the Believer's city: which row an Ideal comes off. */
+const REMOVE = 'campaign/remove-ideal'
+
 /**
  * The questions this track asks of one ambition alone, or that declare none, so no other is closed
  * to them.
  */
-const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK, PLOT]
+const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK, PLOT, REMOVE]
 
 /** How far above its box's middle an Ideal is drawn, in the board art's pixels. */
 const IDEAL_LIFT = 27
@@ -245,24 +257,63 @@ function markerSrc(m: AmbitionMarker): string {
  * Ire of the Keepers or the Guardian's Ire of the Tycoons, each with the reason. Every such
  * question offers any ambition to a player whose card is Faithful, but the Witnesses' and the
  * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing, and
- * nor does the Conspirator's of a box to put a token in. A
+ * nor does the Conspirator's of a box to put a token in, or Breaking the Faith's. A
  * card that declares one ambition closes no other, so Keeper is said to be closed only where there
- * are several to choose from. Tycoon is wherever Edenguard is offered, which any card that declares
- * it does. An ambition on offer is never closed: Judge Sets Agenda declares with no card, so past
- * any Ideal.
+ * are several to choose from, or the card is Faithful, to which the laws on faith can leave one.
+ * Tycoon is wherever Edenguard is offered, which any card that declares it does. An ambition on
+ * offer is never closed: Judge Sets Agenda declares with no card, so past any Ideal.
+ *
+ * `asked` is whether the reader is the player asked. To anyone else a card played face down is not
+ * said to be other than Faithful.
  */
-export function closedAmbitions(state: GameState, cont: Continue | undefined): readonly (readonly [Ambition, string])[] {
+export function closedAmbitions(
+  state: GameState,
+  cont: Continue | undefined,
+  asked = true,
+): readonly (readonly [Ambition, string])[] {
   if (cont?.kind !== 'ask' || cont.actions.some((a) => NOT_EVERY_AMBITION.includes(a.type))) return []
-  const any = cont.actions.filter((a) => a['ambition'] !== undefined).length > 1
+  const any =
+    cont.actions.filter((a) => a['ambition'] !== undefined).length > 1 ||
+    state.roundPlays.some((p) => p.faction === cont.faction && p.kind !== 'copy' && isFaithfulCard(p.cardId))
   const keepers = any && hasLore(state, cont.faction, IRE_OF_THE_KEEPERS)
   const tycoons = cont.actions.some((a) => a['ambition'] === 'Edenguard') && hasLore(state, cont.faction, IRE_OF_THE_TYCOONS)
   const offered = cont.actions.map((a) => a['ambition'])
+  const named = namedByCard(state, cont, asked)
   return state.ambitions.filter((a) => !offered.includes(a)).flatMap((a): readonly (readonly [Ambition, string])[] => {
     if (a === 'Keeper' && keepers) return [[a, 'Keeper closed: you hold Ire of the Keepers']]
     if (a === 'Tycoon' && tycoons) return [[a, 'Tycoon closed: you hold Ire of the Tycoons']]
     const ideal = closedByIdeal(state, cont.faction, a)
-    return ideal === undefined ? [] : [[a, `${a} closed: its Ideal is ${ideal}`]]
+    if (ideal !== undefined) return [[a, `${a} closed: its Ideal is ${ideal}`]]
+    if (closedWithoutIdeal(state, cont.faction, a)) return [[a, `${a} closed: it has no Ideal`]]
+    return named.includes(a) && closedToUnfaithful(state, cont.faction, a)
+      ? [[a, `${a} closed: it has an Ideal, and your card is not Faithful`]]
+      : []
   })
+}
+
+/**
+ * The ambitions a question to declare could offer a card that is not Faithful: those the card
+ * names, where the card is what declares, or any. None to a reader who may not know the card.
+ */
+function namedByCard(state: GameState, cont: Extract<Continue, { kind: 'ask' }>, asked: boolean): readonly Ambition[] {
+  const played = state.roundPlays.filter((p) => p.faction === cont.faction).at(-1)
+  if (played === undefined || (played.kind === 'copy' && !asked)) return []
+  return cont.actions.some((a) => a.type === 'ambition/declare' || a.type === 'turn/bards-declare')
+    ? ambitionsForStrength(parseCardId(played.cardId).strength, state.ambitions)
+    : state.ambitions
+}
+
+/** What an Ideal on an ambition does, by the laws in force. */
+export function idealTip(state: GameState, ambition: Ambition, side: FaithfulSide): string {
+  const faithful = believer(state)
+  const others = lawInForce(state, DOMINANT_FAITH) ? ' On a turn you play any other card, you cannot declare it.' : ''
+  const worth =
+    faithful === undefined
+      ? ''
+      : state.act === 3
+        ? ` Each marker on it counts toward ${playerName(faithful)}'s grand ambitions.`
+        : ` Winning it advances ${playerName(faithful)}'s objective by the Power it pays.`
+  return `Ideal of ${side}. On a turn you play a Faithful card, you may declare ${ambition} only while the Doctrine is ${side}.${others}${worth}`
 }
 
 /** Half the height of a declare flag on a phone (`.amb-flag`, 34px), in px. */
@@ -329,7 +380,7 @@ export function AmbitionTrack({
        * Regent's, Witnesses', Rebuke of the Keepers' and Judge Sets Agenda's. Same gesture, same
        * surface (Phase 4); the "do not declare" way out rides in the board's hint bar. The
        * Commonwealth Ambition marker goes on a row the same way, and so does a Conspiracy as its
-       * holder refills the Court.
+       * holder refills the Court, and an Ideal comes off one.
        */
       if (
         a.type === 'vox/populist' ||
@@ -340,16 +391,17 @@ export function AmbitionTrack({
         a.type === 'campaign/rebuke-declare' ||
         a.type === 'campaign/agenda-ambition' ||
         a.type === MARK ||
-        a.type === PLOT
+        a.type === PLOT ||
+        a.type === REMOVE
       ) {
         declarable.set(a['ambition'] as Ambition, a)
       }
     }
   }
 
-  const closed = declarable.size === 0 ? [] : closedAmbitions(state, cont)
+  const mayDeclare = view === undefined || cont === undefined || canAct(cont, view)
+  const closed = declarable.size === 0 ? [] : closedAmbitions(state, cont, mayDeclare)
   const ideals = faithInForce(state)?.ideals ?? {}
-  const faithful = believer(state)
   const marked = commonwealthOn(state)
   const plots = placedConspiracies(state)
   const seen = seesConspiracies(state, view)
@@ -435,7 +487,6 @@ export function AmbitionTrack({
    * The flags are on `body`, and the track they point at is open to everyone, so neither is inside
    * `App`'s `Watching`. They have their own: a watcher sees which rows are open and cannot press one.
    */
-  const mayDeclare = view === undefined || cont === undefined || canAct(cont, view)
   const claims =
     declarable.size === 0 || anchor === null || anchor.height === 0
       ? null
@@ -457,7 +508,9 @@ export function AmbitionTrack({
                   ? `Put the marker on ${a}`
                   : action.type === PLOT
                     ? `Put a Conspiracy on ${a}`
-                    : `Declare ${a}`}
+                    : action.type === REMOVE
+                      ? `Remove the Ideal from ${a}`
+                      : `Declare ${a}`}
               </button>
             ))}
             {closed.filter(([a]) => inView(a)).map(([a, why]) => (
@@ -623,10 +676,7 @@ export function AmbitionTrack({
               style={{ top: rowY(a, IDEAL_LIFT) }}
               onMouseEnter={showTip}
               onMouseLeave={hideTip}
-              data-tip={
-                `Ideal of ${side}. On a turn you play a Faithful card, you may declare ${a} only while the Doctrine is ${side}.` +
-                (faithful === undefined ? '' : ` Winning it advances ${playerName(faithful)}'s objective by the Power it pays.`)
-              }
+              data-tip={idealTip(state, a, side)}
             >
               <Ideal side={side} />
             </span>

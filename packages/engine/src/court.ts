@@ -62,10 +62,13 @@ export const UNSTABLE_WARRIOR = 'f05-11'
 /**
  * The Believer's carried cards (docs/27 section 10). The Young Light and The Prodigal One print
  * the same Prelude; Plot to Kidnap names The Young Light alone, so neither plays as the other.
+ * The Prophet, which takes The Young Light's place in Act III, prints it too, and Plot to Kidnap
+ * names it as well.
  */
 export const THE_YOUNG_LIGHT = 'f08-16'
 export const PLOT_TO_KIDNAP = 'f08-17'
 export const THE_PRODIGAL_ONE = 'f08-18'
+export const THE_PROPHET = 'f08-25'
 /**
  * The Advocate's five Liaisons (docs/27 section 7), each a card of its own: one for each suit, with
  * the same Copy gain and Prelude on an action, a resource and an ambition of its own.
@@ -536,6 +539,9 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(WEAPONS_GUILDMASTERS, 'Weapons Guildmasters', 'Weapon', 3),
   guild(RELIC_GUILDMASTERS, 'Relic Guildmasters', 'Relic', 3),
   guild(PSIONIC_GUILDMASTERS, 'Psionic Guildmasters', 'Psionic', 3),
+  // The Believer's (f08-24), into Act III.
+  guild(THE_PROPHET, 'The Prophet', 'Psionic', 0),
+  printing('f08-26', 'bc18'), // Secret Order
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')

@@ -110,6 +110,7 @@ import { COURT_SCRAP, onTop } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { gainFlagship } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
+import { BreakFaith, faithfulCity } from './guide-the-flock.js'
 import { aloneAsk } from './regent-battle.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import { harmOutside, harmOutsideProvokes } from './warden.js'
@@ -641,6 +642,9 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
     withCampaignState(state, { hammer: rest }),
     `The Planet Hammer breaks ${system}: its Hammer token turns to a Broken World`,
   )
+  // Each city of the Believer's among them is one Breaking the Faith answers
+  // (`guide-the-flock.ts`).
+  const faithful = breakable(turned, system).filter((id) => faithfulCity(turned, faction, id)).length
   let next = breakPlanet(turned, system, [faction, ...rivalsAfter(turned, faction)], (before) => {
     // A Free building destroyed is one harmed, which a Member of the Commonwealth is Disgraced for.
     // The Lord or a Vassal of the Planet Breaker's with a building there is harmed too, by Feudal
@@ -652,7 +656,7 @@ function breakWorld(state: GameState, faction: FactionId, system: SystemId, then
   // The holder of the Hammer who breaks the planet is the Planet Breaker unless they gave it away.
   // The Hammer may be kept into Act III with another fate, whose objective a break does not move.
   if (planetBreakerOf(next) === faction && actTwoObjective(next)) next = advance(next, faction, FOR_A_BREAK, 'a planet broken')
-  return { state: next, continue: C.then(then) }
+  return { state: next, continue: C.then(faithful > 0 ? BreakFaith(faction, faithful, then) : then) }
 }
 
 /**

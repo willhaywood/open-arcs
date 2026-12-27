@@ -79,4 +79,9 @@ describe('a card being read on a phone', () => {
     expect(wide).not.toMatch(/\.court-modal-side[^{}]*\{\s*display: contents/)
     expect(wide).not.toMatch(/\.srcm-body[^{}]*\{[^{}]*column-reverse/)
   })
+
+  it("scrolls a fate's list of cards on anything larger, and all of the window on a phone", () => {
+    expect(styles.slice(0, phones)).toMatch(/\.fate-side \{[^{}]*overflow-y: auto;/)
+    expect(styles.slice(phones)).toMatch(/\.court-modal-side,\s*\.draft-reader-side \{\s*display: flex;[^{}]*overflow: visible;/)
+  })
 })

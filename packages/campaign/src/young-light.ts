@@ -3,13 +3,15 @@
  * but Secret Order, a printing of the base card.
  *
  *   - **The Young Light** (f08-16) and **The Prodigal One** (f08-18), Guild cards with the same
- *     Prelude: discard a non-Event action card to place the card by a played Faithful card, face
- *     up or face down. When the round ends, draw that Faithful card into your hand and take the
- *     Guild card back (`returnPlaced`).
- *   - **Plot to Kidnap** (f08-17), a Vox card. Crisis: attach The Young Light to this card, and
- *     each player discards their highest Faithful action card. When Secured: draw the highest
- *     Faithful action card in the action discard pile, then shuffle the pile, and discard this
- *     card. Its securer takes the attached card with it, by the base rule (`performSecure`).
+ *     Prelude, as **The Prophet** (f08-25) has, which takes The Young Light's place in Act III
+ *     (docs/30 section 5.2): discard a non-Event action card to place the card by a played Faithful
+ *     card, face up or face down. When the round ends, draw that Faithful card into your hand and
+ *     take the Guild card back (`returnPlaced`).
+ *   - **Plot to Kidnap** (f08-17), a Vox card. Crisis: attach The Young Light, or The Prophet, to
+ *     this card, and each player discards their highest Faithful action card. When Secured: draw
+ *     the highest Faithful action card in the action discard pile, then shuffle the pile, and
+ *     discard this card. Its securer takes the attached card with it, by the base rule
+ *     (`performSecure`).
  *
  * Rulings and readings, each in docs/27 section 10:
  *   - Any player's played Faithful card may be the target, the user's own included. A face-down
@@ -21,8 +23,8 @@
  *   - Plot to Kidnap takes The Young Light from the player who holds it: the FAQ's "play area" is a
  *     player's. Another card attached to it already, such as a Liaison or a lore card, does not stop
  *     that, as a forced attach happens even where a requirement cannot be met (campaign rulebook
- *     p27). The Prophet is an Act II card, not built. The card has no line that disposes of it at its
- *     Crisis, so it stays in the Court.
+ *     p27). Nor does The Prophet being protected, as the card names it. The card has no line that
+ *     disposes of it at its Crisis, so it stays in the Court.
  */
 
 import {
@@ -30,11 +32,13 @@ import {
   Continue as C,
   CourtPile,
   THE_PRODIGAL_ONE,
+  THE_PROPHET,
   THE_YOUNG_LIGHT,
   attachedCards,
   contentsOf,
   courtCard,
   isFaithfulCard,
+  locationOf,
   move,
   moveAll,
   parseCardId,
@@ -44,13 +48,24 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
+import { COURT_SCRAP } from './effects.js'
+
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
 /** The Event cards' ids (`events.ts`, which this file does not import). */
 const EVENT = /^Event-/
 
-/** The two Guild cards with the Prelude that places them by a played Faithful card. */
-const PLACERS: readonly string[] = [THE_YOUNG_LIGHT, THE_PRODIGAL_ONE]
+/** The Guild cards with the Prelude that places them by a played Faithful card. */
+const PLACERS: readonly string[] = [THE_YOUNG_LIGHT, THE_PROPHET, THE_PRODIGAL_ONE]
+
+/**
+ * The Young Light, or The Prophet once its player has gained it: that scraps the other, so there is
+ * never more than one of the two. Set Doctrine and Plot to Kidnap each name both.
+ */
+export function theLight(state: Pick<GameState, 'courtCards'>): string {
+  const prophet = locationOf(state.courtCards, THE_PROPHET)
+  return prophet === undefined || prophet === COURT_SCRAP ? THE_YOUNG_LIGHT : THE_PROPHET
+}
 
 /**
  * Where a placed card waits for the round's end, by the player who placed it: the Guild card in
@@ -76,7 +91,7 @@ function targetName(state: GameState, from: FactionId, card: string): string {
   return play?.kind === 'copy' ? `${from}'s face-down Faithful card` : `${from}'s ${courtCard(card).name}`
 }
 
-// --- The Young Light and The Prodigal One ------------------------------------------------------
+// --- The Young Light, The Prophet and The Prodigal One ----------------------------------------
 
 /**
  * For the `preludeExtras` hook: each placing card `faction` holds, by each Faithful card played
@@ -196,17 +211,19 @@ export function kidnapCrisis(state: GameState, slot: number): GameState {
   const lines: string[] = []
   let courtCards = state.courtCards
   const attached = attachedCards(state, slot)
-  if (state.rulesVersion >= KIDNAP_READS_THE_CARD_FROM ? attached.includes(THE_YOUNG_LIGHT) : attached.length > 0) {
-    lines.push('Plot to Kidnap: The Young Light is attached to it already')
+  const light = theLight(state)
+  const { name } = courtCard(light)
+  if (state.rulesVersion >= KIDNAP_READS_THE_CARD_FROM ? attached.includes(light) : attached.length > 0) {
+    lines.push(`Plot to Kidnap: ${name} is attached to it already`)
   } else {
-    const holder = state.factions.find((f) => securedCards(state, f).includes(THE_YOUNG_LIGHT))
+    const holder = state.factions.find((f) => securedCards(state, f).includes(light))
     if (holder === undefined) {
-      lines.push('Plot to Kidnap: no player has The Young Light to take')
+      lines.push(`Plot to Kidnap: no player has ${name} to take`)
     } else {
       const pile = CourtPile.attached(slot)
       if (!courtCards.contents.has(pile)) courtCards = register(courtCards, pile)
-      courtCards = move(courtCards, THE_YOUNG_LIGHT, pile)
-      lines.push(`Plot to Kidnap: The Young Light was taken from ${holder} and attached to it`)
+      courtCards = move(courtCards, light, pile)
+      lines.push(`Plot to Kidnap: ${name} was taken from ${holder} and attached to it`)
     }
   }
   let cards = state.cards
