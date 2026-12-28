@@ -39,6 +39,11 @@ export interface GameTail {
   readonly record?: readonly TakeBack[]
   /** The seats that have a name (docs/17 section 7b). Absent from a server older than names. */
   readonly names?: Names
+  /**
+   * What a browser subscribes to turn notifications with (docs/17 section 7c), on a read from the
+   * start. Absent when the server has no signing key, and so sends none.
+   */
+  readonly pushKey?: string
 }
 
 /** One action taken back: its index in the journal, and the entry as it was. */
@@ -139,6 +144,9 @@ export class MultiplayerClient {
    * A 409 is not thrown. It is the documented way the server says "someone got there first", and
    * turning it into an exception would make the ordinary case look like a failure at every call
    * site.
+   *
+   * `next` is the seat the game asks now that the action is taken. The server cannot tell, and it
+   * is who to notify (docs/17 section 7c).
    */
   async append(
     gameId: string,
@@ -146,11 +154,12 @@ export class MultiplayerClient {
     expectedLength: number,
     action: string,
     takeBacks: number,
+    next?: string,
   ): Promise<AppendOutcome> {
     const res = await fetch(`${this.baseUrl}/games/${encodeURIComponent(gameId)}/actions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ seatToken, expectedLength, action, takeBacks }),
+      body: JSON.stringify({ seatToken, expectedLength, action, takeBacks, next }),
     })
     if (res.status === 409) {
       const body = (await res.json()) as { length: number }
@@ -197,5 +206,23 @@ export class MultiplayerClient {
       throw new ApiError(res.status, `name -> ${res.status} ${await res.text().catch(() => '')}`)
     }
     return { ok: true, names: ((await res.json()) as { names: Names }).names }
+  }
+
+  /** Tell this browser when the game waits on this seat, or stop telling it (docs/17 section 7c). */
+  async notify(gameId: string, seatToken: string, device: PushSubscriptionJSON, on: boolean): Promise<void> {
+    await this.json(`/games/${encodeURIComponent(gameId)}/notify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seatToken, device, on }),
+    })
+  }
+
+  /** The seat's player has the game in front of them, so their devices need not be told. */
+  async seen(gameId: string, seatToken: string): Promise<void> {
+    await this.json(`/games/${encodeURIComponent(gameId)}/seen`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seatToken }),
+    })
   }
 }

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.js'
 import { TapTip } from './components/TapTip.js'
 import { MULTIPLAYER_URL } from './multiplayer/config.js'
-import { parseLink, recall } from './multiplayer/link.js'
+import { leadsElsewhere, parseLink, recall } from './multiplayer/link.js'
 import { store } from './store.js'
 import './styles.css'
 
@@ -30,6 +30,28 @@ if (link !== null && link !== undefined && MULTIPLAYER_URL !== null) {
    */
   store.restoreAutosave()
 }
+
+/*
+ * A link to another game followed in this tab: from the address bar, or by entering one just made
+ * (`NewGame.tsx`). It changes only the hash, which loads nothing by itself, so load it as if it had
+ * been opened here.
+ */
+window.addEventListener('hashchange', () => {
+  if (leadsElsewhere(window.location.hash, store.sessionLink())) window.location.reload()
+})
+
+/*
+ * The signs that the player is at this screen, which stop their devices being told that it is their
+ * turn (docs/17 section 7c). A page that is only open says nothing: it may be on a desk that nobody
+ * is at, with the player's phone in their pocket.
+ */
+const here = (): void => store.here()
+window.addEventListener('pointermove', here)
+window.addEventListener('pointerdown', here)
+window.addEventListener('keydown', here)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) here()
+})
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
