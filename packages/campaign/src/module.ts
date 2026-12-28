@@ -163,6 +163,8 @@ import { arbiterAsk, perform as performJudge } from './judge.js'
 import { forgetKept, keepAsk, perform as performKeptCaptives } from './kept-captives.js'
 import { answerGrand, perform as performConsumeLore } from './consume-lore.js'
 import { perform as performGolemWorship } from './golem-worship.js'
+import { perform as performEconomy } from './economy.js'
+import { perform as performExtortion } from './extortion.js'
 import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
   judgesAsk,
@@ -348,14 +350,30 @@ function performCheckAct(scored: GameState): RuleResult {
 
 /**
  * What a fate does once the chapter is scored, in Act III (`FateAct.afterScoring`), and then what
- * the scoring goes on to. Only the Redeemer's is built, so at most one player has such a step. It
- * is taken in the scoring's own action, so nobody rearranges their resources before it.
+ * the scoring goes on to. The Redeemer and the Magnate have such a step, taken in turn order. It is
+ * in the scoring's own action, so nobody rearranges their resources before it, and the second is in
+ * the action that ends the first (`thenAfterScoring`).
  */
 function afterScoring(scored: RuleResult): RuleResult {
   const { state, continue: next } = scored
-  const faction = state.initiativeOrder.find((f) => fateActOf(state, f)?.afterScoring !== undefined)
-  if (faction === undefined || next.kind !== 'then') return scored
-  return fateActOf(state, faction)!.afterScoring!(state, faction, next.action)
+  const factions = state.initiativeOrder.filter((f) => fateActOf(state, f)?.afterScoring !== undefined)
+  return next.kind === 'then' ? takeAfterScoring(state, factions, next.action) : scored
+}
+
+const AFTER_SCORING = 'campaign/after-scoring'
+
+function takeAfterScoring(state: GameState, factions: readonly FactionId[], then: Action): RuleResult {
+  const [faction, ...rest] = factions
+  if (faction === undefined) return { state, continue: C.then(then) }
+  const after = rest.length === 0 ? then : { type: AFTER_SCORING, factions: rest, then }
+  return thenAfterScoring(fateActOf(state, faction)!.afterScoring!(state, faction, after))
+}
+
+/** A result that goes on to the next fate's step after the scoring, with that step taken. */
+function thenAfterScoring(result: RuleResult): RuleResult {
+  const { state, continue: next } = result
+  if (next.kind !== 'then' || next.action.type !== AFTER_SCORING) return result
+  return takeAfterScoring(state, next.action['factions'] as readonly FactionId[], next.action['then'] as Action)
 }
 
 /**
@@ -493,6 +511,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performFreedom,
   performConsumeLore,
   performGolemWorship,
+  performEconomy,
+  performExtortion,
   performWitnessMoves,
   performBlightMoves,
   performJudgesMoves,
@@ -505,7 +525,9 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
 export const CampaignModule: RuleModule = {
   id: CAMPAIGN_MODULE,
   // Once a gate has a Passage, each move is asked of and settled for it (`gate-wraith.ts`).
-  perform: (state: GameState, action: Action): RuleResult => throughPassages(state, action, ACTIONS.perform),
+  // And the answer that ends one fate's step after a scoring goes on to the next fate's.
+  perform: (state: GameState, action: Action): RuleResult =>
+    thenAfterScoring(throughPassages(state, action, ACTIONS.perform)),
 }
 
 /** Every action the campaign has a part in. */

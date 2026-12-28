@@ -32,8 +32,10 @@
  *     FAQ).
  *   - **An empty supply** leaves the card where it is, and its holder is still asked for consent.
  *
- * The Resolution card is `MAGNATE_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * The Resolution card is `MAGNATE_ACT_TWO.resolve`. In Act III a Monopoly can leave the game: with
+ * the objective failed, each that nobody has; and with the Magnate kept, one of theirs after each
+ * scoring (`economy.ts`). Nobody can have it again. What the two sides carry there is Prospectors
+ * (`economy.ts`) and Extortion (`extortion.ts`).
  *
  * This file imports none of `laws.ts`, `setup.ts`, `fates.ts`, `summit.ts` or `module.ts`: they
  * import it.
@@ -42,7 +44,7 @@
 import { Continue as C, ResourceSlot, courtCard, isResourceToken, parseResourceToken, resourcesHad } from '@arcs/engine'
 import type { Action, FactionId, GameState, Resource, RuleResult } from '@arcs/engine'
 
-import { list } from './effects.js'
+import { COURT_SCRAP, list } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { interestsBack, isMagnate } from './magnate.js'
 import { WITNESS_PSIONIC } from './pacifist.js'
@@ -82,6 +84,13 @@ export const monopoliesInPlay = (state: Pick<GameState, 'ext'>): boolean => camp
  */
 export const monopolist = (state: Pick<GameState, 'ext'>, resource: Resource): FactionId | undefined =>
   campaignState(state).monopolies?.[resource]
+
+/**
+ * Whether the Monopoly on `resource` is scrapped. Its card is moved nowhere else, so the scrap
+ * alone ever holds one.
+ */
+export const monopolyScrapped = (state: Pick<GameState, 'courtCards'>, resource: Resource): boolean =>
+  state.courtCards.at.get(MONOPOLIES.find((m) => m.resource === resource)!.id) === COURT_SCRAP
 
 /** The Monopolies `faction` has, in the order of their cards. */
 export const monopoliesOf = (state: Pick<GameState, 'ext'>, faction: FactionId): readonly Resource[] =>
@@ -162,7 +171,7 @@ const EXTORTIONS: readonly string[] = ['f03-23', 'f03-24']
 
 // --- Gain Monopolies -----------------------------------------------------------------------------
 
-/** How much of `resource` is in play, to anyone or in the supply. */
+/** How much of `resource` is in play, to anyone or in the supply. A scrapped token is nowhere. */
 export function inPlay(state: Pick<GameState, 'resources'>, resource: Resource): number {
   let n = 0
   for (const [id, at] of state.resources.at) {
@@ -190,6 +199,7 @@ export function performMonopolies(
   const then = action['then'] as Action
   let next = state
   for (const { name, resource } of MONOPOLIES) {
+    if (monopolyScrapped(next, resource)) continue
     const taker = hasTheMost(next, resource)
     const from = monopolist(next, resource)
     if (taker === undefined || taker === from) continue

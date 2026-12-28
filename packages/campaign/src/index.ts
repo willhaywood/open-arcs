@@ -167,7 +167,8 @@ export {
   relicsHeld,
   subduedNow,
 } from './redeemer.js'
-export type { RelicsHeld } from './redeemer.js'
+export { resourcesHeld } from './held.js'
+export type { ResourcesHeld } from './held.js'
 export { isFirstOrTied, isWinning } from './winning.js'
 export {
   EDENGUARD_AMBITION,
@@ -265,6 +266,7 @@ export {
   monopoliesInPlay,
   monopoliesOf,
   monopolist,
+  monopolyScrapped,
   warProfiteering,
 } from './monopolies.js'
 export { PLANETS_TO_HOLD, planetsHeld, shipsOnMap } from './monopoly-on-force.js'
@@ -290,6 +292,10 @@ export type { GrandAmbition } from './grand-tests.js'
 // The Caretaker kept for Act III, and the card their Act II Resolution card carries there.
 export { CARETAKER_ACT_THREE, GOLEMS_SATE_THEIR_APPETITE, loreToConsume } from './consume-lore.js'
 export { loyalCities } from './golem-worship.js'
+// The Magnate kept for Act III, and the cards their Act II Resolution card carries there.
+export { CLOSED_AND_OPEN_ECONOMY, ECONOMY, MAGNATE_ACT_THREE, closedTo, economyOf } from './economy.js'
+export type { Economy } from './economy.js'
+export { mostOf } from './extortion.js'
 export { HEGEMON_ACT_THREE, hostingBanners, hostsReady, manipulable, pacifiable } from './happy-hosts.js'
 // The Partisan kept for Act III, and the cards their Act II Resolution card carries there.
 export { PARTISAN_ACT_THREE, sowable } from './sower.js'

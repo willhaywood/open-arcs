@@ -11,7 +11,7 @@
  * is a broken image nobody sees locally.
  */
 
-import { ACT_TWO_FATES, DOCTRINE_CARD, FATE, FATES, FATE_SETS, isBuilt, objectiveCard } from '@arcs/campaign'
+import { ACT_TWO_FATES, DOCTRINE_CARD, ECONOMY, FATE, FATES, FATE_SETS, isBuilt, objectiveCard } from '@arcs/campaign'
 import type { Act, FateActInfo, FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
 import type { FaithfulSide } from '@arcs/engine'
@@ -145,6 +145,8 @@ export function campaignArtFiles(): string[] {
       ...(last === undefined ? [] : cards(last)),
       // And the kept Believer's Doctrine card, both sides.
       ...(fate === 'believer' ? Object.values(DOCTRINE_CARD).map((id) => `f${set}/${id}.webp`) : []),
+      // And the kept Magnate's Economy card, both sides.
+      ...(fate === 'magnate' ? Object.values(ECONOMY).map(({ id }) => `f${set}/${id}.webp`) : []),
     ]
   })
   // The choice of a fate for Act III reads any fate by its Act III objective card, built or not

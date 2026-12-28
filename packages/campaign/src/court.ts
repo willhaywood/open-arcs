@@ -36,6 +36,7 @@ import {
   Continue as C,
   CourtPile,
   EMPIRE_FALLS,
+  EXTORTION,
   FEAST_DAY,
   GOLEM_WORSHIP,
   GUILDS_WITHDRAW,
@@ -108,6 +109,7 @@ import { againstNothing, againstSecured, scrapAgainst } from './happy-hosts.js'
 import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
 import { eaterCrisis } from './planet-eater.js'
+import { extortionCrisis, extortionSecured } from './extortion.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { feastCrisis, feastSecured, scrapFeast } from './warden-cards.js'
@@ -687,6 +689,9 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       // The Caretaker's for Act III: a city back from each player with a Golem
       // (`golem-worship.ts`).
       return worshipCrisis(opened, { type: 'campaign/bury-slot', slot, then: report })
+    case EXTORTION:
+      // The Magnate's for Act III: a resource from whoever has the most of each (`extortion.ts`).
+      return { state: discardFromRow(extortionCrisis(opened), slot), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1177,6 +1182,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return feastSecured(state, faction, done(faction, card, then))
     case GOLEM_WORSHIP:
       return worshipSecured(state, faction, done(faction, card, then))
+    case EXTORTION:
+      return extortionSecured(state, faction, done(faction, card, then))
     case GUILDS_WITHDRAW: {
       // "When Secured: Each Rival must bury 1 Guild card."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)

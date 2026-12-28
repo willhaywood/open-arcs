@@ -176,6 +176,14 @@ export const FEAST_DAY = 'f16-13'
  * f05-19, play as this one. All of it turns on the Golems, so it is the mode's to resolve.
  */
 export const GOLEM_WORSHIP = 'f05-17'
+/**
+ * What the Magnate's Act II Resolution card carries into Act III (docs/30 section 5.2):
+ * Prospectors, gained with the objective completed, which opens planets to its holder's cities
+ * (`mayBuildCityIn`), and Extortion with it failed. Extortion is printed twice, and f03-24 plays as
+ * this one. Both read the Monopolies, so they are the mode's to resolve.
+ */
+export const PROSPECTORS = 'f03-22'
+export const EXTORTION = 'f03-23'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -565,6 +573,8 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Warden's (f16-11), into Act III.
   printing('f16-15', SKIRMISHERS),
   printing('f16-16', SWORN_GUARDIANS),
+  // The Magnate's (f03-21), into Act III. It has an X where its raid cost would be.
+  guild(PROSPECTORS, 'Prospectors', 'Material', 0),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -574,6 +584,7 @@ const terrorStrike = vox(TERROR_STRIKE, 'Terror Strike')
 const blightPurge = vox(BLIGHT_PURGE, 'Blight Purge')
 const feastDay = vox(FEAST_DAY, 'Feast Day')
 const golemWorship = vox(GOLEM_WORSHIP, 'Golem Worship')
+const extortion = vox(EXTORTION, 'Extortion')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -636,6 +647,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   golemWorship,
   { ...golemWorship, id: 'f05-18', printingOf: GOLEM_WORSHIP },
   { ...golemWorship, id: 'f05-19', printingOf: GOLEM_WORSHIP },
+  // The Magnate's (f03-21), into Act III: a card of its own, printed twice.
+  extortion,
+  { ...extortion, id: 'f03-24', printingOf: EXTORTION },
 ]
 
 /**

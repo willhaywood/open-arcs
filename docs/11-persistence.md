@@ -385,6 +385,12 @@ applied, and has no Act III for the Caretaker. Golems Sate Their Appetite comes 
 and Golem Worship only with that card, so no older game has either. The scoring asks its two
 questions of nobody else, so a game with no Caretaker in Act III scores in one action as before.
 
+Version 55 builds the Magnate for Act III ([30](30-act-three.md) section 8.3) and applies their Act
+II Resolution card, both sides. A game under 54 or before goes on saying that card is not applied,
+and has no Act III for the Magnate. The Economy comes only with the setup, and Prospectors and
+Extortion only with that card, so no older game has any of them. The Redeemer's step after a scoring
+goes on as it did, but where a Magnate in Act III has one too.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

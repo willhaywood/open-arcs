@@ -309,6 +309,8 @@ describe('the campaign\'s own asks', () => {
       expect(lone(`campaign/${type}`), type).toBe('modal')
     }
     expect(lone('campaign/worship-city')).toBe('map')
+    // The Magnate's in Act III: the Monopoly they scrap at a chapter's end, and Extortion's steal.
+    for (const type of ['scrap-monopoly', 'extort']) expect(lone(`campaign/${type}`), type).toBe('modal')
     // The Founder's Incite Revolt: the system it rises in, on the map.
     expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.

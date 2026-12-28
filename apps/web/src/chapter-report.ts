@@ -349,12 +349,14 @@ export function scoringReport(prev: GameState, next: GameState): ChapterReport |
 
 /**
  * Campaign: whether a chapter's scoring waits on a player, in Act III: the Caretaker, who chooses
- * whether to fulfill their grand ambitions, or the Redeemer, who scraps Relics. What the chapter
- * paid is not all known until they have answered.
+ * whether to fulfill their grand ambitions, the Redeemer, who scraps Relics, or the Magnate, who
+ * scraps a Monopoly. What the chapter paid is not all known until they have answered. The last two
+ * may both have a step, and the first of them goes on to the second's.
  */
 export function scoringOpen({ state, continue: c }: RuleResult): boolean {
   if (grandChoosing(state)) return true
-  return c.kind === 'ask' && c.actions.some((a) => (a['then'] as Action | undefined)?.type === 'ambition/check-win')
+  const after = ['ambition/check-win', 'campaign/after-scoring']
+  return c.kind === 'ask' && c.actions.some((a) => after.includes((a['then'] as Action | undefined)?.type ?? ''))
 }
 
 /** A chapter's scoring once it is done: the state it began from, and its report. */

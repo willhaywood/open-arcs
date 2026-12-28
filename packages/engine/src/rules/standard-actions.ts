@@ -58,7 +58,7 @@ import type { ArrangePlace, GameState } from '../state.js'
 import { contentsOf, move } from '../tracker.js'
 import { arranged } from './gains.js'
 import { CourtPile, MIND_MANAGERS, courtCard, drawCourtCard, hasGuild, slotsInCourt, takeAttached } from '../court.js'
-import { prunable } from '../guild-actions.js'
+import { prunable, taxedAlready } from '../guild-actions.js'
 import { hasTrait } from '../leaders.js'
 import {
   ANCIENT_HOLDINGS,
@@ -1000,7 +1000,7 @@ function taxableAt(state: GameState, faction: FactionId, s: SystemId): string[] 
   return contentsOf(state.figures, Location.system(s)).filter((id) => {
     const f = parseFigureId(id)
     if (f.piece !== 'City') return false
-    if (!relentless && state.taxedThisTurn.includes(id)) return false
+    if (!relentless && taxedAlready(state, faction, id)) return false
     if (f.color === faction) {
       // Principled (Anarchist): "You cannot tax Loyal cities." Loyal means *your own* — the same
       // reading as Callow, and the trait that pays for Inspiring.
@@ -1419,6 +1419,10 @@ const buildSites = (state: GameState, faction: FactionId): SystemId[] =>
     (s) => present(state, faction, s) || state.hooks.mayBuildIn?.(state, faction, s) === true,
   )
 
+/** Planets it may build on besides, and there only a city (`mayBuildCityIn`). */
+const citySites = (state: GameState, faction: FactionId, sites: readonly SystemId[]): SystemId[] =>
+  state.board.systems.filter((s) => !sites.includes(s) && state.hooks.mayBuildCityIn?.(state, faction, s) === true)
+
 /** The first starport in `s` that this faction may still build a ship at this turn, if any. */
 function readyStarport(state: GameState, faction: FactionId, s: SystemId): string | undefined {
   // Empath's Bond builds at *any* starport, not just your own.
@@ -1453,7 +1457,8 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
   const hasPortPiece = reservePiece(state, faction, 'Starport') !== undefined
   const hasShipPiece = reservePiece(state, faction, 'Ship') !== undefined
 
-  for (const s of buildSites(state, faction)) {
+  const sites = buildSites(state, faction)
+  for (const s of sites) {
     // A mode may close the building slots to a faction that builds elsewhere (`mayBuildInSlots`).
     const slotsOpen = state.hooks.mayBuildInSlots?.(state, faction, s) !== false
     const slotFree = slotsOpen && freeSlots(state, s) > 0
@@ -1526,16 +1531,7 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
       }
     }
 
-    const cloud = cloudCityCost(state, faction, s)
-    if (cloud !== undefined && hasCityPiece) {
-      options.push({
-        ...BuildPiece(faction, 'City', s, then),
-        cloud: true,
-        pay: cloud,
-        faction,
-        label: `Build Cloud City in ${s} (pay ${cloud})`,
-      })
-    }
+    if (hasCityPiece) options.push(...cloudCityBuild(state, faction, s, then))
 
     for (const gate of gateBuilds(state, faction, s)) {
       if (gate.piece === 'City' && !hasCityPiece) continue
@@ -1548,7 +1544,15 @@ function offerBuild(state: GameState, faction: FactionId, then: PipReturn): Cont
     }
   }
 
-  // A mode's own builds, which need no system of the list above (`buildExtras`).
+  // A mode may open a planet to a city alone, with no Loyal piece there (`mayBuildCityIn`).
+  for (const s of hasCityPiece ? citySites(state, faction, sites) : []) {
+    if (state.hooks.mayBuildInSlots?.(state, faction, s) !== false && freeSlots(state, s) > 0) {
+      options.push({ ...BuildPiece(faction, 'City', s, then), faction, label: `Build City in ${s}` })
+    }
+    options.push(...cloudCityBuild(state, faction, s, then))
+  }
+
+  // A mode's own builds, which need no system of the lists above (`buildExtras`).
   const extras = state.hooks.buildExtras?.(state, faction, then as Action) ?? []
   const all = withAlts(state, faction, 'Build', then, [...options, ...extras])
   if (all.length === 0) return C.then(then as Action)
@@ -1598,6 +1602,21 @@ function cloudCityCost(state: GameState, faction: FactionId, s: SystemId): Resou
   if (type === undefined) return undefined
   if (hasCloudCity(state, s)) return undefined
   return tokenOfResource(state, faction, type) === undefined ? undefined : type
+}
+
+/** The build of a Cloud City in `s`, where the card allows one. */
+function cloudCityBuild(state: GameState, faction: FactionId, s: SystemId, then: PipReturn): Action[] {
+  const cloud = cloudCityCost(state, faction, s)
+  if (cloud === undefined) return []
+  return [
+    {
+      ...BuildPiece(faction, 'City', s, then),
+      cloud: true,
+      pay: cloud,
+      faction,
+      label: `Build Cloud City in ${s} (pay ${cloud})`,
+    },
+  ]
 }
 
 /** One of this faction's held tokens of `r`, if any. */

@@ -462,6 +462,14 @@ report follows; `consume-lore-golem.json` is at the second of the two. In
 the table names has a card go from the Court instead. In `consume-lore-crisis.json` click the city
 to return, and in `consume-lore-secured.json` pick the Golem to take.
 
+The `content-riches-` games have red the Magnate, kept through Act I with the objective complete.
+Five are games of two with that of Act II complete too: in `content-riches-setup.json` the next
+click sets them up for Act III, in `content-riches-scrap.json` pick the Monopoly to scrap, in
+`content-riches-closed.json` point at the city Closed Economy bars, in `content-riches-open.json`
+tax the city taxed before, and in `content-riches-prospect.json` build a city with no piece there.
+Two are games of three with it failed: in `content-riches-crisis.json` the next click goes on to
+Extortion's Crisis, and in `content-riches-secured.json` pick the resource to steal.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -735,6 +743,13 @@ to return, and in `consume-lore-secured.json` pick the Golem to take.
 | `consume-lore-court.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 4: red's Continue goes on to Golems Sate Their Appetite, where blue has no Guild card, so Relic Cartel goes from the Court | 466 | 1501 |
 | `consume-lore-crisis.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 2: Golem Worship's Crisis, and red, who has a Golem, is to return a city from 3-Crescent or 3-Hex | 466 | 1163 |
 | `consume-lore-secured.json` | red Caretaker, yellow Magnate, blue Steward | Act III, chapter 1: blue secured Golem Worship, and may take any Golem, one of 4 choices | 466 | 1080 |
+| `content-riches-setup.json` | red Magnate, yellow Steward | Act III's setup in a game of two: red's Continue sets up red, the Magnate, whose Act II objective is complete | 114 | 700 |
+| `content-riches-scrap.json` | red Magnate, yellow Steward | the end of Act III, chapter 1: red, the Magnate, must scrap 1 of 4 Monopolies: Material or Fuel or Psionic or Weapon | 114 | 767 |
+| `content-riches-closed.json` | red Magnate, yellow Steward | Act III, chapter 1: yellow, a Regent, is at a Tax, and Closed Economy keeps them from their own city in 6-Crescent | 114 | 798 |
+| `content-riches-open.json` | red Magnate, yellow Steward | Act III, chapter 4: red is at a Tax by Open Economy, and may tax the city in 5-Crescent again this turn | 114 | 1104 |
+| `content-riches-prospect.json` | red Magnate, yellow Steward | Act III, chapter 1: red is at a Build with Prospectors, and may build a city on 2 planets where they have no piece | 114 | 745 |
+| `content-riches-crisis.json` | red Magnate, yellow Advocate, blue Steward | Act III, chapter 4: red's Continue goes on to Extortion's Crisis, where whoever has the most of each resource discards 1 | 119 | 1328 |
+| `content-riches-secured.json` | red Magnate, yellow Advocate, blue Steward | Act III, chapter 4: yellow secured Extortion, and is to steal 1 resource from a Rival, one of 2 choices | 119 | 1294 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

@@ -317,7 +317,8 @@ describe('Shatter the Relics', () => {
   })
 
   it('may be declined, and goes on to what follows a scoring', () => {
-    const r = won(2)
+    // With no Magnate at the table, whose own step after a scoring would be next.
+    const r = won(2, (s) => withCampaignState(s, { fates: { red: 'redeemer', yellow: 'overlord', blue: 'guardian', white: 'judge' } }))
     const done = actions(r).find((a) => a.type === DONE)!
     expect(done['then']).toEqual({ type: 'ambition/check-win' })
     expect(done['label']).toBe('Done')

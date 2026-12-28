@@ -193,6 +193,8 @@ describe('campaign art', () => {
     kept.push('f08/f08-21', 'f08/f08-22a', 'f08/f08-22b', 'f08/f08-23')
     // The Magnate's: the five Monopolies, Gain Monopolies, Monopoly Consent and War Profiteering.
     kept.push(...[13, 14, 15, 16, 17, 18, 19, 20].map((n) => `f03/f03-${n}`))
+    // And for Act III Prospectors, the two Extortions, both sides of the Economy and its law.
+    kept.push(...['22', '23', '24', '26a', '26b', '27'].map((n) => `f03/f03-${n}`))
     // The Founder's: its two laws, two titles (the four Members' are alike, so one), Call for
     // Armistice and the two Armistices.
     kept.push(...[13, 14, 15, 16, 17, 18, 22].map((n) => `f02/f02-${n}`))

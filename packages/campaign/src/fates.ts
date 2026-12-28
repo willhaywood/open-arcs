@@ -71,6 +71,7 @@ import {
   VOW_OF_FAIRNESS,
   VOW_OF_SURVIVAL,
   PLOT_TO_KIDNAP,
+  PROSPECTORS,
   STONE_SPEAKERS,
   SYCOPHANTS,
   WARDENS_LEVY,
@@ -95,6 +96,7 @@ import {
 } from './commonwealth.js'
 import { GOLEMS_SATE_THEIR_APPETITE } from './consume-lore.js'
 import { DOCTRINAL_FAITH, DOMINANT_FAITH, REPRESSED_FAITH, SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
+import { CLOSED_AND_OPEN_ECONOMY } from './economy.js'
 import { IMPERIAL_QUORUM } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { KNOWLEDGE_SET_FREE } from './librarians.js'
@@ -342,11 +344,30 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       laws: [{ id: WAR_PROFITEERING, name: 'War Profiteering' }],
       edicts: [{ id: GAIN_MONOPOLIES, name: 'Gain Monopolies' }],
       summits: [{ id: MONOPOLY_CONSENT, name: 'Monopoly Consent' }],
+      // What its Act II Resolution card carries into Act III (`economy.ts`, `extortion.ts`).
+      gained: [{ id: PROSPECTORS, name: 'Prospectors', when: 'at the end of Act II, with the objective complete' }],
+      toCourt: [
+        ...['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective failed and its Monopoly had by nobody',
+        })),
+        ...['f03-23', 'f03-24'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective failed',
+        })),
+      ],
       advances: [
         '1 for each Monopoly gained from the supply, and none for one taken from a rival',
         "1 for each Monopoly they have, at each chapter's end",
       ],
       when: 'at any time',
+    },
+    last: {
+      objective: 'Escape the Reach, Content with Your Riches',
+      cards: [],
+      laws: [{ id: CLOSED_AND_OPEN_ECONOMY, name: 'Closed & Open Economy' }],
     },
   },
   advocate: {

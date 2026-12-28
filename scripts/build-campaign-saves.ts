@@ -63,12 +63,14 @@ import {
   campaignRegistry,
   campaignState,
   closedByIdeal,
+  closedTo,
   closedToUnfaithful,
   closedWithoutIdeal,
   conspiraciesUnscored,
   conspirator,
   courtTokenAt,
   demandCards,
+  economyOf,
   edictInForce,
   faithInForce,
   fearAlone,
@@ -155,6 +157,7 @@ import {
   PLANET_EATER_LOOSE,
   PLANET_HAMMER,
   PLOT_TO_KIDNAP,
+  PROSPECTORS,
   PSIONIC_LIAISONS,
   REFUGEES,
   RELIC_LIAISONS,
@@ -238,6 +241,8 @@ const STEWARD_SEEDS = 600
 const ADMIRAL_SEEDS = 1000
 /** Times Act II is played over from a completed Act I (`keptAdmiral`, `keptSteward`). */
 const KEPT_TRIES = 40
+/** How many times over a chapter of Act II is played for a Magnate who is to complete it. */
+const CHAPTER_TRIES = 20
 
 /** Games tried for Breaking Worlds' saves, which few games reach (`breakingWorlds`). */
 const BREAKING_SEEDS = 1500
@@ -5389,10 +5394,156 @@ function shipsBeside(state: GameState, faction: FactionId, s: SystemId): number 
   }).length
 }
 
+/** How near red is to every Monopoly: those they have, and what they have of each other type. */
+const cornered = (state: GameState): number =>
+  (['Material', 'Fuel', 'Weapon', 'Relic', 'Psionic'] as const).reduce((sum, r) => {
+    const n = resourcesHad(state, 'red', r)
+    return sum + (monopolist(state, r) === 'red' ? 20 : n * n)
+  }, 0)
+
+/**
+ * The seeded player where a Magnate is to complete Act II: red takes the step, or the action with a
+ * step, that brings them nearest to every Monopoly, and never one that takes them further from it
+ * while another is there. The others leave Tax alone when they can.
+ */
+function cornering(r: RuleResult, ask: Ask, salt: number, i: number): Action {
+  const few = (list: readonly Action[]): Action => summiteer({ ...ask, actions: list.length > 0 ? list : ask.actions }, salt, i)
+  if (ask.actions.some((a) => a.type.startsWith('campaign/summit'))) return few(ask.actions)
+  if (ask.faction !== 'red') return few(ask.actions.filter((a) => !(a.type === 'action/take' && a['action'] === 'Tax')))
+  const now = cornered(r.state)
+  const rated = ask.actions.map((action) => {
+    const next = applyExternal(r, action, registry)
+    const c = next.continue
+    const deeper = action.type === 'action/take' && c.kind === 'ask' && c.faction === 'red' ? c.actions : []
+    return { action, worth: Math.max(cornered(next.state), ...deeper.map((a) => cornered(applyExternal(next, a, registry).state))) }
+  })
+  const best = Math.max(...rated.map(({ worth }) => worth))
+  return few(rated.filter(({ worth }) => (best > now ? worth === best : worth >= now)).map(({ action }) => action))
+}
+
+/**
+ * The seeded player where a Magnate is kept into Act III, in that act: red gains what they
+ * have the most of, everyone taxes and declares when they can, and red builds with Prospectors.
+ */
+function enriching(ask: Ask, state: GameState, salt: number, i: number): Action {
+  const gains = ask.actions.filter((a) => a.type === 'campaign/league-gain' && a['resource'] !== undefined)
+  if (gains.length > 0) {
+    const had = (a: Action): number => resourcesHad(state, ask.faction, a['resource'] as Resource)
+    return gains.reduce((best, a) => (had(a) > had(best) ? a : best))
+  }
+  const picks = [
+    ask.actions.filter((a) => a.type === 'campaign/scrap-monopoly' || a.type === 'campaign/extort'),
+    ask.actions.filter((a) => a.type === 'ambition/declare'),
+    ask.actions.filter((a) => a.type === 'action/tax-city'),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === (i % 3 === 0 ? 'Build' : 'Tax')),
+    ask.actions.filter((a) => a.type === 'action/take' && a['action'] === (i % 2 === 0 ? 'Influence' : 'Secure')),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? summiteer(ask, salt, i) : picks[(salt * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * The Magnate kept into Act III (docs/30 PR L11), with red the Magnate and Act III played over
+ * `KEPT_TRIES` times from each game that completes the objective of Act I. Seven saves. Five are
+ * games of two, where the fewest of a resource are more than half of it, with the objective of Act
+ * II completed too: the setup, the Monopoly to scrap after a scoring, a Tax under each side of the
+ * Economy, and a Build with Prospectors. Two are games of three with it failed: Extortion's Crisis,
+ * and what it gives as it is secured.
+ */
+function escapedReach(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'scrap', 'closed', 'open', 'prospect', 'crisis', 'secured'].map((stop) => `content-riches-${stop}.json`)
+  const pair: FactionId[] = ['red', 'yellow']
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const games = (completing: boolean): number[] =>
+    Array.from({ length: MAGNATE_SEEDS }, (_, i) => (completing ? i + 1 : -i - 1))
+  // Red is to complete Act II in the games of two, and to fail it in those of three.
+  for (const game of [...games(true), ...games(false)]) {
+    const [seed, completing] = [Math.abs(game), game > 0]
+    // Each side of the Act II card has its own cards, and so its own stops.
+    const wanted = files.filter((file) => /crisis|secured/.test(file) !== completing)
+    if (wanted.every((file) => found.has(file))) continue
+    const seats = completing ? pair : trio
+    const fates: Partial<Record<FactionId, FateId>> = completing ? { red: 'magnate', yellow: 'steward' } : { red: 'magnate', yellow: 'advocate', blue: 'steward' }
+    const options = recordRulesVersion(campaignOptions({ factions: seats, seed, fates: fatesForSeats(seats, fates) }))
+    /** Played on by the seeded player of `salt`, to the next act, or in Act II to the next chapter. */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const who = ask.faction
+        const park = (stop: string, what: string): void => {
+          const file = `content-riches-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const scrap = of('campaign/scrap-monopoly')
+        if (scrap.length > 0) {
+          park('scrap', `the end of ${when}: red, the Magnate, must scrap 1 of ${scrap.length} Monopolies: ${scrap.map((a) => String(a['resource'])).join(' or ')}`)
+        }
+        const taxes = of('action/tax-city')
+        const barred = state.board.systems.filter(
+          (s) => closedTo(state, who, s) !== undefined && contentsOf(state.figures, Location.system(s)).some((id) => id.startsWith(`${who}/City/`)),
+        )
+        if (taxes.length > 0 && barred.length > 0) {
+          park('closed', `${when}: ${who}, a Regent, is at a Tax, and Closed Economy keeps them from their own city in ${barred.join(' and ')}`)
+        }
+        const again = taxes.filter((a) =>
+          contentsOf(state.figures, Location.system(a['system'] as SystemId)).some((id) => state.taxedThisTurn.includes(id) && parseFigureId(id).piece === 'City'),
+        )
+        if (again.length > 0 && economyOf(state) === 'open') {
+          park('open', `${when}: ${who} is at a Tax by Open Economy, and may tax the city in ${String(again[0]!['system'])} again this turn`)
+        }
+        const far = of('action/build').filter(
+          (a) => a['piece'] === 'City' && !contentsOf(state.figures, Location.system(a['system'] as SystemId)).some((id) => id.startsWith(`${who}/`)),
+        )
+        if (state.act === 3 && far.length > 1 && securedCards(state, who).includes(PROSPECTORS)) {
+          park('prospect', `${when}: ${who} is at a Build with Prospectors, and may build a city on ${far.length} planets where they have no piece`)
+        }
+        const extort = of('campaign/extort')
+        if (extort.length > 1) park('secured', `${when}: ${who} secured Extortion, and is to steal 1 resource from a Rival, one of ${extort.length} choices`)
+        const kept = of('campaign/choose-fate').find((a) => a['fate'] === 'magnate')
+        const answer =
+          kept ?? (state.act === 1 ? summiteer(ask, salt, i) : state.act === 2 ? cornering(r, ask, salt, i) : enriching(ask, state, salt, i))
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${who}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Magnate: Escape the Reach/.test(line))) {
+          park('setup', `Act III's setup in a game of two: ${press} sets up red, the Magnate, whose Act II objective is complete`)
+        }
+        if (ask.actions.length === 1 && said.some((line) => / discarded 1/.test(line) && line.startsWith('Extortion: '))) {
+          park('crisis', `${when}: ${press} goes on to Extortion's Crisis, where whoever has the most of each resource discards 1`)
+        }
+        if (r.state.act > state.act || (state.act === 2 && r.state.chapter > state.chapter)) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined || campaignState(two.state).fates['red'] !== 'magnate') continue
+    for (let again = 0; again < (completing ? 4 : 1) && wanted.some((file) => !found.has(file)); again++) {
+      // Each chapter of Act II is played some times over, and the best of them for red goes on.
+      let three = two
+      while (three.state.act === 2) {
+        const left = ({ state }: RuleResult): number =>
+          state.act > 2 ? (resolutionOf(state, 'red', 2)?.completed === true ? -1 : 99) : (objectiveOf(state, 'red') ?? 12) - cornered(state) / 1000
+        const ends = Array.from({ length: completing ? CHAPTER_TRIES : 1 }, (_, t) => walk(three, seed + 1000 * t + 539 * again)).filter((r) => r !== undefined)
+        if (ends.length === 0) break
+        three = ends.reduce((best, r) => (left(r) < left(best) ? r : best))
+      }
+      if (resolutionOf(three.state, 'red', 2)?.completed !== completing) continue
+      for (let t = 0; t < KEPT_TRIES && wanted.some((file) => !found.has(file)); t++) walk(three, seed + t)
+    }
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Magnate's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -5870,6 +6021,14 @@ const readme = [
   '`consume-lore-guild.json` pick the Guild card to scrap, and in `consume-lore-court.json` the answer',
   'the table names has a card go from the Court instead. In `consume-lore-crisis.json` click the city',
   'to return, and in `consume-lore-secured.json` pick the Golem to take.',
+  '',
+  'The `content-riches-` games have red the Magnate, kept through Act I with the objective complete.',
+  'Five are games of two with that of Act II complete too: in `content-riches-setup.json` the next',
+  'click sets them up for Act III, in `content-riches-scrap.json` pick the Monopoly to scrap, in',
+  '`content-riches-closed.json` point at the city Closed Economy bars, in `content-riches-open.json`',
+  'tax the city taxed before, and in `content-riches-prospect.json` build a city with no piece there.',
+  'Two are games of three with it failed: in `content-riches-crisis.json` the next click goes on to',
+  "Extortion's Crisis, and in `content-riches-secured.json` pick the resource to steal.",
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

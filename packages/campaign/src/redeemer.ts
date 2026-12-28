@@ -46,11 +46,9 @@ import {
   FARSEERS,
   IRE_OF_THE_KEEPERS,
   REDEEMER_RELIC_FENCE,
-  RELIC_CARTEL,
   ResourceSlot,
   afterDeclarePeek,
   cartelDiscard,
-  cartelSupply,
   contentsOf,
   hasGuild,
   hasLore,
@@ -63,17 +61,14 @@ import {
   remove,
   resourcesHad,
   rules,
-  slotKeys,
-  slotOwner,
-  supplyOf,
   takeAmbitionMarker,
 } from '@arcs/engine'
 import type { Action, Ambition, AmbitionWin, FactionId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
-import { frozenOf } from './edicts.js'
 import { onTop } from './effects.js'
 import type { Advance, FateAct } from './fate-acts.js'
-import { hoardTokens } from './pirate.js'
+import { resourcesHeld } from './held.js'
+import type { ResourcesHeld } from './held.js'
 import { campaignState, withCampaignState } from './state.js'
 import { isWinning } from './winning.js'
 
@@ -170,40 +165,9 @@ function subdued(table: GameState, wonKeeper: boolean): Advance | undefined {
 export const subduedNow = (state: GameState, faction: FactionId): Advance | undefined =>
   subdued(state, isWinning(state, faction, 'Keeper'))
 
-/** Relics the Redeemer has in one place: a slot of theirs each, or a card's or the supply's all together. */
-export interface RelicsHeld {
-  readonly tokens: readonly string[]
-  /** Where they are, as the question and the log say it. */
-  readonly place: string
-  /** What a slot costs to raid, which tells one of their slots from another. */
-  readonly keys?: number
-}
-
-/**
- * Every Relic a player has, by where it is. A slot that a city came back to cover in the scoring
- * still has its Relic, which the player has yet to see to.
- */
-export function relicsHeld(state: GameState, faction: FactionId): readonly RelicsHeld[] {
-  const slots = [...state.resources.at]
-    .filter(([token, at]) => isRelic(token) && slotOwner(at) === faction && !at.startsWith('released:'))
-    .map(([token, at]) => ({ tokens: [token], place: 'their slots', keys: slotKeys(at) }))
-    .sort((a, b) => a.keys - b.keys)
-  const frozen = frozenOf(state, faction).filter(({ token }) => isRelic(token))
-  const cards = [...new Set(frozen.map(({ from }) => from))].map((from) => ({
-    tokens: frozen.filter((o) => o.from === from).map(({ token }) => token),
-    place: `the ${from}`,
-  }))
-  const hoard = hoardTokens(state, faction).filter(isRelic)
-  const supply = cartelSupply(state, faction, 'Relic') > 0 ? supplyOf(state.resources, 'Relic') : []
-  return [
-    ...slots,
-    ...cards,
-    ...(hoard.length === 0 ? [] : [{ tokens: hoard, place: 'the Pirate Hoard' }]),
-    ...(supply.length === 0
-      ? []
-      : [{ tokens: supply, place: hasGuild(state, faction, RELIC_CARTEL) ? 'the Relic Cartel' : 'the Relic Monopoly' }]),
-  ]
-}
+/** Every Relic a player has, by where it is (`held.ts`). */
+export const relicsHeld = (state: GameState, faction: FactionId): readonly ResourcesHeld[] =>
+  resourcesHeld(state, faction, 'Relic')
 
 const relicsHad = (state: GameState, faction: FactionId): number =>
   relicsHeld(state, faction).reduce((n, { tokens }) => n + tokens.length, 0)

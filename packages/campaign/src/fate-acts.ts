@@ -11,8 +11,8 @@
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
  * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
- * Believer, the Warden, the Founder and the Caretaker. Any other fate dealt for it is inert
- * (`fateActOf`).
+ * Believer, the Warden, the Founder, the Caretaker and the Magnate. Any other fate dealt for it is
+ * inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -30,6 +30,7 @@ import { FOUNDER_ACT_TWO } from './commonwealth.js'
 import { BELIEVER_ACT_TWO } from './doctrine.js'
 import { CONSPIRATOR_ACT_THREE } from './conspirator.js'
 import { CARETAKER_ACT_THREE } from './consume-lore.js'
+import { MAGNATE_ACT_THREE } from './economy.js'
 import type { Effect } from './effects.js'
 import { WARDEN_ACT_THREE } from './feudal-courts.js'
 import { FOUNDER_ACT_ONE } from './founder.js'
@@ -122,7 +123,7 @@ export interface FateAct {
 export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
   steward: { 1: STEWARD_ACT_ONE, 2: STEWARD_ACT_TWO },
   founder: { 1: FOUNDER_ACT_ONE, 2: FOUNDER_ACT_TWO, 3: FOUNDER_ACT_THREE },
-  magnate: { 1: MAGNATE_ACT_ONE, 2: MAGNATE_ACT_TWO },
+  magnate: { 1: MAGNATE_ACT_ONE, 2: MAGNATE_ACT_TWO, 3: MAGNATE_ACT_THREE },
   advocate: { 1: ADVOCATE_ACT_ONE, 2: ADVOCATE_ACT_TWO, 3: ADVOCATE_ACT_THREE },
   caretaker: { 1: CARETAKER_ACT_ONE, 2: CARETAKER_ACT_TWO, 3: CARETAKER_ACT_THREE },
   partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO, 3: PARTISAN_ACT_THREE },
@@ -167,7 +168,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   advocate: { 2: 26, 3: 50 },
   caretaker: { 2: 27, 3: 54 },
   believer: { 2: 28, 3: 51 },
-  magnate: { 2: 29 },
+  magnate: { 2: 29, 3: 55 },
   founder: { 2: 30, 3: 53 },
   overlord: { 3: 35 },
   redeemer: { 3: 36 },
@@ -197,7 +198,7 @@ export function isBuilt(fate: FateId, act: Act, rulesVersion: number = RULES_VER
  */
 const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
   partisan: { 1: 8, 2: 46 },
-  magnate: { 1: 9 },
+  magnate: { 1: 9, 2: 55 },
   founder: { 1: 10, 2: 53 },
   caretaker: { 1: 11, 2: 54 },
   believer: { 1: 12, 2: 51 },

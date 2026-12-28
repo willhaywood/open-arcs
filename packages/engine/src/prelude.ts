@@ -189,6 +189,33 @@ export function spendable(state: GameState, faction: FactionId): Resource[] {
   return [...new Set(held)]
 }
 
+/** A resource `thief` may steal: by its type from the rival's slots, or by its token from `from`. */
+export interface StealableResource {
+  readonly resource: Resource
+  readonly token?: string
+  readonly from?: string
+}
+
+/**
+ * What `thief` may steal of `rival`'s resources: one of each type they could spend, and one of each
+ * in each place a mode keeps resources outside the slots (`RuleHooks.alsoStealable`). Sworn
+ * Guardians keeps all of them, and Keeper's Trust those of a type the thief has.
+ */
+export function stealableResources(state: GameState, thief: FactionId, rival: FactionId): StealableResource[] {
+  if (hasGuild(state, rival, SWORN_GUARDIANS)) return []
+  const out: StealableResource[] = spendable(state, rival)
+    .filter((resource) => !keepersTrustBars(state, rival, thief, resource))
+    .map((resource) => ({ resource }))
+  const seen = new Set<string>()
+  for (const { token, from } of state.hooks.alsoStealable?.(state, rival) ?? []) {
+    const { resource } = parseResourceToken(token)
+    if (seen.has(`${from}|${resource}`) || keepersTrustBars(state, rival, thief, resource)) continue
+    seen.add(`${from}|${resource}`)
+    out.push({ resource, token, from })
+  }
+  return out
+}
+
 /**
  * Everything on offer this Prelude.
  *
@@ -327,17 +354,8 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
         }
         continue
       }
-      for (const resource of spendable(state, rival)) {
-        if (keepersTrustBars(state, rival, faction, resource)) continue
-        out.push({ kind: 'silver-tongues-resource', card: tongues, rival, resource })
-      }
-      // One offer per type in each place a mode keeps resources outside the slots.
-      const seen = new Set<string>()
-      for (const { token, from } of state.hooks.alsoStealable?.(state, rival) ?? []) {
-        const resource = parseResourceToken(token).resource
-        if (seen.has(`${from}|${resource}`) || keepersTrustBars(state, rival, faction, resource)) continue
-        seen.add(`${from}|${resource}`)
-        out.push({ kind: 'silver-tongues-resource', card: tongues, rival, resource, token, from })
+      for (const taking of stealableResources(state, faction, rival)) {
+        out.push({ kind: 'silver-tongues-resource', card: tongues, rival, ...taking })
       }
       for (const stolen of securedCards(state, rival)) {
         if (isProtected(stolen) || guildCardKept(state, rival, stolen)) continue
