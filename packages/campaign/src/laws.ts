@@ -100,6 +100,7 @@ import {
   witnessPreludes,
 } from './pacifist.js'
 import { pathfinderPreludes, portalSearch } from './pathfinder.js'
+import { onlyPilgrims, pilgrimPreludes, portalMoves } from './pilgrims.js'
 import { askSycophants, hammerReady, isBrokenWorld, noteSycophants, scrapRefugees, worldsReady } from './planet-breaker.js'
 import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
 import {
@@ -409,16 +410,18 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   // Golem Actions: "You may spend your Awake Golems to optionally take their actions"
   // (`caretaker.ts`). A Flagship's Slipstream Drive, once a turn (`flagship-move.ts`). The
-  // Pathfinder's Uncovering Clues (`pathfinder.ts`). The Hegemon's Planting Banners
-  // (`hegemon.ts`). The Pacifist's Witnesses, turned to Psionic (`pacifist.ts`). And not laws: The
-  // Young Light's and The Prodigal One's Prelude, a Guild card placed by a played Faithful card
-  // (`young-light.ts`), the Liaisons', a Guild card attached to declare (`liaisons.ts`), the Lesser
-  // Regent's, discarded to declare (`steward-cards.ts`), and Rogue Admirals', discarded to place
-  // Imperial ships (`admiral-cards.ts`).
+  // Pathfinder's Uncovering Clues (`pathfinder.ts`), and in Act III their Pilgrims, moved
+  // (`pilgrims.ts`). The Hegemon's Planting Banners (`hegemon.ts`). The Pacifist's Witnesses,
+  // turned to Psionic (`pacifist.ts`). And not laws: The Young Light's and The Prodigal One's
+  // Prelude, a Guild card placed by a played Faithful card (`young-light.ts`), the Liaisons', a
+  // Guild card attached to declare (`liaisons.ts`), the Lesser Regent's, discarded to declare
+  // (`steward-cards.ts`), and Rogue Admirals', discarded to place Imperial ships
+  // (`admiral-cards.ts`).
   preludeExtras: (state, faction, then) => [
     ...(golemPreludes(state, faction, then) ?? []),
     ...slipstreamPreludes(state, faction, then),
     ...pathfinderPreludes(state, faction, then),
+    ...pilgrimPreludes(state, faction, then),
     ...hegemonPreludes(state, faction, then),
     ...witnessPreludes(state, faction, then),
     ...placingPreludes(state, faction, then),
@@ -430,14 +433,16 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
   // Imperial Officers: its holder moves Imperial ships with no Loyal ship alongside
   // (`movement.ts`). And a Flagship moves with none of its player's ships (`flagship-move.ts`), and
   // so do the Pacifist's Witnesses (`witness-move.ts`) and the Blight that Blight Society's holder
-  // controls (`blight-move.ts`). The Judge's ships are last, where none of these is offered for the
-  // holder of Judge's Chosen (`chosen-move.ts`).
+  // controls (`blight-move.ts`). The Pathfinder's Use the Portal, which moves only the Pilgrims at
+  // it (`pilgrims.ts`). The Judge's ships are last, where none of these is offered for the holder
+  // of Judge's Chosen (`chosen-move.ts`).
   moveExtras: (state, faction, then) => {
     const own = [
       ...imperialMoves(state, faction, then),
       ...flagshipMoves(state, faction, then),
       ...witnessMoves(state, faction, then),
       ...blightMoves(state, faction, then),
+      ...portalMoves(state, faction, then),
     ]
     return [...own, ...judgesMoves(state, faction, then, own)]
   },
@@ -643,6 +648,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Not a law: a Witness "cannot be harmed", and there is no battle where there is nothing else
     // of the Pacifist's (`pacifist.ts`).
     if (onlyWitnesses(state, target, s)) return false
+    // Nor where a player has only Pilgrims, which take no hits (`pilgrims.ts`).
+    if (onlyPilgrims(state, target, s)) return false
     // Ceasefires: harm in a cluster at Peace costs a Weapon, which is asked for as the harm is
     // chosen (`ceasefires.ts`).
     if (ceasefireForbids(state, attacker, target, s)) return false

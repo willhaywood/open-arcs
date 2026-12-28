@@ -78,6 +78,7 @@ const TILE_TYPES = [
   'campaign/end-ceasefire',
   'campaign/provided',
   'campaign/sponsored-take',
+  'campaign/call-suit',
 ]
 const CARD_TYPES = [
   'vox/steal-guild',
@@ -89,6 +90,7 @@ const CARD_TYPES = [
   'campaign/withdraw-bury',
   'campaign/consume-lore',
   'campaign/sate-guild',
+  'campaign/call-discard',
 ]
 /** Campaign: a Golem to choose, drawn as its token. */
 const GOLEM_TYPES = ['campaign/silence-golem', 'campaign/worship-take']
@@ -169,6 +171,8 @@ const TITLES: Record<string, string> = {
   'campaign/struggle-give': 'Guild Struggle',
   'campaign/guildmasters-steal': 'Guildmasters',
   'campaign/withdraw-bury': 'Guilds Withdraw',
+  'campaign/call-discard': 'Call to Pilgrimage',
+  'campaign/call-suit': 'Call to Pilgrimage',
   'campaign/tax-collectors': 'Tax Collectors',
   'campaign/defectors-replace': 'Imperial Defectors',
   'campaign/defectors-dispose': 'Imperial Defectors',
@@ -688,6 +692,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
                       'Refill the Court with it'
                     ) : a.type === 'campaign/withdraw-bury' ? (
                       'Bury it'
+                    ) : a.type === 'campaign/call-discard' ? (
+                      'Discard it'
                     ) : a.type === 'campaign/consume-lore' || a.type === 'campaign/sate-guild' ? (
                       'Scrap it'
                     ) : (

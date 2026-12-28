@@ -353,6 +353,7 @@ const MOVES: ReadonlySet<string> = new Set([
   'campaign/judge-move',
   'campaign/blight-move',
   'campaign/witness-move',
+  'campaign/pilgrim-move',
 ])
 
 /** Sprinter Drives, offered again from where its ships stand and with the exits as they are now. */

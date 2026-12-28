@@ -409,6 +409,13 @@ and has no Act III for the Steward. The Sponsored token, Imperial Sponsor and Go
 come only with the setup, and Navy Reprisal and Council Insiders only with that card, so no older
 game has any of them, and its Policies ask and pay what they did.
 
+Version 59 builds the Pathfinder for Act III ([30](30-act-three.md) section 7.1) and applies their
+Act II Resolution card, both sides, with the free build on the Flagship board. A game under 58 or
+before goes on saying that card is not applied, builds nothing at Resolve Fate, and has no Act III
+for the Pathfinder. Pilgrims and Seek the Portal come only with the setup, and Call to Pilgrimage
+and Portal Seekers only with that card, so no older game has any of them, and its Moves offer what
+they did.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

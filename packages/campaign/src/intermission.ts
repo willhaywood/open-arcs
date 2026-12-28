@@ -4,7 +4,8 @@
  * An act's last chapter is scored, and then each step is its own action, so a step may stop to ask
  * and the next goes on from what it left. In order (docs/24 section 5, steps 2 to 7):
  *
- *   - **Resolve Fate**, one player at a time in turn order (`resolution.ts`).
+ *   - **Resolve Fate**, one player at a time in turn order (`resolution.ts`). A Resolution card may
+ *     ask its player something once its steps are applied, before the next player's.
  *   - **Clear Court, Clear Pieces, and Repair & Destroy Pieces**, with the act's result kept
  *     first.
  *   - **The fleet.** A player with no ships and no starports on the map places 3 fresh ships in a
@@ -63,7 +64,8 @@ import { boardPieces, isShiplike, slotLabel } from './flagship.js'
 import { LEAGUE } from './magnate.js'
 import { ARSENAL } from './peacekeeper.js'
 import { COURT_SCRAP } from './effects.js'
-import { resolveFate } from './resolution.js'
+import { actOf, fateActOf } from './fate-acts.js'
+import { resolutionOf, resolveFate } from './resolution.js'
 import { campaignState, withCampaignState } from './state.js'
 
 /** One player's Resolve Fate. */
@@ -343,7 +345,11 @@ export function performResolveFate(state: GameState, action: Action): RuleResult
   const at = state.initiativeOrder.indexOf(faction)
   if (at === -1) throw new Error(`${faction} is not in the turn order`)
   const after = state.initiativeOrder[at + 1]
-  return { state: resolveFate(state, faction), continue: C.then(after === undefined ? Clear() : ResolveFate(after)) }
+  const then = after === undefined ? Clear() : ResolveFate(after)
+  const resolved = resolveFate(state, faction)
+  const card = resolutionOf(resolved, faction, actOf(state))
+  const asks = card?.applied === true ? fateActOf(state, faction)?.afterResolve : undefined
+  return asks === undefined ? { state: resolved, continue: C.then(then) } : asks(resolved, faction, card!.completed, then)
 }
 
 /** Clear Court, Clear Pieces, and Repair & Destroy Pieces, then the fleet. */

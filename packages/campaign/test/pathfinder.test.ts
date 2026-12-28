@@ -201,10 +201,9 @@ const SAME_SYMBOL: SystemId = '2-Hex'
 const NEITHER: SystemId = '4-Arrow'
 
 describe('the Pathfinder is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, and a table to read', () => {
+  it('has an entry for Act II and none for Act I, and a table to read', () => {
     expect(isBuilt('pathfinder', 2)).toBe(true)
     expect(isBuilt('pathfinder', 1)).toBe(false)
-    expect(isBuilt('pathfinder', 3)).toBe(false)
     expect(FATE.pathfinder.objective).toBe('Find the Portal')
     expect(FATE.pathfinder.abilities?.map((a) => a.id)).toEqual([UNCOVERING_CLUES, CLUES_TO_THE_PORTAL])
     expect(FATE.pathfinder.abilities?.[1]?.held).toBe("the player to the Pathfinder's right")
@@ -554,7 +553,7 @@ describe("the Pathfinder's Resolution", () => {
     expect(PATHFINDER_ACT_TWO.resolve!(state, 'red', true)).toEqual([
       { kind: 'to-court-deck', cards: ['f09-05'], named: 'Call to Pilgrimage' },
       { kind: 'scrap', cards: ['f09-06'], named: 'Portal Seekers' },
-      { kind: 'custom', text: 'build 1 Upgrade or Armor on the Flagship board, wherever the Flagship is', cards: [] },
+      { kind: 'custom', text: 'build 1 Upgrade or Armor on the Flagship board, wherever the Flagship is', cards: [], apply: expect.any(Function) },
     ])
   })
 
@@ -562,7 +561,7 @@ describe("the Pathfinder's Resolution", () => {
     expect(PATHFINDER_ACT_TWO.resolve!(pathfinder(), 'red', false)).toEqual([
       { kind: 'scrap', cards: ['f09-05'], named: 'Call to Pilgrimage' },
       { kind: 'to-court-deck', cards: ['f09-06'], named: 'Portal Seekers' },
-      { kind: 'custom', text: `place the Portal token at ${PORTAL}, the planet chosen at setup`, cards: [] },
+      { kind: 'custom', text: `place the Portal token at ${PORTAL}, the planet chosen at setup`, cards: [], apply: expect.any(Function) },
       {
         kind: 'scrap',
         cards: [UNCOVERING_CLUES, CLUES_TO_THE_PORTAL],

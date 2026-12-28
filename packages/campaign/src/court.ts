@@ -32,6 +32,7 @@ import {
   ARMISTICE,
   BLIGHT_PANIC,
   BLIGHT_PURGE,
+  CALL_TO_PILGRIMAGE,
   COMMAND_CHAOS,
   Continue as C,
   CourtPile,
@@ -50,6 +51,7 @@ import {
   PASSAGE_STORMS,
   PLANET_EATER_LOOSE,
   POLITICAL_INTRIGUE,
+  SEEK_THE_PORTAL,
   SWORN_GUARDIANS,
   StandardActionsModule,
   PLOT_TO_KIDNAP,
@@ -115,6 +117,7 @@ import { extortionCrisis, extortionSecured } from './extortion.js'
 import { provokeEmpathy } from './harm.js'
 import { empathsCrisis, empathsSecured } from './itinerant-empaths.js'
 import { navyCrisis, navySecured, settledFirst } from './navy-reprisal.js'
+import { callCrisis, callSecured, seekCrisis, seekSecured } from './seek-the-portal.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { feastCrisis, feastSecured, scrapFeast } from './warden-cards.js'
@@ -706,6 +709,12 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       const { state: hit, uncovered } = navyCrisis(opened)
       return { state: buryFromRow(hit, slot), continue: C.then(settledFirst(uncovered, report)) }
     }
+    case SEEK_THE_PORTAL:
+      // The Pathfinder's two for Act III, which stay in the Court: a ship from each player, and on
+      // an Arrow a Guild card (`seek-the-portal.ts`).
+      return seekCrisis(opened, report)
+    case CALL_TO_PILGRIMAGE:
+      return callCrisis(opened, report)
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1235,6 +1244,11 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       const { state: struck, uncovered } = terrorStrikes(state, faction)
       return { state: terrorIntoDeck(struck, card), continue: C.then(settledFirst(uncovered, then as Action)) }
     }
+    case SEEK_THE_PORTAL:
+      // Both are shuffled into the deck (`seek-the-portal.ts`).
+      return seekSecured(state, faction, card, then as Action)
+    case CALL_TO_PILGRIMAGE:
+      return callSecured(state, faction, card, then as Action)
     case ARMISTICE:
       // Its agents were moved before it was taken (`module.ts`), and it is not discarded.
       return armisticeSecured(state, card, then as Action)

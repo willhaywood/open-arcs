@@ -34,8 +34,19 @@
  *   - **Six tokens.** With none left, the oldest on the map comes back, and that planet may be
  *     searched again.
  *
- * The Resolution card is `PATHFINDER_ACT_TWO.resolve`. The cards it names are Act III's, so
- * neither side of it is applied yet (`effects.ts`).
+ * The Resolution card is `PATHFINDER_ACT_TWO.resolve`. With the objective completed it builds an
+ * Upgrade or an Armor, which is asked once the rest of it is done (`afterResolve`):
+ *
+ *   - **Any slot with room, whatever planet it asks for**: that is all the card sets aside. Armor
+ *     still needs a fresh Upgrade under it, and the piece still arrives damaged where anyone else
+ *     controls the Flagship's system. The Intermission then destroys it with the other damaged
+ *     pieces, which the question says.
+ *   - **It is not declined**, and nothing is built with no city or starport in the supply, or no
+ *     slot with room.
+ *
+ * With the objective failed the Portal token goes to its planet all the same. Either way it stays
+ * on the map for Act III, where the Pathfinder's own is `pilgrims.ts`, and the cards that turn on
+ * it are `seek-the-portal.ts`.
  *
  * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it. The objective's
  * `advance` is passed in.
@@ -59,11 +70,12 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
+import { controls } from './control.js'
 import type { FateAct } from './fate-acts.js'
-import { flagshipSystem, gainFlagship } from './flagship.js'
+import { boardHeldBy, buildsAnywhere, flagshipSystem, gainFlagship, holderName } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
 import { campaignState, withCampaignState } from './state.js'
-import type { Clue, PortalSearch } from './state.js'
+import type { Clue, GrandTest, PortalSearch } from './state.js'
 
 /** Where the objective marker starts: 8 at any table. */
 export const PATHFINDER_OBJECTIVE: Readonly<Record<number, number>> = { 2: 8, 3: 8, 4: 8 }
@@ -107,6 +119,23 @@ export function playerToTheRight(state: Pick<GameState, 'factions'>, faction: Fa
 /** The search, while the Pathfinder plays Act II. Undefined in any other game. */
 export function portalSearch(state: Pick<GameState, 'ext'>): PortalSearch | undefined {
   return campaignState(state).portal
+}
+
+/** The system the Portal token is in, or undefined while it is on no planet. */
+export function portalSystem(state: Pick<GameState, 'ext'>): SystemId | undefined {
+  const search = portalSearch(state)
+  return search?.found === true ? search.planet : undefined
+}
+
+/**
+ * "You control the Portal token", for a grand ambition: `faction` controls its system, as an
+ * objective reads control (`control.ts`). In words for a scoring and for the table as it stands.
+ */
+export function portalControlled(table: GameState, faction: FactionId): Omit<GrandTest, 'asks'> {
+  const at = portalSystem(table)
+  if (at === undefined) return { met: false, why: 'no Portal on the map' }
+  const met = controls(table, faction, at)
+  return { met, why: `${met ? 'control' : 'no control'} of the Portal at ${at}` }
 }
 
 /** The planets in play: every system on the map that is not a gate. */
@@ -348,6 +377,29 @@ const placePortalAt = (planet: SystemId | undefined): string =>
     : `place the Portal token at ${planet}, the planet chosen at setup`
 
 /**
+ * "Build 1 Upgrade or Armor on your Flagship board, ignoring the need to be at a specific planet":
+ * asked in the player's place in turn order, before the Intermission clears the table.
+ */
+function buildAsk(state: GameState, faction: FactionId, then: Action): RuleResult {
+  const builds = buildsAnywhere(state, faction, then)
+  if (builds.length === 0) {
+    return {
+      state: said(state, `${faction} has no city or starport in their supply, or no slot for one, so builds no Upgrade or Armor`),
+      continue: C.then(then),
+    }
+  }
+  const holder = boardHeldBy(state, faction)
+  const worn =
+    holder === undefined
+      ? ''
+      : `. It arrives damaged, as ${holderName(holder)} controls ${flagshipSystem(state, faction)!}, and the Intermission destroys it`
+  return {
+    state,
+    continue: C.ask(faction, builds, `Pathfinder: build 1 Upgrade or Armor on your Flagship board, in any slot${worn}`),
+  }
+}
+
+/**
  * The Pathfinder in Act II: its setup and its Resolution card (`f09-04`). The objective moves as
  * Clues and the Portal are placed (`performSearch`), not at a chapter's end.
  */
@@ -362,6 +414,8 @@ export const PATHFINDER_ACT_TWO: FateAct = {
             kind: 'custom',
             text: 'build 1 Upgrade or Armor on the Flagship board, wherever the Flagship is',
             cards: [],
+            // Asked once the card is applied (`afterResolve`).
+            apply: (table) => table,
           },
         ]
       : [
@@ -371,6 +425,8 @@ export const PATHFINDER_ACT_TWO: FateAct = {
             kind: 'custom',
             text: placePortalAt(portalSearch(state)?.planet),
             cards: [],
+            // With the token down the search is over, and the Clue tokens are scrapped.
+            apply: (table) => setPortal(table, { ...portalSearch(table)!, clues: [], found: true }),
           },
           {
             kind: 'scrap',
@@ -378,6 +434,7 @@ export const PATHFINDER_ACT_TWO: FateAct = {
             named: 'every Clue token, Uncovering Clues and Clues to the Portal',
           },
         ],
+  afterResolve: (state, faction, completed, then) => (completed ? buildAsk(state, faction, then) : { state, continue: C.then(then) }),
 }
 
 /** This file's own actions (docs/24 section 3.3), or undefined for any other. */

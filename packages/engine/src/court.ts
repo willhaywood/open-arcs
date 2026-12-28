@@ -204,6 +204,20 @@ export const EXTORTION = 'f03-23'
  * one. It goes with Psionic Liaisons (f14-05), a printing of the Advocate's.
  */
 export const ITINERANT_EMPATHS = 'f14-06'
+/**
+ * What the Pathfinder's Act II Resolution card carries into Act III (docs/30 section 5.2): Call to
+ * Pilgrimage with the objective completed, and Portal Seekers with it failed. The first has a
+ * Crisis on one symbol of the event die, and the second pays in Act III's grand ambitions, so both
+ * are the mode's to resolve.
+ */
+export const CALL_TO_PILGRIMAGE = 'f09-05'
+export const PORTAL_SEEKERS = 'f09-06'
+/**
+ * Seek the Portal, which a Pathfinder kept for Act III puts on the Court deck as they set up, and
+ * again as they use the Portal. It is printed three times, and the others, f09-10 and f09-11, play
+ * as this one. All of it turns on the Portal, so it is the mode's to resolve.
+ */
+export const SEEK_THE_PORTAL = 'f09-09'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -607,6 +621,8 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   printing('f01-17', GALACTIC_BARDS),
   { ...lesserRegent, id: 'f01-20', printingOf: LESSER_REGENT },
   { ...lesserRegent, id: 'f01-21', printingOf: LESSER_REGENT },
+  // The Pathfinder's (f09-04), into Act III. The other side carries a Vox card.
+  guild(PORTAL_SEEKERS, 'Portal Seekers', 'Relic', 2),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -618,6 +634,7 @@ const feastDay = vox(FEAST_DAY, 'Feast Day')
 const golemWorship = vox(GOLEM_WORSHIP, 'Golem Worship')
 const extortion = vox(EXTORTION, 'Extortion')
 const itinerantEmpaths = vox(ITINERANT_EMPATHS, 'Itinerant Empaths')
+const seekThePortal = vox(SEEK_THE_PORTAL, 'Seek the Portal')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -690,18 +707,23 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   vox(NAVY_REPRISAL, 'Navy Reprisal'),
   { ...imperialDefectors, id: 'f01-18', printingOf: IMPERIAL_DEFECTORS },
   { ...imperialDefectors, id: 'f01-19', printingOf: IMPERIAL_DEFECTORS },
+  // The Pathfinder's (f09-04), into Act III.
+  vox(CALL_TO_PILGRIMAGE, 'Call to Pilgrimage'),
 ]
 
 /**
  * Vox cards a fate brings into the Court as it sets up: for Act II, one shuffled into the deck and
- * two that a law puts there one at a time, and for Act III one put on top of the deck. Each is the
- * mode's to resolve, secured or not.
+ * two that a law puts there one at a time, and for Act III one put on top of the deck, and three
+ * put there one at a time. Each is the mode's to resolve, secured or not.
  */
 export const FATE_VOX: readonly CourtCard[] = [
   vox(COMMAND_CHAOS, 'Command Chaos'),
   vox(ARMISTICE, 'Armistice'),
   { ...vox('f02-17', 'Armistice'), printingOf: ARMISTICE },
   vox(PASSAGE_STORMS, 'Passage Storms'),
+  seekThePortal,
+  { ...seekThePortal, id: 'f09-10', printingOf: SEEK_THE_PORTAL },
+  { ...seekThePortal, id: 'f09-11', printingOf: SEEK_THE_PORTAL },
 ]
 
 const BY_ID = new Map(

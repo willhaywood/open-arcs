@@ -182,6 +182,10 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
     "In turn order, each player gives a Guild card to the player on their left, not the one just given to them. The card is buried.",
   'f04-16': 'In turn order, each player secures every Guild card in the Court where they have the most agents. Then the card is buried.',
   'f04-22': 'On a Hex or an Arrow, each player in turn order buries one of their Guild cards. On any symbol the card is then buried.',
+  'f09-05': 'On an Arrow, each player in turn order discards one of their Guild cards. The card stays.',
+  ...Object.fromEntries(
+    ['f09-09', 'f09-10', 'f09-11'].map((id) => [id, 'In turn order, each player scraps one of their ships on the map. The card stays.']),
+  ),
   'f08-17':
     'The Young Light, or The Prophet, is taken from whoever has it and attached to the card, and each player discards their highest Faithful card. The card stays.',
   'f01-09':

@@ -39,6 +39,7 @@ import {
   REFUGEES,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  PORTAL_SEEKERS,
   SONG_OF_THE_BANNER,
   THE_PROPHET,
   SPORE_GUIDES,
@@ -63,6 +64,7 @@ import {
   freeSlots,
   hasGuild,
   hasLore,
+  isProtected,
   loadGame,
   locationOf,
   outragedResources,
@@ -76,7 +78,7 @@ import {
   slotsInCourt,
   system,
 } from '@arcs/engine'
-import type { Action, Ambition, ColorId, FactionId, GameState, NewGameOptions, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Ambition, ColorId, FactionId, FigureId, GameState, NewGameOptions, Resource, RuleResult, SystemId } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -89,6 +91,14 @@ import {
   shipsRequisitioned,
   sponsoredAmbition,
   trustTokens,
+  PILGRIMS,
+  POWER_FOR_A_SHIP,
+  SEEKERS_ASK,
+  pilgrimMoves,
+  pilgrimsAt,
+  pilgrimsDelivered,
+  portalSystem,
+  seeksTucked,
   COUNCIL_SLOT,
   EMPATHY_FOR_ALL,
   EVENT_CONTINUE,
@@ -252,7 +262,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful|sponsor)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful|sponsor|pilgrims)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2873,6 +2883,85 @@ describe('the Magnate\'s saves', () => {
       const grand = grandResults(scored.state).find((r) => r.faction === 'red')!
       const met = stop === 'one' ? 1 : 2
       expect([grand.tests.filter((t) => t.met).length, grand.power], stop).toEqual([met, grandPower(1, met)])
+    }
+  })
+
+  it('the Pathfinder in Act III: the build their Resolution card gives, the setup, the Pilgrims, the Portal, its cards and the scorings', () => {
+    const asked = (file: string) => {
+      const { result } = load(`pilgrims-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const { actions, faction } = result.continue
+      return { result, state: result.state, actions, faction, of: (type: string) => actions.filter((a) => a.type === type) }
+    }
+    /** What an answer's lines say, and the table after it. */
+    const after = (r: RuleResult, a: Action) => {
+      const next = applyExternal(r, a, registry)
+      return { next, state: next.state, lines: next.state.log.slice(r.state.log.length) }
+    }
+    const onMap = (state: GameState): number => state.board.systems.reduce((n, s) => n + pilgrimsAt(state, s).length, 0)
+    const shipsOf = (state: GameState, s: SystemId): number =>
+      contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).piece === 'Ship').length
+
+    // The end of Act II: a build in any slot with room, wherever the Flagship is.
+    const build = asked('build')
+    expect(build.state.act).toBe(2)
+    expect(build.actions.every((a) => a.type === 'campaign/flagship-build' && a['anywhere'] === true)).toBe(true)
+    const built = after(build.result, build.actions[0]!)
+    expect(built.lines.some((l) => l.startsWith(`${build.faction} built `))).toBe(true)
+
+    const setup = asked('setup')
+    const begun = setup.actions.map((a) => after(setup.result, a)).find(({ lines }) => lines.some((l) => /is the Pathfinder: See the Pilgrims Delivered/.test(l)))!
+    expect([onMap(begun.state), pilgrimsDelivered(begun.state), seeksTucked(begun.state).length]).toEqual([PILGRIMS, 0, 2])
+
+    // One Pilgrim moved, and it does not move again this turn.
+    const walk = asked('move')
+    const [step] = walk.of('campaign/pilgrim-move')
+    const moved = after(walk.result, step!)
+    expect(pilgrimsAt(moved.state, step!['to'] as SystemId).length).toBe(pilgrimsAt(walk.state, step!['to'] as SystemId).length + 1)
+    if (moved.next.continue.kind !== 'ask') throw new Error('no other Pilgrim was asked for')
+    const onward = moved.next.continue.actions.filter((a) => a.type === 'campaign/pilgrim-move')
+    const [went] = onward[0]!['moved'] as FigureId[]
+    expect(pilgrimsAt(moved.state, step!['to'] as SystemId)).toContain(went)
+    expect(onward.map((a) => [a['from'], a['to']])).toEqual(pilgrimMoves(moved.state, walk.faction, [went!]).map((m) => [m.from, m.to]))
+
+    const portal = asked('portal')
+    const at = portalSystem(portal.state)!
+    const here = pilgrimsAt(portal.state, at).length
+    const used = after(portal.result, portal.of('campaign/use-portal')[0]!)
+    expect(here).toBeGreaterThan(0)
+    expect([pilgrimsAt(used.state, at).length, pilgrimsDelivered(used.state)]).toEqual([0, pilgrimsDelivered(portal.state) + here])
+    expect(seeksTucked(used.state).length).toBe(seeksTucked(portal.state).length - 1)
+
+    // Seek the Portal: a ship of the player's own for its Crisis, and any at the Portal for 2
+    // Power.
+    const crisis = asked('crisis')
+    const lost = crisis.of('campaign/seek-scrap')[0]!
+    const from = lost['system'] as SystemId
+    expect(shipsOf(after(crisis.result, lost).state, from)).toBeLessThan(shipsOf(crisis.state, from))
+    const secure = asked('secure')
+    const there = portalSystem(secure.state)!
+    const scrapped = after(secure.result, secure.of('campaign/seek-ship')[0]!)
+    expect(shipsOf(scrapped.state, there)).toBe(shipsOf(secure.state, there) - 1)
+    expect((scrapped.state.power[secure.faction] ?? 0) - (secure.state.power[secure.faction] ?? 0)).toBe(POWER_FOR_A_SHIP)
+
+    const suit = asked('suit')
+    const [pick] = suit.of('campaign/call-suit')
+    const gone = after(suit.result, pick!)
+    for (const f of suit.state.factions.filter((x) => x !== suit.faction)) {
+      const left = securedCards(gone.state, f).filter((id) => courtCard(id).kind === 'guild' && courtCard(id).suit === pick!['resource'])
+      expect(left.every((id) => isProtected(id)), f).toBe(true)
+    }
+
+    for (const stop of ['one', 'both', 'seekers'] as const) {
+      const { result, actions, state } = asked(stop)
+      const finder = state.factions.find((f) => campaignState(state).fates[f] === 'pathfinder')
+      const who = stop === 'seekers' ? state.factions.find((f) => hasGuild(state, f, PORTAL_SEEKERS))! : finder!
+      const scored = actions.map((a) => after(result, a)).find((next) => next.lines.some((l) => l.startsWith(`${who} fulfilled `)))!
+      const grand = grandResults(scored.state).find((r) => r.faction === who)!
+      const met = grand.tests.filter((t) => t.met).length
+      if (stop === 'seekers') expect(grand.tests.find((t) => t.asks === SEEKERS_ASK)?.met).toBe(true)
+      else expect([grand.tests.length, met], stop).toEqual([2, stop === 'one' ? 1 : 2])
+      expect(grand.power, stop).toBe(grandPower(state.chapter, Math.min(met, 2)))
     }
   })
 

@@ -17,6 +17,7 @@
 import {
   BLIGHT_SOCIETY,
   BOOK_OF_LIBERATION,
+  CALL_TO_PILGRIMAGE,
   CATAPULT_OVERDRIVE,
   CONSPIRATOR_FARSEERS,
   CLAIMS_OF_NOBILITY,
@@ -56,6 +57,7 @@ import {
   PIRATE_HOARD,
   PLANET_EATER_LOOSE,
   PLANET_HAMMER,
+  PORTAL_SEEKERS,
   REDEEMER_RELIC_FENCE,
   REFUGEES,
   SONG_OF_THE_BANNER,
@@ -72,6 +74,7 @@ import {
   VOW_OF_SURVIVAL,
   PLOT_TO_KIDNAP,
   PROSPECTORS,
+  SEEK_THE_PORTAL,
   STONE_SPEAKERS,
   SYCOPHANTS,
   WARDENS_LEVY,
@@ -114,6 +117,7 @@ import { GUILDMASTERS } from './guildmasters.js'
 import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from './monopolies.js'
 import { PASSAGES_LAW, THE_DEAD_LIVE } from './passages.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
+import { PILGRIMS_ABILITY } from './pilgrims.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
 import { BLIGHTKIN_AMBITION } from './naturalist.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
@@ -677,8 +681,26 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       { id: UNCOVERING_CLUES, name: 'Uncovering Clues' },
       { id: CLUES_TO_THE_PORTAL, name: 'Clues to the Portal', held: "the player to the Pathfinder's right" },
     ],
+    // What its Act II Resolution card carries into Act III (`seek-the-portal.ts`).
+    toCourt: [
+      { id: CALL_TO_PILGRIMAGE, name: courtCard(CALL_TO_PILGRIMAGE).name, when: 'at the end of Act II, with the objective complete' },
+      { id: PORTAL_SEEKERS, name: courtCard(PORTAL_SEEKERS).name, when: 'at the end of Act II, with the objective failed' },
+    ],
     advances: ['1 for each Check Clue placed, but never the last 1', '8 when the Portal token is placed'],
     when: 'at any time',
+    last: {
+      objective: 'See the Pilgrims Delivered',
+      cards: [],
+      abilities: [{ id: PILGRIMS_ABILITY, name: 'Pilgrims' }],
+      toCourt: [
+        { id: SEEK_THE_PORTAL, name: courtCard(SEEK_THE_PORTAL).name, when: 'at the Act III setup' },
+        ...['f09-10', 'f09-11'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'as the Pathfinder uses the Portal, from under Pilgrims',
+        })),
+      ],
+    },
   },
   hegemon: {
     name: 'Hegemon',

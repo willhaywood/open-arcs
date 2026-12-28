@@ -244,6 +244,8 @@ import { perform as performHegemon, songAsk, takesSong } from './hegemon.js'
 import { perform as performLibrarians, withLibrarians } from './librarians.js'
 import { FOR_A_PSIONIC_SPENT, perform as performPacifist, spreadsEmpathy, wellGains, wellReturns } from './pacifist.js'
 import { perform as performPathfinder } from './pathfinder.js'
+import { perform as performPilgrims } from './pilgrims.js'
+import { perform as performSeekThePortal } from './seek-the-portal.js'
 import { perform as performPirate } from './pirate.js'
 import { perform as performPeacekeeper } from './peacekeeper.js'
 import {
@@ -511,6 +513,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performBlightHunger,
   performBlightCards,
   performPathfinder,
+  performPilgrims,
+  performSeekThePortal,
   performHegemon,
   performPirate,
   performPlanetBreaker,

@@ -328,6 +328,11 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['authority', 'provided', 'sponsor-pass', 'sponsored-take']) expect(lone(`campaign/${type}`), type).toBe('modal')
     expect(lone('campaign/navy')).toBe('map')
     expect(lone('campaign/insiders-flip')).toBe('shelf')
+    // The Pathfinder's in Act III: Pilgrims in the Prelude, each one's move and Use the Portal on
+    // the map, with Seek the Portal's ships; and Call to Pilgrimage's card and suit, in the window.
+    expect(lone('campaign/pilgrims')).toBe('prelude')
+    for (const type of ['pilgrim-move', 'use-portal', 'seek-scrap', 'seek-ship', 'seek-done']) expect(lone(`campaign/${type}`), type).toBe('map')
+    for (const type of ['call-discard', 'call-suit']) expect(lone(`campaign/${type}`), type).toBe('modal')
     // The Founder's Incite Revolt: the system it rises in, on the map.
     expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.

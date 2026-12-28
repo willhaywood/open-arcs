@@ -59,6 +59,7 @@ import {
   grandPower,
   grandResults,
   guardedNow,
+  hasPilgrims,
   isBuilt,
   keptSafeNow,
   membersOf,
@@ -69,9 +70,11 @@ import {
   overlordScore,
   passageControlled,
   passagesOnMap,
+  pilgrimsDelivered,
   placedConspiracies,
   relicsHeld,
   resolutionOf,
+  seeksTucked,
   standing,
   subduedNow,
   tendedNow,
@@ -128,14 +131,22 @@ export interface FateSheet {
    * rules.
    */
   readonly now?: string
-  /** The two grand ambitions of a fate kept into Act III. Absent for any other. */
+  /**
+   * The two grand ambitions of a fate kept into Act III, and the one Portal Seekers adds for its
+   * holder, whose fate may have none of its own. Absent for any other.
+   */
   readonly grand?: GrandSheet
+  /**
+   * The Pilgrims on the objective card, and the Seek the Portal cards still under Pilgrims, for a
+   * Pathfinder kept for Act III. Absent for any other fate.
+   */
+  readonly pilgrims?: { readonly delivered: number; readonly tucked: number }
 }
 
-/** A fate's two grand ambitions as the table stands, and what they pay (docs/30 section 4.6). */
+/** A player's grand ambitions as the table stands, and what they pay (docs/30 section 4.6). */
 export interface GrandSheet {
   readonly tests: readonly GrandTest[]
-  /** The chapter they would be scored in, and what one and both fulfilled pay in it. */
+  /** The chapter they would be scored in, and what one and two fulfilled pay in it. */
   readonly chapter: number
   readonly one: number
   readonly both: number
@@ -257,6 +268,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
           ),
         }),
     ...(fate !== 'magnate' || economy === undefined ? {} : { economy }),
+    ...(hasPilgrims(state, faction) ? { pilgrims: { delivered: pilgrimsDelivered(state), tucked: seeksTucked(state).length } } : {}),
     ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
     ...(objectiveOf(state, faction) === undefined || NOW[fate] === undefined ? {} : { now: NOW[fate](state, faction) }),
   }
@@ -276,12 +288,37 @@ function grandSheet(state: GameState, faction: FactionId): GrandSheet | undefine
   }
 }
 
-/** What the grand ambitions of a chapter pay, in words. */
-export const grandPays = ({ chapter, one, both }: GrandSheet): string =>
-  `Chapter ${chapter} pays ${one} Power for one, and ${both} for both`
+/** What the grand ambitions of a chapter pay, in words. Three fulfilled pay what two do. */
+export const grandPays = ({ tests, chapter, one, both }: GrandSheet): string =>
+  `Chapter ${chapter} pays ${one} Power for one` +
+  (tests.length === 1 ? '' : tests.length === 2 ? `, and ${both} for both` : `, and ${both} for two or all three`)
 
 /** How many of a fate's grand ambitions are fulfilled as the table stands. */
-export const grandMet = ({ tests }: GrandSheet): number => tests.filter((t) => t.met).length
+export const grandMet = ({ tests }: Pick<GrandSheet, 'tests'>): number => tests.filter((t) => t.met).length
+
+/**
+ * The grand ambitions a fate has in place of an objective marker. A final objective has its marker,
+ * with or without the one Portal Seekers adds.
+ */
+export const grandForMarker = ({ left, grand }: FateSheet): GrandSheet | undefined => (left === undefined ? grand : undefined)
+
+/**
+ * How many a player fulfilled at a scoring, in words: "both grand ambitions", or "one grand
+ * ambition".
+ */
+export function grandFulfilled(tests: readonly GrandTest[]): string {
+  const n = grandMet({ tests })
+  if (n === 1) return 'one grand ambition'
+  return tests.length === 2 ? 'both grand ambitions' : `${n === 2 ? 'two' : 'three'} grand ambitions`
+}
+
+/**
+ * The kept Pathfinder's Pilgrims, in words, and the Seek the Portal cards their Portal has yet to
+ * bring out.
+ */
+export const pilgrimLine = ({ delivered, tucked }: NonNullable<FateSheet['pilgrims']>): string =>
+  `${delivered} Pilgrim${delivered === 1 ? '' : 's'} delivered` +
+  (tucked === 0 ? '' : `. ${tucked} Seek the Portal card${tucked === 1 ? '' : 's'} still under Pilgrims`)
 
 const worthNow = (score: { readonly by: number; readonly why: string } | undefined): string =>
   score === undefined ? "As things stand, nothing at the chapter's end" : `As things stand, ${score.by} at the chapter's end: ${score.why}`
@@ -406,8 +443,10 @@ export function objectiveProgress(left: number | undefined): string {
 }
 
 /** A fate's progress in a word: its marker's, or how many of its grand ambitions are fulfilled now. */
-export const progressOf = ({ left, grand }: FateSheet): string =>
-  grand === undefined ? objectiveProgress(left) : `${grandMet(grand)}/2 now`
+export function progressOf(sheet: FateSheet): string {
+  const grand = grandForMarker(sheet)
+  return grand === undefined ? objectiveProgress(sheet.left) : `${grandMet(grand)}/${grand.tests.length} now`
+}
 
 // --- the start screen ------------------------------------------------------------------------
 

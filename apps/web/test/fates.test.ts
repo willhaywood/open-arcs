@@ -320,7 +320,7 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act III, for a fate not built for it yet. Every one is for Act II.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'pathfinder' }, objectives: {} })
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'pirate' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -1209,6 +1209,20 @@ describe('the fate reader', () => {
       ['Setup', 'f09/f09-01a.webp', undefined],
       ['Uncovering Clues', 'f09/f09-02.webp', "the Pathfinder's own ability"],
       ['Clues to the Portal', 'f09/f09-03.webp', "held by the player to the Pathfinder's right"],
+      ['Call to Pilgrimage', 'f09/f09-05.webp', 'into the Court at the end of Act II, with the objective complete'],
+      ['Portal Seekers', 'f09/f09-06.webp', 'into the Court at the end of Act II, with the objective failed'],
+    ])
+    // And theirs for Act III: Pilgrims, and Seek the Portal, printed three times. The two ability
+    // cards of the search are scrapped by then.
+    expect(readInFull('pathfinder', 3)).toBe(true)
+    expect(fateFaces('pathfinder', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])).toEqual([
+      ['Objective', 'f09/f09-07b.webp', undefined],
+      ['Fate card', 'fate/fate09.webp', undefined],
+      ['Setup', 'f09/f09-07a.webp', undefined],
+      ['Pilgrims', 'f09/f09-08.webp', "the Pathfinder's own ability"],
+      ['Seek the Portal', 'f09/f09-09.webp', 'into the Court at the Act III setup'],
+      ['Seek the Portal', 'f09/f09-10.webp', 'into the Court as the Pathfinder uses the Portal, from under Pilgrims'],
+      ['Seek the Portal', 'f09/f09-11.webp', 'into the Court as the Pathfinder uses the Portal, from under Pilgrims'],
     ])
     // The Planet Breaker's Guild card, both sides of its ability card, the lore it gains in play,
     // the Refugees cards it sends into the Court, and the card its Resolution does.
@@ -1279,9 +1293,8 @@ describe('the fate reader', () => {
 
   it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('pathfinder')).toEqual(['f09/f09-07b.webp', 'fate/fate09.webp', 'f09/f09-07a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    for (const fate of ['pathfinder', 'pirate'] as const) {
+    for (const fate of ['pirate'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )

@@ -307,6 +307,15 @@ function abilityTile(state: GameState, faction: FactionId, a: Action): Pick<Prel
         art: figureArt(faction, 'witness'),
         choice: { label: `At ${system}`, note: 'Turn one to Psionic and take it. You may then declare Empath.' },
       }
+    // The Pathfinder's Pilgrims, moved one after another on the map (`pilgrims.ts`).
+    case 'campaign/pilgrims':
+      return {
+        key: a.type,
+        name: 'Pilgrims',
+        look: 'figure',
+        art: figureArt(faction, 'pilgrim'),
+        choice: { label: 'Move them', note: 'Once a turn, each Pilgrim one step: into a system you control, or with your Flagship.' },
+      }
     // A Flagship's move of its own, once a turn (`flagship-move.ts`). The holder of Judge's Chosen
     // may use the Judge's too, which is another tile, with that Flagship on it.
     case 'campaign/slipstream': {

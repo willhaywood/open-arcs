@@ -114,7 +114,10 @@ import {
   placedConspiracies,
   plantable,
   planetBreakerOf,
+  pilgrimMoves,
+  pilgrimsAt,
   portalSearch,
+  portalSystem,
   quorumCount,
   reapable,
   relicsHeld,
@@ -131,6 +134,7 @@ import {
   tendedNow,
   teachSlots,
   trustTokens,
+  typesFromElsewhere,
   WELL,
   NO_LAUNCH,
   stormsAt,
@@ -146,6 +150,7 @@ import {
   NAVY_REPRISAL,
   BLIGHT_PURGE,
   BLIGHT_REAPERS,
+  CALL_TO_PILGRIMAGE,
   CLAIMS_OF_NOBILITY,
   COMMAND_CHAOS,
   CourtPile,
@@ -164,10 +169,12 @@ import {
   PLANET_EATER_LOOSE,
   PLANET_HAMMER,
   PLOT_TO_KIDNAP,
+  PORTAL_SEEKERS,
   PROSPECTORS,
   PSIONIC_LIAISONS,
   REFUGEES,
   RELIC_LIAISONS,
+  SEEK_THE_PORTAL,
   TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
   UNSTABLE_PROTECTOR,
@@ -5929,10 +5936,181 @@ function entrenchedEmpire(): Parked[] {
   throw new Error(`not every stop of the kept Steward's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
+/** How many moves each system is from `to`, on the map as it is. */
+function stepsFrom(state: GameState, to: SystemId): ReadonlyMap<SystemId, number> {
+  const steps = new Map<SystemId, number>([[to, 0]])
+  for (const s of steps.keys()) {
+    for (const next of connectedSystems(state.board, s)) if (!steps.has(next)) steps.set(next, steps.get(s)! + 1)
+  }
+  return steps
+}
+
+/**
+ * A Pathfinder with a good nose: they take the Flagship to the planet where the Portal is, by its
+ * Drive and by moves, keep a resource that a search there may be paid with, and search. The seeded
+ * searcher (`seeking`) rarely finds it, and an objective completed needs it found.
+ */
+function homing(ask: Ask, state: GameState, finder: FactionId, salt: number, i: number): Action {
+  const goal = portalSearch(state)?.planet
+  if (goal === undefined || ask.faction !== finder) return seeking(ask, finder, salt, i)
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const taking = (action: string): Action | undefined => of('action/take').find((a) => a['action'] === action)
+  const there = flagshipSystem(state, finder) === goal
+  const steps = stepsFrom(state, goal)
+  const nearer = ask.actions.find(
+    (a) => /^campaign\/(slipstream|flagship)-pick$/.test(a.type) && steps.get(a['to'] as SystemId)! < steps.get(a['from'] as SystemId)!,
+  )
+  const alone = of('campaign/slipstream-go').find((a) => a['count'] === undefined && a['pieces'] === undefined)
+  const pays = typesFromElsewhere(state, goal)
+  const kept = heldTokens(state.resources, slotsOf(state, finder)).some((t) => pays.some((r) => t.startsWith(r)))
+  const tax = of('action/tax-city').find((a) => pays.includes(planetResource(state, a['system'] as SystemId)!))
+  const go =
+    of('campaign/pathfinder-search').find((a) => a['system'] === goal) ??
+    (there ? undefined : (of('campaign/slipstream')[0] ?? nearer ?? alone)) ??
+    (kept ? undefined : (tax ?? taking('Tax'))) ??
+    (there ? undefined : taking('Move'))
+  if (go !== undefined) return go
+  const thrifty = ask.actions.filter((a) => !/^turn\/prelude-(spend|discard)$|^campaign\/pathfinder-search$/.test(a.type) && !(there && /^campaign\/(slipstream|flagship)/.test(a.type)))
+  return summiteer(thrifty.length > 0 ? { ...ask, actions: thrifty } : ask, salt, i)
+}
+
+/**
+ * The seeded player where a Pathfinder is kept into Act III. In Act II they search, by nose in half
+ * the games. In Act III they go to the Portal and stay, and bring the Pilgrims there and through,
+ * and everyone goes after the cards that turn on it.
+ */
+function delivering(ask: Ask, state: GameState, finder: FactionId | undefined, salt: number, i: number): Action {
+  if (state.act === 1 || finder === undefined || ask.actions[0]!.type === 'campaign/choose-fate') return seeking(ask, undefined, salt, i)
+  if (state.act === 2) return salt % 2 === 1 ? homing(ask, state, finder, salt, i) : seeking(ask, finder, salt, i)
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const taking = (action: string): Action[] => of('action/take').filter((a) => a['action'] === action)
+  const cards = slotsInCourt(state).filter((n) =>
+    contentsOf(state.courtCards, CourtPile.slot(n)).some((card) => [SEEK_THE_PORTAL, CALL_TO_PILGRIMAGE, PORTAL_SEEKERS].includes(rulesOf(card))),
+  )
+  const court = [...of('action/secure'), ...of('action/influence')].find((a) => cards.includes(Number(a['slot'])))
+  if (court !== undefined) return court
+  const after = cards.length > 0 && (salt + i) % 2 === 0 ? [...taking('Secure'), ...taking('Influence')][0] : undefined
+  if (after !== undefined) return after
+  const at = portalSystem(state)
+  if (ask.faction !== finder || at === undefined) return summiteer(ask, salt, i)
+  const steps = stepsFrom(state, at)
+  const nearer = (a: { readonly from?: unknown; readonly to?: unknown }): number => steps.get(a.from as SystemId)! - steps.get(a.to as SystemId)!
+  const walks = of('campaign/pilgrim-move')
+  if (walks.length > 0) return walks.find((a) => nearer(a) > 0) ?? of('action/skip')[0]!
+  const waiting = pilgrimsAt(state, at).length
+  const through = of('campaign/use-portal')[0]
+  if (through !== undefined && waiting > 0) return through
+  const prelude = of('campaign/pilgrims')[0]
+  if (prelude !== undefined && pilgrimMoves(state, finder).some((m) => nearer(m) > 0)) return prelude
+  const legs = [...of('action/move-pick'), ...of('campaign/flagship-pick')].filter((a) => nearer(a) > 0)
+  if (legs.length > 0) return legs[(salt + i) % legs.length]!
+  // All the ships go, or half of them where they are at the Portal already.
+  const fleets = of('action/move-ships')
+  if (fleets.length > 0) return fleets.reduce((most, a) => (Number(a['count']) > Number(most['count']) ? a : most))
+  const go = taking('Move')
+  const there = rules(state, finder, at)
+  if (go.length > 0 && (waiting > 0 && there ? true : !there || (salt + i) % 3 === 0)) return go[0]!
+  const build = taking('Build')
+  // Not Pilgrims again, which would open its question and leave it.
+  const rest = ask.actions.filter((a) => a !== prelude)
+  return build.length > 0 && (salt + i) % 2 === 0 ? build[0]! : summiteer(rest.length > 0 ? { ...ask, actions: rest } : ask, salt, i)
+}
+
+/**
+ * The Pathfinder kept for Act III (docs/30 PR L15), in games of three with whoever drew the fate
+ * for Act II, with Act III played over five times `KEPT_TRIES` from each. Where they completed Act
+ * II there are nine saves: the build its Resolution card gives; the setup; the Pilgrims to move; a
+ * Move that may use the Portal; the ships to scrap for Seek the Portal, by its Crisis and secured;
+ * a suit for Call to Pilgrimage; and the ends of a chapter that fulfill one grand ambition and
+ * both. Where they failed it, it is the end of a chapter that Portal Seekers adds to.
+ */
+function pilgrims(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['build', 'setup', 'move', 'portal', 'crisis', 'secure', 'suit', 'one', 'both', 'seekers'].map((stop) => `pilgrims-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  const wanted = (completed: boolean): boolean => files.some((file) => /seekers/.test(file) !== completed && !found.has(file))
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let finder: FactionId | undefined
+    /**
+     * Played on by the seeded player of `salt`, to the start of Act III or, from there, its end.
+     */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `pilgrims-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        if (state.act === 2) finder = state.factions.find((f) => campaignState(state).fates[f] === 'pathfinder')
+        // A game with nothing to find in it: nobody drew the fate.
+        if (state.act === 2 && finder === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+        const who = ask.faction === finder ? `${ask.faction}, the Pathfinder,` : ask.faction
+        const at = portalSystem(state)
+        const builds = of('campaign/flagship-build').filter((a) => a['anywhere'] === true)
+        if (builds.length > 0) {
+          park('build', `the end of Act II: ${who} completed the objective, and is to build an Upgrade or Armor on their Flagship board, in one of ${new Set(builds.map((a) => `${String(a['slot'])} ${String(a['row'])}`)).size} slots`)
+        }
+        const walks = of('campaign/pilgrim-move')
+        if (new Set(walks.map((a) => a['from'])).size > 1) {
+          park('move', `${when}: ${who} is to move their Pilgrims, one at a time, from ${[...new Set(walks.map((a) => String(a['from'])))].join(' or ')}`)
+        }
+        const portal = of('campaign/use-portal')[0]
+        if (portal !== undefined && pilgrimsAt(state, at!).length > 0) {
+          const n = pilgrimsAt(state, at!).length
+          park('portal', `${when}: ${who} is at a Move, and may use the Portal at ${at!} to deliver ${n === 1 ? 'a Pilgrim' : `${n} Pilgrims`}`)
+        }
+        const mine = of('campaign/seek-scrap')
+        if (mine.length > 2) park('crisis', `${when}: Seek the Portal's Crisis, and ${who} is to scrap one of their ships, in one of ${mine.length} stacks`)
+        const ships = of('campaign/seek-ship')
+        if (ships.length > 1) {
+          park('secure', `${when}: ${who} secured Seek the Portal, controls the Portal at ${at!}, and may scrap ships there for 2 Power each`)
+        }
+        const suits = of('campaign/call-suit')
+        if (suits.length > 0) {
+          park('suit', `${when}: ${who} secured Call to Pilgrimage, and is to choose ${suits.map((a) => String(a['resource'])).join(' or ')}, whose Guild cards their Rivals discard`)
+        }
+        // Another player of the same kind now and then, as one can go round and round.
+        const answer = delivering(ask, state, finder, salt + 2 * Math.floor(i / 400), i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Pathfinder: See the Pilgrims Delivered/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up ${finder}, the Pathfinder, whose Act II objective is complete`)
+        }
+        for (const line of r.continue.kind === 'gameOver' ? [] : said) {
+          const paid = /^(\w+) fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)
+          if (paid === null) continue
+          const [, f, how, power] = paid as unknown as [string, FactionId, string, string]
+          if (f === finder) {
+            park(how, `the end of ${when}: ${press} scores it, and ${f}, the Pathfinder, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+          } else if (hasGuild(state, f, PORTAL_SEEKERS) && /control of the Portal/.test(line)) {
+            park('seekers', `the end of ${when}: ${press} scores it, and ${f}, who has Portal Seekers, controls the Portal and gains ${power} Power`)
+          }
+        }
+        if (state.act === 2 && r.state.act === 3) return r
+      }
+      return undefined
+    }
+    const begun = walk(startGame(options, registry), seed)
+    if (begun === undefined) continue
+    const completed = resolutionOf(begun.state, finder!)?.completed === true
+    for (let t = 0; t < 5 * KEPT_TRIES && wanted(completed); t++) walk(begun, seed + BREAKING_SEEDS * t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Pathfinder's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach(), ...entrenchedEmpire()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach(), ...entrenchedEmpire(), ...pilgrims()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -6445,6 +6623,16 @@ const readme = [
   'pick the second resource that War gives a Regent. In `sponsor-navy.json` pick what Navy Reprisal',
   'does and then a cluster on the map, and in `sponsor-insiders.json` click the Imperial Council to',
   'flip it. In `sponsor-one.json` and `sponsor-both.json` the answer the table names ends the chapter.',
+  '',
+  'The `pilgrims-` games are of three, with whoever drew the Pathfinder for Act II. In all but the last',
+  'they found the Portal. In `pilgrims-build.json` click a slot of the Flagship board for the build',
+  'that their Resolution card gives. In `pilgrims-move.json` move the Pilgrims, one at a time, by',
+  'clicking the map, and in `pilgrims-portal.json` press Use the Portal on the bar under it. In',
+  '`pilgrims-crisis.json` click a ship to scrap, and in `pilgrims-secure.json` the ships at the Portal,',
+  'for 2 Power each. In `pilgrims-suit.json` pick the suit of Guild cards that the Rivals discard. In',
+  '`pilgrims-setup.json`, `pilgrims-one.json` and `pilgrims-both.json` the answer the table names sets',
+  'them up or ends the chapter. In `pilgrims-seekers.json` it scores the third grand ambition of a',
+  'player with Portal Seekers, which a failed search puts in the Court.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

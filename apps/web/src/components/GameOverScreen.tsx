@@ -29,7 +29,7 @@ import type { Continue, FactionId, GameState } from '@arcs/engine'
 
 import { asset } from '../assets.js'
 import { fateArt } from '../campaign-art.js'
-import { fateSheet } from '../fates.js'
+import { fateSheet, grandFulfilled } from '../fates.js'
 import { named, playerName } from '../names.js'
 import { betweenActs, store, useInterlude } from '../store.js'
 import { colorOf, figureArt, numberText, textOn } from '../theme.js'
@@ -355,7 +355,7 @@ export function ChapterWins({
       .filter((g) => g.faction === faction && g.power > 0)
       .map((g) => ({
         chapter: ch.chapter,
-        text: `${g.tests.every((t) => t.met) ? 'both grand ambitions' : 'one grand ambition'} (+${g.power})`,
+        text: `${grandFulfilled(g.tests)} (+${g.power})`,
       })),
   ])
   if (lines.length === 0) {

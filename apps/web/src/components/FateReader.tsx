@@ -20,12 +20,14 @@ import {
   ACT_NAME,
   CALL_FOR_ARMISTICE,
   CLOSED_AND_OPEN_ECONOMY,
+  CLUES_TO_THE_PORTAL,
   DOCTRINAL_FAITH,
   ECONOMY,
   FATE,
   FATE_ACTS,
   GRAND_POWER,
   MEMBER_TITLES,
+  UNCOVERING_CLUES,
   actDrawnFor,
   fateInfo,
   isBuilt,
@@ -37,7 +39,7 @@ import { createPortal } from 'react-dom'
 
 import { asset } from '../assets.js'
 import { doctrineArt, faithfulArt, fateArt, fateCardArt } from '../campaign-art.js'
-import { FINAL_OBJECTIVE_WINS, GRAND_AMBITIONS_PAY, earlierActs, grandPays, progressOf, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, GRAND_AMBITIONS_PAY, earlierActs, grandForMarker, grandPays, progressOf, stackLine } from '../fates.js'
 import type { FateSheet } from '../fates.js'
 import { named, playerName } from '../names.js'
 import { colorOf } from '../theme.js'
@@ -50,6 +52,9 @@ interface Face {
   /** Where one of the fate's cards is now, in a game. */
   readonly note: string | undefined
 }
+
+/** The abilities of an act that are scrapped before the next. */
+const SPENT_ABILITIES: readonly string[] = [SPREADING_THE_FAITH, UNCOVERING_CLUES, CLUES_TO_THE_PORTAL]
 
 /** The act a fate is read for, asked for `act`: none before the one it is drawn for. */
 function actReadFor(fate: FateId, act: Act): Act {
@@ -82,14 +87,15 @@ export function fateFaces(fate: FateId, sheet?: FateSheet | undefined, act: Act 
   // A kept fate completed the objective of each act before: what those acts gave it, less the cards
   // sent into the Court, and with its edicts in the rules booklet for good. An ability of its own
   // that Act II makes a law gives way to the law: the Partisan's Partisan Seizing. And the
-  // Believer's Spreading the Faith is scrapped as Act I ends, and the Founder's Call for Armistice
-  // at the setup of Act III. A law or an edict that comes only with an objective failed never came.
+  // Believer's Spreading the Faith is scrapped as Act I ends, the Pathfinder's two search cards as
+  // the Portal is found or Act II ends, and the Founder's Call for Armistice at the setup of
+  // Act III. A law or an edict that comes only with an objective failed never came.
   const earlier = earlierActs(fate, actReadFor(fate, act))
   const laws = [fateInfo(fate, act), ...earlier].flatMap((info) => info.laws ?? [])
   const kept = earlier.map(({ toCourt: _sent, laws: before, edicts, abilities, ...rest }) => ({
     ...rest,
     laws: (before ?? []).filter((l) => l.failed !== true),
-    abilities: (abilities ?? []).filter((a) => a.id !== SPREADING_THE_FAITH && !laws.some((l) => l.name === a.name)),
+    abilities: (abilities ?? []).filter((a) => !SPENT_ABILITIES.includes(a.id) && !laws.some((l) => l.name === a.name)),
     edicts: (edicts ?? []).filter((e) => e.failed !== true && e.id !== CALL_FOR_ARMISTICE).map(({ id, name }) => ({ id, name })),
   }))
   return [...faces, ...kept.flatMap((info) => cardFaces(fate, info, sheet))]
@@ -222,17 +228,18 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
 
 /**
  * The two grand ambitions of a fate kept into Act III, and the chart of what they pay. In a game,
- * each has a mark for whether it is fulfilled as the table stands, and why. None for a "C" fate.
+ * each has a mark for whether it is fulfilled as the table stands, and why, and Portal Seekers adds
+ * its own for its holder. None for a "C" fate without that card.
  */
 function GrandRows({ fate, sheet }: { fate: FateId; sheet: FateSheet | undefined }): JSX.Element | null {
-  const both = FATE_ACTS[fate][3]?.grandAmbitions
-  if (both === undefined) return null
   const now = sheet?.grand
+  const asked = (now?.tests ?? FATE_ACTS[fate][3]?.grandAmbitions ?? []).map(({ asks }) => asks)
+  if (asked.length === 0) return null
   const last = now?.last
   return (
     <>
       <ul className="fate-grand">
-        {both.map(({ asks }, i) => {
+        {asked.map((asks, i) => {
           const test = now?.tests[i]
           return (
             <li key={asks}>
@@ -302,7 +309,7 @@ export function FateReaderBody({
               : `Its Act ${ACT_NAME[readFor]} is not built yet: its rules are on the cards`}
           </span>
           {full && readFor === 3 ? <GrandRows fate={fate} sheet={sheet} /> : null}
-          {sheet === undefined || sheet.grand !== undefined ? null : (
+          {sheet === undefined || grandForMarker(sheet) !== undefined ? null : (
             <span className={`fate-progress${sheet.left === 0 ? ' done' : ''}`}>
               <img src={asset('game-assets/icon/objective.webp')} alt="Objective marker" />
               <b>{progressOf(sheet)}</b>

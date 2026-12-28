@@ -11,8 +11,8 @@
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
  * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
- * Believer, the Warden, the Founder, the Caretaker, the Magnate, the Pacifist, the Peacekeeper and
- * the Steward. Any other fate dealt for it is inert (`fateActOf`).
+ * Believer, the Warden, the Founder, the Caretaker, the Magnate, the Pacifist, the Peacekeeper, the
+ * Steward and the Pathfinder. Any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -57,6 +57,7 @@ import { PATHFINDER_ACT_TWO } from './pathfinder.js'
 import { PEACEKEEPER_ACT_THREE } from './peaceful-reach.js'
 import { PEACEKEEPER_ACT_TWO } from './peacekeeper.js'
 import { PARTISAN_ACT_TWO } from './peoples-hero.js'
+import { PATHFINDER_ACT_THREE } from './pilgrims.js'
 import { PIRATE_ACT_TWO } from './pirate.js'
 import { PLANET_BREAKER_ACT_TWO } from './planet-breaker.js'
 import { PLANET_BREAKER_ACT_THREE } from './planet-eater.js'
@@ -121,6 +122,11 @@ export interface FateAct {
    * ends. Act III has none (p9).
    */
   readonly resolve?: (state: GameState, faction: FactionId, completed: boolean) => readonly Effect[]
+  /**
+   * What a Resolution card asks of its player, once its steps are applied. Not called where the
+   * card is not applied. It goes on to `then`.
+   */
+  readonly afterResolve?: (state: GameState, faction: FactionId, completed: boolean, then: Action) => RuleResult
 }
 
 export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
@@ -132,7 +138,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   partisan: { 1: PARTISAN_ACT_ONE, 2: PARTISAN_ACT_TWO, 3: PARTISAN_ACT_THREE },
   admiral: { 1: ADMIRAL_ACT_ONE, 2: ADMIRAL_ACT_TWO, 3: ADMIRAL_ACT_THREE },
   believer: { 1: BELIEVER_ACT_ONE, 2: BELIEVER_ACT_TWO, 3: BELIEVER_ACT_THREE },
-  pathfinder: { 2: PATHFINDER_ACT_TWO },
+  pathfinder: { 2: PATHFINDER_ACT_TWO, 3: PATHFINDER_ACT_THREE },
   hegemon: { 2: HEGEMON_ACT_TWO, 3: HEGEMON_ACT_THREE },
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO, 3: PLANET_BREAKER_ACT_THREE },
   pirate: { 2: PIRATE_ACT_TWO },
@@ -158,7 +164,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
  */
 const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
   pirate: { 2: 2 },
-  pathfinder: { 2: 3 },
+  pathfinder: { 2: 3, 3: 59 },
   hegemon: { 2: 4, 3: 45 },
   'planet-breaker': { 2: 5, 3: 47 },
   'blight-speaker': { 3: 48 },
@@ -214,6 +220,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   warden: { 2: 52 },
   pacifist: { 2: 56 },
   peacekeeper: { 2: 57 },
+  pathfinder: { 2: 59 },
 }
 
 /**
