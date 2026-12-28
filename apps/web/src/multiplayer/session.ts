@@ -97,6 +97,13 @@ export class Session {
    * its copy is stale (docs/17 section 7a).
    */
   private takeBacks = 0
+  /** What to subscribe to turn notifications with, or `undefined` while the server sends none. */
+  private key: string | undefined
+  /**
+   * Whether this seat's devices may be about to be told that the game waits on it (docs/17 section
+   * 7c). `here` answers for the player, once there is a sign of them at this screen.
+   */
+  private pinged = false
 
   constructor(
     baseUrl: string,
@@ -115,9 +122,15 @@ export class Session {
     return this.seatFaction
   }
 
+  /** What a browser needs to subscribe to turn notifications, where the server sends them. */
+  get pushKey(): string | undefined {
+    return this.key
+  }
+
   /** Load the game, then listen for what everyone else does. */
   async join(): Promise<void> {
     await this.resync()
+    this.pinged = this.mayBePinged()
     this.openSocket()
   }
 
@@ -196,9 +209,9 @@ export class Session {
    * are our own move coming back, since publishing is optimistic and applied locally first.
    */
   private applyPush(raw: string): void {
-    let push: { from?: unknown; entries?: unknown; takeBacks?: unknown; names?: unknown }
+    let push: { from?: unknown; entries?: unknown; takeBacks?: unknown; names?: unknown; ping?: unknown }
     try {
-      push = JSON.parse(raw) as { from?: unknown; entries?: unknown; takeBacks?: unknown; names?: unknown }
+      push = JSON.parse(raw) as typeof push
     } catch {
       return
     }
@@ -207,6 +220,8 @@ export class Session {
       this.takeNames(push.names)
       return
     }
+    // Play has moved, so whoever was about to be told no longer is, and this names who is now.
+    this.pinged = push.ping === this.seatFaction
     // A take-back, here or before a missed push: the journal was rewritten, so read it again.
     if (typeof push.takeBacks === 'number' && push.takeBacks !== this.takeBacks) {
       void this.resync()
@@ -255,6 +270,7 @@ export class Session {
     this.options = withNames(options, cleanNames(tail.names, options.factions))
     this.seatFaction = tail.yourFaction ?? null
     this.takeBacks = tail.takeBacks ?? 0
+    this.key = tail.pushKey
     this.host.adopt(this.options, result, tail.record ?? [])
   }
 
@@ -285,6 +301,7 @@ export class Session {
         return
       }
       for (const entry of tail.entries) this.host.applyRemote(decodeAction(entry))
+      if (tail.entries.length > 0) this.pinged = this.mayBePinged()
     } catch (e) {
       /*
        * Only a 404 stops us. Anything else — a dropped connection, a 500, a proxy hiccup — is
@@ -323,8 +340,41 @@ export class Session {
       expectedLength,
       encodeAction(action),
       this.takeBacks,
+      this.asked(),
     )
     if (!outcome.ok) await this.resync()
+  }
+
+  /** The seat the game is waiting on, as this client has it. */
+  private asked(): string | undefined {
+    const cont = this.host.current()?.continue
+    return cont?.kind === 'ask' ? cont.faction : undefined
+  }
+
+  /**
+   * A guess at `pinged` for a client that a push did not tell: one that has just joined, or that is
+   * polling. A wrong one costs a request.
+   */
+  private mayBePinged(): boolean {
+    return this.key !== undefined && this.seatFaction !== null && this.asked() === this.seatFaction
+  }
+
+  /**
+   * The player is at this screen. If their devices were about to be told, say they need not be, and
+   * answer `true`.
+   */
+  here(): boolean {
+    if (!this.pinged || this.link.seatToken === undefined) return false
+    this.pinged = false
+    // Failing costs a notification the player did not need.
+    void this.client.seen(this.link.gameId, this.link.seatToken).catch(() => {})
+    return true
+  }
+
+  /** Tell this browser when the game waits on this seat, or stop telling it. */
+  async notify(device: PushSubscriptionJSON, on: boolean): Promise<void> {
+    if (this.link.seatToken === undefined) throw new Error('A spectator is never waited on')
+    await this.client.notify(this.link.gameId, this.link.seatToken, device, on)
   }
 
   /**

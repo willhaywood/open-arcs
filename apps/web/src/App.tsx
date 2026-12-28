@@ -27,6 +27,7 @@ import { LogPanel, TakeBackTally } from './components/LogPanel.js'
 import { TakeBackCallout } from './components/TakeBackCallout.js'
 import { NamesForm } from './components/NamesForm.js'
 import { NewGame } from './components/NewGame.js'
+import { NotifyButton } from './components/NotifyButton.js'
 import { PhoneTabs, askedOn } from './components/PhoneTabs.js'
 import type { Tab } from './components/PhoneTabs.js'
 import { PlayedCards } from './components/PlayedCards.js'
@@ -76,6 +77,11 @@ export function App(): JSX.Element {
   const [namesOpen, setNamesOpen] = useState(false)
   // Leaving a game closes them, so the next game does not open with the last one's sheet up.
   const inGame = result !== null
+  // Read from another tab. Not in a local game, where it is always the turn of somebody here.
+  const yourTurn = result !== null && seatView.kind === 'seat' && canAct(result.continue, seatView)
+  useEffect(() => {
+    document.title = yourTurn ? 'Your turn · Arcs' : 'Arcs'
+  }, [yourTurn])
   useEffect(() => {
     if (!inGame) {
       setEmpireOpen(false)
@@ -194,6 +200,7 @@ export function App(): JSX.Element {
             Act {state.act} · Chapter {state.chapter} · Round {state.round}
           </span>
           <SeatBadge view={seatView} current={current} onRename={(name) => store.rename(name)} />
+          <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
         </div>
         {current !== undefined ? (

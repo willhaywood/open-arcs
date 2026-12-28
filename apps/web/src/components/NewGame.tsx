@@ -250,17 +250,12 @@ export function NewGame(): JSX.Element {
           names={names}
           onEnter={(seatToken) => {
             /*
-             * Put the creator's own link in the address bar before joining. `joinSession` stashes
-             * the seat token under the game id, but a stash is only reachable if something still
-             * knows the game id — and without this the creator is the one player whose URL never
-             * carries it. They would be the only seat at the table that a reload cannot recover,
-             * which is the exact failure `ShareGame` exists to prevent.
-             *
-             * Nothing listens for `hashchange`, so this does not re-enter the game; it is read on
-             * the next load, by `main.tsx`.
+             * Follow the creator's own link, as any player follows theirs (`main.tsx`). So their URL
+             * carries their seat like everybody else's, and a reload cannot lose it, which is the
+             * exact failure `ShareGame` exists to prevent. It also means the tab has loaded at the
+             * game's address, which is how a notification finds it again (`public/sw.js`).
              */
             window.location.hash = hashFor(created.gameId, seatToken)
-            void store.joinSession(MULTIPLAYER_URL!, { gameId: created.gameId, seatToken })
           }}
         />
       </div>

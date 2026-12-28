@@ -47,6 +47,16 @@ export function hashFor(gameId: string, seatToken?: string): string {
   return `#/g/${encodeURIComponent(gameId)}${seat}`
 }
 
+/**
+ * Whether a hash that arrived in an open page leads to another game, or to another seat in the one
+ * that is open. The same game with no seat, as a notification's link has it, does not.
+ */
+export function leadsElsewhere(hash: string, open: GameLink | null): boolean {
+  const link = parseLink(hash)
+  if (link === undefined) return false
+  return link.gameId !== open?.gameId || (link.seatToken !== undefined && link.seatToken !== open.seatToken)
+}
+
 export function linkFor(origin: string, gameId: string, seatToken?: string): string {
   return `${origin}/${hashFor(gameId, seatToken)}`
 }

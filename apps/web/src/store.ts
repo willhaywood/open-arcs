@@ -39,6 +39,8 @@ import { Session } from './multiplayer/session.js'
 import type { RenameOutcome } from './multiplayer/client.js'
 import type { SeatView } from './multiplayer/seat.js'
 import { remember } from './multiplayer/link.js'
+import { dismiss } from './multiplayer/notify.js'
+import type { NotifySeat } from './multiplayer/notify.js'
 import { takeBackHistory } from './multiplayer/take-backs.js'
 import type { TakenBack } from './multiplayer/take-backs.js'
 import type { GameLink } from './multiplayer/link.js'
@@ -613,6 +615,16 @@ class GameStore {
   /** The joined game's link, or `null` when playing locally. */
   sessionLink(): GameLink | null {
     return this.session?.link ?? null
+  }
+
+  /** The joined game, for turning its notifications on and off (docs/17 section 7c). */
+  notifySeat(): NotifySeat | null {
+    return this.session
+  }
+
+  /** The player is at this screen, so nothing needs to tell them that it is their turn. */
+  here(): void {
+    if (this.session?.here() === true) void dismiss(this.session.link.gameId)
   }
 
   /** A spectator holds no seat and may watch only. */

@@ -620,8 +620,7 @@ A game played over days stalls on a player who does not know it is their turn. A
 them, on any device they asked for it on, with the page closed. The project owner chose the approach
 on 2026-12-28, and the three things marked "chosen" below.
 
-**The server half is built. The page half is not**, so nobody can turn notifications on yet: the
-button and the service worker come next, then iPhone and iPad (see "Still to build").
+The site offers it on desktop and Android. iPhone and iPad come next (see "Still to build").
 
 ### Why Web Push
 
@@ -650,10 +649,13 @@ stalls just as long on a question in somebody else's battle.
 four-player base game into its fourth chapter handed play over 92 times, 21 to 25 to each player,
 and 10 of those lasted one action.
 
-**A player who is looking is not told.** The push that carries the action names the seat in `ping`
-when its devices are about to be told, and a page that is on screen answers with `/seen`. It has to
-be the server that holds back. A browser expects every message to show a notification, and Safari
-withdraws permission from a site whose messages do not.
+**A player who is there is not told.** The push that carries the action names the seat in `ping`
+when its devices are about to be told, and the page answers with `/seen` at the next sign of its
+player: the pointer moves, a key is pressed, or the tab comes to the front. Being open is not
+enough, or a desktop left on the game would silence the phone in its player's pocket. A player who
+only watches for 20 seconds is told, which is the smaller fault. It has to be the server that holds
+back. A browser expects every message to show a notification, and Safari withdraws permission from a
+site whose messages do not.
 
 ### The server
 
@@ -707,14 +709,33 @@ each page has to subscribe again when it next opens.
 so it runs on Workers and on Node. The test decrypts a message as the browser would, rather than
 trusting it.
 
+### The page
+
+- **The bell** beside the seat (`NotifyButton.tsx`) turns it on for the game on screen, in this
+  browser. It is gold and filled when on. It is not there where it could do nothing: a local game, a
+  spectator, a server with no signing key, or a browser that cannot, which includes Safari in a tab
+  on an iPhone. When the player has blocked the site it says so, since only they can undo that.
+- **`multiplayer/notify.ts`** asks permission, subscribes and tells the server. A browser has one
+  subscription for the site and each game is told of it separately, so the page remembers which
+  seats asked. It sends the subscription again whenever one of those games is opened, which is what
+  mends a subscription the browser replaced, or a changed signing key.
+- **`public/sw.js`** is the service worker. It shows the message, and a click brings forward the tab
+  that has the game, or opens one. It has no `fetch` handler and caches nothing, so the site loads
+  as it did, and it is only registered when a player asks. Safari shows the message without it.
+- **The session** sends `next` with each append, from the game as it stands after the action. A
+  client that is polling gets no `ping`, so it takes its own turn as a sign that there may be one.
+- **The tab's title** is "Your turn · Arcs" while the game waits on this seat. The game's
+  notification comes down when its player is back at the page.
+- **A game link followed in an open tab** now loads that game. It changes only the hash, which did
+  nothing before. Entering a game just made does the same, instead of joining in place: a service
+  worker sees the address a tab loaded with, and not what is put in its address bar later, so it
+  could not have found the creator's tab.
+
 ### Still to build
 
-1. **The page, for desktop and Android.** The button by the seat badge, a service worker that shows
-   the message and opens the game and caches nothing, `next` and `/seen`, and "Your turn" in the tab
-   title.
-2. **iPhone and iPad.** A manifest, and what to tell the player. The installed app does not share
-   Safari's saved seats, so it may open knowing none and need a place to paste the game link. This
-   has to be tried on a real one.
+**iPhone and iPad.** A manifest, and what to tell the player. The installed app does not share
+Safari's saved seats, so it may open knowing none and need a place to paste the game link. This has
+to be tried on a real one.
 
 ### Tests
 
@@ -725,7 +746,23 @@ trusting it.
   while it waited, an alarm that goes off early, and `ping` on the push.
 - `packages/server/test/push.test.ts`: the addresses it will and will not send to, and a message
   read and its signature checked from the browser's side.
-- `apps/web/test/turn-notifications.test.ts`: the link is one the page can open.
+- `apps/web/test/turn-notifications.test.ts`: a game played through the store against the real
+  server code, with each handover telling the right seat; the player being there, by the socket and
+  by polling; turning it on and off in a stand-in browser, with every refusal; `sw.js` itself; and
+  the link, which the page has to be able to open.
+
+A test cannot say what a real browser and its push service do, so on 2026-12-28 the page was tried
+against a local Worker, in browsers with empty profiles. With the game closed, the message came 20
+to 21 seconds after the move in each:
+
+| Browser | Its push service |
+| --- | --- |
+| Chrome 159 | `fcm.googleapis.com` |
+| Edge | `wns2-bl2p.notify.windows.com` |
+| Firefox 161 | `updates.push.services.mozilla.com` |
+
+Safari's service has not been tried, nor has Android. Neither has clicking the notification itself,
+which a browser only allows a person to do.
 
 ## 8. Suggested path
 
