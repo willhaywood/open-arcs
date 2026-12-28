@@ -7,6 +7,7 @@
  * ends it.
  */
 
+import { fromHomeScreen } from '../home-screen.js'
 import type { Session } from './session.js'
 
 /** The joined game, as far as this file needs it. */
@@ -16,7 +17,7 @@ const KEY = (seat: NotifySeat): string => `arcs:notify:${seat.link.gameId}:${sea
 
 /**
  * Whether there is anything to offer: a seat, a server that sends, and a browser that receives. An
- * iPhone or iPad only does once the site is on its Home Screen.
+ * iPhone or iPad only does once the site is on its Home Screen (`needsHomeScreen`).
  */
 export function canNotify(seat: NotifySeat): boolean {
   return (
@@ -25,6 +26,16 @@ export function canNotify(seat: NotifySeat): boolean {
     'serviceWorker' in navigator &&
     'PushManager' in window &&
     'Notification' in window
+  )
+}
+
+/** Whether this is a tab on an iPhone or iPad, which could be told from its Home Screen. */
+export function needsHomeScreen(seat: NotifySeat): boolean {
+  return (
+    seat.faction !== null &&
+    seat.pushKey !== undefined &&
+    !('PushManager' in window) &&
+    fromHomeScreen() === false
   )
 }
 

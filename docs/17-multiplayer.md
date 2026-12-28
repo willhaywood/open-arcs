@@ -620,7 +620,8 @@ A game played over days stalls on a player who does not know it is their turn. A
 them, on any device they asked for it on, with the page closed. The project owner chose the approach
 on 2026-12-28, and the three things marked "chosen" below.
 
-The site offers it on desktop and Android. iPhone and iPad come next (see "Still to build").
+The site offers it on desktop and Android, and on an iPhone or iPad from the Home Screen (see
+"iPhone and iPad").
 
 ### Why Web Push
 
@@ -713,8 +714,9 @@ trusting it.
 
 - **The bell** beside the seat (`NotifyButton.tsx`) turns it on for the game on screen, in this
   browser. It is gold and filled when on. It is not there where it could do nothing: a local game, a
-  spectator, a server with no signing key, or a browser that cannot, which includes Safari in a tab
-  on an iPhone. When the player has blocked the site it says so, since only they can undo that.
+  spectator, a server with no signing key, or a browser that cannot. In a tab on an iPhone or iPad
+  it says what to do instead. When the player has blocked the site it says so, since only they can
+  undo that.
 - **`multiplayer/notify.ts`** asks permission, subscribes and tells the server. A browser has one
   subscription for the site and each game is told of it separately, so the page remembers which
   seats asked. It sends the subscription again whenever one of those games is opened, which is what
@@ -731,11 +733,28 @@ trusting it.
   worker sees the address a tab loaded with, and not what is put in its address bar later, so it
   could not have found the creator's tab.
 
-### Still to build
+### iPhone and iPad
 
-**iPhone and iPad.** A manifest, and what to tell the player. The installed app does not share
-Safari's saved seats, so it may open knowing none and need a place to paste the game link. This has
-to be tried on a real one.
+Apple lets a site notify its player only from the Home Screen, so in a tab the bell gives the steps:
+Share, Add to Home Screen, open it from there and tap the bell. The icon then opens an app of its
+own, and everything above applies to it.
+
+- **The icon opens the player's seat, because there is no manifest.** Without one, iOS keeps the
+  address the icon was made from, hash and all. A manifest's `start_url` is the same for everybody,
+  and would open the start screen. The app cannot make up for that, since it has none of Safari's
+  storage. So the plan's "paste your link" box is not needed.
+- **The seat has to be in the address** when the icon is made. A tab that only remembered it
+  (`recall`) puts it back as the steps open.
+- **An icon is one game's.** A player in two games on an iPhone adds two, and can name them.
+- **Two tags in `index.html`** do the rest: one makes the icon open an app, which iOS 26 does for
+  every site and older ones do not, and one names it "Arcs", which would be "Your turn" half the
+  time. The icon is a square of its own (`home-screen-180.png`), as iOS puts a round one on white.
+- **The app's edges.** iOS blurs the top of such a page unless what is there is solid and sticky or
+  fixed, so the top bar is sticky. The tabs keep clear of the home bar at the bottom.
+
+Tried on the iOS 27 simulators on 2026-12-29, up to the permission question. They cannot go
+further: WebKit's push service does not start there. **A message arriving on a real iPhone, and what
+tapping it opens, are still to be tried**, as is anything older than iOS 27.
 
 ### Tests
 
@@ -748,8 +767,9 @@ to be tried on a real one.
   read and its signature checked from the browser's side.
 - `apps/web/test/turn-notifications.test.ts`: a game played through the store against the real
   server code, with each handover telling the right seat; the player being there, by the socket and
-  by polling; turning it on and off in a stand-in browser, with every refusal; `sw.js` itself; and
-  the link, which the page has to be able to open.
+  by polling; turning it on and off in a stand-in browser, with every refusal; `sw.js` itself; the
+  link, which the page has to be able to open; and an iPhone's bell, its icon, and the manifest that
+  must not be there.
 
 A test cannot say what a real browser and its push service do, so on 2026-12-28 the page was tried
 against a local Worker, in browsers with empty profiles. With the game closed, the message came 20

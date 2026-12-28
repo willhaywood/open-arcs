@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from './App.js'
 import { TapTip } from './components/TapTip.js'
+import { fromHomeScreen } from './home-screen.js'
 import { MULTIPLAYER_URL } from './multiplayer/config.js'
 import { leadsElsewhere, parseLink, recall } from './multiplayer/link.js'
 import { store } from './store.js'
@@ -52,6 +53,9 @@ window.addEventListener('keydown', here)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) here()
 })
+
+// For the last rule in `styles.css`.
+document.documentElement.classList.toggle('from-home-screen', fromHomeScreen() === true)
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

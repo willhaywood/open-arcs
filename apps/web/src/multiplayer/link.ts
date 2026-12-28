@@ -77,6 +77,14 @@ export function remember(link: GameLink): void {
   }
 }
 
+/**
+ * Put the seat in the address bar, if it was only remembered here. For an iPhone's Home Screen: the
+ * icon opens the address it is made from, in an app that has none of this browser's storage.
+ */
+export function showSeat(link: GameLink): void {
+  window.history.replaceState(null, '', hashFor(link.gameId, link.seatToken))
+}
+
 /** A previously stashed seat for this game, if the URL has lost it. */
 export function recall(gameId: string): string | undefined {
   try {
