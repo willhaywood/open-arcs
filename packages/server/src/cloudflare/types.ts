@@ -2,10 +2,10 @@
  * The Cloudflare surface this adapter uses — written out rather than imported.
  *
  * `@cloudflare/workers-types` would do the same job. It is not used because **the value here is
- * knowing exactly how much platform we depend on**, and that turns out to be four interfaces and
- * six methods. docs/17 section 4b rule 5 says to avoid DO-only primitives; the cheapest way to keep
- * that honest is to make every one we *do* use appear in this file, where adding to it is a visible
- * act rather than an import that already covered it.
+ * knowing exactly how much platform we depend on**, and that is what this file adds up to. docs/17
+ * section 4b rule 5 says to avoid DO-only primitives; the cheapest way to keep that honest is to
+ * make every one we *do* use appear in this file, where adding to it is a visible act rather than an
+ * import that already covered it.
  *
  * It also keeps `@arcs/server` dependency-free, matching `@arcs/engine`.
  *
@@ -57,6 +57,14 @@ export interface SqlStorage {
  */
 export interface DurableObjectStorage {
   readonly sql: SqlStorage
+  /**
+   * Call the object's `alarm` at a time, in milliseconds, in place of any alarm already set.
+   *
+   * Rule 5 names alarms as something to take deliberately. They are here for the wait before a
+   * notification (docs/17 section 7c): a `setTimeout` would hold the object in memory while it ran,
+   * and be lost if the object went. On Node a `setTimeout` is all it is.
+   */
+  setAlarm(time: number): Promise<void>
 }
 
 /**
@@ -116,4 +124,6 @@ declare global {
 /** What `wrangler.toml` binds into the Worker. */
 export interface Env {
   readonly GAMES: DurableObjectNamespace
+  /** The key pair notifications are signed with, a secret. Without it they are off (`webPush`). */
+  readonly VAPID_KEYS?: string
 }

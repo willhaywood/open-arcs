@@ -31,7 +31,7 @@
  */
 
 import { createRequire } from 'node:module'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GameObject } from '../src/cloudflare/game-object.js'
 import { DurableObjectStore } from '../src/cloudflare/store.js'
@@ -43,8 +43,10 @@ import type {
   SqlStorage,
   WebSocketLike,
 } from '../src/cloudflare/types.js'
+import { PING_DELAY, deviceFrom } from '../src/push.js'
+import type { PushService } from '../src/push.js'
 import type { GameTail } from '../src/store.js'
-import { describeStoreContract } from './contract.js'
+import { describeStoreContract, subscription } from './contract.js'
 
 /*
  * `node:sqlite` reached through `createRequire` rather than imported.
@@ -73,6 +75,16 @@ class FakeStorage implements DurableObjectStorage {
       }
     },
   }
+
+  /** What an alarm calls. The runtime calls the object, waking it if need be. */
+  onAlarm: () => Promise<void> = async () => {}
+  private timer: ReturnType<typeof setTimeout> | undefined
+
+  /** One alarm at a time: a second takes the place of the first. */
+  async setAlarm(time: number): Promise<void> {
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => void this.onAlarm(), time - Date.now())
+  }
 }
 
 class FakeState {
@@ -100,6 +112,8 @@ class FakeState {
 class FakeNamespace implements DurableObjectNamespace {
   private readonly objects = new Map<string, GameObject>()
 
+  constructor(private readonly push?: PushService) {}
+
   idFromName(name: string): DurableObjectId {
     return { toString: () => name }
   }
@@ -108,7 +122,10 @@ class FakeNamespace implements DurableObjectNamespace {
     const name = id.toString()
     let object = this.objects.get(name)
     if (object === undefined) {
-      object = new GameObject(new FakeState())
+      const state = new FakeState()
+      const made = new GameObject(state, {}, this.push)
+      state.storage.onAlarm = () => made.alarm()
+      object = made
       this.objects.set(name, object)
     }
     const target = object
@@ -116,7 +133,7 @@ class FakeNamespace implements DurableObjectNamespace {
   }
 }
 
-describeStoreContract('DurableObjectStore', () => new DurableObjectStore(new FakeNamespace()))
+describeStoreContract('DurableObjectStore', (push) => new DurableObjectStore(new FakeNamespace(push)))
 
 /**
  * Storage-layout concerns, which belong to this adapter rather than to the shared contract.
@@ -245,5 +262,80 @@ describe('GameObject player names', () => {
     await object.fetch(post('/rename', { seatToken: 'red-token', name: 'Alex' }))
     await object.fetch(post('/rename', { seatToken: 'red-token', name: 'Sam' }))
     expect(sent.map((m) => JSON.parse(m) as unknown)).toEqual([{ names: { red: 'Alex', blue: 'Sam' } }])
+  })
+})
+
+/** Turn notifications on a Durable Object (docs/17 section 7c): the alarm, and what it wakes to. */
+describe('GameObject turn notifications', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
+  afterEach(() => void vi.useRealTimers())
+
+  const RED = 'turn/lead(card="Aggression-4",faction="red",suit="Aggression")'
+  const post = (path: string, body: unknown): Request =>
+    new Request(`https://do${path}`, { method: 'POST', body: JSON.stringify(body) })
+  const seats = [
+    { faction: 'red', seatToken: 'red-token' },
+    { faction: 'blue', seatToken: 'blue-token' },
+  ]
+  const device = deviceFrom(subscription('blue-phone'), 'https://arcs.test', 'game')
+  const toBlue = { seatToken: 'red-token', expectedLength: 0, action: RED, next: 'blue' }
+
+  function pushing(): { push: PushService; told: string[] } {
+    const told: string[] = []
+    const send = async (to: { endpoint: string }): Promise<boolean> => told.push(to.endpoint) > 0
+    return { push: { key: 'public-key', send }, told }
+  }
+
+  it('gives a game stored before notifications existed the tables, and tells a seat in it', async () => {
+    const state = new FakeState()
+    // The storage of a game already in play, names and all, without the two new tables.
+    state.storage.sql.exec('CREATE TABLE game (id INTEGER PRIMARY KEY CHECK (id = 1), options TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE seat (ord INTEGER PRIMARY KEY, faction TEXT NOT NULL, token TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE journal (idx INTEGER PRIMARY KEY, action TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE take_back (ord INTEGER PRIMARY KEY, idx INTEGER NOT NULL, action TEXT NOT NULL)')
+    state.storage.sql.exec('CREATE TABLE seat_name (faction TEXT PRIMARY KEY, name TEXT NOT NULL)')
+    state.storage.sql.exec('INSERT INTO game (id, options) VALUES (1, ?)', '{"seed":7}')
+    seats.forEach((s, i) => {
+      state.storage.sql.exec('INSERT INTO seat (ord, faction, token) VALUES (?, ?, ?)', i, s.faction, s.seatToken)
+    })
+
+    const { push, told } = pushing()
+    const object = new GameObject(state, {}, push)
+    await object.fetch(post('/notify', { seatToken: 'blue-token', device, on: true }))
+    await object.fetch(post('/append', toBlue))
+    // Evicted while it waited. The alarm wakes a new object over the same storage.
+    state.storage.onAlarm = () => new GameObject(state, {}, push).alarm()
+    await vi.advanceTimersByTimeAsync(PING_DELAY)
+    expect(told).toEqual([device!.endpoint])
+  })
+
+  it('names the seat in the push only when its devices are about to be told', async () => {
+    const state = new FakeState()
+    const object = new GameObject(state, {}, pushing().push)
+    await object.fetch(post('/create', { options: {}, seats }))
+    const sent: string[] = []
+    state.acceptWebSocket({ send: (m: string) => sent.push(m), close: () => {} })
+
+    await object.fetch(post('/append', toBlue))
+    await object.fetch(post('/notify', { seatToken: 'blue-token', device, on: true }))
+    await object.fetch(post('/append', { ...toBlue, expectedLength: 1 }))
+    expect(sent.map((m) => JSON.parse(m) as unknown)).toEqual([
+      { from: 0, entries: [RED], takeBacks: 0 },
+      { from: 1, entries: [RED], takeBacks: 0, ping: 'blue' },
+    ])
+  })
+
+  it('waits out the rest of the delay when an earlier alarm goes off in it', async () => {
+    const state = new FakeState()
+    const { push, told } = pushing()
+    const object = new GameObject(state, {}, push)
+    state.storage.onAlarm = () => object.alarm()
+    await object.fetch(post('/create', { options: {}, seats }))
+    await object.fetch(post('/notify', { seatToken: 'blue-token', device, on: true }))
+    await object.fetch(post('/append', toBlue))
+    await object.alarm()
+    expect(told).toEqual([])
+    await vi.advanceTimersByTimeAsync(PING_DELAY)
+    expect(told).toEqual([device!.endpoint])
   })
 })

@@ -1,5 +1,5 @@
 /**
- * The store: everything the multiplayer server needs to keep, as five methods.
+ * The store: everything the multiplayer server needs to keep, as a handful of methods.
  *
  * docs/17 section 4b is the contract this file exists to satisfy — Cloudflare Durable Objects for
  * v1, and a move to a small Node + Postgres box must stay a swap rather than a rewrite. That is a
@@ -42,9 +42,17 @@
  *
  * What each player calls themselves, by seat (docs/17 section 7b). Not derived from the journal
  * and no part of the game: a third plain table, which a replay never reads.
+ *
+ * ## Devices, and the one ping that is waiting
+ *
+ * Where to tell a player it is their turn (docs/17 section 7c): a fourth plain table. Beside it is
+ * the seat that is about to be told, which comes closest to breaking rule 1, since whose turn it is
+ * is derived. It is what a client said, not something worked out here; it is gone in seconds; and
+ * nothing asks it whose turn it is. Losing it loses one notification.
  */
 
 import type { Names } from './names.js'
+import type { Device } from './push.js'
 
 /** Which game. Unlisted rather than secret — anyone with it may watch. */
 export type GameId = string
@@ -103,6 +111,11 @@ export interface GameTail {
    * socket learns of a rename as it learns of an action.
    */
   readonly names: Names
+  /**
+   * The key a browser needs to register for notifications (docs/17 section 7c). Only on a read from
+   * the start, as `record` is, and absent when this server sends none.
+   */
+  readonly pushKey?: string
 }
 
 /** One action taken back: where it stood and what it was. */
@@ -142,6 +155,15 @@ export type RenameResult =
   | { readonly ok: false; readonly reason: 'no-such-game' }
   | { readonly ok: false; readonly reason: 'bad-seat' }
   | { readonly ok: false; readonly reason: 'taken' }
+
+/** Why word that a seat is looking at the game was refused. */
+export type SeenResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'no-such-game' }
+  | { readonly ok: false; readonly reason: 'bad-seat' }
+
+/** Why a device was refused. `off`: this server has no key to sign a notification with. */
+export type NotifyResult = SeenResult | { readonly ok: false; readonly reason: 'off' }
 
 /**
  * Called when a game gains an entry or has one taken back. The payload is deliberately tiny — see
@@ -192,6 +214,12 @@ export interface GameStore {
    * missed a take-back is refused, and reads from the start. Absent counts as none, so a page
    * loaded before take-backs existed is refused once a game has one, rather than appending to a
    * journal it has wrong.
+   *
+   * `next` is the seat the game asks now, by the mover's own replay, since only the engine can tell.
+   * If it is another seat and has devices, they are told once `PING_DELAY` has passed with nothing
+   * appended, taken back or `seen` in between. It is checked against nothing: the worst a false one
+   * does is send a needless message to somebody at the same table. Absent, as it is from a page
+   * older than notifications, nobody is told.
    */
   append(
     gameId: GameId,
@@ -199,6 +227,7 @@ export interface GameStore {
     expectedLength: number,
     action: string,
     takeBacks?: number,
+    next?: string,
   ): Promise<AppendResult>
 
   /**
@@ -219,6 +248,15 @@ export interface GameStore {
    * No `expectedLength`: a name is not in the journal, and only its own seat writes it.
    */
   rename(gameId: GameId, seatToken: SeatToken, name: string): Promise<RenameResult>
+
+  /**
+   * Tell this device when the game waits on the seat, or with `on` false stop telling it. Asking
+   * twice is asking once, so a page can repeat it whenever it opens.
+   */
+  notify(gameId: GameId, seatToken: SeatToken, device: Device, on: boolean): Promise<NotifyResult>
+
+  /** The seat has the game in front of it, so its devices need not be told of what it was asked. */
+  seen(gameId: GameId, seatToken: SeatToken): Promise<SeenResult>
 
   /**
    * Watch a game for appends. Returns a function that stops watching.

@@ -13,13 +13,14 @@
  *
  * ## Storage shape
  *
- * Five ordinary SQL tables, because they are five ordinary Postgres tables with a `game_id` column
- * added. This replaced a key-value layout whose journal keys were `j:` plus a zero-padded index;
+ * Ordinary SQL tables, because they are ordinary Postgres tables with a `game_id` column added.
+ * This replaced a key-value layout whose journal keys were `j:` plus a zero-padded index;
  * `types.ts` has the full argument for why that was the harder thing to port, not the easier one,
  * and why it could not be read from the dashboard at all. The fourth table, `take_back`, came with
  * undo (docs/17 section 7a). It is created as the others are, so a game started before it existed
  * gains it, empty, the next time its object wakes, and an empty table is a game with no take-backs.
- * The fifth, `seat_name`, came with player names (section 7b) and reaches older games the same way.
+ * The fifth, `seat_name`, came with player names (section 7b) and reaches older games the same way,
+ * as do `device` and `ping`, which came with turn notifications (section 7c).
  *
  * Nothing is cached in memory. `sql.exec` is synchronous against a database local to the object, so
  * the `loaded`/`length`/`meta` fields the KV version needed are gone — and with them the class of
@@ -29,16 +30,27 @@
  *
  * ## What is deliberately absent
  *
- * No alarms and no transactional storage API — rule 5. WebSocket hibernation *is* now used, which
- * that rule named as a decision to take deliberately rather than discover; docs/17 section 4d is
- * where it was taken and why.
+ * No transactional storage API (rule 5). WebSocket hibernation and one alarm *are* used, which that
+ * rule named as decisions to take deliberately rather than discover; docs/17 sections 4d and 7c are
+ * where they were taken and why.
  */
 
 import { actorOf } from '../actor.js'
 import { isTaken } from '../names.js'
 import type { Names } from '../names.js'
-import type { AppendResult, GameTail, RenameResult, Seat, TakeBack, UndoResult } from '../store.js'
-import type { DurableObjectState, SqlStorage, WebSocketLike } from './types.js'
+import { PING_DELAY, sendPing, webPush, withDevice } from '../push.js'
+import type { Device } from '../push.js'
+import type {
+  AppendResult,
+  GameTail,
+  NotifyResult,
+  RenameResult,
+  Seat,
+  SeenResult,
+  TakeBack,
+  UndoResult,
+} from '../store.js'
+import type { DurableObjectState, Env, SqlStorage, WebSocketLike } from './types.js'
 
 /**
  * What a client is told when the journal or a name changes. `session.ts` is the receiving half.
@@ -47,14 +59,27 @@ import type { DurableObjectState, SqlStorage, WebSocketLike } from './types.js'
  * client whose count differs reads from the start. Pages loaded before take-backs existed ignore
  * a push without `from`, and are kept honest by `append` refusing them instead. A rename sends
  * every name and nothing else, so those pages ignore it too.
+ *
+ * `ping` is the seat whose devices will be told unless it says it has `seen` the game. It is there
+ * only when that will happen, so a page that is looking spends a request only when it saves one.
  */
 type Push =
-  | { readonly from: number; readonly entries: readonly string[]; readonly takeBacks: number }
+  | {
+      readonly from: number
+      readonly entries: readonly string[]
+      readonly takeBacks: number
+      readonly ping?: string
+    }
   | { readonly length: number; readonly takeBacks: number }
   | { readonly names: Names }
 
 export class GameObject {
-  constructor(private readonly state: DurableObjectState) {
+  constructor(
+    private readonly state: DurableObjectState,
+    env: Pick<Env, 'VAPID_KEYS'> = {},
+    /** Given only by a test. The runtime passes the first two. */
+    private readonly push = webPush(env.VAPID_KEYS),
+  ) {
     /*
      * Schema only, and only here. `blockConcurrencyWhile` defers other requests until this settles,
      * which is what makes it safe to assume the tables exist everywhere below — and it is the one
@@ -85,6 +110,21 @@ export class GameObject {
         faction TEXT PRIMARY KEY,
         name TEXT NOT NULL
       )`)
+      // `ord` keeps a seat's devices oldest first. One browser can be on two seats.
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS device (
+        ord INTEGER PRIMARY KEY,
+        faction TEXT NOT NULL,
+        endpoint TEXT NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        site TEXT NOT NULL,
+        game_id TEXT NOT NULL
+      )`)
+      // The seat about to be told, if any, and when: at most one row.
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS ping (
+        faction TEXT NOT NULL,
+        due INTEGER NOT NULL
+      )`)
     })
   }
 
@@ -110,6 +150,45 @@ export class GameObject {
   private names(): Names {
     const rows = this.sql.exec<{ faction: string; name: string }>('SELECT faction, name FROM seat_name').toArray()
     return Object.fromEntries(rows.map((r) => [r.faction, r.name]))
+  }
+
+  /** A seat's devices, oldest first. */
+  private devices(faction: string): Device[] {
+    return this.sql
+      .exec<{ endpoint: string; p256dh: string; auth: string; site: string; game_id: string }>(
+        'SELECT endpoint, p256dh, auth, site, game_id FROM device WHERE faction = ? ORDER BY ord',
+        faction,
+      )
+      .toArray()
+      .map(({ game_id, ...row }) => ({ ...row, gameId: game_id }))
+  }
+
+  /**
+   * Play has moved. Whoever was about to be told no longer is, and `faction` will be if it has a
+   * device to tell. Answers with `faction` if so.
+   *
+   * The alarm of a ping that came to nothing is left to go off: it finds no ping and does nothing.
+   */
+  private async nowAsking(faction: string | undefined): Promise<string | undefined> {
+    this.sql.exec('DELETE FROM ping')
+    if (faction === undefined || this.devices(faction).length === 0) return undefined
+    const due = Date.now() + PING_DELAY
+    this.sql.exec('INSERT INTO ping (faction, due) VALUES (?, ?)', faction, due)
+    await this.state.storage.setAlarm(due)
+    return faction
+  }
+
+  /** The delay is up: tell the seat that is still being waited for, if one is. */
+  async alarm(): Promise<void> {
+    const ping = this.sql.exec<{ faction: string; due: number }>('SELECT faction, due FROM ping').toArray()[0]
+    if (ping === undefined) return
+    // An earlier ping's alarm, already on its way when play moved on to this one.
+    if (ping.due > Date.now()) return this.state.storage.setAlarm(ping.due)
+    // Before sending, so that an alarm run again after a failure does not tell anybody twice.
+    this.sql.exec('DELETE FROM ping')
+    if (this.push === undefined) return
+    const gone = await sendPing(this.push, this.devices(ping.faction), this.names()[ping.faction] ?? ping.faction)
+    for (const device of gone) this.sql.exec('DELETE FROM device WHERE endpoint = ?', device.endpoint)
   }
 
   private length(): number {
@@ -213,6 +292,7 @@ export class GameObject {
           names: this.names(),
           // The record only from the start: see `GameTail.record`.
           ...(since === 0 ? { record: this.record() } : {}),
+          ...(since === 0 && this.push !== undefined ? { pushKey: this.push.key } : {}),
           ...(seat === undefined ? {} : { yourFaction: seat.faction }),
         }
         return json(tail)
@@ -225,6 +305,7 @@ export class GameObject {
           expectedLength: number
           action: string
           takeBacks?: number
+          next?: string
         }
         const seat = this.seats().find((s) => s.seatToken === body.seatToken)
         if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
@@ -242,8 +323,9 @@ export class GameObject {
           return json(conflict, 409)
         }
         this.sql.exec('INSERT INTO journal (idx, action) VALUES (?, ?)', length, body.action)
+        const ping = await this.nowAsking(body.next === seat.faction ? undefined : body.next)
         // After the write, so a client told of an entry can always read it back.
-        this.broadcast({ from: length, entries: [body.action], takeBacks })
+        this.broadcast({ from: length, entries: [body.action], takeBacks, ...(ping === undefined ? {} : { ping }) })
         const ok: AppendResult = { ok: true, length: length + 1 }
         return json(ok)
       }
@@ -275,6 +357,8 @@ export class GameObject {
         }
         this.sql.exec('DELETE FROM journal WHERE idx = ?', length - 1)
         this.sql.exec('INSERT INTO take_back (ord, idx, action) VALUES (?, ?, ?)', takeBacks, length - 1, last.action)
+        // Play is back with the seat that took it back.
+        await this.nowAsking(undefined)
         this.broadcast({ length: length - 1, takeBacks: takeBacks + 1 })
         const ok: UndoResult = { ok: true, length: length - 1, takeBacks: takeBacks + 1 }
         return json(ok)
@@ -300,6 +384,45 @@ export class GameObject {
         }
         const ok: RenameResult = { ok: true, names: this.names() }
         this.broadcast({ names: ok.names })
+        return json(ok)
+      }
+
+      /* Tell a device when the game waits on this seat, or stop telling it (docs/17 section 7c). */
+      case '/notify': {
+        if (this.options() === undefined) return json({ ok: false, reason: 'no-such-game' }, 404)
+        const body = (await request.json()) as { seatToken: string; device: Device; on: boolean }
+        const seat = this.seats().find((s) => s.seatToken === body.seatToken)
+        if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
+        if (body.on && this.push === undefined) return json({ ok: false, reason: 'off' }, 501)
+        if (body.on) {
+          const devices = withDevice(this.devices(seat.faction), body.device)
+          this.sql.exec('DELETE FROM device WHERE faction = ?', seat.faction)
+          for (const d of devices) {
+            this.sql.exec(
+              'INSERT INTO device (faction, endpoint, p256dh, auth, site, game_id) VALUES (?, ?, ?, ?, ?, ?)',
+              seat.faction,
+              d.endpoint,
+              d.p256dh,
+              d.auth,
+              d.site,
+              d.gameId,
+            )
+          }
+        } else {
+          this.sql.exec('DELETE FROM device WHERE faction = ? AND endpoint = ?', seat.faction, body.device.endpoint)
+        }
+        const ok: NotifyResult = { ok: true }
+        return json(ok)
+      }
+
+      /* The seat has the game in front of it, so its devices need not be told. */
+      case '/seen': {
+        if (this.options() === undefined) return json({ ok: false, reason: 'no-such-game' }, 404)
+        const body = (await request.json()) as { seatToken: string }
+        const seat = this.seats().find((s) => s.seatToken === body.seatToken)
+        if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
+        this.sql.exec('DELETE FROM ping WHERE faction = ?', seat.faction)
+        const ok: SeenResult = { ok: true }
         return json(ok)
       }
 

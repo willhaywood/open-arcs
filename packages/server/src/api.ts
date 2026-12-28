@@ -1,15 +1,19 @@
 /**
- * The five endpoints, as one handler over a `GameStore`.
+ * The endpoints, as one handler over a `GameStore`.
  *
  *   POST /games                  -> { gameId, seats: [{ faction, seatToken }] }
  *        body: { options, factions, names? }
- *   GET  /games/:id?since=N      -> { options, entries, length, takeBacks, names, record? }
+ *   GET  /games/:id?since=N      -> { options, entries, length, takeBacks, names, record?, pushKey? }
  *   POST /games/:id/actions      -> { ok, length }
- *        body: { seatToken, expectedLength, action, takeBacks? }
+ *        body: { seatToken, expectedLength, action, takeBacks?, next? }
  *   POST /games/:id/undo         -> { ok, length, takeBacks }
  *        body: { seatToken, expectedLength, takeBacks }
  *   POST /games/:id/name         -> { ok, names }
  *        body: { seatToken, name }
+ *   POST /games/:id/notify       -> { ok }
+ *        body: { seatToken, device, on }
+ *   POST /games/:id/seen         -> { ok }
+ *        body: { seatToken }
  *
  * docs/17 section 4 is the specification and section 4b rule 2 is why this file is the contract:
  * **both platforms serve exactly these routes with exactly these semantics, so the client cannot
@@ -32,6 +36,7 @@
 
 import { NAME_MAX, cleanName, isTooLong, namesFor } from './names.js'
 import { isOffensive } from './offensive.js'
+import { deviceFrom } from './push.js'
 import type { GameStore } from './store.js'
 
 const json = (body: unknown, status = 200): Response =>
@@ -61,12 +66,16 @@ interface CreateBody {
   names?: unknown
 }
 
-/** Body of `POST /games/:id/actions`. `takeBacks` is absent from pages older than undo. */
+/**
+ * Body of `POST /games/:id/actions`. `takeBacks` is absent from pages older than undo, and `next`
+ * from pages older than notifications.
+ */
 interface AppendBody {
   seatToken?: unknown
   expectedLength?: unknown
   action?: unknown
   takeBacks?: unknown
+  next?: unknown
 }
 
 /** Body of `POST /games/:id/undo`. */
@@ -80,6 +89,18 @@ interface UndoBody {
 interface NameBody {
   seatToken?: unknown
   name?: unknown
+}
+
+/** Body of `POST /games/:id/notify`. `device` is the browser's `PushSubscription`, as JSON. */
+interface NotifyBody {
+  seatToken?: unknown
+  device?: unknown
+  on?: unknown
+}
+
+/** Body of `POST /games/:id/seen`. */
+interface SeenBody {
+  seatToken?: unknown
 }
 
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
@@ -135,6 +156,8 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
   const actions = /^\/games\/([^/]+)\/actions$/.exec(path)
   const undo = /^\/games\/([^/]+)\/undo$/.exec(path)
   const rename = /^\/games\/([^/]+)\/name$/.exec(path)
+  const notify = /^\/games\/([^/]+)\/notify$/.exec(path)
+  const seen = /^\/games\/([^/]+)\/seen$/.exec(path)
 
   // --- GET /games/:id?since=N ---------------------------------------------
   if (game !== null && request.method === 'GET') {
@@ -168,6 +191,7 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
     if (body.takeBacks !== undefined && !isCount(body.takeBacks)) {
       return bad(400, 'takeBacks must be a non-negative integer')
     }
+    if (body.next !== undefined && typeof body.next !== 'string') return bad(400, 'next must be a faction')
 
     const result = await store.append(
       decodeURIComponent(actions[1]!),
@@ -175,6 +199,7 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
       body.expectedLength as number,
       body.action,
       body.takeBacks,
+      body.next,
     )
 
     if (result.ok) return json(result)
@@ -239,6 +264,49 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
     if (result.reason === 'no-such-game') return bad(404, 'no such game')
     if (result.reason === 'bad-seat') return bad(403, 'seat token does not belong to this game')
     return bad(409, 'another player has that name')
+  }
+
+  // --- POST /games/:id/notify ---------------------------------------------
+  /*
+   * Tell this device when the game waits on the seat, or stop telling it (docs/17 section 7c). The
+   * link it will open is on the origin this request came to, which is the one that serves the page.
+   */
+  if (notify !== null && request.method === 'POST') {
+    let body: NotifyBody
+    try {
+      body = (await request.json()) as NotifyBody
+    } catch {
+      return bad(400, 'body must be JSON')
+    }
+    if (typeof body.seatToken !== 'string') return bad(400, 'seatToken is required')
+    if (typeof body.on !== 'boolean') return bad(400, 'on must be true or false')
+    const gameId = decodeURIComponent(notify[1]!)
+    const device = deviceFrom(body.device, url.origin, gameId)
+    if (device === undefined) return bad(400, "device must be a subscription to a browser's push service")
+
+    const result = await store.notify(gameId, body.seatToken, device, body.on)
+
+    if (result.ok) return json(result)
+    if (result.reason === 'no-such-game') return bad(404, 'no such game')
+    if (result.reason === 'bad-seat') return bad(403, 'seat token does not belong to this game')
+    return bad(501, 'this server sends no notifications')
+  }
+
+  // --- POST /games/:id/seen -----------------------------------------------
+  if (seen !== null && request.method === 'POST') {
+    let body: SeenBody
+    try {
+      body = (await request.json()) as SeenBody
+    } catch {
+      return bad(400, 'body must be JSON')
+    }
+    if (typeof body.seatToken !== 'string') return bad(400, 'seatToken is required')
+
+    const result = await store.seen(decodeURIComponent(seen[1]!), body.seatToken)
+
+    if (result.ok) return json(result)
+    if (result.reason === 'no-such-game') return bad(404, 'no such game')
+    return bad(403, 'seat token does not belong to this game')
   }
 
   return bad(404, 'not found')
