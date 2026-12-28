@@ -32,6 +32,8 @@ import { store } from '../store.js'
 import { FateReader } from './FateReader.js'
 import { NameBoxes } from './NamesForm.js'
 import { ShareGame } from './ShareGame.js'
+import { YourGames } from './YourGames.js'
+import { fromHomeScreen } from '../home-screen.js'
 import { MultiplayerClient } from '../multiplayer/client.js'
 import type { CreatedGame } from '../multiplayer/client.js'
 import { MULTIPLAYER_URL, multiplayerEnabled } from '../multiplayer/config.js'
@@ -273,6 +275,12 @@ export function NewGame(): JSX.Element {
       )}
 
       <div className="ng-body">
+        {multiplayerEnabled() && fromHomeScreen() === true ? (
+          <div className="ng-field">
+            <span className="ng-label">Your games</span>
+            <YourGames />
+          </div>
+        ) : null}
         <div className="ng-field">
           <span className="ng-label">
             Game

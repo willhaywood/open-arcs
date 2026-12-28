@@ -35,6 +35,9 @@ import { PlayerBoards } from './components/PlayerBoards.js'
 import { SeatBadge } from './components/SeatBadge.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
 import { Watching } from './components/Watching.js'
+import { YourGames } from './components/YourGames.js'
+import { fromHomeScreen } from './home-screen.js'
+import { multiplayerEnabled } from './multiplayer/config.js'
 import { canAct, viewFor } from './multiplayer/seat.js'
 import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
@@ -75,6 +78,8 @@ export function App(): JSX.Element {
   const toolbar = useRef<HTMLDivElement>(null)
   /** Local games: the form that names the players, under the toolbar. */
   const [namesOpen, setNamesOpen] = useState(false)
+  /** In the Home Screen app: the list of the player's games, in the same place. */
+  const [gamesOpen, setGamesOpen] = useState(false)
   // Leaving a game closes them, so the next game does not open with the last one's sheet up.
   const inGame = result !== null
   // Read from another tab. Not in a local game, where it is always the turn of somebody here.
@@ -87,16 +92,21 @@ export function App(): JSX.Element {
       setEmpireOpen(false)
       setMenuOpen(false)
       setNamesOpen(false)
+      setGamesOpen(false)
     }
   }, [inGame])
-  // An open menu closes on a click anywhere else, or on Escape.
+  // An open menu or list of games closes on a click anywhere else, or on Escape.
   useEffect(() => {
-    if (!menuOpen) return
+    if (!menuOpen && !gamesOpen) return
+    const close = (): void => {
+      setMenuOpen(false)
+      setGamesOpen(false)
+    }
     const onDown = (e: PointerEvent): void => {
-      if (!(e.target instanceof Node) || !toolbar.current?.contains(e.target)) setMenuOpen(false)
+      if (!(e.target instanceof Node) || !toolbar.current?.contains(e.target)) close()
     }
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setMenuOpen(false)
+      if (e.key === 'Escape') close()
     }
     document.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
@@ -104,7 +114,7 @@ export function App(): JSX.Element {
       document.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [menuOpen])
+  }, [menuOpen, gamesOpen])
   useEffect(() => {
     if (!logOpen) return
     const onKey = (e: KeyboardEvent): void => {
@@ -228,6 +238,7 @@ export function App(): JSX.Element {
             onClick={() => {
               setMenuOpen((v) => !v)
               setNamesOpen(false)
+              setGamesOpen(false)
             }}
           >
             <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">
@@ -248,9 +259,15 @@ export function App(): JSX.Element {
               </button>
             ) : null}
             {loadControl}
-            <button className="ghost" onClick={() => store.reset()}>
-              New game
-            </button>
+            {multiplayerEnabled() && fromHomeScreen() === true ? (
+              <button className="ghost" aria-expanded={gamesOpen} onClick={() => setGamesOpen((v) => !v)}>
+                Your games
+              </button>
+            ) : (
+              <button className="ghost" onClick={() => store.reset()}>
+                New game
+              </button>
+            )}
           </div>
           {namesOpen && seatView.kind === 'hotseat' ? (
             <NamesForm
@@ -258,6 +275,15 @@ export function App(): JSX.Element {
               onSave={(typed) => store.setNames(typed)}
               onClose={() => setNamesOpen(false)}
             />
+          ) : null}
+          {gamesOpen ? (
+            <div className="games-panel">
+              <YourGames open={store.sessionLink()?.gameId} />
+              {/* Here and not beside it: an iPad held sideways has no room in the row for both. */}
+              <button className="ghost" onClick={() => store.reset()}>
+                New game
+              </button>
+            </div>
           ) : null}
         </div>
       </header>
