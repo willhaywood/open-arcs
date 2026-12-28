@@ -308,8 +308,10 @@ export interface NewGameOptions {
  * 57. The Peacekeeper is built for Act III, and its Act II Resolution card is applied (docs/30 PR
  *     L13).
  * 58. The Steward is built for Act III, and its Act II Resolution card is applied (docs/30 PR L14).
+ * 59. The Pathfinder is built for Act III, and its Act II Resolution card is applied (docs/30 PR
+ *     L15).
  */
-export const RULES_VERSION = 58
+export const RULES_VERSION = 59
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

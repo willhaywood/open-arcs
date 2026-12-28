@@ -303,6 +303,14 @@ export function shuffleDeck(state: GameState): GameState {
   return { ...state, courtCards: moveAll(lifted, order, CourtPile.deck()), rng }
 }
 
+/** "Shuffle this into the Court deck", from wherever in the Court or the discard it is. */
+export function shuffledIn(state: GameState, card: string): GameState {
+  return said(
+    shuffleDeck({ ...state, courtCards: move(state.courtCards, card, CourtPile.deck()) }),
+    `${courtCard(card).name} was shuffled into the Court deck`,
+  )
+}
+
 /** "Search the Court deck and the Court discard pile and take any 1 Guild card." */
 export function performOverseers(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId

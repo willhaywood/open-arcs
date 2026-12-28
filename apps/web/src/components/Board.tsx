@@ -46,6 +46,7 @@ import {
   judgeFor,
   navyProvokes,
   peaceful,
+  POWER_FOR_A_SHIP,
   portalSearch,
   revoltProvokes,
   seatsOnMap,
@@ -301,12 +302,13 @@ const DECLINES: readonly string[] = [
 
 /**
  * An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. And
- * the end of Passage Storms' moves.
+ * the end of Passage Storms' moves, and of the ships scrapped for Seek the Portal.
  */
-const isWayOut = (a: Action): boolean => ['action/skip', 'action/back', 'campaign/storms-done'].includes(a.type)
+const isWayOut = (a: Action): boolean =>
+  ['action/skip', 'action/back', 'campaign/storms-done', 'campaign/seek-done'].includes(a.type)
 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
-const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', 'campaign/feast-seat', 'campaign/worship-city', ...Object.keys(SCRAPS)]
+const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', 'campaign/feast-seat', 'campaign/worship-city', 'campaign/seek-scrap', 'campaign/seek-ship', ...Object.keys(SCRAPS)]
 
 /** Campaign: a player's ships on the map, which a replenishing fleet counts up to 8. */
 function fleetOnMap(state: GameState, faction: string): number {
@@ -330,6 +332,22 @@ function scrapChoice(state: GameState, cont: Continue): { fate: string; left: nu
   if (scraps.length === 0) return null
   const onMap = (a: Action): boolean => state.figures.at.get(String(a['figure']))?.startsWith('system:') === true
   return { fate: SCRAPS[scraps[0]!.type]!, left: Number(scraps[0]!['left']), supply: scraps.find((a) => !onMap(a)) }
+}
+
+/**
+ * Campaign: Seek the Portal, whose ships are rings on the map too. Its Crisis asks each player in
+ * turn for a ship of theirs, so the hint names who. Secured, it is any ship at the Portal, as many
+ * times as the securer likes, so the hint counts them.
+ */
+export function seekHint(cont: Continue): string | null {
+  if (cont.kind !== 'ask') return null
+  if (cont.actions.some((a) => a.type === 'campaign/seek-scrap')) {
+    return `Seek the Portal — ${playerName(cont.faction)}, click one of your ships to scrap it`
+  }
+  const ship = cont.actions.find((a) => a.type === 'campaign/seek-ship')
+  if (ship === undefined) return null
+  const n = Number(ship['scrapped'])
+  return `Seek the Portal — click a ship at the Portal to scrap it for ${POWER_FOR_A_SHIP} Power${n === 0 ? '' : `. ${n} so far`}`
 }
 
 function piecePickTargets(
@@ -622,6 +640,16 @@ export function onlyJudges(cont: Continue): Action | undefined {
 }
 
 /**
+ * Campaign: Use the Portal, the Pathfinder's own Move (`pilgrims.ts`), which goes nowhere on the
+ * map. It is a button on the hint bar beside the moves, `says` without the system in the option's
+ * own label.
+ */
+export function portalUse(cont: Continue): { readonly action: Action; readonly says: string } | undefined {
+  const action = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/use-portal') : undefined
+  return action === undefined ? undefined : { action, says: String(action['label']).replace(` at ${String(action['system'])}`, '') }
+}
+
+/**
  * Moves offered by the current decision, as a map of origin -> destination -> action.
  *
  * The board does not invent moves: it is an alternative *renderer* for whatever `Ask` the
@@ -642,11 +670,12 @@ export function moveGraph(cont: Continue): {
     // Campaign: the Seeker Golem's catapult is chosen from and to, as a move is, and so are
     // Imperial ships moved alone, except the one a fleet's own question offers (`only`). So are
     // a Flagship's move with none of its player's ships, its Slipstream Drive's catapult, the
-    // Pacifist's Witnesses moved from where they have no ship, the Naturalist's Blight, and the
-    // Judge's ships moved alone by the holder of Judge's Chosen.
+    // Pacifist's Witnesses moved from where they have no ship, the Naturalist's Blight, the
+    // Pathfinder's Pilgrims, one at a time, and the Judge's ships moved alone by the holder of
+    // Judge's Chosen.
     const imperial = a.type === 'campaign/imperial-pick' && a['only'] !== true
     const flagship = a.type === 'campaign/flagship-pick' || a.type === 'campaign/slipstream-pick'
-    const tokens = a.type === 'campaign/witness-pick' || a.type === 'campaign/blight-pick'
+    const tokens = ['campaign/witness-pick', 'campaign/blight-pick', 'campaign/pilgrim-move'].includes(a.type)
     const judges = a.type === 'campaign/judge-pick'
     if (a.type === 'action/move-pick' || a.type === 'campaign/golem-seek' || imperial || flagship || tokens || judges) {
       const from = a['from'] as string
@@ -1245,13 +1274,17 @@ export function Board({ state, cont }: Props): JSX.Element {
   // with its question, or a second tap on it could answer the next. A look at a system stays.
   useEffect(() => setPicked((p) => (p?.key === null ? p : null)), [cont])
 
-  const picking = origins.size > 0 || onward.size > 0
+  // Campaign: Use the Portal, which may be all the Move there is.
+  const portal = portalUse(cont)
+  const picking = origins.size > 0 || onward.size > 0 || portal !== undefined
   /*
    * Campaign: the Slipstream Drive's catapult leaves from the Flagship's system and no other. That
    * system is still picked first, as a move's is, so nothing is lit that could be taken for a
    * second place to leave from.
    */
   const slipping = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/slipstream-pick')
+  // The Pathfinder's Pilgrims, each moved once in the Prelude.
+  const pilgrims = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/pilgrim-move')
   // And Passage Storms' moves, which leave from the Twisted Passage alone.
   const storming = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/storms-done')
   const dests = from === null ? undefined : origins.get(from)
@@ -1263,6 +1296,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   const repairs = repairTargets(state, cont)
   const piecePicks = piecePickTargets(state, cont)
   const scrap = scrapChoice(state, cont)
+  const seeks = seekHint(cont)
   const builds = buildPicks(cont)
   /** The build rings are showing a campaign setup placement, not a Build action. */
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
@@ -1333,7 +1367,13 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && (builds.size > 0 || boardBuilds)
       ? cont.actions.find(isWayOut)
       : undefined
-  const askingWhere = (builds.size > 0 || boardBuilds) && !placing && buildAt === null
+  // The Pathfinder's Upgrade or Armor from its Resolution card, which is no Build action: only the
+  // slots of the Flagship board, and no way out. Its prompt says what becomes of it.
+  const givenBuild =
+    cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/flagship-build' && a['anywhere'] === true)
+      ? named(cont.prompt ?? '').replace(': ', ' — ')
+      : undefined
+  const askingWhere = (builds.size > 0 || boardBuilds) && !placing && buildAt === null && givenBuild === undefined
   const noShips = askingWhere && cont.kind === 'ask' && outOfShips(state, cont.faction)
   /*
    * The hand-shaped asks (seize, the mulligan, Farseers, the lead). The cards live on the fan, but
@@ -2001,8 +2041,10 @@ export function Board({ state, cont }: Props): JSX.Element {
               : `Resettle — no slot is empty: click a system to replace a Free building with your ${resettledKinds.join(' or ')}`}
         </div>
       ) : builds.size > 0 || boardBuilds ? (
-        <div className={`board-hint${noShips ? ' wide' : ''}`}>
-          {placing
+        <div className={`board-hint${noShips || givenBuild !== undefined ? ' wide' : ''}`}>
+          {givenBuild !== undefined
+            ? givenBuild
+            : placing
             ? buildAt === null
               ? 'Place a building and 3 ships — click a system the Empire holds'
               : `Placing in ${buildAt} — City or Starport`
@@ -2033,7 +2075,9 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : piecePicks.length > 0 || boardPrunes || boardReturns ? (
         <div className="board-hint">
-          {piecePicks[0]?.type === 'action/tax-city'
+          {seeks !== null
+            ? seeks
+            : piecePicks[0]?.type === 'action/tax-city'
             ? 'Tax — click a city'
             : piecePicks[0]?.type === 'vox/free-city'
               ? 'Song of Freedom — click a city to free it'
@@ -2201,14 +2245,23 @@ export function Board({ state, cont }: Props): JSX.Element {
           {onward.size > 0
             ? 'Catapult — click a system to continue'
             : from === null
-              ? seeking
+              ? origins.size === 0
+                ? 'Move — nothing else may move'
+                : pilgrims
+                ? 'Pilgrims — click one to move it, once each'
+                : seeking
                 ? 'Seeker Golem — click a system to catapult from'
                 : slipping
                   ? 'Slipstream Drive — click your Flagship to catapult from it'
                   : storming
                     ? 'Passage Storms — click the center to move from it'
                     : 'Click a system to move from'
-              : `${slipping ? 'Slipstream Drive' : 'Moving'} from ${systemName(from)} — click a destination`}
+              : `${slipping ? 'Slipstream Drive' : pilgrims ? 'Pilgrim' : 'Moving'} from ${systemName(from)} — click a destination`}
+          {portal !== undefined && from === null ? (
+            <button className="hint-out" title={String(portal.action['label'])} onClick={() => store.apply(portal.action)}>
+              {portal.says}
+            </button>
+          ) : null}
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}
@@ -2690,9 +2743,9 @@ function PassagesOnMap({ state }: { state: GameState }): JSX.Element | null {
 
 /**
  * Campaign: the Pathfinder's Clue tokens, each at the planet it was placed at, and the Portal once
- * it is found (`packages/campaign/src/pathfinder.ts`). The Portal's planet is secret until then, so
- * nothing is drawn for it before. Each sits on the edge of its planet's ring, clear of the pieces,
- * and takes no clicks.
+ * it is found or placed as Act II ends (`packages/campaign/src/pathfinder.ts`). The Portal's planet
+ * is secret until then, so nothing is drawn for it before. Each sits on the edge of its planet's
+ * ring, clear of the pieces, and takes no clicks.
  */
 function CluesOnMap({ state }: { state: GameState }): JSX.Element | null {
   const search = portalSearch(state)
@@ -2706,7 +2759,7 @@ function CluesOnMap({ state }: { state: GameState }): JSX.Element | null {
         : `An X Clue at ${c.system}: the Portal's planet is in another cluster and has another symbol`,
   }))
   if (search.found && search.planet !== undefined) {
-    tokens.push({ system: search.planet, art: 'portal', title: `The Portal, at ${search.planet}: ${search.pathfinder} found it` })
+    tokens.push({ system: search.planet, art: 'portal', title: `The Portal, at ${search.planet}` })
   }
   if (tokens.length === 0) return null
   return (
@@ -3015,6 +3068,7 @@ const PIECE_ART: Record<string, string> = {
   Banner: 'banner',
   Bunker: 'bunker',
   Witness: 'witness',
+  Pilgrim: 'pilgrim',
 }
 
 /** Native on-map size of each token, from the asset dimensions. */
@@ -3033,6 +3087,8 @@ const PIECE_SIZE: Record<string, { w: number; h: number }> = {
   Bunker: { w: 116, h: 116 },
   // The Pacifist's Witness, a round token of the same size.
   Witness: { w: 116, h: 116 },
+  // And the Pathfinder's Pilgrim.
+  Pilgrim: { w: 116, h: 116 },
 }
 
 const TOKEN_SCALE = 0.72   // 122 -> ~88px, inside the 98px placement spacing

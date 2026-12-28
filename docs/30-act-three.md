@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L14 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L15 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -1269,6 +1269,44 @@ and Itinerant Empaths in `itinerant-empaths.ts`:
   `sponsor-demand.json`, `sponsor-arms.json`, `sponsor-navy.json`, `sponsor-insiders.json`,
   `sponsor-one.json` and `sponsor-both.json`, one game of three with no option.
 
+**PR L15** (rules version 59), the Pathfinder, in `pilgrims.ts`, with the three cards that turn on
+the Portal in `seek-the-portal.ts` and the free build in `pathfinder.ts`:
+
+- **The free build is asked at Resolve Fate**, in the Pathfinder's place in turn order, and there is
+  no way out of it while a slot is open and a city or a starport is in supply. It is an ordinary
+  build in all but its planet, which the card does without: an Armor slot needs its Upgrade built
+  and fresh, and the piece arrives damaged where a Rival controls the Flagship's system. The
+  Intermission destroys a damaged piece, so the prompt says when that is what will happen.
+- **The roll is the event die's symbol**, and it is left showing for the Twisted Passage. A Broken
+  World with the symbol gets its Pilgrim.
+- **A Pilgrim's move is one step along what a ship of the player's could take**, so a Passage or a
+  lane does for it. The first Pilgrim moved is the use for the turn, and the question can be left
+  before it. They go on one at a time, each with its own place to go, until all have moved or the
+  player is done.
+- **A new Passage at a gate takes the Pilgrims there with everything else**, to the Twisted Passage.
+  Nothing else moves them, and nothing harms them.
+- **Use the Portal is offered beside every Move**, a card's or Fuel's, while the player controls the
+  Portal and there is something to do: a Pilgrim there, or a Seek the Portal still tucked.
+- **A Pilgrim is no reason to battle.** Where they are all a player has in a system, there is nobody
+  to attack.
+- **Seek the Portal's Crisis asks for a stack**, by its system and whether the ship is fresh.
+  Neither it nor its secure is harm: no Trophy, no Ceasefire, no Truce. Control is read once, as the
+  card is secured, so the last ship that gave it may be scrapped too.
+- **Call to Pilgrimage.** A protected card is not discarded (FAQ), though its suit may be the one
+  chosen. With one suit nothing is asked, and with none the card is only shuffled in.
+- **Portal Seekers is a third test** beside the two grand ambitions, and alone beside a "C" player's
+  objective. Three fulfilled pay as two, and the log says so.
+- **On the screen:** the Pilgrims stand on their planets by the Portal, and the fate band counts
+  those delivered. The Prelude has a Pilgrims tile, and the Pilgrims are then moved by clicking the
+  map. Use the Portal is a button on the bar with a Move's hint, where no origin is picked yet. Seek
+  the Portal's ships are clicked on the map, the free build's slot on the Flagship board, and Call
+  to Pilgrimage is a window. The fate sheet has a row for Portal Seekers, whoever holds it.
+- **Saves:** `pilgrims-build.json`, `pilgrims-setup.json`, `pilgrims-move.json`,
+  `pilgrims-portal.json`, `pilgrims-crisis.json`, `pilgrims-secure.json`, `pilgrims-suit.json`,
+  `pilgrims-one.json`, `pilgrims-both.json` and `pilgrims-seekers.json`, from three games of three
+  with no option. Their Act II is played by a searcher who knows where the Portal is, as one who
+  does not rarely finds it.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1332,11 +1370,11 @@ thirty designs are new. The reference has code behind every one, and its notes g
 
 ### 5.3 Rulings
 
-1. **The completed sides that ask**: the Pathfinder's free Upgrade or Armor (any empty Upgrade
-   slot, or an Armor slot whose Upgrade is built, from a city or starport in supply, and nothing
-   if the supply has neither), and the Pirate's Hoard (Material for Build or Repair, Fuel for
-   Move, Relic for Secure, then what is left moved to their own slots or returned). Each is a
-   question at Resolve Fate, in that player's place in turn order.
+1. **The completed sides that ask**: the Pathfinder's free Upgrade or Armor (any empty Upgrade slot,
+   or an Armor slot whose Upgrade is built and fresh, from a city or starport in supply, and nothing
+   if the supply has neither), and the Pirate's Hoard (Material for Build or Repair, Fuel for Move,
+   Relic for Secure, then what is left moved to their own slots or returned). Each is a question at
+   Resolve Fate, in that player's place in turn order.
 2. **The Pacifist's Witness tokens turn to Psionic one for one**, as the record has it, and the
    count of Psionic in play rises by each. The reference adds 1 whatever the number.
 3. **The Blight Speaker's failed side** names Blight Purge 09. The three are one text, so any
@@ -1796,7 +1834,8 @@ Pilgrim at each planet of the rolled symbol.
 5. **When secured**: only ships, so no Flagship and no Blight, and Imperial ships are included.
    Any player may be the one. The card is shuffled in whether or not a ship was scrapped.
 6. **Pilgrims are pieces for presence**, as the FAQ has agents on Rumors (section 7.4). Nothing on
-   the cards harms or moves them, and they add nothing to control.
+   their cards harms or moves them, and they add nothing to control. A new Passage takes them from
+   its gate, with everything else there (section 4.12, PR L15).
 7. **Portal Seekers**, from the failed side of Act II, is section 4.6, point 5.
 
 **Screens.** Pilgrims on their planets (the art exists) and their count on the objective. The
@@ -2419,6 +2458,7 @@ and the FAQ decide. These are kept different:
 | The Partisan's count | Every card in the play area. | Guild cards. |
 | Guilds Withdraw's Crisis | On any roll. | On a hexagon or an arrow. |
 | The Pacifist's Witness tokens | The Psionic in play rises by 1. | By one for each token. |
+| The Pathfinder's free Armor | On any built Upgrade. | On a built, fresh one. |
 
 Where the reference settles a point the cards leave open and the doc has no reason to differ, the
 doc follows it, and the fate's section says so.

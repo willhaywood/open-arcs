@@ -77,7 +77,7 @@ import { useState } from 'react'
 
 import { eatenTokens } from '../blight-hunger.js'
 import { fateArt } from '../campaign-art.js'
-import { FINAL_OBJECTIVE_WINS, fateSheet, grandMet, grandPays, stackLine } from '../fates.js'
+import { FINAL_OBJECTIVE_WINS, fateSheet, grandForMarker, grandMet, grandPays, pilgrimLine, stackLine } from '../fates.js'
 import { leviedTokens } from '../feudal-courts.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
@@ -1111,11 +1111,12 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
   const done = sheet.left === 0
   // A fate played inert has no marker: the band names it and its bar stays empty. So does a marker
   // that has gone back past where it started, as the Conspirator's can. A fate kept into Act III has
-  // two grand ambitions: the bar is how many are fulfilled as the table stands.
+  // two grand ambitions: the bar is how many are fulfilled as the table stands, and full at two.
   const { grand } = sheet
+  const marks = grandForMarker(sheet)
   const gone =
-    grand !== undefined
-      ? grandMet(grand) / 2
+    marks !== undefined
+      ? Math.min(1, grandMet(marks) / 2)
       : sheet.left === undefined || sheet.start === undefined
         ? 0
         : sheet.start <= 0 ? 1 : Math.max(0, (sheet.start - sheet.left) / sheet.start)
@@ -1129,6 +1130,7 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
           ...(info.advances ?? []).map((a) => `• ${a}`),
           ...(info.when === undefined ? [] : [info.when]),
           ...(sheet.stack === undefined ? [] : [stackLine(sheet.stack)]),
+          ...(sheet.pilgrims === undefined ? [] : [pilgrimLine(sheet.pilgrims)]),
           ...(sheet.now === undefined ? [] : [sheet.now, FINAL_OBJECTIVE_WINS]),
           ...(grand === undefined
             ? []
@@ -1140,10 +1142,17 @@ function FateBand({ sheet, mini }: { sheet: FateSheet; mini: boolean }): JSX.Ele
         <span className="pb-fband-top">
           <span className="pb-fband-name">{sheet.name}</span>
           <span className="pb-fband-obj">{sheet.objective}</span>
+          {/* The Pilgrims on the kept Pathfinder's objective card, which one of its grand ambitions counts. */}
+          {sheet.pilgrims === undefined ? null : (
+            <span className="pb-fband-tokens">
+              <img src={asset('game-assets/figure/pilgrim.webp')} alt="Pilgrims delivered" />
+              {sheet.pilgrims.delivered}
+            </span>
+          )}
           {/* Progress made, as the bar fills: 0/18 at the start, 18/18 complete. */}
           <span className="pb-fband-left">
-            {grand !== undefined
-              ? `${grandMet(grand)}/2`
+            {marks !== undefined
+              ? `${grandMet(marks)}/${marks.tests.length}`
               : sheet.left === undefined || sheet.start === undefined
                 ? ''
                 : `${numberText(sheet.start - sheet.left)}/${sheet.start}`}

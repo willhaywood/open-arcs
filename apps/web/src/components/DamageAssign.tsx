@@ -141,8 +141,9 @@ function rosterFor(
   const here = contentsOf(state.figures, Location.system(system)).filter((id) => {
     if (fleet.has(id)) return true
     const f = parseFigureId(id)
-    // The Pacifist's Witnesses cannot be harmed, so they take no part (`pacifist.ts`).
-    return f.color === color && f.piece !== 'Witness' && !(attacking && f.piece === 'Ship')
+    // The Pacifist's Witnesses and the Pathfinder's Pilgrims cannot be harmed, so they take no part
+    // (`pacifist.ts`, `pilgrims.ts`).
+    return f.color === color && f.piece !== 'Witness' && f.piece !== 'Pilgrim' && !(attacking && f.piece === 'Ship')
   })
   const levied = onWardensLevy(state)
   const hit = placed

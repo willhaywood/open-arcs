@@ -39,7 +39,6 @@ import {
   attachedCards,
   colorWord,
   contentsOf,
-  courtCard,
   courtSlots,
   destroyedHome,
   isOutraged,
@@ -53,7 +52,7 @@ import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, Syst
 
 import { list } from './effects.js'
 import { boardPieces, flagshipSystem, slotLabel } from './flagship.js'
-import { shuffleDeck } from './liaisons.js'
+import { shuffleDeck, shuffledIn } from './liaisons.js'
 import { withCampaignState } from './state.js'
 import { markStep } from './steps.js'
 
@@ -192,13 +191,10 @@ export function terrorStrikes(
   }
 }
 
-/** "Shuffle this into the Court deck", from wherever in the Court or the discard it is. */
+/** "Shuffle this into the Court deck." */
 export function terrorIntoDeck(state: GameState, card: string): GameState {
   if (rulesOf(card) !== TERROR_STRIKE) throw new Error(`${card} is not Terror Strike`)
-  return said(
-    shuffleDeck({ ...state, courtCards: move(state.courtCards, card, CourtPile.deck()) }),
-    `${courtCard(card).name} was shuffled into the Court deck`,
-  )
+  return shuffledIn(state, card)
 }
 
 /** This file's own actions, or undefined for any other. */

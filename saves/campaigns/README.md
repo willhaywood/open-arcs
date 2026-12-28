@@ -497,6 +497,16 @@ pick the second resource that War gives a Regent. In `sponsor-navy.json` pick wh
 does and then a cluster on the map, and in `sponsor-insiders.json` click the Imperial Council to
 flip it. In `sponsor-one.json` and `sponsor-both.json` the answer the table names ends the chapter.
 
+The `pilgrims-` games are of three, with whoever drew the Pathfinder for Act II. In all but the last
+they found the Portal. In `pilgrims-build.json` click a slot of the Flagship board for the build
+that their Resolution card gives. In `pilgrims-move.json` move the Pilgrims, one at a time, by
+clicking the map, and in `pilgrims-portal.json` press Use the Portal on the bar under it. In
+`pilgrims-crisis.json` click a ship to scrap, and in `pilgrims-secure.json` the ships at the Portal,
+for 2 Power each. In `pilgrims-suit.json` pick the suit of Guild cards that the Rivals discard. In
+`pilgrims-setup.json`, `pilgrims-one.json` and `pilgrims-both.json` the answer the table names sets
+them up or ends the chapter. In `pilgrims-seekers.json` it scores the third grand ambition of a
+player with Portal Seekers, which a failed search puts in the Court.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -804,6 +814,16 @@ flip it. In `sponsor-one.json` and `sponsor-both.json` the answer the table name
 | `sponsor-insiders.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 3: blue secured a Guild card with Council Insiders, and may flip the Imperial Council to In Session | 156 | 1454 |
 | `sponsor-one.json` | red Steward, yellow Magnate, blue Advocate | the end of Act III, chapter 1: yellow's Done giving scores it, and red, the Steward, fulfills one grand ambition for 2 Power | 156 | 1183 |
 | `sponsor-both.json` | red Steward, yellow Magnate, blue Advocate | the end of Act III, chapter 1: red's Influence Psionic Liaisons scores it, and red, the Steward, fulfills both grand ambitions for 4 Power | 156 | 1240 |
+| `pilgrims-build.json` | red Steward, yellow Founder, blue Magnate | the end of Act II: red, the Pathfinder, completed the objective, and is to build an Upgrade or Armor on their Flagship board, in one of 6 slots | 7 | 1010 |
+| `pilgrims-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: blue's Continue sets up red, the Pathfinder, whose Act II objective is complete | 7 | 1020 |
+| `pilgrims-move.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: red, the Pathfinder, is to move their Pilgrims, one at a time, from 1-Hex or 2-Gate | 7 | 1392 |
+| `pilgrims-portal.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: red, the Pathfinder, is at a Move, and may use the Portal at 6-Hex to deliver a Pilgrim | 7 | 1037 |
+| `pilgrims-crisis.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: Seek the Portal's Crisis, and red, the Pathfinder, is to scrap one of their ships, in one of 3 stacks | 7 | 1289 |
+| `pilgrims-secure.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: blue secured Seek the Portal, controls the Portal at 6-Hex, and may scrap ships there for 2 Power each | 7 | 1390 |
+| `pilgrims-suit.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: blue, the Pathfinder, secured Call to Pilgrimage, and is to choose Fuel or Relic, whose Guild cards their Rivals discard | 23 | 1303 |
+| `pilgrims-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: yellow's Influence Seek the Portal scores it, and red, the Pathfinder, fulfills one grand ambition for 2 Power | 7 | 1131 |
+| `pilgrims-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 3: yellow's Build Ship in 5-Hex scores it, and blue, the Pathfinder, fulfills both grand ambitions for 14 Power | 23 | 1531 |
+| `pilgrims-seekers.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: red's Influence Relic Fence scores it, and blue, who has Portal Seekers, controls the Portal and gains 3 Power | 4 | 1360 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

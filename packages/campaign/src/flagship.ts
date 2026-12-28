@@ -444,12 +444,13 @@ const BUILT_AT: Readonly<Record<Slot, Readonly<Record<Row, Resource | 'any'>>>> 
 /** The mark each ship built at a Flagship leaves in `usedThisTurn`, which the turn's end clears. */
 const shipBuilt = (faction: FactionId): string => `flagship-ship:${faction}`
 
-const BuildOnBoard = (faction: FactionId, slot: Slot, row: Row, piece: Building, then: Action): Action => ({
+const BuildOnBoard = (faction: FactionId, slot: Slot, row: Row, piece: Building, then: Action, anywhere = false): Action => ({
   type: 'campaign/flagship-build',
   faction,
   slot,
   row,
   piece,
+  ...(anywhere ? { anywhere } : {}),
   then,
   label: `Build ${piece} as ${slotLabel(slot, row)}`,
 })
@@ -476,23 +477,17 @@ function heldByAnother(state: GameState, faction: FactionId, s: SystemId): Color
   return state.colors.find((c) => c !== faction && rules(state, c, s))
 }
 
-const holderName = (color: ColorId): string => (color === 'empire' ? 'the Empire' : color)
+export const holderName = (color: ColorId): string => (color === 'empire' ? 'the Empire' : color)
 
 /**
- * The slots a player may build in now: those of the planet type their Flagship is at, and the
- * Hull's at any planet. None at a gate, which has no type. A slot is built in once, and Armor
- * only over an Upgrade that is built and fresh.
+ * The slots with room for a piece, whatever planet each asks for. A slot is built in once, and
+ * Armor only over an Upgrade that is built and fresh.
  */
-export function openSlots(state: GameState, faction: FactionId): { slot: Slot; row: Row }[] {
-  const s = flagshipSystem(state, faction)
-  if (s === undefined || systemInfo(s).isGate) return []
-  const type = planetResource(state, s)
+function roomOnBoard(state: GameState, faction: FactionId): { slot: Slot; row: Row }[] {
   const built = boardPieces(state, faction)
   const standing = (slot: Slot, row: Row): BoardPiece | undefined => built.find((p) => p.slot === slot && p.row === row)
   return ROWS.flatMap((row) =>
     SLOTS.flatMap((slot) => {
-      const needs = BUILT_AT[slot][row]
-      if (needs !== 'any' && needs !== type) return []
       if (standing(slot, row) !== undefined) return []
       if (row === 'armor') {
         const under = standing(slot, 'upgrade')
@@ -500,6 +495,41 @@ export function openSlots(state: GameState, faction: FactionId): { slot: Slot; r
       }
       return [{ slot, row }]
     }),
+  )
+}
+
+/**
+ * The slots a player may build in now: those of the planet type their Flagship is at, and the
+ * Hull's at any planet. None at a gate, which has no type.
+ */
+export function openSlots(state: GameState, faction: FactionId): { slot: Slot; row: Row }[] {
+  const s = flagshipSystem(state, faction)
+  if (s === undefined || systemInfo(s).isGate) return []
+  const type = planetResource(state, s)
+  return roomOnBoard(state, faction).filter(({ slot, row }) => {
+    const needs = BUILT_AT[slot][row]
+    return needs === 'any' || needs === type
+  })
+}
+
+/**
+ * Who has a player's piece arrive damaged on their board, if anyone. Out of a turn the player who
+ * builds is read as the one acting: a Regent commands the Imperial ships beside their Flagship.
+ */
+export const boardHeldBy = (state: GameState, faction: FactionId): ColorId | undefined => {
+  const s = flagshipSystem(state, faction)
+  return s === undefined ? undefined : heldByAnother({ ...state, current: faction }, faction, s)
+}
+
+/**
+ * For a card that builds on the board "ignoring the need to be at a specific planet" (the
+ * Pathfinder's `f09-04`): a city or a starport, whichever the supply has, in each slot with room.
+ */
+export function buildsAnywhere(state: GameState, faction: FactionId, then: Action): Action[] {
+  if (flagshipOf(state, faction) === undefined) return []
+  const kinds = BUILDINGS.filter((piece) => supplied(state, faction, piece) !== undefined)
+  return roomOnBoard(state, faction).flatMap(({ slot, row }) =>
+    kinds.map((piece) => BuildOnBoard(faction, slot, row, piece, then, true)),
   )
 }
 
@@ -547,12 +577,13 @@ function performBuildOnBoard(state: GameState, action: Action): RuleResult {
   const row = action['row'] as Row
   const piece = action['piece'] as Building
   const s = flagshipSystem(state, faction)
-  if (s === undefined || !openSlots(state, faction).some((o) => o.slot === slot && o.row === row)) {
+  const open = action['anywhere'] === true ? roomOnBoard(state, faction) : openSlots(state, faction)
+  if (s === undefined || !open.some((o) => o.slot === slot && o.row === row)) {
     throw new Error(`${faction} may not build their ${slotLabel(slot, row)} now`)
   }
   const id = supplied(state, faction, piece)
   if (id === undefined) throw new Error(`${faction} has no ${piece} to build`)
-  const holder = heldByAnother(state, faction, s)
+  const holder = boardHeldBy(state, faction)
   const next: GameState = {
     ...state,
     figures: move(state.figures, id, BoardSlot[row](faction, slot)),

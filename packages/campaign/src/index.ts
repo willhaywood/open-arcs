@@ -377,6 +377,7 @@ export {
   planetsInPlay,
   playerToTheRight,
   portalSearch,
+  portalSystem,
   searchPayments,
   searchable,
   tokenFor,
@@ -499,6 +500,21 @@ export type { QuorumCount } from './quorum.js'
 // The Steward kept for Act III, and the card its Act II Resolution card carries there.
 export { STEWARD_ACT_THREE, outlawCities, sponsoredAmbition } from './imperial-sponsor.js'
 export { navyClusters, navyProvokes } from './navy-reprisal.js'
+// The Pathfinder kept for Act III, and the cards that turn on the Portal there.
+export {
+  PATHFINDER_ACT_THREE,
+  PILGRIMS,
+  PILGRIMS_ABILITY,
+  PILGRIMS_DELIVERED,
+  UNDER_PILGRIMS,
+  hasPilgrims,
+  pilgrimMoves,
+  pilgrimsAt,
+  pilgrimsDelivered,
+  portalToUse,
+  seeksTucked,
+} from './pilgrims.js'
+export { POWER_FOR_A_SHIP, SEEKERS_ASK } from './seek-the-portal.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,

@@ -169,6 +169,8 @@ const PRELUDE = [
   'campaign/hegemon-plant',
   // Campaign: the Pacifist's Witnesses, one turned to Psionic at a planet they control (`pacifist.ts`).
   'campaign/witness-flip',
+  // Campaign: the Pathfinder's Pilgrims, each moved once, on the map (`pilgrims.ts`).
+  'campaign/pilgrims',
   // Campaign: The Young Light or The Prodigal One, placed by a Faithful card (`young-light.ts`).
   'campaign/place-by',
   // Campaign: a Liaison, attached to a Court card to declare its ambition (`liaisons.ts`).
@@ -447,6 +449,17 @@ const MAP = [
   'campaign/witness-move',
   'campaign/witness-along',
   /*
+   * Campaign: the Pathfinder for Act III (`pilgrims.ts`). Each Pilgrim is chosen from and to as a
+   * move is, with the end of them on the hint bar. Use the Portal is a button there beside a Move.
+   */
+  'campaign/pilgrim-move',
+  'campaign/use-portal',
+  // And Seek the Portal's ships (`seek-the-portal.ts`), rings on each stack: a player's own for its
+  // Crisis, and any at the Portal for whoever secured it, until they are done.
+  'campaign/seek-scrap',
+  'campaign/seek-ship',
+  'campaign/seek-done',
+  /*
    * Campaign: the Blight a holder of Blight Society moves (`blight-move.ts`), chosen as Witnesses
    * are: by itself, or a row of the ship picker for each mix of fresh and damaged that may go.
    */
@@ -679,6 +692,10 @@ const MODAL = [
   // (`guildmasters.ts`), both drawn as the cards.
   'campaign/guildmasters-steal',
   'campaign/withdraw-bury',
+  // Campaign: Call to Pilgrimage (`seek-the-portal.ts`). The Guild card its Crisis has a player
+  // discard, drawn as the cards, and the suit its securer chooses, drawn as the tokens.
+  'campaign/call-discard',
+  'campaign/call-suit',
   // Campaign: the Court token a Lord or Vassal places on an empty card they influenced, drawn as
   // the tokens, or none (`feudal-courts.ts`); and the Vassal whose ship Warden's Levy takes.
   'campaign/court-token',
