@@ -19,7 +19,8 @@
  *
  * In a cluster with one of the Warden's Seats, its Lord and their Vassals are shown too: who may
  * tax any city there, and whose attacks on whom provoke Outrage. And whether a Feast Day keeps the
- * players there from harming each other.
+ * players there from harming each other. At a planet under Empathy for All, those with a resource
+ * of its type are `empathic`: any harm they do there provokes Outrage.
  *
  * Nothing here decides anything: control is the engine's `rules`, and the Empire's half is the
  * campaign's `controls` and `commandersOf`.
@@ -33,6 +34,7 @@ import {
   closedTo,
   commandersOf,
   controls,
+  empathyProvokes,
   feastOn,
   flagshipSystem,
   lordOf,
@@ -62,6 +64,8 @@ export interface SystemControl {
   readonly barred: readonly FactionId[] | undefined
   /** Whom Closed Economy keeps from taxing a city here, where a city stands and there are any. */
   readonly untaxed: readonly FactionId[] | undefined
+  /** Whose harm here Empathy for All makes provoke Outrage, where there are any. */
+  readonly empathic: readonly FactionId[] | undefined
   /**
    * In an Imperial system: who controls it for ambitions, objectives and events, the First Regent,
    * or `null` with none. Elsewhere that is the controller, and this is `undefined`.
@@ -109,6 +113,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
   const barred = campaign ? barredFrom(state, s) : []
   const city = here.some((id) => parseFigureId(id).piece === 'City')
   const untaxed = campaign && city ? state.factions.filter((f) => closedTo(state, f, s) !== undefined) : []
+  const empathic = campaign ? state.factions.filter((f) => empathyProvokes(state, f, s) !== undefined) : []
   const { passages } = campaignState(state)
   const dead = passages === undefined ? [] : contentsOf(state.figures, DEAD_LIVE).map((id) => parseFigureId(id).color)
   return {
@@ -121,6 +126,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     commanders: campaign && present(state, 'empire', s) ? commandersOf(state, s) : undefined,
     barred: barred.length > 0 ? barred : undefined,
     untaxed: untaxed.length > 0 ? untaxed : undefined,
+    empathic: empathic.length > 0 ? empathic : undefined,
     scoring: imperial ? (state.factions.find((f) => controls(state, f, s)) ?? null) : undefined,
     fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster), feast: feastOn(state) },
     passage:

@@ -8,7 +8,7 @@
 
 import { golemSeen } from '@arcs/campaign'
 import type { SummitItem } from '@arcs/campaign'
-import { CourtPile, contentsOf, courtCard } from '@arcs/engine'
+import { CourtPile, Location, contentsOf, courtCard, parseFigureId } from '@arcs/engine'
 import type { GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
@@ -18,9 +18,10 @@ import { figureArt } from './theme.js'
 
 /**
  * The five Negotiation actions, in the rulebook's order, then the one that a kept Advocate's Guild
- * Negotiations adds and the two that a kept Caretaker's Knowledge Set Free does: the headings a list
- * of them is grouped under, each with the kinds of thing it gives. `lone` marks the two a player can
- * take only one way for a given rival, which need no list under them.
+ * Negotiations adds, the two that a kept Caretaker's Knowledge Set Free does and the one that a
+ * kept Pacifist's Reconcile with the Outraged does: the headings a list of them is grouped under,
+ * each with the kinds of thing it gives. `lone` marks the two a player can take only one way for a
+ * given rival, which need no list under them.
  */
 export const NEGOTIATION_ACTIONS: readonly {
   readonly name: string
@@ -35,6 +36,9 @@ export const NEGOTIATION_ACTIONS: readonly {
   { name: 'Transfer Guild Support', kinds: ['guild'], lone: false },
   { name: 'Transfer Lore', kinds: ['lore'], lone: false },
   { name: 'Transfer Golem', kinds: ['golem'], lone: false },
+  // It is on the side of the player whose Outrage it is, so it is not "Forgive", which is the
+  // other's.
+  { name: 'Outrage to Forgive', kinds: ['forgive'], lone: false },
 ]
 
 /** What a Negotiation action gives, without who gives it or who gets it. */
@@ -70,6 +74,9 @@ export function giftPhrase(state: Pick<GameState, 'courtCards' | 'ext'>, item: S
       const seen = golemSeen(state, item.golem)
       return `${seen.charAt(0).toUpperCase()}${seen.slice(1)}`
     }
+    case 'forgive':
+      // The Outrage goes, and the agent on it is what the player who forgives it gets.
+      return `${playerName(item.from)}'s ${item.resource} Outrage, and the agent on it`
   }
 }
 
@@ -100,5 +107,9 @@ export function giftArt(state: GameState, item: SummitItem): string | null {
     }
     case 'golem':
       return tokenArt(state, item.golem).src
+    case 'forgive': {
+      const agent = contentsOf(state.figures, Location.outrage(item.from, item.resource))[0]
+      return agent === undefined ? null : figureArt(parseFigureId(agent).color, 'agent')
+    }
   }
 }

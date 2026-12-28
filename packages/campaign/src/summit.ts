@@ -55,9 +55,15 @@
  * Golem, for as many Favors as it costs to raid where it is forced. Once a deal is done, each card
  * whose text says who may not have it leaves the hands it has come to (`afterLore`).
  *
+ * **The kept Pacifist** (`nonviolence.ts`) adds one, Forgive, which takes a Rival's Outrage as a
+ * Favor, and needs nobody else's consent. In the Call to Order the caller may Forgive a Rival
+ * without theirs, by giving them a Psionic. That gift, as any of a resource, needs the consent of
+ * the player with its Monopoly, asked for or forced. Return Favors may make a Rival Forgive the
+ * caller, for 1 Favor, as it may any Negotiation action aimed at them.
+ *
  * This file imports `advocates-demand.ts`, `caretaker.ts`, `court.ts`, `edicts.ts`, `fates.ts`,
- * `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`, `peacekeeper.ts` and `steward.ts`;
- * none of them imports it.
+ * `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`, `nonviolence.ts`, `peacekeeper.ts`
+ * and `steward.ts`; none of them imports it.
  */
 
 import {
@@ -104,6 +110,7 @@ import {
   leagueOf,
 } from './magnate.js'
 import { monopolist } from './monopolies.js'
+import { forgivable, forgive, psionicToGive } from './nonviolence.js'
 import { scrapStrayOath } from './peacekeeper.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 import type { Deal, Summit, SummitItem } from './state.js'
@@ -256,6 +263,9 @@ export function itemsFrom(
     const golems = [...golemsHeld(state, from)].sort((a, b) => golemRaidCost(state, a) - golemRaidCost(state, b))
     for (const golem of golems) items.push({ kind: 'golem', from, to, golem })
   }
+
+  // Reconcile with the Outraged: "Forgive", which `to` takes, of an Outrage of `from`'s.
+  for (const resource of forgivable(state, from)) items.push({ kind: 'forgive', from, to, resource })
   return items
 }
 
@@ -312,6 +322,8 @@ export function itemKey(item: SummitItem): string {
       return `${who}|${item.card}`
     case 'golem':
       return `${who}|${item.golem}`
+    case 'forgive':
+      return `${who}|${item.resource}`
     case 'promise':
     case 'invite':
       return who
@@ -458,6 +470,9 @@ export function takeItem(reached: Reached, item: SummitItem): Reached {
     case 'golem':
       if (!golemsHeld(state, from).includes(item.golem)) return missing()
       return done({ ...state, resources: move(state.resources, item.golem, golemRoom(state, to)) })
+    case 'forgive':
+      if (!forgivable(state, from).includes(item.resource)) return missing()
+      return done(forgive(state, from, item.resource, to))
   }
 }
 
@@ -524,6 +539,8 @@ export function describe(state: Pick<GameState, 'courtCards' | 'ext'>, item: Sum
       return `${from} gives ${to} ${courtCard(item.card).name}`
     case 'golem':
       return `${from} gives ${to} ${golemSeen(state, item.golem)}`
+    case 'forgive':
+      return `${to} forgives ${from}'s ${item.resource} Outrage`
   }
 }
 
@@ -692,14 +709,40 @@ export function forceCost(state: GameState, item: SummitItem): number {
  * What `caller` could force out of `rival` for the Favors it holds: every Negotiation action
  * `rival` could take "targeting you", priced. Promise Favor is left out: it would buy back the
  * Favor it cost. So is Transfer Lore, which its card says cannot be forced.
+ *
+ * Forgive is taken by the one who forgives, so the one a Rival could take is of the caller's own
+ * Outrage. The caller's of a Rival's is theirs to take, and costs a Psionic
+ * (`performForgiveOutrage`).
  */
 export function forcedFrom(state: GameState, caller: FactionId, rival: FactionId): { item: SummitItem; cost: number }[] {
   const held = favorsFrom(state, caller, rival)
-  return itemsFrom(state, rival, caller)
-    .filter((item) => item.kind !== 'promise' && item.kind !== 'lore')
+  const pardons = itemsFrom(state, caller, rival).filter((item) => item.kind === 'forgive')
+  return [...itemsFrom(state, rival, caller), ...pardons]
+    .filter((item) => item.kind !== 'promise' && item.kind !== 'lore' && takenBy(item) === rival)
     .map((item) => ({ item, cost: forceCost(state, item) }))
     .filter(({ cost }) => cost <= held)
 }
+
+/** Whose action a Negotiation action is: the giver's, but for Forgive, which is the forgiver's. */
+const takenBy = (item: SummitItem): FactionId => (item.kind === 'forgive' ? item.to : item.from)
+
+/** And the player it is aimed at. */
+const aimedAt = (item: SummitItem): FactionId => (item.kind === 'forgive' ? item.from : item.to)
+
+/** Every Outrage of `rival`'s that `caller` could Forgive by giving them a Psionic. */
+const pardonsFor = (state: GameState, caller: FactionId, rival: FactionId): readonly Forgive[] =>
+  rival === caller || psionicToGive(state, caller) === undefined
+    ? []
+    : forgivable(state, rival).map((resource) => ({ kind: 'forgive', from: rival, to: caller, resource }))
+
+type Forgive = SummitItem & { readonly kind: 'forgive' }
+
+/** The gift that a Forgive without consent costs, for whose consent it needs. */
+const psionicGift = ({ from, to }: SummitItem): SummitItem => ({ kind: 'resource', from: to, to: from, resource: 'Psionic' })
+
+/** Whose consent a Call to Order action needs beside its two players', if anyone's. */
+const consentToForce = (state: GameState, caller: FactionId, item: SummitItem): FactionId | undefined =>
+  consentOf(state, takenBy(item) === caller ? psionicGift(item) : item)
 
 /**
  * The Call to Order: "The player who called the Summit may take any number of Call to Order
@@ -721,6 +764,16 @@ export function performOrder(state: GameState, action: Action): RuleResult {
       rival,
       then,
       label: `Return Favors to ${rival} (${held} held)`,
+    })
+  }
+  for (const rival of state.factions) {
+    if (pardonsFor(state, faction, rival).length === 0) continue
+    options.push({
+      type: 'campaign/summit-pardon',
+      faction,
+      rival,
+      then,
+      label: `Forgive ${rival} without their consent (1 Psionic, given to them)`,
     })
   }
   if (campaign.council === 'decided') {
@@ -778,9 +831,9 @@ export function performReturn(state: GameState, action: Action): RuleResult {
 /** What `caller` would pay to force `item`, checked to be theirs to force now. */
 function forced(state: GameState, caller: FactionId, item: SummitItem): number {
   atOrder(state, caller)
-  if (item.to !== caller) throw new Error(`${caller} cannot force that`)
-  const offer = forcedFrom(state, caller, item.from).find((o) => itemKey(o.item) === itemKey(item))
-  if (offer === undefined) throw new Error(`${caller} cannot force ${item.from}: ${describe(state, item)}`)
+  if (aimedAt(item) !== caller) throw new Error(`${caller} cannot force that`)
+  const offer = forcedFrom(state, caller, takenBy(item)).find((o) => itemKey(o.item) === itemKey(item))
+  if (offer === undefined) throw new Error(`${caller} cannot force ${takenBy(item)}: ${describe(state, item)}`)
   return offer.cost
 }
 
@@ -797,11 +850,106 @@ function returnFavors(state: GameState, holder: FactionId, rival: FactionId, n: 
 
 /** The Favors are returned, and the Negotiation action taken. Whoever else must consent has done so. */
 function carryOutForce(state: GameState, caller: FactionId, item: SummitItem, cost: number, then: Action): RuleResult {
+  const rival = takenBy(item)
   const paid = said(
-    returnFavors(state, caller, item.from, cost),
-    `${caller} returned ${cost} Favor${cost === 1 ? '' : 's'} to ${item.from}: ${describe(state, item)}`,
+    returnFavors(state, caller, rival, cost),
+    `${caller} returned ${cost} Favor${cost === 1 ? '' : 's'} to ${rival}: ${describe(state, item)}`,
   )
-  return { state: noteGift(applyItem(paid, item), item), continue: C.then(Settle([item.from, caller], Order(caller, then))) }
+  return { state: noteGift(applyItem(paid, item), item), continue: C.then(Settle([rival, caller], Order(caller, then))) }
+}
+
+/** "Forgive a Rival without their consent by giving a Psionic to that Rival": which Outrage. */
+export function performPardon(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const rival = action['rival'] as FactionId
+  const then = action['then'] as Action
+  atOrder(state, faction)
+  const offers = pardonsFor(state, faction, rival).flatMap((item): Action[] => {
+    const offer = { type: 'campaign/summit-forgive', faction, item, then }
+    const consent = consentToForce(state, faction, item)
+    if (consent === undefined) return [{ ...offer, label: `${describe(state, item)} (1 Psionic)` }]
+    return [
+      { ...offer, consent, label: `${describe(state, item)} (1 Psionic, if ${consent} consents)` },
+      ...(favorsFrom(state, faction, consent) === 0
+        ? []
+        : [{ ...offer, consent, paid: true, label: `${describe(state, item)} (1 Psionic, and 1 of ${consent}'s Favors for their consent)` }]),
+    ]
+  })
+  const back = Order(faction, then)
+  if (offers.length === 0) return { state, continue: C.then(back) }
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [...offers, { type: 'action/skip', faction, then: back, label: 'Back' }],
+      `Forgive ${rival}: give them 1 Psionic, and take an Outrage of theirs as a Favor`,
+    ),
+  }
+}
+
+/** An Outrage of `item.from`'s that `caller` may Forgive for a Psionic now, or a thrown error. */
+function mayPardon(state: GameState, caller: FactionId, item: SummitItem): void {
+  atOrder(state, caller)
+  const key = itemKey(item)
+  if (item.to !== caller || !pardonsFor(state, caller, item.from).some((i) => itemKey(i) === key)) {
+    throw new Error(`${caller} cannot Forgive that: ${describe(state, item)}`)
+  }
+}
+
+/**
+ * The Psionic is given, and the Outrage taken. Whoever else must consent to the gift has done so.
+ */
+function carryOutForgive(state: GameState, caller: FactionId, item: SummitItem, then: Action): RuleResult {
+  const rival = item.from
+  const token = psionicToGive(state, caller)!
+  const slot = openSlots(state.resources, slotsOf(state, rival))[0] ?? ResourceSlot.overflow(rival)
+  const given = said(
+    { ...state, resources: move(state.resources, token, slot) },
+    `${caller} gave ${rival} 1 Psionic: ${describe(state, item)}`,
+  )
+  return { state: applyItem(given, item), continue: C.then(Settle([rival, caller], Order(caller, then))) }
+}
+
+/** Forgive, paid for with a Psionic, once anyone whose consent the gift needs has given it. */
+export function performForgiveOutrage(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const item = action['item'] as SummitItem
+  const then = action['then'] as Action
+  mayPardon(state, faction, item)
+  const consent = consentToForce(state, faction, item)
+  if (consent === undefined) return carryOutForgive(state, faction, item, then)
+  if (action['paid'] === true) return carryOutForgive(consentBought(state, faction, consent), faction, item, then)
+  return askConsentToForce(state, faction, consent, item, then, `give ${item.from} 1 Psionic to Forgive them`)
+}
+
+/** The caller forces `consent`'s consent too, "by returning 1 Favor of theirs to them". */
+const consentBought = (state: GameState, caller: FactionId, consent: FactionId): GameState =>
+  said(returnFavors(state, caller, consent, 1), `${caller} returned 1 Favor to ${consent}, for their consent`)
+
+/**
+ * A Call to Order action that needs `consent`'s consent waits for it. Nothing is paid until then.
+ */
+function askConsentToForce(
+  state: GameState,
+  caller: FactionId,
+  consent: FactionId,
+  item: SummitItem,
+  then: Action,
+  would: string,
+  cost?: number,
+): RuleResult {
+  const answer = { faction: consent, caller, item, ...(cost === undefined ? {} : { cost }), then }
+  return {
+    state: said(state, `${caller} asked for ${consent}'s consent: ${describe(state, item)}`),
+    continue: C.ask(
+      consent,
+      [
+        { type: 'campaign/summit-allow', ...answer, label: 'Consent' },
+        { type: 'campaign/summit-forbid', ...answer, label: 'Refuse your consent' },
+      ],
+      `The Summit: ${caller} would ${would}, and needs your consent`,
+    ),
+  }
 }
 
 /**
@@ -818,24 +966,9 @@ export function performForce(state: GameState, action: Action): RuleResult {
   const cost = forced(state, faction, item)
   const consent = consentOf(state, item)
   if (consent === undefined) return carryOutForce(state, faction, item, cost, then)
-  if (action['paid'] === true) {
-    const bought = said(returnFavors(state, faction, consent, 1), `${faction} returned 1 Favor to ${consent}, for their consent`)
-    return carryOutForce(bought, faction, item, cost, then)
-  }
-  const answer = { faction: consent, caller: faction, item, cost, then }
-  return {
-    state: said(state, `${faction} asked for ${consent}'s consent: ${describe(state, item)}`),
-    continue: C.ask(
-      consent,
-      [
-        { type: 'campaign/summit-allow', ...answer, label: 'Consent' },
-        { type: 'campaign/summit-forbid', ...answer, label: 'Refuse your consent' },
-      ],
-      `The Summit: ${faction} would force ${item.from} to give up ${
-        item.kind === 'resource' ? `1 ${item.resource}` : 'a Guild card'
-      }, and needs your consent`,
-    ),
-  }
+  if (action['paid'] === true) return carryOutForce(consentBought(state, faction, consent), faction, item, cost, then)
+  const what = item.kind === 'resource' ? `1 ${item.resource}` : 'a Guild card'
+  return askConsentToForce(state, faction, consent, item, then, `force ${item.from} to give up ${what}`, cost)
 }
 
 /** The consent a forced action was waiting for, given: it is paid for and taken. */
@@ -843,9 +976,13 @@ export function performAllow(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const caller = action['caller'] as FactionId
   const item = action['item'] as SummitItem
-  const cost = forced(state, caller, item)
-  if (consentOf(state, item) !== faction) throw new Error(`the consent is not ${faction}'s to give`)
-  return carryOutForce(said(state, `${faction} consented`), caller, item, cost, action['then'] as Action)
+  const then = action['then'] as Action
+  const pardon = takenBy(item) === caller
+  if (pardon) mayPardon(state, caller, item)
+  const cost = pardon ? 0 : forced(state, caller, item)
+  if (consentToForce(state, caller, item) !== faction) throw new Error(`the consent is not ${faction}'s to give`)
+  const agreed = said(state, `${faction} consented`)
+  return pardon ? carryOutForgive(agreed, caller, item, then) : carryOutForce(agreed, caller, item, cost, then)
 }
 
 /** And refused: nothing is paid, and the caller goes on with the Call to Order. */
@@ -853,8 +990,9 @@ export function performForbid(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const caller = action['caller'] as FactionId
   const item = action['item'] as SummitItem
-  forced(state, caller, item)
-  if (consentOf(state, item) !== faction) throw new Error(`the consent is not ${faction}'s to refuse`)
+  if (takenBy(item) === caller) mayPardon(state, caller, item)
+  else forced(state, caller, item)
+  if (consentToForce(state, caller, item) !== faction) throw new Error(`the consent is not ${faction}'s to refuse`)
   return {
     state: said(state, `${faction} refused their consent, and ${caller} paid nothing`),
     continue: C.then(Order(caller, action['then'] as Action)),

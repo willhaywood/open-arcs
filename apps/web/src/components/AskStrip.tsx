@@ -13,7 +13,7 @@
 
 import type { Action, ColorId, Continue, FactionId, GameState, SystemId } from '@arcs/engine'
 import { parseFigureId } from '@arcs/engine'
-import { harmOutsideProvokes } from '@arcs/campaign'
+import { empathyProvokes, harmOutsideProvokes, harmedProvokes } from '@arcs/campaign'
 
 import { playerName } from '../names.js'
 import { store } from '../store.js'
@@ -31,12 +31,24 @@ function categoryClass(type: string): string {
   return ''
 }
 
-/** Campaign: what a Martyr on offer would provoke under Feudal Law, to read before it is taken. */
-export function martyrWarning(state: GameState | undefined, action: Action): string {
-  if (state === undefined || action.type !== 'action/martyr') return ''
+/**
+ * Campaign: what a Martyr on offer would provoke, to read before it is taken, and by which laws.
+ */
+export function martyrWarning(
+  state: GameState | undefined,
+  action: Action,
+): { readonly text: string; readonly laws: string } | undefined {
+  if (state === undefined || action.type !== 'action/martyr') return undefined
+  const faction = action['faction'] as FactionId
+  const s = action['system'] as SystemId
   const owner: ColorId = parseFigureId(String(action['victim'])).color
-  const types = harmOutsideProvokes(state, action['faction'] as FactionId, [owner], action['system'] as SystemId)
-  return types === undefined ? '' : ` — Outrage: ${types.join(', ')}`
+  const types = harmedProvokes(state, faction, [owner], s)
+  if (types === undefined) return undefined
+  const laws = [
+    ...(empathyProvokes(state, faction, s) === undefined ? [] : ['Empathy for All']),
+    ...(harmOutsideProvokes(state, faction, [owner], s) === undefined ? [] : ['Feudal Law']),
+  ]
+  return { text: ` — Outrage: ${types.join(', ')}`, laws: laws.join(' and ') }
 }
 
 export function AskStrip({
@@ -124,13 +136,13 @@ export function AskStrip({
         <div className="strip-actions">
           {options.map((a, i) => {
             const warning = martyrWarning(state, a)
-            const label = `${String(a['label'] ?? a.type)}${warning}`
+            const label = `${String(a['label'] ?? a.type)}${warning?.text ?? ''}`
             return (
               <button
                 key={`${a.type}-${i}`}
                 type="button"
                 className={`strip-btn${categoryClass(a.type)}`}
-                title={warning === '' ? label : `${label} (Feudal Law)`}
+                title={warning === undefined ? label : `${label} (${warning.laws})`}
                 onClick={() => store.apply(a)}
               >
                 {label}

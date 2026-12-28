@@ -123,6 +123,8 @@ import { JUDGES_CHOSEN, JUDGE_SETS_AGENDA } from './judge.js'
 import { BUILDING_BUNKERS, BUNKERS_LAW, CAPTIVE_RELEASE } from './survivalist.js'
 import { GUILDS_DECRY_TERROR } from './terror.js'
 import { FEUDAL_COURTS, LORDS_GAIN_POWER } from './feudal-courts.js'
+import { EMPATHY_FOR_ALL } from './harm.js'
+import { REBUKE_OF_THE_EMPATHS, RECONCILE_WITH_THE_OUTRAGED } from './nonviolence.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
 /** What the table reads of a fate in one act, off its cards for that act. */
@@ -159,8 +161,9 @@ export interface FateActInfo {
   }[]
   /**
    * The cards the fate's setup adds to the Summit's rules, printed as cards of its set: the kept
-   * Advocate's Guild Negotiations, the kept Caretaker's Knowledge Set Free and the kept Magnate's
-   * Monopoly Consent. Absent for a fate that adds none.
+   * Advocate's Guild Negotiations, the kept Caretaker's Knowledge Set Free, the kept Magnate's
+   * Monopoly Consent and the kept Pacifist's Reconcile with the Outraged. Absent for a fate that
+   * adds none.
    */
   readonly summits?: readonly { readonly id: string; readonly name: string }[]
   /**
@@ -761,11 +764,24 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     actThree: 8,
     cards: [WELL_OF_EMPATHY],
     abilities: [{ id: WITNESSES_ABILITY, name: 'Witnesses' }],
+    // What its Act II Resolution card carries into Act III (`itinerant-empaths.ts`).
+    toCourt: ['f14-05', 'f14-06', 'f14-07'].map((id) => ({
+      id,
+      name: courtCard(id).name,
+      when: 'at the end of Act II, with the objective failed',
+    })),
     advances: [
       "2 for no Trophies and 1 for no Captives, at each chapter's end",
       '1 for each Psionic spent in their Prelude while Empath is declared',
     ],
     when: 'at any time',
+    last: {
+      objective: 'Demonstrate Nonviolence',
+      cards: [],
+      laws: [{ id: EMPATHY_FOR_ALL, name: 'Empathy for All' }],
+      edicts: [{ id: REBUKE_OF_THE_EMPATHS, name: 'Rebuke of the Empaths' }],
+      summits: [{ id: RECONCILE_WITH_THE_OUTRAGED, name: 'Reconcile with the Outraged' }],
+    },
   },
   peacekeeper: {
     name: 'Peacekeeper',

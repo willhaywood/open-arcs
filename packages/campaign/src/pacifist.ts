@@ -31,8 +31,11 @@
  *     It is not frozen, so its Psionic is spent as any other is, and discarded with the rest on a
  *     Psionic Outrage.
  *
- * The Resolution card is `PACIFIST_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * The Resolution card is `PACIFIST_ACT_TWO.resolve`. Either side ends the Witnesses, as their
+ * ability works on the pieces on the map and none is left there. With the objective completed each
+ * of those pieces turns to the Psionic on its other side, which joins the supply. The failed side
+ * carries Psionic Liaisons and Itinerant Empaths (`itinerant-empaths.ts`) into Act III. The Well of
+ * Empathy stays with whoever has it. The Pacifist's own Act III is `nonviolence.ts`.
  *
  * This file imports none of `laws.ts`, `fates.ts`, `movement.ts` or `module.ts`: they import it.
  */
@@ -361,6 +364,22 @@ export function spreadsEmpathy(state: GameState, action: Action): boolean {
   )
 }
 
+/**
+ * Every Witness off the map and out of the game, and `turned` to their Psionic sides in the supply,
+ * one for each. The sides of the Witnesses scrapped stay set aside, where nothing reads them.
+ */
+function endWitnesses(state: GameState, turned: boolean): GameState {
+  const witnesses = state.board.systems.flatMap((s) => contentsOf(state.figures, Location.system(s)).filter(isWitness))
+  let { resources } = state
+  let figures = state.figures.contents.has(Location.scrap()) ? state.figures : register(state.figures, Location.scrap())
+  for (const id of witnesses) figures = move(figures, id, Location.scrap())
+  if (turned) {
+    const sides = contentsOf(resources, WITNESS_PSIONIC).slice(0, witnesses.length)
+    for (const token of sides) resources = move(resources, token, ResourceSlot.supply('Psionic'))
+  }
+  return { ...state, figures, resources }
+}
+
 /** "2 Witnesses on the map", as the Resolution card's steps count them. */
 const onTheMap = (n: number): string => (n === 0 ? 'no Witness is left on the map' : `the ${n === 1 ? 'Witness' : `${n} Witnesses`} on the map`)
 
@@ -377,12 +396,22 @@ export const PACIFIST_ACT_TWO: FateAct = {
       ? [
           { kind: 'record', text: 'scrap Witnesses' },
           { kind: 'scrap', cards: ['f14-05', 'f14-06', 'f14-07'], named: 'Psionic Liaisons and the 2 Itinerant Empaths' },
-          { kind: 'custom', text: n === 0 ? onTheMap(n) : `turn ${onTheMap(n)} to Psionic, into the supply`, cards: [] },
+          {
+            kind: 'custom',
+            text: n === 0 ? onTheMap(n) : `turn ${onTheMap(n)} to Psionic, into the supply`,
+            cards: [],
+            apply: (table) => endWitnesses(table, true),
+          },
         ]
       : [
           { kind: 'record', text: 'scrap Witnesses' },
           { kind: 'to-court-deck', cards: ['f14-05', 'f14-06', 'f14-07'], named: 'Psionic Liaisons and the 2 Itinerant Empaths' },
-          { kind: 'custom', text: n === 0 ? onTheMap(n) : `scrap ${onTheMap(n)}`, cards: [] },
+          {
+            kind: 'custom',
+            text: n === 0 ? onTheMap(n) : `scrap ${onTheMap(n)}`,
+            cards: [],
+            apply: (table) => endWitnesses(table, false),
+          },
         ]
   },
 }

@@ -165,6 +165,12 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
     ['f16-13', 'f16-14'].map((id) => [id, 'The card is scrapped, and every agent on it is scrapped too.']),
   ),
   'f13-07': 'Every player gains 2 Power for each Blight Trophy they have. Then the card is buried.',
+  ...Object.fromEntries(
+    ['f14-06', 'f14-07'].map((id) => [
+      id,
+      'The player with the least Power gains 1 Psionic for each empty resource slot of theirs. Then the card is discarded.',
+    ]),
+  ),
   'f13-10':
     'In turn order, each player returns one of their agents from the Court for each Blight where they have a building or their Flagship. Then the card is buried.',
   'f22-06': 'Each piece in the Twisted Passage takes a hit. Then the card goes under the top card of the Court deck.',

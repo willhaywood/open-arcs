@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L11 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L12 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -918,7 +918,7 @@ In every PR, beside the full test run and the typecheck:
   which agents return, and is asked only while that is a choice. Its When Secured is Blight Looms',
   but not optional, and it is buried even when nothing is destroyed.
 - **For later PRs:** whether a piece destroyed by Anger is harm by its player, for Ceasefires and
-  Empathy for All, is theirs to settle.
+  Empathy for All, is theirs to settle. PR L12 reads it as a Crisis, which is nobody's harm.
 - **On the screen:** Anger's roll is on the map's hint bar, with the systems it would strike marked
   and a button for each cluster a Psionic reaches. Its Crises are the event panel's, which says who
   used it and what went onto Blight Hunger. Harvest is a click on the map, and the pieces on Blight
@@ -945,7 +945,7 @@ In every PR, beside the full test run and the typecheck:
   damaged ship on the map is destroyed, the Empire's too, and nobody takes one as a Trophy. A
   Flagship is never damaged, so it stays, and so do buildings. The Crisis asks nothing.
 - **For later PRs:** Mass Uprising's Crisis is nobody's harm as built. Ceasefires and Empathy for
-  All must settle whether they agree.
+  All must settle whether they agree. PR L12 agrees.
 - **The fleets are read as the chapter ends**, with every ship on the map, damaged or not. Ships on
   The Dead Live or Blight Hunger are not on the map.
 - **On the screen:** the reminder card is a button under the Empire's, which names the Regents it
@@ -1156,6 +1156,42 @@ Monopolies stay in `monopolies.ts`:
   `content-riches-open.json` and `content-riches-prospect.json`, games of two, and
   `content-riches-crisis.json` and `content-riches-secured.json`, games of three with the objective
   of Act II failed. All have no option.
+
+**PR L12** (rules version 56), the Pacifist, in `nonviolence.ts`, with the harm point in `harm.ts`
+and Itinerant Empaths in `itinerant-empaths.ts`:
+
+- **The harm point** is where a harm with a player behind it is told to the laws, for Feudal Law and
+  Empathy for All, and for Ceasefires to come (section 7.7). In an attack or a volley of Galactic
+  Rifles it is after the hits and before the raid. Outside one it is as the pieces are hit: a
+  Martyr, a Warrior Golem, a revolt by Incite Revolt, the Blight Speaker's Spawn on a damaged piece,
+  a Harvest, the Blight destroyed as Blight Looms or Blight Panic is secured, and Break World.
+- **Ceasefires need more than it gives.** They are paid before the harm and can forbid it, so their
+  PR adds a test ahead of each of these places. The list of places is this one.
+- **A Crisis is nobody's harm**: Anger's too, Mass Uprising's, Terror Strike and Planet-Eater Loose.
+  So are Blight Seeds, a gate broken, and a piece captured, replaced or returned.
+- **A Harvest provokes before its gain**, so what it gains is not what it is tested on. A harm in
+  several systems is tested system by system, after the Outrage of the one before.
+- **Railgun Arrays' volley** waits for its battle's end, and provokes once.
+- **Forgive is one item of a deal**, given by the player whose Outrage it is. An agent that is the
+  forgiver's own goes home (Sower of Division). The forced one is `campaign/summit-pardon`, then
+  `campaign/summit-forgive`, with the Psionic Monopoly's consent asked as any forced item's is.
+- **The forced Forgive's Psionic** comes from the slots, then a card that holds resources, and never
+  from Green Vault. A caller with Psionic Outrage may give it, as it is not spent.
+- **Return Favors can have a Rival Forgive the caller**, for 1 Favor, as it can have them do any
+  other Negotiation action. The reference does not offer it.
+- **The Rebuke** discards what a player could spend, on the Pirate Hoard and the Well too.
+- **Itinerant Empaths** has no rule for a tie, so its Crisis goes to the first of those tied in turn
+  order.
+- **Both sides of the Act II card** take the Witnesses off the map. A Witness of the completed side
+  joins the supply as a Psionic, and one of the failed side is scrapped with its other side.
+- **On the screen:** Empathy for All is a button by the map, in the battle window as the enemy and
+  then the dice are chosen, on each other harm's hint, button or row, and in the map's hover as
+  "Harm here Outrages", with whom. In a deal, Forgive is headed "Outrage to Forgive", among what the
+  player with the Outrage gives.
+- **Saves:** `nonviolence-setup.json`, `nonviolence-battle.json`, `nonviolence-summit.json`,
+  `nonviolence-forgive.json`, `nonviolence-rebuke.json`, `nonviolence-one.json`,
+  `nonviolence-both.json` and, with the objective of Act II failed, `nonviolence-empaths.json`,
+  games of three with no option.
 
 ## 5. The Act II Resolution cards
 
@@ -1735,8 +1771,8 @@ Broken World token makes each player Provoke Outrage of that planet's type. No c
    8.1).
 4. **Six tokens, six broken planets** across Acts II and III, as the tokens are two-sided. The
    Act II build did not hold to six, and does from PR L3. The reference does not.
-5. **Break World is harm at its planet**, for Empathy for All (the FAQ) and for Ceasefires. Neither
-   is built yet, so their PRs read the Hammer's break as harm. Planet-Eater Loose's is nobody's.
+5. **Break World is harm at its planet**, for Empathy for All (the FAQ), as built in PR L12, and for
+   Ceasefires, whose PR is to read the Hammer's break as harm. Planet-Eater Loose's is nobody's.
 6. **The Act II objective ends with its act**, from rules version 43
    (`BREAKER_ENDS_WITH_ACT_TWO_FROM`). Before it, a player who had been the Planet Breaker went on
    taking Hammer Fragments in Act III, 1 each to their new fate's objective, and a planet they broke
@@ -2294,6 +2330,7 @@ and the FAQ decide. These are kept different:
 | Empathy for All | Battle and one other action. | Every harm by a player, Break World included (FAQ). |
 | The forced Forgive | Needs an empty slot for the Psionic. | Needs none (errata). |
 | Rebuke of the Empaths, short of Psionic | Paid in turn order. | The initiative holder chooses (FAQ). |
+| Return Favors for a Rival's Forgive of the caller | Not offered. | For 1 Favor, as any other item. |
 | Empire Balks at Peace | Reads the Act II War card alone. | Either War card. |
 | Lords Gain Power | Clusters 6 to 1. | Clusters 1 to 6. |
 | The Steward's setup and Oath of Peace | Tested on the Steward. | Tested on the player choosing. |

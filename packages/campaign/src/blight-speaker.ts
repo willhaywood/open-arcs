@@ -53,6 +53,7 @@ import {
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
 import { blightToPlace } from './blight.js'
+import { harmed } from './harm.js'
 import { scrapForBlight } from './naturalist.js'
 import type { FateAct } from './fate-acts.js'
 import { FLEET_REPLENISHED, performReplenish, replenishNext as replenish } from './replenish.js'
@@ -291,11 +292,13 @@ function performSpawn(state: GameState, action: Action, advance: Advance): RuleR
     figures: move(state.figures, born.id, Location.system(system)),
     damaged: [...state.damaged.filter((id) => id !== born.id), worn, born.id],
   }
+  // Damaging a Blight is harm (`harm.ts`).
+  const hurt = harmed(state, spawned, faction, [parseFigureId(worn).color], system)
   // The objective is the Blight Speaker's in Act II, whoever holds the card.
   const moves = state.act === 2 && campaignState(state).fates[faction] === 'blight-speaker'
   return {
     // Spawn damages a Blight, which costs a holder of Blight Society an agent (`naturalist.ts`).
-    state: scrapForBlight(moves ? advance(spawned, faction, FOR_A_SPAWN, 'Spawn') : spawned, faction),
+    state: scrapForBlight(moves ? advance(hurt, faction, FOR_A_SPAWN, 'Spawn') : hurt, faction),
     continue: C.then(action['then'] as Action),
   }
 }

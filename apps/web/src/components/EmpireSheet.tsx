@@ -20,6 +20,7 @@ import {
   CAMPAIGN_MODULE,
   DOCTRINAL_FAITH,
   DOMINANT_FAITH,
+  EMPATHY_FOR_ALL,
   FATE,
   GAIN_MONOPOLIES,
   GUILDS_DECRY_TERROR,
@@ -71,6 +72,7 @@ import { ArtZoom } from './ArtZoom.js'
 import type { ArtCard } from './ArtZoom.js'
 import { FateReader } from './FateReader.js'
 import { economyNote } from './Economy.js'
+import { empathyNote } from './Empathy.js'
 import { guildSupremacyNote } from './GuildSupremacy.js'
 import { martialLawNote } from './MartialLaw.js'
 
@@ -133,11 +135,12 @@ export function EmpireSheetBody({
   // Doctrinal Faith, War Profiteering and the Commonwealth's two by the setups of a Partisan, a
   // Believer, a Magnate and a Founder kept for Act II, and Martial Law, Breaking the Faith, Feudal
   // Courts and Closed & Open Economy by those of an Admiral, a Believer, a Warden and a Magnate
-  // kept for Act III. The Believer's Dominant Faith goes over Doctrinal Faith, and is shown in its
-  // place. A kept Advocate's Guild Negotiations, a kept Caretaker's Knowledge Set Free and a kept
-  // Magnate's Monopoly Consent are held with them, and are cards for the Summit.
+  // kept for Act III, and the Pacifist's Empathy for All by theirs. The Believer's Dominant Faith
+  // goes over Doctrinal Faith, and is shown in its place. A kept Advocate's Guild Negotiations, a
+  // kept Caretaker's Knowledge Set Free, a kept Magnate's Monopoly Consent and a kept Pacifist's
+  // Reconcile with the Outraged are held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
-  const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
+  const summitCards = Object.values(FATE).flatMap((f) => [...(f.kept?.summits ?? []), ...(f.last?.summits ?? [])])
   const inForce = held.laws ?? []
   const added = inForce.filter((id) => id !== DOCTRINAL_FAITH || !inForce.includes(DOMINANT_FAITH)).map((id) => {
     const summit = summitCards.find((l) => l.id === id)
@@ -448,6 +451,7 @@ export function EmpireSheetBody({
               kind: l.kind,
               ...(l.id === MARTIAL_LAW ? { note: martialLawNote(state) } : {}),
               ...(l.id === GUILD_SUPREMACY ? { note: guildSupremacyNote(state) } : {}),
+              ...(l.id === EMPATHY_FOR_ALL ? { note: empathyNote(state) } : {}),
               ...(l.id === CLOSED_AND_OPEN_ECONOMY ? { note: economyNote(state) } : {}),
             }),
           )}

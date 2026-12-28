@@ -57,6 +57,7 @@ import {
   courtCard,
   gain,
   hasGuild,
+  heldCard,
   isProtected,
   mayDeclare,
   move,
@@ -65,6 +66,7 @@ import {
   playKindThisRound,
   recoverSlots,
   register,
+  rulesOf,
   securedCards,
   shuffle,
   slotsOf,
@@ -125,14 +127,16 @@ export function withLiaisonGain(state: GameState, action: Action): Action | unde
   const earned = earnedBy(state, action)
   if (earned === undefined) return undefined
   const then = action['then'] as Action
-  const gainStep: Action = {
+  const gainStep = (after: Action): Action => ({
     type: LIAISON_GAIN,
     faction: action['faction'],
     card: earned.id,
-    then,
+    then: after,
     ...(then['cancelable'] === true ? { cancelable: true } : {}),
-  }
-  return { ...action, then: gainStep }
+  })
+  // Psionic Liaisons is printed twice (f14-05), and a player with both has the gain of each.
+  const copies = securedCards(state, action['faction'] as FactionId).filter((id) => rulesOf(id) === earned.id)
+  return { ...action, then: copies.reduce(gainStep, then) }
 }
 
 /**
@@ -140,9 +144,11 @@ export function withLiaisonGain(state: GameState, action: Action): Action | unde
  * would have gone on to, which the engine knows how to return to (`goBack`).
  */
 export function liaisonBack(action: Action): Action | undefined {
-  const then = action['then'] as Action | undefined
+  let then = action['then'] as Action | undefined
   if (action.type !== BACK || then?.type !== LIAISON_GAIN) return undefined
-  return { ...action, then: then['then'] }
+  // Past the gain of each printing held.
+  while (then?.type === LIAISON_GAIN) then = then['then'] as Action
+  return { ...action, then }
 }
 
 /** "You may gain 1 <resource>", once the action is done: the resource, or not. */
@@ -258,7 +264,7 @@ export function performLiaisonAttach(state: GameState, action: Action): RuleResu
   if (!hasGuild(state, faction, id)) throw new Error(`${faction} does not hold ${name}`)
   if (!recoverSlots(state).includes(slot)) throw new Error(`a card cannot be attached in court slot ${slot}`)
   if (state.ambitionable.length === 0) throw new Error('no ambition marker is available to declare with')
-  const held = securedCards(state, faction).find((c) => c === id)!
+  const held = heldCard(state, faction, id)!
   const host = contentsOf(state.courtCards, CourtPile.slot(slot))[0]!
   const pile = CourtPile.attached(slot)
   const courtCards = move(state.courtCards.contents.has(pile) ? state.courtCards : register(state.courtCards, pile), held, pile)

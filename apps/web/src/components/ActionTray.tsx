@@ -33,7 +33,7 @@
  * hiding an Ask nothing could draw.
  */
 
-import { breakDisgraces, breakProvokes } from '@arcs/campaign'
+import { breakDisgraces, breakProvokes, empathyProvokes, hammerToken } from '@arcs/campaign'
 import { SUIT_ACTIONS, courtCard, guildAlt } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, StandardAction, Suit } from '@arcs/engine'
 import { useEffect, useState } from 'react'
@@ -109,9 +109,12 @@ export function altCost(state: GameState, faction: FactionId, alt: { readonly id
   const cost = `instead of a ${alt.on}`
   if (alt.id !== 'break') return cost
   const feudal = breakProvokes(state, faction)
+  const target = hammerToken(state)
+  const empathy = target === undefined ? undefined : empathyProvokes(state, faction, target)
   return [
     cost,
     ...(breakDisgraces(state, faction) ? ['and ends your Commonwealth membership'] : []),
+    ...(empathy !== undefined ? [`and Empathy for All provokes Outrage: ${empathy}`] : []),
     ...(feudal !== undefined ? [`and Feudal Law provokes Outrage: ${feudal.join(', ')}`] : []),
   ].join(', ')
 }

@@ -184,6 +184,12 @@ export const GOLEM_WORSHIP = 'f05-17'
  */
 export const PROSPECTORS = 'f03-22'
 export const EXTORTION = 'f03-23'
+/**
+ * Itinerant Empaths, a card the Pacifist's Act II Resolution card carries into Act III with the
+ * objective failed (docs/30 section 5.2). It is printed twice, and the other, f14-07, plays as this
+ * one. It goes with Psionic Liaisons (f14-05), a printing of the Advocate's.
+ */
+export const ITINERANT_EMPATHS = 'f14-06'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -500,6 +506,7 @@ function printing(id: string, of: string): CourtCard {
 
 const lesserRegent = guild(LESSER_REGENT, 'Lesser Regent', 'Psionic', 2)
 const rogueAdmirals = guild(ROGUE_ADMIRALS, 'Rogue Admirals', 'Weapon', 2)
+const psionicLiaisons = guild(PSIONIC_LIAISONS, 'Psionic Liaisons', 'Psionic', 2)
 
 /**
  * Guild cards a Resolution card carries into the next act (docs/27 section 2.3, docs/30 section
@@ -539,7 +546,7 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(FUEL_LIAISONS, 'Fuel Liaisons', 'Fuel', 2),
   guild(WEAPONS_LIAISONS, 'Weapons Liaisons', 'Weapon', 2),
   guild(RELIC_LIAISONS, 'Relic Liaisons', 'Relic', 2),
-  guild(PSIONIC_LIAISONS, 'Psionic Liaisons', 'Psionic', 2),
+  psionicLiaisons,
   // The Steward's (f01-04).
   guild(TAX_COLLECTORS, 'Tax Collectors', 'Relic', 3),
   guild(HUNTER_SQUADS, 'Hunter Squads', 'Weapon', 3),
@@ -575,6 +582,8 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   printing('f16-16', SWORN_GUARDIANS),
   // The Magnate's (f03-21), into Act III. It has an X where its raid cost would be.
   guild(PROSPECTORS, 'Prospectors', 'Material', 0),
+  // The Pacifist's (f14-04), into Act III: the Advocate's card, printed again.
+  { ...psionicLiaisons, id: 'f14-05', printingOf: PSIONIC_LIAISONS },
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -585,6 +594,7 @@ const blightPurge = vox(BLIGHT_PURGE, 'Blight Purge')
 const feastDay = vox(FEAST_DAY, 'Feast Day')
 const golemWorship = vox(GOLEM_WORSHIP, 'Golem Worship')
 const extortion = vox(EXTORTION, 'Extortion')
+const itinerantEmpaths = vox(ITINERANT_EMPATHS, 'Itinerant Empaths')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -650,6 +660,9 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Magnate's (f03-21), into Act III: a card of its own, printed twice.
   extortion,
   { ...extortion, id: 'f03-24', printingOf: EXTORTION },
+  // The Pacifist's (f14-04), into Act III: a card of its own, printed twice.
+  itinerantEmpaths,
+  { ...itinerantEmpaths, id: 'f14-07', printingOf: ITINERANT_EMPATHS },
 ]
 
 /**

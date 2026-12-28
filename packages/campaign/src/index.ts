@@ -296,6 +296,17 @@ export { loyalCities } from './golem-worship.js'
 export { CLOSED_AND_OPEN_ECONOMY, ECONOMY, MAGNATE_ACT_THREE, closedTo, economyOf } from './economy.js'
 export type { Economy } from './economy.js'
 export { mostOf } from './extortion.js'
+// Harm, and what the laws make of it, and the Pacifist kept for Act III.
+export { EMPATHY_FOR_ALL, empathyProvokes, harmedProvokes } from './harm.js'
+export { leastPower } from './itinerant-empaths.js'
+export {
+  PACIFIST_ACT_THREE,
+  REBUKE_OF_THE_EMPATHS,
+  RECONCILE_WITH_THE_OUTRAGED,
+  forgivable,
+  mayForgive,
+  psionicToGive,
+} from './nonviolence.js'
 export { HEGEMON_ACT_THREE, hostingBanners, hostsReady, manipulable, pacifiable } from './happy-hosts.js'
 // The Partisan kept for Act III, and the cards their Act II Resolution card carries there.
 export { PARTISAN_ACT_THREE, sowable } from './sower.js'

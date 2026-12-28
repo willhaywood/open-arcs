@@ -111,6 +111,7 @@ import type { FateAct } from './fate-acts.js'
 import { gainFlagship } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
 import { BreakFaith, faithfulCity } from './guide-the-flock.js'
+import { provokeEmpathy } from './harm.js'
 import { aloneAsk } from './regent-battle.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import { harmOutside, harmOutsideProvokes } from './warden.js'
@@ -575,7 +576,13 @@ export function startBreak(state: GameState, action: Action): RuleResult {
   const system = hammerToken(state)
   if (system === undefined || !breakReady(state, faction)) throw new Error(`${faction} cannot Break World now`)
   return {
-    state: said(state, `${faction} used Break World on ${system}: each rival in turn order may battle them there first`),
+    // Taking the action provokes the Outrage of Empathy for All, whether or not the planet breaks
+    // (the official FAQ), so it comes before the battles. Feudal Law's is at the break.
+    state: provokeEmpathy(
+      said(state, `${faction} used Break World on ${system}: each rival in turn order may battle them there first`),
+      faction,
+      [system],
+    ),
     continue: C.then(RivalsStep(faction, system, rivalsAfter(state, faction), action['then'] as Action)),
   }
 }
