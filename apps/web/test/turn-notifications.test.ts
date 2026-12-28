@@ -17,7 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotifyButton } from '../src/components/NotifyButton.js'
-import { leadsElsewhere, linkFor, parseLink } from '../src/multiplayer/link.js'
+import { leadsElsewhere, linkFor, parseLink, showSeat } from '../src/multiplayer/link.js'
 import { dismiss, isNotified, turnOff, turnOn } from '../src/multiplayer/notify.js'
 import type { NotifySeat } from '../src/multiplayer/notify.js'
 import { POLL_MS } from '../src/multiplayer/session.js'
@@ -335,9 +335,47 @@ describe('the bell', () => {
     expect(bell(null)).toBe('')
     expect(bell({ ...seat(), faction: null })).toBe('')
     expect(bell({ ...seat(), pushKey: undefined })).toBe('')
-    // Safari in a tab on an iPhone, which has the rest.
     vi.stubGlobal('window', { Notification: {} })
     expect(bell(seat())).toBe('')
+  })
+})
+
+describe('an iPhone or iPad', () => {
+  const bell = (s: NotifySeat): string => renderToStaticMarkup(createElement(NotifyButton, { seat: s }))
+
+  it('has a bell in a tab, which says what to do instead of turning on', () => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('navigator', { standalone: false })
+    expect(bell(seat())).toContain('aria-expanded="false"')
+    expect(bell(seat())).not.toContain('aria-pressed')
+    expect(bell({ ...seat(), faction: null })).toBe('')
+    expect(bell({ ...seat(), pushKey: undefined })).toBe('')
+  })
+
+  it('has the usual bell on the Home Screen, and none there if it is too old to be told', () => {
+    browser()
+    vi.stubGlobal('navigator', { ...navigator, standalone: true })
+    expect(bell(seat())).toContain('aria-pressed="false"')
+    vi.stubGlobal('window', {})
+    expect(bell(seat())).toBe('')
+  })
+
+  it('makes its icon from an address that has the seat', () => {
+    const history = { replaceState: vi.fn() }
+    vi.stubGlobal('window', { history })
+    const link = { gameId: 'a-game', seatToken: 'a-seat' }
+    showSeat(link)
+    expect(parseLink(history.replaceState.mock.calls[0]![2] as string)).toEqual(link)
+  })
+
+  // iOS opens a manifest's `start_url` in place of that address, and nobody's seat is there.
+  it('is given no manifest', () => {
+    const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+    expect(page).not.toMatch(/<link[^>]*rel="manifest"/)
+    expect(page).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />')
+    const icon = /rel="apple-touch-icon"[^>]*href="%BASE_URL%game-assets\/([^"]+)"/.exec(page)![1]!
+    // The color type in a PNG's header: 2 is without alpha, which iOS would fill in with white.
+    expect(readFileSync(new URL(`../../../assets/images/${icon}`, import.meta.url))[25]).toBe(2)
   })
 })
 

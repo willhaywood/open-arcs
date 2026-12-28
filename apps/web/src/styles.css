@@ -473,7 +473,12 @@ button {
  * right-aligned, instead of running off the edge.
  */
 .topbar {
-  position: relative;
+  /*
+   * As good as `relative`, since it never scrolls. iOS blurs the top of a page opened from the Home
+   * Screen, unless what it finds there is solid and is either sticky or fixed.
+   */
+  position: sticky;
+  top: 0;
   z-index: 400;
   display: flex;
   flex-wrap: wrap;
@@ -674,21 +679,36 @@ button {
 .notify-bell:disabled {
   opacity: 0.4;
 }
-.notify-problem {
+.notify-problem,
+.notify-steps {
   position: absolute;
   top: calc(100% + 11px);
-  left: 0;
+  /* Leftward, as the bell can be at the right edge: an upright iPad's is. */
+  right: 0;
   z-index: 1;
   width: 230px;
   padding: 10px;
   font-size: 12px;
   line-height: 1.4;
   white-space: normal;
-  color: #e5887e;
   background: #0b0d13;
   border: 1px solid var(--gold-dim);
   border-radius: 6px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.notify-problem {
+  color: #e5887e;
+}
+/* How to get a bell that works on an iPhone or iPad. */
+.notify-steps {
+  width: 270px;
+}
+.notify-steps ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.notify-steps li + li {
+  margin-top: 4px;
 }
 
 .toolbar {
@@ -9101,8 +9121,10 @@ button {
     position: static;
     margin-left: 0;
   }
-  .notify-problem {
+  .notify-problem,
+  .notify-steps {
     top: 100%;
+    right: auto;
     left: 10px;
   }
   .notify-bell {
@@ -9896,5 +9918,17 @@ button {
   }
   .hand-card:hover .card-plays button:not(:hover) {
     background: rgba(9, 11, 16, 0.94);
+  }
+}
+
+/*
+ * Opened from an iPhone's Home Screen, the page reaches the bottom of the screen, where the home
+ * bar lies over it, so the tabs keep clear. `env(safe-area-inset-bottom)` is 0 here. It would be
+ * right with `viewport-fit=cover`, but then the page would also run under the notch when held
+ * sideways, where the tabs' labels are clear of the bar as they are.
+ */
+@media (max-width: 640px) {
+  .from-home-screen .phone-tabs {
+    padding-bottom: 16px;
   }
 }

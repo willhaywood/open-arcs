@@ -13,7 +13,18 @@
       assets/images. The 1024px master lives there too but is not shipped; see the deploy workflow.
     -->
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%game-assets/favicon-32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%game-assets/favicon-180.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%game-assets/home-screen-180.png" />
+    <!--
+      For an iPhone or iPad's Home Screen, the only place either lets a site notify its player
+      (docs/17 section 7c). The first makes the icon open an app and not a Safari tab, before iOS 26
+      did that for every site. The second is the icon's name, which would be "Your turn" half the
+      time.
+
+      There is no manifest on purpose. Without one the icon opens the address it was made from,
+      which is the player's own seat. A manifest's `start_url` would open the start screen instead.
+    -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Arcs" />
   </head>
   <body>
     <div id="root"></div>
