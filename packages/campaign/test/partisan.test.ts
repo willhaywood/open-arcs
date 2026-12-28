@@ -13,6 +13,7 @@ import {
   Continue as C,
   CourtPile,
   INFORMANTS,
+  PASS_SKIPS,
   advance,
   altsFor,
   applyExternal,
@@ -42,6 +43,7 @@ import {
 } from '../src/index.js'
 import type { FateId } from '../src/index.js'
 import { advanceForWins } from '../src/fates.js'
+import { withCampaignState } from '../src/state.js'
 import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -92,6 +94,17 @@ const following = (state: GameState): GameState => ({
   current: 'yellow',
   usedThisTurn: [],
 })
+
+/** Red is to lead or pass, and yellow, the Partisan, has no cards in hand. */
+const emptyHanded = (): GameState => ({
+  ...following(withHand(set(), 'yellow', [])),
+  current: 'red',
+  lead: undefined,
+  roundPlays: [],
+})
+
+/** Red's pass as it is offered now, in a game that has had no marked lead or pass. */
+const MARKED_PASS: Action = { type: 'turn/pass', faction: 'red', [PASS_SKIPS]: true }
 
 const CheckSeize = (faction: FactionId): Action => ({ type: 'turn/check-seize', faction, pips: 2, suit: 'Administration' })
 
@@ -268,6 +281,88 @@ describe('Sow Division in the Reach / Appeal to Your Supporters', () => {
     const r = run(state, { type: 'turn/pass', faction: 'red' })
     expect(r.state.initiativeOrder[0]).toBe('yellow')
     expect(marker(r.state)).toBe(10)
+  })
+
+  it('a pass goes by a Partisan with no cards, and advances nothing (issue #242)', () => {
+    const r = run(emptyHanded(), MARKED_PASS)
+    expect(r.state.initiativeOrder[0]).toBe('blue')
+    expect(r.continue.kind === 'ask' && r.continue.faction).toBe('blue')
+    expect(marker(r.state)).toBe(11)
+    expect(campaignState(r.state).markerOwed).toBeUndefined()
+  })
+})
+
+/**
+ * A game recorded before a pass skipped players with no cards (issue #242). Its passes carry no
+ * mark, so they stop at the Partisan and advance their objective, as they did when it was played.
+ * Its next lead or pass carries the mark, and puts the marker where it should stand.
+ */
+describe('a marker advanced by a pass to a Partisan with no cards', () => {
+  const lead = (r: RuleResult): Action => {
+    const found = r.continue.kind === 'ask' ? r.continue.actions.find((a) => a.type === 'turn/lead') : undefined
+    if (found === undefined) throw new Error('no lead on offer')
+    return found
+  }
+  /** Red passed in the old game: it stopped at yellow, the Partisan, and blue is to lead. */
+  const stopped = (from = 11): RuleResult => {
+    const state = emptyHanded()
+    const objectives = { ...campaignState(state).objectives, yellow: from }
+    return run(withCampaignState(state, { objectives }), { type: 'turn/pass', faction: 'red' })
+  }
+
+  it('replays as it was played, with its place kept', () => {
+    const old = stopped()
+    expect(old.state.initiativeOrder[0]).toBe('blue')
+    expect(marker(old.state)).toBe(10)
+    expect(campaignState(old.state).markerOwed).toEqual({ yellow: 11 })
+  })
+
+  it('goes back at the next lead, and says so once', () => {
+    const r = run(stopped().state, lead(stopped()))
+    expect(marker(r.state)).toBe(11)
+    expect(r.state.log.filter((l) => l.includes('objective went back'))).toEqual([
+      "yellow's objective went back 1 for getting the initiative with no cards in hand: 11 to go",
+    ])
+    expect(campaignState(r.state).markerOwed).toBeUndefined()
+    expect(r.state.passSkips).toBe(true)
+  })
+
+  it('goes back at the next pass too, by each stop there was', () => {
+    const once = stopped().state
+    const again = run({ ...once, initiativeOrder: ['red', 'yellow', 'blue'], passed: 0 }, { type: 'turn/pass', faction: 'red' })
+    expect(marker(again.state)).toBe(9)
+    expect(campaignState(again.state).markerOwed).toEqual({ yellow: 11 })
+    const r = run({ ...again.state, initiativeOrder: ['red', 'yellow', 'blue'], passed: 0 }, MARKED_PASS)
+    expect(marker(r.state)).toBe(11)
+    expect(r.state.initiativeOrder[0]).toBe('blue')
+  })
+
+  it('keeps what the Partisan advanced since', () => {
+    const won = advanceForWins({ ...stopped().state, ambitionWins: [{ faction: 'yellow', ambition: 'Keeper', power: 5 }] })
+    expect(marker(won)).toBe(8)
+    expect(marker(run(won, lead(stopped())).state)).toBe(9)
+  })
+
+  it('opens an objective that such an advance completed, unless it would be complete without it', () => {
+    const done = stopped(1)
+    expect(marker(done.state)).toBe(0)
+    expect(marker(run(done.state, lead(done)).state)).toBe(1)
+    const won = advanceForWins({ ...done.state, ambitionWins: [{ faction: 'yellow', ambition: 'Keeper', power: 5 }] })
+    const r = run(won, lead(done))
+    expect(marker(r.state)).toBe(0)
+    expect(r.state.log.some((l) => l.includes('objective went back'))).toBe(false)
+  })
+
+  it('stays where it is in a game past Act I, which has settled it', () => {
+    const r = run({ ...stopped().state, act: 2 }, lead(stopped()))
+    expect(marker(r.state)).toBe(10)
+  })
+
+  it('a move with no mark, from a game played on before, puts nothing right', () => {
+    const { [PASS_SKIPS]: _, ...old } = lead(stopped())
+    const r = run(stopped().state, old as Action)
+    expect(marker(r.state)).toBe(10)
+    expect(campaignState(r.state).markerOwed).toEqual({ yellow: 11 })
   })
 })
 

@@ -413,6 +413,12 @@ export interface CampaignState {
    * where the objective card says and moves down; at 0 the objective is complete (p8).
    */
   readonly objectives: Readonly<Partial<Record<FactionId, number>>>
+  /**
+   * Where a Partisan's marker should stand, once a pass has stopped at them with no cards in hand
+   * and advanced it (`afterPass` in `partisan.ts`): only in a game recorded before a pass skipped
+   * such players, and until its marker is put right.
+   */
+  readonly markerOwed?: Readonly<Partial<Record<FactionId, number>>> | undefined
   /** The Summit in progress, if one is (`summit.ts`). */
   readonly summit: Summit | undefined
   /** The step of an event being read or resolved, if one is (`steps.ts`). */

@@ -187,7 +187,15 @@ import { perform as performFreedom, revoltAsk, takesRevolt } from './freedom-for
 import { endCampaign, finalObjectiveWinner } from './campaign-end.js'
 import { performChooseFate } from './choose-fate.js'
 import { actOf, fateActOf, overseersSearch } from './fate-acts.js'
-import { advance, advanceAtScoring, advanceBeforeScoring, advanceForChapterEnd, advanceForWins, performKeepFate } from './fates.js'
+import {
+  advance,
+  advanceAtScoring,
+  advanceBeforeScoring,
+  advanceForChapterEnd,
+  advanceForWins,
+  performKeepFate,
+  setBack,
+} from './fates.js'
 import {
   beginIntermission,
   performClear,
@@ -261,12 +269,14 @@ import { perform as performGuildmasters } from './guildmasters.js'
 import { eaterStays, performSecureEater, perform as performPlanetEater, rollForEater, securesEater } from './planet-eater.js'
 import {
   afterInitiative,
+  afterPass,
   partisan,
   partisanCheckSeize,
   performPartisanSeize,
   performSpy,
   performSpyGive,
   performSpyReturn,
+  rightMarker,
   takesSpy,
 } from './partisan.js'
 import { afterCardPlayed, performHeroClear, performPeoplesHero } from './peoples-hero.js'
@@ -812,14 +822,20 @@ const ACTIONS = {
         if (partisan(state) === undefined && !sower) return ended
         return afterSurpassed(back, afterInitiative(back, orBase(back, action, ended), advance))
       }
-      case 'turn/pass':
+      // A game recorded before a pass skipped players with no cards goes over to that at its next
+      // lead or pass, and a Partisan's marker is put right there.
+      case 'turn/pass': {
         if (partisan(state) === undefined) return unhandled(state)
-        return afterInitiative(state, TurnModule.perform(state, action), advance)
+        const righted = rightMarker(state, action, setBack)
+        return afterPass(righted, TurnModule.perform(righted, action), advance)
+      }
       // A card led is one played with the initiative, which the Partisan's Act II objective counts
       // (`peoples-hero.ts`).
-      case 'turn/lead':
+      case 'turn/lead': {
         if (partisan(state) === undefined) return unhandled(state)
-        return afterCardPlayed(state, action, TurnModule.perform(state, action), advance)
+        const righted = rightMarker(state, action, setBack)
+        return afterCardPlayed(righted, action, TurnModule.perform(righted, action), advance)
+      }
       case 'campaign/event-roll':
         return performEventRoll(state, action)
       case 'campaign/crises':

@@ -750,6 +750,11 @@ export interface GameState {
   readonly seized: FactionId | undefined
   /** Consecutive passes by factions still holding cards. */
   readonly passed: number
+  /**
+   * A pass skips the players with no cards in hand (`PASS_SKIPS` in `rules/turn.ts`). Set by the
+   * first lead or pass that carries the mark, so unset only while a game recorded before it plays.
+   */
+  readonly passSkips?: true
 
   // --- ambitions / scoring ---
   readonly ambitions: readonly Ambition[]

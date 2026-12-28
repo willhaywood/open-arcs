@@ -1141,7 +1141,14 @@ function revealFates(state: GameState): GameState {
 }
 
 /** "Advance": the objective marker moves down the Power track, and stops at 0. */
-export function advance(state: GameState, faction: FactionId, by: number, why: string): GameState {
+export function advance(before: GameState, faction: FactionId, by: number, why: string): GameState {
+  const { markerOwed } = campaignState(before)
+  const owed = markerOwed?.[faction]
+  // A marker that stands too low is owed its place, which moves as the marker does (`partisan.ts`).
+  const state =
+    owed === undefined || by <= 0
+      ? before
+      : withCampaignState(before, { markerOwed: { ...markerOwed, [faction]: Math.max(0, owed - by) } })
   const at = objectiveOf(state, faction)
   if (at === undefined || at === 0 || by <= 0) return state
   const to = Math.max(0, at - by)
@@ -1153,8 +1160,11 @@ export function advance(state: GameState, faction: FactionId, by: number, why: s
   )
 }
 
-/** The marker away from 0, by a final objective that can lose ground: the Conspirator's. */
-function setBack(state: GameState, faction: FactionId, by: number, why: string): GameState {
+/**
+ * The marker away from 0: by a final objective that can lose ground, the Conspirator's, or to put a
+ * Partisan's marker right (`rightMarker` in `partisan.ts`).
+ */
+export function setBack(state: GameState, faction: FactionId, by: number, why: string): GameState {
   const at = objectiveOf(state, faction)
   if (at === undefined) return state
   return withCampaignState(

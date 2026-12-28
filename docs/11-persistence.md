@@ -432,6 +432,20 @@ Nor did Farseers' swap with an empty hand (PR #186, docs/20 A3). It is no longer
 question it led to, which had no options, is passed over. No journal can hold anything after it, so
 a game that stopped there replays to it and goes on.
 
+Nor did a pass that skips players with no cards in hand (issue #242, [06](06-turn-structure.md)).
+It had to reach games in progress, and a version cannot: a game keeps the one it began under. So the
+first lead or pass a game is offered carries a mark (`PASS_SKIPS` in
+`packages/engine/src/rules/turn.ts`), and the rule holds from the move that has it. An old journal's
+moves have none, so they replay as they were played, and the next one recorded changes the game over
+on every copy of it, online as well as local.
+
+The old stop had advanced a Partisan's objective in Act I. Replaying one notes where the marker
+should stand (`markerOwed`), and the marked move puts it there, with a line in the log. An objective
+completed only by such an advance is open again. A game past Act I is left as it is, as the end of
+the act has settled the Power, the cards and the next fate. So is one whose Act I ends with no lead
+or pass after the change. An online page open since before the change plays on by the old rule until
+it is reloaded: it can replay marked moves, but shows the marker where it was.
+
 **Games that record no version.** Every game created before this change. Its version is
 `UNRECORDED_RULES_VERSION` (5) unless it went through a change under older rules: `loadGame` and
 the multiplayer session's `resync` replay it with `replayCompatible`, which tries each version

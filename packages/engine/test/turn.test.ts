@@ -5,8 +5,10 @@ import {
   Continue,
   FULL_DECK,
   Location,
+  PASS_SKIPS,
   SUIT_ACTIONS,
   advance,
+  applyExternal,
   canTake,
   cardId,
   connected,
@@ -993,6 +995,86 @@ describe('a pass ends the round (rulebook 5.1.2, docs/22)', () => {
     expect(contentsOf(out.cards, CardLocation.pending('red'))).toHaveLength(0)
     expect(out.log.some((l) => /played card.* discarded/.test(l))).toBe(true)
     expect(out.log.some((l) => /held by a Union/.test(l))).toBe(true)
+  })
+})
+
+describe('a pass gives the initiative to a player with cards (rulebook 5.1.2, issue #242)', () => {
+  /** Red holds the initiative and seats run red, yellow, blue. Each player named has no cards. */
+  const table = (...empty: FactionId[]): RuleResult => {
+    const { state } = startGame({ board: 'Board3MixUp', factions: [...THREE], seed: 5 }, registry)
+    const cards = empty.reduce(
+      (t, f) => moveAll(t, [...contentsOf(t, CardLocation.hand(f))], CardLocation.discard()),
+      state.cards,
+    )
+    return advance({ ...state, cards }, { type: 'turn/lead-main', faction: 'red' }, registry)
+  }
+  const offered = (r: RuleResult, type: string): Action => {
+    const found = r.continue.kind === 'ask' ? r.continue.actions.find((a) => a.type === type) : undefined
+    if (found === undefined) throw new Error(`no ${type} on offer`)
+    return found
+  }
+  const pass = (r: RuleResult): RuleResult => applyExternal(r, offered(r, 'turn/pass'), registry)
+  /** The same move as a game recorded before the mark has it. */
+  const unmarked = ({ [PASS_SKIPS]: _, ...action }: Action): Action => action as Action
+  const given = (r: RuleResult) => r.state.log.filter((l) => l.startsWith('initiative passes to '))
+  const leads = (r: RuleResult) => (r.continue.kind === 'ask' ? r.continue.faction : undefined)
+
+  it('goes to the next seat when that player has cards', () => {
+    const r = pass(table())
+    expect(given(r)).toEqual(['initiative passes to yellow'])
+    expect(r.state.initiativeOrder).toEqual(['yellow', 'blue', 'red'])
+    expect(leads(r)).toBe('yellow')
+  })
+
+  it('goes past a player with none, who never has the marker and does not pass', () => {
+    const r = pass(table('yellow'))
+    expect(given(r)).toEqual(['initiative passes to blue'])
+    expect(r.state.log).not.toContain('yellow passed')
+    expect(r.state.initiativeOrder).toEqual(['blue', 'red', 'yellow'])
+    expect(leads(r)).toBe('blue')
+  })
+
+  it('still ends the chapter once everyone with cards has passed', () => {
+    const first = pass(table('yellow'))
+    expect(first.state.chapter).toBe(1)
+    const second = pass(first)
+    expect(second.state.chapter).toBe(2)
+    expect(given(second)).toEqual(['initiative passes to blue'])
+  })
+
+  it('a holder with no cards passes on the same way, and is not one of the passes that end a chapter', () => {
+    const { state } = pass(table())
+    const cards = (['yellow', 'blue'] as const).reduce(
+      (t, f) => moveAll(t, [...contentsOf(t, CardLocation.hand(f))], CardLocation.discard()),
+      state.cards,
+    )
+    const r = advance({ ...state, cards, passed: 0 }, { type: 'turn/lead-main', faction: 'yellow' }, registry)
+    expect(given(r)).toEqual(['initiative passes to yellow', 'initiative passes to red'])
+    expect(leads(r)).toBe('red')
+    expect(r.state.passed).toBe(0)
+  })
+
+  it('a move recorded before the mark stops at each seat, and the same player leads', () => {
+    const from = table('yellow')
+    const r = applyExternal(from, unmarked(offered(from, 'turn/pass')), registry)
+    expect(given(r)).toEqual(['initiative passes to yellow', 'initiative passes to blue'])
+    expect(r.state.initiativeOrder).toEqual(['blue', 'red', 'yellow'])
+    expect(leads(r)).toBe('blue')
+    // The next lead or pass on offer carries the mark, so the game goes over to the rule there.
+    expect(r.state.passSkips).toBeUndefined()
+    expect(offered(r, 'turn/pass')[PASS_SKIPS]).toBe(true)
+    expect(offered(r, 'turn/lead')[PASS_SKIPS]).toBe(true)
+  })
+
+  it('the first lead or pass alone is marked, and a lead starts the rule as a pass does', () => {
+    const from = table()
+    expect(from.continue.kind === 'ask' && from.continue.actions.every((a) => a[PASS_SKIPS] === true)).toBe(true)
+    const passed = pass(from)
+    expect(passed.state.passSkips).toBe(true)
+    expect(passed.state.journal[0]).toBe('turn/pass(faction="red",passSkips=true)')
+    expect(passed.continue.kind === 'ask' && passed.continue.actions.some((a) => PASS_SKIPS in a)).toBe(false)
+    expect(applyExternal(from, offered(from, 'turn/lead'), registry).state.passSkips).toBe(true)
+    expect(applyExternal(from, unmarked(offered(from, 'turn/lead')), registry).state.passSkips).toBeUndefined()
   })
 })
 
