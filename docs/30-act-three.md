@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L12 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L13 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -918,7 +918,7 @@ In every PR, beside the full test run and the typecheck:
   which agents return, and is asked only while that is a choice. Its When Secured is Blight Looms',
   but not optional, and it is buried even when nothing is destroyed.
 - **For later PRs:** whether a piece destroyed by Anger is harm by its player, for Ceasefires and
-  Empathy for All, is theirs to settle. PR L12 reads it as a Crisis, which is nobody's harm.
+  Empathy for All, is theirs to settle. PRs L12 and L13 read it as a Crisis, which is nobody's harm.
 - **On the screen:** Anger's roll is on the map's hint bar, with the systems it would strike marked
   and a button for each cluster a Psionic reaches. Its Crises are the event panel's, which says who
   used it and what went onto Blight Hunger. Harvest is a click on the map, and the pieces on Blight
@@ -945,7 +945,7 @@ In every PR, beside the full test run and the typecheck:
   damaged ship on the map is destroyed, the Empire's too, and nobody takes one as a Trophy. A
   Flagship is never damaged, so it stays, and so do buildings. The Crisis asks nothing.
 - **For later PRs:** Mass Uprising's Crisis is nobody's harm as built. Ceasefires and Empathy for
-  All must settle whether they agree. PR L12 agrees.
+  All must settle whether they agree. PRs L12 and L13 agree.
 - **The fleets are read as the chapter ends**, with every ship on the map, damaged or not. Ships on
   The Dead Live or Blight Hunger are not on the map.
 - **On the screen:** the reminder card is a button under the Empire's, which names the Regents it
@@ -1192,6 +1192,44 @@ and Itinerant Empaths in `itinerant-empaths.ts`:
   `nonviolence-forgive.json`, `nonviolence-rebuke.json`, `nonviolence-one.json`,
   `nonviolence-both.json` and, with the objective of Act II failed, `nonviolence-empaths.json`,
   games of three with no option.
+
+**PR L13** (rules version 57), the Peacekeeper, in `peaceful-reach.ts`, with the law in
+`ceasefires.ts` and Broker Peace in `summit.ts`:
+
+- **The Weapon is asked for as the harm is chosen**, ahead of the action that does it: a battle at
+  its defender, a volley of Galactic Rifles at the cluster fired into, a Martyr, a Warrior Golem, a
+  revolt by Incite Revolt, and Break World as the action is taken. Cancel gives the pip back where
+  nothing else has been done.
+- **It is spent then**, so a battle given up afterward, or one that misses, has cost it.
+- **A player with no Weapon to spend is not offered harm there.** The laws' `mayHarm` hook says so,
+  as it does for an Armistice, and the map's hover says who has one.
+- **From wherever a Weapon may be spent**: the slots, then the cards that hold resources, the Pirate
+  Hoard among them. Arsenal Keepers' Weapons and the Imperial Trust's are frozen, so they cannot
+  pay.
+- **Loyal Marines pay with any resource**, as the card lets its holder spend any as a Weapon.
+- **Hits on one's own side in an attack on Blight** are free, on Imperial ships too, as the attack
+  was on Blight.
+- **No harm to end a Ceasefire**: a Crisis, a piece ceded in a Summit or replaced by a card, and a
+  piece returned as its gate goes out of play.
+- **Empire Balks at Peace** is asked on the map, as a cluster is. **Peace Dividends** pays everyone
+  at once.
+- **Broker Peace is open to whoever has the floor.** With 2 systems of their own it is done at once.
+  If not, they ask a Rival for their consent or return them a Favor, one Rival at a time. Favors go
+  back only once enough have agreed, so a failure costs none. Asking anyone uses the turn on the
+  floor, and nobody is asked twice.
+- **It may also be an item of a deal** between two players, tested once the items before it are
+  done. Return Favors cannot force it.
+- **Arms Interest** is Build (Assemble), and in the Prelude fills a player's slots with Weapons. It
+  is printed twice.
+- **The failed side of the Act II card** takes Oath of Peace from whoever holds it, and sends
+  Arsenal Keepers to the Court deck if the Peacekeeper still has it. The Weapons on it go to the
+  supply.
+- **On the screen:** a Peace or War token stands by each gate. The Weapon is a question with the
+  resources that pay as tiles. A row or button for harm that is no battle says that it costs one. In
+  the Summit, Broker Peace lists who controls how many systems there, with Ask and Return 1 Favor.
+- **Saves:** `peaceful-setup.json`, `peaceful-ceasefire.json`, `peaceful-broker.json`,
+  `peaceful-consent.json`, `peaceful-balk.json`, `peaceful-dividends.json`, `peaceful-arms.json`,
+  `peaceful-one.json` and `peaceful-both.json`, games of three with no option.
 
 ## 5. The Act II Resolution cards
 
@@ -1772,7 +1810,7 @@ Broken World token makes each player Provoke Outrage of that planet's type. No c
 4. **Six tokens, six broken planets** across Acts II and III, as the tokens are two-sided. The
    Act II build did not hold to six, and does from PR L3. The reference does not.
 5. **Break World is harm at its planet**, for Empathy for All (the FAQ), as built in PR L12, and for
-   Ceasefires, whose PR is to read the Hammer's break as harm. Planet-Eater Loose's is nobody's.
+   Ceasefires, as built in PR L13. Planet-Eater Loose's is nobody's.
 6. **The Act II objective ends with its act**, from rules version 43
    (`BREAKER_ENDS_WITH_ACT_TWO_FROM`). Before it, a player who had been the Planet Breaker went on
    taking Hammer Fragments in Act III, 1 each to their new fate's objective, and a planet they broke
@@ -1947,8 +1985,9 @@ Accords to the rules booklet.
    Weapon cannot harm there, and the map says why.
 3. **Spared**: the harming player's own pieces, and Blight. Imperial and Free pieces are not.
 4. **Not settled: a player with Weapon Outrage.** Outrage stops a resource's Prelude use, and this
-   is not that. Default: they may pay.
-5. **The reference lets Loyal Marines pay with any resource.** The fate's PR reads that card.
+   is not that. Default: they may pay, and as built they do.
+5. **Loyal Marines pay with any resource**, in the reference and as built. The card lets its holder
+   spend any resource as a Weapon.
 6. **"The Policy is War"** is either War card, Act II's or the Steward's Authority one. The
    reference tests the first alone, so its edict is dead beside a Steward. The Empire controls a
    system that has a fresh Imperial ship. One cluster at most each time, and the First Regent may
@@ -1956,7 +1995,7 @@ Accords to the rules booklet.
 7. **Peace Dividends** pays for gates as for planets, by control for objectives. A Regent who is
    not First Regent is paid nothing for the Empire's systems.
 8. **Broker Peace** is open to any player. If the players willing cannot reach 2 systems, the
-   cluster stays at War.
+   cluster stays at War, and no Favor is returned.
 9. **The two-player step is done.**
 
 **Screens.** A Peace or War token in each gate (the art exists). The Weapon a battle will cost.
@@ -2332,6 +2371,7 @@ and the FAQ decide. These are kept different:
 | Rebuke of the Empaths, short of Psionic | Paid in turn order. | The initiative holder chooses (FAQ). |
 | Return Favors for a Rival's Forgive of the caller | Not offered. | For 1 Favor, as any other item. |
 | Empire Balks at Peace | Reads the Act II War card alone. | Either War card. |
+| Ceasefires | Asked for a battle, and for the rivals' battles at Break World. | Every harm by a player, before it is done. |
 | Lords Gain Power | Clusters 6 to 1. | Clusters 1 to 6. |
 | The Steward's setup and Oath of Peace | Tested on the Steward. | Tested on the player choosing. |
 | Incite Revolt under an Armistice | The system is withheld. | Members' ships are spared (FAQ). |

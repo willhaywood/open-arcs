@@ -397,6 +397,12 @@ its Witnesses stay on the map, and it has no Act III for the Pacifist. Empathy f
 Rebuke of the Empaths come only with the setup, and Itinerant Empaths only with that card, so no
 older game has any of them. An attack ends in the same action as before.
 
+Version 57 builds the Peacekeeper for Act III ([30](30-act-three.md) section 7.7) and applies their
+Act II Resolution card, both sides. A game under 56 or before goes on saying that card is not
+applied, keeps its Oath of Peace and Arsenal Keepers where they are, and has no Act III for the
+Peacekeeper. Ceasefires, Broker Peace and the two edicts come only with the setup, and Arms Interest
+only with that card, so no older game has any of them, and a battle asks what it did.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

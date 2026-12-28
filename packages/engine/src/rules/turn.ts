@@ -1166,7 +1166,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
     }
 
     /**
-     * Mining / Shipping Interest: top every open slot up. HRF falls back to *stealing* the
+     * Mining / Shipping / Arms Interest: top every open slot up. HRF falls back to *stealing* the
      * resource once the supply empties (`game-guilds.scala:77`), which is the card's second
      * sentence and easy to miss.
      */

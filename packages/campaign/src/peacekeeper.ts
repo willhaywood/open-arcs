@@ -1,6 +1,7 @@
 /**
  * The Peacekeeper (Fate 15, Act II): a fate drawn for Act II, who gives up Weapons, takes them out
- * of the galaxy's hands, and holds the worlds that make them (docs/28 section 3).
+ * of the galaxy's hands, and holds the worlds that make them (docs/28 section 3). Kept for Act III,
+ * it is `peaceful-reach.ts`.
  *
  *   - **Setup** (objective card, setup side): with two players, the Weapons on the Warlord box go
  *     back to the supply; clear all Outrage; provoke Weapon Outrage; gain Oath of Peace and Arsenal
@@ -70,6 +71,7 @@ import type { Action, Ambition, Continue, FactionId, GameState, Resource, RuleRe
 
 import { controls } from './control.js'
 import { applyEffects } from './effects.js'
+import type { Effect } from './effects.js'
 import type { FateAct } from './fate-acts.js'
 import { replenishNext } from './replenish.js'
 import { campaignState, withCampaignState } from './state.js'
@@ -131,8 +133,8 @@ export function arsenalFrozen(state: GameState, faction: FactionId): readonly { 
 
 /**
  * For the `cardLost` hook: Arsenal Keepers lost to its holder's Weapon Outrage, the one way a
- * protected card leaves play (p27). "If the card is discarded, its resources return to the supply"
- * (base rulebook p17). Undefined for any other card.
+ * protected card leaves play (p27) but for the failed side of the Resolution card. "If the card is
+ * discarded, its resources return to the supply" (base rulebook p17). Undefined for any other card.
  */
 export function arsenalLost(state: GameState, faction: FactionId, card: string): GameState | undefined {
   if (card !== ARSENAL_KEEPERS) return undefined
@@ -349,7 +351,7 @@ function performOathResume(state: GameState, action: Action): RuleResult {
 // --- Setup ---------------------------------------------------------------------------------------
 
 /** "With 2 players, return all Weapons in the Warlord ambition box to the supply." */
-function emptyWarlordBox(state: GameState): GameState {
+export function emptyWarlordBox(state: GameState): GameState {
   if (state.factions.length !== 2) return state
   const boxes = ResourceSlot.ambitionBoxes()
   const weapons = state.resources.contents.has(boxes) ? contentsOf(state.resources, boxes).filter(isWeapon) : []
@@ -408,6 +410,21 @@ export function peacekeeperScore(state: GameState, faction: FactionId): { by: nu
 }
 
 /**
+ * Arsenal Keepers into the Court deck, and the Weapons on it back to the supply, or whoever secures
+ * it next would have them. The step says only the first: a game begun before it was applied has it
+ * in its log.
+ */
+const keepersToDeck = (faction: FactionId): Effect => ({
+  kind: 'custom',
+  text: 'add Arsenal Keepers to the Court deck',
+  cards: [ARSENAL_KEEPERS],
+  apply: (s) =>
+    applyEffects(arsenalLost(s, faction, ARSENAL_KEEPERS) ?? s, faction, 'peacekeeper', [
+      { kind: 'to-court-deck', cards: [ARSENAL_KEEPERS], named: 'Arsenal Keepers' },
+    ]),
+})
+
+/**
  * The Peacekeeper in Act II: its setup, its count at each chapter's end, and its Resolution card
  * (`f15-04`).
  */
@@ -419,9 +436,7 @@ export const PEACEKEEPER_ACT_TWO: FateAct = {
       ? [{ kind: 'to-court-deck', cards: ['f15-05', 'f15-06'], named: 'the 2 Arms Interests' }]
       : [
           { kind: 'scrap', cards: [OATH_OF_PEACE], named: 'Oath of Peace' },
-          ...(hasGuild(state, faction, ARSENAL_KEEPERS)
-            ? [{ kind: 'to-court-deck' as const, cards: [ARSENAL_KEEPERS], named: 'Arsenal Keepers' }]
-            : []),
+          ...(hasGuild(state, faction, ARSENAL_KEEPERS) ? [keepersToDeck(faction)] : []),
         ],
 }
 

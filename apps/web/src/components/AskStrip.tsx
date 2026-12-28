@@ -13,7 +13,7 @@
 
 import type { Action, ColorId, Continue, FactionId, GameState, SystemId } from '@arcs/engine'
 import { parseFigureId } from '@arcs/engine'
-import { empathyProvokes, harmOutsideProvokes, harmedProvokes } from '@arcs/campaign'
+import { empathyProvokes, endsCeasefire, harmOutsideProvokes, harmedProvokes } from '@arcs/campaign'
 
 import { playerName } from '../names.js'
 import { store } from '../store.js'
@@ -32,7 +32,8 @@ function categoryClass(type: string): string {
 }
 
 /**
- * Campaign: what a Martyr on offer would provoke, to read before it is taken, and by which laws.
+ * Campaign: what a Martyr on offer would cost and provoke, to read before it is taken, and by which
+ * laws: a Weapon in a cluster at Peace, and Outrage.
  */
 export function martyrWarning(
   state: GameState | undefined,
@@ -43,12 +44,15 @@ export function martyrWarning(
   const s = action['system'] as SystemId
   const owner: ColorId = parseFigureId(String(action['victim'])).color
   const types = harmedProvokes(state, faction, [owner], s)
-  if (types === undefined) return undefined
+  const peace = endsCeasefire(state, action) !== undefined
+  if (types === undefined && !peace) return undefined
   const laws = [
+    ...(peace ? ['Ceasefires'] : []),
     ...(empathyProvokes(state, faction, s) === undefined ? [] : ['Empathy for All']),
     ...(harmOutsideProvokes(state, faction, [owner], s) === undefined ? [] : ['Feudal Law']),
   ]
-  return { text: ` — Outrage: ${types.join(', ')}`, laws: laws.join(' and ') }
+  const text = `${peace ? ' — costs 1 Weapon' : ''}${types === undefined ? '' : ` — Outrage: ${types.join(', ')}`}`
+  return { text, laws: laws.join(' and ') }
 }
 
 export function AskStrip({

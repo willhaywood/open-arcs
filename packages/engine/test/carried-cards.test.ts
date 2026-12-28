@@ -156,6 +156,7 @@ describe('the printings, as cards', () => {
       ...['bc13', 'bc22'],
       ...['f03-22'],
       ...['f04-09'],
+      ...['f15-05', 'f15-05'],
     ])
     // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
     // Caretaker's four Unstable cards and the Believer's Plot to Kidnap are each a card of its own.

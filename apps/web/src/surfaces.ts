@@ -290,6 +290,9 @@ const MAP = [
   'rifles/roll',
   'vox/uprising',
   'vox/uprising-place',
+  // Campaign: the cluster the First Regent turns to War by Empire Balks at Peace, or none.
+  'campaign/balk',
+  'campaign/balk-none',
   'turn/gates-place',
   'turn/ships-place',
   /*
@@ -578,6 +581,9 @@ const MODAL = [
   // Campaign: who gains a Psionic of the few left, by Rebuke of the Empaths (`nonviolence.ts`). A
   // short list of players.
   'campaign/rebuke-gain',
+  // Campaign: the Weapon that harm in a cluster at Peace costs, asked before the harm is done,
+  // drawn as the tokens (`ceasefires.ts`).
+  'campaign/end-ceasefire',
   /*
    * Campaign: the Caretaker's two grand ambitions (`consume-lore.ts`), asked once the declared ones
    * are scored: the lore card to scrap, drawn as the cards, and the Golem, drawn as the tokens. And
@@ -735,6 +741,11 @@ const SUMMIT = [
   'campaign/summit-forbid',
   // The Magnate's export at the floor, and the three resources it discards.
   'campaign/summit-export',
+  // Broker Peace at the floor, whose consent it asks for, their answer, and giving it up.
+  'campaign/summit-broker',
+  'campaign/summit-broker-ask',
+  'campaign/summit-broker-answer',
+  'campaign/summit-broker-drop',
 ]
 
 /**

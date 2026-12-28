@@ -60,6 +60,7 @@ import { FATE } from './fates.js'
 import { mayResettleFlagship, resettleFlagshipAsk } from './flagship-resettle.js'
 import { isShiplike } from './flagship.js'
 import { clusterResources } from './setup.js'
+import { scrapStrayOath } from './peacekeeper.js'
 import { ACT_NAME, CHAPTERS_IN_ACT, PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { Act, EventStep } from './state.js'
 import { pause } from './steps.js'
@@ -169,7 +170,9 @@ export function performActSetup(state: GameState): RuleResult {
   // A game begun before the Advocate's Resolution card was applied keeps the edict, which does
   // nothing without them (`edict-order.ts`).
   const scrapped = resolutionApplies('advocate', 2, state.rulesVersion) ? scrapDemand(turned) : turned
-  return { state: dealActCourt(wakeAtSetup(scrapped, act)), continue: C.then(ActBlight('gates')) }
+  // Oath of Peace says the same of itself, and an older game left it with its holder.
+  const sworn = resolutionApplies('peacekeeper', 2, state.rulesVersion) ? scrapStrayOath(scrapped) : scrapped
+  return { state: dealActCourt(wakeAtSetup(sworn, act)), continue: C.then(ActBlight('gates')) }
 }
 
 const piecesIn = (state: GameState, s: SystemId): ReturnType<typeof parseFigureId>[] =>

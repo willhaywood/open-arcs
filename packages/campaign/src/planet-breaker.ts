@@ -439,7 +439,7 @@ export function preparePlanets(state: GameState, faction: FactionId): SystemId[]
 }
 
 /** The pieces a break of `s` destroys, every color's. */
-function breakable(state: GameState, s: SystemId): FigureId[] {
+export function breakable(state: GameState, s: SystemId): FigureId[] {
   return contentsOf(state.figures, Location.system(s)).filter((id) => BREAKS.includes(parseFigureId(id).piece))
 }
 

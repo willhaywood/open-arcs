@@ -28,6 +28,7 @@ import type { StandardAction, Suit } from './cards.js'
 import { CardLocation, Location, parseFigureId } from './ids.js'
 import type { FactionId } from './ids.js'
 import {
+  ARMS_INTEREST,
   CARTELS,
   ELDER_BROKER,
   FARSEERS,
@@ -148,6 +149,7 @@ const DISCARD_TO_ACT: readonly string[] = [
   SILVER_TONGUES,
   MINING_INTEREST,
   SHIPPING_INTEREST,
+  ARMS_INTEREST,
   ...CARTELS.map(([cartel]) => cartel),
   GATEKEEPERS,
   ...PLACES_SHIPS,
@@ -368,10 +370,11 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
   const farseers = held(FARSEERS)
   if (farseers !== undefined) out.push({ kind: 'farseers', card: farseers })
 
-  // Mining / Shipping Interest — top every open slot up with one resource.
+  // Mining / Shipping / Arms Interest — top every open slot up with one resource.
   for (const [interest, resource] of [
     [MINING_INTEREST, 'Material'],
     [SHIPPING_INTEREST, 'Fuel'],
+    [ARMS_INTEREST, 'Weapon'],
   ] as const) {
     const card = held(interest)
     if (card !== undefined && openSlots(state.resources, slotsOf(state, faction)).length > 0) {

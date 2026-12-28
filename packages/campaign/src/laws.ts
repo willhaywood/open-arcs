@@ -117,6 +117,7 @@ import { endsImperialRun, imperialMoves } from './movement.js'
 import { imperialFighting, regentAttack } from './regent-battle.js'
 import { heroOnDeclare } from './peoples-hero.js'
 import { stoneOnDeclare } from './stone-speakers.js'
+import { ceasefireForbids } from './ceasefires.js'
 import { fairRaid } from './judge.js'
 import { liaisonPreludes } from './liaisons.js'
 import { blightkinCount, seedReady } from './naturalist.js'
@@ -627,6 +628,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * Passages & The Twisted Passage: no player harms a Rival in the map's center (`passages.ts`).
    *
+   * Ceasefires: nobody harms a Rival, the Empire or the Free States in a cluster at Peace without a
+   * Weapon to spend (`ceasefires.ts`).
+   *
    * Freedom Fighters' Incite Revolt takes no notice of the Truce, and asks `despite` it. The rest
    * here still protects (`freedom-for-all.ts`).
    */
@@ -635,6 +639,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Not a law: a Witness "cannot be harmed", and there is no battle where there is nothing else
     // of the Pacifist's (`pacifist.ts`).
     if (onlyWitnesses(state, target, s)) return false
+    // Ceasefires: harm in a cluster at Peace costs a Weapon, which is asked for as the harm is
+    // chosen (`ceasefires.ts`).
+    if (ceasefireForbids(state, attacker, target, s)) return false
     const truce = despite !== 'truce'
     if (target === 'empire') return !truce || !isRegent(state, attacker) || ignoresTruce(state, attacker)
     // Book of Liberation: "You cannot harm Free buildings." The Free States have no other pieces.

@@ -11,7 +11,10 @@
  *   - **Forgive**: a rival's Outrages, each for a Psionic given to them, by the kept Pacifist's
  *     Reconcile with the Outraged.
  *   - **The floor** — a rival to deal with, or a pass. The Magnate may also export there, and
- *     choose the three resources to discard.
+ *     choose the three resources to discard. With the kept Peacekeeper's Peace Accords in play,
+ *     any player may Broker Peace there.
+ *   - **Broker Peace**: a cluster and the players who control its systems, each to ask or to return
+ *     a Favor to; and for one asked, the same table and their answer.
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
  *     a cross to take it back out, and what could be added. The rival answers the same sheet,
  *     with Accept and Refuse under it.
@@ -30,7 +33,7 @@
  * view draws is a labelled button, not a dead game. Draggable, to see the map a deal is about.
  */
 
-import { MONOPOLIES, campaignState, consentOf, consentsOf, favorsOf, standing } from '@arcs/campaign'
+import { MONOPOLIES, TO_BROKER, campaignState, consentOf, consentsOf, controlledIn, favorsOf, standing } from '@arcs/campaign'
 import type { Deal, SummitItem } from '@arcs/campaign'
 import { courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
@@ -372,6 +375,60 @@ function Forced({ state, action }: { state: GameState; action: Action }): JSX.El
   )
 }
 
+/**
+ * Broker Peace: the cluster's War token, and whoever controls a system of it, with how many and
+ * whether they have agreed. The broker has a button to ask each of the others and one to return
+ * them a Favor. `actions` are the broker's answers, or those of a Rival asked, which are not drawn
+ * here.
+ */
+export function Broker({ state, actions }: { state: GameState; actions: readonly Action[] }): JSX.Element {
+  const first = actions[0]!
+  const answering = first.type === 'campaign/summit-broker-answer'
+  const broker = first[answering ? 'broker' : 'faction'] as FactionId
+  const cluster = Number(first['cluster'])
+  const names = (key: string): readonly string[] => (first[key] as readonly string[] | undefined) ?? []
+  // An offer to return a Favor carries who it would add, so those paid for are read off its others.
+  const bought = names('bought').filter((f) => first.type !== 'campaign/summit-broker' || f !== first['rival'])
+  const said = (f: FactionId): string => {
+    if (f === broker) return answering ? 'Asks for your consent' : 'You'
+    if (names('agreed').includes(f)) return 'Consents'
+    if (bought.includes(f)) return answering ? 'Consents, for a Favor' : 'Consents, for 1 Favor returned'
+    if (names('refused').includes(f)) return 'Refused'
+    return answering && f === first['faction'] ? 'You' : ''
+  }
+  const there = state.factions.filter((f) => f === broker || controlledIn(state, [f], cluster) > 0)
+  return (
+    <div className="sm-broker">
+      <img src={asset('game-assets/figure/ceasefire-war.webp')} alt={`Cluster ${cluster}, at War`} />
+      <div className="sm-options">
+        {there.map((f) => {
+          const n = controlledIn(state, [f], cluster)
+          return (
+            <div key={f} className="sm-broker-row">
+              <Who faction={f} />
+              <span>
+                {n} system{n === 1 ? '' : 's'}
+              </span>
+              <span className="sm-broker-said">{said(f)}</span>
+              {actions
+                .filter((a) => !answering && a['rival'] === f)
+                .map((a) => (
+                  <button key={a.type} type="button" className="sm-add" title={String(a['label'] ?? '')} onClick={() => store.apply(a)}>
+                    {a.type === 'campaign/summit-broker-ask' ? 'Ask' : 'Return 1 Favor'}
+                  </button>
+                ))}
+            </div>
+          )
+        })}
+        <p className="sm-note">
+          Cluster {cluster} turns to Peace with the consent of players who control {TO_BROKER} of its systems between them. A
+          Favor is returned only once it does.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 type Ask = Extract<Continue, { kind: 'ask' }>
 
 /**
@@ -397,6 +454,15 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const exports = all('campaign/summit-export')
   const exportIn = exports.find((a) => (a['picked'] as readonly string[]).length === 0)
   const exportPicks = exports.filter((a) => a !== exportIn)
+  // Broker Peace: each cluster at the floor, then whose consent to have, and the answer of one
+  // asked.
+  const brokers = all('campaign/summit-broker')
+  const brokerIn = brokers.filter((a) => a['rival'] === undefined)
+  const brokering = [...all('campaign/summit-broker-ask'), ...brokers.filter((a) => a['rival'] !== undefined)]
+  const brokerDrop = one('campaign/summit-broker-drop')
+  const answers = all('campaign/summit-broker-answer')
+  const agree = answers.find((a) => a['consents'] === true)
+  const disagree = answers.find((a) => a['consents'] !== true)
   const adds = all('campaign/summit-add')
   const drop = one('campaign/summit-drop')
   const propose = one('campaign/summit-propose')
@@ -424,6 +490,10 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     ...pardons,
     ...deals,
     ...exports,
+    ...brokers,
+    ...brokering,
+    brokerDrop,
+    ...answers,
     pass,
     ...adds,
     ...takes.values(),
@@ -441,7 +511,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const others = cont.actions.filter((a) => !drawn.has(a))
 
   // The commit of whichever view this is. At most one is ever offered.
-  const commit = call ?? negotiate ?? propose ?? accept ?? consent ?? allow
+  const commit = call ?? negotiate ?? propose ?? accept ?? consent ?? allow ?? agree
   const seats = state.factions.length
 
   return (
@@ -505,6 +575,19 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
           ))}
         </div>
       ) : null}
+
+      {brokerIn.length > 0 ? (
+        <div className="sm-options">
+          {brokerIn.map((a) => (
+            <button key={String(a['cluster'])} type="button" className="sm-option" onClick={() => store.apply(a)}>
+              <img className="sm-option-token" src={asset('game-assets/figure/ceasefire-peace.webp')} alt="" />
+              {String(a['label'] ?? 'Broker Peace')}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {brokering.length > 0 || answers.length > 0 ? <Broker state={state} actions={brokering.length > 0 ? brokering : answers} /> : null}
 
       {exportIn !== undefined ? (
         <div className="sm-options">
@@ -570,7 +653,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
             {String(a['label'] ?? 'Cancel')}
           </button>
         ))}
-        {[drop, refuse, withhold, forbid, pass].map((a) =>
+        {[drop, refuse, withhold, forbid, brokerDrop, disagree, pass].map((a) =>
           a === undefined ? null : (
             <button key={a.type} className="da-ghost" onClick={() => store.apply(a)}>
               {String(a['label'] ?? a.type)}

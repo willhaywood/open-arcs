@@ -307,6 +307,21 @@ export {
   mayForgive,
   psionicToGive,
 } from './nonviolence.js'
+// The Peacekeeper kept for Act III: Ceasefires, and what a cluster at Peace costs to harm.
+export {
+  CEASEFIRES,
+  PEACE_ACCORDS,
+  TO_BROKER,
+  brokerable,
+  brokeredBetween,
+  controlledIn,
+  endsCeasefire,
+  peaceAt,
+  peaceful,
+  warring,
+  weaponsToSpend,
+} from './ceasefires.js'
+export { EMPIRE_BALKS_AT_PEACE, PEACEKEEPER_ACT_THREE, PEACE_DIVIDENDS, balksAt, dividendsFor } from './peaceful-reach.js'
 export { HEGEMON_ACT_THREE, hostingBanners, hostsReady, manipulable, pacifiable } from './happy-hosts.js'
 // The Partisan kept for Act III, and the cards their Act II Resolution card carries there.
 export { PARTISAN_ACT_THREE, sowable } from './sower.js'

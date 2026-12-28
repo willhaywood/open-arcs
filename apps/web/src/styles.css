@@ -6571,6 +6571,10 @@ button {
   gap: 8px;
   margin-bottom: 4px;
 }
+/* One list under another keeps the rows evenly apart. */
+.sm-options + .sm-options {
+  margin-top: 8px;
+}
 .sm-option {
   display: flex;
   align-items: center;
@@ -6623,6 +6627,35 @@ button {
   width: 150px;
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+/* Broker Peace: the cluster's token, by a row for each player who controls a system there. */
+.sm-broker {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.sm-broker > img {
+  width: 64px;
+}
+.sm-broker .sm-options {
+  flex: 1;
+  min-width: 0;
+}
+.sm-broker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.sm-broker-said {
+  margin-right: auto;
+  color: var(--muted);
+}
+.sm-option-token {
+  width: 22px;
+  height: 22px;
 }
 /* Under the deal's sheet, whose consent it waits for. */
 .sm-consent {

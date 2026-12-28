@@ -314,6 +314,13 @@ describe('the campaign\'s own asks', () => {
     // The Pacifist's: who gains the last of the Psionic, and Forgive in the Call to Order.
     expect(lone('campaign/rebuke-gain')).toBe('modal')
     for (const type of ['summit-pardon', 'summit-forgive']) expect(lone(`campaign/${type}`), type).toBe('summit')
+    // The Peacekeeper's: the Weapon that harm in a cluster at Peace costs, the cluster Empire Balks
+    // at Peace turns to War, on the map, and Broker Peace, in the Summit.
+    expect(lone('campaign/end-ceasefire')).toBe('modal')
+    for (const type of ['balk', 'balk-none']) expect(lone(`campaign/${type}`), type).toBe('map')
+    for (const type of ['summit-broker', 'summit-broker-ask', 'summit-broker-answer', 'summit-broker-drop']) {
+      expect(lone(`campaign/${type}`), type).toBe('summit')
+    }
     // The Founder's Incite Revolt: the system it rises in, on the map.
     expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.

@@ -268,6 +268,12 @@ export type SummitItem =
    * play, a kept Pacifist's (`nonviolence.ts`).
    */
   | { readonly kind: 'forgive'; readonly from: FactionId; readonly to: FactionId; readonly resource: Resource }
+  /**
+   * Broker Peace: a cluster at War is turned to Peace, as the two control 2 of its systems between
+   * them. It is `from`'s, who controls the more of it. Only with Peace Accords in play, a kept
+   * Peacekeeper's (`ceasefires.ts`).
+   */
+  | { readonly kind: 'peace'; readonly from: FactionId; readonly to: FactionId; readonly cluster: number }
   /** Invite to Empire: `from`, the First Regent, makes the outlaw `to` a regent. */
   | { readonly kind: 'invite'; readonly from: FactionId; readonly to: FactionId }
   /**
@@ -595,6 +601,11 @@ export interface CampaignState {
    * as in every game without one.
    */
   readonly conspiracies: Conspiracies | undefined
+  /**
+   * The clusters at Peace, from a kept Peacekeeper's setup on (`ceasefires.ts`). Every other is at
+   * War. Undefined until then, as in every game begun before it was built.
+   */
+  readonly peaceful: readonly number[] | undefined
 }
 
 /** A Conspiracy face down in an ambition box. */
@@ -835,6 +846,7 @@ const NOT_STARTED: CampaignState = {
   commonwealth: undefined,
   passages: undefined,
   conspiracies: undefined,
+  peaceful: undefined,
 }
 
 /**

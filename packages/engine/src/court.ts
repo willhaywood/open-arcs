@@ -43,6 +43,11 @@ export const SILVER_TONGUES = 'bc20'
 export const FARSEERS = 'bc17'
 export const MINING_INTEREST = 'bc02'
 export const SHIPPING_INTEREST = 'bc09'
+/**
+ * The Peacekeeper's Arms Interest (docs/30 section 5.2), Mining Interest's twin for Weapons. It is
+ * printed twice, f15-05 and 06.
+ */
+export const ARMS_INTEREST = 'f15-05'
 export const MATERIAL_CARTEL = 'bc03'
 export const FUEL_CARTEL = 'bc06'
 /** The Magnate's three Cartels with no base card (docs/27 section 4). */
@@ -507,6 +512,7 @@ function printing(id: string, of: string): CourtCard {
 const lesserRegent = guild(LESSER_REGENT, 'Lesser Regent', 'Psionic', 2)
 const rogueAdmirals = guild(ROGUE_ADMIRALS, 'Rogue Admirals', 'Weapon', 2)
 const psionicLiaisons = guild(PSIONIC_LIAISONS, 'Psionic Liaisons', 'Psionic', 2)
+const armsInterest = guild(ARMS_INTEREST, 'Arms Interest', 'Weapon', 2)
 
 /**
  * Guild cards a Resolution card carries into the next act (docs/27 section 2.3, docs/30 section
@@ -584,6 +590,9 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   guild(PROSPECTORS, 'Prospectors', 'Material', 0),
   // The Pacifist's (f14-04), into Act III: the Advocate's card, printed again.
   { ...psionicLiaisons, id: 'f14-05', printingOf: PSIONIC_LIAISONS },
+  // The Peacekeeper's (f15-04), into Act III. The other side carries Arsenal Keepers, above.
+  armsInterest,
+  { ...armsInterest, id: 'f15-06', printingOf: ARMS_INTEREST },
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
