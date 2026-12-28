@@ -58,7 +58,16 @@ export {
   SetupModule,
   StartSetup,
 } from './rules/setup.js'
-export { BARDS_SURPASS_OR_PIVOT_FROM, CheckSeize, StartChapter, StartRound, TurnModule, goBack } from './rules/turn.js'
+export {
+  BARDS_SURPASS_OR_PIVOT_FROM,
+  CheckSeize,
+  PASS_SKIPS,
+  StartChapter,
+  StartRound,
+  TurnModule,
+  goBack,
+  startsPassSkips,
+} from './rules/turn.js'
 export {
   ARRANGE_MOVE_CAP,
   ARRANGE_ON_GAIN_FROM,

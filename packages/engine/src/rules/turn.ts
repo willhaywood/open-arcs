@@ -134,6 +134,30 @@ const Lead = (faction: FactionId, card: string, suit: Suit): Action => ({
 })
 const Pass = (faction: FactionId): Action => ({ type: 'turn/pass', faction, label: 'Pass' })
 
+/**
+ * The mark on the first lead or pass of a game, from which a pass gives the initiative marker to
+ * the next clockwise player who has any cards in hand, as 5.1.2 says (issue #242).
+ *
+ * It used to stop at the next seat, cards or none. A player with none passed again at once, so the
+ * same player led, but in the campaign a Partisan stopped at advanced their objective for it. A
+ * game recorded then has no mark in its journal, so it replays as it was played, and its next lead
+ * or pass carries one: a game in progress goes over to the rule there, on every player's copy.
+ * No rules version could do that, as a game keeps the one it began under (docs/11 section 7).
+ */
+export const PASS_SKIPS = 'passSkips'
+
+/** `action`, a lead or a pass on offer, with the mark if no lead or pass has carried it yet. */
+const marked = (state: GameState, action: Action): Action =>
+  state.passSkips === true ? action : { ...action, [PASS_SKIPS]: true }
+
+/** Whether `action` is the lead or pass a game goes over to the rule at. */
+export const startsPassSkips = (state: GameState, action: Action): boolean =>
+  state.passSkips !== true && action[PASS_SKIPS] === true
+
+/** The state a lead or a pass is made in: the rule holds for it if it carries the mark. */
+const withPassSkips = (state: GameState, action: Action): GameState =>
+  startsPassSkips(state, action) ? { ...state, passSkips: true } : state
+
 const FollowMain = (faction: FactionId): Action => ({ type: 'turn/follow-main', faction })
 const Surpass = (faction: FactionId, card: string): Action => ({
   type: 'turn/surpass',
@@ -414,7 +438,7 @@ function performLeadMain(state: GameState, faction: FactionId): RuleResult {
   )
   return {
     state: { ...state, current: faction },
-    continue: C.ask(faction, [...options, Pass(faction)], `${faction} leads`),
+    continue: C.ask(faction, [...options, Pass(faction)].map((a) => marked(state, a)), `${faction} leads`),
   }
 }
 
@@ -1937,6 +1961,13 @@ function performEndRound(state: GameState): RuleResult {
 
 // --- pass -----------------------------------------------------------------
 
+/** Who a pass by `faction` gives the initiative marker to (`PASS_SKIPS`). */
+function passesTo(state: GameState, faction: FactionId): FactionId {
+  if (state.passSkips !== true) return nextInOrder(state, faction) ?? faction
+  const [, ...others] = rotateTo(state.initiativeOrder, faction)
+  return others.find((f) => hand(state, f).length > 0) ?? faction
+}
+
 function performPass(state: GameState, faction: FactionId): RuleResult {
   const holdingCards = factionsWithCards(state)
   const passed = hand(state, faction).length > 0 ? state.passed + 1 : state.passed
@@ -1953,7 +1984,7 @@ function performPass(state: GameState, faction: FactionId): RuleResult {
   // cards; ours discarded the claim, so a rival seizing and anyone passing afterwards lost
   // the seize entirely — 1419 claims across 40 driven games. `seized` is cleared where it is
   // consumed, at end of round.
-  const next = nextInOrder(state, faction) ?? faction
+  const next = passesTo(state, faction)
   const order = rotateTo(state.factions, next)
   // 5.1.2: a pass ends the round, so the played cards go and the Unions' held cards arrive.
   const ended = endRoundHousekeeping({ ...state, log })
@@ -2001,7 +2032,7 @@ export const TurnModule: RuleModule = {
         return performLeadMain(state, action['faction'] as FactionId)
       case 'turn/lead':
         return performLead(
-          state,
+          withPassSkips(state, action),
           action['faction'] as FactionId,
           action['card'] as string,
           action['suit'] as Suit,
@@ -2213,7 +2244,7 @@ export const TurnModule: RuleModule = {
       case 'round/end':
         return performEndRound(state)
       case 'turn/pass':
-        return performPass(state, action['faction'] as FactionId)
+        return performPass(withPassSkips(state, action), action['faction'] as FactionId)
       case 'chapter/check-end':
         return performCheckChapterEnd(state)
       default:

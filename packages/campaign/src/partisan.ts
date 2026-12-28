@@ -15,7 +15,8 @@
  * Rulings and readings, each in docs/23 section 24:
  *   - Getting the initiative is the marker coming to the Partisan from another player: at a
  *     round's end (a seize, or the highest card of the lead suit) or by a rival's pass. Keeping it
- *     through a round's end is not getting it (the official FAQ).
+ *     through a round's end is not getting it (the official FAQ). A pass skips a player with no
+ *     cards in hand, so a Partisan with none does not get it (issue #242).
  *   - Warlord is blocked by Weapon Outrage (the card), Tyrant by none (the FAQ), Keeper by Relic,
  *     Empath by Psionic, and Tycoon by Material or Fuel, either one.
  *   - Partisan Seizing may Provoke Outrage with any type not yet Outraged, held or not.
@@ -45,6 +46,7 @@ import {
   place,
   CourtPile,
   provokeOutrage,
+  startsPassSkips,
 } from '@arcs/engine'
 import type { Action, Ambition, FactionId, GameState, Resource, RuleResult, Suit } from '@arcs/engine'
 
@@ -174,6 +176,37 @@ export function afterInitiative(before: GameState, result: RuleResult, advance: 
   const now = result.state.initiativeOrder[0]
   if (now !== who || was === who) return result
   return { ...result, state: advance(result.state, who, FOR_THE_INITIATIVE, 'getting the initiative') }
+}
+
+/**
+ * After a pass: as `afterInitiative`, and if it stopped at a Partisan with no cards in hand, where
+ * their marker should stand is noted. The marker is not theirs then: a pass gives it to a player
+ * with cards (rulebook 5.1.2, issue #242). Only a game recorded before the engine did so
+ * (`PASS_SKIPS`) has such a stop, and it replays with the advance it was played with.
+ */
+export function afterPass(before: GameState, result: RuleResult, advance: Advance): RuleResult {
+  const next = afterInitiative(before, result, advance)
+  const who = partisan(before)
+  if (next === result || who === undefined) return next
+  if (contentsOf(before.cards, CardLocation.hand(who)).length > 0) return next
+  const { markerOwed, objectives } = campaignState(before)
+  const owed = markerOwed?.[who] ?? objectives[who] ?? 0
+  return { ...next, state: withCampaignState(next.state, { markerOwed: { ...markerOwed, [who]: owed } }) }
+}
+
+/**
+ * Before a lead or a pass: if it is the one a game goes over to the rule at (`startsPassSkips`), a
+ * Partisan's marker goes back to where it should stand. Only in Act I, as the act's end settles
+ * what it is worth. An objective completed by such an advance is open again.
+ */
+export function rightMarker(state: GameState, action: Action, setBack: Advance): GameState {
+  const who = partisan(state)
+  const { markerOwed, objectives } = campaignState(state)
+  const owed = who === undefined ? undefined : markerOwed?.[who]
+  if (who === undefined || owed === undefined || state.act !== 1 || !startsPassSkips(state, action)) return state
+  const by = owed - (objectives[who] ?? 0)
+  const settled = withCampaignState(state, { markerOwed: undefined })
+  return by > 0 ? setBack(settled, who, by, 'getting the initiative with no cards in hand') : settled
 }
 
 // --- Partisan Seizing --------------------------------------------------------------------------

@@ -282,6 +282,13 @@ because a policy that prefers following never passes, and one that prefers passi
 reaches the seize decision (a seize is only offered *after* a follow). It needs a policy that
 does both — follow until someone seizes, then pass.
 
+**A pass goes to a player with cards.** Rulebook 5.1.2 gives the marker to the next clockwise player
+who has any cards in hand. Ours gave it to the next seat, and a player there with none passed again
+at once, so the same player led and only the log showed the stop. In the campaign it counted: a
+Partisan with no cards advanced their objective for a marker they should not have had (issue #242).
+A game in progress goes over to the rule at its next lead or pass (`PASS_SKIPS`,
+[11](11-persistence.md) section 7).
+
 **Initiative carries across chapters.** HRF sets the faction order once at setup (`:282`) and
 thereafter only rotates it on a transfer (`:2238`); a new chapter never resets it. Ours reset
 to seating order every chapter.

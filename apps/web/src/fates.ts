@@ -354,7 +354,7 @@ export interface ObjectiveMove {
 }
 
 const ADVANCED = /^(\S+) advanced their objective (\d+) for (.+): (\d+) to go$/
-/* The Conspirator's alone can go the other way. */
+/* The Conspirator's can go the other way, and a Partisan's as it is put right (issue #242). */
 const WENT_BACK = /^(\S+)'s objective went back (\d+) for (.+): (\d+) to go$/
 
 /** The marker moves among `lines`, in order. Any other line is skipped. */

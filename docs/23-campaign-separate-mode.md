@@ -1948,6 +1948,9 @@ saves rebuild byte for byte.
   It is counted when the marker moves, not at the seize. A seize earns nothing more than the
   marker it brings. A pass with no other player holding cards moves nothing, so earns nothing
   (the ArcsFates site).
+  *Corrected since (issue #242):* a pass skips a Partisan with no cards in hand, so it earns
+  nothing. It used to stop there and count. A game still in Act I has its marker put right at its
+  next lead or pass (docs/11 section 7).
 - **Tycoon counts Material and Fuel,** so Outrage for either blocks its advance. Keeper is blocked
   by Relic Outrage, Empath by Psionic.
 - **Partisan Seizing may provoke any type not yet Outraged,** held or not: the card asks only that
