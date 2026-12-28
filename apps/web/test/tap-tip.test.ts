@@ -59,11 +59,12 @@ describe("the touch screen's tip", () => {
     expect(layer('.tap-tip')).toBeGreaterThan(over)
   })
 
-  it("takes the place of the ambition chips' own, on touch screens only", () => {
+  it("takes the place of the ambition track's own, on touch screens only", () => {
     expect(styles).toMatch(
-      /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.amb-tip \{\s*display: none;\s*\}\s*\}/,
+      /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.amb-tip,\s*\.amb-card \{\s*display: none;\s*\}\s*\}/,
     )
-    expect(styles.match(/\.amb-tip \{\s*display: none;/g)).toHaveLength(1)
+    expect(styles.match(/\.amb-card \{\s*display: none;/g)).toHaveLength(1)
+    expect(styles).not.toMatch(/\.amb-tip \{\s*display: none;/)
   })
 })
 

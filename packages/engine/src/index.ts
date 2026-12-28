@@ -88,6 +88,8 @@ export {
   PHANTOM_AMBITION,
   ScoreAmbitions,
   afterDeclarePeek,
+  ambitionBonuses,
+  ambitionStandings,
   cartelDiscard,
   chapterAmbitionable,
   ambitionsForStrength,

@@ -11,6 +11,7 @@ import {
   ScoreAmbitions,
   ambitionsForStrength,
   advance,
+  ambitionStandings,
   chapterAmbitionable,
   contentsOf,
   defaultRegistry,
@@ -673,6 +674,49 @@ describe('scoring ambitions', () => {
     expect(out.state.power['yellow']).toBe(3)
     expect(out.state.power['blue']).toBe(3)
     expect(out.state.log.join(' ')).toContain('tied Empath')
+  })
+
+  describe('the standings, which the scoring pays by and the screens show', () => {
+    const says = (state: GameState): unknown[] =>
+      ambitionStandings(state, 'Empath').map((s) => [s.faction, s.value, s.place, s.power, s.cities])
+
+    it('are the most first, each with its place, its Power and what of it is for cities', () => {
+      const s = position([{ high: 6, low: 3 }, { high: 4, low: 2 }], 1)
+      expect(says(s)).toEqual([
+        ['yellow', 2, 'first', 12, 2],
+        ['blue', 1, 'second', 5, 0],
+      ])
+      const { power } = advance(s, ScoreAmbitions(), registry).state
+      expect([power['yellow'], power['blue'], power['red']]).toEqual([12, 5, 0])
+    })
+
+    it('have the same places and no Power for an ambition not declared', () => {
+      expect(says(position([], 0))).toEqual([
+        ['yellow', 2, 'first', 0, 0],
+        ['blue', 1, 'second', 0, 0],
+      ])
+    })
+
+    it('give those level for first the second place Power, and the next no place', () => {
+      const s = psionic(psionic(position([{ high: 6, low: 3 }], 0), 'blue', 2), 'red', 1)
+      expect(says(s)).toEqual([
+        ['yellow', 2, 'tied', 3, 0],
+        ['blue', 2, 'tied', 3, 0],
+        ['red', 1, undefined, 0, 0],
+      ])
+    })
+
+    it('give those level for second no place', () => {
+      expect(says(psionic(position([{ high: 6, low: 3 }], 2), 'red', 1))).toEqual([
+        ['yellow', 2, 'first', 6, 0],
+        ['red', 1, undefined, 0, 0],
+        ['blue', 1, undefined, 0, 0],
+      ])
+    })
+
+    it('are none where nobody counts anything', () => {
+      expect(says(psionic(psionic(position([{ high: 6, low: 3 }], 2), 'yellow', 0), 'blue', 0))).toEqual([])
+    })
   })
 
   /*

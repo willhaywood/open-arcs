@@ -688,25 +688,37 @@ function returnPile(
   return next
 }
 
+/** Power a mode gives a player as an ambition is scored, beside what a place pays (`ambitionBonuses`). */
+export interface AmbitionBonus {
+  readonly faction: FactionId
+  readonly power: number
+  /** What it is for, to go after "for". */
+  readonly why: string
+}
+
 /**
  * What a mode adds to each player as `ambition` is scored, placed or not (`RuleHooks.ambitionBonus`):
- * the campaign's Banners of Hegemony, on Warlord. Into `power` and `log`, after the places.
+ * the campaign's Banners of Hegemony, on Warlord.
  */
+export function ambitionBonuses(state: GameState, ambition: Ambition): readonly AmbitionBonus[] {
+  return state.factions.flatMap((faction) => {
+    // A player the ambition pays nothing takes none of its bonus either.
+    if (!scoresPower(state, faction, ambition)) return []
+    const got = state.hooks.ambitionBonus?.(state, faction, ambition)
+    return got === undefined || got.power === 0 ? [] : [{ faction, power: got.power, why: got.why }]
+  })
+}
+
+/** Those, into `power` and `log`, after the places. */
 function payBonuses(
   state: GameState,
   ambition: Ambition,
   power: Partial<Record<FactionId, number>>,
   log: string[],
 ): void {
-  const bonus = state.hooks.ambitionBonus
-  if (bonus === undefined) return
-  for (const f of state.factions) {
-    // A player the ambition pays nothing takes none of its bonus either.
-    if (!scoresPower(state, f, ambition)) continue
-    const got = bonus(state, f, ambition)
-    if (got === undefined || got.power === 0) continue
-    power[f] = (power[f] ?? 0) + got.power
-    log.push(`${f} gained ${got.power} power as ${ambition} was scored, for ${got.why}`)
+  for (const got of ambitionBonuses(state, ambition)) {
+    power[got.faction] = (power[got.faction] ?? 0) + got.power
+    log.push(`${got.faction} gained ${got.power} power as ${ambition} was scored, for ${got.why}`)
   }
 }
 
@@ -716,6 +728,86 @@ function payBonuses(
  */
 const cityBonus = (state: GameState, faction: FactionId): number =>
   (citiesInReserve(state, faction) < 2 ? 2 : 0) + (citiesInReserve(state, faction) < 1 ? 3 : 0)
+
+/** Where one player stands in an ambition, or the out-of-play resources do (`ambitionStandings`). */
+export interface Standing {
+  /** The player, or null for the out-of-play resources of two players. */
+  readonly faction: FactionId | null
+  readonly value: number
+  /** `tied` is level for first, which no one then takes. Undefined for a count that takes no place. */
+  readonly place: 'first' | 'tied' | 'second' | undefined
+  /**
+   * What the place pays, by the markers in the box: 0 with none there, and to the out-of-play
+   * resources.
+   */
+  readonly power: number
+  /** How much of it is bonus city Power. */
+  readonly cities: number
+  /**
+   * Why the place pays less than it does as a rule: the player's `leader`, a mode that pays a first
+   * place as `second` (`RuleHooks.firstPaysSecond`), or one that pays them `nothing`
+   * (`RuleHooks.scoresPower`).
+   */
+  readonly less: 'leader' | 'second' | 'nothing' | undefined
+}
+
+/**
+ * Where everyone stands in `ambition` as the table is now, the most first and those level in seat
+ * order. A count of nothing is left out. It is for an ambition every player is ranked in alone:
+ * `scoreAsOne` is for one scored for a group.
+ *
+ * `performScore` pays by it, and it changes nothing, so the screens show what the scoring will do.
+ *
+ * **The two-player phantom is ranked as a rival with no seat, spelled `null`.** p19 "Two-Player
+ * Scoring": the six out-of-play resources count *as if a third player had them*. So it competes on
+ * exactly the terms everyone else does. It can take first or second and deny a real player the
+ * Power, and the only thing it cannot do is receive any. `phantomHolding` is 0 above two players,
+ * where the entry is left out with every other 0.
+ */
+export function ambitionStandings(state: GameState, ambition: Ambition): readonly Standing[] {
+  const markers = state.declared.filter((d) => d.ambition === ambition).map((d) => d.marker)
+  const high = markers.reduce((n, m) => n + m.high, 0)
+  const low = markers.reduce((n, m) => n + m.low, 0)
+  const scores: { readonly faction: FactionId | null; readonly value: number }[] = [
+    ...state.factions.map((f) => ({ faction: f as FactionId | null, value: metric(state, f, ambition) })),
+    { faction: null, value: phantomHolding(state, ambition) },
+  ]
+    .filter((s) => s.value > 0)
+    .sort((a, b) => b.value - a.value)
+  const at = (value: number | undefined): number => scores.filter((s) => s.value === value).length
+  const max = scores[0]?.value
+  const leads = at(max) === 1
+  const runner = scores.find((s) => s.value !== max)?.value
+
+  const pays = (f: FactionId | null, place: Standing['place']): Pick<Standing, 'power' | 'cities' | 'less'> => {
+    const none = { power: 0, cities: 0 }
+    if (f === null || place === undefined || markers.length === 0) return { ...none, less: undefined }
+    // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`).
+    if (!scoresPower(state, f, ambition)) return { ...none, less: 'nothing' }
+    if (place === 'first') {
+      // Just (Elder, on Tyrant) and Violent (Warrior, on Empath) replace a first place outright
+      // with the second-place value. HRF reassigns `p` wholesale (game-common.scala:2397), which
+      // is what the card means by "don't get bonus city Power": the city bonus goes too.
+      if (demotesFirst(state, f, ambition)) return { power: low, cities: 0, less: 'leader' }
+      // A mode may pay a first place as second (`RuleHooks.firstPaysSecond`), the bonus gone too.
+      if (firstPaysSecond(state, f, ambition)) return { power: low, cities: 0, less: 'second' }
+      const cities = cityBonus(state, f)
+      return { power: high + cities, cities, less: undefined }
+    }
+    // Proud (Noble): "you only gain Power if you get first place (not tied)". A tie is explicitly
+    // not first place, so a Proud faction takes nothing from one, nor from second. Nor does a
+    // leader whose card gives nothing for second place (game-common.scala:2483), which a tie for
+    // first is.
+    const demoted = (place === 'second' || state.rulesVersion >= TIED_FIRST_IS_SECOND_FROM) && demotesFirst(state, f, ambition)
+    return demoted || hasTrait(state, f, 'Proud') ? { ...none, less: 'leader' } : { power: low, cities: 0, less: undefined }
+  }
+
+  return scores.map(({ faction, value }) => {
+    const place =
+      value === max ? (leads ? 'first' : 'tied') : leads && value === runner && at(runner) === 1 ? 'second' : undefined
+    return { faction, value, place, ...pays(faction, place) }
+  })
+}
 
 /** How an ambition scored for a group as one player comes out (`scoreAsOne`). */
 export interface GroupScore extends ScoringGroup {
@@ -829,6 +921,27 @@ function groupLines(ambition: Ambition, { name, total, first, pot, paid, ownWin 
   }
 }
 
+/**
+ * The log's line for a place in an ambition. The chapter report reads them, as it does a group's.
+ */
+function placeLine(ambition: Ambition, { faction, place, power, less }: Standing): string {
+  switch (place) {
+    case 'first':
+      if (faction === null) return `the out-of-play resources lead ${ambition}; no one takes first`
+      if (less === 'nothing') return `${faction} won ${ambition} but takes no power`
+      if (less === 'leader') return `${faction} won ${ambition} but takes only ${power} power (their leader)`
+      if (less === 'second') return `${faction} won ${ambition} but takes only ${power} power, as second place does`
+      return `${faction} won ${ambition} for ${power} power`
+    default: {
+      const placed = place === 'tied' ? `tied ${ambition}` : `placed second in ${ambition}`
+      if (faction === null) return `the out-of-play resources ${place === 'tied' ? 'tie' : 'place second in'} ${ambition}`
+      if (less === 'nothing') return `${faction} ${placed} but takes no power`
+      if (less === 'leader') return `${faction} ${placed} but takes no power (their leader)`
+      return `${faction} ${placed} for ${power} power`
+    }
+  }
+}
+
 function performScore(state: GameState): RuleResult {
   const power: Partial<Record<FactionId, number>> = { ...state.power }
   const log = [...state.log]
@@ -839,8 +952,7 @@ function performScore(state: GameState): RuleResult {
   const scored = new Set<Ambition>()
 
   for (const ambition of state.ambitions) {
-    const markers = state.declared.filter((d) => d.ambition === ambition).map((d) => d.marker)
-    if (markers.length === 0) continue
+    if (!state.declared.some((d) => d.ambition === ambition)) continue
     scored.add(ambition)
 
     const asOne = scoreAsOne(state, ambition)
@@ -858,123 +970,25 @@ function performScore(state: GameState): RuleResult {
       continue
     }
 
-    const high = markers.reduce((n, m) => n + m.high, 0)
-    const low = markers.reduce((n, m) => n + m.low, 0)
-
-    /*
-     * The two-player phantom joins the comparison as a rival with no seat, spelled `null`.
-     *
-     * p19 "Two-Player Scoring": the six out-of-play resources count *as if a third player had
-     * them*. So it competes on exactly the terms everyone else does — it can take first or second
-     * and deny a real player the Power — and the only thing it cannot do is receive any. Every
-     * award below is therefore guarded on the seat existing, and nothing else about the procedure
-     * changes: qualifying, ties and the city bonus all read the same list.
-     *
-     * `phantomHolding` is 0 above two players, so this entry is filtered out and 3-4 player
-     * scoring is byte-for-byte what it was.
-     */
-    const scores: { faction: FactionId | null; value: number }[] = [
-      ...state.factions.map((f) => ({
-        faction: f as FactionId | null,
-        value: metric(state, f, ambition),
-      })),
-      { faction: null, value: phantomHolding(state, ambition) },
-    ].filter((s) => s.value > 0)
-
-    if (scores.length === 0) {
-      log.push(`No one scored ${ambition}`)
-      ambitionPlaces.push({ ambition, first: undefined, tied: [], second: undefined })
-      payBonuses(state, ambition, power, log)
-      continue
-    }
-
-    const max = Math.max(...scores.map((s) => s.value))
-    const leaders = scores.filter((s) => s.value === max).map((s) => s.faction)
-
-    if (leaders.length === 1) {
-      const first = leaders[0]!
-      if (first === null) {
-        // The phantom outright. Nobody takes first, and second place is still contested below.
-        log.push(`the out-of-play resources lead ${ambition}; no one takes first`)
-      } else {
-        const bonus = cityBonus(state, first)
-        // Just (Elder, on Tyrant) and Violent (Warrior, on Empath) replace a first place outright
-        // with the second-place value — HRF reassigns `p` wholesale (game-common.scala:2397), which
-        // is what the card means by "don't get bonus city Power": the city bonus goes too.
-        const demoted = demotesFirst(state, first, ambition)
-        // A mode may pay a first place as second (`RuleHooks.firstPaysSecond`), the bonus gone too.
-        const asSecond = !demoted && firstPaysSecond(state, first, ambition)
-        // A mode may rank a player and pay them nothing (`RuleHooks.scoresPower`).
-        const unpaid = !scoresPower(state, first, ambition)
-        const won = unpaid ? 0 : demoted || asSecond ? low : high + bonus
-        power[first] = (power[first] ?? 0) + won
-        winners.push(first)
-        ambitionWins.push({ faction: first, ambition, power: won })
-        log.push(
-          unpaid
-            ? `${first} won ${ambition} but takes no power`
-            : demoted
-              ? `${first} won ${ambition} but takes only ${won} power (their leader)`
-              : asSecond
-                ? `${first} won ${ambition} but takes only ${won} power, as second place does`
-                : `${first} won ${ambition} for ${won} power`,
-        )
-      }
-
-      const runnerValue = Math.max(...scores.filter((s) => s.value < max).map((s) => s.value), 0)
-      const runners = scores.filter((s) => s.value === runnerValue && runnerValue > 0)
-      ambitionPlaces.push({
-        ambition,
-        first: first ?? undefined,
-        tied: [],
-        second: runners.length === 1 ? (runners[0]!.faction ?? undefined) : undefined,
-      })
-      if (runners.length === 1) {
-        const second = runners[0]!.faction
-        if (second === null) {
-          log.push(`the out-of-play resources place second in ${ambition}`)
-        } else {
-          // The same two traits zero a second place (game-common.scala:2483), and Proud zeroes
-          // anything that is not an outright win.
-          const zeroed = demotesFirst(state, second, ambition) || hasTrait(state, second, 'Proud')
-          const unpaid = !scoresPower(state, second, ambition)
-          const got = zeroed || unpaid ? 0 : low
-          power[second] = (power[second] ?? 0) + got
-          log.push(
-            unpaid
-              ? `${second} placed second in ${ambition} but takes no power`
-              : zeroed
-                ? `${second} placed second in ${ambition} but takes no power (their leader)`
-                : `${second} placed second in ${ambition} for ${got} power`,
-          )
-        }
-      }
-    } else {
-      // Tie for first: each tied leader takes the low value; no first place awarded.
-      ambitionPlaces.push({ ambition, first: undefined, tied: leaders.filter((f) => f !== null), second: undefined })
-      for (const f of leaders) {
-        if (f === null) {
-          // The phantom is one of the tied leaders. It occupies a place and takes nothing.
-          log.push(`the out-of-play resources tie ${ambition}`)
-          continue
-        }
-        // Proud (Noble): "you only gain Power if you get first place (not tied)". A tie is
-        // explicitly not first place, so a Proud faction takes nothing from one — the trait's
-        // whole cost, since tying is the common outcome it now refuses. Nor does a leader whose
-        // card gives nothing for second place, which a tie for first is.
-        const zeroed =
-          hasTrait(state, f, 'Proud') ||
-          (state.rulesVersion >= TIED_FIRST_IS_SECOND_FROM && demotesFirst(state, f, ambition))
-        const unpaid = !scoresPower(state, f, ambition)
-        power[f] = (power[f] ?? 0) + (zeroed || unpaid ? 0 : low)
-        log.push(
-          unpaid
-            ? `${f} tied ${ambition} but takes no power`
-            : zeroed
-              ? `${f} tied ${ambition} but takes no power (their leader)`
-              : `${f} tied ${ambition} for ${low} power`,
-        )
-      }
+    const standings = ambitionStandings(state, ambition)
+    const at = (place: Standing['place']): readonly (FactionId | null)[] =>
+      standings.filter((s) => s.place === place).map((s) => s.faction)
+    if (standings.length === 0) log.push(`No one scored ${ambition}`)
+    ambitionPlaces.push({
+      ambition,
+      first: at('first')[0] ?? undefined,
+      tied: at('tied').filter((f) => f !== null),
+      second: at('second')[0] ?? undefined,
+    })
+    for (const standing of standings) {
+      const { faction, place, power: got } = standing
+      if (place === undefined) continue
+      log.push(placeLine(ambition, standing))
+      if (faction === null) continue
+      power[faction] = (power[faction] ?? 0) + got
+      if (place !== 'first') continue
+      winners.push(faction)
+      ambitionWins.push({ faction, ambition, power: got })
     }
     payBonuses(state, ambition, power, log)
   }
