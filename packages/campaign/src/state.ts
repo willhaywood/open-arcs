@@ -288,6 +288,11 @@ export type SummitItem =
   | { readonly kind: 'lore'; readonly from: FactionId; readonly to: FactionId; readonly card: string }
   /** Transfer Golem: a Golem in `from`'s slots or on their Golem Hearth. Only with that card too. */
   | { readonly kind: 'golem'; readonly from: FactionId; readonly to: FactionId; readonly golem: string }
+  /**
+   * Share Rumor: an agent from `to`'s supply goes on a Rumor that has one of `from`'s. Only between
+   * Rivals of a Pirate kept for Act III, whose Sharing Rumors is in play (`rumors.ts`).
+   */
+  | { readonly kind: 'rumor'; readonly from: FactionId; readonly to: FactionId; readonly system: SystemId }
 
 /** A deal in a Summit's Negotiations: what one player puts to one rival. */
 export interface Deal {
@@ -618,6 +623,56 @@ export interface CampaignState {
    * begun before it was built.
    */
   readonly sponsored: Ambition | 'tile' | undefined
+  /**
+   * The Rumor tokens, from a kept Pirate's setup in Act III on (`rumors.ts`). Undefined until then,
+   * as in every game begun before it was built.
+   */
+  readonly rumors: Rumors | undefined
+}
+
+/**
+ * The face of a Rumor token: a True Rumor that gives the Haven's cluster, the one that gives its
+ * symbol, or a False Rumor.
+ */
+export type RumorFace = 'cluster' | 'symbol' | 'false'
+
+/** A Rumor token on the map. */
+export interface Rumor {
+  readonly system: SystemId
+  /**
+   * The Pirate's secret while the token is face down, and that of each Rival with an agent on it.
+   */
+  readonly face: RumorFace
+  /** Whether it is face up, for everyone to see. */
+  readonly up: boolean
+}
+
+/** A Rival's last guess at the Haven, or undefined for none. */
+export interface HavenGuess {
+  readonly faction: FactionId
+  readonly system: SystemId | undefined
+}
+
+/** What the Pirate's cards keep of the Rumor tokens (`rumors.ts`, `haven.ts`). */
+export interface Rumors {
+  /**
+   * The four on the map, in the map's order, which tells nobody anything. None until all are
+   * placed.
+   */
+  readonly placed: readonly Rumor[]
+  /**
+   * Those the Pirate has placed so far as they set up, in the order they were asked for: all of it
+   * theirs alone to know. Undefined once the four are out.
+   */
+  readonly placing: readonly Rumor[] | undefined
+  /** Who has stolen from the Pirate in this battle, until they are asked about an agent for it. */
+  readonly stole: FactionId | undefined
+  /** How many resources were on the Pirate Hoard as the last scoring began. */
+  readonly hoarded: number | undefined
+  /** The guesses made as Act III ends, in the order they were made. Undefined before then. */
+  readonly guesses: readonly HavenGuess[] | undefined
+  /** The Haven, once Act III has ended and it is known to all. */
+  readonly known: SystemId | undefined
 }
 
 /** A Conspiracy face down in an ambition box. */
@@ -860,6 +915,7 @@ const NOT_STARTED: CampaignState = {
   conspiracies: undefined,
   peaceful: undefined,
   sponsored: undefined,
+  rumors: undefined,
 }
 
 /**

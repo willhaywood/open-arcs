@@ -33,6 +33,7 @@ import type { Tab } from './components/PhoneTabs.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
 import { SeatBadge } from './components/SeatBadge.js'
+import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
 import { Watching } from './components/Watching.js'
 import { YourGames } from './components/YourGames.js'
@@ -212,6 +213,8 @@ export function App(): JSX.Element {
           <SeatBadge view={seatView} current={current} onRename={(name) => store.rename(name)} />
           <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
+          <HavenSecret state={state} view={seatView} />
+          <RumorLook state={state} view={seatView} />
         </div>
         {current !== undefined ? (
           <span className="turn-badge">

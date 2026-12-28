@@ -336,6 +336,21 @@ describe('acting and watching are different questions', () => {
     expect(viewFor(guess, WATCHING)).toBe(guess)
   })
 
+  it("withholds where the Pirate's Rumors go and what they may declare, and shows a guess at the Haven", () => {
+    for (const type of ['campaign/rumor-place', 'campaign/haven-declare']) {
+      const theirs = askOf('blue', type, type)
+      expect((viewFor(theirs, SEAT) as Ask).actions, type).toEqual([])
+      expect((viewFor(theirs, WATCHING) as Ask).actions, type).toEqual([])
+      const mine = askOf('red', type, type)
+      expect(viewFor(mine, SEAT), type).toBe(mine)
+      expect(viewFor(theirs, HOTSEAT), type).toBe(theirs)
+    }
+    for (const type of ['campaign/haven-guess', 'campaign/rumor-agent']) {
+      const theirs = askOf('blue', type, type)
+      expect(viewFor(theirs, WATCHING), type).toBe(theirs)
+    }
+  })
+
   it('keeps the faction on a withheld ask, because the board still names whose turn it is', () => {
     expect((viewFor(learned('blue'), SEAT) as Ask).faction).toBe('blue')
   })

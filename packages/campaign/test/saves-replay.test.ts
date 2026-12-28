@@ -91,6 +91,12 @@ import {
   shipsRequisitioned,
   sponsoredAmbition,
   trustTokens,
+  FOR_THE_HAVEN,
+  agentsOnRumor,
+  rumorsOf,
+  rumorsPlaced,
+  seesRumor,
+  smuggles,
   PILGRIMS,
   POWER_FOR_A_SHIP,
   SEEKERS_ASK,
@@ -214,6 +220,7 @@ import {
   MASS_CALL_FOR_ARMISTICE,
   revoltAt,
 } from '../src/index.js'
+import { rumorsToShare } from '../src/rumors.js'
 
 import { UNSTABLE as UNSTABLE_OF, golemKind, golemsHeld } from '../src/caretaker.js'
 import { COURT_SCRAP } from '../src/effects.js'
@@ -262,7 +269,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful|sponsor|pilgrims)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful|sponsor|pilgrims|haven)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2963,6 +2970,88 @@ describe('the Magnate\'s saves', () => {
       else expect([grand.tests.length, met], stop).toEqual([2, stop === 'one' ? 1 : 2])
       expect(grand.power, stop).toBe(grandPower(state.chapter, Math.min(met, 2)))
     }
+  })
+
+  it('the Pirate in Act III: the Hoard emptied, the Rumors placed, the agents on them, the Smugglers, the declarations and the guesses', () => {
+    const asked = (file: string) => {
+      const { result } = load(`haven-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const { state } = result
+      const { actions, faction } = result.continue
+      const pirate = state.factions.find((f) => campaignState(state).fates[f] === 'pirate')!
+      return { result, state, actions, faction, pirate, of: (type: string) => actions.filter((a) => a.type === type) }
+    }
+    /** What an answer's lines say, and the table after it. */
+    const after = (r: RuleResult, a: Action) => {
+      const next = applyExternal(r, a, registry)
+      return { next, state: next.state, lines: next.state.log.slice(r.state.log.length) }
+    }
+
+    // The end of Act II: an action for a resource of the Hoard's, or all of it placed or returned.
+    const empty = asked('empty')
+    expect([empty.state.act, empty.faction]).toEqual([2, empty.pirate])
+    const on = hoardTokens(empty.state, empty.pirate).length
+    expect(hoardTokens(after(empty.result, empty.of('campaign/hoard-spend')[0]!).state, empty.pirate).length).toBe(on - 1)
+    expect(hoardTokens(after(empty.result, empty.of('campaign/hoard-place')[0]!).state, empty.pirate)).toEqual([])
+    const returned = after(empty.result, empty.of('campaign/hoard-return')[0]!)
+    expect(hoardTokens(returned.state, empty.pirate)).toEqual([])
+    // Their own slots are as they were.
+    expect(resourcesHad(returned.state, empty.pirate)).toBe(resourcesHad(empty.state, empty.pirate))
+
+    // The four Rumors, on four planets, and the log says only where they are.
+    const setup = asked('setup')
+    let r = setup.result
+    for (let n = 1; n <= 4; n++) {
+      if (r.continue.kind !== 'ask') throw new Error('not asked for a Rumor')
+      expect([r.continue.faction, r.continue.actions[0]!.type]).toEqual([setup.pirate, 'campaign/rumor-place'])
+      r = applyExternal(r, r.continue.actions[n]!, registry)
+    }
+    expect(new Set(rumorsPlaced(r.state).map((x) => x.system)).size).toBe(4)
+    expect(rumorsPlaced(r.state).map((x) => x.face).sort()).toEqual(['cluster', 'false', 'false', 'symbol'])
+    expect(r.state.log.slice(setup.state.log.length).join('\n')).not.toMatch(/True|False|cluster|symbol/)
+
+    // An agent on a Rumor, whose player may look at it from then on.
+    for (const stop of ['secured', 'raid'] as const) {
+      const { result, state, faction, of } = asked(stop)
+      const pick = of('campaign/rumor-agent')[0]!
+      expect(pick['chance'], stop).toBe(stop)
+      const rumor = rumorsPlaced(state).find((x) => x.system === pick['system'])!
+      const put = after(result, pick).state
+      expect([seesRumor(state, faction, rumor), seesRumor(put, faction, rumor)], stop).toEqual([false, true])
+      expect(agentsOnRumor(put, rumor.system).length, stop).toBe(agentsOnRumor(state, rumor.system).length + 1)
+    }
+
+    const share = asked('share')
+    const deal = share.of('campaign/summit-add').map((a) => a['item'] as SummitItem).find((x) => x.kind === 'rumor')
+    if (deal?.kind !== 'rumor') throw new Error('no Rumor to share')
+    expect(rumorsToShare(share.state, deal.from, deal.to)).toContain(deal.system)
+    expect([deal.from, deal.to]).not.toContain(share.pirate)
+
+    const crisis = asked('crisis')
+    const up = (state: GameState): number => rumorsPlaced(state).filter((x) => x.up).length
+    expect(crisis.actions.map((a) => after(crisis.result, a)).some((next) => up(next.state) > up(crisis.state))).toBe(true)
+
+    const smuggle = asked('smuggle')
+    const city = smuggle.of('action/tax-city').find((a) => !rules(smuggle.state, smuggle.faction, a['system'] as SystemId))!
+    expect(smuggles(smuggle.state, smuggle.faction, city['system'] as SystemId)).toBe(true)
+
+    // Both declarations, for what the chapter pays for two.
+    const declare = asked('declare')
+    expect(declare.of('campaign/haven-declare').map((a) => a['says'])).toEqual(['both', 'empty', 'held', 'nothing'])
+    const says = after(declare.result, declare.of('campaign/haven-declare')[0]!)
+    const grand = grandResults(says.state).find((x) => x.faction === declare.pirate)!
+    expect([grand.tests.map((t) => t.met), grand.power]).toEqual([[true, true], grandPower(declare.state.chapter, 2)])
+
+    // The guesses to the end: 10 Power for each who is right, from the Pirate, or for the Pirate.
+    const guess = asked('guess')
+    let g = guess.result
+    while (g.continue.kind === 'ask' && g.continue.actions[0]!.type === 'campaign/haven-guess') g = applyExternal(g, g.continue.actions[0]!, registry)
+    expect(g.continue.kind).toBe('gameOver')
+    const { guesses, known } = rumorsOf(g.state)!
+    const right = guesses!.filter((x) => x.system === known).map((x) => x.faction)
+    const moved = (f: FactionId): number => (g.state.power[f] ?? 0) - (guess.state.power[f] ?? 0)
+    expect(moved(guess.pirate)).toBe(right.length === 0 ? FOR_THE_HAVEN : -FOR_THE_HAVEN)
+    for (const f of right) expect(moved(f), f).toBe(FOR_THE_HAVEN)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

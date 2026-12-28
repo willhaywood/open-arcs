@@ -33,6 +33,7 @@ import type { Action, ColorId, Continue, FactionId, GameState, SystemId, SystemI
 import {
   CAMPAIGN_MODULE,
   FLEET_REPLENISHED,
+  FOR_THE_HAVEN,
   NO_LAUNCH,
   brokenWorlds,
   campaignState,
@@ -49,6 +50,7 @@ import {
   POWER_FOR_A_SHIP,
   portalSearch,
   revoltProvokes,
+  rumored,
   seatsOnMap,
   shipsLeftAtFlagship,
   shipsRequisitioned,
@@ -62,6 +64,7 @@ import { store, useBotUi } from '../store.js'
 import { stepMarks } from '../event-step.js'
 import { revoltHint, revoltsOffered } from '../freedom.js'
 import { modeOf } from './Hand.js'
+import { rumorArt, rumorsShown } from './Rumors.js'
 import { SystemFacts, SystemTip, systemNear } from './SystemTip.js'
 import { onPhone, useMapTouch } from './map-touch.js'
 import { caption, derivePlacement, liveEvents } from '../bot-events.js'
@@ -201,7 +204,12 @@ function uprisingSystems(
       // The Survivalist's Captive Release: a Bunker a player controls, to name.
       a.type === 'campaign/release-name' ||
       // The Gate Wraith's setup: the gate the first Passage goes on.
-      a.type === 'campaign/passage-place'
+      a.type === 'campaign/passage-place' ||
+      // The kept Pirate's Rumors: a planet for each as they set up, one to put an agent on, and a
+      // Rival's guess at the Haven, which has a way out of the same type with no system.
+      a.type === 'campaign/rumor-place' ||
+      a.type === 'campaign/rumor-agent' ||
+      (a.type === 'campaign/haven-guess' && !isNoGuess(a))
     ) {
       map.set(a['system'] as string, a)
     }
@@ -300,12 +308,15 @@ const DECLINES: readonly string[] = [
   'campaign/navy',
 ]
 
+/** Campaign: a Rival who makes no guess at the Pirate's Haven as Act III ends. */
+const isNoGuess = (a: Action): boolean => a.type === 'campaign/haven-guess' && a['system'] === undefined
+
 /**
  * An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. And
  * the end of Passage Storms' moves, and of the ships scrapped for Seek the Portal.
  */
 const isWayOut = (a: Action): boolean =>
-  ['action/skip', 'action/back', 'campaign/storms-done', 'campaign/seek-done'].includes(a.type)
+  ['action/skip', 'action/back', 'campaign/storms-done', 'campaign/seek-done'].includes(a.type) || isNoGuess(a)
 
 const SCRAPS: Readonly<Record<string, string>> = { 'campaign/blight-speaker-scrap': 'Blight Speaker', 'campaign/hegemon-scrap': 'Hegemon' }
 const PIECE_PICK_TYPES = ['action/tax-city', 'vox/free-city', 'action/lore-prune', 'campaign/claim-seat', 'campaign/feast-seat', 'campaign/worship-city', 'campaign/seek-scrap', 'campaign/seek-ship', ...Object.keys(SCRAPS)]
@@ -348,6 +359,28 @@ export function seekHint(cont: Continue): string | null {
   if (ship === undefined) return null
   const n = Number(ship['scrapped'])
   return `Seek the Portal — click a ship at the Portal to scrap it for ${POWER_FOR_A_SHIP} Power${n === 0 ? '' : `. ${n} so far`}`
+}
+
+/**
+ * Campaign: the kept Pirate's three picks of a system. Placing the Rumors, the prompt says what
+ * each one makes of the Haven. An agent goes on one by Rumors Spread or for a raid of the Pirate.
+ * And as Act III ends each Rival is asked for a guess in turn, so the hint names who.
+ */
+export function rumorHint(state: GameState, cont: Continue): string | null {
+  if (cont.kind !== 'ask') return null
+  const [a] = cont.actions
+  switch (a?.type) {
+    case 'campaign/rumor-place':
+      return (cont.prompt ?? '').replace(': ', ' — ')
+    case 'campaign/rumor-agent':
+      return `${a['chance'] === 'raid' ? 'Rumors of the Haven' : 'Rumors Spread'} — click a Rumor to put an agent on it and see it`
+    case 'campaign/haven-guess': {
+      const pirate = rumored(state)
+      return `The Haven — ${playerName(cont.faction)}, click the planet you guess: right takes ${FOR_THE_HAVEN} Power from ${pirate === undefined ? 'the Pirate' : playerName(pirate)}`
+    }
+    default:
+      return null
+  }
 }
 
 function piecePickTargets(
@@ -1297,6 +1330,7 @@ export function Board({ state, cont }: Props): JSX.Element {
   const piecePicks = piecePickTargets(state, cont)
   const scrap = scrapChoice(state, cont)
   const seeks = seekHint(cont)
+  const rumors = rumorHint(state, cont)
   const builds = buildPicks(cont)
   /** The build rings are showing a campaign setup placement, not a Build action. */
   const placing = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/place')
@@ -1634,6 +1668,7 @@ export function Board({ state, cont }: Props): JSX.Element {
 
           <GolemsOnMap state={state} />
           <CluesOnMap state={state} />
+          <RumorsOnMap state={state} cont={cont} />
           <FragmentsOnMap state={state} />
           <HammerOnMap state={state} />
           <CeasefiresOnMap state={state} />
@@ -2145,7 +2180,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ))}
         </div>
       ) : uprising.map.size > 0 ? (
-        <div className={`board-hint battle${outrageIn.length > 0 || revolts.size > 0 ? ' wide' : ''}${placesLow ? ' top' : ''}`}>
+        <div className={`board-hint battle${outrageIn.length > 0 || revolts.size > 0 || rumors !== null ? ' wide' : ''}${placesLow ? ' top' : ''}`}>
           {placeType === 'campaign/balk'
             ? 'Empire Balks at Peace — click a cluster to turn it to War'
             : navyDeed === 'crisis'
@@ -2212,6 +2247,8 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                         ? revoltHint(revolts, outrageIn)
                                                       : placeType === 'campaign/passage-place'
                                                         ? 'Placing Passages — click a gate to break it'
+                                                      : rumors !== null
+                                                        ? rumors
                   : 'Mass Uprising — click a system to place a ship'}
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
@@ -2780,6 +2817,37 @@ function CluesOnMap({ state }: { state: GameState }): JSX.Element | null {
           >
             <title>{t.title}</title>
           </image>
+        )
+      })}
+    </g>
+  )
+}
+
+/**
+ * Campaign: the kept Pirate's Rumors, each at its planet, face down or up, and to a seat that may
+ * see one face down, its face in a broken ring (`Rumors.tsx`). Each sits across the planet's ring
+ * from where a Clue does, as a Portal token may be at the same planet, and takes no clicks.
+ */
+function RumorsOnMap({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
+  const rumors = rumorsShown(state, store.seatView(), cont)
+  if (rumors.length === 0) return null
+  return (
+    <g className="rumors" pointerEvents="none">
+      {rumors.map((r) => {
+        const { cx, cy, r: ring } = centreOf(state, r.system)
+        const [x, y] = [cx + ring * 0.66, cy - ring * 0.66]
+        return (
+          <g key={r.system} className="rumor-on-map" data-system={r.system} data-face={r.face ?? 'down'}>
+            <title>{r.title}</title>
+            <image
+              href={rumorArt(r.face)}
+              x={x - CLUE_SIZE / 2}
+              y={y - CLUE_SIZE / 2}
+              width={CLUE_SIZE}
+              height={CLUE_SIZE}
+            />
+            {r.secret ? <circle className="rumor-seen" cx={x} cy={y} r={CLUE_SIZE / 2 + 3} /> : null}
+          </g>
         )
       })}
     </g>

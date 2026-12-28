@@ -218,6 +218,14 @@ export const PORTAL_SEEKERS = 'f09-06'
  * as this one. All of it turns on the Portal, so it is the mode's to resolve.
  */
 export const SEEK_THE_PORTAL = 'f09-09'
+/**
+ * Rumors Spread, which a Pirate kept for Act III shuffles into the Court deck as they set up. It is
+ * printed twice, and the other, f12-10, plays as this one. All of it turns on the Rumor tokens, so
+ * it is the mode's to resolve.
+ */
+export const RUMORS_SPREAD = 'f12-09'
+/** Call to Action, which draws an action card from the bottom of the discard pile. */
+export const CALL_TO_ACTION = 'bc31'
 export const GATEKEEPERS = 'bc08'
 export const ELDER_BROKER = 'bc23'
 
@@ -435,6 +443,11 @@ export const FREEDOM_FIGHTERS = 'f02-27'
 
 /** Pirate Fleet, the Pirate's Guild card. The raid dice it opens are the mode's to allow. */
 export const PIRATE_FLEET = 'f12-03'
+/**
+ * Pirate Smugglers, which the Pirate's Act II Resolution card gives them, or puts on the Court deck
+ * with the objective failed. The taxes it allows are the mode's to say.
+ */
+export const PIRATE_SMUGGLERS = 'f12-05'
 
 /**
  * Arsenal Keepers, the Peacekeeper's Guild card. The Weapons it holds, and the question of what
@@ -623,6 +636,9 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   { ...lesserRegent, id: 'f01-21', printingOf: LESSER_REGENT },
   // The Pathfinder's (f09-04), into Act III. The other side carries a Vox card.
   guild(PORTAL_SEEKERS, 'Portal Seekers', 'Relic', 2),
+  // The Pirate's (f12-04), into Act III. The first is theirs with the objective completed.
+  guild(PIRATE_SMUGGLERS, 'Pirate Smugglers', 'Weapon', 2),
+  printing('f12-07', SILVER_TONGUES),
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -635,6 +651,7 @@ const golemWorship = vox(GOLEM_WORSHIP, 'Golem Worship')
 const extortion = vox(EXTORTION, 'Extortion')
 const itinerantEmpaths = vox(ITINERANT_EMPATHS, 'Itinerant Empaths')
 const seekThePortal = vox(SEEK_THE_PORTAL, 'Seek the Portal')
+const rumorsSpread = vox(RUMORS_SPREAD, 'Rumors Spread')
 
 /**
  * Vox cards a Resolution card carries into the next act. Each has a Crisis, which the campaign
@@ -709,12 +726,14 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   { ...imperialDefectors, id: 'f01-19', printingOf: IMPERIAL_DEFECTORS },
   // The Pathfinder's (f09-04), into Act III.
   vox(CALL_TO_PILGRIMAGE, 'Call to Pilgrimage'),
+  // The Pirate's (f12-04), into Act III: the base card's When Secured, and a Crisis of its own.
+  printing('f12-06', CALL_TO_ACTION),
 ]
 
 /**
  * Vox cards a fate brings into the Court as it sets up: for Act II, one shuffled into the deck and
- * two that a law puts there one at a time, and for Act III one put on top of the deck, and three
- * put there one at a time. Each is the mode's to resolve, secured or not.
+ * two that a law puts there one at a time, and for Act III one put on top of the deck, three put
+ * there one at a time, and two shuffled in. Each is the mode's to resolve, secured or not.
  */
 export const FATE_VOX: readonly CourtCard[] = [
   vox(COMMAND_CHAOS, 'Command Chaos'),
@@ -724,6 +743,8 @@ export const FATE_VOX: readonly CourtCard[] = [
   seekThePortal,
   { ...seekThePortal, id: 'f09-10', printingOf: SEEK_THE_PORTAL },
   { ...seekThePortal, id: 'f09-11', printingOf: SEEK_THE_PORTAL },
+  rumorsSpread,
+  { ...rumorsSpread, id: 'f12-10', printingOf: RUMORS_SPREAD },
 ]
 
 const BY_ID = new Map(

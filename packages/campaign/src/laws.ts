@@ -102,7 +102,8 @@ import {
 import { pathfinderPreludes, portalSearch } from './pathfinder.js'
 import { onlyPilgrims, pilgrimPreludes, portalMoves } from './pilgrims.js'
 import { askSycophants, hammerReady, isBrokenWorld, noteSycophants, scrapRefugees, worldsReady } from './planet-breaker.js'
-import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, stealIntoHoard } from './pirate.js'
+import { fleetRaidCap, fleetRaidDice, hoardHolding, hoardRaidable, hoardSpendable, smuggles, stealIntoHoard } from './pirate.js'
+import { onlyAgents, rumorLock } from './rumors.js'
 import {
   arsenalBeforeSettle,
   arsenalHolding,
@@ -206,12 +207,12 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * secret, and stays open. Guild Overseers, secured, shows its securer the Court deck's Guild
    * cards (`liaisons.ts`), so the secure that took it is not taken back either. Nor is a guess at a
    * Conspiracy, once it is answered (`conspirator.ts`), or Mind Managers' look at a Rival's hand
-   * (`happy-hosts.ts`).
+   * (`happy-hosts.ts`), or an agent on a Rumor, whose player may look at it (`rumors.ts`).
    */
   takeBackLock(before, after, actor) {
     const conspiracies = conspiracyLock(before, after)
     if (conspiracies !== undefined) return conspiracies
-    const looked = manipulateLock(before, after)
+    const looked = manipulateLock(before, after) ?? rumorLock(before, after)
     if (looked !== undefined) return looked
     const overseers = (state: GameState): boolean => hasGuild(state, actor, GUILD_OVERSEERS)
     if (overseersSearch(after) && !overseers(before) && overseers(after)) return 'the Court deck was searched'
@@ -648,8 +649,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     // Not a law: a Witness "cannot be harmed", and there is no battle where there is nothing else
     // of the Pacifist's (`pacifist.ts`).
     if (onlyWitnesses(state, target, s)) return false
-    // Nor where a player has only Pilgrims, which take no hits (`pilgrims.ts`).
-    if (onlyPilgrims(state, target, s)) return false
+    // Nor where a player has only Pilgrims, which take no hits (`pilgrims.ts`), or nothing else but
+    // an agent on a Rumor (`rumors.ts`).
+    if (onlyPilgrims(state, target, s) || onlyAgents(state, target, s)) return false
     // Ceasefires: harm in a cluster at Peace costs a Weapon, which is asked for as the harm is
     // chosen (`ceasefires.ts`).
     if (ceasefireForbids(state, attacker, target, s)) return false
@@ -849,7 +851,9 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
       )
     }
     if (underTruce(state, faction, owner, s)) return false
-    return array || fief ? true : undefined
+    // Not a law: Pirate Smugglers taxes a Rival's city where its holder has a Loyal ship, whoever
+    // controls the system (`pirate.ts`).
+    return array || fief || smuggles(state, faction, s) ? true : undefined
   },
 
   // Closed Economy, in a system the Empire controls (`economy.ts`). And not a law: Ire of the
@@ -868,13 +872,15 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    *
    * The Control Array says the same of the tax it allows (p25), and is read the same way.
    *
+   * Pirate Smugglers says it of a city its holder does not control, and is read the same way.
+   *
    * Feudal Law is another way to have taxed it without the card, by its Lord, who "still takes
    * Captives from Rival Vassals' cities". It does not lift the Truce, so a tax only Imperial
    * Authority allows takes none.
    */
   taxCaptures(state, faction, city: FigureId, s) {
     const array = controlArrayReaches(state, faction, s) || judgesArrayReaches(state, faction, s)
-    if (!authorityReaches(state, faction, s) && !array) return undefined
+    if (!authorityReaches(state, faction, s) && !array && !smuggles(state, faction, s)) return undefined
     const allowed = rules(state, faction, s) || inFiefOf(state, faction, s)
     const ordinary = allowed && !underTruce(state, faction, parseFigureId(city).color, s)
     return ordinary ? undefined : false

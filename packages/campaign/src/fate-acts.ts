@@ -8,11 +8,10 @@
  * Whether a fate is built for an act is whether it has an entry here, and whether the game's rules
  * are as new as the entry (`BUILT_FROM`). Each fate's file exports its entries, and this file lists
  * them. The eight "A" fates are built for Act I, and for Act II too, for a player who completes
- * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
- * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
- * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
- * Believer, the Warden, the Founder, the Caretaker, the Magnate, the Pacifist, the Peacekeeper, the
- * Steward and the Pathfinder. Any other fate dealt for it is inert (`fateActOf`).
+ * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. All
+ * twenty-four are built for Act III (docs/30): the eight "C" fates drawn for it, and the sixteen
+ * others, which a player keeps for it as the "A" fates are kept for Act II. In a game begun under
+ * older rules, a fate those had not built is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -37,6 +36,7 @@ import { FOUNDER_ACT_ONE } from './founder.js'
 import { FOUNDER_ACT_THREE } from './freedom-for-all.js'
 import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
 import { GUARDIAN_ACT_THREE } from './guardian.js'
+import { PIRATE_ACT_THREE } from './haven.js'
 import { STEWARD_ACT_THREE } from './imperial-sponsor.js'
 import { JUDGE_ACT_THREE } from './judge.js'
 import type { GrandAmbition } from './grand-tests.js'
@@ -141,7 +141,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   pathfinder: { 2: PATHFINDER_ACT_TWO, 3: PATHFINDER_ACT_THREE },
   hegemon: { 2: HEGEMON_ACT_TWO, 3: HEGEMON_ACT_THREE },
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO, 3: PLANET_BREAKER_ACT_THREE },
-  pirate: { 2: PIRATE_ACT_TWO },
+  pirate: { 2: PIRATE_ACT_TWO, 3: PIRATE_ACT_THREE },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO, 3: BLIGHT_SPEAKER_ACT_THREE },
   pacifist: { 2: PACIFIST_ACT_TWO, 3: PACIFIST_ACT_THREE },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO, 3: PEACEKEEPER_ACT_THREE },
@@ -163,7 +163,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
  * game already past it. A fate built from now on takes the next version, here.
  */
 const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
-  pirate: { 2: 2 },
+  pirate: { 2: 2, 3: 60 },
   pathfinder: { 2: 3, 3: 59 },
   hegemon: { 2: 4, 3: 45 },
   'planet-breaker': { 2: 5, 3: 47 },
@@ -221,6 +221,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   pacifist: { 2: 56 },
   peacekeeper: { 2: 57 },
   pathfinder: { 2: 59 },
+  pirate: { 2: 60 },
 }
 
 /**

@@ -32,6 +32,7 @@ import {
   ARMISTICE,
   BLIGHT_PANIC,
   BLIGHT_PURGE,
+  CALL_TO_ACTION,
   CALL_TO_PILGRIMAGE,
   COMMAND_CHAOS,
   Continue as C,
@@ -51,6 +52,7 @@ import {
   PASSAGE_STORMS,
   PLANET_EATER_LOOSE,
   POLITICAL_INTRIGUE,
+  RUMORS_SPREAD,
   SEEK_THE_PORTAL,
   SWORN_GUARDIANS,
   StandardActionsModule,
@@ -117,6 +119,8 @@ import { extortionCrisis, extortionSecured } from './extortion.js'
 import { provokeEmpathy } from './harm.js'
 import { empathsCrisis, empathsSecured } from './itinerant-empaths.js'
 import { navyCrisis, navySecured, settledFirst } from './navy-reprisal.js'
+import { actionCrisis } from './pirate.js'
+import { rumorsCrisis, rumorsSecured } from './rumors.js'
 import { callCrisis, callSecured, seekCrisis, seekSecured } from './seek-the-portal.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
@@ -715,6 +719,16 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       return seekCrisis(opened, report)
     case CALL_TO_PILGRIMAGE:
       return callCrisis(opened, report)
+    case RUMORS_SPREAD: {
+      // The Pirate's two for Act III, which stay unless a Rumor is turned face up (`rumors.ts`).
+      const { state: spread, turned } = rumorsCrisis(opened)
+      return { state: turned ? discardFromRow(spread, slot) : spread, continue: C.then(report) }
+    }
+    case CALL_TO_ACTION: {
+      // The Pirate's too. The base card has no Crisis, and is in no campaign's Court (`pirate.ts`).
+      const { state: called, drawn } = actionCrisis(opened)
+      return { state: drawn ? discardFromRow(called, slot) : called, continue: C.then(report) }
+    }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1249,6 +1263,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return seekSecured(state, faction, card, then as Action)
     case CALL_TO_PILGRIMAGE:
       return callSecured(state, faction, card, then as Action)
+    case RUMORS_SPREAD:
+      return rumorsSecured(state, faction, done(faction, card, then))
     case ARMISTICE:
       // Its agents were moved before it was taken (`module.ts`), and it is not discarded.
       return armisticeSecured(state, card, then as Action)

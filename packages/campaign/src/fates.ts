@@ -54,6 +54,7 @@ import {
   PEOPLES_HERO,
   OVERLORD_SYCOPHANTS,
   PIRATE_FLEET,
+  PIRATE_SMUGGLERS,
   PIRATE_HOARD,
   PLANET_EATER_LOOSE,
   PLANET_HAMMER,
@@ -118,6 +119,7 @@ import { GAIN_MONOPOLIES, MONOPOLIES, MONOPOLY_CONSENT, WAR_PROFITEERING } from 
 import { PASSAGES_LAW, THE_DEAD_LIVE } from './passages.js'
 import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { PILGRIMS_ABILITY } from './pilgrims.js'
+import { RUMORS_OF_THE_HAVEN, SHARING_RUMORS } from './rumors.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
 import { BLIGHTKIN_AMBITION } from './naturalist.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
@@ -763,11 +765,26 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     actTwo: 1,
     actThree: 8,
     cards: [PIRATE_HOARD, PIRATE_FLEET],
+    // What its Act II Resolution card gives them, or adds to the Court deck, for Act III
+    // (`pirate.ts`).
+    gained: [{ id: PIRATE_SMUGGLERS, name: courtCard(PIRATE_SMUGGLERS).name, when: 'at the end of Act II, with the objective complete' }],
+    toCourt: ['f12-06', 'f12-07'].map((id) => ({
+      id,
+      name: courtCard(id).name,
+      when: 'at the end of Act II, with the objective failed',
+    })),
     advances: [
       '1 for each resource on their Pirate Hoard',
       '2 for each type of which their Hoard holds more than every rival',
     ],
     when: 'at the end of each chapter',
+    last: {
+      objective: "Laugh at Your Rivals' Folly",
+      cards: [],
+      laws: [{ id: RUMORS_OF_THE_HAVEN, name: 'Rumors of the Haven' }],
+      summits: [{ id: SHARING_RUMORS, name: 'Sharing Rumors' }],
+      toCourt: ['f12-09', 'f12-10'].map((id) => ({ id, name: courtCard(id).name, when: 'at the Act III setup' })),
+    },
   },
   'blight-speaker': {
     name: 'Blight Speaker',

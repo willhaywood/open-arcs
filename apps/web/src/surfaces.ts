@@ -78,13 +78,14 @@ export function isPublicSurface(surface: Surface): boolean {
 
 /**
  * Asks drawn on a public surface whose options are secret all the same: the Partisan's Informants,
- * which trades hand cards between two players (a modal, since the choice is of a rival as much as
- * a card), the two Fate cards a player chooses between at setup and again at the
- * Intermission, which are chosen secretly (campaign rulebook p6 and p29), and the planet where
- * the Pathfinder's Portal is, which the player to their right chooses secretly. On one screen,
- * that last is covered until the table passes the screen (`SecretCover`), and so is the color of the
- * Conspiracy the Conspirator puts face down. And Farseers' and Mind Managers' look at a rival's hand,
- * whose labels name that rival's cards and then the looker's own.
+ * which trades hand cards between two players (a modal, since the choice is of a rival as much as a
+ * card), the two Fate cards a player chooses between at setup and again at the Intermission, which
+ * are chosen secretly (campaign rulebook p6 and p29), and the planet where the Pathfinder's Portal
+ * is, which the player to their right chooses secretly. On one screen, that last is covered until
+ * the table passes the screen (`SecretCover`), and so are the color of the Conspiracy the
+ * Conspirator puts face down, and the Pirate's Rumors and what they may declare. And Farseers' and
+ * Mind Managers' look at a rival's hand, whose labels name that rival's cards and then the looker's
+ * own.
  */
 const PRIVATE_ASKS: readonly string[] = [
   'ambition/farseers-take',
@@ -102,6 +103,9 @@ const PRIVATE_ASKS: readonly string[] = [
   'campaign/pathfinder-secret',
   // The color of the Conspiracy put face down, which the Conspirator alone may see (`conspirator.ts`).
   'campaign/conspiracy-place',
+  // The planet of each Rumor, and what is true of the Haven they make: the Pirate's (`haven.ts`).
+  'campaign/rumor-place',
+  'campaign/haven-declare',
 ]
 
 /** Whether an ask's options are secret, whatever surface draws it (`PRIVATE_ASKS`). */
@@ -397,6 +401,14 @@ const MAP = [
   'campaign/pirate-gate',
   // Campaign: the planet where the Pathfinder's Portal is, chosen in secret (`pathfinder.ts`).
   'campaign/pathfinder-secret',
+  /*
+   * Campaign: the kept Pirate's Rumors (`haven.ts`, `rumors.ts`). A planet for each, in secret; the
+   * Rumor a player puts an agent on; and the planet a Rival guesses is the Haven as Act III ends.
+   * System picks, the last two with a way out on the hint bar.
+   */
+  'campaign/rumor-place',
+  'campaign/rumor-agent',
+  'campaign/haven-guess',
   /*
    * Campaign: the Hegemon (`hegemon.ts`). Its setup's scrap is the Blight Speaker's, a ring on each
    * stack with the supply's ship on the hint bar. Song of the Banner's two calls are system picks,
@@ -703,6 +715,14 @@ const MODAL = [
   'campaign/levy',
   // Campaign: whether a resource the Pirate Hoard's holder stole goes onto the Hoard. Two labels.
   'campaign/pirate-stash',
+  // Campaign: the Hoard emptied as Act II ends (`pirate.ts`). What its resources buy, drawn as the
+  // tokens, and what becomes of the rest, two labels.
+  'campaign/hoard-spend',
+  'campaign/hoard-place',
+  'campaign/hoard-return',
+  // Campaign: what the Pirate declares of their Haven as a chapter is scored (`haven.ts`). Private
+  // (`PRIVATE_ASKS`): only what is true is offered.
+  'campaign/haven-declare',
   // Campaign: whether a Weapon Arsenal Keepers' holder took goes onto the card. Two labels.
   'campaign/arsenal',
   // Campaign: how many of the Material and Fuel Green Vault's holder took go into their Captives.

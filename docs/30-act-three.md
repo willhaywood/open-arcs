@@ -1,7 +1,7 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L15 are built, on their defaults
-(4.12).
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L16 are built, on their defaults
+(4.12), so all 24 fates play Act III.
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
 [24](24-act-two-frame.md) (the act frame and the draw), [26](26-flagship-fates.md) and
@@ -70,7 +70,7 @@ New, for the project owner. Each has a default, so work is not held.
 | 3 | What of a game begun before Act III's rules version? | It ends after Act II, as it does today. Nothing upgrades a game at an act's boundary. |
 | 4 | The last tie-break. | The rulebook's: an "A" fate over a "B" over a "C", then turn order. The reference uses turn order alone (section 4.8). |
 | 5 | Two fates keep a secret from the table through a whole act: the Pirate and the Conspirator. | Built on the Pathfinder's private question and cover, and placed last in their groups, so that what an online game hides from each seat can be settled before them (section 4.9). |
-| 6 | The words on the new-game screen. | No change until the last PR. The wording is the project owner's. |
+| 6 | The words on the new-game screen. | No change until the last PR. The wording is the project owner's. Settled with PR L16: all three acts, for two to four players, with no bots. |
 | 7 | The screen at the campaign's end. | The winner, how they won, and each player's fates and Power across the three acts (section 4.10). |
 
 ## 2. What Act III is
@@ -1307,6 +1307,47 @@ the Portal in `seek-the-portal.ts` and the free build in `pathfinder.ts`:
   with no option. Their Act II is played by a searcher who knows where the Portal is, as one who
   does not rarely finds it.
 
+**PR L16** (rules version 60), the Pirate, the last fate, in `haven.ts`, with the Rumors and the
+cards that turn on them in `rumors.ts`, and the Hoard's emptying in `pirate.ts`:
+
+- **The Hoard is emptied at Resolve Fate**, in the Pirate's place in turn order, by one question
+  asked until nothing is left on it. Each Fuel, Material or Relic may buy its Prelude action. What
+  is left goes to the board, in the open slots first and then arranged or discarded as any gain is,
+  or to the supply. It counts as the Pirate's own turn, so a Regent has the Imperial ships with
+  them. The Cancel of an action gives its resource back. The Hoard's card stays, empty.
+- **An Outraged type buys nothing**, as in a Prelude, unless a Loyal guild of that type lets it. No
+  guild makes one type into another there.
+- **Pirate Smugglers** lifts control from a tax and nothing else: a Truce and a Closed Economy still
+  stop it. A Flagship is a Loyal ship for it. The ships the Judge lends are not.
+- **Call to Action's Crisis with a tie** for the most resources gives nobody the card, and it stays
+  in the Court. With no card in the action discard it is discarded all the same.
+- **The placement is one private question for each Rumor**, the two True ones first, and says where
+  the Haven is once both are down. The log names the four planets and no face. A Broken World is
+  still a planet, for a Rumor and for the Haven.
+- **An agent goes only on a Rumor still face down**, by a raid and by Share Rumor too, as one face
+  up has nothing left to look at. A player has one on each at most.
+- **The raid's agent is asked once for each battle**, as it ends, whatever was taken from the
+  Pirate and however much.
+- **Agents are no reason to battle.** Where they are all a player has in a system, beside Pilgrims
+  or Witnesses, there is nobody to attack.
+- **Share Rumor may be forced** for a Favor of the Rival who has the agent there, as any item of a
+  deal may.
+- **Both declarations are one question**, asked whenever the Hoard had 2 resources as the scoring
+  began, with nothing true to declare too. So being asked tells the table nothing. The count is
+  taken before a Rival's Cartel can take from the Hoard.
+- **A joined game will not take back a look.** A Rival who has put an agent on a Rumor has seen it
+  (`takeBackLock`).
+- **On the screen:** the Rumors stand on their planets, face down for whoever may not look, and in a
+  broken ring for one who sees what others do not. A seat that knows the Haven has it named in the
+  top bar. On one shared screen the faces are never on the map: a Rumors button in the top bar
+  opens them behind the cover, for one player at a time. The hover names a Rumor and whose agents
+  are on it. Agents and guesses are clicks on the map, the declaration and the Hoard are windows,
+  and the last screen says where the Haven was.
+- **Saves:** `haven-empty.json`, `haven-setup.json`, `haven-secured.json`, `haven-raid.json`,
+  `haven-share.json`, `haven-crisis.json`, `haven-smuggle.json`, `haven-declare.json` and
+  `haven-guess.json`, from games of three with no option. Their Act II is the best of several tries
+  at each chapter, as a seeded Pirate rarely completes it.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -1939,7 +1980,8 @@ nobody did, the Pirate gains 10.
    hide seat by seat (section 11).
 4. **The declarations are asked** after the declared ambitions are scored (section 4.5), only
    with 2 resources on the Hoard, and each is offered only when it is true. The Pirate may make
-   one, both or neither. What they declare is public, and tells the table something.
+   one, both or neither. What they declare is public, and tells the table something. With nothing
+   true they are asked all the same (PR L16), so the asking tells it nothing.
 5. **"Rival pieces"** are another player's ships, Flagship, buildings, tokens and agents on
    Rumors. Free buildings, Imperial ships and Blight are no player's.
 6. **The FAQ's case**: a Rival's agent on a Rumor in the Haven's system is that Rival's piece
@@ -2440,6 +2482,7 @@ and the FAQ decide. These are kept different:
 | Happy Hosts with no Banner that counts | Every Captive kept. | None kept. |
 | The Pirate's Rumors | Two may share a planet, and no Rival can look at one. | Four planets, and a Rival looks with an agent. |
 | The Pirate's declaration of a Loyal piece | Logged as the other declaration. | Logged as what was declared. |
+| A raid of the Pirate | An agent for a Rumor offered after each thing taken. | Offered once, as the battle ends. |
 | The second grand ambition of the Blight Speaker | Also met with no city or starport on the map. | The card's test only. |
 | Broken planets | No limit, and one may break twice. | Six tokens, once each. |
 | Planet-Eater Loose's Crisis | A reroll is offered. | None (FAQ). |
@@ -2513,19 +2556,18 @@ built as it has players (section 4.1): to two with C2, three with C3 and four wi
 | L15 | **The Pathfinder** (section 7.1), with Portal Seekers. | Pilgrims placed by the roll, moved, delivered and counted. Seek the Portal's Crisis and its secure. Portal Seekers paying an "A", a "B" and a "C" player, and never past two. |
 | L16 | **The Pirate** (section 7.4), the second act-long secret. | The Haven read from the two True Rumors. Each declaration offered only when true. A Rumor shown to a seat with an agent on it and hidden from one without. The last guesses, right, wrong and none. |
 
-With L16 built, the draw is the printed rule at every table, and decision 6's words can change.
+With L16 built, the draw is the printed rule at every table. The new-game screen says "All three
+acts", as the project owner chose (decision 6).
 
 ## 11. Not covered
 
 - **Campaign bots.** No bot plays the campaign.
 - **What an online game hides from each seat.** The Pirate's Rumors and the Conspirator's tokens
-  are private to some seats, and today every client holds the whole state. The two fates are
-  built with covers that are honest on one shared screen, and are placed last so that this can be
-  settled first (decision 5). It is its own piece of work, on the ground of
-  [17](17-multiplayer.md) section 2.
+  are private to some seats. Each screen shows a seat only what it may see, and no line of the log
+  names a secret, but every client still holds the whole state. Keeping it from the client is its
+  own piece of work, on the ground of [17](17-multiplayer.md) section 2.
 - **The thirty new cards of section 5.2**, one by one. Each is its fate's PR to design from its
   card, the FAQ and the reference notes.
-- **The words on the new-game screen** (decision 6).
 - **Known and separate**: the cities a scoring returns, whose owners are not asked to settle at
   once ([28](28-pacifist-peacekeeper-warden.md) section 7); Summit deals among three or more
   players.

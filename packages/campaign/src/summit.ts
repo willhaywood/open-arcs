@@ -70,9 +70,13 @@
  * it in a deal too, so that Peace may be had for something. It cannot be forced in the Call to
  * Order.
  *
+ * **The kept Pirate** (`rumors.ts`) adds one between two of their Rivals, Share Rumor: the one with
+ * an agent on a Rumor has the other put an agent there. It is taken by the first and aimed at the
+ * second, who may force it for 1 Favor like any other.
+ *
  * This file imports `advocates-demand.ts`, `caretaker.ts`, `ceasefires.ts`, `court.ts`,
  * `edicts.ts`, `fates.ts`, `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`,
- * `nonviolence.ts`, `peacekeeper.ts` and `steward.ts`; none of them imports it.
+ * `nonviolence.ts`, `peacekeeper.ts`, `rumors.ts` and `steward.ts`; none of them imports it.
  */
 
 import {
@@ -122,6 +126,7 @@ import {
 import { monopolist } from './monopolies.js'
 import { forgivable, forgive, psionicToGive } from './nonviolence.js'
 import { scrapStrayOath } from './peacekeeper.js'
+import { rumorsToShare } from './rumors.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
 import type { Deal, Summit, SummitItem } from './state.js'
 import { buryAuthorityOfOutlaws } from './steward.js'
@@ -277,6 +282,11 @@ export function itemsFrom(
   // Reconcile with the Outraged: "Forgive", which `to` takes, of an Outrage of `from`'s.
   for (const resource of forgivable(state, from)) items.push({ kind: 'forgive', from, to, resource })
 
+  // Sharing Rumors: "Share Rumor", which has `to` put an agent where `from` has one.
+  if (spare(to, 'Agent')) {
+    for (const system of rumorsToShare(state, from, to)) items.push({ kind: 'rumor', from, to, system })
+  }
+
   // Peace Accords: "Broker Peace", which the two agree to.
   for (const cluster of brokeredBetween(state, from, to)) items.push({ kind: 'peace', from, to, cluster })
   return items
@@ -339,6 +349,8 @@ export function itemKey(item: SummitItem): string {
       return `${who}|${item.resource}`
     case 'peace':
       return `${who}|${item.cluster}`
+    case 'rumor':
+      return `${who}|${item.system}`
     case 'promise':
     case 'invite':
       return who
@@ -490,6 +502,11 @@ export function takeItem(reached: Reached, item: SummitItem): Reached {
       return done(forgive(state, from, item.resource, to))
     case 'peace':
       return done(turnCluster(state, item.cluster, 'peace'))
+    case 'rumor': {
+      if (!rumorsToShare(state, from, to).includes(item.system)) return missing()
+      const at = Location.system(item.system)
+      return settleOwed(placeOrOwe(reached, { faction: to, piece: 'Agent', at, damaged: false }))
+    }
   }
 }
 
@@ -560,6 +577,8 @@ export function describe(state: Pick<GameState, 'courtCards' | 'ext'>, item: Sum
       return `${to} forgives ${from}'s ${item.resource} Outrage`
     case 'peace':
       return `${from} and ${to} broker Peace in cluster ${item.cluster}`
+    case 'rumor':
+      return `${from} shares the Rumor at ${item.system} with ${to}`
   }
 }
 

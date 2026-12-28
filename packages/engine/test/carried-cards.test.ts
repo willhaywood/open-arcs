@@ -159,6 +159,7 @@ describe('the printings, as cards', () => {
       ...['f15-05', 'f15-05'],
       ...['f01-16', 'bc25', 'f01-10', 'f01-10'],
       ...['f09-06'],
+      ...['f12-05', 'bc20'],
     ])
     // The Founder's Political Intrigue is a card of its own, and its two copies print it. The
     // Caretaker's four Unstable cards and the Believer's Plot to Kidnap are each a card of its own.
@@ -172,7 +173,8 @@ describe('the printings, as cards', () => {
     // its own, and so are the Warden's Feast Day, printed twice, the Caretaker's Golem Worship,
     // printed three times, the Magnate's Extortion, printed twice, the Pacifist's Itinerant
     // Empaths, printed twice, the Steward's Navy Reprisal and the Pathfinder's Call to Pilgrimage.
-    // The Steward's last two print the Admiral's Imperial Defectors again.
+    // The Steward's last two print the Admiral's Imperial Defectors again, and the Pirate's Call to
+    // Action the base card.
     expect(CARRIED_VOX.map((c) => c.printingOf ?? c.id)).toEqual([
       ...['bc28', 'bc28', 'f02-05', 'f02-05', 'f02-05'],
       ...['f05-08', 'f05-09', 'f05-10', 'f05-11', 'f08-17'],
@@ -191,6 +193,7 @@ describe('the printings, as cards', () => {
       ...['f14-06', 'f14-06'],
       ...['f01-15', 'f07-10', 'f07-10'],
       ...['f09-05'],
+      ...['bc31'],
     ])
   })
 

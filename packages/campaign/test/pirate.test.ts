@@ -2,8 +2,8 @@
  * The Pirate in Act II (Fate 12, `pirate.ts`), PR H1 of docs/26: the first fate whose setup gains
  * a Flagship. Its setup, which asks; the Pirate Hoard, which takes what the Pirate steals and is
  * raided, spent, counted and spared by Outrage; the Pirate Fleet's raid dice and the limit on the
- * raid that follows; the objective at a chapter's end; and the Resolution card, whose cards are
- * Act III's.
+ * raid that follows; the objective at a chapter's end; and what the Resolution card lists, which
+ * `hoard-emptied.test.ts` applies.
  */
 
 import {
@@ -221,10 +221,9 @@ describe("a rival's Cartel, after scoring", () => {
 })
 
 describe('the Pirate is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, and a table to read', () => {
+  it('has an entry for Act II and none for Act I, and a table to read', () => {
     expect(isBuilt('pirate', 2)).toBe(true)
     expect(isBuilt('pirate', 1)).toBe(false)
-    expect(isBuilt('pirate', 3)).toBe(false)
     expect(FATE.pirate.cards).toEqual([PIRATE_HOARD, PIRATE_FLEET])
     expect(FATE.pirate.objective).toBe('Grow Your Hoard of Resources')
   })
@@ -564,7 +563,7 @@ describe("the Pirate's objective", () => {
 })
 
 describe("the Pirate's Resolution", () => {
-  it('records the Act III cards on both sides, and applies none', () => {
+  it('records the Act III cards on both sides, and what becomes of the Hoard', () => {
     const state = pirate()
     const resolve = FATE_ACTS.pirate[2]!.resolve!
     expect(resolve(state, 'red', true).map((e) => e.kind)).toEqual(['gain', 'scrap', 'custom'])
@@ -574,7 +573,7 @@ describe("the Pirate's Resolution", () => {
         cards: [PIRATE_FLEET, 'f12-05', 'f12-06', 'f12-07'],
         named: 'Pirate Fleet, Pirate Smugglers, Call to Action and Silver-Tongues',
       },
-      { kind: 'custom', text: 'return every resource on the Pirate Hoard to the supply', cards: [PIRATE_HOARD] },
+      { kind: 'custom', text: 'return every resource on the Pirate Hoard to the supply', cards: [PIRATE_HOARD], apply: expect.any(Function) },
     ])
   })
 })

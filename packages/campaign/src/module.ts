@@ -246,7 +246,9 @@ import { FOR_A_PSIONIC_SPENT, perform as performPacifist, spreadsEmpathy, wellGa
 import { perform as performPathfinder } from './pathfinder.js'
 import { perform as performPilgrims } from './pilgrims.js'
 import { perform as performSeekThePortal } from './seek-the-portal.js'
-import { perform as performPirate } from './pirate.js'
+import { havenDeclared, lastGuesses, noteHoard, perform as performHaven } from './haven.js'
+import { hoardBack, perform as performPirate } from './pirate.js'
+import { noteStolen, perform as performRumors, rumorAfterRaid } from './rumors.js'
 import { perform as performPeacekeeper } from './peacekeeper.js'
 import {
   performPolicyLeave,
@@ -364,6 +366,10 @@ export const ACT_ONE_CHAPTERS = CHAPTERS_IN_ACT[1]
  * and so it does at any chapter's end in Act III that completes a final objective.
  */
 function performCheckAct(scored: GameState): RuleResult {
+  // First, as Act III ends, each Rival of the Pirate may guess their Haven (`haven.ts`). It comes
+  // back here once that is settled.
+  const guesses = lastGuesses(scored)
+  if (guesses !== undefined) return guesses
   // The chapter has just been scored: each first place moves its winner's objective marker, and
   // then the objectives that read the map at the end of a chapter read it.
   const state = advanceForChapterEnd(advanceForWins(scored))
@@ -517,6 +523,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performSeekThePortal,
   performHegemon,
   performPirate,
+  performRumors,
+  performHaven,
   performPlanetBreaker,
   performPlanetEater,
   performPeacekeeper,
@@ -616,7 +624,8 @@ const ACTIONS = {
         if (gifts !== undefined) return { state, continue: gifts }
         const keep = keepAsk(state, action)
         if (keep !== undefined) return { state, continue: keep }
-        const before = advanceBeforeScoring(state)
+        // A Pirate's declarations count the Hoard as it is now (`haven.ts`).
+        const before = noteHoard(advanceBeforeScoring(state))
         const scored = scoreCommonwealth(before, action, advance) ?? AmbitionsModule.perform(before, action)
         // The Conspiracies on them are revealed (`conspirator.ts`).
         const revealed = revealConspiracies(before, forgetKept(scored.state))
@@ -628,6 +637,9 @@ const ACTIONS = {
       case 'campaign/silence-golem':
       case 'campaign/grand-decline':
         return performAnswerGrand(state, action)
+      // And the Pirate's, which answers both of theirs (`haven.ts`).
+      case 'campaign/haven-declare':
+        return afterAmbitions({ state: havenDeclared(state, action), continue: C.then(action['then'] as Action) })
       case 'campaign/grand-choose':
         return afterAmbitions({ state, continue: C.then(action['then'] as Action) })
       case 'ambition/check-win':
@@ -761,15 +773,22 @@ const ACTIONS = {
       case BACK: {
         // A Cancel that would go on to a Liaison's gain goes back to its pip (`liaisons.ts`).
         const back = liaisonBack(action)
-        return back === undefined ? endBattle(state, action) : { state, continue: C.then(back) }
+        if (back !== undefined) return { state, continue: C.then(back) }
+        // One bought with a resource on the Pirate Hoard gives it back (`pirate.ts`).
+        return hoardBack(state, action) ?? endBattle(state, action)
       }
       case 'battle/settle': {
         // Before a battle against the Free States settles, the raider may spend a key.
         const ask = freeRaidAsk(state, action)
-        return ask === undefined ? endBattle(state, action) : { state, continue: ask }
+        if (ask !== undefined) return { state, continue: ask }
+        // And one who stole from the Pirate may put an agent on a Rumor (`rumors.ts`).
+        return rumorAfterRaid(state, action) ?? endBattle(state, action)
       }
-      case 'battle/raid-take':
-        return isFreeRaid(action) ? performFreeRaid(state, action) : unhandled(state)
+      case 'battle/raid-take': {
+        if (isFreeRaid(action)) return performFreeRaid(state, action)
+        const noted = noteStolen(state, action)
+        return noted === state ? unhandled(state) : BattleModule.perform(noted, action)
+      }
       // The Admiral's objective counts the Trophies of a battle they attack with Imperial ships in
       // (`admiral.ts`): whether they do is read as the dice are rolled, and counted at each hit. So
       // is how the two sides stand under Feudal Law (`warden.ts`).
