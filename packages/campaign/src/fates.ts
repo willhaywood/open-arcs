@@ -125,6 +125,8 @@ import { GUILDS_DECRY_TERROR } from './terror.js'
 import { FEUDAL_COURTS, LORDS_GAIN_POWER } from './feudal-courts.js'
 import { EMPATHY_FOR_ALL } from './harm.js'
 import { REBUKE_OF_THE_EMPATHS, RECONCILE_WITH_THE_OUTRAGED } from './nonviolence.js'
+import { CEASEFIRES, PEACE_ACCORDS } from './ceasefires.js'
+import { EMPIRE_BALKS_AT_PEACE, PEACE_DIVIDENDS } from './peaceful-reach.js'
 import { FEUDAL_LAW, LORD_TITLES, SEATS_AND_FIEFS } from './warden.js'
 
 /** What the table reads of a fate in one act, off its cards for that act. */
@@ -790,8 +792,25 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     actTwo: 1,
     actThree: 7,
     cards: [OATH_OF_PEACE, ARSENAL_KEEPERS],
+    // What its Act II Resolution card carries into Act III (`peacekeeper.ts`). The failed side
+    // carries Arsenal Keepers, which is among their cards already.
+    toCourt: ['f15-05', 'f15-06'].map((id) => ({
+      id,
+      name: courtCard(id).name,
+      when: 'at the end of Act II, with the objective complete',
+    })),
     advances: ['1 for each Weapon they have', '1 for each Weapons planet they control'],
     when: 'at the end of each chapter',
+    last: {
+      objective: 'A Peaceful Reach',
+      cards: [],
+      laws: [{ id: CEASEFIRES, name: 'Ceasefires' }],
+      edicts: [
+        { id: EMPIRE_BALKS_AT_PEACE, name: 'Empire Balks at Peace' },
+        { id: PEACE_DIVIDENDS, name: 'Peace Dividends' },
+      ],
+      summits: [{ id: PEACE_ACCORDS, name: 'Peace Accords' }],
+    },
   },
   warden: {
     name: 'Warden',

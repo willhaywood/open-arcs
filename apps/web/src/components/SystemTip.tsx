@@ -265,6 +265,33 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
           ))}
         </div>
       ) : null}
+      {control.ceasefire !== undefined ? (
+        // Campaign: the cluster's Ceasefire token, and at Peace who has the Weapon harm here costs.
+        <>
+          <div className="sys-tip-row">
+            <span className="sys-tip-label">Cluster</span>
+            {control.ceasefire === 'war' ? 'At War' : 'At Peace'}
+          </div>
+          {control.ceasefire === 'war' ? null : (
+            <div className="sys-tip-row">
+              <span className="sys-tip-label stacked">
+                Weapon to
+                <br />
+                harm here
+              </span>
+              {control.ceasefire.length === 0 ? (
+                <span className="sys-tip-none">—</span>
+              ) : (
+                control.ceasefire.map((f) => (
+                  <span key={f} className="sys-tip-count">
+                    <Mark color={f} />
+                  </span>
+                ))
+              )}
+            </div>
+          )}
+        </>
+      ) : null}
       {control.passage !== undefined ? (
         // Campaign: the Gate Wraith's Twisted Passage, by the event die, and the ships to return to
         // it.

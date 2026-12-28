@@ -20,7 +20,8 @@
  * In a cluster with one of the Warden's Seats, its Lord and their Vassals are shown too: who may
  * tax any city there, and whose attacks on whom provoke Outrage. And whether a Feast Day keeps the
  * players there from harming each other. At a planet under Empathy for All, those with a resource
- * of its type are `empathic`: any harm they do there provokes Outrage.
+ * of its type are `empathic`: any harm they do there provokes Outrage. And under Ceasefires,
+ * whether the cluster is at Peace, with who has the Weapon that harm there costs.
  *
  * Nothing here decides anything: control is the engine's `rules`, and the Empire's half is the
  * campaign's `controls` and `commandersOf`.
@@ -38,7 +39,10 @@ import {
   feastOn,
   flagshipSystem,
   lordOf,
+  peaceAt,
   vassalsIn,
+  warring,
+  weaponsToSpend,
 } from '@arcs/campaign'
 import { Location, TWISTED_PASSAGE, contentsOf, isFaction, parseFigureId, present, rules, system } from '@arcs/engine'
 import type { ColorId, FactionId, GameState, SystemId } from '@arcs/engine'
@@ -66,6 +70,11 @@ export interface SystemControl {
   readonly untaxed: readonly FactionId[] | undefined
   /** Whose harm here Empathy for All makes provoke Outrage, where there are any. */
   readonly empathic: readonly FactionId[] | undefined
+  /**
+   * With Ceasefires in play: at Peace, whoever has a Weapon to spend on harm here, or `'war'`. The
+   * map's center is in no cluster, so it is `undefined` there.
+   */
+  readonly ceasefire: 'war' | readonly FactionId[] | undefined
   /**
    * In an Imperial system: who controls it for ambitions, objectives and events, the First Regent,
    * or `null` with none. Elsewhere that is the controller, and this is `undefined`.
@@ -114,6 +123,13 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
   const city = here.some((id) => parseFigureId(id).piece === 'City')
   const untaxed = campaign && city ? state.factions.filter((f) => closedTo(state, f, s) !== undefined) : []
   const empathic = campaign ? state.factions.filter((f) => empathyProvokes(state, f, s) !== undefined) : []
+  const ceasefire = !campaign
+    ? undefined
+    : peaceAt(state, s) !== undefined
+      ? state.factions.filter((f) => weaponsToSpend(state, f).length > 0)
+      : warring(state).includes(system(s).cluster)
+        ? ('war' as const)
+        : undefined
   const { passages } = campaignState(state)
   const dead = passages === undefined ? [] : contentsOf(state.figures, DEAD_LIVE).map((id) => parseFigureId(id).color)
   return {
@@ -127,6 +143,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     barred: barred.length > 0 ? barred : undefined,
     untaxed: untaxed.length > 0 ? untaxed : undefined,
     empathic: empathic.length > 0 ? empathic : undefined,
+    ceasefire,
     scoring: imperial ? (state.factions.find((f) => controls(state, f, s)) ?? null) : undefined,
     fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster), feast: feastOn(state) },
     passage:

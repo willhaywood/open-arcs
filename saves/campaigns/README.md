@@ -478,6 +478,15 @@ In `nonviolence-rebuke.json` the next click goes on to Rebuke of the Empaths, an
 `nonviolence-one.json` and `nonviolence-both.json` the answer the table names ends the chapter. In
 `nonviolence-empaths.json`, where they failed, the next click goes on to Itinerant Empaths' Crisis.
 
+The `peaceful-` games are games of three with a Peacekeeper who completed Act II: blue, and red in
+the last. In `peaceful-setup.json` the next click sets them up for Act III. In
+`peaceful-ceasefire.json` an attack waits for the Weapon it costs, in `peaceful-broker.json` pick
+the cluster to Broker Peace in, and in `peaceful-consent.json` the player to ask, or to return a
+Favor to. In `peaceful-balk.json` click a cluster on the map to turn it to War, and in
+`peaceful-dividends.json` the next click pays Peace Dividends. In `peaceful-arms.json` build with
+Arms Interest, and in `peaceful-one.json` and `peaceful-both.json` the answer the table names ends
+the chapter.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -766,6 +775,15 @@ In `nonviolence-rebuke.json` the next click goes on to Rebuke of the Empaths, an
 | `nonviolence-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: yellow's Influence Lesser Regent scores it, and blue, the Pacifist, fulfills one grand ambition for 3 Power | 174 | 1387 |
 | `nonviolence-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: yellow's Move 1 ship to 6-Crescent scores it, and blue, the Pacifist, fulfills both grand ambitions for 4 Power | 174 | 1140 |
 | `nonviolence-empaths.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: blue's Continue goes on to Itinerant Empaths' Crisis, which fills the empty slots of the player with the least Power | 2 | 1109 |
+| `peaceful-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: yellow's Continue sets up blue, the Peacekeeper, whose Act II objective is complete | 216 | 809 |
+| `peaceful-ceasefire.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: blue, the Peacekeeper, attacks in 1-Crescent, in a cluster at Peace, and is to spend a Weapon to end its Ceasefire | 216 | 877 |
+| `peaceful-broker.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: blue, the Peacekeeper, has the floor of a Summit, and may Broker Peace in cluster 3 | 216 | 994 |
+| `peaceful-consent.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: blue, the Peacekeeper, is brokering Peace in cluster 3, and may ask a Rival for their consent or return them a Favor | 216 | 962 |
+| `peaceful-balk.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 3: red is First Regent, and by Empire Balks at Peace may turn cluster 2 to War | 216 | 1145 |
+| `peaceful-dividends.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue's Continue goes on to Peace Dividends, which give 2 players Power for the systems they control in clusters at Peace | 216 | 1270 |
+| `peaceful-arms.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue, the Peacekeeper, is at a Build with Arms Interest, and may Assemble a Weapon | 949 | 1421 |
+| `peaceful-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: red's Repair Ship in 2-Crescent scores it, and blue, the Peacekeeper, fulfills one grand ambition for 2 Power | 216 | 936 |
+| `peaceful-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: red's Influence Song of Freedom scores it, and red, the Peacekeeper, fulfills both grand ambitions for 4 Power | 1402 | 1042 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

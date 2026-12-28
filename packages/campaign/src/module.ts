@@ -166,6 +166,8 @@ import { perform as performGolemWorship } from './golem-worship.js'
 import { perform as performEconomy } from './economy.js'
 import { perform as performExtortion } from './extortion.js'
 import { perform as performNonviolence } from './nonviolence.js'
+import { ceasefireAsk, perform as performCeasefires } from './ceasefires.js'
+import { perform as performPeacefulReach } from './peaceful-reach.js'
 import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
   judgesAsk,
@@ -284,6 +286,10 @@ import {
   performConsent,
   performDeal,
   performDrop,
+  performBroker,
+  performBrokerAnswer,
+  performBrokerAsk,
+  performBrokerDrop,
   performExport,
   performFloor,
   performForbid,
@@ -518,6 +524,8 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performEconomy,
   performExtortion,
   performNonviolence,
+  performCeasefires,
+  performPeacefulReach,
   performWitnessMoves,
   performBlightMoves,
   performJudgesMoves,
@@ -538,6 +546,9 @@ export const CampaignModule: RuleModule = {
 /** Every action the campaign has a part in. */
 const ACTIONS = {
   perform(state: GameState, action: Action): RuleResult {
+    // Harm in a cluster at Peace waits for its Weapon, whatever does it (`ceasefires.ts`).
+    const ceasefire = ceasefireAsk(state, action)
+    if (ceasefire !== undefined) return { state, continue: ceasefire }
     switch (action.type) {
       case 'setup/start':
         return performStart(state, action)
@@ -1083,6 +1094,14 @@ const ACTIONS = {
         return performFloor(state, action)
       case 'campaign/summit-export':
         return performExport(state, action)
+      case 'campaign/summit-broker':
+        return performBroker(state, action)
+      case 'campaign/summit-broker-ask':
+        return performBrokerAsk(state, action)
+      case 'campaign/summit-broker-answer':
+        return performBrokerAnswer(state, action)
+      case 'campaign/summit-broker-drop':
+        return performBrokerDrop(state, action)
       case 'campaign/summit-pass':
         return performPass(state, action)
       case 'campaign/summit-deal':

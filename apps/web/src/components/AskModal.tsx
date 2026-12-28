@@ -75,6 +75,7 @@ const TILE_TYPES = [
   'campaign/hero-clear',
   'campaign/redeemer-scrap',
   'campaign/extort',
+  'campaign/end-ceasefire',
 ]
 const CARD_TYPES = [
   'vox/steal-guild',
@@ -164,6 +165,7 @@ const TITLES: Record<string, string> = {
   'campaign/scrap-monopoly': 'After scoring',
   'campaign/extort': 'Extortion',
   'campaign/rebuke-gain': 'Rebuke of the Empaths',
+  'campaign/end-ceasefire': 'Ceasefire',
   'campaign/arbiter-give': 'The Arbiter',
   'campaign/conspiracy-place': 'Conspiracies',
   'campaign/conspirator-card': 'Conspiracies',

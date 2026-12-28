@@ -109,6 +109,8 @@ import {
   bunkersInSupply,
   boardPieces,
   callerForArmistice,
+  balksAt,
+  controlledIn,
   brokenWorlds,
   FRAGMENTS,
   empathyProvokes,
@@ -139,6 +141,8 @@ import {
   isAwake,
   guildSupremacy,
   leastPower,
+  peaceful,
+  warring,
   resolutionOf,
   hostingBanners,
   pacifiable,
@@ -242,7 +246,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2720,6 +2724,73 @@ describe('the Magnate\'s saves', () => {
     const poorest = leastPower(empaths.result.state)
     const crisis = after(empaths.result, empaths.actions[0]!)
     expect(crisis.lines.some((l) => new RegExp(`^Itinerant Empaths: a crisis .* ${poorest} has \\d+ empty slots? and gained \\d Psionic`).test(l))).toBe(true)
+  })
+
+  it('the Peacekeeper in Act III: the setup, a Ceasefire ended, Peace brokered, both edicts, Arms Interest and the scorings', () => {
+    const asked = (file: string) => {
+      const { result } = load(`peaceful-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const { actions, faction } = result.continue
+      return { result, actions, faction, of: (type: string) => actions.filter((a) => a.type === type) }
+    }
+    /** What an answer's lines say, and the table after it. */
+    const after = (r: RuleResult, a: Action) => {
+      const next = applyExternal(r, a, registry)
+      return { next, state: next.state, lines: next.state.log.slice(r.state.log.length) }
+    }
+    const setup = asked('setup')
+    const begun = after(setup.result, setup.actions[0]!)
+    expect(begun.lines).toContain('blue is the Peacekeeper: A Peaceful Reach')
+    expect([begun.state.act, objectiveOf(begun.state, 'blue'), peaceful(setup.result.state)]).toEqual([3, undefined, undefined])
+    // Peace where they control a system, and War in the rest of the six.
+    const calm = [1, 2, 3, 4, 5, 6].filter((c) => controlledIn(begun.state, ['blue'], c) > 0)
+    expect([peaceful(begun.state), warring(begun.state).length]).toEqual([calm, 6 - calm.length])
+    for (const id of ['f15-05', 'f15-06']) expect(begun.state.courtCards.at.get(id), id).toBeDefined()
+
+    const attack = asked('ceasefire')
+    const end = attack.of('campaign/end-ceasefire')[0]!
+    const cluster = Number(end['cluster'])
+    const paid = after(attack.result, end)
+    expect([peaceful(attack.result.state)!.includes(cluster), peaceful(paid.state)!.includes(cluster)]).toEqual([true, false])
+    expect(resourcesHad(paid.state, attack.faction, end['resource'] as Resource)).toBe(
+      resourcesHad(attack.result.state, attack.faction, end['resource'] as Resource) - 1,
+    )
+    if (paid.next.continue.kind !== 'ask') throw new Error('the attack did not go on')
+    expect(paid.next.continue.actions.some((a) => a.type === 'battle/roll')).toBe(true)
+
+    // Peace, from the floor and from whose consent to have, each a Rival's by asking.
+    const broker = asked('broker')
+    const start = after(broker.result, broker.of('campaign/summit-broker')[0]!)
+    expect(start.next.continue.kind).toBe('ask')
+    const consent = asked('consent')
+    const which = Number(consent.of('campaign/summit-broker-ask')[0]!['cluster'])
+    const bought = after(consent.result, consent.of('campaign/summit-broker')[0]!)
+    expect(peaceful(consent.result.state)).not.toContain(which)
+    expect(peaceful(bought.state)).toContain(which)
+    expect(favorsOf(bought.state, consent.faction).length).toBe(favorsOf(consent.result.state, consent.faction).length - 1)
+
+    const balk = asked('balk')
+    const turned = balk.of('campaign/balk')[0]!
+    expect(balksAt(balk.result.state)).toContain(turned['cluster'])
+    expect(peaceful(after(balk.result, turned).state)).not.toContain(turned['cluster'])
+
+    const dividends = asked('dividends')
+    const pays = after(dividends.result, dividends.actions[0]!)
+    expect(pays.lines.filter((l) => /^Peace Dividends: \w+ gained \d+ Power for \d+ systems?/.test(l))).toHaveLength(2)
+
+    const arms = asked('arms')
+    const built = after(arms.result, arms.actions.find((a) => a['alt'] === 'assemble')!)
+    expect(resourcesHad(built.state, arms.faction, 'Weapon')).toBe(resourcesHad(arms.result.state, arms.faction, 'Weapon') + 1)
+
+    for (const [stop, who, least] of [['one', 'blue', 2], ['both', 'red', 5]] as const) {
+      const { result, actions } = asked(stop)
+      expect(result.state.chapter, stop).toBe(1)
+      const scored = actions.map((a) => after(result, a)).find((next) => next.lines.some((l) => l.startsWith(`${who} fulfilled `)))!
+      const grand = grandResults(scored.state).find((r) => r.faction === who)!
+      const met = stop === 'one' ? 1 : 2
+      expect([grand.tests.filter((t) => t.met).length, grand.power], stop).toEqual([met, grandPower(1, met)])
+      expect(peaceful(scored.state)!.length, stop).toBeGreaterThanOrEqual(least)
+    }
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

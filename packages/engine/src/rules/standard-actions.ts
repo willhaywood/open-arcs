@@ -2992,6 +2992,10 @@ function offerGuildAlt(
       const next = gaining(state, faction, 'Fuel', 'synthesized')
       return { state: next, continue: overflowThen(next, faction, then) }
     }
+    case 'assemble': {
+      const next = gaining(state, faction, 'Weapon', 'assembled')
+      return { state: next, continue: overflowThen(next, faction, then) }
+    }
     case 'pressgang':
       return { state, continue: offerPressgang(state, faction, then) }
     case 'execute':

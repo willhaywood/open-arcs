@@ -561,7 +561,8 @@ function shipsIn(state: GameState, s: SystemId): string[] {
   return contentsOf(state.figures, Location.system(s)).filter((id) => parseFigureId(id).piece === 'Ship')
 }
 
-const damagedShipsIn = (state: GameState, s: SystemId): string[] =>
+/** The damaged ships in `s`, every color's: what a Warrior Golem there would destroy. */
+export const damagedShipsIn = (state: GameState, s: SystemId): string[] =>
   shipsIn(state, s).filter((id) => state.damaged.includes(id))
 
 /**

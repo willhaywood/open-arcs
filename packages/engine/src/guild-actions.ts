@@ -29,6 +29,7 @@ import {
   slotsOf,
 } from './control.js'
 import {
+  ARMS_INTEREST,
   BLIGHT_REAPERS,
   CourtPile,
   DEALMAKERS,
@@ -187,6 +188,8 @@ export const GUILD_ALTS: readonly GuildAlt[] = [
   { id: 'manufacture', card: 'bc02', label: 'Manufacture — gain 1 Material', on: 'Build' },
   // Shipping Interest — the Fuel twin of Manufacture.
   { id: 'synthesize', card: 'bc09', label: 'Synthesize — gain 1 Fuel', on: 'Build' },
+  // Arms Interest, a campaign card: the Weapon one.
+  { id: 'assemble', card: ARMS_INTEREST, label: 'Assemble — gain 1 Weapon', on: 'Build' },
   // Prison Wardens — "Pressgang (Build): Return any number of your Captives to gain any 1
   // resource for each."
   {

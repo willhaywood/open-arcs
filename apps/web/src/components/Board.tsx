@@ -31,6 +31,7 @@ import {
 } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, GameState, SystemId, SystemInfo } from '@arcs/engine'
 import {
+  CAMPAIGN_MODULE,
   FLEET_REPLENISHED,
   NO_LAUNCH,
   brokenWorlds,
@@ -43,6 +44,7 @@ import {
   empathyProvokes,
   harmDisgraces,
   judgeFor,
+  peaceful,
   portalSearch,
   revoltProvokes,
   seatsOnMap,
@@ -117,7 +119,8 @@ export function riflesSystems(cont: Continue): { map: Map<string, Action[]>; kin
  * Choosing a *cluster* was a list of "Rise up in cluster 3" with nothing on the map saying which
  * systems that is — the one decision in the game where the thing being chosen had no drawn
  * representation at all. A cluster is a set of systems, so every system in it lights up and
- * clicking any of them chooses the cluster.
+ * clicking any of them chooses the cluster. The First Regent chooses one the same way by the kept
+ * Peacekeeper's Empire Balks at Peace.
  *
  * The second step places ships one at a time and already names a system, so it needs no
  * translation — the same shape as Galactic Rifles' target step.
@@ -129,7 +132,7 @@ function uprisingSystems(
   const map = new Map<string, Action>()
   if (cont.kind !== 'ask') return { map, kind: 'cluster' }
 
-  const clusters = cont.actions.filter((a) => a.type === 'vox/uprising')
+  const clusters = cont.actions.filter((a) => a.type === 'vox/uprising' || a.type === 'campaign/balk')
   if (clusters.length > 0) {
     for (const a of clusters) {
       const n = Number(a['cluster'])
@@ -285,7 +288,7 @@ function stackPosition(
  * hint bar.
  */
 /** The ways out of a system pick that decline an offer rather than give a pip back. */
-const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline', 'campaign/release-pass']
+const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline', 'campaign/release-pass', 'campaign/balk-none']
 
 /**
  * An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. And
@@ -1572,6 +1575,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           <CluesOnMap state={state} />
           <FragmentsOnMap state={state} />
           <HammerOnMap state={state} />
+          <CeasefiresOnMap state={state} />
 
           {fleet !== null ? (
             <FleetPicker state={state} choice={fleet} scale={unitsPerPx} within={seen} />
@@ -2075,7 +2079,9 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : uprising.map.size > 0 ? (
         <div className={`board-hint battle${outrageIn.length > 0 || revolts.size > 0 ? ' wide' : ''}${placesLow ? ' top' : ''}`}>
-          {uprising.kind === 'cluster'
+          {placeType === 'campaign/balk'
+            ? 'Empire Balks at Peace — click a cluster to turn it to War'
+            : uprising.kind === 'cluster'
             ? ['cc15', BLIGHT_PANIC].includes(rulesOf(String([...uprising.map.values()][0]?.['card'])))
               ? `${courtCard(String([...uprising.map.values()][0]?.['card'])).name} — click a cluster to destroy the damaged Blight in it`
               : rulesOf(String([...uprising.map.values()][0]?.['card'])) === IMPERIAL_DEFECTORS
@@ -2597,6 +2603,11 @@ const GOLEM_SIZE = 84
 /** A Clue or the Portal token on the map, a little smaller than a Golem. */
 const CLUE_SIZE = 70
 
+/** A Ceasefire token on the map, which speaks for its whole cluster. */
+const CEASEFIRE_SIZE = 90
+/** And the least it stands left of and above the gate's pieces. */
+const CEASEFIRE_OUT = 62
+
 /** Where the ring of gates starts and ends on the map, from its center, in map units. */
 const RING = { inner: 325, outer: 555 }
 
@@ -2805,6 +2816,44 @@ function GolemsOnMap({ state }: { state: GameState }): JSX.Element | null {
             height={GOLEM_SIZE}
           >
             <title>A Sleeping Golem at {gate}</title>
+          </image>
+        )
+      })}
+    </g>
+  )
+}
+
+/**
+ * Campaign: the kept Peacekeeper's Ceasefire tokens, one in the gate of each cluster, on its Peace
+ * or its War side (`packages/campaign/src/ceasefires.ts`). It is about the whole cluster, and stays
+ * by the gate's printed place if the gate is broken. It sits on the edge of the gate's ring, across
+ * from a Golem's, and takes no clicks.
+ */
+function CeasefiresOnMap({ state }: { state: GameState }): JSX.Element | null {
+  const calm = state.ruleChain.includes(CAMPAIGN_MODULE) ? peaceful(state) : undefined
+  if (calm === undefined) return null
+  const gates = [...state.board.systems, ...(state.board.broken ?? [])].filter((s) => systemInfo(s).isGate && s !== TWISTED_PASSAGE)
+  return (
+    <g className="ceasefires" pointerEvents="none">
+      {gates.map((gate) => {
+        const { cluster } = systemInfo(gate)
+        const side = calm.includes(cluster) ? 'peace' : 'war'
+        const { cx, cy, r } = centreOf(state, gate)
+        // Far enough out to clear a lone piece, whose ring is small.
+        const out = Math.max(r * 0.62, CEASEFIRE_OUT)
+        return (
+          <image
+            key={gate}
+            className="ceasefire-on-map"
+            data-cluster={cluster}
+            data-side={side}
+            href={asset(`game-assets/figure/ceasefire-${side}.webp`)}
+            x={cx - out - CEASEFIRE_SIZE / 2}
+            y={cy - out - CEASEFIRE_SIZE / 2}
+            width={CEASEFIRE_SIZE}
+            height={CEASEFIRE_SIZE}
+          >
+            <title>{side === 'peace' ? `Cluster ${cluster} is at Peace: harm there costs a Weapon` : `Cluster ${cluster} is at War`}</title>
           </image>
         )
       })}

@@ -18,9 +18,11 @@ import {
   CALL_FOR_ARMISTICE,
   CLOSED_AND_OPEN_ECONOMY,
   CAMPAIGN_MODULE,
+  CEASEFIRES,
   DOCTRINAL_FAITH,
   DOMINANT_FAITH,
   EMPATHY_FOR_ALL,
+  EMPIRE_BALKS_AT_PEACE,
   FATE,
   GAIN_MONOPOLIES,
   GUILDS_DECRY_TERROR,
@@ -30,6 +32,7 @@ import {
   LORDS_GAIN_POWER,
   MARTIAL_LAW,
   MASS_CALL_FOR_ARMISTICE,
+  PEACE_DIVIDENDS,
   POLICIES,
   POLICY_NAME,
   REACH_REJECTS_OVERLORD,
@@ -42,6 +45,7 @@ import {
   edictInForce,
   faithInForce,
   favorsOf,
+  peaceful,
   quorumCount,
   standing,
   theLight,
@@ -112,6 +116,15 @@ const titleCard = (s: Standing): ArtCard => ({
   note: STANDING_MEANS[s],
 })
 
+/** What Ceasefires does now, under its card: the clusters at Peace, and what harm there costs. */
+export function ceasefiresNote(state: GameState): string | undefined {
+  const calm = peaceful(state)
+  if (calm === undefined) return undefined
+  if (calm.length === 0) return 'No cluster is at Peace now.'
+  const which = calm.length === 1 ? `Cluster ${calm[0]!} is` : `Clusters ${calm.slice(0, -1).join(', ')} and ${calm.at(-1)!} are`
+  return `${which} at Peace. Harm there, except to Blight, costs a Weapon and turns the cluster to War.`
+}
+
 /** The sheet's contents, apart from the dialog they sit in, so they can be drawn without a browser. */
 export function EmpireSheetBody({
   state,
@@ -135,10 +148,11 @@ export function EmpireSheetBody({
   // Doctrinal Faith, War Profiteering and the Commonwealth's two by the setups of a Partisan, a
   // Believer, a Magnate and a Founder kept for Act II, and Martial Law, Breaking the Faith, Feudal
   // Courts and Closed & Open Economy by those of an Admiral, a Believer, a Warden and a Magnate
-  // kept for Act III, and the Pacifist's Empathy for All by theirs. The Believer's Dominant Faith
-  // goes over Doctrinal Faith, and is shown in its place. A kept Advocate's Guild Negotiations, a
-  // kept Caretaker's Knowledge Set Free, a kept Magnate's Monopoly Consent and a kept Pacifist's
-  // Reconcile with the Outraged are held with them, and are cards for the Summit.
+  // kept for Act III, and the Pacifist's Empathy for All and the Peacekeeper's Ceasefires by
+  // theirs. The Believer's Dominant Faith goes over Doctrinal Faith, and is shown in its place. A
+  // kept Advocate's Guild Negotiations, a kept Caretaker's Knowledge Set Free, a kept Magnate's
+  // Monopoly Consent, a kept Pacifist's Reconcile with the Outraged and a kept Peacekeeper's Peace
+  // Accords are held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => [...(f.kept?.summits ?? []), ...(f.last?.summits ?? [])])
   const inForce = held.laws ?? []
@@ -384,6 +398,34 @@ export function EmpireSheetBody({
                 'in force',
               )
             : null}
+          {edictInForce(state, EMPIRE_BALKS_AT_PEACE)
+            ? thumb(
+                {
+                  art: fateCardArt(EMPIRE_BALKS_AT_PEACE)!,
+                  name: 'Empire Balks at Peace',
+                  kind: 'Edict',
+                  note:
+                    "The Peacekeeper's, resolved after the Policy. Under the War Policy, with the Peacekeeper an Outlaw, the First " +
+                    'Regent may turn to War one cluster where the Empire controls 2 systems.',
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, PEACE_DIVIDENDS)
+            ? thumb(
+                {
+                  art: fateCardArt(PEACE_DIVIDENDS)!,
+                  name: 'Peace Dividends',
+                  kind: 'Edict',
+                  note:
+                    "The Peacekeeper's, resolved after the Policy. Each player gains 2 Power for each system they control in a cluster " +
+                    'at Peace. The First Regent counts the Empire’s only under the Peace Policy.',
+                },
+                ' on',
+                'in force',
+              )
+            : null}
           {edictInForce(state, SET_DOCTRINE)
             ? thumb(
                 {
@@ -452,6 +494,7 @@ export function EmpireSheetBody({
               ...(l.id === MARTIAL_LAW ? { note: martialLawNote(state) } : {}),
               ...(l.id === GUILD_SUPREMACY ? { note: guildSupremacyNote(state) } : {}),
               ...(l.id === EMPATHY_FOR_ALL ? { note: empathyNote(state) } : {}),
+              ...(l.id === CEASEFIRES ? { note: ceasefiresNote(state) } : {}),
               ...(l.id === CLOSED_AND_OPEN_ECONOMY ? { note: economyNote(state) } : {}),
             }),
           )}

@@ -61,9 +61,18 @@
  * the player with its Monopoly, asked for or forced. Return Favors may make a Rival Forgive the
  * caller, for 1 Favor, as it may any Negotiation action aimed at them.
  *
- * This file imports `advocates-demand.ts`, `caretaker.ts`, `court.ts`, `edicts.ts`, `fates.ts`,
- * `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`, `nonviolence.ts`, `peacekeeper.ts`
- * and `steward.ts`; none of them imports it.
+ * **The kept Peacekeeper** (`ceasefires.ts`) adds one, Broker Peace, which turns a cluster at War
+ * to Peace with the consent of players who control 2 of its systems between them, the broker among
+ * them. It affects no one rival, so any player with the floor may take it (`performBroker`): alone
+ * where they control 2 systems themselves, and otherwise by asking the others who control one, or
+ * by returning 1 of their Favors, which the card lets any player do and not the caller alone.
+ * Nothing is paid until enough have agreed. Two players who control 2 systems between them may put
+ * it in a deal too, so that Peace may be had for something. It cannot be forced in the Call to
+ * Order.
+ *
+ * This file imports `advocates-demand.ts`, `caretaker.ts`, `ceasefires.ts`, `court.ts`,
+ * `edicts.ts`, `fates.ts`, `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`,
+ * `nonviolence.ts`, `peacekeeper.ts` and `steward.ts`; none of them imports it.
  */
 
 import {
@@ -94,6 +103,7 @@ import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleRes
 
 import { advocateOf, guildsNegotiated } from './advocates-demand.js'
 import { golemRaidCost, golemRoom, golemSeen, golemsHeld, isAwake } from './caretaker.js'
+import { TO_BROKER, brokerable, brokeredBetween, controlledIn, turnCluster } from './ceasefires.js'
 import { COUNCIL_SLOT } from './court.js'
 import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
 import { advance, objectiveOf } from './fates.js'
@@ -266,6 +276,9 @@ export function itemsFrom(
 
   // Reconcile with the Outraged: "Forgive", which `to` takes, of an Outrage of `from`'s.
   for (const resource of forgivable(state, from)) items.push({ kind: 'forgive', from, to, resource })
+
+  // Peace Accords: "Broker Peace", which the two agree to.
+  for (const cluster of brokeredBetween(state, from, to)) items.push({ kind: 'peace', from, to, cluster })
   return items
 }
 
@@ -324,6 +337,8 @@ export function itemKey(item: SummitItem): string {
       return `${who}|${item.golem}`
     case 'forgive':
       return `${who}|${item.resource}`
+    case 'peace':
+      return `${who}|${item.cluster}`
     case 'promise':
     case 'invite':
       return who
@@ -473,6 +488,8 @@ export function takeItem(reached: Reached, item: SummitItem): Reached {
     case 'forgive':
       if (!forgivable(state, from).includes(item.resource)) return missing()
       return done(forgive(state, from, item.resource, to))
+    case 'peace':
+      return done(turnCluster(state, item.cluster, 'peace'))
   }
 }
 
@@ -541,6 +558,8 @@ export function describe(state: Pick<GameState, 'courtCards' | 'ext'>, item: Sum
       return `${from} gives ${to} ${golemSeen(state, item.golem)}`
     case 'forgive':
       return `${to} forgives ${from}'s ${item.resource} Outrage`
+    case 'peace':
+      return `${from} and ${to} broker Peace in cluster ${item.cluster}`
   }
 }
 
@@ -705,10 +724,13 @@ export function forceCost(state: GameState, item: SummitItem): number {
   return cheapest(state, item.from, item.resource)?.keys ?? 1
 }
 
+const NEVER_FORCED: readonly SummitItem['kind'][] = ['promise', 'lore', 'peace']
+
 /**
  * What `caller` could force out of `rival` for the Favors it holds: every Negotiation action
  * `rival` could take "targeting you", priced. Promise Favor is left out: it would buy back the
- * Favor it cost. So is Transfer Lore, which its card says cannot be forced.
+ * Favor it cost. So is Transfer Lore, which its card says cannot be forced, and Broker Peace, which
+ * targets nobody.
  *
  * Forgive is taken by the one who forgives, so the one a Rival could take is of the caller's own
  * Outrage. The caller's of a Rival's is theirs to take, and costs a Psionic
@@ -718,7 +740,7 @@ export function forcedFrom(state: GameState, caller: FactionId, rival: FactionId
   const held = favorsFrom(state, caller, rival)
   const pardons = itemsFrom(state, caller, rival).filter((item) => item.kind === 'forgive')
   return [...itemsFrom(state, rival, caller), ...pardons]
-    .filter((item) => item.kind !== 'promise' && item.kind !== 'lore' && takenBy(item) === rival)
+    .filter((item) => !NEVER_FORCED.includes(item.kind) && takenBy(item) === rival)
     .map((item) => ({ item, cost: forceCost(state, item) }))
     .filter(({ cost }) => cost <= held)
 }
@@ -1039,7 +1061,7 @@ export function performNegotiate(state: GameState, action: Action): RuleResult {
   return { state: next, continue: C.then(Floor(faction, action['then'] as Action)) }
 }
 
-/** The floor: draw up a deal with one rival, or pass. */
+/** The floor: draw up a deal with one rival, Broker Peace, or pass. */
 export function performFloor(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
@@ -1047,6 +1069,13 @@ export function performFloor(state: GameState, action: Action): RuleResult {
   const deals: Action[] = state.factions
     .filter((rival) => rival !== faction)
     .map((rival) => ({ type: 'campaign/summit-deal', faction, with: rival, then, label: `Offer ${rival} a deal` }))
+  const brokers: Action[] = brokerable(state).map((cluster) => ({
+    type: 'campaign/summit-broker',
+    faction,
+    cluster,
+    then,
+    label: `Broker Peace in cluster ${cluster}${controlledIn(state, [faction], cluster) >= TO_BROKER ? '' : ', with the consent of others'}`,
+  }))
   const exports: Action[] = mayExport(state, faction)
     ? [{ type: 'campaign/summit-export', faction, picked: [], then, label: `Export ${EXPORTED} resources to the Galactic Core` }]
     : []
@@ -1054,7 +1083,7 @@ export function performFloor(state: GameState, action: Action): RuleResult {
     state,
     continue: C.ask(
       faction,
-      [...deals, ...exports, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }],
+      [...deals, ...brokers, ...exports, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }],
       'The Summit: you have the floor',
     ),
   }
@@ -1134,6 +1163,128 @@ export function performExport(state: GameState, action: Action): RuleResult {
     state: advance(exported, faction, FOR_AN_EXPORT, 'exporting to the Galactic Core'),
     continue: C.then(Floor(faction, then)),
   }
+}
+
+/**
+ * Broker Peace partway through: who has agreed, who has for a Favor to be returned, and who
+ * refused.
+ */
+interface Brokering {
+  readonly faction: FactionId
+  readonly cluster: number
+  readonly agreed: readonly FactionId[]
+  readonly bought: readonly FactionId[]
+  readonly refused: readonly FactionId[]
+  readonly then: Action
+}
+
+/** An action's brokering, checked to be one that could go on now. */
+function brokeringOf(state: GameState, action: Action, faction: FactionId): Brokering {
+  const summit = summitOf(state)
+  const cluster = action['cluster'] as number
+  if (summit.stage !== 'negotiations' || summit.deal !== undefined || !brokerable(state).includes(cluster)) {
+    throw new Error(`${faction} cannot Broker Peace in cluster ${cluster}`)
+  }
+  const { agreed = [], bought = [], refused = [] } = action as Partial<Brokering>
+  return { faction, cluster, agreed, bought, refused, then: action['then'] as Action }
+}
+
+/** A Negotiation is over, whatever came of it: the floor moves on, and nobody has passed. */
+const floorMovesOn = (state: GameState, faction: FactionId, then: Action): RuleResult => ({
+  state: withSummit(state, { quiet: 0 }),
+  continue: C.then(Floor(nextAfter(state, faction), then)),
+})
+
+/**
+ * "Broker Peace: flip a Ceasefire token from War to Peace, with the consent of players who control
+ * at least 2 systems in total in that cluster, including yourself. You may get the consent of
+ * Rivals by returning 1 Favor of theirs."
+ *
+ * Done at once where those who agree control enough, the broker alone among them. Otherwise the
+ * broker asks the others who control a system there, one at a time, or takes a Favor's consent. The
+ * Favors go back as the cluster turns. It comes to nothing once those left could not make up the 2.
+ */
+export function performBroker(state: GameState, action: Action): RuleResult {
+  const deal = brokeringOf(state, action, action['faction'] as FactionId)
+  const { faction, cluster, agreed, bought, refused, then } = deal
+  const willing = [faction, ...agreed, ...bought]
+  if (controlledIn(state, willing, cluster) >= TO_BROKER) {
+    const paid = bought.reduce((next, rival) => consentBought(next, faction, rival), state)
+    const others = [...agreed, ...bought]
+    const by = others.length === 0 ? '' : ` with ${others.join(' and ')}`
+    return floorMovesOn(said(turnCluster(paid, cluster, 'peace'), `${faction} brokered Peace in cluster ${cluster}${by}`), faction, then)
+  }
+
+  const there = state.factions.filter((f) => !willing.includes(f) && controlledIn(state, [f], cluster) > 0)
+  const options = there.flatMap((rival): Action[] => [
+    ...(refused.includes(rival)
+      ? []
+      : [{ ...deal, type: 'campaign/summit-broker-ask', rival, label: `Ask ${rival} for their consent` }]),
+    ...(favorsFrom(state, faction, rival) === 0
+      ? []
+      : [{ ...deal, type: 'campaign/summit-broker', bought: [...bought, rival], rival, label: `Return 1 Favor to ${rival} for their consent` }]),
+  ])
+  const within = controlledIn(state, [...willing, ...options.map((a) => a['rival'] as FactionId)], cluster)
+  const asked = agreed.length + refused.length > 0
+  if (within < TO_BROKER) {
+    const failed = said(state, `${faction} could not broker Peace in cluster ${cluster}`)
+    return asked ? floorMovesOn(failed, faction, then) : { state: failed, continue: C.then(Floor(faction, then)) }
+  }
+  const has = controlledIn(state, willing, cluster)
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [...options, { type: 'campaign/summit-broker-drop', faction, cluster, asked, then, label: asked ? 'Give up' : 'Back' }],
+      `Broker Peace in cluster ${cluster}: it takes the consent of players who control ${TO_BROKER} of its systems, and you have ${has}`,
+    ),
+  }
+}
+
+/** One of the others who control a system there, asked. */
+export function performBrokerAsk(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const rival = action['rival'] as FactionId
+  const { cluster, agreed, bought, refused, then } = brokeringOf(state, action, faction)
+  if (rival === faction || refused.includes(rival) || controlledIn(state, [rival], cluster) === 0) {
+    throw new Error(`${faction} cannot ask ${rival} to agree to Peace in cluster ${cluster}`)
+  }
+  const answer = { faction: rival, broker: faction, cluster, agreed, bought, refused, then }
+  return {
+    state: said(state, `${faction} asked ${rival} to agree to Peace in cluster ${cluster}`),
+    continue: C.ask(
+      rival,
+      [
+        { type: 'campaign/summit-broker-answer', ...answer, consents: true, label: 'Consent' },
+        { type: 'campaign/summit-broker-answer', ...answer, consents: false, label: 'Refuse your consent' },
+      ],
+      `The Summit: ${faction} would broker Peace in cluster ${cluster}, and asks for your consent`,
+    ),
+  }
+}
+
+/** And their answer, by which the broker goes on. */
+export function performBrokerAnswer(state: GameState, action: Action): RuleResult {
+  const rival = action['faction'] as FactionId
+  const { faction, ...rest } = brokeringOf(state, action, action['broker'] as FactionId)
+  const { agreed, refused } = rest
+  const consents = action['consents'] === true
+  const next = consents ? { agreed: [...agreed, rival] } : { refused: [...refused, rival] }
+  return {
+    state: said(state, consents ? `${rival} consented` : `${rival} refused their consent`),
+    continue: C.then({ type: 'campaign/summit-broker', faction, ...rest, ...next }),
+  }
+}
+
+/**
+ * The broker gives it up: the floor stays with them if they had asked nobody, as a deal not
+ * offered.
+ */
+export function performBrokerDrop(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const { cluster, then } = brokeringOf(state, action, faction)
+  if (action['asked'] !== true) return { state, continue: C.then(Floor(faction, then)) }
+  return floorMovesOn(said(state, `${faction} gave up brokering Peace in cluster ${cluster}`), faction, then)
 }
 
 /** "If no one starts negotiating, the Summit ends": once every player has passed in a row. */

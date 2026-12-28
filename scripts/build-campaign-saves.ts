@@ -138,6 +138,7 @@ import {
 } from '@arcs/campaign'
 import type { EventStep, FateId } from '@arcs/campaign'
 import {
+  ARMS_INTEREST,
   AGAINST_HEGEMONY,
   BLIGHT_PURGE,
   BLIGHT_REAPERS,
@@ -5661,10 +5662,121 @@ function nonviolence(): Parked[] {
   throw new Error(`not every stop of the kept Pacifist's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
+/**
+ * The seeded player where a Peacekeeper is to complete Act II and be kept: they tax for Weapons and
+ * go to the planets that make them. In Act III whoever has the floor of a Summit Brokers Peace, and
+ * is agreed with, the First Regent goes over to War, and everyone battles where there is Peace to
+ * break and goes after the Arms Interests.
+ */
+function calling(ask: Ask, state: GameState, keeper: FactionId | undefined, salt: number, i: number): Action {
+  if (state.act === 1 || keeper === undefined) return summiteer(ask, salt, i)
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const taking = (action: string): Action[] => of('action/take').filter((a) => a['action'] === action)
+  const weapons = (s: unknown): boolean => planetResource(state, String(s) as SystemId) === 'Weapon'
+  const one = (list: readonly Action[]): Action | undefined => list[(salt + i) % Math.max(list.length, 1)]
+  if (state.act === 2) {
+    if (ask.faction !== keeper) return summiteer(ask, salt, i)
+    const armed = one([...of('action/tax-city'), ...of('action/build')].filter((a) => weapons(a['system'])))
+    return armed ?? one([...taking('Tax'), ...taking('Build')]) ?? summiteer(ask, salt, i)
+  }
+  const broker = one([...of('campaign/summit-broker'), ...of('campaign/summit-broker-ask')])
+  if (broker !== undefined && (salt + i) % 5 !== 0) return broker
+  const consent = of('campaign/summit-broker-answer').find((a) => a['consents'] === true)
+  if (consent !== undefined && (salt + i) % 5 !== 0) return consent
+  const war = ask.actions.find((a) => /^campaign\/policy-/.test(a.type) && a['policy'] === 'war')
+  if (war !== undefined && salt % 2 === 0) return war
+  const slot = slotsInCourt(state).find((n) => contentsOf(state.courtCards, CourtPile.slot(n)).some((card) => rulesOf(card) === ARMS_INTEREST))
+  const court = [...of('action/secure'), ...of('action/influence')].find((a) => a['slot'] === slot)
+  return court ?? summiteer(ask, salt, i)
+}
+
+/**
+ * The Peacekeeper kept for Act III (docs/30 PR L13), in games of three with whoever drew the fate
+ * for Act II and completed it, with Act III played over `KEPT_TRIES` times from each. The saves are
+ * the setup; an attack that waits for the Weapon it costs; a Summit's floor with Peace to broker,
+ * and the choice of whose consent to have for it; the First Regent's choice by Empire Balks at
+ * Peace; Peace Dividends; a Build with Arms Interest; and the ends of a chapter that fulfill one
+ * grand ambition and both.
+ */
+function peacefulReach(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'ceasefire', 'broker', 'consent', 'balk', 'dividends', 'arms', 'one', 'both'].map((stop) => `peaceful-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let keeper: FactionId | undefined
+    /**
+     * Played on by the seeded player of `salt`, to the start of Act III or, from there, its end.
+     */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `peaceful-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const choice = of('campaign/choose-fate').find((a) => a['fate'] === 'peacekeeper')
+        if (state.act === 2) keeper = state.factions.find((f) => campaignState(state).fates[f] === 'peacekeeper')
+        // A game with nothing to find in it: nobody drew the fate.
+        if (state.act === 2 && keeper === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+        const who = ask.faction === keeper ? `${ask.faction}, the Peacekeeper,` : ask.faction
+        const end = of('campaign/end-ceasefire')[0]
+        if (end !== undefined && /^battle\//.test((end['then'] as Action).type)) {
+          park('ceasefire', `${when}: ${who} attacks in ${String(end['system'])}, in a cluster at Peace, and is to spend a Weapon to end its Ceasefire`)
+        }
+        const floor = of('campaign/summit-broker').filter((a) => a['rival'] === undefined)
+        if (floor.length > 0) {
+          park('broker', `${when}: ${who} has the floor of a Summit, and may Broker Peace in cluster ${floor.map((a) => String(a['cluster'])).join(' or ')}`)
+        }
+        const asks = of('campaign/summit-broker-ask')
+        if (asks.length > 0 && of('campaign/summit-broker').length > 0) {
+          park('consent', `${when}: ${who} is brokering Peace in cluster ${String(asks[0]!['cluster'])}, and may ask a Rival for their consent or return them a Favor`)
+        }
+        const balks = of('campaign/balk')
+        if (balks.length > 0) {
+          park('balk', `${when}: ${who} is First Regent, and by Empire Balks at Peace may turn cluster ${balks.map((a) => String(a['cluster'])).join(' or ')} to War`)
+        }
+        if (state.act === 3 && of('action/guild-alt').some((a) => a['alt'] === 'assemble')) {
+          park('arms', `${when}: ${who} is at a Build with Arms Interest, and may Assemble a Weapon`)
+        }
+        const answer = choice ?? calling(ask, state, keeper, salt, i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Peacekeeper: A Peaceful Reach/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up ${keeper}, the Peacekeeper, whose Act II objective is complete`)
+        }
+        const dividends = said.filter((line) => /^Peace Dividends: \w+ gained/.test(line))
+        if (dividends.length > 1) {
+          park('dividends', `${when}: ${press} goes on to Peace Dividends, which give ${dividends.length} players Power for the systems they control in clusters at Peace`)
+        }
+        const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and ${keeper}, the Peacekeeper, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (state.act === 2 && r.state.act === 3) return r
+      }
+      return undefined
+    }
+    const begun = walk(startGame(options, registry), seed)
+    if (begun === undefined || resolutionOf(begun.state, keeper!)?.completed !== true) continue
+    for (let t = 0; t < KEPT_TRIES && found.size < files.length; t++) walk(begun, seed + BREAKING_SEEDS * t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Peacekeeper's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -6158,6 +6270,15 @@ const readme = [
   'In `nonviolence-rebuke.json` the next click goes on to Rebuke of the Empaths, and in',
   '`nonviolence-one.json` and `nonviolence-both.json` the answer the table names ends the chapter. In',
   "`nonviolence-empaths.json`, where they failed, the next click goes on to Itinerant Empaths' Crisis.",
+  '',
+  'The `peaceful-` games are games of three with a Peacekeeper who completed Act II: blue, and red in',
+  'the last. In `peaceful-setup.json` the next click sets them up for Act III. In',
+  '`peaceful-ceasefire.json` an attack waits for the Weapon it costs, in `peaceful-broker.json` pick',
+  'the cluster to Broker Peace in, and in `peaceful-consent.json` the player to ask, or to return a',
+  'Favor to. In `peaceful-balk.json` click a cluster on the map to turn it to War, and in',
+  '`peaceful-dividends.json` the next click pays Peace Dividends. In `peaceful-arms.json` build with',
+  'Arms Interest, and in `peaceful-one.json` and `peaceful-both.json` the answer the table names ends',
+  'the chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

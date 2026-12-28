@@ -183,11 +183,10 @@ function took(state: GameState, faction: FactionId): { state: GameState; token: 
 const weaponsIn = (state: GameState, faction: FactionId): number => countResource(state.resources, slotsOf(state, faction), 'Weapon')
 
 describe('the Peacekeeper is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, under rules version 18 and later', () => {
+  it('has an entry for Act II and none for Act I, under rules version 18 and later', () => {
     expect(isBuilt('peacekeeper', 2)).toBe(true)
     expect(isBuilt('peacekeeper', 2, 17)).toBe(false)
     expect(isBuilt('peacekeeper', 1)).toBe(false)
-    expect(isBuilt('peacekeeper', 3)).toBe(false)
     expect(FATE.peacekeeper.cards).toEqual([OATH_OF_PEACE, ARSENAL_KEEPERS])
   })
 })
@@ -491,13 +490,14 @@ describe("the Peacekeeper's objective", () => {
 })
 
 describe("the Peacekeeper's Resolution", () => {
-  it('records the Act III cards on both sides, and applies none', () => {
+  it('names the Act III cards on both sides', () => {
     const state = peacekeeper()
+    // What the steps do to the table is `peaceful-reach.test.ts`'s.
     const resolve = FATE_ACTS.peacekeeper[2]!.resolve!
     expect(resolve(state, 'red', true)).toEqual([{ kind: 'to-court-deck', cards: ['f15-05', 'f15-06'], named: 'the 2 Arms Interests' }])
-    expect(resolve(state, 'red', false)).toEqual([
+    expect(resolve(state, 'red', false)).toMatchObject([
       { kind: 'scrap', cards: [OATH_OF_PEACE], named: 'Oath of Peace' },
-      { kind: 'to-court-deck', cards: [ARSENAL_KEEPERS], named: 'Arsenal Keepers' },
+      { kind: 'custom', cards: [ARSENAL_KEEPERS], text: 'add Arsenal Keepers to the Court deck' },
     ])
     // Arsenal Keepers lost, the failed side scraps the Oath alone.
     const lost = provokeOutrage(clearAll(state), 'red', 'Weapon')

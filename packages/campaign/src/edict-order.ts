@@ -23,6 +23,7 @@ import { JUDGE_SETS_AGENDA } from './judge.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
 import { REBUKE_OF_THE_EMPATHS } from './nonviolence.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
+import { EMPIRE_BALKS_AT_PEACE, PEACE_DIVIDENDS } from './peaceful-reach.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { edictInForce } from './state.js'
 import { CAPTIVE_RELEASE } from './survivalist.js'
@@ -53,6 +54,10 @@ const EDICTS: readonly Edict[] = [
   { number: 25, inForce: (state) => edictInForce(state, CALL_FOR_ARMISTICE), step: 'campaign/armistice' },
   // Mass Call for Armistice, which takes its place in Act III (`freedom-for-all.ts`).
   { number: 25, inForce: (state) => edictInForce(state, MASS_CALL_FOR_ARMISTICE), step: 'campaign/mass-armistice' },
+  // Empire Balks at Peace, the Peacekeeper's in Act III (`peaceful-reach.ts`).
+  { number: 34, inForce: (state) => edictInForce(state, EMPIRE_BALKS_AT_PEACE), step: 'campaign/empire-balks' },
+  // Peace Dividends, the Peacekeeper's in Act III too.
+  { number: 35, inForce: (state) => edictInForce(state, PEACE_DIVIDENDS), step: 'campaign/peace-dividends' },
   // Advocate's Demand, the Advocate's in Act II (`advocates-demand.ts`): "Scrap this if the Advocate
   // is not in play."
   {
