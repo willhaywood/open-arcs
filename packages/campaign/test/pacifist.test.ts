@@ -73,6 +73,7 @@ import {
   witnessesOnMap,
   witnessesToFlip,
 } from '../src/index.js'
+import type { FateAct } from '../src/index.js'
 import { actTwoOver, atActThree } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -226,11 +227,10 @@ const EMPATH = { ambition: 'Empath', marker: { high: 5, low: 3 }, round: 0 } as 
 const LOYAL_EMPATHS = 'bc19'
 
 describe('the Pacifist is built for Act II', () => {
-  it('has an entry for Act II and none for Act I or III, under rules version 19 and later', () => {
+  it('has an entry for Act II and none for Act I, under rules version 19 and later', () => {
     expect(isBuilt('pacifist', 2)).toBe(true)
     expect(isBuilt('pacifist', 2, 18)).toBe(false)
     expect(isBuilt('pacifist', 1)).toBe(false)
-    expect(isBuilt('pacifist', 3)).toBe(false)
     expect(FATE.pacifist.cards).toEqual([WELL_OF_EMPATHY])
     expect(FATE.pacifist.abilities).toEqual([{ id: WITNESSES_ABILITY, name: 'Witnesses' }])
   })
@@ -685,17 +685,19 @@ describe("the Pacifist's objective", () => {
 })
 
 describe("the Pacifist's Resolution", () => {
-  it('records both sides, with the Witnesses left on the map', () => {
+  it('names both sides, with the Witnesses left on the map', () => {
     const state = pacifist()
-    const { resolve } = FATE_ACTS.pacifist[2]!
+    // The steps in words. What they do to the table is `nonviolence.test.ts`'s.
+    const resolve = (...args: Parameters<NonNullable<FateAct['resolve']>>): unknown[] =>
+      FATE_ACTS.pacifist[2]!.resolve!(...args).map((effect) => ({ ...effect, ...('apply' in effect ? { apply: undefined } : {}) }))
     const cards = ['f14-05', 'f14-06', 'f14-07']
     const named = 'Psionic Liaisons and the 2 Itinerant Empaths'
-    expect(resolve!(state, 'red', true)).toEqual([
+    expect(resolve(state, 'red', true)).toEqual([
       { kind: 'record', text: 'scrap Witnesses' },
       { kind: 'scrap', cards, named },
       { kind: 'custom', text: 'turn the 4 Witnesses on the map to Psionic, into the supply', cards: [] },
     ])
-    expect(resolve!(state, 'red', false)).toEqual([
+    expect(resolve(state, 'red', false)).toEqual([
       { kind: 'record', text: 'scrap Witnesses' },
       { kind: 'to-court-deck', cards, named },
       { kind: 'custom', text: 'scrap the 4 Witnesses on the map', cards: [] },
@@ -799,8 +801,11 @@ describe('whole games with a Pacifist', () => {
         }
         if (state.resources.contents.has(WELL)) {
           expect(contentsOf(state.resources, WELL).every((t) => parseResourceToken(t).resource === 'Psionic')).toBe(true)
-          const flipped = 4 - witnessesOnMap(state)
-          expect(contentsOf(state.resources, WITNESS_PSIONIC)).toHaveLength(4 - flipped)
+          // Every Psionic set aside is the other side of a Witness on the map, until the Resolution
+          // card takes the last of them off it.
+          const over = state.factions.some((f) => campaignState(state).fates[f] === 'pacifist' && resolutionOf(state, f, 2) !== undefined)
+          if (!over) expect(contentsOf(state.resources, WITNESS_PSIONIC)).toHaveLength(witnessesOnMap(state))
+          else expect(witnessesOnMap(state)).toBe(0)
         }
       }
       expect(actTwoOver(r), `seed ${seed}`).toBe(true)

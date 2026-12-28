@@ -294,8 +294,10 @@ export interface NewGameOptions {
  * 54. The Caretaker is built for Act III, and its Act II Resolution card is applied (docs/30 PR
  *     L10).
  * 55. The Magnate is built for Act III, and its Act II Resolution card is applied (docs/30 PR L11).
+ * 56. The Pacifist is built for Act III, and its Act II Resolution card is applied (docs/30 PR
+ *     L12).
  */
-export const RULES_VERSION = 55
+export const RULES_VERSION = 56
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

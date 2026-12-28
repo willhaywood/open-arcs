@@ -37,6 +37,7 @@ import {
   CourtPile,
   EMPIRE_FALLS,
   EXTORTION,
+  ITINERANT_EMPATHS,
   FEAST_DAY,
   GOLEM_WORSHIP,
   GUILDS_WITHDRAW,
@@ -110,6 +111,8 @@ import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { stormsHit, stormsUnder } from './passage-storms.js'
 import { eaterCrisis } from './planet-eater.js'
 import { extortionCrisis, extortionSecured } from './extortion.js'
+import { provokeEmpathy } from './harm.js'
+import { empathsCrisis, empathsSecured } from './itinerant-empaths.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { feastCrisis, feastSecured, scrapFeast } from './warden-cards.js'
@@ -692,6 +695,10 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
     case EXTORTION:
       // The Magnate's for Act III: a resource from whoever has the most of each (`extortion.ts`).
       return { state: discardFromRow(extortionCrisis(opened), slot), continue: C.then(report) }
+    case ITINERANT_EMPATHS:
+      // The Pacifist's for Act III: Psionic for the player with the least Power
+      // (`itinerant-empaths.ts`).
+      return { state: discardFromRow(empathsCrisis(opened), slot), continue: C.then(report) }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -1184,6 +1191,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return worshipSecured(state, faction, done(faction, card, then))
     case EXTORTION:
       return extortionSecured(state, faction, done(faction, card, then))
+    case ITINERANT_EMPATHS:
+      return { state: empathsSecured(state, faction), continue: C.then(done(faction, card, then)) }
     case GUILDS_WITHDRAW: {
       // "When Secured: Each Rival must bury 1 Guild card."
       const rivals = state.initiativeOrder.filter((f) => f !== faction)
@@ -1296,6 +1305,7 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
   let figures = state.figures
   let damaged = [...state.damaged]
   let destroyed = 0
+  const struck = new Set<SystemId>()
   for (const s of state.board.systems) {
     if (system(s).cluster !== cluster) continue
     for (const id of blightAt(state, s)) {
@@ -1303,6 +1313,7 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
       figures = move(figures, id, Location.trophies(faction))
       damaged = damaged.filter((d) => d !== id)
       destroyed += 1
+      struck.add(s)
     }
   }
   const cleared: GameState = {
@@ -1311,8 +1322,9 @@ export function performBloomDestroy(state: GameState, action: Action): RuleResul
     damaged,
   }
   return {
-    // Which costs a holder of Blight Society an agent (`naturalist.ts`).
-    state: destroyed > 0 ? scrapForBlight(cleared, faction) : cleared,
+    // Which costs a holder of Blight Society an agent (`naturalist.ts`), and is harm at each of
+    // those planets (`harm.ts`).
+    state: destroyed > 0 ? scrapForBlight(provokeEmpathy(cleared, faction, [...struck]), faction) : cleared,
     continue: C.then(done(faction, card, action['then'])),
   }
 }

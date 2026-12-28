@@ -1,8 +1,8 @@
 /**
  * A law's reminder card, under the Empire's button: a button with the law's name, which says on
  * hover what it does now and opens the card. For a law whose set prints it a second time, to lie
- * where everyone sees it: Martial Law (`MartialLaw.tsx`) and Guild Supremacy
- * (`GuildSupremacy.tsx`). And for the Magnate's Economy card, by the side that is up
+ * where everyone sees it: Martial Law (`MartialLaw.tsx`), Guild Supremacy (`GuildSupremacy.tsx`)
+ * and Empathy for All (`Empathy.tsx`). And for the Magnate's Economy card, by the side that is up
  * (`Economy.tsx`).
  */
 

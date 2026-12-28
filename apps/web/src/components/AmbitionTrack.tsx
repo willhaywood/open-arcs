@@ -89,6 +89,7 @@ import { Conspiracy, conspiracyTip, seesConspiracies } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
 import { EconomyPanel } from './Economy.js'
+import { EmpathyPanel } from './Empathy.js'
 import { GuildSupremacyPanel } from './GuildSupremacy.js'
 import { MartialLawPanel } from './MartialLaw.js'
 import { StandingCard, StandingFlag } from './Standing.js'
@@ -539,8 +540,8 @@ export function AmbitionTrack({
   /*
    * The Empire sheet's door, in Imperial purple as on the First Regent's standing tag. It was a
    * toolbar button; down here it costs the header nothing (docs/10 section 2ca). Under it, while
-   * the law is in force, is the reminder card of Martial Law, and of Guild Supremacy, and the
-   * Magnate's Economy card.
+   * the law is in force, is the reminder card of Martial Law, of Guild Supremacy and of Empathy for
+   * All, and the Magnate's Economy card.
    */
   const empire =
     onEmpire === undefined ? null : (
@@ -551,6 +552,7 @@ export function AmbitionTrack({
         <MartialLawPanel state={state} />
         <GuildSupremacyPanel state={state} />
         <EconomyPanel state={state} />
+        <EmpathyPanel state={state} />
       </>
     )
 

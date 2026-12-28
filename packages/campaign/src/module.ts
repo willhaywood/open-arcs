@@ -165,6 +165,7 @@ import { answerGrand, perform as performConsumeLore } from './consume-lore.js'
 import { perform as performGolemWorship } from './golem-worship.js'
 import { perform as performEconomy } from './economy.js'
 import { perform as performExtortion } from './extortion.js'
+import { perform as performNonviolence } from './nonviolence.js'
 import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
   judgesAsk,
@@ -267,7 +268,8 @@ import { perform as performTerror } from './terror.js'
 import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
-import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, performMartyr, takesClaim } from './warden.js'
+import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, takesClaim } from './warden.js'
+import { finishHarm, performMartyr } from './harm.js'
 import { levyAsk, perform as performWardenCards, takesLevy } from './warden-cards.js'
 import { influenceEmpty, lordTakes, perform as performFeudalCourts } from './feudal-courts.js'
 import { CAMPAIGN_MODULE, CHAPTERS_IN_ACT } from './state.js'
@@ -285,9 +287,11 @@ import {
   performExport,
   performFloor,
   performForbid,
+  performForgiveOutrage,
   performForce,
   performNegotiate,
   performOffer,
+  performPardon,
   performOrder,
   performPass,
   performPetition,
@@ -513,6 +517,7 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performGolemWorship,
   performEconomy,
   performExtortion,
+  performNonviolence,
   performWitnessMoves,
   performBlightMoves,
   performJudgesMoves,
@@ -700,16 +705,19 @@ const ACTIONS = {
       case 'battle/target':
         return performTarget(state, action)
       // A Member of the Commonwealth who attacked the Free States is Disgraced (`commonwealth.ts`),
-      // and Feudal Law is resolved (`warden.ts`), with the hits dealt and before the raid. And one
-      // of Blight Society who harmed Blight scraps an agent for it (`naturalist.ts`). One who
-      // destroyed a Bunker scraps a Captive before all of it (`survivalist.ts`), and one who
-      // destroyed a city of the Believer's is asked about the Ideals (`guide-the-flock.ts`).
+      // and Feudal Law and Empathy for All are resolved (`warden.ts`, `harm.ts`), with the hits
+      // dealt and before the raid. And one of Blight Society who harmed Blight scraps an agent for
+      // it (`naturalist.ts`). One who destroyed a Bunker scraps a Captive before all of it
+      // (`survivalist.ts`), and one who destroyed a city of the Believer's is asked about the
+      // Ideals (`guide-the-flock.ts`).
       case 'battle/finish': {
         const broken = settleBunkerBroken(state, action) ?? settleFaithBroken(state, action)
         if (broken !== undefined) return broken
-        const after = settleBlightHarmed(disgraceByAttack(state, action), action)
-        const result = finishFeudal(after, action) ?? afterVolley(after, action)
-        return result.continue === UNHANDLED && after !== state ? BattleModule.perform(after, action) : result
+        return finishHarm(state, action, (table) => {
+          const after = settleBlightHarmed(disgraceByAttack(table, action), action)
+          const result = finishFeudal(after, action) ?? afterVolley(after, action)
+          return result.continue === UNHANDLED && after !== table ? BattleModule.perform(after, action) : result
+        })
       }
       case 'battle/cancel':
       case BACK: {
@@ -1055,6 +1063,10 @@ const ACTIONS = {
         return performReturn(state, action)
       case 'campaign/summit-force':
         return performForce(state, action)
+      case 'campaign/summit-pardon':
+        return performPardon(state, action)
+      case 'campaign/summit-forgive':
+        return performForgiveOutrage(state, action)
       case 'campaign/summit-allow':
         return performAllow(state, action)
       case 'campaign/summit-forbid':

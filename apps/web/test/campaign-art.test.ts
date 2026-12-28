@@ -124,6 +124,7 @@ describe('campaign art', () => {
       'f14/f14-01b.webp',
       'f14/f14-03.webp',
       'f14/f14-02.webp',
+      ...['05', '06', '07', '09', '12', '11'].map((n) => `f14/f14-${n}.webp`),
       'fate/fate15.webp',
       'f15/f15-01a.webp',
       'f15/f15-01b.webp',

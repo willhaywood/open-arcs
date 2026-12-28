@@ -65,6 +65,7 @@ import {
   hasLore,
   loadGame,
   locationOf,
+  outragedResources,
   parseFigureId,
   planetResource,
   present,
@@ -83,6 +84,7 @@ import {
   BUNKERS_LAW,
   CAPTIVE_RELEASE,
   COUNCIL_SLOT,
+  EMPATHY_FOR_ALL,
   EVENT_CONTINUE,
   GUILDS_DECRY_TERROR,
   JUDGE_SETS_AGENDA,
@@ -92,6 +94,7 @@ import {
   KNOWLEDGE_SET_FREE,
   IMPERIAL_QUORUM,
   MARTIAL_LAW,
+  REBUKE_OF_THE_EMPATHS,
   SEATS_AND_FIEFS,
   WARDEN_OBJECTIVE,
   armisticeAt,
@@ -108,6 +111,8 @@ import {
   callerForArmistice,
   brokenWorlds,
   FRAGMENTS,
+  empathyProvokes,
+  favorsOf,
   fragmentsOnMap,
   campaignRegistry,
   campaignState,
@@ -133,6 +138,7 @@ import {
   grandResults,
   isAwake,
   guildSupremacy,
+  leastPower,
   resolutionOf,
   hostingBanners,
   pacifiable,
@@ -236,7 +242,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2653,6 +2659,67 @@ describe('the Magnate\'s saves', () => {
     expect(steal.type).toBe('campaign/extort')
     expect(resourcesHad(taken, rival, resource)).toBe(resourcesHad(secured.result.state, rival, resource) - 1)
     expect(resourcesHad(taken, secured.faction, resource)).toBe(resourcesHad(secured.result.state, secured.faction, resource) + 1)
+  })
+
+  it('the Pacifist in Act III: the setup, Empathy for All, Forgive in a Summit, the Rebuke, the scorings and the Empaths', () => {
+    const asked = (file: string) => {
+      const { result } = load(`nonviolence-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction }
+    }
+    /** What an answer's lines say, and the table after it. */
+    const after = (r: RuleResult, a: Action) => {
+      const next = applyExternal(r, a, registry)
+      return { next, state: next.state, lines: next.state.log.slice(r.state.log.length) }
+    }
+    const setup = asked('setup')
+    const begun = after(setup.result, setup.actions[0]!)
+    expect(begun.lines).toContain('blue is the Pacifist: Demonstrate Nonviolence')
+    expect([begun.state.act, objectiveOf(begun.state, 'blue'), lawInForce(begun.state, EMPATHY_FOR_ALL), edictInForce(begun.state, REBUKE_OF_THE_EMPATHS)]).toEqual([3, undefined, true, true])
+    expect(witnessesOnMap(begun.state)).toBe(0)
+
+    // The attack provokes its Outrage, whatever the dice say.
+    const battle = asked('battle')
+    const roll = battle.actions.find((a) => a.type === 'battle/roll')!
+    const type = empathyProvokes(battle.result.state, battle.faction, roll['system'] as SystemId)!
+    let fought: RuleResult = battle.result
+    expect(outragedResources(fought.state, battle.faction)).not.toContain(type)
+    for (let i = 0; i < 30 && !outragedResources(fought.state, battle.faction).includes(type); i++) {
+      if (fought.continue.kind !== 'ask') throw new Error('the attack asks nothing more')
+      fought = applyExternal(fought, fought.continue.actions[0]!, registry)
+    }
+    expect(fought.state.log.some((l) => l.startsWith('Empathy for All: '))).toBe(true)
+
+    // Forgive, from the Call to Order: a Psionic of the caller's for an Outrage of the Rival's.
+    const summit = asked('summit')
+    const pardon = summit.actions.find((a) => a.type === 'campaign/summit-pardon')!
+    for (const from of [after(summit.result, pardon).next, asked('forgive').result]) {
+      if (from.continue.kind !== 'ask') throw new Error('not asked which Outrage')
+      const one = from.continue.actions.find((a) => a.type === 'campaign/summit-forgive')!
+      const { from: rival, to: caller, resource } = one['item'] as { from: FactionId; to: FactionId; resource: Resource }
+      const { state } = after(from, one)
+      expect([outragedResources(from.state, rival).includes(resource), outragedResources(state, rival).includes(resource)]).toEqual([true, false])
+      expect(resourcesHad(state, caller, 'Psionic')).toBe(resourcesHad(from.state, caller, 'Psionic') - 1)
+      expect(favorsOf(state, caller).length).toBe(favorsOf(from.state, caller).length + 1)
+    }
+
+    const rebuke = asked('rebuke')
+    const { lines } = after(rebuke.result, rebuke.actions[0]!)
+    expect(lines.some((l) => /^Rebuke of the Empaths: .* which match their Outrage$/.test(l))).toBe(true)
+    expect(lines.some((l) => /^Rebuke of the Empaths: \w+ gained 1 Psionic$/.test(l))).toBe(true)
+
+    for (const [stop, chapter, met] of [['one', 2, 1], ['both', 1, 2]] as const) {
+      const { result, actions } = asked(stop)
+      const paid = actions.map((a) => after(result, a)).find((next) => next.lines.some((l) => l.startsWith('blue fulfilled ')))!
+      expect(result.state.chapter, stop).toBe(chapter)
+      const grand = grandResults(paid.state).find((r) => r.faction === 'blue')!
+      expect([grand.tests.filter((t) => t.met).length, grand.power], stop).toEqual([met, grandPower(chapter, met)])
+    }
+
+    const empaths = asked('empaths')
+    const poorest = leastPower(empaths.result.state)
+    const crisis = after(empaths.result, empaths.actions[0]!)
+    expect(crisis.lines.some((l) => new RegExp(`^Itinerant Empaths: a crisis .* ${poorest} has \\d+ empty slots? and gained \\d Psionic`).test(l))).toBe(true)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

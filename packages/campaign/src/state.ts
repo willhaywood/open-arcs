@@ -262,6 +262,12 @@ export type SummitItem =
       readonly resource: Resource
       readonly league?: true
     }
+  /**
+   * Forgive: `from`'s Outrage of a type is cleared, and the agent on it becomes a Favor `to` holds.
+   * It is `to`'s action, though what is taken is `from`'s. Only with Reconcile with the Outraged in
+   * play, a kept Pacifist's (`nonviolence.ts`).
+   */
+  | { readonly kind: 'forgive'; readonly from: FactionId; readonly to: FactionId; readonly resource: Resource }
   /** Invite to Empire: `from`, the First Regent, makes the outlaw `to` a regent. */
   | { readonly kind: 'invite'; readonly from: FactionId; readonly to: FactionId }
   /**

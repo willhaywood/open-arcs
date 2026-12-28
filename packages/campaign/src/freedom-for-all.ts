@@ -71,8 +71,8 @@ import {
 import { controls, empireControls } from './control.js'
 import type { FateAct } from './fate-acts.js'
 import type { GrandAmbition } from './grand-tests.js'
+import { harmed, harmedProvokes } from './harm.js'
 import { campaignState, withCampaignState } from './state.js'
-import { harmOutside, harmOutsideProvokes } from './warden.js'
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
 
@@ -192,13 +192,13 @@ function performRevolt(state: GameState, action: Action): RuleResult {
     ...(spared.length === 0 ? [] : [`Freedom Fighters: ${sparedLine(spared)}`]),
   )
   const owners = doomed.map((id) => parseFigureId(id).color)
-  return { state: harmOutside(state, risen, faction, owners, system), continue: C.then(action['then'] as Action) }
+  return { state: harmed(state, risen, faction, owners, system), continue: C.then(action['then'] as Action) }
 }
 
-/** What Incite Revolt at `s` would Provoke Outrage with by Feudal Law, for a screen's warning. */
+/** What Incite Revolt at `s` would Provoke Outrage of (`harm.ts`), for a screen's warning. */
 export function revoltProvokes(state: GameState, faction: FactionId, s: SystemId): Resource[] | undefined {
   const owners = revoltAt(state, faction, s)?.doomed.map((id) => parseFigureId(id).color)
-  return owners === undefined ? undefined : harmOutsideProvokes(state, faction, owners, s)
+  return owners === undefined ? undefined : harmedProvokes(state, faction, owners, s)
 }
 
 // --- The fate in Act III -------------------------------------------------------------------------

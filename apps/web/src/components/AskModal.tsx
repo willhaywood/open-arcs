@@ -163,6 +163,7 @@ const TITLES: Record<string, string> = {
   'campaign/redeemer-scrap': 'Shatter the Relics',
   'campaign/scrap-monopoly': 'After scoring',
   'campaign/extort': 'Extortion',
+  'campaign/rebuke-gain': 'Rebuke of the Empaths',
   'campaign/arbiter-give': 'The Arbiter',
   'campaign/conspiracy-place': 'Conspiracies',
   'campaign/conspirator-card': 'Conspiracies',

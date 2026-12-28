@@ -22,7 +22,7 @@
  * cosmetic and never decides a face.
  */
 
-import { attackingFlagships, harmDisgraces, harmProvokes, judge } from '@arcs/campaign'
+import { attackingFlagships, empathyProvokes, harmDisgraces, harmProvokes, judge } from '@arcs/campaign'
 import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@arcs/engine'
 import { useMemo, useState } from 'react'
 
@@ -118,6 +118,7 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
           cancel={cancel}
           flagships={attackingFlagships(state, faction as FactionId, system)}
           faction={faction as FactionId}
+          empathy={empathyProvokes(state, faction as FactionId, system)}
           feudal={harmProvokes(state, faction as FactionId, enemy as ColorId, system)}
           disgraces={harmDisgraces(state, faction as FactionId, enemy as ColorId)}
         >
@@ -136,6 +137,7 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
           cancel={cancel ?? hold}
           prompt={hold !== undefined && cont.kind === 'ask' ? cont.prompt : undefined}
           judge={judge(state)}
+          empathy={empathyProvokes(state, first['faction'] as FactionId, String(first['system']))}
         />
       </Shell>
     )
@@ -340,6 +342,7 @@ function DiceGather({
   cancel,
   flagships,
   faction,
+  empathy,
   feudal,
   disgraces,
   children,
@@ -352,6 +355,8 @@ function DiceGather({
    */
   flagships: readonly FactionId[]
   faction: FactionId
+  /** Campaign: the Outrage Empathy for All makes this attack provoke, if any. */
+  empathy: string | undefined
   /** Campaign: what Feudal Law makes this attack Provoke Outrage with, where it is between Lord and Vassal. */
   feudal: readonly string[] | undefined
   /** Campaign: this attack ends the attacker's title as a Member of the Commonwealth. */
@@ -407,6 +412,7 @@ function DiceGather({
           defending ship.
         </div>
       ) : null}
+      <EmpathyNote type={empathy} />
       {feudal !== undefined ? (
         <div className="da-note">
           Feudal Law: a Lord and their Vassal. This attack provokes Outrage with the Fief&rsquo;s cities, hits or none:{' '}
@@ -505,6 +511,18 @@ export function attackersNote(a: Action, judge: FactionId | undefined): string |
 }
 
 /**
+ * Campaign: Empathy for All binds whoever attacks at a planet of a type they have a resource of.
+ */
+function EmpathyNote({ type }: { type: string | undefined }): JSX.Element | null {
+  if (type === undefined) return null
+  return (
+    <div className="da-note">
+      Empathy for All: you have {type}, the type of this planet. This attack provokes {type} Outrage, hits or none.
+    </div>
+  )
+}
+
+/**
  * Which enemy to attack, or for a regent whether to bring the Imperial ships, or whose ships attack
  * for the holder of Judge's Chosen. A `prompt` given says why the battle is asked instead, as Break
  * World's does, and a way out other than `battle/cancel` keeps its own label (Decline).
@@ -514,17 +532,21 @@ export function TargetChooser({
   cancel,
   prompt,
   judge,
+  empathy,
 }: {
   targets: readonly Action[]
   cancel: Action | undefined
   prompt?: string | undefined
   judge?: FactionId | undefined
+  /** Campaign: the Outrage Empathy for All makes an attack on any of them provoke, if any. */
+  empathy?: string | undefined
 }): JSX.Element {
   const chosen = targets.some((a) => typeof a['judges'] === 'boolean')
   const regent = targets.some((a) => typeof a['alone'] === 'boolean')
   const rogue = targets.some((a) => typeof a['imperial'] === 'number')
   return (
     <>
+      <EmpathyNote type={empathy} />
       <div className="da-prompt">
         {prompt ??
           (chosen

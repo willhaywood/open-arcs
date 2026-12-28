@@ -44,7 +44,6 @@ import {
   Continue as C,
   CourtPile,
   Location,
-  StandardActionsModule,
   attachedCards,
   cancelOr,
   contentsOf,
@@ -515,15 +514,6 @@ export function harmOutsideProvokes(
   s: SystemId,
 ): Resource[] | undefined {
   return harmedOutside(state, faction, owners, s).length === 0 ? undefined : fiefTypes(state, clusterOf(s))
-}
-
-/** Survival Overrides' Martyr, by the base rules, and the harm of the ship it destroys. */
-export function performMartyr(state: GameState, action: Action): RuleResult {
-  const result = StandardActionsModule.perform(state, action)
-  // An offer gone stale destroys nothing, and harms nobody.
-  if (result.state.figures === state.figures) return result
-  const owner = parseFigureId(action['victim'] as FigureId).color
-  return { ...result, state: harmOutside(state, result.state, action['faction'] as FactionId, [owner], action['system'] as SystemId) }
 }
 
 /**

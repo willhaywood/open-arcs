@@ -11,8 +11,8 @@
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
  * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
- * Believer, the Warden, the Founder, the Caretaker and the Magnate. Any other fate dealt for it is
- * inert (`fateActOf`).
+ * Believer, the Warden, the Founder, the Caretaker, the Magnate and the Pacifist. Any other fate
+ * dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -48,6 +48,7 @@ import { MAGNATE_ACT_ONE } from './magnate.js'
 import { MAGNATE_ACT_TWO } from './monopolies.js'
 import { ADMIRAL_ACT_THREE } from './monopoly-on-force.js'
 import { NATURALIST_ACT_THREE } from './naturalist.js'
+import { PACIFIST_ACT_THREE } from './nonviolence.js'
 import { OVERLORD_ACT_THREE } from './overlord.js'
 import { PACIFIST_ACT_TWO } from './pacifist.js'
 import { PARTISAN_ACT_ONE } from './partisan.js'
@@ -134,7 +135,7 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
   'planet-breaker': { 2: PLANET_BREAKER_ACT_TWO, 3: PLANET_BREAKER_ACT_THREE },
   pirate: { 2: PIRATE_ACT_TWO },
   'blight-speaker': { 2: BLIGHT_SPEAKER_ACT_TWO, 3: BLIGHT_SPEAKER_ACT_THREE },
-  pacifist: { 2: PACIFIST_ACT_TWO },
+  pacifist: { 2: PACIFIST_ACT_TWO, 3: PACIFIST_ACT_THREE },
   peacekeeper: { 2: PEACEKEEPER_ACT_TWO },
   warden: { 2: WARDEN_ACT_TWO, 3: WARDEN_ACT_THREE },
   overlord: { 3: OVERLORD_ACT_THREE },
@@ -160,7 +161,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   'planet-breaker': { 2: 5, 3: 47 },
   'blight-speaker': { 3: 48 },
   peacekeeper: { 2: 18 },
-  pacifist: { 2: 19 },
+  pacifist: { 2: 19, 3: 56 },
   warden: { 2: 20, 3: 52 },
   admiral: { 2: 22, 3: 49 },
   steward: { 2: 24 },
@@ -209,6 +210,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   'planet-breaker': { 2: 47 },
   'blight-speaker': { 2: 48 },
   warden: { 2: 52 },
+  pacifist: { 2: 56 },
 }
 
 /**

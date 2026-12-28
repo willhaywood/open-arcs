@@ -8,6 +8,8 @@
  *   - **The call** — call a Summit, or not.
  *   - **Call to Order** — the caller's own actions, and the way on to the Negotiations.
  *   - **Return Favors** — what the Favors held would force out of a rival, each at its price.
+ *   - **Forgive**: a rival's Outrages, each for a Psionic given to them, by the kept Pacifist's
+ *     Reconcile with the Outraged.
  *   - **The floor** — a rival to deal with, or a pass. The Magnate may also export there, and
  *     choose the three resources to discard.
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
@@ -50,6 +52,7 @@ const ORDER_TYPES = [
   'campaign/summit-petition',
   'campaign/summit-leave',
   'campaign/summit-revive',
+  'campaign/summit-pardon',
 ]
 
 function Who({ faction }: { faction: string }): JSX.Element {
@@ -132,12 +135,24 @@ function Table({ state }: { state: GameState }): JSX.Element {
   )
 }
 
+/** A Rival's Outrage forgiven without their consent, for a Psionic given to them. */
+const PARDON = 'campaign/summit-forgive'
+
+/** What a Call to Order action costs its player, or undefined for one that is agreed in a deal. */
+function priceOf(action: Action): string | undefined {
+  if (action.type === PARDON) return '1 Psionic'
+  if (action['cost'] === undefined) return undefined
+  const cost = Number(action['cost'])
+  return `${cost} Favor${cost === 1 ? '' : 's'}`
+}
+
 /**
- * One Negotiation action on offer: what it gives, and its price in Favors where it is forced. One
- * that needs another player's consent too says how it would be had, by asking or for a Favor.
+ * One Negotiation action on offer: what it gives, and its price where no consent of the rival's is
+ * asked. One that needs another player's consent too says how it would be had, by asking or for a
+ * Favor.
  */
 function Offer({ state, action, name }: { state: GameState; action: Action; name?: string }): JSX.Element {
-  const cost = action['cost'] === undefined ? undefined : Number(action['cost'])
+  const price = priceOf(action)
   const consent = action['consent'] === undefined ? undefined : String(action['consent'])
   return (
     <button
@@ -147,13 +162,13 @@ function Offer({ state, action, name }: { state: GameState; action: Action; name
       onClick={() => store.apply(action)}
     >
       {name === undefined ? <Gift state={state} item={action['item'] as SummitItem} /> : name}
-      {cost !== undefined ? (
+      {price !== undefined ? (
         <span className="sm-cost">
-          {cost} Favor{cost === 1 ? '' : 's'}
+          {price}
           {consent === undefined ? null : action['paid'] === true ? (
             <>
               {' '}
-              and 1 of <Who faction={consent} />
+              and 1 {action.type === PARDON ? 'Favor ' : ''}of <Who faction={consent} />
             </>
           ) : (
             <>
@@ -323,9 +338,21 @@ function Consents({ state, deal }: { state: GameState; deal: Deal }): JSX.Elemen
   )
 }
 
-/** What the caller would force out of a rival, for the player whose consent it needs. */
+/** What the caller would do without a rival's consent, for the player whose consent it needs. */
 function Forced({ state, action }: { state: GameState; action: Action }): JSX.Element | null {
   const item = action['item'] as SummitItem
+  if (item.kind === 'forgive') {
+    const psionic = MONOPOLIES.find((m) => m.resource === 'Psionic')!
+    return (
+      <div className="sm-forced">
+        <img src={fateCardArt(psionic.id)!} alt={psionic.name} />
+        <p className="sm-note">
+          <Who faction={item.to} /> would give <Who faction={item.from} /> 1 Psionic, to Forgive their {item.resource} Outrage and
+          take the agent on it. It needs your consent, as you have the {psionic.name}. Nothing is given if you refuse.
+        </p>
+      </div>
+    )
+  }
   if (item.kind !== 'guild' && item.kind !== 'resource') return null
   const cost = Number(action['cost'])
   const monopoly = item.kind === 'resource' ? MONOPOLIES.find((m) => m.resource === item.resource) : undefined
@@ -359,7 +386,11 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const call = one('campaign/summit-call')
   const orders = cont.actions.filter((a) => ORDER_TYPES.includes(a.type))
   const negotiate = one('campaign/summit-negotiate')
+  // Return Favors, for a gift or for the rival to Forgive the caller; and the caller's own Forgive.
   const forces = all('campaign/summit-force')
+  const isPardon = (a: Action): boolean => (a['item'] as SummitItem).kind === 'forgive'
+  const [spares, gifts] = [forces.filter(isPardon), forces.filter((a) => !isPardon(a))]
+  const pardons = all(PARDON)
   const deals = all('campaign/summit-deal')
   const pass = one('campaign/summit-pass')
   // The Magnate's export: the way in at the floor, or the next resource to discard.
@@ -390,6 +421,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     ...orders,
     negotiate,
     ...forces,
+    ...pardons,
     ...deals,
     ...exports,
     pass,
@@ -433,14 +465,30 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
         </div>
       ) : null}
 
-      {forces.length > 0 ? (
+      {gifts.length > 0 ? (
         <div className="sm-options">
           <div className="sm-side-head">
-            <Who faction={(forces[0]!['item'] as SummitItem).from} /> gives <Who faction={cont.faction} />
+            <Who faction={(gifts[0]!['item'] as SummitItem).from} /> gives <Who faction={cont.faction} />
           </div>
-          <Offers state={state} actions={forces} group="sm-force" />
+          <Offers state={state} actions={gifts} group="sm-force" />
         </div>
       ) : null}
+
+      {[spares, pardons].map((actions, i) => {
+        const item = actions[0]?.['item'] as SummitItem | undefined
+        return item === undefined ? null : (
+          <div key={i} className="sm-options">
+            <div className="sm-side-head">
+              <Who faction={item.to} /> forgives <Who faction={item.from} />
+            </div>
+            <div className="sm-cat-options">
+              {actions.map((a, n) => (
+                <Offer key={n} state={state} action={a} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
 
       {pass !== undefined && summit !== undefined ? (
         <p className="sm-note">

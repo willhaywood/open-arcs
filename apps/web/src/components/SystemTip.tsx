@@ -250,6 +250,21 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
           ))}
         </div>
       ) : null}
+      {control.empathic !== undefined ? (
+        // Campaign: who has a resource of this planet's type, under Empathy for All.
+        <div className="sys-tip-row">
+          <span className="sys-tip-label stacked">
+            Harm here
+            <br />
+            Outrages
+          </span>
+          {control.empathic.map((f) => (
+            <span key={f} className="sys-tip-count">
+              <Mark color={f} />
+            </span>
+          ))}
+        </div>
+      ) : null}
       {control.passage !== undefined ? (
         // Campaign: the Gate Wraith's Twisted Passage, by the event die, and the ships to return to
         // it.

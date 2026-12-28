@@ -575,6 +575,9 @@ const MODAL = [
   // with each (`economy.ts`); and what a player who secured Extortion steals, drawn as the tokens.
   'campaign/scrap-monopoly',
   'campaign/extort',
+  // Campaign: who gains a Psionic of the few left, by Rebuke of the Empaths (`nonviolence.ts`). A
+  // short list of players.
+  'campaign/rebuke-gain',
   /*
    * Campaign: the Caretaker's two grand ambitions (`consume-lore.ts`), asked once the declared ones
    * are scored: the lore card to scrap, drawn as the cards, and the Golem, drawn as the tokens. And
@@ -712,6 +715,9 @@ const SUMMIT = [
   'campaign/summit-petition',
   'campaign/summit-leave',
   'campaign/summit-revive',
+  // Forgive a rival without their consent, for a Psionic: whom, and which Outrage.
+  'campaign/summit-pardon',
+  'campaign/summit-forgive',
   'campaign/summit-negotiate',
   'campaign/summit-force',
   'campaign/summit-deal',

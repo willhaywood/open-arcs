@@ -470,6 +470,14 @@ tax the city taxed before, and in `content-riches-prospect.json` build a city wi
 Two are games of three with it failed: in `content-riches-crisis.json` the next click goes on to
 Extortion's Crisis, and in `content-riches-secured.json` pick the resource to steal.
 
+The `nonviolence-` games are games of three where blue drew the Pacifist for Act II. In all but the
+last they completed it: in `nonviolence-setup.json` the next click sets them up for Act III, in
+`nonviolence-battle.json` the dice window says which Outrage the attack provokes, in
+`nonviolence-summit.json` pick the Rival to Forgive, and in `nonviolence-forgive.json` the Outrage.
+In `nonviolence-rebuke.json` the next click goes on to Rebuke of the Empaths, and in
+`nonviolence-one.json` and `nonviolence-both.json` the answer the table names ends the chapter. In
+`nonviolence-empaths.json`, where they failed, the next click goes on to Itinerant Empaths' Crisis.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -750,6 +758,14 @@ Extortion's Crisis, and in `content-riches-secured.json` pick the resource to st
 | `content-riches-prospect.json` | red Magnate, yellow Steward | Act III, chapter 1: red is at a Build with Prospectors, and may build a city on 2 planets where they have no piece | 114 | 745 |
 | `content-riches-crisis.json` | red Magnate, yellow Advocate, blue Steward | Act III, chapter 4: red's Continue goes on to Extortion's Crisis, where whoever has the most of each resource discards 1 | 119 | 1328 |
 | `content-riches-secured.json` | red Magnate, yellow Advocate, blue Steward | Act III, chapter 4: yellow secured Extortion, and is to steal 1 resource from a Rival, one of 2 choices | 119 | 1294 |
+| `nonviolence-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: blue's Continue sets up blue, the Pacifist, whose Act II objective is complete | 174 | 920 |
+| `nonviolence-battle.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: red is at the dice of an attack in 6-Hex, which provokes their Psionic Outrage, hits or none | 174 | 1116 |
+| `nonviolence-summit.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: yellow is at the Call to Order, and may Forgive red without their consent | 174 | 1007 |
+| `nonviolence-forgive.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: yellow is to give a Rival 1 Psionic and Forgive an Outrage of theirs, one of 2 | 174 | 1008 |
+| `nonviolence-rebuke.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 1: blue's Continue goes on to Rebuke of the Empaths, where players discard what matches their Outrage and then gain a Psionic | 174 | 1002 |
+| `nonviolence-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: yellow's Influence Lesser Regent scores it, and blue, the Pacifist, fulfills one grand ambition for 3 Power | 174 | 1387 |
+| `nonviolence-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: yellow's Move 1 ship to 6-Crescent scores it, and blue, the Pacifist, fulfills both grand ambitions for 4 Power | 174 | 1140 |
+| `nonviolence-empaths.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 2: blue's Continue goes on to Itinerant Empaths' Crisis, which fills the empty slots of the player with the least Power | 2 | 1109 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

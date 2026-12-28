@@ -59,6 +59,7 @@ import type { Action, ColorId, Continue, FactionId, FigureId, GameState, Resourc
 
 import { blightIn } from './blight.js'
 import { flagshipSystem } from './flagship.js'
+import { harmed } from './harm.js'
 import { scrapForBlight } from './naturalist.js'
 import { markStep } from './steps.js'
 
@@ -128,16 +129,24 @@ function performReap(state: GameState, action: Action): RuleResult {
 function reaped(state: GameState, faction: FactionId, system: SystemId, resource: Resource, then: Action): RuleResult {
   const blight = damagedBlight(state, system)[0]
   if (blight === undefined || !rules(state, faction, system)) throw new Error(`${faction} controls no damaged Blight at ${system}`)
-  const got = gain(state.resources, slotsOf(state, faction), resource, ResourceSlot.overflow(faction))
+  // The Blight destroyed is harm (`harm.ts`), and any Outrage it provokes comes before the gain, so
+  // the resource gained is kept.
+  const cut = harmed(
+    state,
+    {
+      ...state,
+      figures: move(state.figures, blight, Location.reserve('blights')),
+      damaged: state.damaged.filter((id) => id !== blight),
+    },
+    faction,
+    [parseFigureId(blight).color],
+    system,
+  )
+  const got = gain(cut.resources, slotsOf(cut, faction), resource, ResourceSlot.overflow(faction))
   const gained = got.gained || got.overflowed ? `gained ${resource}` : `found no ${resource} in the supply`
   const next = scrapForBlight(
     said(
-      {
-        ...state,
-        resources: got.tracker,
-        figures: move(state.figures, blight, Location.reserve('blights')),
-        damaged: state.damaged.filter((id) => id !== blight),
-      },
+      { ...cut, resources: got.tracker },
       `${faction} destroyed a damaged Blight at ${system} and ${gained} (Blight Reapers)`,
     ),
     faction,

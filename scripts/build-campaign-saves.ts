@@ -72,6 +72,7 @@ import {
   demandCards,
   economyOf,
   edictInForce,
+  empathyProvokes,
   faithInForce,
   fearAlone,
   fatesForSeats,
@@ -150,6 +151,7 @@ import {
   GUILD_FAIR,
   IMPERIAL_DEFECTORS,
   IRE_OF_THE_TYCOONS,
+  ITINERANT_EMPATHS,
   Location,
   MASS_UPRISING,
   MATERIAL_LIAISONS,
@@ -4303,7 +4305,9 @@ function oldWays(): Parked[] {
   for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
     const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
     let warden: FactionId | undefined
-    /** Played on by the seeded player of `salt`, to the start of Act III or, from there, its end. */
+    /**
+     * Played on by the seeded player of `salt`, to the start of Act III or, from there, its end.
+     */
     const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
       let r = from
       for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
@@ -5540,10 +5544,127 @@ function escapedReach(): Parked[] {
   throw new Error(`not every stop of the kept Magnate's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
+/**
+ * The seeded player where a Pacifist is to complete Act II and be kept: they declare Empath and
+ * spend Psionic while it is declared, turn Witnesses (`witnessing`), and neither battle nor secure
+ * a card with a Rival's agents on it. In Act III their Rivals battle when they can, and everyone
+ * goes after Itinerant Empaths and Forgives in a Summit.
+ */
+function keepingPeace(ask: Ask, state: GameState, pacifist: FactionId | undefined, salt: number, i: number): Action {
+  if (state.act === 1 || pacifist === undefined) return summiteer(ask, salt, i)
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const taking = (action: string): Action[] => of('action/take').filter((a) => a['action'] === action)
+  const mine = ask.faction === pacifist
+  const empath = [...of('campaign/witness-declare'), ...of('ambition/declare').filter((a) => a['ambition'] === 'Empath')]
+  if (empath.length > 0 && (mine || state.act === 3)) return empath[0]!
+  if (state.act === 3) {
+    const pardon = [...of('campaign/summit-pardon'), ...of('campaign/summit-forgive')]
+    if (pardon.length > 0) return pardon[(salt + i) % pardon.length]!
+    const slot = slotsInCourt(state).find((n) => contentsOf(state.courtCards, CourtPile.slot(n)).some((card) => rulesOf(card) === ITINERANT_EMPATHS))
+    const court = [...of('action/secure'), ...of('action/influence')].find((a) => a['slot'] === slot)
+    if (court !== undefined) return court
+    if (!mine && taking('Battle').length > 0 && (salt + i) % 3 !== 0) return taking('Battle')[0]!
+  }
+  if (!mine) return summiteer(ask, salt, i)
+  const spreading = state.act === 2 && state.declared.some((d) => d.ambition === 'Empath')
+  const spent = spreading ? ask.actions.find((a) => /^turn\/prelude-(spend|discard)$/.test(a.type) && a['resource'] === 'Psionic') : undefined
+  if (spent !== undefined) return spent
+  const captive = (a: Action): boolean =>
+    a.type === 'action/secure' &&
+    contentsOf(state.figures, Location.court(Number(a['slot']))).some((id) => parseFigureId(id).color !== ask.faction)
+  const calm = ask.actions.filter((a) => !(a.type === 'action/take' && a['action'] === 'Battle') && !captive(a))
+  const quiet = calm.length > 0 ? { ...ask, actions: calm } : ask
+  return state.act === 2 ? witnessing(quiet, state, salt, i) : summiteer(quiet, salt, i)
+}
+
+/**
+ * The Pacifist kept for Act III (docs/30 PR L12), in games of three with whoever drew the fate for
+ * Act II, with Act III played over `KEPT_TRIES` times from each. Where they completed Act II there
+ * are seven saves: the setup; an attack at its dice that provokes Outrage by Empathy for All; a
+ * Summit's caller who may Forgive a Rival without their consent, and the Outrages to choose from;
+ * Rebuke of the Empaths, with a discard and a gain; and the ends of a chapter that fulfill one
+ * grand ambition and both. Where they failed it, it is Itinerant Empaths' Crisis.
+ */
+function nonviolence(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'battle', 'summit', 'forgive', 'rebuke', 'one', 'both', 'empaths'].map((stop) => `nonviolence-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  const wanted = (completed: boolean): boolean => files.some((file) => /empaths/.test(file) !== completed && !found.has(file))
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let pacifist: FactionId | undefined
+    /**
+     * Played on by the seeded player of `salt`, to the start of Act III or, from there, its end.
+     */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `nonviolence-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const choice = of('campaign/choose-fate').find((a) => a['fate'] === 'pacifist')
+        if (state.act === 2) pacifist = state.factions.find((f) => campaignState(state).fates[f] === 'pacifist')
+        // A game with nothing to find in it: nobody drew the fate.
+        if (state.act === 2 && pacifist === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+        const who = ask.faction === pacifist ? `${ask.faction}, the Pacifist,` : ask.faction
+        const roll = of('battle/roll')[0]
+        if (state.act === 3 && roll !== undefined) {
+          const s = roll['system'] as SystemId
+          const resource = empathyProvokes(state, ask.faction, s)
+          if (resource !== undefined) {
+            park('battle', `${when}: ${who} is at the dice of an attack in ${s}, which provokes their ${resource} Outrage, hits or none`)
+          }
+        }
+        const pardons = of('campaign/summit-pardon')
+        if (pardons.length > 0) {
+          park('summit', `${when}: ${who} is at the Call to Order, and may Forgive ${pardons.map((a) => String(a['rival'])).join(' or ')} without their consent`)
+        }
+        const forgives = of('campaign/summit-forgive')
+        if (forgives.length > 1) {
+          park('forgive', `${when}: ${who} is to give a Rival 1 Psionic and Forgive an Outrage of theirs, one of ${forgives.length}`)
+        }
+        const answer = choice ?? keepingPeace(ask, state, pacifist, salt, i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const press = `${ask.faction}'s ${String(answer['label'] ?? answer.type)}`
+        if (said.some((line) => /is the Pacifist: Demonstrate Nonviolence/.test(line))) {
+          park('setup', `Act III's setup in a game of three: ${press} sets up ${pacifist}, the Pacifist, whose Act II objective is complete`)
+        }
+        if (said.some((line) => /^Rebuke of the Empaths: .* discarded/.test(line)) && said.some((line) => /^Rebuke of the Empaths: .* gained/.test(line))) {
+          park('rebuke', `${when}: ${press} goes on to Rebuke of the Empaths, where players discard what matches their Outrage and then gain a Psionic`)
+        }
+        if (said.some((line) => /^Itinerant Empaths: a crisis .* gained [1-9]/.test(line))) {
+          park('empaths', `${when}: ${press} goes on to Itinerant Empaths' Crisis, which fills the empty slots of the player with the least Power`)
+        }
+        const paid = said.map((line) => /fulfilled (one|both) grand ambitions? for (\d+) Power/.exec(line)).find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const [, how, power] = paid as unknown as [string, string, string]
+          park(how, `the end of ${when}: ${press} scores it, and ${pacifist}, the Pacifist, fulfills ${how === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${power} Power`)
+        }
+        if (state.act === 2 && r.state.act === 3) return r
+      }
+      return undefined
+    }
+    const begun = walk(startGame(options, registry), seed)
+    if (begun === undefined) continue
+    const completed = resolutionOf(begun.state, pacifist!)?.completed === true
+    for (let t = 0; t < KEPT_TRIES && wanted(completed); t++) walk(begun, seed + BREAKING_SEEDS * t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Pacifist's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -6029,6 +6150,14 @@ const readme = [
   'tax the city taxed before, and in `content-riches-prospect.json` build a city with no piece there.',
   'Two are games of three with it failed: in `content-riches-crisis.json` the next click goes on to',
   "Extortion's Crisis, and in `content-riches-secured.json` pick the resource to steal.",
+  '',
+  'The `nonviolence-` games are games of three where blue drew the Pacifist for Act II. In all but the',
+  'last they completed it: in `nonviolence-setup.json` the next click sets them up for Act III, in',
+  '`nonviolence-battle.json` the dice window says which Outrage the attack provokes, in',
+  '`nonviolence-summit.json` pick the Rival to Forgive, and in `nonviolence-forgive.json` the Outrage.',
+  'In `nonviolence-rebuke.json` the next click goes on to Rebuke of the Empaths, and in',
+  '`nonviolence-one.json` and `nonviolence-both.json` the answer the table names ends the chapter. In',
+  "`nonviolence-empaths.json`, where they failed, the next click goes on to Itinerant Empaths' Crisis.",
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

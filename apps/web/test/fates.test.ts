@@ -320,7 +320,7 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act III, for a fate not built for it yet. Every one is for Act II.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'pacifist' }, objectives: {} })
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'peacekeeper' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -1128,6 +1128,25 @@ describe('the fate reader', () => {
       ['Setup', 'f14/f14-01a.webp', undefined],
       ['Well of Empathy', 'f14/f14-03.webp', undefined],
       ['Witnesses', 'f14/f14-02.webp', "the Pacifist's own ability"],
+      ...[['Psionic Liaisons', '05'], ['Itinerant Empaths', '06'], ['Itinerant Empaths', '07']].map(([name, n]) => [
+        name,
+        `f14/f14-${n}.webp`,
+        'into the Court at the end of Act II, with the objective failed',
+      ]),
+    ])
+    // And for Act III, its law, its edict and its Summit card before what they still have.
+    expect(readInFull('pacifist', 3)).toBe(true)
+    expect(
+      fateFaces('pacifist', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
+    ).toEqual([
+      ['Objective', 'f14/f14-08b.webp', undefined],
+      ['Fate card', 'fate/fate14.webp', undefined],
+      ['Setup', 'f14/f14-08a.webp', undefined],
+      ['Empathy for All', 'f14/f14-09.webp', 'a law in force for every player'],
+      ['Rebuke of the Empaths', 'f14/f14-12.webp', 'an edict in the rules booklet'],
+      ['Reconcile with the Outraged', 'f14/f14-11.webp', 'a rule of the Summit, for every player'],
+      ['Well of Empathy', 'f14/f14-03.webp', undefined],
+      ['Witnesses', 'f14/f14-02.webp', "the Pacifist's own ability"],
     ])
     // The Hegemon's lore, its ability, the law it brings into force and what its Resolution card names.
     expect(
@@ -1224,9 +1243,9 @@ describe('the fate reader', () => {
 
   it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('pacifist')).toEqual(['f14/f14-08b.webp', 'fate/fate14.webp', 'f14/f14-08a.webp'])
+    expect(faces('peacekeeper')).toEqual(['f15/f15-07b.webp', 'fate/fate15.webp', 'f15/f15-07a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    for (const fate of ['pacifist', 'pirate'] as const) {
+    for (const fate of ['peacekeeper', 'pirate'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )

@@ -40,6 +40,7 @@ import {
   golemGate,
   golemsInPlay,
   hammerToken,
+  empathyProvokes,
   harmDisgraces,
   judgeFor,
   portalSearch,
@@ -1407,12 +1408,27 @@ export function Board({ state, cont }: Props): JSX.Element {
     )
 
   // Campaign: the systems on offer where a Warrior Golem's destruction, or Incite Revolt's, would
-  // provoke Outrage under Feudal Law. The hint is cut short to name them, so it stays on one line.
-  const provokes = placeType === 'campaign/golem-warrior' ? warriorProvokes : placeType === 'campaign/revolt' ? revoltProvokes : undefined
+  // provoke Outrage, under Feudal Law or Empathy for All. And those where a Harvest, a Spawn or a
+  // volley of Galactic Rifles would under Empathy for All, whoever is harmed. The hint is cut short
+  // to name them, so it stays on one line.
+  const provokes =
+    placeType === 'campaign/golem-warrior'
+      ? warriorProvokes
+      : placeType === 'campaign/revolt'
+        ? revoltProvokes
+        : placeType === 'campaign/reap' || placeType === 'campaign/blight-speaker-spawn'
+          ? empathyProvokes
+          : undefined
   const outrageIn =
     provokes === undefined
       ? []
       : [...uprising.map].filter(([s, a]) => provokes(state, a['faction'] as FactionId, s) !== undefined).map(([s]) => s)
+  const riflesOutrage =
+    rifles.kind === 'at'
+      ? [...rifles.map]
+          .filter(([s, [a]]) => (strikeAt === null || strikeAt === s) && empathyProvokes(state, a!['faction'] as FactionId, s) !== undefined)
+          .map(([s]) => s)
+      : []
   // Campaign: what Incite Revolt would destroy, for the hint where there is one system, and for the
   // map's hover.
   const revolts = revoltsOffered(state, cont.kind === 'ask' ? cont.actions : [])
@@ -2082,7 +2098,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                         : placeType === 'campaign/blight-speaker-replenish' || placeType === 'campaign/replenish'
                           ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                           : placeType === 'campaign/blight-speaker-spawn'
-                            ? 'Spawn — click a system where you control a fresh Blight'
+                            ? `Spawn — click a system where you control a fresh Blight${outrageIn.length > 0 ? `. Outrage in ${outrageIn.join(', ')}` : ''}`
                             : placeType === 'campaign/flagship-place'
                               ? 'Flagship — click a system with your pieces to place it'
                               : placeType === 'campaign/pirate-gate'
@@ -2110,7 +2126,9 @@ export function Board({ state, cont }: Props): JSX.Element {
                                                   : placeType === 'campaign/overlord-outrage'
                                                     ? 'Overlord — click a planet to provoke Outrage of its type and place 2 ships there'
                                                     : placeType === 'campaign/reap'
-                                                      ? 'Harvest — click a system to destroy a damaged Blight there and gain a resource'
+                                                      ? outrageIn.length > 0
+                                                        ? `Harvest — click a system. Outrage in ${outrageIn.join(', ')}, before the gain`
+                                                        : 'Harvest — click a system to destroy a damaged Blight there and gain a resource'
                                                     : placeType === 'campaign/release-name'
                                                       ? `Captive Release — ${playerName(cont.kind === 'ask' ? cont.faction : '')}, click a Bunker you control to name it`
                                                       : placeType === 'campaign/revolt'
@@ -2131,12 +2149,14 @@ export function Board({ state, cont }: Props): JSX.Element {
          * target — the same shape of trap as the Railgun deadlock, one surface stepping back and
          * the other not covering everything it took on.
          */
-        <div className={`board-hint battle${riflesDisgrace ? ' wide' : ''}`}>
+        <div className={`board-hint battle${riflesDisgrace || riflesOutrage.length > 0 ? ' wide' : ''}`}>
           {rifles.kind === 'from'
             ? 'Galactic Rifles — click one of your systems to fire from'
             : `Galactic Rifles — ${
-                strikeAt !== null ? 'pick who to fire at' : riflesDisgrace ? 'click a system' : 'click an adjacent system to strike'
-              }${riflesDisgrace ? '. Firing at a Free building ends your membership' : ''}`}
+                strikeAt !== null ? 'pick who to fire at' : riflesDisgrace || riflesOutrage.length > 0 ? 'click a system' : 'click an adjacent system to strike'
+              }${riflesDisgrace ? '. Firing at a Free building ends your membership' : ''}${
+                riflesOutrage.length > 0 ? `. Outrage in ${riflesOutrage.join(', ')}` : ''
+              }`}
           {riflesOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(riflesOut)}>
               {String(riflesOut['label'] ?? 'Cancel')}

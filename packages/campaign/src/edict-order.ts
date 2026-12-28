@@ -21,6 +21,7 @@ import { IMPERIAL_QUORUM } from './edicts.js'
 import { LORDS_GAIN_POWER } from './feudal-courts.js'
 import { JUDGE_SETS_AGENDA } from './judge.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
+import { REBUKE_OF_THE_EMPATHS } from './nonviolence.js'
 import { REACH_REJECTS_OVERLORD } from './overlord.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
 import { edictInForce } from './state.js'
@@ -61,6 +62,8 @@ const EDICTS: readonly Edict[] = [
   },
   // Use Imperial Foundries, the Admiral's (`admiral.ts`).
   { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
+  // Rebuke of the Empaths, the Pacifist's in Act III (`nonviolence.ts`).
+  { number: 60, inForce: (state) => edictInForce(state, REBUKE_OF_THE_EMPATHS), step: 'campaign/rebuke-of-the-empaths' },
   // Reach Rejects Overlord, the Overlord's in Act III (`overlord.ts`).
   { number: 65, inForce: (state) => edictInForce(state, REACH_REJECTS_OVERLORD), step: 'campaign/reach-rejects-overlord' },
   // Rebuke of the Keepers, the Redeemer's in Act III (`redeemer.ts`).
