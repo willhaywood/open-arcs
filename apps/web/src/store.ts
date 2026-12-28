@@ -38,7 +38,7 @@ import { useSyncExternalStore } from 'react'
 import { Session } from './multiplayer/session.js'
 import type { RenameOutcome } from './multiplayer/client.js'
 import type { SeatView } from './multiplayer/seat.js'
-import { remember } from './multiplayer/link.js'
+import { remember, toStartScreen } from './multiplayer/link.js'
 import { dismiss } from './multiplayer/notify.js'
 import type { NotifySeat } from './multiplayer/notify.js'
 import { takeBackHistory } from './multiplayer/take-backs.js'
@@ -897,6 +897,8 @@ class GameStore {
   }
 
   reset(): void {
+    const joined = this.session !== null
+    this.leaveSession()
     this.cancelBotStep()
     this.forgetBotTurn()
     this.botEvents = []
@@ -905,6 +907,7 @@ class GameStore {
     this.result = null
     this.play(null)
     this.emit()
+    if (joined) toStartScreen()
   }
 
   /** The options of the game on screen, and with them its players' names. */

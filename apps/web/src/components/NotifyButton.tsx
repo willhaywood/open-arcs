@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { showSeat } from '../multiplayer/link.js'
+import { linkFor, showSeat } from '../multiplayer/link.js'
 import { canNotify, isNotified, needsHomeScreen, turnOff, turnOn } from '../multiplayer/notify.js'
 import type { NotifySeat } from '../multiplayer/notify.js'
 
@@ -74,10 +74,22 @@ function Bell({ seat }: { seat: NotifySeat }): JSX.Element {
 /** The bell in a tab on an iPhone or iPad, which can only say where one that works is to be had. */
 function HomeScreenBell({ seat }: { seat: NotifySeat }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   function press(): void {
     if (!open) showSeat(seat.link)
     setOpen(!open)
+    setCopied(false)
+  }
+
+  async function copy(): Promise<void> {
+    const { gameId, seatToken } = seat.link
+    try {
+      await navigator.clipboard.writeText(linkFor(window.location.origin, gameId, seatToken))
+      setCopied(true)
+    } catch {
+      /* clipboard blocked: the link is in the address bar too */
+    }
   }
 
   return (
@@ -99,6 +111,10 @@ function HomeScreenBell({ seat }: { seat: NotifySeat }): JSX.Element {
             <li>Tap Add to Home Screen. It may be under View More.</li>
             <li>Open Arcs from your Home Screen, and tap the bell there.</li>
           </ol>
+          <p>Have Arcs there already? Copy this game's link, and paste it in Arcs under Your games.</p>
+          <button type="button" className="mp-copy" onClick={() => void copy()}>
+            {copied ? 'Copied' : 'Copy link'}
+          </button>
         </div>
       ) : null}
     </span>

@@ -728,6 +728,8 @@ trusting it.
   client that is polling gets no `ping`, so it takes its own turn as a sign that there may be one.
 - **The tab's title** is "Your turn · Arcs" while the game waits on this seat. The game's
   notification comes down when its player is back at the page.
+- **New game leaves a joined game**, and its address, by loading the start screen. It used to do
+  neither, so the next move by anybody else brought the game back. The browser's Back returns to it.
 - **A game link followed in an open tab** now loads that game. It changes only the hash, which did
   nothing before. Entering a game just made does the same, instead of joining in place: a service
   worker sees the address a tab loaded with, and not what is put in its address bar later, so it
@@ -742,19 +744,28 @@ own, and everything above applies to it.
 - **The icon opens the player's seat, because there is no manifest.** Without one, iOS keeps the
   address the icon was made from, hash and all. A manifest's `start_url` is the same for everybody,
   and would open the start screen. The app cannot make up for that, since it has none of Safari's
-  storage. So the plan's "paste your link" box is not needed.
+  storage.
 - **The seat has to be in the address** when the icon is made. A tab that only remembered it
   (`recall`) puts it back as the steps open.
-- **An icon is one game's.** A player in two games on an iPhone adds two, and can name them.
+- **One icon serves every game.** iOS always opens an icon at the address it was made from, so the
+  page goes on from there to the last game played (`launched` in `link.ts`). It can tell the icon
+  from a notification, whose link has no seat. An icon added before this was built does the same.
+- **"Your games"** (`YourGames.tsx`) is in the app's menu and on its start screen: the last eight
+  games it has a seat in, who is playing and whose turn it is, and a box to paste a link into. The
+  app has no address bar, and a link tapped in a message opens in Safari, so pasting is the only
+  way in. Each game listed is one read of the server, made when the list is opened. The bell is
+  still pressed once in each game.
+- **A pasted message must have one link in it.** "Copy all links" gives every player's, and taking
+  the first would be taking somebody else's seat.
 - **Two tags in `index.html`** do the rest: one makes the icon open an app, which iOS 26 does for
   every site and older ones do not, and one names it "Arcs", which would be "Your turn" half the
   time. The icon is a square of its own (`home-screen-180.png`), as iOS puts a round one on white.
 - **The app's edges.** iOS blurs the top of such a page unless what is there is solid and sticky or
   fixed, so the top bar is sticky. The tabs keep clear of the home bar at the bottom.
 
-Tried on the iOS 27 simulators on 2026-12-29, up to the permission question. They cannot go
-further: WebKit's push service does not start there. **A message arriving on a real iPhone, and what
-tapping it opens, are still to be tried**, as is anything older than iOS 27.
+The simulators go no further than the permission question, as WebKit's push service does not start
+there. On 2026-12-29 the project owner's iPhone had two messages from UAT, and tapping one opened
+their seat. Its iOS version was not noted, and none older than 27 is known to have been tried.
 
 ### Tests
 
@@ -770,6 +781,10 @@ tapping it opens, are still to be tried**, as is anything older than iOS 27.
   by polling; turning it on and off in a stand-in browser, with every refusal; `sw.js` itself; the
   link, which the page has to be able to open; and an iPhone's bell, its icon, and the manifest that
   must not be there.
+- `apps/web/test/your-games.test.ts`: which game the icon opens, against a notification's and a
+  first launch; the list's order and what it says of a game on the real server code; the links it
+  takes out of a message, and the several it will not choose between; only the app having it; and
+  New game leaving a joined game for good.
 
 A test cannot say what a real browser and its push service do, so on 2026-12-28 the page was tried
 against a local Worker, in browsers with empty profiles. With the game closed, the message came 20

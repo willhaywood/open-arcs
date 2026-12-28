@@ -22,7 +22,10 @@ export interface GameLink {
   readonly seatToken?: string
 }
 
-const KEY = (gameId: string): string => `arcs:seat:${gameId}`
+const SEAT = 'arcs:seat:'
+const KEY = (gameId: string): string => `${SEAT}${gameId}`
+/** When this browser last opened the game, in milliseconds. */
+const OPENED = (gameId: string): string => `arcs:opened:${gameId}`
 
 /** Parse `#/g/<gameId>[/s/<seatToken>]`, or `undefined` for an ordinary local game. */
 export function parseLink(hash: string): GameLink | undefined {
@@ -72,6 +75,7 @@ export function remember(link: GameLink): void {
   if (link.seatToken === undefined) return
   try {
     localStorage.setItem(KEY(link.gameId), link.seatToken)
+    localStorage.setItem(OPENED(link.gameId), String(Date.now()))
   } catch {
     /* no storage, no problem — the URL still has it */
   }
@@ -92,4 +96,58 @@ export function recall(gameId: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * Leave a joined game's address for the start screen's, which loads the page. The address would
+ * otherwise still be the game's: a reload would join it again, and a notification of its next turn
+ * would find the tab already there and open nothing. The browser's Back returns to the game.
+ */
+export function toStartScreen(): void {
+  window.location.assign(import.meta.env.BASE_URL)
+}
+
+/** Every game this browser has a seat in, the last one opened first. */
+export function remembered(): readonly Required<GameLink>[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((key) => key.startsWith(SEAT))
+      .map((key) => key.slice(SEAT.length))
+      .map((gameId) => ({
+        link: { gameId, seatToken: localStorage.getItem(KEY(gameId)) ?? '' },
+        opened: Number(localStorage.getItem(OPENED(gameId)) ?? 0),
+      }))
+      .sort((a, b) => b.opened - a.opened)
+      .map((game) => game.link)
+  } catch {
+    return []
+  }
+}
+
+/*
+ * An iPhone's Home Screen app (docs/17 section 7c). Its icon always opens the address it was made
+ * from, which has a seat in it. A notification's link has none, and `openGame` leaves it out. The
+ * one other address with a seat is that of a game just made in the app (`NewGame.tsx`), and by then
+ * it is the last one opened (`main.tsx`). So the last one is right for any address with a seat.
+ */
+
+/** The game to open for the address the app started with: for the icon's own, the last one played. */
+export function launched(link: GameLink | undefined): GameLink | undefined {
+  return link?.seatToken === undefined ? link : (remembered()[0] ?? link)
+}
+
+/** Go to a game from inside the app. It loads the page, as following a link does. */
+export function openGame(link: GameLink): void {
+  remember(link)
+  window.history.replaceState(null, '', hashFor(link.gameId))
+  window.location.reload()
+}
+
+/**
+ * The one game link in what a player pasted, which may be a whole message. `undefined` for none, or
+ * for several: "Copy all links" gives every player's, and the first would be somebody else's seat.
+ */
+export function linkIn(text: string): GameLink | undefined {
+  const found = text.match(/#\/g\/[\w%/-]+/g) ?? []
+  return found.length === 1 ? parseLink(found[0]!) : undefined
 }

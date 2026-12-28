@@ -5,7 +5,7 @@ import { App } from './App.js'
 import { TapTip } from './components/TapTip.js'
 import { fromHomeScreen } from './home-screen.js'
 import { MULTIPLAYER_URL } from './multiplayer/config.js'
-import { leadsElsewhere, parseLink, recall } from './multiplayer/link.js'
+import { hashFor, launched, leadsElsewhere, parseLink, recall, remember } from './multiplayer/link.js'
 import { store } from './store.js'
 import './styles.css'
 
@@ -18,7 +18,11 @@ import './styles.css'
  * before. It upgrades a would-be spectator back into their seat rather than silently demoting them,
  * which is the difference between "my game is broken" and nothing being noticed at all.
  */
-const link = parseLink(window.location.hash)
+const address = parseLink(window.location.hash)
+const link = fromHomeScreen() === true ? launched(address) : address
+if (link !== undefined && link.gameId !== address?.gameId) {
+  window.history.replaceState(null, '', hashFor(link.gameId))
+}
 if (link !== null && link !== undefined && MULTIPLAYER_URL !== null) {
   const seatToken = link.seatToken ?? recall(link.gameId)
   void store.joinSession(MULTIPLAYER_URL, seatToken === undefined ? link : { ...link, seatToken })
@@ -38,7 +42,9 @@ if (link !== null && link !== undefined && MULTIPLAYER_URL !== null) {
  * been opened here.
  */
 window.addEventListener('hashchange', () => {
-  if (leadsElsewhere(window.location.hash, store.sessionLink())) window.location.reload()
+  if (!leadsElsewhere(window.location.hash, store.sessionLink())) return
+  remember(parseLink(window.location.hash)!)
+  window.location.reload()
 })
 
 /*
