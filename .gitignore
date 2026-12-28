@@ -22,3 +22,6 @@ packages/engine/src/ai/fitted-weights*.json
 # Vite's local env overrides. `VITE_MULTIPLAYER_URL` points a dev build at a local Worker; it is
 # per-developer and must not decide where anyone else's build talks to.
 *.env.local
+
+# `wrangler dev`'s secrets. The local one signs notifications (packages/server/README.md).
+.dev.vars*

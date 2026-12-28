@@ -14,16 +14,20 @@ import { actorOf } from './actor.js'
 import { randomId } from './ids.js'
 import { isTaken } from './names.js'
 import type { Names } from './names.js'
+import { PING_DELAY, sendPing, withDevice } from './push.js'
+import type { Device, PushService } from './push.js'
 import type {
   AppendResult,
   CreatedGame,
   GameId,
   GameStore,
   GameTail,
+  NotifyResult,
   OnAppend,
   RenameResult,
   Seat,
   SeatToken,
+  SeenResult,
   TakeBack,
   UndoResult,
   Unsubscribe,
@@ -37,16 +41,30 @@ interface Game {
   readonly record: TakeBack[]
   /** The seats that have a name. */
   names: Names
+  /** The devices to tell, by the seat they are for. */
+  readonly devices: Map<string, readonly Device[]>
+  /** The seat about to be told, and the timer that will tell it. */
+  ping?: { readonly faction: string; readonly timer: ReturnType<typeof setTimeout> }
   readonly watchers: Set<OnAppend>
 }
 
 export class MemoryStore implements GameStore {
   private readonly games = new Map<GameId, Game>()
 
+  constructor(private readonly push?: PushService) {}
+
   async create(options: unknown, factions: readonly string[], names: Names = {}): Promise<CreatedGame> {
     const gameId = randomId()
     const seats = factions.map((faction) => ({ faction, seatToken: randomId() }))
-    this.games.set(gameId, { options, seats, journal: [], record: [], names, watchers: new Set() })
+    this.games.set(gameId, {
+      options,
+      seats,
+      journal: [],
+      record: [],
+      names,
+      devices: new Map(),
+      watchers: new Set(),
+    })
     return { gameId, seats }
   }
 
@@ -64,6 +82,7 @@ export class MemoryStore implements GameStore {
       names: game.names,
       // The record only from the start: see `GameTail.record`.
       ...(from === 0 ? { record: [...game.record] } : {}),
+      ...(from === 0 && this.push !== undefined ? { pushKey: this.push.key } : {}),
       // Spread rather than assign: `exactOptionalPropertyTypes` makes an explicit `undefined`
       // different from an absent key, and the wire form should simply not carry it.
       ...(seat === undefined ? {} : { yourFaction: seat.faction }),
@@ -76,6 +95,7 @@ export class MemoryStore implements GameStore {
     expectedLength: number,
     action: string,
     takeBacks = 0,
+    next?: string,
   ): Promise<AppendResult> {
     const game = this.games.get(gameId)
     if (game === undefined) return { ok: false, reason: 'no-such-game' }
@@ -96,6 +116,7 @@ export class MemoryStore implements GameStore {
     }
     game.journal.push(action)
     const length = game.journal.length
+    this.nowAsking(game, next === seat.faction ? undefined : next)
     // Notified after the append, so a watcher that immediately reads sees the entry it was told of.
     for (const watcher of game.watchers) watcher(length)
     return { ok: true, length }
@@ -115,6 +136,8 @@ export class MemoryStore implements GameStore {
     if (last === undefined || actorOf(last) !== seat.faction) return { ok: false, reason: 'not-yours' }
     game.journal.pop()
     game.record.push({ at: game.journal.length, entry: last })
+    // Play is back with the seat that took it back.
+    this.nowAsking(game, undefined)
     const length = game.journal.length
     for (const watcher of game.watchers) watcher(length)
     return { ok: true, length, takeBacks: game.record.length }
@@ -130,6 +153,44 @@ export class MemoryStore implements GameStore {
     const { [seat.faction]: _old, ...others } = game.names
     game.names = name === '' ? others : { ...others, [seat.faction]: name }
     return { ok: true, names: game.names }
+  }
+
+  async notify(gameId: GameId, seatToken: SeatToken, device: Device, on: boolean): Promise<NotifyResult> {
+    const game = this.games.get(gameId)
+    if (game === undefined) return { ok: false, reason: 'no-such-game' }
+    const seat = game.seats.find((s) => s.seatToken === seatToken)
+    if (seat === undefined) return { ok: false, reason: 'bad-seat' }
+    if (on && this.push === undefined) return { ok: false, reason: 'off' }
+    const devices = game.devices.get(seat.faction) ?? []
+    const others = devices.filter((d) => d.endpoint !== device.endpoint)
+    game.devices.set(seat.faction, on ? withDevice(devices, device) : others)
+    return { ok: true }
+  }
+
+  async seen(gameId: GameId, seatToken: SeatToken): Promise<SeenResult> {
+    const game = this.games.get(gameId)
+    if (game === undefined) return { ok: false, reason: 'no-such-game' }
+    const seat = game.seats.find((s) => s.seatToken === seatToken)
+    if (seat === undefined) return { ok: false, reason: 'bad-seat' }
+    if (game.ping?.faction === seat.faction) this.nowAsking(game, undefined)
+    return { ok: true }
+  }
+
+  /** Play has moved. Whoever was about to be told no longer is, and `faction`'s devices are next. */
+  private nowAsking(game: Game, faction: string | undefined): void {
+    clearTimeout(game.ping?.timer)
+    delete game.ping
+    if (faction === undefined || (game.devices.get(faction) ?? []).length === 0) return
+    game.ping = { faction, timer: setTimeout(() => void this.tell(game, faction), PING_DELAY) }
+  }
+
+  private async tell(game: Game, faction: string): Promise<void> {
+    delete game.ping
+    if (this.push === undefined) return
+    const gone = await sendPing(this.push, game.devices.get(faction) ?? [], game.names[faction] ?? faction)
+    for (const [seat, devices] of game.devices) {
+      game.devices.set(seat, devices.filter((d) => gone.every((g) => g.endpoint !== d.endpoint)))
+    }
   }
 
   subscribe(gameId: GameId, onAppend: OnAppend): Unsubscribe {

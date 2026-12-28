@@ -19,7 +19,7 @@ import { MemoryStore, handle } from '../src/index.js'
 import type { CreatedGame } from '../src/index.js'
 import { describeStoreContract } from './contract.js'
 
-describeStoreContract('MemoryStore', () => new MemoryStore())
+describeStoreContract('MemoryStore', (push) => new MemoryStore(push))
 
 const BASE = 'https://arcs.test'
 const post = (path: string, body: unknown): Request =>

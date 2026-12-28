@@ -13,10 +13,10 @@
  * the ones that matter, and everything else is plumbing.
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { handle } from '../src/index.js'
-import type { CreatedGame, GameStore } from '../src/index.js'
+import { DEVICES_MAX, PING_DELAY, handle } from '../src/index.js'
+import type { CreatedGame, Device, GameStore, PushService } from '../src/index.js'
 
 const BASE = 'https://arcs.test'
 
@@ -29,8 +29,35 @@ const post = (path: string, body: unknown): Request =>
 
 const get = (path: string): Request => new Request(`${BASE}${path}`)
 
-/** A store is made fresh per test, so the suite can be run against any implementation. */
-export type MakeStore = () => GameStore
+/**
+ * A store is made fresh per test, so the suite can be run against any implementation. `push` is
+ * where it sends notifications, and without one it sends none.
+ */
+export type MakeStore = (push?: PushService) => GameStore
+
+/** A push service that keeps what it was sent, and knows which devices are no more. */
+class FakePush implements PushService {
+  readonly key = 'public-key'
+  readonly sent: { readonly to: string; readonly message: string }[] = []
+  readonly gone = new Set<string>()
+
+  async send(device: Device, message: string): Promise<boolean> {
+    this.sent.push({ to: device.endpoint, message })
+    return !this.gone.has(device.endpoint)
+  }
+
+  /** Who has been told since the last look. */
+  told(): string[] {
+    return this.sent.splice(0).map((s) => s.to.replace('https://fcm.googleapis.com/fcm/send/', ''))
+  }
+}
+
+/** A `PushSubscription` as a browser writes it. The keys are the right length and nothing more. */
+export const subscription = (name: string): unknown => ({
+  endpoint: `https://fcm.googleapis.com/fcm/send/${name}`,
+  expirationTime: null,
+  keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) },
+})
 
 export function describeStoreContract(label: string, makeStore: MakeStore): void {
   /** A game with three seats, in a fresh store. */
@@ -530,6 +557,210 @@ describe(label, () => {
       expect((await handle(post(`/games/${game.gameId}/name`, { name: 'Alex' }), store)).status).toBe(400)
       expect((await handle(post(`/games/${game.gameId}/name`, { seatToken: 'nope', name: 'Alex' }), store)).status).toBe(403)
       expect((await handle(post('/games/nope/name', { seatToken: 'nope', name: 'Alex' }), store)).status).toBe(404)
+    })
+  })
+
+  /*
+   * docs/17 section 7c. The client says whose turn it is, and the server waits before it tells
+   * them. Time is the test's own: only the timers and the clock are faked, so requests still run.
+   */
+  describe('turn notifications', () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
+    afterEach(() => void vi.useRealTimers())
+
+    interface Table {
+      readonly push: FakePush
+      readonly send: (path: string, body: unknown) => Promise<Response>
+      /** `seat` acts, saying the game now asks `next`. */
+      readonly act: (seat: string, next?: string) => Promise<void>
+      readonly undo: (seat: string) => Promise<void>
+      readonly notify: (seat: string, device: string, on?: boolean) => Promise<Response>
+      readonly token: (seat: string) => string
+    }
+
+    /** Three seats, and the two that are not acting each with a device. */
+    async function table(): Promise<Table> {
+      const push = new FakePush()
+      const store = makeStore(push)
+      const created = await handle(post('/games', { options: {}, factions: ['red', 'yellow', 'blue'] }), store)
+      const game = (await created.json()) as CreatedGame
+      const token = (seat: string): string => game.seats.find((s) => s.faction === seat)!.seatToken
+      const send = (path: string, body: unknown): Promise<Response> =>
+        handle(post(`/games/${game.gameId}${path}`, body), store)
+      let length = 0
+      let takeBacks = 0
+      const at: Table = {
+        push,
+        send,
+        token,
+        act: async (seat, next) => {
+          const action = `turn/move(faction="${seat}")`
+          const res = await send('/actions', { seatToken: token(seat), expectedLength: length, action, takeBacks, next })
+          expect(res.status).toBe(200)
+          length++
+        },
+        undo: async (seat) => {
+          const res = await send('/undo', { seatToken: token(seat), expectedLength: length, takeBacks })
+          expect(res.status).toBe(200)
+          length--
+          takeBacks++
+        },
+        notify: (seat, device, on = true) =>
+          send('/notify', { seatToken: token(seat), device: subscription(device), on }),
+      }
+      expect((await at.notify('blue', 'blue-phone')).status).toBe(200)
+      expect((await at.notify('yellow', 'yellow-phone')).status).toBe(200)
+      return at
+    }
+
+    const wait = (ms = PING_DELAY): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+
+    it('tells the seat the game now asks, once, and only after the delay', async () => {
+      const { push, act } = await table()
+      await act('red', 'blue')
+      await wait(PING_DELAY - 1)
+      expect(push.told()).toEqual([])
+      await wait(1)
+      expect(push.told()).toEqual(['blue-phone'])
+      await wait(PING_DELAY * 10)
+      expect(push.told()).toEqual([])
+    })
+
+    it('says whose turn it is, and opens the game with no seat token in the link', async () => {
+      const { push, act, send, token } = await table()
+      await act('red', 'yellow')
+      await wait()
+      await send('/name', { seatToken: token('yellow'), name: 'Alex' })
+      await act('yellow', 'red')
+      await act('red', 'yellow')
+      await wait()
+      const [color, name] = push.sent.map(({ message }) => JSON.parse(message) as { notification: Record<string, unknown> })
+      expect(color!.notification['body']).toBe('Yellow, the table is waiting for you.')
+      expect(name!.notification['body']).toBe('Alex, the table is waiting for you.')
+      expect(name!.notification['navigate']).toMatch(/^https:\/\/arcs\.test\/#\/g\/[\w-]+$/)
+      for (const { message } of push.sent) expect(message).not.toContain(token('yellow'))
+    })
+
+    it('tells nobody while the same seat goes on acting, or when the page did not say', async () => {
+      const { push, act } = await table()
+      await act('blue', 'blue')
+      await wait()
+      expect(push.told()).toEqual([])
+      await act('red')
+      await wait()
+      expect(push.told()).toEqual([])
+    })
+
+    it('tells nobody for a seat with no device, or a seat that is not in the game', async () => {
+      const { push, act } = await table()
+      await act('blue', 'red')
+      await wait()
+      await act('red', 'green')
+      await wait()
+      expect(push.told()).toEqual([])
+    })
+
+    it('tells only the last seat asked when play moves on inside the delay', async () => {
+      const { push, act } = await table()
+      await act('red', 'blue')
+      await wait(PING_DELAY / 2)
+      await act('blue', 'yellow')
+      // Blue's delay is up here, and yellow's is not.
+      await wait(PING_DELAY / 2)
+      expect(push.told()).toEqual([])
+      await wait(PING_DELAY / 2)
+      expect(push.told()).toEqual(['yellow-phone'])
+    })
+
+    it('tells nobody when the move is taken back inside the delay', async () => {
+      const { push, act, undo } = await table()
+      await act('red', 'blue')
+      await undo('red')
+      await wait()
+      expect(push.told()).toEqual([])
+    })
+
+    it('tells nobody when the seat says it is looking, and only that seat can say so', async () => {
+      const { push, act, send, token } = await table()
+      await act('red', 'blue')
+      expect((await send('/seen', { seatToken: token('yellow') })).status).toBe(200)
+      await wait()
+      expect(push.told()).toEqual(['blue-phone'])
+
+      await act('blue', 'yellow')
+      expect((await send('/seen', { seatToken: token('yellow') })).status).toBe(200)
+      await wait()
+      expect(push.told()).toEqual([])
+    })
+
+    it('tells every device of the seat, one asked for twice only once, and a removed one not at all', async () => {
+      const { push, act, notify } = await table()
+      await notify('blue', 'blue-laptop')
+      await notify('blue', 'blue-phone')
+      await act('red', 'blue')
+      await wait()
+      expect(push.told().sort()).toEqual(['blue-laptop', 'blue-phone'])
+
+      expect((await notify('blue', 'blue-phone', false)).status).toBe(200)
+      await act('blue', 'red')
+      await act('red', 'blue')
+      await wait()
+      expect(push.told()).toEqual(['blue-laptop'])
+    })
+
+    it('keeps the newest devices of a seat that has too many', async () => {
+      const { push, act, notify } = await table()
+      for (let i = 0; i < DEVICES_MAX; i++) await notify('blue', `blue-${i}`)
+      await act('red', 'blue')
+      await wait()
+      expect(push.told()).toEqual(Array.from({ length: DEVICES_MAX }, (_, i) => `blue-${i}`))
+    })
+
+    it('forgets a device its push service says is gone', async () => {
+      const { push, act } = await table()
+      push.gone.add('https://fcm.googleapis.com/fcm/send/blue-phone')
+      await act('red', 'blue')
+      await wait()
+      expect(push.told()).toEqual(['blue-phone'])
+      await act('blue', 'red')
+      await act('red', 'blue')
+      await wait()
+      expect(push.told()).toEqual([])
+    })
+
+    it('gives a browser the key on a read from the start, and only if it sends', async () => {
+      const keyOf = async (store: GameStore, since: number): Promise<unknown> => {
+        const game = (await (await handle(post('/games', { options: {}, factions: ['red'] }), store)).json()) as CreatedGame
+        const tail = (await (await handle(get(`/games/${game.gameId}?since=${since}`), store)).json()) as { pushKey?: string }
+        return tail.pushKey
+      }
+      expect(await keyOf(makeStore(new FakePush()), 0)).toBe('public-key')
+      expect(await keyOf(makeStore(), 0)).toBeUndefined()
+    })
+
+    it('refuses a device when it sends none, and plays on', async () => {
+      const { store, game } = await seeded()
+      const seatToken = game.seats[0]!.seatToken
+      const res = await handle(post(`/games/${game.gameId}/notify`, { seatToken, device: subscription('x'), on: true }), store)
+      expect(res.status).toBe(501)
+      const move = { seatToken, expectedLength: 0, action: 'x', next: 'blue' }
+      expect((await handle(post(`/games/${game.gameId}/actions`, move), store)).status).toBe(200)
+    })
+
+    it('rejects a malformed body, a bad seat and an unknown game', async () => {
+      const { send, token } = await table()
+      const seatToken = token('red')
+      const device = subscription('x')
+      for (const body of [{}, { seatToken, device }, { seatToken, on: true }, { device, on: true }]) {
+        expect((await send('/notify', body)).status, JSON.stringify(body)).toBe(400)
+      }
+      expect((await send('/seen', {})).status).toBe(400)
+      expect((await send('/actions', { seatToken, expectedLength: 0, action: 'x', next: 7 })).status).toBe(400)
+      expect((await send('/notify', { seatToken: 'nope', device, on: true })).status).toBe(403)
+      expect((await send('/seen', { seatToken: 'nope' })).status).toBe(403)
+      const store = makeStore(new FakePush())
+      expect((await handle(post('/games/nope/notify', { seatToken, device, on: true }), store)).status).toBe(404)
+      expect((await handle(post('/games/nope/seen', { seatToken }), store)).status).toBe(404)
     })
   })
 

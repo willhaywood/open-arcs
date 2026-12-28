@@ -256,8 +256,8 @@ bytes, which is irrelevant here — the notification carries a length, and the c
    server stores derived state — a cached board, a materialised score — portability is gone, because
    that state has to be rebuilt identically on the other side. It also is not needed: replay is the
    design (docs/11).
-2. **The HTTP surface in section 4 is the contract.** Five endpoints. Both platforms serve exactly
-   those routes with exactly those semantics, so **the client cannot tell which is behind it** and
+2. **The HTTP surface in section 4 is the contract**, with the routes sections 7a to 7c added. Both
+   platforms serve exactly those routes with exactly those semantics, so **the client cannot tell which is behind it** and
    is never part of the migration.
 3. **`expectedLength` is passed explicitly and checked explicitly** — never left implicit in "the
    object is single-threaded". Free on Durable Objects and a `WHERE` clause on Postgres, but only if
@@ -267,7 +267,8 @@ bytes, which is irrelevant here — the notification carries a length, and the c
    above that layer imports a Workers type.
 5. **No DO-only primitives.** Alarms, WebSocket hibernation and the transactional storage API have
    no plain equivalent. If one of them ever looks necessary, that is the moment to decide
-   deliberately rather than discover it during a migration.
+   deliberately rather than discover it during a migration. Two have been decided since: hibernation
+   in section 4d and one alarm in section 7c.
 
 ### What the pivot then costs
 
@@ -362,7 +363,7 @@ append contract — the thing rule 2 protects — for headroom nobody is short o
 
 **The socket is an optimisation, never a dependency.** A client that cannot open one polls instead,
 which is slower and dearer but not broken; a socket that drops mid-game starts polling immediately
-and retries in the background. The five HTTP endpoints remain the contract, and a Node + Postgres
+and retries in the background. The HTTP endpoints remain the contract, and a Node + Postgres
 server that served only those would still work.
 
 ## 5. Option 2 — server-authoritative *(if you don't trust the table)*
@@ -411,7 +412,7 @@ Fully in **docs/03 section 9a**, written after this document. The short version:
   seat made or that revealed something, with every take-back shown to the table. Hotseat undo is
   unchanged.
 - **Disconnects just block.** With sequential turns, an absent player stalls the game rather than
-  corrupting it. Show whose turn it is and how long it has been; add a nudge later.
+  corrupting it. Show whose turn it is and how long it has been. Section 7c is the nudge.
 - **The hotseat mode should stay.** It is how the game is tested and the fastest way to try a rule.
   Multiplayer is a second mode, not a replacement.
 - **Spectators are free.** A game link without a seat token already gives a read-only replay.
@@ -612,6 +613,119 @@ puts them into its own copy of the options, which is how a downloaded save keeps
   push.
 - `apps/web/test/names.test.ts` and `push.test.ts`: the same through the store, a rename heard by
   another seat without a replay, and a server with no names to give.
+
+## 7c. Turn notifications
+
+A game played over days stalls on a player who does not know it is their turn. A notification tells
+them, on any device they asked for it on, with the page closed. The project owner chose the approach
+on 2026-12-28, and the three things marked "chosen" below.
+
+**The server half is built. The page half is not**, so nobody can turn notifications on yet: the
+button and the service worker come next, then iPhone and iPad (see "Still to build").
+
+### Why Web Push
+
+It is the browser's own way to reach a closed page. It costs nothing, needs no account and no
+address, and works on desktop, Android, and an iPhone or iPad with the site on its Home Screen. An
+email needs an address to keep and a paid plan to send. An app needs two stores. A Discord webhook
+is a good second channel later, and would use the same signal.
+
+Its limits are the browser's: a desktop browser has to be running, and an iPhone tab cannot do it at
+all until the site is added to the Home Screen.
+
+### How one travels
+
+1. A player asks for notifications. The browser makes a subscription, which is an address at its own
+   push service and two keys, and the page sends it to `/notify` with the seat token.
+2. A player acts. Their page has already replayed the action, so it knows which seat the game asks
+   now, and says so in the append as `next`. The server cannot work that out (section 4).
+3. If `next` is another seat and has a device, the server waits 20 seconds.
+4. If nothing has been appended, taken back or seen by then, it sends each of the seat's devices a
+   message, signed by us and encrypted for that browser alone.
+
+**It tells a seat whenever the game waits on it**, not only at the start of a turn (chosen). A table
+stalls just as long on a question in somebody else's battle.
+
+**The 20 seconds** (chosen) are for the undo and the quick answer. Saved games give the scale: a
+four-player base game into its fourth chapter handed play over 92 times, 21 to 25 to each player,
+and 10 of those lasted one action.
+
+**A player who is looking is not told.** The push that carries the action names the seat in `ping`
+when its devices are about to be told, and a page that is on screen answers with `/seen`. It has to
+be the server that holds back. A browser expects every message to show a notification, and Safari
+withdraws permission from a site whose messages do not.
+
+### The server
+
+- `POST /games/:id/notify` with `{ seatToken, device, on }` adds the device to the seat, or removes
+  it. `device` is the browser's `PushSubscription` as JSON. Asking twice is asking once. A seat keeps
+  its five newest. It is a 501 on a server with no signing key.
+- `POST /games/:id/seen` with `{ seatToken }` says the seat has the game in front of it.
+- `POST /games/:id/actions` takes an optional `next`. A page from before this leaves it out, and
+  nobody is told. A false one can only send a needless message to somebody at the same table.
+- A read from the start carries `pushKey`, the public half of the signing key, which a browser needs
+  to subscribe. It is absent when notifications are off.
+- On Durable Objects there are two more tables, `device` and `ping`, created with the others when an
+  object wakes, so a game already in progress gains them empty.
+
+**Only a browser's push service is ever sent to.** The address comes from a client and the server
+posts to it, so without a list anybody with a seat could aim the server at any address. The list is
+in `packages/server/src/push.ts`: Google's, Mozilla's, Apple's and Microsoft's. A browser with a
+service of its own is refused until it is added there.
+
+**The link in a notification has no seat token.** It is the game link, and the browser that asked
+remembers its own seat (`recall` in `link.ts`), so the credential never leaves it.
+
+**The alarm is a decision against rule 5** (chosen). The wait needs something to end it. A
+`setTimeout` would hold the object in memory, awake and billed, on every handover, and be lost if
+the object went. An alarm lets it sleep, and costs a row written and a request, only for a seat that
+has a device. A Node server uses a plain timer, as `MemoryStore` does, and the contract tests run
+the same cases on both.
+
+**The waiting ping is close to derived state**, which rule 1 forbids, since it is whose turn it is.
+It is what a client said rather than something worked out, it is gone in seconds, and nothing reads
+it to learn about the game. Losing it loses one notification.
+
+A message that fails is not sent again. The device is forgotten when its push service answers 404 or
+410, which is how a service says it no longer exists.
+
+The journal, the options and the rules version are untouched, so every game and save replays as it
+did.
+
+### The signing key
+
+Messages are signed with a key pair (VAPID), which is how a push service knows they are ours. It is
+the `VAPID_KEYS` secret, one pair for UAT and another for production, and without it notifications
+are off. `scripts/vapid-keys.ts` makes a pair and writes it straight to `wrangler secret put`, so the
+private half is never on a screen or in the repository. The commands are in
+`packages/server/README.md`.
+
+A browser's subscription is tied to the key it was made with. A new pair ends every subscription, and
+each page has to subscribe again when it next opens.
+
+`@block65/webcrypto-web-push` does the encryption (RFC 8291) and the signature. It uses Web Crypto,
+so it runs on Workers and on Node. The test decrypts a message as the browser would, rather than
+trusting it.
+
+### Still to build
+
+1. **The page, for desktop and Android.** The button by the seat badge, a service worker that shows
+   the message and opens the game and caches nothing, `next` and `/seen`, and "Your turn" in the tab
+   title.
+2. **iPhone and iPad.** A manifest, and what to tell the player. The installed app does not share
+   Safari's saved seats, so it may open knowing none and need a place to paste the game link. This
+   has to be tried on a real one.
+
+### Tests
+
+- `packages/server/test/contract.ts`, on both stores: who is told and when, and every way it is
+  called off: play moving on, a take-back, `/seen`, the same seat acting again, a page that did not
+  say. Also several devices, the cap, a dead one, and a server with no key.
+- `packages/server/test/cloudflare.test.ts`: an object stored before the tables existed, one evicted
+  while it waited, an alarm that goes off early, and `ping` on the push.
+- `packages/server/test/push.test.ts`: the addresses it will and will not send to, and a message
+  read and its signature checked from the browser's side.
+- `apps/web/test/turn-notifications.test.ts`: the link is one the page can open.
 
 ## 8. Suggested path
 

@@ -1,6 +1,6 @@
 # @arcs/server — multiplayer
 
-Five endpoints over a five-method store. docs/17 section 4 is the design, section 4b the
+A few endpoints over a small store. docs/17 section 4 is the design, section 4b the
 portability contract, section 4a the costing.
 
 The server **never runs the engine**. A journal entry is a string and `options` is opaque JSON it
@@ -36,6 +36,9 @@ POST /games/:id/actions      -> { ok, length }
      { seatToken, expectedLength, action }
 ```
 
+Those are the core. `src/api.ts` lists them all, with undo, names and notifications (docs/17
+sections 7a to 7c).
+
 Verified end to end against `wrangler dev`:
 
 ```bash
@@ -67,18 +70,41 @@ push lands it belongs inside `GameObject`, which is stateful and already seriali
 
 ```
 src/store.ts          the GameStore interface — no platform types, no engine types
-src/api.ts            the five endpoints, Request -> Response
+src/api.ts            the endpoints, Request -> Response
 src/names.ts          what a player's name may be; the client uses it too
 src/offensive.ts      the word list a name is checked against, on the server alone
+src/push.ts           turn notifications: the devices, the message and the sending
 src/memory.ts         in-memory store: tests, and local dev without Cloudflare
 src/cloudflare/       everything platform-specific, and nothing else is
 ```
 
 `tsconfig.json` sets `"types": []`, so there are no Node and no Cloudflare globals anywhere. A
 Workers-only API outside `src/cloudflare/` is a compile error rather than something discovered during
-a migration. `src/cloudflare/types.ts` hand-writes the platform surface — four interfaces, six
-methods — so how much Cloudflare this depends on is visible in one file, and growing it is a
+a migration. `src/cloudflare/types.ts` hand-writes the platform surface, so how much Cloudflare this depends on is visible in one file, and growing it is a
 deliberate act.
+
+## Turn notifications
+
+They are off until the Worker has a key pair to sign them with (docs/17 section 7c). Each command
+makes a new pair and hands it straight to Cloudflare, so there is nothing to copy or keep. From the
+root, after `npx wrangler login`:
+
+```bash
+# UAT
+npx vite-node scripts/vapid-keys.ts | npx wrangler secret put VAPID_KEYS --config packages/server/wrangler.toml --env uat
+
+# production
+npx vite-node scripts/vapid-keys.ts | npx wrangler secret put VAPID_KEYS --config packages/server/wrangler.toml --env=""
+```
+
+Run each once. A second run replaces the pair, and every player has to turn notifications on again.
+A deploy leaves the secret as it is.
+
+For `npm run serve`, a pair of its own, in a file git ignores:
+
+```bash
+echo "VAPID_KEYS='$(npx vite-node scripts/vapid-keys.ts)'" > packages/server/.dev.vars
+```
 
 ## Deploying
 

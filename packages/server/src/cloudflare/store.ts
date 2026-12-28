@@ -7,14 +7,17 @@
 
 import { randomId } from '../ids.js'
 import type { Names } from '../names.js'
+import type { Device } from '../push.js'
 import type {
   AppendResult,
   CreatedGame,
   GameId,
   GameStore,
   GameTail,
+  NotifyResult,
   RenameResult,
   SeatToken,
+  SeenResult,
   UndoResult,
 } from '../store.js'
 import type { DurableObjectNamespace } from './types.js'
@@ -80,11 +83,12 @@ export class DurableObjectStore implements GameStore {
     expectedLength: number,
     action: string,
     takeBacks?: number,
+    next?: string,
   ): Promise<AppendResult> {
     const res = await this.object(gameId).fetch(
       new Request(`${DurableObjectStore.BASE}/append`, {
         method: 'POST',
-        body: JSON.stringify({ seatToken, expectedLength, action, takeBacks }),
+        body: JSON.stringify({ seatToken, expectedLength, action, takeBacks, next }),
       }),
     )
     return (await res.json()) as AppendResult
@@ -108,6 +112,26 @@ export class DurableObjectStore implements GameStore {
       }),
     )
     return (await res.json()) as RenameResult
+  }
+
+  async notify(gameId: GameId, seatToken: SeatToken, device: Device, on: boolean): Promise<NotifyResult> {
+    const res = await this.object(gameId).fetch(
+      new Request(`${DurableObjectStore.BASE}/notify`, {
+        method: 'POST',
+        body: JSON.stringify({ seatToken, device, on }),
+      }),
+    )
+    return (await res.json()) as NotifyResult
+  }
+
+  async seen(gameId: GameId, seatToken: SeatToken): Promise<SeenResult> {
+    const res = await this.object(gameId).fetch(
+      new Request(`${DurableObjectStore.BASE}/seen`, {
+        method: 'POST',
+        body: JSON.stringify({ seatToken }),
+      }),
+    )
+    return (await res.json()) as SeenResult
   }
 
   /*
