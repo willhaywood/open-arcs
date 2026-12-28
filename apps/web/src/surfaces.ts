@@ -229,6 +229,9 @@ const RAID = ['battle/raid-take', 'battle/settle']
  * `campaign/storms-attach` (the Gate Wraith's Passage Storms, as it is drawn) picks a court card to
  * attach it to, by the player with the initiative. Same `slot` field.
  *
+ * `campaign/insiders-flip` (the Steward's Council Insiders) flips the Imperial Council, which is
+ * the card in slot 0 while it is Decided too.
+ *
  * The edict Lords Gain Power asks here too: an `action/influence` and an `action/secure` of the one
  * card, with `campaign/lord-pass` its way out (`court-slot.ts`).
  */
@@ -248,6 +251,7 @@ export const SHELF = [
   'campaign/armistice-move',
   'campaign/storms-attach',
   'campaign/panic-return',
+  'campaign/insiders-flip',
 ]
 
 /**
@@ -293,6 +297,8 @@ const MAP = [
   // Campaign: the cluster the First Regent turns to War by Empire Balks at Peace, or none.
   'campaign/balk',
   'campaign/balk-none',
+  // Campaign: what the securer of Navy Reprisal does with it, on the hint bar, before the cluster.
+  'campaign/navy',
   'turn/gates-place',
   'turn/ships-place',
   /*
@@ -513,7 +519,8 @@ const MAP = [
  * "Do not declare".
  *
  * And the kept Founder's Commonwealth Ambition marker, asked as they declare: it goes on that row.
- * And Breaking the Faith's Ideal, which comes off its row.
+ * And Breaking the Faith's Ideal, which comes off its row, and the Steward's Sponsored token, which
+ * the First Regent puts on one.
  */
 const AMBITIONS_SURFACE = [
   'vox/populist',
@@ -526,6 +533,8 @@ const AMBITIONS_SURFACE = [
   'campaign/rebuke-declare',
   'campaign/agenda-ambition',
   'campaign/commonwealth-mark',
+  // The Steward's Imperial Sponsor: the ambition the First Regent puts the Sponsored token on.
+  'campaign/sponsor',
   // The Conspirator, refilling the Court: the ambition a Conspiracy goes on, or no refill of theirs.
   'campaign/conspirator-box',
   'campaign/conspirator-draw',
@@ -564,6 +573,13 @@ const MODAL = [
   'campaign/expel',
   'campaign/forgive',
   'campaign/arm',
+  // The Steward's for Act III: the Policy put on top as Govern with Authority replaces the cards,
+  // the resource War gives a Regent, the one the First Regent may add to the Trust, and the one
+  // whoever declares the Sponsored ambition takes from it.
+  'campaign/authority',
+  'campaign/provided',
+  'campaign/sponsor-pass',
+  'campaign/sponsored-take',
   // And the Admiral's Use Imperial Foundries: a ship to replace, or not, at each starport.
   'campaign/foundry',
   /*

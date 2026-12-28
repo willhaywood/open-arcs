@@ -44,11 +44,13 @@ import {
   empathyProvokes,
   harmDisgraces,
   judgeFor,
+  navyProvokes,
   peaceful,
   portalSearch,
   revoltProvokes,
   seatsOnMap,
   shipsLeftAtFlagship,
+  shipsRequisitioned,
   warriorProvokes,
 } from '@arcs/campaign'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -156,7 +158,7 @@ function uprisingSystems(
       a.type === 'campaign/intermission-fleet-place' ||
       a.type === 'turn/gates-place' ||
       a.type === 'turn/ships-place' ||
-      // Campaign: the Policy of Escalation's two Imperial ships, and Parade Fleets' two Loyal ones.
+      // Campaign: the Policy of Escalation's Imperial ships, and Parade Fleets' two Loyal ones.
       a.type === 'campaign/requisition' ||
       a.type === 'campaign/parade-place' ||
       // Rogue Admirals' three Imperial ships.
@@ -288,7 +290,14 @@ function stackPosition(
  * hint bar.
  */
 /** The ways out of a system pick that decline an offer rather than give a pip back. */
-const DECLINES: readonly string[] = ['campaign/planet-breaker-decline', 'campaign/overlord-decline', 'campaign/release-pass', 'campaign/balk-none']
+const DECLINES: readonly string[] = [
+  'campaign/planet-breaker-decline',
+  'campaign/overlord-decline',
+  'campaign/release-pass',
+  'campaign/balk-none',
+  // Navy Reprisal's way back from the cluster to which of the two things it does.
+  'campaign/navy',
+]
 
 /**
  * An action's way out on the hint bar: `action/skip`, or `action/back` that gives the pip back. And
@@ -505,8 +514,9 @@ const underBar = (systems: readonly SystemId[]): boolean =>
 
 /**
  * The questions with nothing on the map to click: the Survivalist's (`survivalist.ts`), the marker
- * and the title of Judge Sets Agenda (`judge.ts`), and what launches the Gate Wraith's Catapult
- * into a gate it breaks (`gate-wraith.ts`).
+ * and the title of Judge Sets Agenda (`judge.ts`), what launches the Gate Wraith's Catapult into a
+ * gate it breaks (`gate-wraith.ts`), and what the securer of Navy Reprisal does with it, before the
+ * cluster it does it in (`navy-reprisal.ts`).
  */
 const BAR_ASKS = [
   'campaign/bunker-capture',
@@ -517,6 +527,7 @@ const BAR_ASKS = [
   'campaign/agenda-marker',
   'campaign/agenda-chosen',
   'campaign/launch',
+  'campaign/navy',
 ]
 
 /** A bar's button, where the whole label is too long for a row of them: it is the title too. */
@@ -545,14 +556,16 @@ function barText(a: Action, prompt: string): string {
 
 /**
  * Campaign: a question the hint bar asks whole, with a button for each answer: whose agent a Bunker
- * captures, which Captive its destroyer scraps, which Captives a player keeps, what the
- * Survivalist does about a Bunker named, which marker the Judge declares with, who has Judge's
- * Chosen, and what a Catapult that breaks a gate loses. Most are asked of a player on another's
- * turn, or on nobody's, so the bar says whom. A Bunker named low on the map is marked, so the bar
- * for it goes to the `top`, and so does one for a low gate.
+ * captures, which Captive its destroyer scraps, which Captives a player keeps, what the Survivalist
+ * does about a Bunker named, which marker the Judge declares with, who has Judge's Chosen, what a
+ * Catapult that breaks a gate loses, and what Navy Reprisal does. Most are asked of a player on
+ * another's turn, or on nobody's, so the bar says whom. A Bunker named low on the map is marked, so
+ * the bar for it goes to the `top`, and so does one for a low gate.
  */
 export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[]; top: boolean } | null {
   if (cont.kind !== 'ask' || !cont.actions.some((a) => BAR_ASKS.includes(a.type))) return null
+  // Beside the clusters of Navy Reprisal, its question is the way back.
+  if (cont.actions.some((a) => a.type === 'vox/uprising')) return null
   const first = cont.actions[0]!
   const at = (first.type === 'campaign/launch' ? first['to'] : first['system']) as SystemId | undefined
   return {
@@ -1346,7 +1359,8 @@ export function Board({ state, cont }: Props): JSX.Element {
         a.type === 'campaign/agenda-ambition' ||
         a.type === 'campaign/commonwealth-mark' ||
         a.type === 'campaign/conspirator-box' ||
-        a.type === 'campaign/remove-ideal',
+        a.type === 'campaign/remove-ideal' ||
+        a.type === 'campaign/sponsor',
     )
   /** The row the kept Founder may put the Commonwealth Ambition marker on, as they declare it. */
   const markable =
@@ -1357,6 +1371,8 @@ export function Board({ state, cont }: Props): JSX.Element {
   const breaking = cont.kind === 'ask' ? cont.actions.find((a) => a.type === 'campaign/remove-ideal')?.['cities'] : undefined
   /** Rebuke of the Keepers, which offers one ambition, on nobody's turn. */
   const rebuke = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/rebuke-declare')
+  /** Imperial Sponsor, on nobody's turn too: the First Regent puts the Sponsored token on a row. */
+  const sponsoring = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/sponsor')
   /** Judge Sets Agenda, on nobody's turn too, which costs what its marker pays for second place. */
   const agenda = cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/agenda-ambition')
   // The Lesser Regent's way out is a Cancel, back to the Prelude, and the Witnesses' a skip. The
@@ -1387,6 +1403,9 @@ export function Board({ state, cont }: Props): JSX.Element {
       : undefined
   // The place bucket serves three cards' asks, so the hint names whichever is actually up.
   const placeType = [...uprising.map.values()][0]?.type
+  // Navy Reprisal's cluster: its Crisis there, or hits on the Imperial ships, which may provoke
+  // Outrage.
+  const navyDeed = placeType === 'vox/uprising' ? ([...uprising.map.values()][0]?.['deed'] as 'crisis' | 'hit' | undefined) : undefined
   const voxOut =
     cont.kind === 'ask' && uprising.map.size > 0
       ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || DECLINES.includes(a.type))
@@ -1421,7 +1440,9 @@ export function Board({ state, cont }: Props): JSX.Element {
         ? revoltProvokes
         : placeType === 'campaign/reap' || placeType === 'campaign/blight-speaker-spawn'
           ? empathyProvokes
-          : undefined
+          : navyDeed === 'hit'
+            ? navyProvokes
+            : undefined
   const outrageIn =
     provokes === undefined
       ? []
@@ -1855,7 +1876,9 @@ export function Board({ state, cont }: Props): JSX.Element {
                   ? `${courtCard(String(refilling)).name} refills the Court — click the Conspiracy’s row on the track`
                   : breaking !== undefined
                     ? `Breaking the Faith — click an ambition on the track to remove its Ideal${breaking === 1 ? '' : `, the first of ${String(breaking)}`}`
-                    : 'Declare an ambition — click its row on the track'}
+                    : sponsoring
+                      ? 'Imperial Sponsor — click an ambition for the token'
+                      : 'Declare an ambition — click its row on the track'}
           {declareOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(declareOut)}>
               {String(declareOut['label'] ?? 'Do not declare')}
@@ -2081,6 +2104,10 @@ export function Board({ state, cont }: Props): JSX.Element {
         <div className={`board-hint battle${outrageIn.length > 0 || revolts.size > 0 ? ' wide' : ''}${placesLow ? ' top' : ''}`}>
           {placeType === 'campaign/balk'
             ? 'Empire Balks at Peace — click a cluster to turn it to War'
+            : navyDeed === 'crisis'
+            ? 'Navy Reprisal — click a cluster for its Crisis'
+            : navyDeed === 'hit'
+            ? `Navy Reprisal — click a cluster to hit its Imperial ships${outrageIn.length > 0 ? `. Outrage in ${outrageIn.join(', ')}` : ''}`
             : uprising.kind === 'cluster'
             ? ['cc15', BLIGHT_PANIC].includes(rulesOf(String([...uprising.map.values()][0]?.['card'])))
               ? `${courtCard(String([...uprising.map.values()][0]?.['card'])).name} — click a cluster to destroy the damaged Blight in it`
@@ -2094,7 +2121,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                 : placeType === 'turn/ships-place'
                   ? 'Place your ships — click a system you control'
                   : placeType === 'campaign/requisition'
-                    ? 'Requisition Ships — click a system to place 2 Imperial ships'
+                    ? `Requisition Ships — click a system to place ${shipsRequisitioned(state)} Imperial ships`
                     : placeType === 'campaign/parade-place'
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
                       : placeType === 'campaign/golem-warrior'

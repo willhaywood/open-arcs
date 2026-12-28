@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L13 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L14 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -1231,6 +1231,44 @@ and Itinerant Empaths in `itinerant-empaths.ts`:
   `peaceful-consent.json`, `peaceful-balk.json`, `peaceful-dividends.json`, `peaceful-arms.json`,
   `peaceful-one.json` and `peaceful-both.json`, games of three with no option.
 
+**PR L14** (rules version 58), the Steward, in `imperial-sponsor.ts`, with Govern with Authority in
+`edicts.ts` and the two new Court cards in `navy-reprisal.ts` and `council-insiders.ts`:
+
+- **Only Imperial Sponsor is recorded as an edict.** The three Govern with Authority cards come with
+  it and never without it, so their rules are in force while it is.
+- **The Policy is chosen as the setup is done**, by the First Regent, or by the Steward where there
+  is none. One who holds Oath of Peace is not offered War.
+- **Imperial Sponsor asks twice**: the ambition for the token, with no way out, then a resource or
+  none. With one place for the token it is put there without asking.
+- **Declaring the Sponsored ambition** is settled before the declaring player's turn goes on: the
+  resource, the Power, the token back on the tile, and an Outlaw's new title. The resource is asked
+  for only where the Trust has more than one type.
+- **War's Action gives every Weapon first**, and then the second resource to each Regent in turn
+  order. Whoever takes the Action picks the type. Each comes from the supply of its type, or from
+  the Trust when that is empty. Giving a Regent nothing is offered only where there are fewer tokens
+  left than Regents.
+- **An Outlaw with nothing to give and no agents** gives nothing, and the log says so.
+- **Navy Reprisal's Crisis** is over the whole map. Every Imperial ship hits, a damaged one too, so
+  each Outlaw with them takes that many hits, fresh ships first. A Flagship takes its hits on its
+  board, after the fresh ships there, as in a Blight Crisis. What is destroyed goes back to its
+  owner, as it is nobody's harm.
+- **Its securer picks what to do and then a cluster.** Only a cluster where something would change
+  is offered. Hitting the Imperial ships is the securer's harm: the Truce keeps a Regent from it, a
+  Ceasefire and Empathy for All answer it, and a ship it destroys is their Trophy.
+- **Council Insiders** is asked after a secure, or a ransack that takes a Guild card, and not for
+  securing itself (FAQ). A Council flipped by it is back in the Court and does not resolve that
+  round (FAQ). The influence is an ordinary one, and is not asked with no agent in supply.
+- **On the screen:** the Sponsored token is in its ambition's box, with what declaring it brings on
+  hover, and the First Regent's standing says where it is. The First Regent puts it on a row of the
+  ambition track. The three Authority cards are drawn wherever the Policy is, and the Demand's stop
+  says that it falls on Outlaws. Navy Reprisal is asked on the map, and Council Insiders on the
+  Court's shelf.
+- **After an event's dice**, the panel names the edicts that a fate kept for Act III has brought. It
+  had left those out.
+- **Saves:** `sponsor-setup.json`, `sponsor-token.json`, `sponsor-trust.json`, `sponsor-take.json`,
+  `sponsor-demand.json`, `sponsor-arms.json`, `sponsor-navy.json`, `sponsor-insiders.json`,
+  `sponsor-one.json` and `sponsor-both.json`, one game of three with no option.
+
 ## 5. The Act II Resolution cards
 
 Sixteen cards, read at the Intermission after Act II, each with a completed and a failed side.
@@ -2081,7 +2119,7 @@ Imperial Demand when the Empire controls a city or a Flagship of theirs.
    tile, as Revive the Empire has it.
 6. **The Demand on an Outlaw** needs their city or Flagship in a system with a fresh Imperial
    ship. With nothing to give they give a Favor. Only a Regent can be made an Outlaw for having
-   no agents.
+   no agents, so an Outlaw with none gives nothing.
 7. **War's Action gives what it can** (FAQ): a Weapon alone, or the other resource alone. "If the
    supply is empty" is read for each resource type. Whoever Imperial Quorum gives the Action to
    chooses the second resource.
@@ -2374,6 +2412,7 @@ and the FAQ decide. These are kept different:
 | Ceasefires | Asked for a battle, and for the rivals' battles at Break World. | Every harm by a player, before it is done. |
 | Lords Gain Power | Clusters 6 to 1. | Clusters 1 to 6. |
 | The Steward's setup and Oath of Peace | Tested on the Steward. | Tested on the player choosing. |
+| Ships destroyed by Navy Reprisal's Crisis | Trophies of the First Regent. | Back to their owners' supplies. |
 | Incite Revolt under an Armistice | The system is withheld. | Members' ships are spared (FAQ). |
 | A scrapped Monopoly | The total in play is unchanged. | The total falls. |
 | The Caretaker's scrapped lore | Ancient Holdings' resources to the Caretaker. | To the supply (FAQ). |

@@ -321,6 +321,13 @@ describe('the campaign\'s own asks', () => {
     for (const type of ['summit-broker', 'summit-broker-ask', 'summit-broker-answer', 'summit-broker-drop']) {
       expect(lone(`campaign/${type}`), type).toBe('summit')
     }
+    // The Steward's in Act III: the ambition for the Sponsored token, on the track; the Policy, the
+    // resources Imperial Sponsor and War ask for, in the question's window; what Navy Reprisal
+    // does, on the map; and the Imperial Council that Council Insiders flips, on the shelf.
+    expect(lone('campaign/sponsor')).toBe('ambitions')
+    for (const type of ['authority', 'provided', 'sponsor-pass', 'sponsored-take']) expect(lone(`campaign/${type}`), type).toBe('modal')
+    expect(lone('campaign/navy')).toBe('map')
+    expect(lone('campaign/insiders-flip')).toBe('shelf')
     // The Founder's Incite Revolt: the system it rises in, on the map.
     expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.

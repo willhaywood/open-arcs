@@ -2,9 +2,10 @@
  * The Edicts in order: "Resolve all Edicts in order from lowest number to highest" (campaign
  * rulebook p20, docs/29 section 1.3).
  *
- * The rules booklet always has Govern the Imperial Reach (03), and at two players Guild Envoys
- * Depart (00). A fate's cards add the rest, each with its number. This list says which are in force
- * and in what order, and each edict's own file says what it does.
+ * The rules booklet always has Govern the Imperial Reach (03), or Govern with Authority in its
+ * place (`edicts.ts`), and at two players Guild Envoys Depart (00). A fate's cards add the rest,
+ * each with its number. This list says which are in force and in what order, and each edict's own
+ * file says what it does.
  *
  * `campaign/foundries` keeps its name and shape, as the questions of old journals hold it.
  */
@@ -17,7 +18,7 @@ import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { CALL_FOR_ARMISTICE, MASS_CALL_FOR_ARMISTICE } from './commonwealth.js'
 import { GOLEMS_SATE_THEIR_APPETITE } from './consume-lore.js'
 import { SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
-import { IMPERIAL_QUORUM } from './edicts.js'
+import { IMPERIAL_QUORUM, IMPERIAL_SPONSOR } from './edicts.js'
 import { LORDS_GAIN_POWER } from './feudal-courts.js'
 import { JUDGE_SETS_AGENDA } from './judge.js'
 import { GAIN_MONOPOLIES } from './monopolies.js'
@@ -44,6 +45,8 @@ const EDICTS: readonly Edict[] = [
   { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
   // Govern the Imperial Reach (`edicts.ts`).
   { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
+  // Imperial Sponsor, the Steward's in Act III (`imperial-sponsor.ts`).
+  { number: 5, inForce: (state) => edictInForce(state, IMPERIAL_SPONSOR), step: 'campaign/imperial-sponsor' },
   // Golems Sate Their Appetite, the Caretaker's in Act III (`consume-lore.ts`).
   { number: 10, inForce: (state) => edictInForce(state, GOLEMS_SATE_THEIR_APPETITE), step: 'campaign/golems-appetite' },
   // Judge Sets Agenda, the Judge's in Act III (`judge.ts`).

@@ -83,6 +83,12 @@ import {
   ADVOCATES_DEMAND,
   BUNKERS_LAW,
   CAPTIVE_RELEASE,
+  demandedOf,
+  governsWithAuthority,
+  navyClusters,
+  shipsRequisitioned,
+  sponsoredAmbition,
+  trustTokens,
   COUNCIL_SLOT,
   EMPATHY_FOR_ALL,
   EVENT_CONTINUE,
@@ -246,7 +252,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches|nonviolence|peaceful|sponsor)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2790,6 +2796,83 @@ describe('the Magnate\'s saves', () => {
       const met = stop === 'one' ? 1 : 2
       expect([grand.tests.filter((t) => t.met).length, grand.power], stop).toEqual([met, grandPower(1, met)])
       expect(peaceful(scored.state)!.length, stop).toBeGreaterThanOrEqual(least)
+    }
+  })
+
+  it('the Steward in Act III: the setup, Imperial Sponsor, a Sponsored ambition declared, each of the Policies\' new parts, the two cards and the scorings', () => {
+    const asked = (file: string) => {
+      const { result } = load(`sponsor-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      const { actions, faction } = result.continue
+      return { result, actions, faction, of: (type: string) => actions.filter((a) => a.type === type) }
+    }
+    /** What an answer's lines say, and the table after it. */
+    const after = (r: RuleResult, a: Action) => {
+      const next = applyExternal(r, a, registry)
+      return { next, state: next.state, lines: next.state.log.slice(r.state.log.length) }
+    }
+    const inTrust = (state: GameState): number => trustTokens(state).length
+
+    const setup = asked('setup')
+    expect([campaignState(setup.result.state).sponsored, objectiveOf(setup.result.state, 'red')]).toEqual(['tile', undefined])
+    expect([campaignState(setup.result.state).firstRegent, governsWithAuthority(setup.result.state)]).toEqual([setup.faction, true])
+    const escalation = after(setup.result, setup.of('campaign/authority').find((a) => a['to'] === 'escalation')!)
+    expect([campaignState(escalation.state).policy, shipsRequisitioned(escalation.state)]).toEqual(['escalation', 4])
+    // The three cards that the completed Act II brought.
+    for (const id of ['f01-15', 'f01-16', 'f01-17']) expect(setup.result.state.courtCards.at.get(id), id).toBeDefined()
+
+    const token = asked('token')
+    const from = sponsoredAmbition(token.result.state)!
+    const [stay, go] = [token.of('campaign/sponsor').find((a) => a['ambition'] === from)!, token.of('campaign/sponsor').find((a) => a['ambition'] !== from)!]
+    expect(sponsoredAmbition(after(token.result, stay).state)).toBe(from)
+    expect(sponsoredAmbition(after(token.result, go).state)).toBe(go['ambition'])
+
+    const trust = asked('trust')
+    expect(inTrust(after(trust.result, trust.of('campaign/collect')[0]!).state)).toBe(inTrust(trust.result.state) + 1)
+    expect(inTrust(after(trust.result, trust.of('campaign/sponsor-pass')[0]!).state)).toBe(inTrust(trust.result.state))
+
+    // An Outlaw who declared the Sponsored ambition: a resource, second place's Power, and the
+    // Empire.
+    const take = asked('take')
+    const picked = take.of('campaign/sponsored-take')[0]!
+    const joined = after(take.result, picked)
+    expect(campaignState(take.result.state).regents).not.toContain(take.faction)
+    expect(campaignState(joined.state).regents).toContain(take.faction)
+    expect(campaignState(joined.state).sponsored).toBe('tile')
+    expect(inTrust(joined.state)).toBe(inTrust(take.result.state) - 1)
+    expect(joined.state.power[take.faction]! - take.result.state.power[take.faction]!).toBe(picked['power'])
+    expect(picked['power']).toBe(take.result.state.declared.at(-1)!.marker.low)
+
+    const demand = asked('demand')
+    const payer = demand.of('campaign/collect')[0]!['payer'] as FactionId
+    expect(campaignState(demand.result.state).regents).not.toContain(payer)
+    expect(demandedOf(demand.result.state, demand.faction)).toContain(payer)
+
+    const arms = asked('arms')
+    const given = arms.of('campaign/provided').find((a) => a['resource'] !== undefined)!
+    const [to, resource] = [given['to'] as FactionId, given['resource'] as Resource]
+    expect(resourcesHad(after(arms.result, given).state, to, resource)).toBe(resourcesHad(arms.result.state, to, resource) + 1)
+
+    const navy = asked('navy')
+    for (const deed of ['crisis', 'hit'] as const) {
+      const where = after(navy.result, navy.of('campaign/navy').find((a) => a['deed'] === deed)!)
+      if (where.next.continue.kind !== 'ask') throw new Error('no cluster was asked for')
+      const clusters = where.next.continue.actions.filter((a) => a.type === 'vox/uprising')
+      expect(clusters.map((a) => a['cluster']), deed).toEqual(navyClusters(navy.result.state, navy.faction, deed))
+      expect(after(where.next, clusters[0]!).lines.some((l) => l.startsWith('Navy Reprisal: in ')), deed).toBe(true)
+    }
+
+    const insiders = asked('insiders')
+    expect(campaignState(insiders.result.state).council).toBe('decided')
+    expect(campaignState(after(insiders.result, insiders.of('campaign/insiders-flip')[0]!).state).council).toBe('in session')
+
+    for (const stop of ['one', 'both'] as const) {
+      const { result, actions } = asked(stop)
+      expect(result.state.chapter, stop).toBe(1)
+      const scored = actions.map((a) => after(result, a)).find((next) => next.lines.some((l) => l.startsWith('red fulfilled ')))!
+      const grand = grandResults(scored.state).find((r) => r.faction === 'red')!
+      const met = stop === 'one' ? 1 : 2
+      expect([grand.tests.filter((t) => t.met).length, grand.power], stop).toEqual([met, grandPower(1, met)])
     }
   })
 

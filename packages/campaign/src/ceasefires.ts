@@ -26,6 +26,8 @@
  *     not one.
  *   - **Loyal Marines' holder may spend any resource** as a Weapon, as that card says.
  *   - **Galactic Rifles** pays for the cluster it fires into.
+ *   - **Navy Reprisal** pays once for the cluster whose Imperial ships it hits. Its Crisis is no
+ *     harm.
  *   - **Break World** pays as the action is taken, and so before the rivals' battles, where a
  *     building there is not the breaker's own.
  *   - **What a defender does back** in a battle comes of the attack, which has been paid for.
@@ -55,6 +57,7 @@ import { damagedShipsIn } from './caretaker.js'
 import { controls } from './control.js'
 import { revoltAt } from './freedom-for-all.js'
 import { spendableTokens } from './pathfinder.js'
+import { navyAgain, navyHarms } from './navy-reprisal.js'
 import { breakable, hammerToken, takesBreak } from './planet-breaker.js'
 import { aloneAsk } from './regent-battle.js'
 import { campaignState, lawInForce, withCampaignState } from './state.js'
@@ -182,6 +185,11 @@ function harmBy(state: GameState, action: Action): Harm | undefined {
       const at = takesBreak(action) ? hammerToken(state) : undefined
       return at === undefined ? undefined : { system: at, targets: colorsOf(breakable(state, at)) }
     }
+    // Navy Reprisal's hits, over a whole cluster.
+    case 'vox/uprising': {
+      const at = navyHarms(state, action)
+      return at === undefined ? undefined : { system: at, targets: ['empire'] }
+    }
     default:
       return undefined
   }
@@ -191,6 +199,7 @@ function harmBy(state: GameState, action: Action): Harm | undefined {
  * The Cancel of each harm, where its cost is not to be given back: the one its own question has.
  */
 function giveUp(action: Action): Action {
+  if (action.type === 'vox/uprising') return { ...navyAgain(action), label: 'Cancel' }
   const { faction, then } = action as { readonly faction?: FactionId; readonly then?: Action }
   const type = /^(battle|rifles)\//.test(action.type) ? 'battle/cancel' : 'action/skip'
   return { type, faction, then, label: 'Cancel' }

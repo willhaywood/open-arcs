@@ -28,7 +28,20 @@ export { ACT_ONE_CHAPTERS, CAMPAIGN_MODULE, CampaignModule } from './module.js'
 export { CAMPAIGN_COURT, CAMPAIGN_GUILDS, COUNCIL_SLOT } from './court.js'
 // Control for ambitions, objectives and events (law 14), beside the engine's `rules` for actions.
 export { MARTIAL_LAW, barredFrom, boundByMartialLaw, commandersOf, commandsFleet, controls } from './control.js'
-export { Favors, IMPERIAL_ACTION_NAME, IMPERIAL_QUORUM, POLICY_NAME, TRUST, favorsOf, trustTokens } from './edicts.js'
+export {
+  AUTHORITY,
+  Favors,
+  IMPERIAL_ACTION_NAME,
+  IMPERIAL_QUORUM,
+  IMPERIAL_SPONSOR,
+  POLICY_NAME,
+  TRUST,
+  demandedOf,
+  favorsOf,
+  governsWithAuthority,
+  shipsRequisitioned,
+  trustTokens,
+} from './edicts.js'
 export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events.js'
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
@@ -483,6 +496,9 @@ export { EATER_HITS, EATER_POWER, PLANET_BREAKER_ACT_THREE, buildingsBroken, sec
 export { STEWARD_OBJECTIVE } from './steward.js'
 export { STEWARD_ACT_TWO_OBJECTIVE, quorumCount } from './quorum.js'
 export type { QuorumCount } from './quorum.js'
+// The Steward kept for Act III, and the card its Act II Resolution card carries there.
+export { STEWARD_ACT_THREE, outlawCities, sponsoredAmbition } from './imperial-sponsor.js'
+export { navyClusters, navyProvokes } from './navy-reprisal.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,

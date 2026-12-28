@@ -11,10 +11,21 @@
  * is a broken image nobody sees locally.
  */
 
-import { ACT_TWO_FATES, DOCTRINE_CARD, ECONOMY, FATE, FATES, FATE_SETS, isBuilt, objectiveCard } from '@arcs/campaign'
+import {
+  ACT_TWO_FATES,
+  AUTHORITY,
+  DOCTRINE_CARD,
+  ECONOMY,
+  FATE,
+  FATES,
+  FATE_SETS,
+  governsWithAuthority,
+  isBuilt,
+  objectiveCard,
+} from '@arcs/campaign'
 import type { Act, FateActInfo, FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
-import type { FaithfulSide } from '@arcs/engine'
+import type { FaithfulSide, GameState } from '@arcs/engine'
 
 import { asset } from './assets.js'
 
@@ -70,6 +81,16 @@ export function empireArt(id: string): string {
 
 /** The three Govern the Imperial Reach cards. The one on top is the Imperial Policy. */
 export const POLICY_ART: Readonly<Record<Policy, string>> = { war: 'aid03', peace: 'aid04', escalation: 'aid05' }
+
+/**
+ * The three cards the Policy is read from now, by name: a Steward kept for Act III replaces them.
+ */
+export const policyCards = (state: GameState): string =>
+  governsWithAuthority(state) ? 'Govern with Authority' : 'Govern the Imperial Reach'
+
+/** And the one of them for a Policy. */
+export const policyArt = (state: GameState, policy: Policy): string =>
+  governsWithAuthority(state) ? fateCardArt(AUTHORITY[policy])! : empireArt(POLICY_ART[policy])
 
 /** The three law cards every regent plays under, in the order they are numbered. */
 export const LAW_CARDS: readonly { id: string; name: string }[] = [

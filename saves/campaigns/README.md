@@ -487,6 +487,16 @@ Favor to. In `peaceful-balk.json` click a cluster on the map to turn it to War, 
 Arms Interest, and in `peaceful-one.json` and `peaceful-both.json` the answer the table names ends
 the chapter.
 
+The `sponsor-` games are one game of three with red a Steward who completed Act I and Act II, its
+Act III played from the same start with other answers. In `sponsor-setup.json` pick the Policy of
+Govern with Authority to put on top. In `sponsor-token.json` click an ambition on the track for the
+Sponsored token, or leave it, and in `sponsor-trust.json` pick a resource for the Imperial Trust. In
+`sponsor-take.json` an Outlaw has declared the Sponsored ambition, and becomes a Regent once they
+pick a resource. In `sponsor-demand.json` the Demand falls on an Outlaw, and in `sponsor-arms.json`
+pick the second resource that War gives a Regent. In `sponsor-navy.json` pick what Navy Reprisal
+does and then a cluster on the map, and in `sponsor-insiders.json` click the Imperial Council to
+flip it. In `sponsor-one.json` and `sponsor-both.json` the answer the table names ends the chapter.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -784,6 +794,16 @@ the chapter.
 | `peaceful-arms.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue, the Peacekeeper, is at a Build with Arms Interest, and may Assemble a Weapon | 949 | 1421 |
 | `peaceful-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: red's Repair Ship in 2-Crescent scores it, and blue, the Peacekeeper, fulfills one grand ambition for 2 Power | 216 | 936 |
 | `peaceful-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: red's Influence Song of Freedom scores it, and red, the Peacekeeper, fulfills both grand ambitions for 4 Power | 1402 | 1042 |
+| `sponsor-setup.json` | red Steward, yellow Magnate, blue Advocate | Act III's setup in a game of three: red, the First Regent, is to put one of the 3 Govern with Authority cards on top | 156 | 1042 |
+| `sponsor-token.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 2: Imperial Sponsor, and red, the First Regent, may move the Sponsored token from Empath or leave it there | 156 | 1226 |
+| `sponsor-trust.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 4: Imperial Sponsor, and red, the First Regent, may add a Material or Weapon to the Imperial Trust | 156 | 1584 |
+| `sponsor-take.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 3: yellow, an Outlaw, declared Empath, the Sponsored ambition, and is to take a Fuel or Psionic from the Imperial Trust | 156 | 1473 |
+| `sponsor-demand.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 4: blue, the First Regent, is to collect the Demand under A Policy of War from yellow, an Outlaw in a system the Empire controls | 156 | 1569 |
+| `sponsor-arms.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 4: Distribute Arms, and red, who takes the Imperial Action, is to give red any 1 resource | 156 | 1578 |
+| `sponsor-navy.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 4: blue secured Navy Reprisal, and may resolve its Crisis in a cluster or hit the Imperial ships in one | 156 | 1556 |
+| `sponsor-insiders.json` | red Steward, yellow Magnate, blue Advocate | Act III, chapter 3: blue secured a Guild card with Council Insiders, and may flip the Imperial Council to In Session | 156 | 1454 |
+| `sponsor-one.json` | red Steward, yellow Magnate, blue Advocate | the end of Act III, chapter 1: yellow's Done giving scores it, and red, the Steward, fulfills one grand ambition for 2 Power | 156 | 1183 |
+| `sponsor-both.json` | red Steward, yellow Magnate, blue Advocate | the end of Act III, chapter 1: red's Influence Psionic Liaisons scores it, and red, the Steward, fulfills both grand ambitions for 4 Power | 156 | 1240 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.

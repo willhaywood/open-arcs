@@ -606,6 +606,12 @@ export interface CampaignState {
    * War. Undefined until then, as in every game begun before it was built.
    */
   readonly peaceful: readonly number[] | undefined
+  /**
+   * Where the Sponsored token is, from a kept Steward's setup in Act III on: on the First Regent
+   * tile or in an ambition's box (`imperial-sponsor.ts`). Undefined until then, as in every game
+   * begun before it was built.
+   */
+  readonly sponsored: Ambition | 'tile' | undefined
 }
 
 /** A Conspiracy face down in an ambition box. */
@@ -847,6 +853,7 @@ const NOT_STARTED: CampaignState = {
   passages: undefined,
   conspiracies: undefined,
   peaceful: undefined,
+  sponsored: undefined,
 }
 
 /**

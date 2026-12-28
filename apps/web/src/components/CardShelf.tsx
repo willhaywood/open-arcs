@@ -144,6 +144,13 @@ const COPY: Record<string, { title: string; note: string }> = {
       'Each player returns an agent of theirs from the Court for each Blight where they have a ' +
       'building or their Flagship. Click a card to return one of yours from it.',
   },
+  // Campaign: the Steward's Council Insiders, as its holder secures a Guild card.
+  'campaign/insiders-flip': {
+    title: 'Council Insiders',
+    note:
+      'Click the Imperial Council to flip it to In Session. It is back in the Court at once, and does ' +
+      'not decide anything at the end of this round.',
+  },
 }
 
 /** The Warden's edict in Act III, whose two answers are an Influence and a Secure. */
@@ -281,7 +288,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                     title={
                       // A Bargain's label names who secures and how often you then influence, a
                       // Recover's, a Teach's or Librarians' the card it attaches, an Armistice's
-                      // whose agent moves, and Blight Panic's that an agent comes back.
+                      // whose agent moves, Blight Panic's that an agent comes back, and Council
+                      // Insiders' that the Council turns over.
                       action.type === 'campaign/bargain' ||
                       action.type === 'campaign/recover' ||
                       action.type === 'campaign/liaison-attach' ||
@@ -292,7 +300,8 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
                       action.type === 'campaign/armistice-attach' ||
                       action.type === 'campaign/armistice-move' ||
                       action.type === 'campaign/storms-attach' ||
-                      action.type === 'campaign/panic-return'
+                      action.type === 'campaign/panic-return' ||
+                      action.type === 'campaign/insiders-flip'
                         ? String(action['label'] ?? `${copy.title} ${slot.name}`)
                         : `${copy.title} ${slot.name}`
                     }

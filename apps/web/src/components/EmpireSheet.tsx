@@ -29,6 +29,7 @@ import {
   GUILD_SUPREMACY,
   GOLEMS_SATE_THEIR_APPETITE,
   IMPERIAL_QUORUM,
+  IMPERIAL_SPONSOR,
   LORDS_GAIN_POWER,
   MARTIAL_LAW,
   MASS_CALL_FOR_ARMISTICE,
@@ -47,6 +48,7 @@ import {
   favorsOf,
   peaceful,
   quorumCount,
+  sponsoredAmbition,
   standing,
   theLight,
   trustTokens,
@@ -62,11 +64,12 @@ import {
   COUNCIL_ART,
   ENVOYS_ART,
   LAW_CARDS,
-  POLICY_ART,
   TITLE_ART,
   doctrineArt,
   empireArt,
   fateCardArt,
+  policyArt,
+  policyCards,
 } from '../campaign-art.js'
 import { fateSheet, progressOf } from '../fates.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -124,6 +127,11 @@ export function ceasefiresNote(state: GameState): string | undefined {
   const which = calm.length === 1 ? `Cluster ${calm[0]!} is` : `Clusters ${calm.slice(0, -1).join(', ')} and ${calm.at(-1)!} are`
   return `${which} at Peace. Harm there, except to Blight, costs a Weapon and turns the cluster to War.`
 }
+
+/** Under Imperial Sponsor's card: what it does, and where the Sponsored token is. */
+export const sponsorNote = (state: GameState): string =>
+  "The Steward's, resolved after the Policy. The First Regent puts the Sponsored token on an undeclared ambition and may add 1 " +
+  `resource to the Imperial Trust. The token is on ${sponsoredAmbition(state) ?? 'the First Regent tile'}.`
 
 /** The sheet's contents, apart from the dialog they sit in, so they can be drawn without a browser. */
 export function EmpireSheetBody({
@@ -227,8 +235,8 @@ export function EmpireSheetBody({
         </h3>
         <p className="es-say">
           {quorum
-            ? 'The Govern the Imperial Reach card on top. When the Edicts resolve, the First Regent collects its Demand. Then the Regent with the most starports built may take its Action, and the Regent with the most cities built may change it. A tie skips either.'
-            : 'The Govern the Imperial Reach card on top. When the Edicts resolve, the First Regent enforces it or changes it.'}
+            ? `The ${policyCards(state)} card on top. When the Edicts resolve, the First Regent collects its Demand. Then the Regent with the most starports built may take its Action, and the Regent with the most cities built may change it. A tie skips either.`
+            : `The ${policyCards(state)} card on top. When the Edicts resolve, the First Regent enforces it or changes it.`}
         </p>
         {quorum ? (
           <ul className="es-tally">
@@ -253,7 +261,7 @@ export function EmpireSheetBody({
         <div className="es-cards">
           {POLICIES.map((p) =>
             thumb(
-              { art: empireArt(POLICY_ART[p]), name: POLICY_NAME[p], kind: 'Edict' },
+              { art: policyArt(state, p), name: POLICY_NAME[p], kind: 'Edict' },
               p === held.policy ? ' on' : ' off',
               p === held.policy ? 'in force' : undefined,
             ),
@@ -276,7 +284,19 @@ export function EmpireSheetBody({
                   art: fateCardArt(IMPERIAL_QUORUM)!,
                   name: 'Imperial Quorum',
                   kind: 'Edict',
-                  note: "The Steward's, resolved in place of Govern the Imperial Reach.",
+                  note: `The Steward's, which says who resolves each part of ${policyCards(state)}.`,
+                },
+                ' on',
+                'in force',
+              )
+            : null}
+          {edictInForce(state, IMPERIAL_SPONSOR)
+            ? thumb(
+                {
+                  art: fateCardArt(IMPERIAL_SPONSOR)!,
+                  name: 'Imperial Sponsor',
+                  kind: 'Edict',
+                  note: sponsorNote(state),
                 },
                 ' on',
                 'in force',
