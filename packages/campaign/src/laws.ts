@@ -118,6 +118,7 @@ import { imperialFighting, regentAttack } from './regent-battle.js'
 import { heroOnDeclare } from './peoples-hero.js'
 import { stoneOnDeclare } from './stone-speakers.js'
 import { ceasefireForbids } from './ceasefires.js'
+import { sponsorOnDeclare } from './imperial-sponsor.js'
 import { fairRaid } from './judge.js'
 import { liaisonPreludes } from './liaisons.js'
 import { blightkinCount, seedReady } from './naturalist.js'
@@ -230,8 +231,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * People's Hero is lore (`peoples-hero.ts`), so any player may come to hold it beside one of
    * them. It changes nothing the others read, and goes before them all. A Guildmasters, which any
    * player may hold too (`guildmasters.ts`), goes before it, as the Guild card it steals may be
-   * what People's Hero needs. The Founder's Commonwealth Ambition marker is asked about first
-   * (`commonwealth.ts`), while the declaration is what the table is looking at.
+   * what People's Hero needs. The Founder's Commonwealth Ambition marker is asked about before
+   * that (`commonwealth.ts`), while the declaration is what the table is looking at. What the
+   * Sponsored ambition brings its declarer comes before them all (`imperial-sponsor.ts`): it is not
+   * theirs to refuse, and it may make them a Regent.
    */
   afterDeclare(state, faction, then) {
     const disciples = disciplesOnDeclare(state, faction, then)
@@ -241,7 +244,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     const own = paradeOnDeclare(state, faction, league ?? stone ?? inner) ?? league ?? stone ?? disciples
     const hero = heroOnDeclare(state, faction, own ?? then) ?? own
     const all = guildmastersOnDeclare(state, faction, hero ?? then) ?? hero
-    return commonwealthOnDeclare(state, faction, all ?? then) ?? all
+    const marked = commonwealthOnDeclare(state, faction, all ?? then) ?? all
+    return sponsorOnDeclare(state, faction, marked ?? then) ?? marked
   },
 
   /*

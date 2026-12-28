@@ -97,7 +97,7 @@ import {
 import { GOLEMS_SATE_THEIR_APPETITE } from './consume-lore.js'
 import { DOCTRINAL_FAITH, DOMINANT_FAITH, REPRESSED_FAITH, SET_DOCTRINE, SET_LAY_DOCTRINE } from './doctrine.js'
 import { CLOSED_AND_OPEN_ECONOMY } from './economy.js'
-import { IMPERIAL_QUORUM } from './edicts.js'
+import { AUTHORITY, IMPERIAL_QUORUM, IMPERIAL_SPONSOR, POLICY_NAME } from './edicts.js'
 import { fateAct, fateActOf, isBuilt } from './fate-acts.js'
 import { KNOWLEDGE_SET_FREE } from './librarians.js'
 import { WITNESSES_ABILITY } from './pacifist.js'
@@ -117,7 +117,7 @@ import { CLUES_TO_THE_PORTAL, UNCOVERING_CLUES } from './pathfinder.js'
 import { BREAKING_WORLDS } from './planet-breaker.js'
 import { BLIGHTKIN_AMBITION } from './naturalist.js'
 import { REBUKE_OF_THE_KEEPERS } from './redeemer.js'
-import { FATES, FATE_SETS, campaignState, withCampaignState } from './state.js'
+import { FATES, FATE_SETS, POLICIES, campaignState, withCampaignState } from './state.js'
 import type { Act, FateId } from './state.js'
 import { JUDGES_CHOSEN, JUDGE_SETS_AGENDA } from './judge.js'
 import { BUILDING_BUNKERS, BUNKERS_LAW, CAPTIVE_RELEASE } from './survivalist.js'
@@ -248,6 +248,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
         name: courtCard(id).name,
         when: 'at the end of Act I, with the objective failed',
       })),
+      // And its Act II one, into Act III (`quorum.ts`).
+      ...['f01-15', 'f01-16', 'f01-17'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective complete',
+      })),
+      ...['f01-18', 'f01-19', 'f01-20', 'f01-21'].map((id) => ({
+        id,
+        name: courtCard(id).name,
+        when: 'at the end of Act II, with the objective failed',
+      })),
     ],
     advances: ['the Power of each ambition won'],
     when: 'while First Regent',
@@ -258,6 +269,14 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       advances: [
         "1 for each cluster the Empire controls a system in, at each chapter's end while First Regent",
         "1 for each resource in the Imperial Trust, at each chapter's end, whoever is First Regent",
+      ],
+    },
+    last: {
+      objective: 'Entrench the Empire in the Reach',
+      cards: [],
+      edicts: [
+        { id: IMPERIAL_SPONSOR, name: 'Imperial Sponsor' },
+        ...POLICIES.map((policy) => ({ id: AUTHORITY[policy], name: `Govern with Authority: ${POLICY_NAME[policy]}` })),
       ],
     },
   },

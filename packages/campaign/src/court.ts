@@ -45,6 +45,7 @@ import {
   IMPERIAL_COUNCIL,
   IMPERIAL_DEFECTORS,
   MASS_UPRISING,
+  NAVY_REPRISAL,
   Location,
   PASSAGE_STORMS,
   PLANET_EATER_LOOSE,
@@ -113,6 +114,7 @@ import { eaterCrisis } from './planet-eater.js'
 import { extortionCrisis, extortionSecured } from './extortion.js'
 import { provokeEmpathy } from './harm.js'
 import { empathsCrisis, empathsSecured } from './itinerant-empaths.js'
+import { navyCrisis, navySecured, settledFirst } from './navy-reprisal.js'
 import { DIPLOMATIC_FIASCO, fiascoAttachedAt, terrorIntoDeck, terrorStrikes } from './terror.js'
 import { golemGone, scrapUnstable, unstableCrisis, unstableSecured } from './unstable.js'
 import { feastCrisis, feastSecured, scrapFeast } from './warden-cards.js'
@@ -699,6 +701,11 @@ export function performCourtCrises(state: GameState, action: Action): RuleResult
       // The Pacifist's for Act III: Psionic for the player with the least Power
       // (`itinerant-empaths.ts`).
       return { state: discardFromRow(empathsCrisis(opened), slot), continue: C.then(report) }
+    case NAVY_REPRISAL: {
+      // The Steward's for Act III: the Imperial ships hit the Outlaws' (`navy-reprisal.ts`).
+      const { state: hit, uncovered } = navyCrisis(opened)
+      return { state: buryFromRow(hit, slot), continue: C.then(settledFirst(uncovered, report)) }
+    }
     default:
       throw new Error(`the Vox card ${card} has no Crisis written`)
   }
@@ -721,10 +728,6 @@ export function performStormsCrisis(state: GameState, action: Action): RuleResul
     continue: C.then(settledFirst(uncovered, report)),
   }
 }
-
-/** `then`, once each player a city came back to has seen to their slots. */
-const settledFirst = (owners: readonly FactionId[], then: Action): Action =>
-  owners.reduceRight((after, f) => settleSlots(f, after) as Action, then)
 
 /**
  * The Crisis of a Diplomatic Fiasco attached to the Imperial Council, and then on to `then`, which
@@ -1146,7 +1149,8 @@ export function buriesWhenDone(action: Action): boolean {
     card === EMPIRE_FALLS ||
     card === GUILD_FAIR ||
     card === GUILDS_WITHDRAW ||
-    card === FEAST_DAY
+    card === FEAST_DAY ||
+    card === NAVY_REPRISAL
   )
 }
 
@@ -1187,6 +1191,8 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
       return fairSecured(state, faction, done(faction, card, then))
     case FEAST_DAY:
       return feastSecured(state, faction, done(faction, card, then))
+    case NAVY_REPRISAL:
+      return navySecured(state, faction, done(faction, card, then))
     case GOLEM_WORSHIP:
       return worshipSecured(state, faction, done(faction, card, then))
     case EXTORTION:

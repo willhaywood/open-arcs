@@ -11,8 +11,8 @@
  * their objective and keeps theirs (docs/29). The eight "B" fates are built for Act II. Of Act III,
  * docs/30, the eight "C" fates are, and of the others, kept for it as the "A" fates are for Act II,
  * the Hegemon, the Partisan, the Planet Breaker, the Blight Speaker, the Admiral, the Advocate, the
- * Believer, the Warden, the Founder, the Caretaker, the Magnate, the Pacifist and the Peacekeeper.
- * Any other fate dealt for it is inert (`fateActOf`).
+ * Believer, the Warden, the Founder, the Caretaker, the Magnate, the Pacifist, the Peacekeeper and
+ * the Steward. Any other fate dealt for it is inert (`fateActOf`).
  */
 
 import { RULES_VERSION } from '@arcs/engine'
@@ -37,6 +37,7 @@ import { FOUNDER_ACT_ONE } from './founder.js'
 import { FOUNDER_ACT_THREE } from './freedom-for-all.js'
 import { GATE_WRAITH_ACT_THREE } from './gate-wraith.js'
 import { GUARDIAN_ACT_THREE } from './guardian.js'
+import { STEWARD_ACT_THREE } from './imperial-sponsor.js'
 import { JUDGE_ACT_THREE } from './judge.js'
 import type { GrandAmbition } from './grand-tests.js'
 import { BELIEVER_ACT_THREE } from './guide-the-flock.js'
@@ -123,7 +124,7 @@ export interface FateAct {
 }
 
 export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, FateAct>>>>> = {
-  steward: { 1: STEWARD_ACT_ONE, 2: STEWARD_ACT_TWO },
+  steward: { 1: STEWARD_ACT_ONE, 2: STEWARD_ACT_TWO, 3: STEWARD_ACT_THREE },
   founder: { 1: FOUNDER_ACT_ONE, 2: FOUNDER_ACT_TWO, 3: FOUNDER_ACT_THREE },
   magnate: { 1: MAGNATE_ACT_ONE, 2: MAGNATE_ACT_TWO, 3: MAGNATE_ACT_THREE },
   advocate: { 1: ADVOCATE_ACT_ONE, 2: ADVOCATE_ACT_TWO, 3: ADVOCATE_ACT_THREE },
@@ -165,7 +166,7 @@ const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, n
   pacifist: { 2: 19, 3: 56 },
   warden: { 2: 20, 3: 52 },
   admiral: { 2: 22, 3: 49 },
-  steward: { 2: 24 },
+  steward: { 2: 24, 3: 58 },
   partisan: { 2: 25, 3: 46 },
   advocate: { 2: 26, 3: 50 },
   caretaker: { 2: 27, 3: 54 },
@@ -205,7 +206,7 @@ const RESOLVED_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act
   caretaker: { 1: 11, 2: 54 },
   believer: { 1: 12, 2: 51 },
   advocate: { 1: 13, 2: 50 },
-  steward: { 1: STEWARD_RESOLVED_FROM },
+  steward: { 1: STEWARD_RESOLVED_FROM, 2: 58 },
   admiral: { 1: ADMIRAL_RESOLVED_FROM, 2: 49 },
   hegemon: { 2: 45 },
   'planet-breaker': { 2: 47 },

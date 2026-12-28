@@ -28,6 +28,7 @@ import {
   POLICY_NAME,
   campaignState,
   edictInForce,
+  governsWithAuthority,
   oathForbidsWar,
   quorumCount,
 } from '@arcs/campaign'
@@ -36,7 +37,7 @@ import { FACES, courtCard, rulesOf } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
 import { Fragment } from 'react'
 
-import { POLICY_ART, empireArt } from '../campaign-art.js'
+import { policyArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { dieArt } from '../dice-art.js'
 import {
@@ -96,7 +97,7 @@ function Dice({ roll, from }: { roll: EventRoll; from: 'event' | 'council' | 'st
  */
 const addedEdicts = (state: GameState): readonly string[] =>
   Object.values(FATE)
-    .flatMap((fate) => [...(fate.edicts ?? []), ...(fate.kept?.edicts ?? [])])
+    .flatMap((fate) => [...(fate.edicts ?? []), ...(fate.kept?.edicts ?? []), ...(fate.last?.edicts ?? [])])
     .filter(({ id }) => id !== IMPERIAL_QUORUM && edictInForce(state, id))
     .map(({ name }) => name)
 
@@ -400,6 +401,26 @@ const EDICT_RULE: Readonly<Record<'demand' | 'action', Readonly<Record<Policy, s
   },
 }
 
+/**
+ * And of a Policy of Govern with Authority: the Demand falls on the Outlaws in the Empire's systems
+ * too, and the Action does more.
+ */
+const AUTHORITY_RULE: typeof EDICT_RULE = {
+  demand: {
+    peace:
+      'A Relic or a Psionic into the Imperial Trust, from each regent, the First Regent too, and each outlaw with a city or their Flagship in a system the Empire controls. A rival with neither gives an agent as a Favor; a regent with no agents either may be made an outlaw.',
+    escalation:
+      'A Material, a Fuel or a Weapon into the Imperial Trust, from each regent, the First Regent too, and each outlaw with a city or their Flagship in a system the Empire controls. A rival with none gives an agent as a Favor; a regent with no agents either may be made an outlaw.',
+    war: "A trophy or a captive to the First Regent, never a regent's piece or an Imperial one, from each rival regent and each outlaw with a city or their Flagship in a system the Empire controls. A rival with none gives an agent as a Favor; a regent with no agents either may be made an outlaw.",
+  },
+  action: {
+    peace: 'Celebrate Regency: each regent gains double the city Power its player board shows, 4 with one city left to build and 10 with none.',
+    escalation:
+      'Requisition Ships: four Imperial ships in a system the Empire controls, or at a starport of whoever takes the Action if it controls none.',
+    war: 'Distribute Arms: a Weapon to each regent, and then any 1 resource, which whoever takes the Action chooses. Each from the supply, then from the Imperial Trust.',
+  },
+}
+
 /** How the Regents stand for one of the Quorum's last two parts: "red 3, blue 2". */
 function Tally({ count }: { count: QuorumCount }): JSX.Element {
   return (
@@ -470,7 +491,7 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
     <div className="es-court">
       <img
         className="es-card"
-        src={empireArt(POLICY_ART[step.policy])}
+        src={policyArt(state, step.policy)}
         alt={name}
         onError={(e) => {
           ;(e.target as HTMLImageElement).style.display = 'none'
@@ -490,7 +511,7 @@ function EdictStep({ state, step }: { state: GameState; step: Extract<EventStep,
         ) : (
           <p className="es-why">
             <strong>{step.part === 'demand' ? 'The Imperial Demand.' : 'The Imperial Action.'}</strong>{' '}
-            {EDICT_RULE[step.part][step.policy]}
+            {(governsWithAuthority(state) ? AUTHORITY_RULE : EDICT_RULE)[step.part][step.policy]}
           </p>
         )}
         {step.part === 'change' ? null : (

@@ -108,6 +108,7 @@ import {
   objectiveOf,
   onWardensLevy,
   openSlots,
+  outlawCities,
   passageControlled,
   passagesOnMap,
   placedConspiracies,
@@ -129,6 +130,7 @@ import {
   takeableFragments,
   tendedNow,
   teachSlots,
+  trustTokens,
   WELL,
   NO_LAUNCH,
   stormsAt,
@@ -140,6 +142,8 @@ import type { EventStep, FateId } from '@arcs/campaign'
 import {
   ARMS_INTEREST,
   AGAINST_HEGEMONY,
+  COUNCIL_INSIDERS,
+  NAVY_REPRISAL,
   BLIGHT_PURGE,
   BLIGHT_REAPERS,
   CLAIMS_OF_NOBILITY,
@@ -5773,10 +5777,162 @@ function peacefulReach(): Parked[] {
   throw new Error(`not every stop of the kept Peacekeeper's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
+/**
+ * What the end of a chapter of Act II would advance red the Steward's objective by, with being
+ * First Regent worth keeping for itself.
+ */
+function expanded(state: GameState): number {
+  const held = state.board.systems.filter((s) =>
+    contentsOf(state.figures, Location.system(s)).some((id) => id.startsWith('empire/Ship/') && !state.damaged.includes(id)),
+  )
+  const first = campaignState(state).firstRegent === 'red'
+  return trustTokens(state).length + (first ? 2 + new Set(held.map((s) => system(s).cluster)).size : 0)
+}
+
+/**
+ * Red's play for that: the answer, or the action with steps to come, that brings the most of it.
+ */
+function expanding(r: RuleResult, ask: Ask, salt: number, i: number): Action {
+  const few = (list: readonly Action[]): Action => summiteer({ ...ask, actions: list.length > 0 ? list : ask.actions }, salt, i)
+  if (ask.actions.some((a) => a.type.startsWith('campaign/summit'))) return few(ask.actions)
+  /** The most that `depth` more answers of red's can bring. */
+  const worth = (from: RuleResult, depth: number): number => {
+    const c = from.continue
+    if (depth === 0 || c.kind !== 'ask' || c.faction !== 'red') return expanded(from.state)
+    return Math.max(...c.actions.map((a) => worth(applyExternal(from, a, registry), depth - 1)))
+  }
+  const steps = (a: Action): number => (a.type === 'action/take' && a['action'] === 'Move' ? 2 : a.type === 'action/move-pick' ? 1 : 0)
+  const rated = ask.actions.map((action) => ({ action, worth: worth(applyExternal(r, action, registry), steps(action)) }))
+  const best = Math.max(...rated.map((x) => x.worth))
+  return few(rated.filter((x) => x.worth === best).map(({ action }) => action))
+}
+
+/**
+ * The seeded player where a Steward is kept into Act III. In Act II red plays for their objective
+ * and everyone else builds. In Act III everyone declares when they can and goes after the two cards
+ * that the completed Act II brings, and in half the games red moves to the Outlaws' cities.
+ */
+function sponsoring(r: RuleResult, ask: Ask, salt: number, i: number): Action {
+  const { state } = r
+  const staying = ask.actions.filter((a) => a.type !== 'campaign/summit-leave' && a.type !== 'campaign/leave-empire')
+  const pool = staying.length > 0 && (state.act < 3 || ask.faction === 'red') ? { ...ask, actions: staying } : ask
+  if (state.act === 2 && ask.faction === 'red') return expanding(r, pool, salt, i)
+  const of = (type: string): Action[] => pool.actions.filter((a) => a.type === type)
+  const cards = slotsInCourt(state).filter((n) =>
+    contentsOf(state.courtCards, CourtPile.slot(n)).some((card) => [NAVY_REPRISAL, COUNCIL_INSIDERS].includes(rulesOf(card))),
+  )
+  // The Demand of Govern with Authority falls on an Outlaw's city where there are Imperial ships.
+  const cities = outlawCities(state)
+  const sent = state.act === 3 && ask.faction === 'red' && salt % 2 === 1
+  const picks = [
+    state.act === 3 ? of('ambition/declare') : [],
+    sent ? of('campaign/authority').filter((a) => a['to'] === 'escalation') : [],
+    sent ? of('action/move-pick').filter((a) => cities.includes(a['to'] as SystemId)) : [],
+    sent && cities.length > 0 && i % 3 !== 0 ? of('action/take').filter((a) => a['action'] === 'Move') : [],
+    state.act === 3 ? [...of('action/secure'), ...of('action/influence')].filter((a) => cards.includes(Number(a['slot']))) : [],
+    of('action/take').filter((a) => a['action'] === (state.act === 3 ? (i % 2 === 0 ? 'Secure' : 'Influence') : i % 3 === 0 ? 'Tax' : 'Build')),
+  ].find((some) => some.length > 0)
+  return picks === undefined ? summiteer(pool, salt, i) : picks[(salt * 7 + i * 13) % picks.length]!
+}
+
+/**
+ * The Steward kept for Act III (docs/30 PR L14), in games of three with red the Steward, who
+ * completes the objectives of both acts, which few do, so Act III is played over five times
+ * `KEPT_TRIES` from each. The saves are the setup's choice of the Policy; Imperial Sponsor's two
+ * questions, the ambition for the token and a resource for the Trust; an Outlaw who declared the
+ * Sponsored ambition and picks a resource; a Demand on an Outlaw and War's second resource, under
+ * Govern with Authority; Navy Reprisal and Council Insiders; and the ends of a chapter that fulfill
+ * one grand ambition and both.
+ */
+function entrenchedEmpire(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['setup', 'token', 'trust', 'take', 'demand', 'arms', 'navy', 'insiders', 'one', 'both'].map((stop) => `sponsor-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'magnate', blue: 'advocate' }
+  for (let seed = 1; seed <= STEWARD_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    /**
+     * Played on by the seeded player of `salt`, to the next act, or in Act II to the next chapter.
+     */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const who = ask.faction
+        const c = campaignState(state)
+        const outlaw = (f: FactionId): boolean => !c.regents.includes(f)
+        const park = (stop: string, what: string): void => {
+          const file = `sponsor-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        const kinds = (actions: readonly Action[]): string => actions.map((a) => String(a['resource'])).join(' or ')
+        const policies = of('campaign/authority')
+        if (policies.length === 3) park('setup', `Act III's setup in a game of three: ${who}, the First Regent, is to put one of the 3 Govern with Authority cards on top`)
+        const boxes = of('campaign/sponsor')
+        const at = c.sponsored
+        if (at !== undefined && at !== 'tile' && boxes.length > 2) {
+          park('token', `${when}: Imperial Sponsor, and ${who}, the First Regent, may move the Sponsored token from ${at} or leave it there`)
+        }
+        const adds = of('campaign/collect')
+        if (of('campaign/sponsor-pass').length > 0 && adds.length > 1) {
+          park('trust', `${when}: Imperial Sponsor, and ${who}, the First Regent, may add a ${[...new Set(adds.map((a) => String(a['resource'])))].join(' or ')} to the Imperial Trust`)
+        }
+        const takes = of('campaign/sponsored-take')
+        // With a marker placed, as a Conspiracy pays nothing here.
+        if (takes.length > 1 && outlaw(who) && Number(takes[0]!['power']) > 0) {
+          park('take', `${when}: ${who}, an Outlaw, declared ${String(takes[0]!['ambition'])}, the Sponsored ambition, and is to take a ${kinds(takes)} from the Imperial Trust`)
+        }
+        const payer = adds[0]?.['payer'] as FactionId | undefined
+        if (state.act === 3 && payer !== undefined && payer !== who && outlaw(payer)) {
+          park('demand', `${when}: ${who}, the First Regent, is to collect the Demand under ${POLICY_NAME[c.policy]} from ${payer}, an Outlaw in a system the Empire controls`)
+        }
+        const arms = of('campaign/provided').filter((a) => a['resource'] !== undefined)
+        if (arms.length > 1) {
+          park('arms', `${when}: Distribute Arms, and ${who}, who takes the Imperial Action, is to give ${String(arms[0]!['to'])} any 1 resource`)
+        }
+        if (of('campaign/navy').length > 1) park('navy', `${when}: ${who} secured Navy Reprisal, and may resolve its Crisis in a cluster or hit the Imperial ships in one`)
+        if (of('campaign/insiders-flip').length > 0) park('insiders', `${when}: ${who} secured a Guild card with Council Insiders, and may flip the Imperial Council to In Session`)
+        const kept = of('campaign/choose-fate').find((a) => a['fate'] === 'steward')
+        const answer = kept ?? (state.act === 1 ? (who === 'red' ? stewarding(ask, salt, i) : summiteer(ask, salt, i)) : sponsoring(r, ask, salt, i))
+        r = applyExternal(r, answer, registry)
+        const paid = r.state.log
+          .slice(state.log.length)
+          .map((line) => /^red fulfilled (one|both).* for (\d+) Power/.exec(line))
+          .find((m) => m !== null)
+        if (paid !== undefined && r.continue.kind !== 'gameOver') {
+          const press = `${who}'s ${String(answer['label'] ?? answer.type)}`
+          park(paid![1]!, `the end of ${when}: ${press} scores it, and red, the Steward, fulfills ${paid![1] === 'one' ? 'one grand ambition' : 'both grand ambitions'} for ${paid![2]!} Power`)
+        }
+        if (r.state.act > state.act || (state.act === 2 && r.state.chapter > state.chapter)) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    if (two === undefined || campaignState(two.state).fates['red'] !== 'steward') continue
+    // Each chapter of Act II is played some times over, and the best of them for red goes on.
+    let three = two
+    while (three.state.act === 2) {
+      const left = ({ state }: RuleResult): number =>
+        state.act > 2 ? (resolutionOf(state, 'red', 2)?.completed === true ? -1 : 99) : (objectiveOf(state, 'red') ?? 22)
+      const ends = Array.from({ length: CHAPTER_TRIES }, (_, t) => walk(three, seed + 1000 * t)).filter((r) => r !== undefined)
+      if (ends.length === 0) break
+      three = ends.reduce((best, r) => (left(r) < left(best) ? r : best))
+    }
+    if (resolutionOf(three.state, 'red', 2)?.completed !== true) continue
+    for (let t = 0; t < 5 * KEPT_TRIES && found.size < files.length; t++) walk(three, seed + t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Steward's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach(), ...entrenchedEmpire()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -6279,6 +6435,16 @@ const readme = [
   '`peaceful-dividends.json` the next click pays Peace Dividends. In `peaceful-arms.json` build with',
   'Arms Interest, and in `peaceful-one.json` and `peaceful-both.json` the answer the table names ends',
   'the chapter.',
+  '',
+  'The `sponsor-` games are one game of three with red a Steward who completed Act I and Act II, its',
+  'Act III played from the same start with other answers. In `sponsor-setup.json` pick the Policy of',
+  'Govern with Authority to put on top. In `sponsor-token.json` click an ambition on the track for the',
+  'Sponsored token, or leave it, and in `sponsor-trust.json` pick a resource for the Imperial Trust. In',
+  '`sponsor-take.json` an Outlaw has declared the Sponsored ambition, and becomes a Regent once they',
+  'pick a resource. In `sponsor-demand.json` the Demand falls on an Outlaw, and in `sponsor-arms.json`',
+  'pick the second resource that War gives a Regent. In `sponsor-navy.json` pick what Navy Reprisal',
+  'does and then a cluster on the map, and in `sponsor-insiders.json` click the Imperial Council to',
+  'flip it. In `sponsor-one.json` and `sponsor-both.json` the answer the table names ends the chapter.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

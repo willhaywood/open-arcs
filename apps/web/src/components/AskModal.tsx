@@ -46,13 +46,13 @@ import {
   resourcesHeld,
   tiedForFirst,
 } from '@arcs/campaign'
-import type { Act, FateId } from '@arcs/campaign'
+import type { Act, FateId, Policy } from '@arcs/campaign'
 import { FACTION_IDS, Location, colorWord, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName, withArticle } from '@arcs/engine'
 import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece, Resource } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 
 import { asset } from '../assets.js'
-import { POLICY_ART, TITLE_ART, doctrineArt, empireArt, fateArt, fateCardArt } from '../campaign-art.js'
+import { TITLE_ART, doctrineArt, empireArt, fateArt, fateCardArt, policyArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { tokenArt } from '../golems.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -76,6 +76,8 @@ const TILE_TYPES = [
   'campaign/redeemer-scrap',
   'campaign/extort',
   'campaign/end-ceasefire',
+  'campaign/provided',
+  'campaign/sponsored-take',
 ]
 const CARD_TYPES = [
   'vox/steal-guild',
@@ -93,8 +95,15 @@ const GOLEM_TYPES = ['campaign/silence-golem', 'campaign/worship-take']
 /**
  * Campaign: the three Govern the Imperial Reach cards. The one to enforce is the Policy. Under the
  * Imperial Quorum the Policy is the one to leave, and its card alone is the Imperial Action to take.
+ * And the three Govern with Authority cards that replace them, one of which goes on top.
  */
-const POLICY_TYPES = ['campaign/policy-enforce', 'campaign/policy-leave', 'campaign/policy-switch', 'campaign/imperial-action']
+const POLICY_TYPES = [
+  'campaign/policy-enforce',
+  'campaign/policy-leave',
+  'campaign/policy-switch',
+  'campaign/imperial-action',
+  'campaign/authority',
+]
 
 /** What the button under a Policy's card says, by what choosing it does. */
 const POLICY_ACT: Readonly<Record<string, string>> = {
@@ -102,10 +111,11 @@ const POLICY_ACT: Readonly<Record<string, string>> = {
   'campaign/policy-leave': 'Leave this Policy',
   'campaign/policy-switch': 'Change to this',
   'campaign/imperial-action': 'Take its Imperial Action',
+  'campaign/authority': 'Put this on top',
 }
 
 /** The ways out of a dialog that are its own: "Skip", "Steal nothing", "Done". */
-const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass', 'campaign/court-token-none', 'campaign/grand-decline']
+const WAYS_DONE = ['vox/done', 'campaign/redeemer-scrapped', 'campaign/arbiter-done', 'campaign/conspirator-draw', 'campaign/foil-pass', 'campaign/court-token-none', 'campaign/grand-decline', 'campaign/sponsor-pass']
 
 const TITLES: Record<string, string> = {
   'vox/outrage': 'Outrage Spreads',
@@ -119,9 +129,12 @@ const TITLES: Record<string, string> = {
   'campaign/policy-switch': 'Govern the Imperial Reach',
   'campaign/policy-leave': 'Imperial Quorum',
   'campaign/imperial-action': 'Imperial Quorum',
+  'campaign/authority': 'Govern with Authority',
   'campaign/collect': 'The Imperial Demand',
   'campaign/expel': 'The Imperial Demand',
   'campaign/arm': 'Distribute Arms',
+  'campaign/provided': 'Distribute Arms',
+  'campaign/sponsored-take': 'Imperial Sponsor',
   'campaign/foundry': 'Use Imperial Foundries',
   'campaign/leave-empire': 'Leave the Empire',
   'campaign/first-regent': 'The First Regent',
@@ -452,7 +465,8 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       a !== stay &&
       a !== decline,
   )
-  const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type))
+  // Giving a Regent nothing, under Govern with Authority, is no tile.
+  const tiles = cont.actions.filter((a) => TILE_TYPES.includes(a.type) && !(a.type === 'campaign/provided' && a['resource'] === undefined))
   const captives = new Map<string, Action[]>()
   for (const a of tiles) {
     if (typeof a['captive'] === 'string') captives.set(a['captive'], [...(captives.get(a['captive']) ?? []), a])
@@ -505,7 +519,16 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   // An ask with none of the drawn families is titled by its first plain option.
   const first = tiles[0] ?? cards[0] ?? golems[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? courts[0] ?? levies[0] ?? monopolies[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const lay = doctrines.length > 0 && edictInForce(state, SET_LAY_DOCTRINE)
-  const title = first === undefined ? 'Choose' : lay ? 'Set Lay Doctrine' : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
+  // The First Regent's own resource for the Trust is offered as the Demand's are.
+  const adding = cont.actions.some((a) => a.type === 'campaign/sponsor-pass')
+  const title =
+    first === undefined
+      ? 'Choose'
+      : adding
+        ? 'Imperial Sponsor'
+        : lay
+          ? 'Set Lay Doctrine'
+          : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
   // So it is behind what the Conspirator foretells, and a guess at it.
   const giving = gifts.length > 0
@@ -575,12 +598,12 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           <div className="am-cards">
             {policies.map((a, i) => {
               // Every answer but a change is about the Policy in force.
-              const current = a.type !== 'campaign/policy-switch'
-              const policy = String(current ? a['policy'] : a['to'])
+              const current = a.type !== 'campaign/policy-switch' && a.type !== 'campaign/authority'
+              const policy = (current ? a['policy'] : a['to']) as Policy
               return (
                 <div key={i} className={`am-card-slot am-policy${current ? ' current' : ''}`}>
                   <img
-                    src={empireArt((POLICY_ART as Record<string, string>)[policy] ?? POLICY_ART.peace)}
+                    src={policyArt(state, policy)}
                     alt={String(a['label'] ?? policy)}
                     onError={(e) => {
                       ;(e.target as HTMLImageElement).style.display = 'none'

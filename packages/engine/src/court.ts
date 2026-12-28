@@ -169,6 +169,15 @@ export const RELIC_GUILDMASTERS = 'f04-20'
 export const PSIONIC_GUILDMASTERS = 'f04-21'
 export const GUILDS_WITHDRAW = 'f04-22'
 /**
+ * The cards the Steward's Act II Resolution card carries into Act III with its objective completed
+ * (docs/30 section 5.2). Navy Reprisal turns on the Imperial ships and on who is an Outlaw, and
+ * Council Insiders on the Imperial Council, so both are the mode's to resolve. The third of that
+ * side, f01-17, prints Galactic Bards. The other side's (f01-18 to f01-21) print the Admiral's
+ * Imperial Defectors and the Steward's own Lesser Regent.
+ */
+export const NAVY_REPRISAL = 'f01-15'
+export const COUNCIL_INSIDERS = 'f01-16'
+/**
  * Feast Day, a card the Warden's Act II Resolution card carries into Act III with the objective
  * completed (docs/30 section 5.2). It is printed twice, and the other, f16-14, plays as this one.
  * All of it turns on Fiefs and Seats, so it is the mode's to resolve. The Skirmishers and Sworn
@@ -593,6 +602,11 @@ export const CARRIED_GUILD: readonly CourtCard[] = [
   // The Peacekeeper's (f15-04), into Act III. The other side carries Arsenal Keepers, above.
   armsInterest,
   { ...armsInterest, id: 'f15-06', printingOf: ARMS_INTEREST },
+  // The Steward's (f01-14), into Act III: one side's two, and two more Lesser Regents on the other.
+  guild(COUNCIL_INSIDERS, 'Council Insiders', 'Psionic', 2),
+  printing('f01-17', GALACTIC_BARDS),
+  { ...lesserRegent, id: 'f01-20', printingOf: LESSER_REGENT },
+  { ...lesserRegent, id: 'f01-21', printingOf: LESSER_REGENT },
 ]
 
 const politicalIntrigue = vox(POLITICAL_INTRIGUE, 'Political Intrigue')
@@ -672,6 +686,10 @@ export const CARRIED_VOX: readonly CourtCard[] = [
   // The Pacifist's (f14-04), into Act III: a card of its own, printed twice.
   itinerantEmpaths,
   { ...itinerantEmpaths, id: 'f14-07', printingOf: ITINERANT_EMPATHS },
+  // The Steward's (f01-14), into Act III: a card of its own, and two more Imperial Defectors.
+  vox(NAVY_REPRISAL, 'Navy Reprisal'),
+  { ...imperialDefectors, id: 'f01-18', printingOf: IMPERIAL_DEFECTORS },
+  { ...imperialDefectors, id: 'f01-19', printingOf: IMPERIAL_DEFECTORS },
 ]
 
 /**

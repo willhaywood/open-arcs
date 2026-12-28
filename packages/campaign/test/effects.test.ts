@@ -135,9 +135,9 @@ describe('the rules version a Resolution card is applied from', () => {
       }
       // Of the Act II cards, the Hegemon's, the Partisan's, the Planet Breaker's, the Blight
       // Speaker's, the Admiral's, the Advocate's, the Believer's, the Warden's, the Founder's, the
-      // Caretaker's, the Magnate's, the Pacifist's and the Peacekeeper's are applied, each from the
-      // version that built its Act III.
-      const built = ['hegemon', 'partisan', 'planet-breaker', 'blight-speaker', 'admiral', 'advocate', 'believer', 'warden', 'founder', 'caretaker', 'magnate', 'pacifist', 'peacekeeper']
+      // Caretaker's, the Magnate's, the Pacifist's, the Peacekeeper's and the Steward's are
+      // applied, each from the version that built its Act III.
+      const built = ['hegemon', 'partisan', 'planet-breaker', 'blight-speaker', 'admiral', 'advocate', 'believer', 'warden', 'founder', 'caretaker', 'magnate', 'pacifist', 'peacekeeper', 'steward']
       expect(resolutionApplies(fate, 2)).toBe(built.includes(fate))
     }
     expect([44, 45].map((version) => resolutionApplies('hegemon', 2, version))).toEqual([false, true])
@@ -153,6 +153,7 @@ describe('the rules version a Resolution card is applied from', () => {
     expect([54, 55].map((version) => resolutionApplies('magnate', 2, version))).toEqual([false, true])
     expect([55, 56].map((version) => resolutionApplies('pacifist', 2, version))).toEqual([false, true])
     expect([56, 57].map((version) => resolutionApplies('peacekeeper', 2, version))).toEqual([false, true])
+    expect([57, 58].map((version) => resolutionApplies('steward', 2, version))).toEqual([false, true])
     for (const fate of FATES) {
       if (APPLIED[fate] === undefined) expect(notApplied(fate, 1)).toBe('not applied yet, as its cards are not built')
       else expect(notApplied(fate, 1)).toBe('not applied, as this game began before its cards were built')

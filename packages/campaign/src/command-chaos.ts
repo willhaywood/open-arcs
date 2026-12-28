@@ -57,6 +57,7 @@ import type { Action, Continue, FactionId, FigureId, GameState, RuleResult } fro
 
 import { admiral } from './admiral.js'
 import { empireControls } from './control.js'
+import { joinEmpire } from './edicts.js'
 import type { FateAct } from './fate-acts.js'
 import { shuffleDeck } from './liaisons.js'
 import { campaignState, isRegent, withCampaignState } from './state.js'
@@ -296,13 +297,7 @@ function performRegentAsk(state: GameState, action: Action): RuleResult {
 function performJoin(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   if (isRegent(state, faction)) throw new Error(`${faction} is a Regent already`)
-  const { regents } = campaignState(state)
-  const first = regents.length === 0
-  const next = withCampaignState(
-    said(state, `${faction} became a Regent (Command Chaos)`, ...(first ? [`${faction} became the First Regent`] : [])),
-    { regents: [...regents, faction], ...(first ? { firstRegent: faction } : {}) },
-  )
-  return { state: next, continue: C.then(shuffledBack(faction, action['then'])) }
+  return { state: joinEmpire(state, faction, 'Command Chaos'), continue: C.then(shuffledBack(faction, action['then'])) }
 }
 
 /** Command Chaos's own actions, or undefined for any other. */

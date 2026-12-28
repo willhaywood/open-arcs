@@ -21,7 +21,9 @@
  * who has each Monopoly, or how near anyone is to one (docs/29 section 8).
  *
  * In one whose Founder kept theirs, the ambition with the Commonwealth Ambition marker has it in
- * its box, and says how it stands with the Members counted as one player (docs/29 section 9).
+ * its box, and says how it stands with the Members counted as one player (docs/29 section 9). And
+ * in one whose Steward is kept for Act III, the Sponsored ambition has its token (docs/30 section
+ * 8.1).
  *
  * In one with the Conspirator, their Conspiracies are at the foot of the boxes they are on, face
  * down, or by their colors to the Conspirator's own seat in a joined game (docs/30 section 6.7).
@@ -49,6 +51,8 @@ import {
   monopolyScrapped,
   placedConspiracies,
   guildSupremacy,
+  sponsoredAmbition,
+  trustTokens,
   warProfiteering,
 } from '@arcs/campaign'
 import {
@@ -92,6 +96,7 @@ import { EconomyPanel } from './Economy.js'
 import { EmpathyPanel } from './Empathy.js'
 import { GuildSupremacyPanel } from './GuildSupremacy.js'
 import { MartialLawPanel } from './MartialLaw.js'
+import { SponsoredToken } from './SponsoredToken.js'
 import { StandingCard, StandingFlag } from './Standing.js'
 import { WarProfiteer } from './WarProfiteer.js'
 import { Watching } from './Watching.js'
@@ -195,6 +200,13 @@ export function commonwealthTip(state: GameState, ambition: Ambition): string {
   return `Commonwealth Ambition: the Members count toward ${ambition} as one player, and only an untied first place pays. ${upper(counts.join(', '))}. As it stands, ${now}.`
 }
 
+/** The Sponsored token's words: what declaring the ambition it is on brings. */
+export function sponsoredTip(state: GameState, ambition: Ambition): string {
+  const held = trustTokens(state).length
+  const take = held === 0 ? 'takes a resource from the Imperial Trust, which is empty now' : `takes 1 of the ${held} resource${held === 1 ? '' : 's'} in the Imperial Trust`
+  return `Sponsored token: whoever declares ${ambition} ${take}, and gains the second place Power of the marker they place. An Outlaw who does becomes a Regent. The token then goes back to the First Regent tile.`
+}
+
 const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** A resource's Monopoly in words: who has it, or how near anyone is to it. */
@@ -233,11 +245,14 @@ const PLOT = 'campaign/conspirator-box'
 /** Breaking the Faith's, of whoever destroyed the Believer's city: which row an Ideal comes off. */
 const REMOVE = 'campaign/remove-ideal'
 
+/** Imperial Sponsor's, of the First Regent: which row the Sponsored token goes on, or stays on. */
+const SPONSOR = 'campaign/sponsor'
+
 /**
  * The questions this track asks of one ambition alone, or that declare none, so no other is closed
  * to them.
  */
-const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK, PLOT, REMOVE]
+const NOT_EVERY_AMBITION = ['campaign/witness-declare', 'campaign/rebuke-declare', MARK, PLOT, REMOVE, SPONSOR]
 
 /** How far above its box's middle an Ideal is drawn, in the board art's pixels. */
 const IDEAL_LIFT = 27
@@ -265,11 +280,11 @@ function markerSrc(m: AmbitionMarker): string {
  * Ire of the Keepers or the Guardian's Ire of the Tycoons, each with the reason. Every such
  * question offers any ambition to a player whose card is Faithful, but the Witnesses' and the
  * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing, and
- * nor does the Conspirator's of a box to put a token in, or Breaking the Faith's. A
- * card that declares one ambition closes no other, so Keeper is said to be closed only where there
- * are several to choose from, or the card is Faithful, to which the laws on faith can leave one.
- * Tycoon is wherever Edenguard is offered, which any card that declares it does. An ambition on
- * offer is never closed: Judge Sets Agenda declares with no card, so past any Ideal.
+ * nor does the Conspirator's of a box to put a token in, Breaking the Faith's or Imperial
+ * Sponsor's. A card that declares one ambition closes no other, so Keeper is said to be closed only
+ * where there are several to choose from, or the card is Faithful, to which the laws on faith can
+ * leave one. Tycoon is wherever Edenguard is offered, which any card that declares it does. An
+ * ambition on offer is never closed: Judge Sets Agenda declares with no card, so past any Ideal.
  *
  * `asked` is whether the reader is the player asked. To anyone else a card played face down is not
  * said to be other than Faithful.
@@ -390,8 +405,8 @@ export function AmbitionTrack({
        * the standard declare off the led card, Galactic Bards', and the campaign's Lesser
        * Regent's, Witnesses', Rebuke of the Keepers' and Judge Sets Agenda's. Same gesture, same
        * surface (Phase 4); the "do not declare" way out rides in the board's hint bar. The
-       * Commonwealth Ambition marker goes on a row the same way, and so does a Conspiracy as its
-       * holder refills the Court, and an Ideal comes off one.
+       * Commonwealth Ambition marker goes on a row the same way, and so do a Conspiracy as its
+       * holder refills the Court and the Sponsored token, and an Ideal comes off one.
        */
       if (
         a.type === 'vox/populist' ||
@@ -403,7 +418,8 @@ export function AmbitionTrack({
         a.type === 'campaign/agenda-ambition' ||
         a.type === MARK ||
         a.type === PLOT ||
-        a.type === REMOVE
+        a.type === REMOVE ||
+        a.type === SPONSOR
       ) {
         declarable.set(a['ambition'] as Ambition, a)
       }
@@ -416,9 +432,15 @@ export function AmbitionTrack({
   const marked = commonwealthOn(state)
   const plots = placedConspiracies(state)
   const seen = seesConspiracies(state, view)
+  const sponsored = sponsoredAmbition(state)
   /** How many of the other two markers are in the box the Commonwealth's is in. */
   const besideMark =
     marked === undefined ? 0 : Number(ideals[marked] !== undefined) + Number(marked === 'Warlord' && warProfiteering(state))
+  /** And how many of the three are in the box the Sponsored token is in. */
+  const besideToken =
+    sponsored === undefined
+      ? 0
+      : Number(ideals[sponsored] !== undefined) + Number(sponsored === 'Warlord' && warProfiteering(state)) + Number(marked === sponsored)
 
   /*
    * The declare flags hang to the LEFT of the track, each pointing at the row it would claim.
@@ -521,7 +543,9 @@ export function AmbitionTrack({
                     ? `Put a Conspiracy on ${a}`
                     : action.type === REMOVE
                       ? `Remove the Ideal from ${a}`
-                      : `Declare ${a}`}
+                      : action.type === SPONSOR
+                        ? `${a === sponsored ? 'Leave the token' : 'Put the token'} on ${a}`
+                        : `Declare ${a}`}
               </button>
             ))}
             {closed.filter(([a]) => inView(a)).map(([a, why]) => (
@@ -725,6 +749,22 @@ export function AmbitionTrack({
             data-tip={commonwealthTip(state, marked)}
           >
             <CommonwealthMark />
+          </span>
+        )}
+
+        {/* The Sponsored token, in the first corner of its box that none of those three is in. */}
+        {sponsored === undefined ? null : (
+          <span
+            className="amb-ideal"
+            style={{
+              top: rowY(sponsored, (besideToken > 1 ? -1.5 : 1) * IDEAL_LIFT),
+              left: besideToken % 2 === 1 ? '70%' : undefined,
+            }}
+            onMouseEnter={showTip}
+            onMouseLeave={hideTip}
+            data-tip={sponsoredTip(state, sponsored)}
+          >
+            <SponsoredToken />
           </span>
         )}
 

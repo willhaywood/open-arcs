@@ -97,6 +97,8 @@ import {
   performImperialAction,
   performImperialReach,
   performLeave,
+  performProvide,
+  performProvided,
   performRequisition,
   performSwitch,
 } from './edicts.js'
@@ -167,6 +169,9 @@ import { perform as performEconomy } from './economy.js'
 import { perform as performExtortion } from './extortion.js'
 import { perform as performNonviolence } from './nonviolence.js'
 import { ceasefireAsk, perform as performCeasefires } from './ceasefires.js'
+import { afterInsiders, perform as performInsiders } from './council-insiders.js'
+import { perform as performImperialSponsor } from './imperial-sponsor.js'
+import { isNavyCluster, performNavyCluster, perform as performNavyReprisal } from './navy-reprisal.js'
 import { perform as performPeacefulReach } from './peaceful-reach.js'
 import { performSecureStorms, perform as performPassageStorms, securesStorms, withStorms } from './passage-storms.js'
 import {
@@ -467,8 +472,13 @@ function secured(state: GameState, asked: Action, take: (state: GameState, actio
   return withStorms(open, action, (s, a) => withLibrarians(s, a, own, advance))
 }
 
-/** Guild Overseers' When Secured, in the games that have it (`overseersSearch`). */
-function overseen(state: GameState, action: Action, result: RuleResult): RuleResult {
+/**
+ * What a Guild card secured sets off: Council Insiders' offer to whoever held it already
+ * (`council-insiders.ts`), and first Guild Overseers' When Secured, in the games that have it
+ * (`overseersSearch`).
+ */
+function overseen(state: GameState, action: Action, taken: RuleResult): RuleResult {
+  const result = afterInsiders(state, action, taken)
   return overseersSearch(state) ? afterOverseers(state, action, result) : result
 }
 
@@ -526,6 +536,9 @@ const FATES_OWN: readonly ((state: GameState, action: Action, move: typeof advan
   performNonviolence,
   performCeasefires,
   performPeacefulReach,
+  performImperialSponsor,
+  performNavyReprisal,
+  performInsiders,
   performWitnessMoves,
   performBlightMoves,
   performJudgesMoves,
@@ -891,6 +904,10 @@ const ACTIONS = {
         return afterPlacing(state, performRequisition(state, action), advance)
       case 'campaign/arm':
         return performArm(state, action)
+      case 'campaign/provide':
+        return performProvide(state, action)
+      case 'campaign/provided':
+        return performProvided(state, action)
       // The Court: the Imperial Council, the Court Crises and the campaign's Vox cards
       // (`court.ts`). Guild Overseers, taken by either in Act II, searches before play goes on
       // (`liaisons.ts`), and Librarians, held by the taker, may add lore to the card that refilled
@@ -1157,6 +1174,7 @@ const ACTIONS = {
         return isCampaignSong(action) ? performFreeCity(state, action) : unhandled(state)
       case 'vox/uprising':
         if (isDefectorsCluster(action)) return performDefectorsCluster(state, action)
+        if (isNavyCluster(action)) return performNavyCluster(state, action)
         return isBlightLooms(action) ? performBloomDestroy(state, action) : unhandled(state)
       case 'vox/done':
         return buriesWhenDone(action) ? performVoxDone(state, action) : unhandled(state)

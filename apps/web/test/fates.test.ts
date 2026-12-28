@@ -320,7 +320,7 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act III, for a fate not built for it yet. Every one is for Act II.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'steward' }, objectives: {} })
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'pathfinder' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -1027,22 +1027,27 @@ describe('the fate reader', () => {
   it('offers the objective first, then the Fate card, the setup and each of the fate\'s cards', () => {
     const sheet = fateSheet(campaign(FOUR, 'blue'), 'blue')!
     const faces = fateFaces('steward', sheet)
-    // Its setup's cards, then what its Act I Resolution card carries into Act II.
+    // Its setup's cards, then what its Act I Resolution card carries into Act II, and its Act II
+    // one into Act III.
     expect(faces.map((f) => f.label)).toEqual([
       ...['Objective', 'Fate card', 'Setup', 'Imperial Authority', 'Dealmakers', 'Imperial Protectors'],
       ...['Council Intrigue', 'Tax Collectors', 'Hunter Squads', 'Empire Falls', 'Lesser Regent', 'Lesser Regent'],
+      ...['Navy Reprisal', 'Council Insiders', 'Galactic Bards'],
+      ...['Imperial Defectors', 'Imperial Defectors', 'Lesser Regent', 'Lesser Regent'],
     ])
     expect(faces.map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual([
       'f01/f01-01b.webp',
       'fate/fate01.webp',
       'f01/f01-01a.webp',
       ...['02', '03', '08', '05', '06', '07', '09', '10', '11'].map((n) => `f01/f01-${n}.webp`),
+      ...[15, 16, 17, 18, 19, 20, 21].map((n) => `f01/f01-${n}.webp`),
     ])
     expect(faces.slice(0, 6).map((f) => f.note)).toEqual([
       ...[undefined, undefined, undefined, 'held by blue', 'held by blue'],
       'a law in force for every player from the end of Act I, with the objective complete',
     ])
-    expect(faces.at(-1)!.note).toBe('into the Court at the end of Act I, with the objective failed')
+    expect(faces[11]!.note).toBe('into the Court at the end of Act I, with the objective failed')
+    expect(faces.at(-1)!.note).toBe('into the Court at the end of Act II, with the objective failed')
   })
 
   it('draws the chosen card, the marker and whose fate it is', () => {
@@ -1164,6 +1169,21 @@ describe('the fate reader', () => {
       ['Oath of Peace', 'f15/f15-02.webp', undefined],
       ['Arsenal Keepers', 'f15/f15-03.webp', undefined],
     ])
+    // The Steward's for Act III: Imperial Sponsor, and Govern with Authority under each Policy.
+    expect(readInFull('steward', 3)).toBe(true)
+    expect(fateFaces('steward', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])).toEqual([
+      ['Objective', 'f01/f01-22b.webp', undefined],
+      ['Fate card', 'fate/fate01.webp', undefined],
+      ['Setup', 'f01/f01-22a.webp', undefined],
+      ['Imperial Sponsor', 'f01/f01-23.webp', 'an edict in the rules booklet'],
+      ['Govern with Authority: A Policy of Peace', 'f01/f01-26.webp', 'an edict in the rules booklet'],
+      ['Govern with Authority: A Policy of Escalation', 'f01/f01-25.webp', 'an edict in the rules booklet'],
+      ['Govern with Authority: A Policy of War', 'f01/f01-24.webp', 'an edict in the rules booklet'],
+      ['Imperial Quorum', 'f01/f01-13.webp', 'an edict in the rules booklet'],
+      ['Imperial Authority', 'f01/f01-02.webp', undefined],
+      ['Dealmakers', 'f01/f01-03.webp', undefined],
+      ['Imperial Protectors', 'f01/f01-08.webp', 'a law in force for every player from the end of Act I, with the objective complete'],
+    ])
     // The Hegemon's lore, its ability, the law it brings into force and what its Resolution card names.
     expect(
       fateFaces('hegemon', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
@@ -1259,9 +1279,9 @@ describe('the fate reader', () => {
 
   it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('steward')).toEqual(['f01/f01-22b.webp', 'fate/fate01.webp', 'f01/f01-22a.webp'])
+    expect(faces('pathfinder')).toEqual(['f09/f09-07b.webp', 'fate/fate09.webp', 'f09/f09-07a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    for (const fate of ['steward', 'pirate'] as const) {
+    for (const fate of ['pathfinder', 'pirate'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )

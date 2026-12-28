@@ -22,8 +22,9 @@
  * Nobody who resolves a part changes who has the most built, or who is a Regent, once the Demand is
  * collected. So the Demand's stop can say who takes the parts to come.
  *
- * The Resolution card is `STEWARD_ACT_TWO.resolve`. The cards it names are Act III's, so neither side
- * of it is applied yet (`effects.ts`), and Imperial Quorum stays in the Edicts whichever it is.
+ * The Resolution card is `STEWARD_ACT_TWO.resolve`, and Imperial Quorum stays in the Edicts
+ * whichever side it is. A Steward kept for Act III has the same three parts of Govern with
+ * Authority resolve by it (`edicts.ts`).
  */
 
 import { Continue as C, Location, contentsOf, parseFigureId, system as systemInfo } from '@arcs/engine'

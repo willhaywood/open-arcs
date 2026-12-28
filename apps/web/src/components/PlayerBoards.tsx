@@ -65,6 +65,7 @@ import {
   leagueTokens,
   monopolist,
   portalSearch,
+  sponsoredAmbition,
   standing,
   trustTokens,
   vassalsIn,
@@ -138,10 +139,11 @@ interface FactionBoard {
   /** Campaign only: whether Martial Law binds them. */
   bound: boolean
   /**
-   * Campaign only, and only for the First Regent: the Imperial Policy and what the Imperial Trust
-   * holds. The Trust is on the First Regent's tile and counts toward their ambitions.
+   * Campaign only, and only for the First Regent: the Imperial Policy, what the Imperial Trust
+   * holds, and where the kept Steward's Sponsored token is, if it is in play. The Trust is on the
+   * First Regent's tile and counts toward their ambitions.
    */
-  empire: { policy: string; trust: readonly string[] } | undefined
+  empire: { policy: string; trust: readonly string[]; sponsored: string | undefined } | undefined
   /**
    * Campaign only, and only for the Merchant League's holder: the resources on the card. They are
    * frozen and count toward this player's ambitions.
@@ -286,6 +288,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
         ? {
             policy: POLICY_NAME[campaignState(state).policy],
             trust: trustTokens(state).map((id) => parseResourceToken(id).resource),
+            sponsored: campaignState(state).sponsored === undefined ? undefined : (sponsoredAmbition(state) ?? 'this tile'),
           }
         : undefined,
     league: leagueHolder(state) === faction ? leagueTokens(state).map((id) => parseResourceToken(id).resource) : [],
@@ -1352,6 +1355,7 @@ function StandingTag({
     (empire === undefined
       ? `${standing}. ${means}`
       : `${standing}. Imperial Policy: ${empire.policy}. Imperial Trust: ${held === '' ? 'empty' : held}.` +
+        (empire.sponsored === undefined ? '' : ` The Sponsored token is on ${empire.sponsored}.`) +
         (bound ? ' By Martial Law they do not command the Imperial ships.' : '')) +
     ' Click for the Empire.'
   const tone = standing === 'First Regent' ? 'first' : standing === 'Regent' ? 'regent' : 'outlaw'

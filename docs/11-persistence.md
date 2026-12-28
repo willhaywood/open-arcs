@@ -403,6 +403,12 @@ applied, keeps its Oath of Peace and Arsenal Keepers where they are, and has no 
 Peacekeeper. Ceasefires, Broker Peace and the two edicts come only with the setup, and Arms Interest
 only with that card, so no older game has any of them, and a battle asks what it did.
 
+Version 58 builds the Steward for Act III ([30](30-act-three.md) section 8.1) and applies their Act
+II Resolution card, both sides. A game under 57 or before goes on saying that card is not applied,
+and has no Act III for the Steward. The Sponsored token, Imperial Sponsor and Govern with Authority
+come only with the setup, and Navy Reprisal and Council Insiders only with that card, so no older
+game has any of them, and its Policies ask and pay what they did.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes
