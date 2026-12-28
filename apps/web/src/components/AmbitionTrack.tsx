@@ -79,6 +79,7 @@ import { ambitionFlash, liveFlash } from '../bot-events.js'
 import { canAct } from '../multiplayer/seat.js'
 import type { SeatView } from '../multiplayer/seat.js'
 import { playerName } from '../names.js'
+import { standingOf } from '../standings.js'
 import { store, useBotUi } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
@@ -88,6 +89,7 @@ import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
 import { GuildSupremacyPanel } from './GuildSupremacy.js'
 import { MartialLawPanel } from './MartialLaw.js'
+import { StandingCard, StandingFlag } from './Standing.js'
 import { WarProfiteer } from './WarProfiteer.js'
 import { Watching } from './Watching.js'
 
@@ -316,8 +318,8 @@ export function idealTip(state: GameState, ambition: Ambition, side: FaithfulSid
   return `Ideal of ${side}. On a turn you play a Faithful card, you may declare ${ambition} only while the Doctrine is ${side}.${others}${worth}`
 }
 
-/** Half the height of a declare flag on a phone (`.amb-flag`, 34px), in px. */
-const FLAG_HALF = 17
+/** Half the height of a declare flag on a phone (`.amb-flag`, two lines and 37px), in px. */
+const FLAG_HALF = 19
 
 export function AmbitionTrack({
   state,
@@ -349,6 +351,9 @@ export function AmbitionTrack({
     setTip({ text, x: r.right, y: r.bottom + 6 })
   }
   const hideTip = (): void => setTip(null)
+  /** The standing under the pointer, and where its detail goes. */
+  const [over, setOver] = useState<{ ambition: Ambition; x: number; y: number } | null>(null)
+  const detail = over === null ? undefined : standingOf(state, over.ambition)
   const threshold = 39 - state.factions.length * 3
   const layout = ambitionLayout(state.ambitions)
   /** The middle of an ambition's box, or `up` above it in the art's pixels, down the panel. */
@@ -559,6 +564,7 @@ export function AmbitionTrack({
           {tip.text}
         </div>
       )}
+      {over !== null && detail !== undefined ? <StandingCard standing={detail} x={over.x} y={over.y} /> : null}
       <div className="ambition-panel" ref={panelRef} style={{ width: percent(layout.width), aspectRatio: `${ART_WIDTH} / ${layout.height}` }}>
         {/* The board's art, in one piece, or cut where a mode's ambition has its tile. */}
         {layout.slices.map(({ from, to, down }, i) => (
@@ -607,41 +613,33 @@ export function AmbitionTrack({
         {rowFlash}
 
         {/*
-          * The two-player rival: the six out-of-play resources, sitting in the boxes they were
-          * dealt to. Zero at 3-4 players, so nothing renders there.
+          * Who is winning each, in a flag beside its box, declared or not. The six out-of-play
+          * resources of two players are in it as a count of their own.
           */}
         {state.ambitions.map((a) => {
-          const held = phantomHolding(state, a)
-          if (held === 0) return null
-          return (
-            <span
-              key={`phantom-${a}`}
-              className="amb-phantom"
-              /*
-               * Hoverable for the tooltip except while a declare ask is live — the chips sit on
-               * the Populist Demands claim rows, and a click must win over a hover explanation.
-               */
-              style={{ top: rowY(a), pointerEvents: declarable.size > 0 ? 'none' : 'auto' }}
-              onMouseEnter={showTip}
-              onMouseLeave={hideTip}
-              data-tip={`Two-player rule (rulebook p19): the ${held} out-of-play ${
-                held === 1 ? 'resource counts' : 'resources count'
-              } toward ${a} as if a third player held them — they can place but never score`}
-            >
-              {held}
-            </span>
+          const standing = standingOf(state, a)
+          return standing === undefined ? null : (
+            <StandingFlag
+              key={`standing-${a}`}
+              standing={standing}
+              top={rowY(a)}
+              onEnter={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setOver({ ambition: a, x: r.left - 6, y: (r.top + r.bottom) / 2 })
+              }}
+              onLeave={() => setOver(null)}
+            />
           )
         })}
 
         {/*
           * The Cartels' supply claim (docs/13): while secured, the holder counts the entire token
           * supply of that resource toward an ambition (`CARTEL_ROW`). On a table the tokens sit on
-          * the card; here the claim would be invisible, so it gets the phantom's treatment: a
+          * the card; here the claim would be invisible, so it is a
           * count on the row. Tycoon's two Cartels sit side by side. A Monopoly's is the same claim.
           *
-          * Shown whenever the card is held, **including at zero**, unlike the phantom: a phantom
-          * at 0 is no phantom, but a held Cartel at 0 supply is still the standing claim that
-          * rivals' scoring discards will land on.
+          * Shown whenever the card is held, **including at zero**: a held Cartel at 0 supply is
+          * still the standing claim that rivals' scoring discards will land on.
           */}
         {supplyClaims(state).map(({ card, name, resource, row, holder }) => {
           const n = supplyOf(state.resources, resource).length
@@ -653,7 +651,10 @@ export function AmbitionTrack({
                 top: rowY(row),
                 left: resource === 'Fuel' ? '62%' : '48%',
                 borderColor: colorOf(holder),
-                // Same hover-vs-claim-click rule as the phantom chip below.
+                /*
+                 * Hoverable for the tooltip except while a declare ask is live: the chips sit on
+                 * the claim rows, and a click must win over a hover explanation.
+                 */
                 pointerEvents: declarable.size > 0 ? 'none' : 'auto',
               }}
               onMouseEnter={showTip}

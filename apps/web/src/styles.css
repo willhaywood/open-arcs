@@ -839,7 +839,7 @@ button {
     clamp(88px, 8vw, 128px)
     var(--play-col)
     minmax(0, 1fr)
-    clamp(104px, 9.5vw, 148px);
+    calc(var(--lane) + clamp(104px, 9.5vw, 148px));
   grid-template-areas:
     "court play map ambitions"
     "hand  hand hand hand"
@@ -1597,9 +1597,26 @@ button {
 }
 
 /* --- ambition track (right of the map, as on the board) --- */
+/*
+ * The lane at the left of the ambition track, for the standings' flags, so that they lie beside the
+ * map and not on it. On a landscape screen the map is held back by its height and the lane costs it
+ * nothing: there it has room for four counts in a row. On a squarer or a small one the map pays for
+ * it, so it is narrower and the flags are more compact (`.amb-standing`). A phone's track has room
+ * of its own.
+ */
+:root {
+  --lane: 92px;
+}
+@media (min-width: 641px) and (min-height: 501px) and (max-width: 1150px),
+  (min-width: 641px) and (min-height: 501px) and (max-aspect-ratio: 3/2) {
+  :root {
+    --lane: 64px;
+  }
+}
 .ambition-track {
   grid-area: ambitions;
   min-height: 0;
+  padding-left: var(--lane);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3205,7 +3222,7 @@ button {
       clamp(80px, 9vw, 104px)
       var(--play-col)
       minmax(0, 1fr)
-      clamp(92px, 10vw, 116px);
+      calc(var(--lane) + clamp(92px, 10vw, 116px));
     grid-template-areas:
       "court play map ambitions"
       "hand  hand hand hand"
@@ -3234,7 +3251,7 @@ button {
  */
 @media (max-width: 1150px) and (max-aspect-ratio: 9/8) {
   .board-col {
-    grid-template-columns: clamp(80px, 9vw, 104px) minmax(0, 1fr) clamp(92px, 10vw, 116px);
+    grid-template-columns: clamp(80px, 9vw, 104px) minmax(0, 1fr) calc(var(--lane) + clamp(92px, 10vw, 116px));
     grid-template-areas:
       "court map ambitions"
       "court play ambitions"
@@ -3311,7 +3328,7 @@ button {
    played cards keep their column beside the map. */
 @media (max-width: 920px) {
   .board-col {
-    grid-template-columns: var(--play-col) minmax(0, 1fr) clamp(84px, 12vw, 104px);
+    grid-template-columns: var(--play-col) minmax(0, 1fr) calc(var(--lane) + clamp(84px, 12vw, 104px));
     grid-template-areas:
       "play map ambitions"
       "court court court"
@@ -3346,7 +3363,7 @@ button {
    the Court (the flat strip above). */
 @media (max-width: 920px) and (max-aspect-ratio: 6/7) {
   .board-col {
-    grid-template-columns: minmax(0, 1fr) clamp(84px, 12vw, 104px);
+    grid-template-columns: minmax(0, 1fr) calc(var(--lane) + clamp(84px, 12vw, 104px));
     grid-template-areas:
       "map ambitions"
       "play ambitions"
@@ -4593,9 +4610,9 @@ button {
  * the printed values it sits beside; not `--accent`, which is reserved for what is clickable.
  */
 /*
- * The Cartel supply-claim chip: the phantom's look with the holder's faction colour on the border
- * (set inline), so whose claim it is reads at a glance. Same row as the phantom can share —
- * left offsets keep 48% / 62% / 76% clear of each other.
+ * The Cartel supply-claim chip, with the holder's faction color on the border (set inline), so
+ * whose claim it is reads at a glance.
+ * left offsets keep 48% / 62% clear of each other.
  */
 .amb-cartel {
   position: absolute;
@@ -4612,6 +4629,140 @@ button {
   font-size: 11px;
   line-height: 1.3;
   text-align: center;
+}
+
+/*
+ * An ambition's standing (`Standing.tsx`): a flag in the lane beside its box, pointing at it. The
+ * most is nearest the box, and is ringed where nobody is level with it. A count that takes no place
+ * is faded.
+ */
+.amb-standing {
+  position: absolute;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  background: rgba(8, 10, 16, 0.86);
+}
+.amb-standing::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 5px solid transparent;
+  border-left-color: var(--gold-dim);
+}
+.amb-count {
+  display: inline-block;
+  min-width: 15px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: center;
+}
+.amb-count.first {
+  margin: 3px;
+  min-width: 18px;
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow: 0 0 0 1px #0a0c12, 0 0 0 3px #e0bb5d;
+}
+.amb-count.none {
+  opacity: 0.6;
+}
+/* In the narrow lane: the first at full height, and the rest beside it in columns of two. */
+@media (min-width: 641px) and (min-height: 501px) and (max-width: 1150px),
+  (min-width: 641px) and (min-height: 501px) and (max-aspect-ratio: 3/2) {
+  .amb-standing {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    direction: rtl;
+    gap: 1px;
+    padding: 1px 2px;
+  }
+  .amb-count {
+    min-width: 13px;
+    padding: 0 2px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+  .amb-count.first {
+    min-width: 16px;
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .amb-count.first,
+  .amb-count.first + .amb-count:last-child {
+    grid-row: span 2;
+    align-self: center;
+  }
+  /* The detail's are in a list, and as large as ever. */
+  .amb-card-row .amb-count {
+    font-size: 11px;
+    line-height: 15px;
+  }
+}
+/* The detail a mouse gets, hung to the left of the flag, over the declare flags too. */
+.amb-card {
+  position: fixed;
+  transform: translate(-100%, -50%);
+  z-index: 290;
+  width: 250px;
+  padding: 8px 10px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 5px;
+  background: rgba(8, 10, 16, 0.97);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.amb-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.amb-card-head span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.amb-card-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+.amb-card-row .amb-count {
+  justify-self: center;
+}
+.amb-card-pays {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.amb-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 /*
@@ -4665,7 +4816,8 @@ button {
 }
 /* It has the ambition chips' texts too, and some browsers show the chips' own on a tap. */
 @media (hover: none) and (pointer: coarse) {
-  .amb-tip {
+  .amb-tip,
+  .amb-card {
     display: none;
   }
 }
@@ -4764,24 +4916,6 @@ button {
   width: 15px;
   height: 15px;
   object-fit: contain;
-}
-
-.amb-phantom {
-  position: absolute;
-  left: 76%;
-  transform: translate(-50%, -50%);
-  min-width: 17px;
-  padding: 1px 4px;
-  border: 1px solid var(--gold-dim);
-  border-radius: 3px;
-  background: rgba(8, 10, 16, 0.86);
-  color: var(--gold);
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 11px;
-  line-height: 1.3;
-  text-align: center;
-  pointer-events: none;
 }
 
 /* --- watching someone else's turn ------------------------------------------
@@ -6729,12 +6863,12 @@ button {
 
 /*
  * The declare flags: one per claimable ambition, hanging to the LEFT of the track and pointing
- * at the row it would take. Fixed-position portals (the track clips horizontal overflow), so
+ * at the row it would take, past the lane its standing is in. Fixed-position portals (the track clips horizontal overflow), so
  * `top`/`left` come inline from the panel's measured rect; the arrow is the flag's right tip.
  */
 .amb-flag {
   position: fixed;
-  transform: translate(-100%, -50%);
+  transform: translate(calc(-100% - var(--lane)), -50%);
   z-index: 280; /* over the board and trays, under the decision modals (300) and topbar (400) */
   font-family: var(--font-display);
   font-size: 10px;
@@ -6779,7 +6913,7 @@ button {
 @keyframes amb-flag-in {
   from {
     opacity: 0;
-    transform: translate(calc(-100% - 8px), -50%);
+    transform: translate(calc(-100% - var(--lane) - 8px), -50%);
   }
 }
 /* Wrapper so the claim strip can position against the fallback track too. */
@@ -9117,6 +9251,7 @@ button {
     justify-content: space-between;
     justify-items: start;
     gap: 10px;
+    padding-left: 0;
     overflow: visible;
   }
   .ambition-panel {
@@ -9271,8 +9406,23 @@ button {
   .at-src {
     min-height: 40px;
   }
+  /* On two lines, to fit beside the standings. Why an ambition is closed can be a long sentence. */
   .amb-flag {
+    width: max-content;
+    max-width: 102px;
     min-height: 34px;
+    padding: 5px 8px;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+  }
+  .amb-flag.closed {
+    max-width: 112px;
+    padding: 4px 6px;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .pr-inner {
