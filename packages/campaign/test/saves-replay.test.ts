@@ -18,6 +18,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  PROSPECTORS,
   AMBITIONS,
   ARSENAL_KEEPERS,
   BLIGHT_SOCIETY,
@@ -113,10 +114,12 @@ import {
   BREAKING_THE_FAITH,
   DOMINANT_FAITH,
   closedByIdeal,
+  closedTo,
   closedToUnfaithful,
   closedWithoutIdeal,
   conspiraciesLeft,
   demandCards,
+  economyOf,
   edictInForce,
   exits,
   faithInForce,
@@ -137,6 +140,7 @@ import {
   highestFaithfulHolder,
   monopoliesOf,
   monopolist,
+  monopolyScrapped,
   PARTISAN_SEIZING_LAW,
   flagshipOf,
   flagshipSites,
@@ -232,7 +236,7 @@ describe('checked-in campaign saves', () => {
 
   it('each is parked where its name and the README say: in a Summit, or on an event\'s stop', () => {
     const STOPS: Record<string, string> = { dice: 'roll', blight: 'blight', court: 'court', heavy: 'roll' }
-    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore)-/.test(f))) {
+    for (const file of files.filter((f) => !/^(magnate|advocate|caretaker|partisan|founder|admiral|believer|steward|blight-speaker|pirate|pathfinder|hegemon|planet-breaker|peacekeeper|pacifist|warden|kept|flagship|overlord|redeemer|guardian|naturalist|survivalist|judge|act|edicts|gate-wraith|conspirator|happy-hosts|power-bloc|planet-eater|blight-hunger|martial-law|guild-supremacy|guide-the-flock|feudal-courts|secure-freedom|consume-lore|content-riches)-/.test(f))) {
       const { result } = loadGame(readFileSync(join(DIR, file), 'utf8'), registry)
       const types = result.continue.kind === 'ask' ? result.continue.actions.map((a) => a.type) : []
       const stop = /^crises-([a-z]+)(-fates)?\.json$/.exec(file)?.[1]
@@ -2594,6 +2598,61 @@ describe('the Magnate\'s saves', () => {
     const take = secured.actions.find((a) => a.type === 'campaign/worship-take')!
     const taken = applyExternal(secured.result, take, registry).state
     expect([golemsHeld(taken, secured.faction).includes(take['golem'] as string), isAwake(taken, take['golem'] as string)]).toEqual([true, true])
+  })
+
+  it("the Magnate in Act III: the setup, the Monopoly to scrap, both sides of the Economy, Prospectors and Extortion", () => {
+    const asked = (file: string) => {
+      const { result } = load(`content-riches-${file}.json`)
+      if (result.continue.kind !== 'ask') throw new Error('not parked on a question')
+      return { result, actions: result.continue.actions, faction: result.continue.faction }
+    }
+    const cityOf = (state: GameState, f: FactionId, s: SystemId) => contentsOf(state.figures, Location.system(s)).find((id) => id.startsWith(`${f}/City/`))
+    const setup = asked('setup')
+    const begun = setup.actions
+      .map((a) => applyExternal(setup.result, a, registry).state)
+      .find((state) => state.log.some((l) => l.includes('is the Magnate: Escape the Reach')))!
+    expect([begun.act, objectiveOf(begun, 'red'), economyOf(begun)]).toEqual([3, undefined, 'closed'])
+    expect(hasGuild(begun, 'red', PROSPECTORS)).toBe(true)
+
+    // The Monopoly chosen goes, with the last of its type red has, and the chapter is over.
+    const scrap = asked('scrap')
+    expect([scrap.faction, scrap.actions.length]).toEqual(['red', 4])
+    const gone = scrap.actions[0]!['resource'] as Resource
+    const after = applyExternal(scrap.result, scrap.actions[0]!, registry).state
+    expect([monopolyScrapped(after, gone), resourcesHad(after, 'red', gone), after.chapter]).toEqual([true, 0, scrap.result.state.chapter + 1])
+
+    // Yellow's own city is barred to them, and no Tax on offer is there.
+    const closed = asked('closed')
+    const barred = closed.result.state.board.systems.filter((s) => closedTo(closed.result.state, 'yellow', s) !== undefined && cityOf(closed.result.state, 'yellow', s) !== undefined)
+    expect([closed.faction, economyOf(closed.result.state), barred]).toEqual(['yellow', 'closed', ['6-Crescent']])
+    expect(closed.actions.some((a) => a.type === 'action/tax-city')).toBe(true)
+    expect(closed.actions.map((a) => a['system'])).not.toContain('6-Crescent')
+
+    const open = asked('open')
+    const again = open.actions.find((a) => a.type === 'action/tax-city' && a['system'] === '5-Crescent')!
+    const { taxedThisTurn } = open.result.state
+    expect([economyOf(open.result.state), contentsOf(open.result.state.figures, Location.system('5-Crescent')).some((id) => taxedThisTurn.includes(id))]).toEqual(['open', true])
+    expect(applyExternal(open.result, again, registry).state.log.length).toBeGreaterThan(open.result.state.log.length)
+
+    const prospect = asked('prospect')
+    const here = (state: GameState, s: SystemId) => contentsOf(state.figures, Location.system(s)).filter((id) => id.startsWith('red/'))
+    const far = prospect.actions.filter((a) => a.type === 'action/build' && here(prospect.result.state, a['system'] as SystemId).length === 0)
+    expect(far.map((a) => a['piece'])).toEqual(['City', 'City'])
+    const built = applyExternal(prospect.result, far[0]!, registry).state
+    expect(here(built, far[0]!['system'] as SystemId).map((id) => id.split('/')[1])).toEqual(['City'])
+
+    const crisis = asked('crisis')
+    const lines = applyExternal(crisis.result, crisis.actions[0]!, registry).state.log.slice(crisis.result.state.log.length)
+    expect(lines).toContain('Extortion: a crisis')
+    expect(lines.some((l) => /^Extortion: .* discarded 1/.test(l))).toBe(true)
+
+    const secured = asked('secured')
+    const steal = secured.actions[0]!
+    const [rival, resource] = [steal['rival'] as FactionId, steal['resource'] as Resource]
+    const taken = applyExternal(secured.result, steal, registry).state
+    expect(steal.type).toBe('campaign/extort')
+    expect(resourcesHad(taken, rival, resource)).toBe(resourcesHad(secured.result.state, rival, resource) - 1)
+    expect(resourcesHad(taken, secured.faction, resource)).toBe(resourcesHad(secured.result.state, secured.faction, resource) + 1)
   })
 
   it('a Flagship attacking: red at the dice, with one for each ship and each fresh starport on the board', () => {

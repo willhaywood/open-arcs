@@ -50,6 +50,7 @@ import {
   balanced,
   conspiraciesLeft,
   conspiraciesUnscored,
+  economyOf,
   fateInfo,
   fateOf,
   fatesForSeats,
@@ -61,7 +62,9 @@ import {
   isBuilt,
   keptSafeNow,
   membersOf,
+  monopoliesInPlay,
   monopolist,
+  monopolyScrapped,
   objectiveOf,
   overlordScore,
   passageControlled,
@@ -73,7 +76,7 @@ import {
   subduedNow,
   tendedNow,
 } from '@arcs/campaign'
-import type { Act, FateActInfo, FateId, GrandTest, Standing } from '@arcs/campaign'
+import type { Act, Economy, FateActInfo, FateId, GrandTest, Standing } from '@arcs/campaign'
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 
@@ -111,9 +114,12 @@ export interface FateSheet {
   /** The side of the Doctrine card that is up, for a Believer kept for Act II. Absent for any other fate. */
   readonly doctrine?: FaithfulSide
   /**
-   * Who has each Monopoly, by its card, for a Magnate kept for Act II. Absent for any other fate.
+   * Who has each Monopoly, by its card, or that it is scrapped, for a Magnate kept for Act II or
+   * Act III. Absent for any other fate.
    */
-  readonly monopolies?: Readonly<Record<string, FactionId | undefined>>
+  readonly monopolies?: Readonly<Record<string, FactionId | 'scrapped' | undefined>>
+  /** The side of the Economy card that is up, for a Magnate kept for Act III. Absent for any other. */
+  readonly economy?: Economy
   /** The Members of the Commonwealth, for a Founder kept for Act II. Absent for any other fate. */
   readonly members?: readonly FactionId[]
   /**
@@ -225,6 +231,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
   const grand = built ? grandSheet(state, faction) : undefined
   const start = built && !(act === 3 && START[3][fate] === undefined) ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
   const faith = fate === 'believer' ? faithInForce(state) : undefined
+  const economy = economyOf(state)
   return {
     faction,
     fate,
@@ -242,9 +249,14 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     }),
     ...(fate === 'believer' ? { stack: faithfulStack(state) } : {}),
     ...(faith === undefined ? {} : { doctrine: faith.doctrine }),
-    ...(info.shared === undefined
+    ...(fate !== 'magnate' || !monopoliesInPlay(state)
       ? {}
-      : { monopolies: Object.fromEntries(MONOPOLIES.map((m) => [m.id, monopolist(state, m.resource)])) }),
+      : {
+          monopolies: Object.fromEntries(
+            MONOPOLIES.map((m) => [m.id, monopolyScrapped(state, m.resource) ? 'scrapped' : monopolist(state, m.resource)]),
+          ),
+        }),
+    ...(fate !== 'magnate' || economy === undefined ? {} : { economy }),
     ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
     ...(objectiveOf(state, faction) === undefined || NOW[fate] === undefined ? {} : { now: NOW[fate](state, faction) }),
   }

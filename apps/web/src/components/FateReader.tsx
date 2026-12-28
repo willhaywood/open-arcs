@@ -19,7 +19,9 @@
 import {
   ACT_NAME,
   CALL_FOR_ARMISTICE,
+  CLOSED_AND_OPEN_ECONOMY,
   DOCTRINAL_FAITH,
+  ECONOMY,
   FATE,
   FATE_ACTS,
   GRAND_POWER,
@@ -133,6 +135,22 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
               : `${sheet.doctrine}, until Set Doctrine turns it over`) as string | undefined,
           },
         ]),
+    // And the kept Magnate's Economy card, the side that is up. Before Act III's setup, either may
+    // be.
+    ...(info.laws?.some((law) => law.id === CLOSED_AND_OPEN_ECONOMY) !== true
+      ? []
+      : [
+          {
+            key: 'economy',
+            label: 'Economy',
+            art: fateCardArt(ECONOMY[sheet?.economy ?? 'closed'].id)!,
+            note: (sheet?.economy === undefined
+              ? 'Closed while the Magnate is a Regent, and Open while an Outlaw'
+              : `${ECONOMY[sheet.economy].name}, as the Magnate is ${sheet.economy === 'closed' ? 'a Regent' : 'an Outlaw'}`) as
+              | string
+              | undefined,
+          },
+        ]),
     // The titles one of its laws gives: the Warden's six Lords, each held with its cluster's Seat,
     // and the kept Founder's two, of which a player may lose the Member's.
     ...(info.titles ?? []).map((title) => {
@@ -180,7 +198,9 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
         art: fateCardArt(card.id)!,
         note: (holder === undefined
           ? 'for whoever has more than half of its resource in play, as the Edicts resolve'
-          : `held by ${holder}`) as string | undefined,
+          : holder === 'scrapped'
+            ? 'scrapped, out of the game'
+            : `held by ${holder}`) as string | undefined,
       }
     }),
     // The cards it gains in play, not at its setup.

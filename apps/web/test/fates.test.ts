@@ -15,8 +15,10 @@ import {
   BUNKERS_LAW,
   CAPTIVE_RELEASE,
   CALL_FOR_ARMISTICE,
+  CLOSED_AND_OPEN_ECONOMY,
   COMMONWEALTH_AMBITION,
   COMMONWEALTH_MEMBERSHIP,
+  COURT_SCRAP,
   DOCTRINAL_FAITH,
   EDENGUARD_AMBITION,
   FATE,
@@ -67,6 +69,7 @@ import {
   SPORE_GUIDES,
   SPORE_SHIPS,
   OVERLORD_SYCOPHANTS,
+  RULES_VERSION,
   ResourceSlot,
   SYCOPHANTS,
   THE_ARBITER,
@@ -317,7 +320,7 @@ describe('a fate, read off the game', () => {
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
     // Act III, for a fate not built for it yet. Every one is for Act II.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'magnate' }, objectives: {} })
+    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'pacifist' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -803,7 +806,13 @@ describe('the Magnate kept for Act II', () => {
       ['Weapon Monopoly', 'f03/f03-17.webp', open],
     ])
     // Act I's card is still theirs, and is read after them.
-    expect(faces.slice(11).map(([label]) => label)).toEqual(['Merchant League'])
+    expect(faces.slice(-1).map(([label]) => label)).toEqual(['Merchant League'])
+    // Between them, what its Act II Resolution card gives and what it sends into the Court.
+    expect(faces.slice(11, -1).map(([label]) => label)).toEqual([
+      'Prospectors',
+      ...['Material', 'Fuel', 'Weapon', 'Psionic', 'Relic'].map((r) => `${r} Cartel`),
+      ...['Extortion', 'Extortion'],
+    ])
     expect(fateFaces('magnate', undefined, 2).map((f) => f.note).filter((n) => n === open)).toHaveLength(5)
     const actOne = fateFaces('magnate', undefined, 1).map((f) => f.label)
     expect(actOne).toContain('Merchant League')
@@ -829,6 +838,53 @@ describe('the Magnate kept for Act II', () => {
     const html = sheet(magnate())
     for (const card of ['f03-18', 'f03-19', 'f03-20']) expect(html).toContain(`f03/${card}.webp`)
     expect(sheet(withCampaignState(magnate(), { laws: undefined, edicts: undefined, monopolies: undefined }))).not.toContain('f03-')
+  })
+})
+
+describe('the Magnate kept for Act III', () => {
+  /** White the Magnate with the law in force, a Regent or not, one Monopoly theirs and one scrapped. */
+  const magnate = (regents: readonly FactionId[]): GameState => {
+    const base = campaign(FOUR, 'blue')
+    const state = withCampaignState(
+      { ...base, act: 3, chapter: 2, rulesVersion: RULES_VERSION, courtCards: place(register(base.courtCards, COURT_SCRAP), ['f03-14'], COURT_SCRAP) },
+      {
+        laws: [MONOPOLY_CONSENT, WAR_PROFITEERING, CLOSED_AND_OPEN_ECONOMY],
+        edicts: [GAIN_MONOPOLIES],
+        monopolies: { Relic: 'white' },
+        fates: { red: 'overlord', yellow: 'judge', blue: 'guardian', white: 'magnate' },
+        objectives: {},
+        regents: [...regents],
+      },
+    )
+    return state
+  }
+  const shown = (state: GameState): unknown[] =>
+    fateFaces('magnate', fateSheet(state, 'white')).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
+
+  it('has its two grand ambitions, its law, the side of the Economy card that is up and the Monopolies', () => {
+    const state = magnate(['white', 'red'])
+    const sheet = fateSheet(state, 'white')!
+    expect(sheet).toMatchObject({ act: 3, objective: 'Escape the Reach, Content with Your Riches', left: undefined, economy: 'closed' })
+    expect(sheet.grand?.tests.map(({ met, why }) => [met, why])).toEqual([[true, 'the Relic Monopoly'], [false, 'the Relic Monopoly']])
+    expect(shown(state).slice(0, 5)).toEqual([
+      ['Objective', 'f03/f03-25b.webp', undefined],
+      ['Fate card', 'fate/fate03.webp', undefined],
+      ['Setup', 'f03/f03-25a.webp', undefined],
+      ['Closed & Open Economy', 'f03/f03-27.webp', 'a law in force for every player'],
+      ['Economy', 'f03/f03-26a.webp', 'Closed Economy, as the Magnate is a Regent'],
+    ])
+    const monopolies = shown(state).filter((f) => String((f as string[])[0]).endsWith('Monopoly'))
+    expect(monopolies.map((f) => (f as string[])[2])).toEqual([
+      'for whoever has more than half of its resource in play, as the Edicts resolve',
+      'scrapped, out of the game',
+      'held by white',
+      'for whoever has more than half of its resource in play, as the Edicts resolve',
+      'for whoever has more than half of its resource in play, as the Edicts resolve',
+    ])
+    expect(shown(magnate(['red']))[4]).toEqual(['Economy', 'f03/f03-26b.webp', 'Open Economy, as the Magnate is an Outlaw'])
+    // Before a game, either side may come.
+    expect(readInFull('magnate', 3)).toBe(true)
+    expect(fateFaces('magnate', undefined, 3).find((f) => f.key === 'economy')?.note).toBe('Closed while the Magnate is a Regent, and Open while an Outlaw')
   })
 })
 
@@ -1168,9 +1224,9 @@ describe('the fate reader', () => {
 
   it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
     const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('magnate')).toEqual(['f03/f03-25b.webp', 'fate/fate03.webp', 'f03/f03-25a.webp'])
+    expect(faces('pacifist')).toEqual(['f14/f14-08b.webp', 'fate/fate14.webp', 'f14/f14-08a.webp'])
     expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    for (const fate of ['magnate', 'pirate'] as const) {
+    for (const fate of ['pacifist', 'pirate'] as const) {
       const html = renderToStaticMarkup(
         createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
       )

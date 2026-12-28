@@ -87,6 +87,7 @@ import { edenguardCount, noteVault, tycoonsForbid, tycoonsForbidTax, vaultBefore
 import { revoltReady, spiritSecures } from './freedom-for-all.js'
 import { bannerLanes, bannerPower, bannersHit, hegemonPreludes, songReady } from './hegemon.js'
 import { leagueHolding, leagueLost, leagueOnDeclare } from './magnate.js'
+import { closedForbidsTax, openTaxesAgain, prospects } from './economy.js'
 import { monopolyKeeps, warProfiteering } from './monopolies.js'
 import {
   onlyWitnesses,
@@ -741,6 +742,10 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
       : (memberBuildsIn(state, faction, s) ?? buildsAtJudges(state, faction, s)),
   buildsFresh: memberBuildsFresh,
 
+  // Not a law: Prospectors, whose holder builds a city on a planet with no piece there
+  // (`economy.ts`). A player with a Flagship builds none on the map, whatever opens a slot.
+  mayBuildCityIn: prospects,
+
   /*
    * A Free starport builds ships and launches catapults for whoever controls its system (p15), and
    * for a Member of the Commonwealth where the Empire does not (`commonwealth.ts`).
@@ -800,6 +805,8 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
 
   mayTax(state, faction, city: FigureId, s) {
     const owner = parseFigureId(city).color
+    // Closed Economy bars a tax, whatever else would allow it (`economy.ts`).
+    if (closedForbidsTax(state, faction, s) === false) return false
     // Imperial Authority: any city the Empire controls, "like they are Loyal, ignoring the
     // Empire's Presence and Truce Laws". A Loyal city is taxed without controlling its system.
     if (authorityReaches(state, faction, s)) return true
@@ -827,9 +834,14 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
     return array || fief ? true : undefined
   },
 
-  // Not a law: Ire of the Keepers, on a Relic planet its holder does not control (`redeemer.ts`),
-  // and Ire of the Tycoons, on a Material or Fuel planet (`guardian.ts`).
-  mayTaxLoyal: (state, faction, s) => ireForbidsTax(state, faction, s) ?? tycoonsForbidTax(state, faction, s),
+  // Closed Economy, in a system the Empire controls (`economy.ts`). And not a law: Ire of the
+  // Keepers, on a Relic planet its holder does not control (`redeemer.ts`), and Ire of the Tycoons,
+  // on a Material or Fuel planet (`guardian.ts`).
+  mayTaxLoyal: (state, faction, s) =>
+    closedForbidsTax(state, faction, s) ?? ireForbidsTax(state, faction, s) ?? tycoonsForbidTax(state, faction, s),
+
+  // Open Economy: a player's own cities, and for the Magnate anyone's (`economy.ts`).
+  taxesAgain: openTaxesAgain,
 
   /*
    * Imperial Authority: "(Don't take Captives.)" That is said of the tax the card allows. Where

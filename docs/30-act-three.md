@@ -1,6 +1,6 @@
 # 30. Act III: the frame, the eight "C" fates, and the end of the campaign
 
-Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L10 are built, on their defaults
+Status: **proposed 2026-12-23**. PRs T1 to T3, C2 to C8 and L1 to L11 are built, on their defaults
 (4.12).
 The decisions of section 1 and the rulings of section 9 are open for the project owner, and each has
 a default, so no work waits on them. A design for the implementation sessions. It follows
@@ -1122,6 +1122,40 @@ Commonwealth stays in `commonwealth.ts`:
 - **Saves:** `consume-lore-setup.json`, `consume-lore-lore.json`, `consume-lore-golem.json`,
   `consume-lore-guild.json`, `consume-lore-court.json`, `consume-lore-crisis.json` and
   `consume-lore-secured.json`: games of three with no option.
+
+**PR L11** (rules version 55), the Magnate, in `economy.ts`, with Extortion in `extortion.ts`. The
+Monopolies stay in `monopolies.ts`:
+
+- **The steps after a scoring are a chain.** The Magnate's and the Redeemer's (C2) can fall in one
+  chapter, and each may ask. They come in turn order, and the first to ask goes on to the next
+  (`campaign/after-scoring`). With one such step it goes straight on to the check for a winner, as
+  before, so older journals replay.
+- **What goes with a Monopoly** is `resourcesHeld` (`held.ts`), which the Redeemer's Relics now use
+  too: every token of the type that counts toward the player's ambitions, by where it is. The
+  tokens leave the tracker, so Gain Monopolies' total falls with them.
+- **With one Monopoly the scrap asks nothing**, and the log says how many went from where.
+- **A scrapped Monopoly** is one whose card is in the scrap. Gain Monopolies passes over it, and its
+  supply is anyone's once more. The failed side of the Resolution card scraps them the same way.
+- **Closed Economy bars, and allows nothing.** It is the first test in both of the tax hooks, so
+  Imperial Authority and Feudal Law do not get past it. "The Empire controls" is a fresh Imperial
+  ship there, though a Regent commands the fleet on their turn.
+- **Open Economy** is a hook of its own, `taxesAgain`, which the Tax and Living Structures both
+  read. "Their own" is a player's own cities. A city they tax as if it were theirs is taxed once a
+  turn.
+- **A city at a gate** (Gate Stations) has several types, and any one's Monopoly will do.
+- **Prospectors** is a hook too, `mayBuildCityIn`: at any planet whose Monopoly its holder does not
+  have, a city, and nothing else, in a free slot or as a Cloud City. It is built damaged under a
+  Rival's control, as any building is.
+- **Extortion's Crisis** counts what counts toward ambitions, a Monopoly's supply included, and
+  takes only what its owner could spend. Frozen resources stay. Its steal is any other, frozen ones
+  included.
+- **On the screen:** the side of the Economy card that is up is a button by the map, under Martial
+  Law's. The map's hover names whom Closed Economy keeps from a city. The Monopoly to scrap is a
+  window with each card and what goes with it, and the chapter report opens after the answer.
+- **Saves:** `content-riches-setup.json`, `content-riches-scrap.json`, `content-riches-closed.json`,
+  `content-riches-open.json` and `content-riches-prospect.json`, games of two, and
+  `content-riches-crisis.json` and `content-riches-secured.json`, games of three with the objective
+  of Act II failed. All have no option.
 
 ## 5. The Act II Resolution cards
 

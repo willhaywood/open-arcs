@@ -46,6 +46,7 @@ import {
   lawInForce,
   monopoliesInPlay,
   monopolist,
+  monopolyScrapped,
   placedConspiracies,
   guildSupremacy,
   warProfiteering,
@@ -87,6 +88,7 @@ import { CommonwealthMark } from './CommonwealthMark.js'
 import { Conspiracy, conspiracyTip, seesConspiracies } from './Conspiracy.js'
 import { FateReader } from './FateReader.js'
 import { Ideal } from './Ideal.js'
+import { EconomyPanel } from './Economy.js'
 import { GuildSupremacyPanel } from './GuildSupremacy.js'
 import { MartialLawPanel } from './MartialLaw.js'
 import { StandingCard, StandingFlag } from './Standing.js'
@@ -196,6 +198,9 @@ const upper = (text: string): string => text.charAt(0).toUpperCase() + text.slic
 
 /** A resource's Monopoly in words: who has it, or how near anyone is to it. */
 export function monopolyTip(state: GameState, resource: Resource): string {
+  if (monopolyScrapped(state, resource)) {
+    return `The ${resource} Monopoly is scrapped, so nobody can have it. What players still have of it goes back to an ordinary supply when spent. Click to read the card.`
+  }
   const holder = monopolist(state, resource)
   const shares = state.factions.flatMap((f) => {
     const n = resourcesHad(state, f, resource)
@@ -534,7 +539,8 @@ export function AmbitionTrack({
   /*
    * The Empire sheet's door, in Imperial purple as on the First Regent's standing tag. It was a
    * toolbar button; down here it costs the header nothing (docs/10 section 2ca). Under it, while
-   * the law is in force, is the reminder card of Martial Law, and of Guild Supremacy.
+   * the law is in force, is the reminder card of Martial Law, and of Guild Supremacy, and the
+   * Magnate's Economy card.
    */
   const empire =
     onEmpire === undefined ? null : (
@@ -544,6 +550,7 @@ export function AmbitionTrack({
         </button>
         <MartialLawPanel state={state} />
         <GuildSupremacyPanel state={state} />
+        <EconomyPanel state={state} />
       </>
     )
 

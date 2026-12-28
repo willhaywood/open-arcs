@@ -120,8 +120,8 @@ function table(players: number, rulesVersion?: number): GameState {
     ruleChain: [...r.state.ruleChain, 'test-terminal'],
   }
   return withCampaignState(state, {
-    // Yellow and White have fates with no grand ambitions, whose Power would be beside the tested.
-    fates: { ...campaignState(state).fates, red: 'hegemon', yellow: 'survivalist', white: 'naturalist' },
+    // The others have fates with no grand ambitions, whose Power would be beside the tested.
+    fates: { ...campaignState(state).fates, red: 'hegemon', yellow: 'survivalist', blue: 'guardian', white: 'naturalist' },
     objectives: {},
     regents: [],
     firstRegent: undefined,

@@ -15,7 +15,7 @@
  * system is the First Regent's on anyone's turn (law 14), which is `scoring`.
  *
  * Regents Martial Law keeps from that command are `barred`, so that the hover can say why they have
- * none.
+ * none. And those Closed Economy keeps from taxing a city here are `untaxed`.
  *
  * In a cluster with one of the Warden's Seats, its Lord and their Vassals are shown too: who may
  * tax any city there, and whose attacks on whom provoke Outrage. And whether a Feast Day keeps the
@@ -30,6 +30,7 @@ import {
   DEAD_LIVE,
   barredFrom,
   campaignState,
+  closedTo,
   commandersOf,
   controls,
   feastOn,
@@ -59,6 +60,8 @@ export interface SystemControl {
   readonly commanders: readonly FactionId[] | undefined
   /** The regents with a piece here whom Martial Law keeps from it, where there are any. */
   readonly barred: readonly FactionId[] | undefined
+  /** Whom Closed Economy keeps from taxing a city here, where a city stands and there are any. */
+  readonly untaxed: readonly FactionId[] | undefined
   /**
    * In an Imperial system: who controls it for ambitions, objectives and events, the First Regent,
    * or `null` with none. Elsewhere that is the controller, and this is `undefined`.
@@ -104,6 +107,8 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
   const { cluster } = system(s)
   const lord = lordOf(state, cluster)
   const barred = campaign ? barredFrom(state, s) : []
+  const city = here.some((id) => parseFigureId(id).piece === 'City')
+  const untaxed = campaign && city ? state.factions.filter((f) => closedTo(state, f, s) !== undefined) : []
   const { passages } = campaignState(state)
   const dead = passages === undefined ? [] : contentsOf(state.figures, DEAD_LIVE).map((id) => parseFigureId(id).color)
   return {
@@ -115,6 +120,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     imperial,
     commanders: campaign && present(state, 'empire', s) ? commandersOf(state, s) : undefined,
     barred: barred.length > 0 ? barred : undefined,
+    untaxed: untaxed.length > 0 ? untaxed : undefined,
     scoring: imperial ? (state.factions.find((f) => controls(state, f, s)) ?? null) : undefined,
     fief: lord === undefined ? undefined : { lord, vassals: vassalsIn(state, cluster), feast: feastOn(state) },
     passage:

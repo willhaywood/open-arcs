@@ -68,6 +68,7 @@ import {
   nextFateOf,
   notApplied,
   objectiveOf,
+  resolutionApplies,
   resolutionOf,
   warProfiteering,
   weaponsHeld,
@@ -673,8 +674,9 @@ describe('the Resolution card (f03-21)', () => {
     ])
   })
 
-  it("is told and not applied, as its cards are Act III's", () => {
-    expect(notApplied('magnate', 2)).toBe('not applied yet, as its cards are not built')
+  it('is applied from the version that built Act III, and only told before it (`economy.test.ts`)', () => {
+    expect([54, 55].map((version) => resolutionApplies('magnate', 2, version))).toEqual([false, true])
+    expect(notApplied('magnate', 2)).toBe('not applied, as this game began before its cards were built')
   })
 })
 

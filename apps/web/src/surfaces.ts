@@ -571,6 +571,10 @@ const MODAL = [
   'campaign/redeemer-cartel-first',
   'campaign/redeemer-first',
   'campaign/redeemer-scrap',
+  // Campaign: the Monopoly the Magnate scraps after a scoring, drawn as the cards with what goes
+  // with each (`economy.ts`); and what a player who secured Extortion steals, drawn as the tokens.
+  'campaign/scrap-monopoly',
+  'campaign/extort',
   /*
    * Campaign: the Caretaker's two grand ambitions (`consume-lore.ts`), asked once the declared ones
    * are scored: the lore card to scrap, drawn as the cards, and the Golem, drawn as the tokens. And

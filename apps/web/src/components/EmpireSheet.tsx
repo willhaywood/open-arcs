@@ -16,6 +16,7 @@
 import {
   ADVOCATES_DEMAND,
   CALL_FOR_ARMISTICE,
+  CLOSED_AND_OPEN_ECONOMY,
   CAMPAIGN_MODULE,
   DOCTRINAL_FAITH,
   DOMINANT_FAITH,
@@ -69,6 +70,7 @@ import { colorOf, textOn } from '../theme.js'
 import { ArtZoom } from './ArtZoom.js'
 import type { ArtCard } from './ArtZoom.js'
 import { FateReader } from './FateReader.js'
+import { economyNote } from './Economy.js'
 import { guildSupremacyNote } from './GuildSupremacy.js'
 import { martialLawNote } from './MartialLaw.js'
 
@@ -129,11 +131,11 @@ export function EmpireSheetBody({
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
   // Resolution card, Seats & Fiefs and Feudal Law by the Warden's setup, and Partisan Seizing,
   // Doctrinal Faith, War Profiteering and the Commonwealth's two by the setups of a Partisan, a
-  // Believer, a Magnate and a Founder kept for Act II, and Martial Law, Breaking the Faith and
-  // Feudal Courts by those of an Admiral, a Believer and a Warden kept for Act III. The Believer's
-  // Dominant Faith goes over Doctrinal Faith, and is shown in its place. A kept Advocate's Guild
-  // Negotiations, a kept Caretaker's Knowledge Set Free and a kept Magnate's Monopoly Consent are
-  // held with them, and are cards for the Summit.
+  // Believer, a Magnate and a Founder kept for Act II, and Martial Law, Breaking the Faith, Feudal
+  // Courts and Closed & Open Economy by those of an Admiral, a Believer, a Warden and a Magnate
+  // kept for Act III. The Believer's Dominant Faith goes over Doctrinal Faith, and is shown in its
+  // place. A kept Advocate's Guild Negotiations, a kept Caretaker's Knowledge Set Free and a kept
+  // Magnate's Monopoly Consent are held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => f.kept?.summits ?? [])
   const inForce = held.laws ?? []
@@ -446,6 +448,7 @@ export function EmpireSheetBody({
               kind: l.kind,
               ...(l.id === MARTIAL_LAW ? { note: martialLawNote(state) } : {}),
               ...(l.id === GUILD_SUPREMACY ? { note: guildSupremacyNote(state) } : {}),
+              ...(l.id === CLOSED_AND_OPEN_ECONOMY ? { note: economyNote(state) } : {}),
             }),
           )}
           {doctrine === undefined

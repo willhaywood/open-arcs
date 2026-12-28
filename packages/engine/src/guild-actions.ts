@@ -64,7 +64,7 @@ import {
   hasLore,
 } from './lore.js'
 import { riflesSources } from './rules/battle.js'
-import type { FactionId, SystemId } from './ids.js'
+import type { FactionId, FigureId, SystemId } from './ids.js'
 import { countResource, slotCapacity } from './resources.js'
 import type { Resource } from './resources.js'
 import type { GameState } from './state.js'
@@ -234,14 +234,18 @@ export const GUILD_ALTS: readonly GuildAlt[] = [
  * visibly distinct — they are held differently, and only lore is part of the variant. They are
  * unioned at lookup, so an action's menu shows both without either table knowing about the other.
  */
-/** Your cities that have not already been taxed this turn — what Nurture can act on. */
+/** Whether `city` was taxed this turn and may not be again, by a mode's leave (`taxesAgain`). */
+export const taxedAlready = (state: GameState, faction: FactionId, city: FigureId): boolean =>
+  state.taxedThisTurn.includes(city) && state.hooks.taxesAgain?.(state, faction, city) !== true
+
+/** Your cities that may still be taxed this turn — what Nurture can act on. */
 export function taxableCities(state: GameState, faction: FactionId): readonly string[] {
   const out: string[] = []
   for (const s of state.board.systems) {
     if (planetResource(state, s) === undefined || state.hooks.mayTaxLoyal?.(state, faction, s) === false) continue
     for (const id of contentsOf(state.figures, Location.system(s))) {
       const f = parseFigureId(id)
-      if (f.color === faction && f.piece === 'City' && !state.taxedThisTurn.includes(id)) out.push(id)
+      if (f.color === faction && f.piece === 'City' && !taxedAlready(state, faction, id)) out.push(id)
     }
   }
   return out

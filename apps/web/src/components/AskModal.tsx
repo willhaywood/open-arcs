@@ -33,14 +33,26 @@
  * rather than vanishing. Draggable like every console dialog.
  */
 
-import { FATE, SET_LAY_DOCTRINE, demandCards, edictInForce, faithInForce, fateInfo, giveable, heroOutrages, tiedForFirst } from '@arcs/campaign'
+import {
+  FATE,
+  MONOPOLIES,
+  SET_LAY_DOCTRINE,
+  demandCards,
+  edictInForce,
+  faithInForce,
+  fateInfo,
+  giveable,
+  heroOutrages,
+  resourcesHeld,
+  tiedForFirst,
+} from '@arcs/campaign'
 import type { Act, FateId } from '@arcs/campaign'
 import { FACTION_IDS, Location, colorWord, contentsOf, courtCard, parseFigureId, parseResourceToken, pieceName, withArticle } from '@arcs/engine'
-import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece } from '@arcs/engine'
+import type { Action, ColorId, Continue, FactionId, FaithfulSide, GameState, Piece, Resource } from '@arcs/engine'
 import { Fragment, useState } from 'react'
 
 import { asset } from '../assets.js'
-import { POLICY_ART, TITLE_ART, doctrineArt, empireArt, fateArt } from '../campaign-art.js'
+import { POLICY_ART, TITLE_ART, doctrineArt, empireArt, fateArt, fateCardArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
 import { tokenArt } from '../golems.js'
 import { useModalDrag } from '../modal-drag.js'
@@ -62,6 +74,7 @@ const TILE_TYPES = [
   'campaign/liaison-take',
   'campaign/hero-clear',
   'campaign/redeemer-scrap',
+  'campaign/extort',
 ]
 const CARD_TYPES = [
   'vox/steal-guild',
@@ -148,6 +161,8 @@ const TITLES: Record<string, string> = {
   'campaign/chaos-join': 'Command Chaos',
   'campaign/redeemer-cartel-first': 'After scoring',
   'campaign/redeemer-scrap': 'Shatter the Relics',
+  'campaign/scrap-monopoly': 'After scoring',
+  'campaign/extort': 'Extortion',
   'campaign/arbiter-give': 'The Arbiter',
   'campaign/conspiracy-place': 'Conspiracies',
   'campaign/conspirator-card': 'Conspiracies',
@@ -203,6 +218,39 @@ export function GolemPicks({ state, picks }: { state: GameState; picks: readonly
             <img className={ring} src={src} alt="" />
             <span>{label}</span>
           </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * The Magnate's Monopolies after a scoring, one of which goes: each card, with every resource of
+ * its type they would scrap with it, by where it is.
+ */
+export function MonopolyPicks({ state, magnate, picks }: { state: GameState; magnate: FactionId; picks: readonly Action[] }): JSX.Element {
+  return (
+    <div className="am-cards">
+      {picks.map((a) => {
+        const resource = a['resource'] as Resource
+        const { id, name } = MONOPOLIES.find((m) => m.resource === resource)!
+        const held = new Map<string, number>()
+        for (const { place, tokens } of resourcesHeld(state, magnate, resource)) {
+          held.set(place, (held.get(place) ?? 0) + tokens.length)
+        }
+        const all = [...held.values()].reduce((sum, n) => sum + n, 0)
+        return (
+          <div key={id} className="am-card-slot">
+            <img src={fateCardArt(id)!} alt={name} />
+            <button type="button" className="am-act" title={named(String(a['label'] ?? ''))} onClick={() => store.apply(a)}>
+              Scrap it
+            </button>
+            <span className="am-closed">
+              {all === 0
+                ? `You have no ${resource}`
+                : `And ${all} ${resource}: ${[...held].map(([place, n]) => `${n} from ${place.replace('their', 'your')}`).join(', ')}`}
+            </span>
+          </div>
         )
       })}
     </div>
@@ -419,6 +467,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   const guesses = cont.actions.filter((a) => a.type === 'campaign/foil-guess')
   const courts = cont.actions.filter((a) => a.type === 'campaign/court-token')
   const levies = cont.actions.filter((a) => a.type === 'campaign/levy')
+  const monopolies = cont.actions.filter((a) => a.type === 'campaign/scrap-monopoly')
   const trades = cont.actions.filter((a) => a.type === 'action/trade')
   const policies = cont.actions.filter((a) => POLICY_TYPES.includes(a.type))
   // The fate kept at setup, and the fate for the next act chosen at an Intermission: both drawn as the cards.
@@ -440,6 +489,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
       !guesses.includes(a) &&
       !courts.includes(a) &&
       !levies.includes(a) &&
+      !monopolies.includes(a) &&
       !trades.includes(a) &&
       !policies.includes(a) &&
       !fates.includes(a) &&
@@ -450,7 +500,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   )
 
   // An ask with none of the drawn families is titled by its first plain option.
-  const first = tiles[0] ?? cards[0] ?? golems[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? courts[0] ?? levies[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
+  const first = tiles[0] ?? cards[0] ?? golems[0] ?? demands[0] ?? answers[0] ?? doctrines[0] ?? gifts[0] ?? conspiracies[0] ?? guesses[0] ?? courts[0] ?? levies[0] ?? monopolies[0] ?? trades[0] ?? policies[0] ?? fates[0] ?? leave ?? join ?? others[0]
   const lay = doctrines.length > 0 && edictInForce(state, SET_LAY_DOCTRINE)
   const title = first === undefined ? 'Choose' : lay ? 'Set Lay Doctrine' : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
@@ -638,6 +688,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         {guesses.length > 0 ? <ConspiracyGuess state={state} guesses={guesses} /> : null}
         {courts.length > 0 ? <CourtTokenPick state={state} picks={courts} /> : null}
         {levies.length > 0 ? <LevyPick state={state} picks={levies} /> : null}
+        {monopolies.length > 0 ? <MonopolyPicks state={state} magnate={cont.faction} picks={monopolies} /> : null}
 
         {trades.length > 0 ? (
           <div className="am-trades">

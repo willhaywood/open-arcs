@@ -233,6 +233,23 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
           ))}
         </div>
       ) : null}
+      {control.untaxed !== undefined ? (
+        // Campaign: why a Regent cannot tax the city here, for want of its type's Monopoly.
+        <div className="sys-tip-row">
+          <span className="sys-tip-label stacked">
+            Closed
+            <br />
+            Economy:
+            <br />
+            no Tax
+          </span>
+          {control.untaxed.map((f) => (
+            <span key={f} className="sys-tip-count dim">
+              <Mark color={f} />
+            </span>
+          ))}
+        </div>
+      ) : null}
       {control.passage !== undefined ? (
         // Campaign: the Gate Wraith's Twisted Passage, by the event die, and the ships to return to
         // it.

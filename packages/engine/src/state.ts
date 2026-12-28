@@ -115,6 +115,12 @@ export interface RuleHooks {
    */
   readonly mayBuildIn?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
   /**
+   * Whether `faction` may build a city on the planet in `system` with no piece of its own there,
+   * and only a city: in an empty building slot, or outside them where a lore card allows it. The
+   * campaign's Prospectors. With no answer, it may not.
+   */
+  readonly mayBuildCityIn?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
+  /**
    * Whether a `piece` that `faction` builds in `system` is fresh even where another color controls
    * it, `starport` being the one a ship is built at. The campaign's Commonwealth Membership, by a
    * Free building. With no answer, it is damaged there (rulebook 7.2.2).
@@ -139,6 +145,11 @@ export interface RuleHooks {
    * Relic planet its holder does not control. With no answer, they may.
    */
   readonly mayTaxLoyal?: (state: GameState, faction: FactionId, system: SystemId) => boolean | undefined
+  /**
+   * Whether `faction` may tax `city`, its own or another's, though it was taxed already this turn.
+   * The campaign's Open Economy. With no answer, each city is taxed once a turn.
+   */
+  readonly taxesAgain?: (state: GameState, faction: FactionId, city: FigureId) => boolean | undefined
   /**
    * Whether taxing a rival's city takes one of its owner's agents captive. Base: yes. Asked only
    * of a city whose owner is a player.
