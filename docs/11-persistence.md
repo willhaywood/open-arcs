@@ -437,6 +437,16 @@ takes the first. Guild Struggle no longer offers a card Keeper's Solidarity keep
 longer offers a resource for one of its own type. And Nurture is offered for a city taxed already
 under Warlord's Cruelty.
 
+Version 62 puts two campaign rules right. A player with no slot open makes room for a Golem that an
+Unstable card or Stone-Speakers gives them, where they did not take it. And Transfer Asset gives a
+resource from the Pirate Hoard or the Well of Empathy ([23](23-campaign-separate-mode.md) section
+16), which changes what a forced one costs. A game under 61 or before keeps what it had, and the
+base game has neither.
+
+Three fixes made with them took no version. Empath's Vision's rerolls of the event dice, and "Only
+Imperial ships" on a run's later legs, are further options at questions already asked. The Cancel
+below also gives back a Golem or a Guild card spent in the Prelude.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes
@@ -455,6 +465,12 @@ Cancel returns to that. It is kept only until the next Prelude menu, and only fo
 so an old journal's purchases replay as they did. In the same change those two lore cards offer each
 kind of piece in the pile, where they offered the first alone. A journal records the piece it
 returned, so that took no version either.
+
+A Golem spent (`campaign/golem-spend`) and a Guild card discarded for its Prelude action
+(`turn/prelude-guild`) came to be marked later, in the same way. The Cancel is there while the
+action has only asked: for a Guild card, at Farseers' picks, at the system or the first gate for
+its ships, and at Gatekeepers' choice of gates. A Guild card whose action asks nothing has done it
+at once, so it has none.
 
 Nor did Farseers' swap with an empty hand (PR #186, docs/20 A3). It is no longer offered, and the
 question it led to, which had no options, is passed over. No journal can hold anything after it, so

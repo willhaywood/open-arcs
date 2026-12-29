@@ -18,7 +18,8 @@
  * Imperial Officers' holder ignores the Movement Law (`admiral.ts`): any number of Imperial ships
  * come along, and Imperial ships move with no Loyal ship at all. That second move is this module's
  * own, offered beside the holder's fleets on a Move. Its opening leg is made here, catapult
- * included, and further legs go by the base rules' catapult, as a fleet's do.
+ * included, and further legs go by the base rules' catapult, as a fleet's do. On a later leg of a
+ * mixed run the Imperial ships with it may go on alone, and the holder's own stay (`withRunOnly`).
  *
  * A regent Martial Law binds (`control.ts`) moves no Imperial ships, and is not asked.
  *
@@ -28,7 +29,6 @@
  */
 
 import {
-  BACK,
   Continue as C,
   Location,
   StandardActionsModule,
@@ -48,7 +48,7 @@ import { blightAlone, performWithBlight } from './blight-move.js'
 import { performWithJudges } from './chosen-move.js'
 import { commandsFleet } from './control.js'
 import { flagshipSystem } from './flagship.js'
-import { FLAGSHIP_MOVE, performFlagshipMove } from './flagship-move.js'
+import { FLAGSHIP_MOVE, beforeTheWayOut, performFlagshipMove } from './flagship-move.js'
 import { lanesFrom, overdrivePort, passageEnds } from './passages.js'
 import { isRegent, withCampaignState } from './state.js'
 import { performWithWitnesses, witnessesAlone } from './witness-move.js'
@@ -201,6 +201,10 @@ export function escortAsk(state: GameState, moving: Action): Continue | undefine
     if (ways === undefined) options.push(Escort(faction, to, n, moving))
     else for (const d of ways) options.push(Escort(faction, to, n, moving, d))
   }
+  // A run of one ship is asked no "how many?", so its Imperial ships are sent on alone from here.
+  if (any && moving['escort'] !== undefined && (moving['group'] as readonly FigureId[]).length === 1) {
+    options.push(RunOnly(faction, from, to, pool, moving['then'] as Action))
+  }
   return C.ask(faction, options, any ? `Imperial ships to ${to}` : `Imperial ships to ${to} — one for each of your own`)
 }
 
@@ -297,7 +301,24 @@ export function performRegentMove(state: GameState, action: Action): RuleResult 
 export function performRunOn(state: GameState, action: Action): RuleResult | undefined {
   const escort = action['escort'] as readonly FigureId[] | undefined
   if (escort === undefined) return undefined
-  return carrying(StandardActionsModule.perform(state, action), escort)
+  return withRunOnly(state, action, carrying(StandardActionsModule.perform(state, action), escort))
+}
+
+/**
+ * A mixed run's "how many?", where Imperial Officers' holder may send its Imperial ships on alone
+ * and leave their own at the gate, as `withImperialOnly` does on the opening leg. A run of one ship
+ * is asked no "how many?", and has the same choice in its escort question (`escortAsk`).
+ */
+function withRunOnly(state: GameState, action: Action, base: RuleResult): RuleResult {
+  const faction = action['faction'] as FactionId
+  const from = originOf(state, action)
+  const c = base.continue
+  if (c.kind !== 'ask' || from === undefined || !escortsAny(state, faction)) return base
+  const run = action['escort'] as readonly FigureId[]
+  const pool = imperialShipsAt(state, from).filter((id) => run.includes(id))
+  if (pool.length === 0) return base
+  const only = RunOnly(faction, from, action['to'] as SystemId, pool, action['then'] as Action)
+  return { ...base, continue: { ...c, actions: beforeTheWayOut(c.actions, only) } }
 }
 
 // --- Imperial ships alone ----------------------------------------------------------------------
@@ -360,6 +381,8 @@ const ImperialPick = (faction: FactionId, from: SystemId, to: SystemId, then: Ac
   ...(only ? { only: true } : {}),
 })
 
+const ONLY_IMPERIAL = 'Only Imperial ships'
+
 /**
  * For the `moveExtras` hook: the holder's moves of Imperial ships alone, from each system with
  * Imperial ships and none of the holder's own. Where the holder has ships, the same move is offered
@@ -399,19 +422,24 @@ export function withImperialOnly(state: GameState, action: Action, base: RuleRes
   if (imperialShipsAt(state, from).length === 0) return base
   const only: Action = {
     ...ImperialPick(faction, from, action['to'] as SystemId, action['then'] as Action, true),
-    label: 'Only Imperial ships',
+    label: ONLY_IMPERIAL,
   }
-  const actions = base.continue.actions
-  const out = actions.findIndex((a) => a.type === 'action/skip' || a.type === BACK)
-  const at = out === -1 ? actions.length : out
-  return {
-    state: base.state,
-    continue: { ...base.continue, actions: [...actions.slice(0, at), only, ...actions.slice(at)] },
-  }
+  return { state: base.state, continue: { ...base.continue, actions: beforeTheWayOut(base.continue.actions, only) } }
 }
 
-/** How many Imperial ships go. */
+/** The same on a later leg of a mixed run: `group` is the Imperial ships still with it. */
+const RunOnly = (faction: FactionId, from: SystemId, to: SystemId, group: readonly FigureId[], then: Action): Action => ({
+  ...ImperialPick(faction, from, to, then, true),
+  group,
+  label: ONLY_IMPERIAL,
+})
+
+/** How many Imperial ships go. Those of a run go on by the base rules' catapult, which asks it. */
 export function offerImperialCount(state: GameState, action: Action): RuleResult {
+  if (action['group'] !== undefined) {
+    const { faction, to, group, then } = action
+    return { state, continue: C.then({ type: 'action/move-more', faction, to, group, then }) }
+  }
   const faction = action['faction'] as FactionId
   const from = action['from'] as SystemId
   const to = action['to'] as SystemId

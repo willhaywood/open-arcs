@@ -9,6 +9,7 @@ import {
   BLIGHT_SOCIETY,
   CardLocation,
   CourtPile,
+  EMPATHS_VISION,
   GALACTIC_RIFLES,
   Location,
   PSIONIC_LIAISONS,
@@ -542,6 +543,24 @@ describe('Seed', () => {
     const placed = answered(r, (a) => a['system'] === gate)
     expect([blight(placed.state, gate), stopped(placed)]).toEqual([[0, 1], true])
     expect(placed.state.log.slice(-1)).toEqual([`red placed a damaged Blight in ${gate}`])
+  })
+
+  it("is rolled again with Empath's Vision, once, and not after an agent is returned", () => {
+    const base = influencing(tending(), 1)
+    const state: GameState = {
+      ...base,
+      lores: { ...base.lores, red: [...(base.lores['red'] ?? []), EMPATHS_VISION] },
+      declared: [{ ambition: 'Empath', marker: { high: 5, low: 3 } }] as unknown as GameState['declared'],
+    }
+    const [r] = seeding(state)
+    expect(offered(r).at(-1)).toBe('campaign/seed-reroll')
+    expect(offered(answered(r, (a) => a.type === 'campaign/seed-change'))).not.toContain('campaign/seed-reroll')
+    const next = answered(r, (a) => a.type === 'campaign/seed-reroll')
+    const now = roll(r.state.rng, 6)[0]
+    expect(next.state.log.at(-1)).toBe(`red rolled ${now} for Seed again (Empath's Vision)`)
+    expect(actions(next).filter((a) => a.type === 'campaign/seed-place').map((a) => a['system'])).toEqual(inCluster(state, now))
+    expect(offered(next)).not.toContain('campaign/seed-reroll')
+    expect(offered(seeding({ ...state, declared: [] })[0])).not.toContain('campaign/seed-reroll')
   })
 
   it('changes the roll by 1, either way and round, for each agent returned from the Court', () => {

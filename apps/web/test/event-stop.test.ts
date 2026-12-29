@@ -129,6 +129,18 @@ describe('the stop\'s surface', () => {
   })
 })
 
+describe("Empath's Vision's rerolls", () => {
+  it('are buttons beside Continue at the stop after the dice, on the same surface', () => {
+    const rerolls = ['event', 'number', 'both'].map(
+      (dice): Action => ({ type: 'campaign/event-reroll', faction: ROLL.roller, dice, from: 'event', then: THEN, label: `roll ${dice}` }),
+    )
+    const cont: Ask = { ...stop(), actions: [...stop().actions, ...rerolls] }
+    expect(surfaceFor(cont)).toBe('event')
+    const html = drawn(at({ kind: 'roll', from: 'event', struck: [], quiet: [], fate: [], vox: [] }), cont)
+    for (const label of ['roll event', 'roll number', 'roll both', 'Continue']) expect(html).toContain(`>${label}</button>`)
+  })
+})
+
 describe('reading a step', () => {
   it('a step is on show only while the question is to go on from it', () => {
     const state = at({ kind: 'court', card: 'cc13', slot: 1, lines: [], systems: [] })
@@ -649,8 +661,8 @@ describe('a game through the store', () => {
     }
     expect(stops).toBeGreaterThan(8)
     // The Fate Crisis is the Magnate's, who is at every one of these tables. A table of four goes on
-    // into Act II, whose setup places Blight.
-    expect([...kinds].sort()).toEqual(['act-blight', 'blight', 'court', 'edict', 'fate', 'roll'])
+    // into Act II, whose setup places Blight, and one secures Planet-Eater Loose.
+    expect([...kinds].sort()).toEqual(['act-blight', 'blight', 'court', 'edict', 'fate', 'roll', 'subdue'])
   })
 
   it('an undo from a stop takes the step back with it', () => {

@@ -647,7 +647,7 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         {step?.kind === 'act-blight' ? <ActBlightStep state={state} step={step} /> : null}
       </div>
       <div className="es-foot">
-        {/* Empath's Vision's reroll, on Planet-Eater Loose's roll. Nothing else is offered beside going on. */}
+        {/* Empath's Vision's rerolls. Nothing else is offered beside going on. */}
         {others.map((a, i) => (
           <button key={`o${i}`} className="ghost" onClick={() => store.apply(a)}>
             {String(a['label'] ?? a.type)}

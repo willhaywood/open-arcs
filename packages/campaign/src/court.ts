@@ -568,7 +568,7 @@ export function performCouncilCrises(state: GameState, action: Action): RuleResu
     },
     { lastEvent: { chapter: state.chapter, round: state.round, roller, outcome: 'crises', cluster, symbol } },
   )
-  return pauseOnRoll(next, 'council', { type: 'campaign/crises', then: action['then'] as Action })
+  return pauseOnRoll(next, 'council', action['then'] as Action)
 }
 
 export function performCouncilEdicts(state: GameState, action: Action): RuleResult {
@@ -1242,7 +1242,7 @@ export function performVoxTrigger(state: GameState, action: Action): RuleResult 
     case UNSTABLE_WARRIOR:
       // Its Golem gone, the card goes from the discard the secure left it in to the scrap.
       if (golemGone(state, card)) return { state: scrapUnstable(state, card), continue: C.then(then as Action) }
-      return { state: unstableSecured(state, faction, card), continue: C.then(done(faction, card, then)) }
+      return unstableSecured(state, faction, card, done(faction, card, then))
     case PLOT_TO_KIDNAP:
       return { state: kidnapSecured(state, faction), continue: C.then(done(faction, card, then)) }
     case IMPERIAL_DEFECTORS:

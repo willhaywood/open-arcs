@@ -18,7 +18,7 @@
  *     The card stays in the Court.
  *   - **When Secured**: "Flip the Golem to Awake and take it. Discard this card." It is taken where
  *     Stone-Speakers takes a Golem: onto the Golem Hearth for its holder, else to an empty slot.
- *     With no room it is flipped and not taken. The base rules then discard the card.
+ *     With no slot open the player makes room for it. The base rules then discard the card.
  */
 
 import {
@@ -35,7 +35,7 @@ import {
   destroyedHome,
   heldTokens,
   move,
-  openSlots,
+  overflowThen,
   parseFigureId,
   register,
   slotsOf,
@@ -45,7 +45,7 @@ import {
 } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
-import { HEARTH, golemGate, golemName, golemToken, golemsHeld, golemsInPlay, hasHearth, setAwake } from './caretaker.js'
+import { HEARTH, golemGate, golemName, golemTakenTo, golemToken, golemsHeld, golemsInPlay, setAwake } from './caretaker.js'
 import type { GolemKind } from './caretaker.js'
 import { COURT_SCRAP, list } from './effects.js'
 import { boardPieces, isShiplike, slotLabel } from './flagship.js'
@@ -246,19 +246,25 @@ function warriorCrisis(state: GameState, holder: FactionId): GameState {
 /**
  * When Secured: "Flip the Golem to Awake and take it." The securer who has it already flips it.
  * Taken onto the Golem Hearth by its holder, else to an empty slot, as Stone-Speakers takes one.
+ * With none open they make room for it before `then`, the card's disposal.
  */
-export function unstableSecured(state: GameState, faction: FactionId, card: string): GameState {
+export function unstableSecured(state: GameState, faction: FactionId, card: string, then: Action): RuleResult {
   const name = courtCard(card).name
   const golem = golemOf(card)
   const holder = holderOf(state, golem)
   const woke = setAwake(state, golem, true)
-  if (holder === faction) return said(woke, `${name}: ${faction} has the ${golemName(golem)}, and flipped it Awake`)
-  const to = hasHearth(woke, faction) ? HEARTH : openSlots(woke.resources, slotsOf(woke, faction))[0]
-  if (to === undefined) return said(woke, `${name}: the ${golemName(golem)} flipped Awake, and ${faction} has no room to take it`)
+  const goOn = (next: GameState): RuleResult => ({ state: next, continue: overflowThen(next, faction, then) })
+  if (holder === faction) return goOn(said(woke, `${name}: ${faction} has the ${golemName(golem)}, and flipped it Awake`))
+  const to = golemTakenTo(woke, faction)
+  if (to === undefined) {
+    return goOn(said(woke, `${name}: the ${golemName(golem)} flipped Awake, and ${faction} has no room to take it`))
+  }
   const from = holder ?? (golemGate(state, golem) !== undefined ? 'the map' : undefined)
-  return said(
-    { ...woke, resources: move(woke.resources, golem, to) },
-    `${name}: ${faction} took the Awake ${golemName(golem)}${from === undefined ? '' : ` from ${from}`}` +
-      (to === HEARTH ? ', onto the Golem Hearth' : ''),
+  return goOn(
+    said(
+      { ...woke, resources: move(woke.resources, golem, to) },
+      `${name}: ${faction} took the Awake ${golemName(golem)}${from === undefined ? '' : ` from ${from}`}` +
+        (to === HEARTH ? ', onto the Golem Hearth' : ''),
+    ),
   )
 }

@@ -317,8 +317,12 @@ export interface NewGameOptions {
  *     supply is out (`INTEREST_ASKS_FROM`). Guild Struggle recycles the discard with nothing
  *     stolen, and buries a stolen Sworn Guardians (`STRUGGLE_WHOLE_FROM`). And Sprinter Drives is
  *     offered when a catapult run ends (`SPRINT_AFTER_RUN_FROM`).
+ * 62. Rules of the campaign put right. A player with no open slot makes room for a Golem from an
+ *     Unstable card or Stone-Speakers, where under 61 they did not take it
+ *     (`ROOM_FOR_A_GOLEM_FROM`). And a Summit gives what the Pirate Hoard and the Well of Empathy
+ *     hold (`GIVES_FROM_CARDS_FROM`).
  */
-export const RULES_VERSION = 61
+export const RULES_VERSION = 62
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

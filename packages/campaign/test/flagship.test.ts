@@ -2493,7 +2493,7 @@ describe('lore and a Flagship', () => {
         `Sprint 1 ship on to ${next}`,
         `Sprint the Flagship on to ${next}`,
       ])
-      const older = { ...start, rulesVersion: RULES_VERSION - 1 }
+      const older = { ...start, rulesVersion: 60 }
       expect(stopped(answered(arrived(older, planet, gate), labelled('Stop here')))).toBe(true)
     })
 

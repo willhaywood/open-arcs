@@ -21,12 +21,14 @@ import {
   CARRIED_VOX,
   Continue as C,
   CourtPile,
+  EMPATHS_VISION,
   FATE_VOX,
   Location,
   PASSAGE_STORMS,
   attachedCards,
   contentsOf,
   courtSlots,
+  loreActive,
   parseFigureId,
   rulesOf,
   system as systemInfo,
@@ -37,21 +39,29 @@ import { sparedBlightCrisis } from './control.js'
 import { fateCrises } from './magnate.js'
 import { stormsAttachedAt } from './passages.js'
 import { campaignState, withCampaignState } from './state.js'
-import type { EventStep } from './state.js'
+import type { EventRoll, EventStep } from './state.js'
 
-/** The one thing asked at a stop. */
+/** The one thing asked at a stop, but for Empath's Vision's reroll of its dice. */
 export const EVENT_CONTINUE = 'campaign/event-continue'
 
 /**
  * Stop on a step that has been resolved: hold it for the table, and ask the player who rolled
- * the dice, or `by` where someone else runs the step, to go on to `then`.
+ * the dice, or `by` where someone else runs the step, to go on to `then`. `rerolls` are what
+ * Empath's Vision offers beside that.
  */
-export function pause(state: GameState, step: EventStep, then: Action, prompt: string, by?: FactionId): RuleResult {
+export function pause(
+  state: GameState,
+  step: EventStep,
+  then: Action,
+  prompt: string,
+  by?: FactionId,
+  rerolls: readonly Action[] = [],
+): RuleResult {
   const asked = by ?? campaignState(state).lastEvent?.roller
   if (asked === undefined) throw new Error('an event step with no roll of the dice before it')
   return {
     state: withCampaignState(state, { step }),
-    continue: C.ask(asked, [{ type: EVENT_CONTINUE, faction: asked, then, label: 'Continue' }], prompt),
+    continue: C.ask(asked, [{ type: EVENT_CONTINUE, faction: asked, then, label: 'Continue' }, ...rerolls], prompt),
   }
 }
 
@@ -120,20 +130,57 @@ function voxInCourt(state: GameState): string[] {
   ])
 }
 
+/** What the event dice are rolled for: an Event, the Council's Crises, or Stone-Speakers. */
+export type RolledFor = Extract<EventStep, { kind: 'roll' }>['from']
+
+/** Which of the two dice are rolled again. */
+export type EventDice = 'event' | 'number' | 'both'
+
+const DICE_NAMED: Record<EventDice, string> = { event: 'the event die', number: 'the number die', both: 'both dice' }
+
+/** The dice by name, for a label and the log. */
+export const diceNamed = (dice: EventDice): string => DICE_NAMED[dice]
+
 /**
- * The stop after the dice. `state` is the state with the roll in it; what the roll leads to is
- * read off the table here, since nothing is chosen between the dice and the Blight.
+ * Empath's Vision, while Empath is declared: whoever rolled the dice may roll any of them again,
+ * once. With Edicts showing, the number die alone would change nothing.
  */
-export function pauseOnRoll(state: GameState, from: 'event' | 'council' | 'stone-speakers', then: Action): RuleResult {
+function rerolls(state: GameState, rolled: EventRoll, from: RolledFor, then: Action): Action[] {
+  if (!loreActive(state, rolled.roller, EMPATHS_VISION)) return []
+  const dice: readonly EventDice[] = rolled.outcome === 'crises' ? ['event', 'number', 'both'] : ['event', 'both']
+  return dice.map((which) => ({
+    type: 'campaign/event-reroll',
+    faction: rolled.roller,
+    dice: which,
+    from,
+    then,
+    label: `Empath's Vision: roll ${diceNamed(which)} again`,
+  }))
+}
+
+/**
+ * The stop after the dice, and then the Crises or the Edicts they show, and `then`. Stone-Speakers
+ * resolves no Edicts. `state` is the state with the roll in it; what the roll leads to is read off
+ * the table here, since nothing is chosen between the dice and the Blight but a reroll, after
+ * which this is the stop `again`.
+ */
+export function pauseOnRoll(state: GameState, from: RolledFor, then: Action, again = false): RuleResult {
   const rolled = campaignState(state).lastEvent
   if (rolled === undefined) throw new Error('the dice have not been rolled')
   const crises = rolled.outcome === 'crises'
+  const on: Action = crises
+    ? { type: 'campaign/crises', then }
+    : from === 'stone-speakers'
+      ? then
+      : { type: 'campaign/edicts', then }
   const ground = crises ? blightGround(state) : { struck: [], quiet: [] }
   return pause(
     state,
     { kind: 'roll', from, ...ground, fate: crises ? fateCrises(state) : [], vox: crises ? voxInCourt(state) : [] },
-    then,
+    on,
     crises ? 'The event dice: the Crises' : from === 'stone-speakers' ? 'The event dice: Edicts, not resolved' : 'The event dice: the Edicts',
+    undefined,
+    again ? [] : rerolls(state, rolled, from, then),
   )
 }
 

@@ -14,6 +14,7 @@ import {
   BLIGHT_REAPERS,
   BLIGHT_SOCIETY,
   CourtPile,
+  EMPATHS_VISION,
   GALACTIC_RIFLES,
   Location,
   RESOURCES,
@@ -340,6 +341,21 @@ describe("Blight Fury's Anger", () => {
     expect([stopped(after), struck(state, after.state), pieces(after.state, ON_BLIGHT_HUNGER)]).toEqual([true, [A], ['blue Ship']])
     // No event was rolled, so no Fate or Court Crisis comes after.
     expect(campaignState(after.state).lastEvent).toBeUndefined()
+  })
+
+  it("is rolled again with Empath's Vision, once, and not after a Psionic is spent", () => {
+    const held = lored(given(armed(), 'red', 'Psionic'), 'red', EMPATHS_VISION)
+    const state = { ...showing(1, held), declared: [{ ambition: 'Empath', marker: { high: 5, low: 3 } }] as unknown as GameState['declared'] }
+    const REROLL = "Empath's Vision: roll the number die again"
+    const r = anger(state)
+    expect(labels(r).at(-1)).toBe(REROLL)
+    expect(labels(chose(r, 'Spend Psionic: cluster 2'))).not.toContain(REROLL)
+    const next = chose(r, REROLL)
+    const now = roll(r.state.rng, 6)[0]
+    expect(next.state.log.at(-1)).toBe(`red rolled ${now} for Anger again (Empath's Vision)`)
+    expect(prompt(next)).toContain(`Anger: you rolled ${now}.`)
+    expect(labels(next)).not.toContain(REROLL)
+    expect(labels(anger({ ...state, declared: [] }))).not.toContain(REROLL)
   })
 
   it('moves a cluster on or back for each Psionic spent, 6 and 1 being next to each other', () => {

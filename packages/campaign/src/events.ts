@@ -63,7 +63,8 @@ import { dieShows, stormsAt, stormsAttachedAt } from './passages.js'
 import { fiascoAttachedAt } from './terror.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
 import type { BlightStrike, EventRoll } from './state.js'
-import { blightGround, inCluster, pause, pauseOnRoll } from './steps.js'
+import { blightGround, diceNamed, inCluster, pause, pauseOnRoll } from './steps.js'
+import type { EventDice, RolledFor } from './steps.js'
 import { claimCrisis } from './warden.js'
 
 /** The three Event cards. Setup shuffles in two of them, or all three at four players (p4). */
@@ -231,9 +232,6 @@ export const RollForCrises = (faction: FactionId, then: Action): Action => ({
   crisesOnly: true,
 })
 
-const ResolveCrises = (then: Action): Action => ({ type: 'campaign/crises', then })
-const ResolveEdicts = (then: Action): Action => ({ type: 'campaign/edicts', then })
-
 /**
  * A round ends. If an Event was played in it, the base rules end the round as they always do —
  * the played cards go, the initiative is settled — and the event comes "just after checking
@@ -283,7 +281,6 @@ export function performRoundEnd(state: GameState, action: Action): RuleResult {
 export function performEventRoll(state: GameState, action: Action): RuleResult {
   const roller = action['faction'] as FactionId
   const then = action['then'] as Action
-  const crisesOnly = action['crisesOnly'] === true
   const [outcome, afterOutcome] = pick(state.rng, ['crises', 'edicts'] as const)
   const [cluster, afterCluster] = roll(afterOutcome, 6)
   const [symbol, rng] = pick(afterCluster, PLANET_SYMBOLS)
@@ -308,10 +305,39 @@ export function performEventRoll(state: GameState, action: Action): RuleResult {
     },
     { lastEvent: rolled },
   )
-  if (crisesOnly) {
-    return pauseOnRoll(next, 'stone-speakers', outcome === 'crises' ? ResolveCrises(then) : then)
+  return pauseOnRoll(next, action['crisesOnly'] === true ? 'stone-speakers' : 'event', then)
+}
+
+/**
+ * Empath's Vision: the dice its holder names are rolled again, and the stop is on the new roll. At
+ * the Council the Crises were chosen, so there the event die changes its symbol alone.
+ */
+export function performEventReroll(state: GameState, action: Action): RuleResult {
+  const rolled = campaignState(state).lastEvent
+  if (rolled === undefined) throw new Error('no event dice to roll again')
+  const dice = action['dice'] as EventDice
+  const from = action['from'] as RolledFor
+  let { rng } = state
+  let { outcome, cluster, symbol } = rolled
+  if (dice !== 'number') {
+    if (from !== 'council') [outcome, rng] = pick(rng, ['crises', 'edicts'] as const)
+    ;[symbol, rng] = pick(rng, PLANET_SYMBOLS)
   }
-  return pauseOnRoll(next, 'event', outcome === 'crises' ? ResolveCrises(then) : ResolveEdicts(then))
+  if (dice !== 'event') [cluster, rng] = roll(rng, 6)
+  const shown = dice === 'number' ? state : dieShows(state, symbol)
+  const next = withCampaignState(
+    {
+      ...shown,
+      rng,
+      log: [
+        ...shown.log,
+        `${rolled.roller} rolled ${diceNamed(dice)} again (Empath's Vision): ` +
+          `${outcome === 'crises' ? 'Crises' : 'Edicts'} (cluster ${cluster}, ${symbol})`,
+      ],
+    },
+    { lastEvent: { ...rolled, outcome, cluster, symbol } },
+  )
+  return pauseOnRoll(next, from, action['then'] as Action, true)
 }
 
 // --- crises --------------------------------------------------------------------------------

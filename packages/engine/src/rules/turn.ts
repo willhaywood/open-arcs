@@ -892,19 +892,24 @@ function performPrelude(
    *
    * A card the mode's own Prelude acts with is not also offered as a plain discard: the campaign's
    * Lesser Regent declares an ambition, and is discarded for nothing only when it cannot.
+   *
+   * Each carries the mark that gives its card back on a Cancel, where it asks something before it
+   * has done anything (`unspent`).
    */
   const modeCards = new Set(extras.map((a) => a['card']))
   const guild: Action[] = guildPreludes(state, faction)
     .filter((g) => g.kind !== 'discard-card' || !modeCards.has(g.card))
-    .map((g) => ({
-      ...g,
-      type: 'turn/prelude-guild',
-      ability: g.kind,
-      faction,
-      suit,
-      pips,
-      label: guildPreludeLabel(g),
-    }))
+    .map((g) =>
+      cancelable({
+        ...g,
+        type: 'turn/prelude-guild',
+        ability: g.kind,
+        faction,
+        suit,
+        pips,
+        label: guildPreludeLabel(g),
+      }),
+    )
 
   /*
    * Lore Prelude abilities. Like the guild ones these **discard the card** as their cost, so none
@@ -1162,6 +1167,11 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
     courtCards: move(s.courtCards, card, CourtPile.discard()),
     log: [...s.log, `${faction} discarded ${courtCard(card).name} — ${note}`],
   })
+  // The same for a card that asks something next, with the position before it kept for a Cancel.
+  const spentToAsk = (note: string): GameState => {
+    const paid = spent(state, note)
+    return isCancelable(action) ? { ...paid, beforePurchase: state } : paid
+  }
 
   switch (action['ability'] as string) {
     case 'relic-fence': {
@@ -1249,7 +1259,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
        * cards plus Farseers → draw 3"). The card is spent the moment the ability is chosen; the
        * picker below asks which hand cards join it, zero included ("discard zero → draw 1").
        */
-      const paid = spent(state, 'chose cards to send with it')
+      const paid = spentToAsk('chose cards to send with it')
       return { state: paid, continue: farseersPick(paid, faction, [], suit, pips) }
     }
 
@@ -1328,7 +1338,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
         (id) => parseFigureId(id).piece === 'Ship',
       ).length
       if (ships > 0 && ships < gates.length) {
-        const paid = spent(state, `placing ${ships} ship(s) at gates of their choice`)
+        const paid = spentToAsk(`placing ${ships} ship(s) at gates of their choice`)
         return { state: paid, continue: gatesPlacement(paid, faction, [], suit, pips) }
       }
       let next = state
@@ -1355,7 +1365,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
           (id) => parseFigureId(id).piece === 'Ship',
         ).length
         const n = Math.min(3, ships)
-        const paid = spent(state, `placing ${n} ship${n === 1 ? '' : 's'} in a system they control`)
+        const paid = spentToAsk(`placing ${n} ship${n === 1 ? '' : 's'} in a system they control`)
         return { state: paid, continue: shipsPlacement(paid, faction, suit, pips) }
       }
       let next = state
@@ -1391,6 +1401,16 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
     default:
       return { state, continue: back }
   }
+}
+
+/**
+ * The Cancel of a question a Guild card asks before it has done anything, which gives the card back
+ * (`goBack`). None for a card spent before its option carried the mark, whose journal has no Cancel
+ * to replay.
+ */
+function unspent(state: GameState, faction: FactionId, suit: Suit, pips: number): Action[] {
+  if (state.beforePurchase === undefined) return []
+  return [{ type: BACK, faction, then: cancelable(Prelude(faction, suit, pips)), label: 'Cancel' }]
 }
 
 function shipFromReserve(state: GameState, faction: FactionId): string | undefined {
@@ -1743,7 +1763,8 @@ function gatesPlacement(
     pips,
     label: `Place a ship in ${s} (${ships} left, one per gate)`,
   }))
-  return C.ask(faction, options, `Gatekeepers — choose gates for the last ${ships} ship(s)`)
+  const back = placed.length === 0 ? unspent(state, faction, suit, pips) : []
+  return C.ask(faction, [...options, ...back], `Gatekeepers — choose gates for the last ${ships} ship(s)`)
 }
 
 /**
@@ -1771,7 +1792,11 @@ function shipsPlacement(state: GameState, faction: FactionId, suit: Suit, pips: 
       label: `Place ${n} ship${n === 1 ? '' : 's'} in ${s}`,
     }))
   if (n === 0 || options.length === 0) return C.then(Prelude(faction, suit, pips))
-  return C.ask(faction, options, `Place ${n} ship${n === 1 ? '' : 's'} in a system you control`)
+  return C.ask(
+    faction,
+    [...options, ...unspent(state, faction, suit, pips)],
+    `Place ${n} ship${n === 1 ? '' : 's'} in a system you control`,
+  )
 }
 
 /** Put the group down in the chosen system, then return to the Prelude. */
@@ -1850,6 +1875,8 @@ function farseersPick(
     pips,
     label: `Done — draw ${picked.length + 1} from the discard's bottom`,
   })
+  // Nothing is discarded or drawn until Done, so every pick may be canceled.
+  options.push(...unspent(state, faction, suit, pips))
   return C.ask(faction, options, `${faction} — Farseers: discard any number of cards`)
 }
 

@@ -66,7 +66,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { FateId, StartingPieces } from '../src/index.js'
-import { GOLEM_SCRAP } from '../src/caretaker.js'
+import { GOLEM_SCRAP, ROOM_FOR_A_GOLEM_FROM } from '../src/caretaker.js'
 import { COURT_SCRAP } from '../src/effects.js'
 import { ACT_ONE_CHAPTERS } from '../src/module.js'
 
@@ -479,10 +479,15 @@ describe('the Unstable cards, their Crises (f05-08 to f05-11)', () => {
 
 describe('the Unstable cards, secured', () => {
   /** `faction` secures the card in slot 2 with an agent there, and play goes on to the stop. */
-  function secured(state: GameState, card: string, faction: FactionId): GameState {
-    let next = withRow(state, ['bc02', card, 'bc05', 'bc08'])
+  /** `card` in the Court's second slot, with one of `faction`'s agents on it. */
+  function atCourt(state: GameState, card: string, faction: FactionId): GameState {
+    const next = withRow(state, ['bc02', card, 'bc05', 'bc08'])
     const agent = contentsOf(next.figures, Location.reserve(faction)).find((id) => parseFigureId(id).piece === 'Agent')!
-    next = { ...next, figures: move(next.figures, agent, Location.court(2)) }
+    return { ...next, figures: move(next.figures, agent, Location.court(2)) }
+  }
+
+  function secured(state: GameState, card: string, faction: FactionId): GameState {
+    const next = atCourt(state, card, faction)
     let r = advance(stoppable(next), { type: 'action/secure', faction, slot: 2, then: STOP }, registry)
     // A Golem taken into a slot is a token taken, so the slots may be rearranged.
     const done = asked(r).find((a) => a.type === 'resources/arrange-done')
@@ -513,8 +518,24 @@ describe('the Unstable cards, secured', () => {
     expect(out.log).toContain('Unstable Warrior: blue has the Warrior Golem, and flipped it Awake')
   })
 
-  it('with no room, flips it Awake and leaves it where it is', () => {
-    const out = secured(filled(holding(afterSetup(), 'blue', PROTECTOR), 'red'), UNSTABLE_PROTECTOR, 'red')
+  it('with no slot open, the securer makes room for it before the card is discarded', () => {
+    const state = { ...filled(holding(afterSetup(), 'blue', PROTECTOR), 'red'), rulesVersion: ROOM_FOR_A_GOLEM_FROM }
+    let r = advance(stoppable(atCourt(state, UNSTABLE_PROTECTOR, 'red')), { type: 'action/secure', faction: 'red', slot: 2, then: STOP }, registry)
+    expect(r.state.log).toContain("Unstable Protector: red took the Awake Protector Golem from blue")
+    expect(asked(r).every((a) => a.type.startsWith('resources/arrange'))).toBe(true)
+    expect(at(r.state, UNSTABLE_PROTECTOR)).not.toBe(COURT_SCRAP)
+    const land = asked(r).find((a) => a.type === 'resources/arrange-move' && a['token'] === PROTECTOR)!
+    r = applyExternal(r, land, registry)
+    r = applyExternal(r, asked(r).find((a) => a.type === 'resources/arrange-done')!, registry)
+    expect(asked(r)[0]?.type).toBe('test/stop')
+    expect(golemsHeld(r.state, 'red')).toEqual([PROTECTOR])
+    expect(isAwake(r.state, PROTECTOR)).toBe(true)
+    expect(at(r.state, UNSTABLE_PROTECTOR)).toBe(CourtPile.discard())
+  })
+
+  it('with none open under the older rules, flips it Awake and leaves it where it is', () => {
+    const before = { ...filled(holding(afterSetup(), 'blue', PROTECTOR), 'red'), rulesVersion: ROOM_FOR_A_GOLEM_FROM - 1 }
+    const out = secured(before, UNSTABLE_PROTECTOR, 'red')
     expect(golemsHeld(out, 'blue')).toEqual([PROTECTOR])
     expect(isAwake(out, PROTECTOR)).toBe(true)
     expect(out.log).toContain('Unstable Protector: the Protector Golem flipped Awake, and red has no room to take it')

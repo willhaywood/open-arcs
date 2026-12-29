@@ -68,7 +68,7 @@ describe('a harm outside a battle is warned of', () => {
       return html(createElement(Board, { state: { ...state, damaged: [...damaged] }, cont }))
     }
     expect(hint([shipOf(state, at, on)])).toContain(`Warrior Golem — click a system. Outrage in ${at}`)
-    expect(hint([shipOf(state, at, by)])).toContain('Warrior Golem — click a system to destroy every damaged ship in it')
+    expect(hint([shipOf(state, at, by)])).toContain('Warrior Golem — click a system to destroy its damaged ships')
   })
 
   it("on Break World's row, while a Lord or a Vassal has a building there", () => {

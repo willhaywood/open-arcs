@@ -63,6 +63,7 @@ import {
   gainFlagship,
   golemGate,
   golemToken,
+  golemsHeld,
   golemsInPlay,
   isAwake,
   isRegent,
@@ -70,7 +71,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { FateId, StartingPieces } from '../src/index.js'
-import { hearthRaidable, winningDeclared } from '../src/caretaker.js'
+import { ROOM_FOR_A_GOLEM_FROM, hearthRaidable, winningDeclared } from '../src/caretaker.js'
 import { advanceForWins } from '../src/fates.js'
 import { readOn, rolled } from './read-on.js'
 
@@ -395,6 +396,68 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
     const r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: STOP })
     expect(contentsOf(r.state.resources, HEARTH)).toEqual([HARVESTER])
     expect(marker(r)).toBe(18)
+  })
+
+  describe('a Cancel at its question', () => {
+    const PRELUDE: Action = { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 2 }
+    /** Red's Prelude, after leading Aggression, with an Awake Golem to spend. */
+    const atPrelude = (golem: string, more: (s: GameState) => GameState = (s) => s): GameState => ({
+      ...more(holding(set(), 'red', golem)),
+      lead: { faction: 'red', cardId: 'Aggression-4', suit: 'Aggression', strength: 4, pips: 2, zeroed: false },
+      current: 'red',
+    })
+    const plain = (state: GameState): Omit<GameState, 'journal'> => {
+      const { journal: _, ...rest } = state
+      return rest
+    }
+
+    it('gives the Golem back, with where it went and the Caretaker\'s advance, beside declining its action', () => {
+      const menu = run(atPrelude(HARVESTER), PRELUDE)
+      let r = choose(menu, 'Spend the Harvester Golem')
+      // Two rivals have room, so where it goes is asked first.
+      r = choose(r, 'Give it to blue')
+      expect(labels(r).slice(-2)).toEqual(["Don't take its action", 'Cancel'])
+      expect(golemsHeld(r.state, 'blue')).toEqual([HARVESTER])
+      expect(marker(r)).toBe(16)
+      const back = choose(r, 'Cancel')
+      expect(prompt(back)).toBe(prompt(menu))
+      expect(plain(back.state)).toEqual(plain(menu.state))
+      expect(golemsHeld(back.state, 'red')).toEqual([HARVESTER])
+      expect(isAwake(back.state, HARVESTER)).toBe(true)
+      expect(marker(back)).toBe(18)
+      // Declining leaves it spent.
+      const declined = choose(r, "Don't take its action")
+      expect(golemsHeld(declined.state, 'red')).toEqual([])
+      expect(marker(declined)).toBe(16)
+      expect(declined.state.beforePurchase).toBeUndefined()
+    })
+
+    it('is offered at the Seeker\'s "how many?" too, before any ship has gone', () => {
+      let gate = ''
+      const state = atPrelude(SEEKER, (s) => {
+        gate = gateOf(s, WARRIOR)
+        return bring(cleared(filled(s, 'blue'), gate), 'red', gate, 2)
+      })
+      const menu = run(state, PRELUDE)
+      const spent = choose(menu, 'Spend the Seeker Golem')
+      const leg = asked(spent).find((a) => a.type === 'campaign/golem-seek' && a['from'] === gate && system(String(a['to'])).isGate)!
+      const many = advance(spent.state, leg, registry)
+      expect(labels(many).at(-1)).toBe('Cancel')
+      expect(labels(many)).not.toContain('Stop here')
+      expect(plain(choose(many, 'Cancel').state)).toEqual(plain(menu.state))
+      // Once some have gone, stopping is not going back.
+      const gone = choose(many, `Continue 1 ship to ${String(leg['to'])} (leave 1 behind)`)
+      expect(labels(gone).at(-1)).toBe('Stop here')
+    })
+
+    it('is not offered for a Golem spent in a game before it was', () => {
+      const r = run(set(), PRELUDE)
+      expect(r.continue.kind).toBe('ask')
+      const spent = run(atPrelude(HARVESTER), { type: 'campaign/golem-spend', faction: 'red', golem: HARVESTER, then: PRELUDE })
+      const asking = choose(spent, 'Give it to blue')
+      expect(labels(asking).at(-1)).toBe("Don't take its action")
+      expect(asking.state.beforePurchase).toBeUndefined()
+    })
   })
 
   it('with two rivals with room, the spender chooses which', () => {
@@ -746,6 +809,34 @@ describe('Stone-Speakers: ending the turn on a declaration', () => {
     expect(isAwake(r.state, WARRIOR)).toBe(true)
     // Nothing left to take: on to the dice, and the turn ends after them.
     expect(campaignState(r.state).lastEvent?.roller).toBe('yellow')
+  })
+
+  describe('held by a player with no Golem Hearth and no slot open', () => {
+    /** Red holds Stone-Speakers with every slot full, and blue the Warrior and the Seeker. */
+    const full = (rulesVersion = ROOM_FOR_A_GOLEM_FROM): GameState => {
+      const state = holding(holding(emptied(set(), 'blue'), 'blue', WARRIOR), 'blue', SEEKER)
+      const held = { ...state, courtCards: move(state.courtCards, STONE_SPEAKERS, CourtPile.secured('red')) }
+      return { ...filled(held, 'red'), rulesVersion }
+    }
+    const ended = (state: GameState): RuleResult => choose(run(state, declared(state, 'red')), 'End your turn now')
+
+    it('they take a Golem, make room for it, and may take another', () => {
+      const start = ended(full())
+      const kept = slotsOf(start.state, 'red').length
+      let r = choose(start, "Take blue's Awake Warrior Golem")
+      expect(asked(r).every((a) => a.type.startsWith('resources/arrange'))).toBe(true)
+      expect(asked(r).some((a) => a.type === 'resources/arrange-done')).toBe(false)
+      r = advance(r.state, asked(r).find((a) => a.type === 'resources/arrange-move' && a['token'] === WARRIOR)!, registry)
+      r = advance(r.state, asked(r).find((a) => a.type === 'resources/arrange-done')!, registry)
+      expect(golemsHeld(r.state, 'red')).toEqual([WARRIOR])
+      expect(heldTokens(r.state.resources, slotsOf(r.state, 'red'))).toHaveLength(kept - 1)
+      expect(prompt(r)).toBe('Stone-Speakers: take another Golem?')
+      expect(labels(r)).toEqual(["Take blue's Awake Seeker Golem", 'Take no more'])
+    })
+
+    it('under the older rules they take none', () => {
+      expect(ended(full(ROOM_FOR_A_GOLEM_FROM - 1)).state.log).toContain('Stone-Speakers: red has no room for a Golem')
+    })
   })
 
   it('then the dice, for the Crises only, and the end of the turn', () => {

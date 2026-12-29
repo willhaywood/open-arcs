@@ -17,6 +17,7 @@ import {
   TurnModule,
   UNHANDLED,
   hasLore,
+  isCancelable,
   unhandled,
 } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState, RuleModule, RuleResult, SystemId } from '@arcs/engine'
@@ -105,6 +106,7 @@ import {
 import {
   performBlightCrisis,
   performCrises,
+  performEventReroll,
   performEventRoll,
   performFateCrises,
   performFateReport,
@@ -123,6 +125,7 @@ import {
   performWarrior,
   settleGolems,
   takesAwaken,
+  withLaunchCancel,
 } from './caretaker.js'
 import {
   offerImperialCount,
@@ -286,7 +289,7 @@ import {
 import { afterCardPlayed, performHeroClear, performPeoplesHero } from './peoples-hero.js'
 import { afterSurpassed, perform as performSower } from './sower.js'
 import { perform as performTerror } from './terror.js'
-import { performStoneEnd, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
+import { performStoneEnd, performStoneMore, performStoneSpeakers, performStoneTake } from './stone-speakers.js'
 import { freeRaidAsk, isFreeRaid, performFreeRaid } from './raid.js'
 import { afterVolley, aloneAsk, endBattle, performTarget } from './regent-battle.js'
 import { claimAsk, finishFeudal, noteFeudal, perform as performWarden, takesClaim } from './warden.js'
@@ -718,8 +721,10 @@ const ACTIONS = {
         const ran = performRunOn(state, action)
         if (action['withFlagship'] === true) {
           const run = withFlagshipOnly(state, action, ran ?? StandardActionsModule.perform(state, action))
-          return runOnWithJudges(state, action, run)
+          return withLaunchCancel(action, runOnWithJudges(state, action, run))
         }
+        // The Seeker Golem's launch may be canceled at its "how many?" (`caretaker.ts`).
+        if (isCancelable(action)) return withLaunchCancel(action, StandardActionsModule.perform(state, action))
         return runOnWithJudges(state, action, runOnWithWitnesses(state, action, ran) ?? ran ?? unhandled(state))
       }
       case 'campaign/escort':
@@ -861,6 +866,8 @@ const ACTIONS = {
       }
       case 'campaign/event-roll':
         return performEventRoll(state, action)
+      case 'campaign/event-reroll':
+        return performEventReroll(state, action)
       case 'campaign/crises':
         return crisesBegun(performCrises(state, action), action, advance)
       // The event's stops: the dice, each Blight, Fate and Court Crisis (`steps.ts`).
@@ -1110,6 +1117,8 @@ const ACTIONS = {
         return performStoneEnd(state, action)
       case 'campaign/stone-take':
         return performStoneTake(state, action)
+      case 'campaign/stone-more':
+        return performStoneMore(state, action)
       // The Magnate's Merchant League, which the declare hook leads to (`magnate.ts`).
       case 'campaign/league':
         return performLeague(state, action)

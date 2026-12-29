@@ -39,10 +39,12 @@ import {
   BLIGHT_FURY,
   BLIGHT_HUNGER,
   Continue as C,
+  EMPATHS_VISION,
   Location,
   contentsOf,
   has,
   hasLore,
+  loreActive,
   move,
   parseFigureId,
   parseResourceToken,
@@ -125,11 +127,29 @@ export function performAnger(state: GameState, action: Action): RuleResult {
   if (!hasLore(state, faction, BLIGHT_FURY)) throw new Error(`${faction} does not hold Blight Fury`)
   const [rolled, rng] = roll(state.rng, 6)
   const next = said({ ...state, rng }, `${faction} rolled ${rolled} for Anger (Blight Fury)`)
-  return { state: next, continue: angerAsk(next, faction, rolled, rolled, underWay(action['then'] as Action)) }
+  return { state: next, continue: angerAsk(next, faction, rolled, rolled, underWay(action['then'] as Action), true) }
 }
 
-/** The Crises in the cluster the roll now names, or a Psionic to change it. */
-function angerAsk(state: GameState, faction: FactionId, rolled: number, cluster: number, then: Action): Continue {
+/** Empath's Vision: the number die is rolled again, once, before anything is spent to change it. */
+function performAngerReroll(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const [rolled, rng] = roll(state.rng, 6)
+  const next = said({ ...state, rng }, `${faction} rolled ${rolled} for Anger again (Empath's Vision)`)
+  return { state: next, continue: angerAsk(next, faction, rolled, rolled, action['then'] as Action) }
+}
+
+/**
+ * The Crises in the cluster the roll now names, or a Psionic to change it. A `fresh` roll may be
+ * rolled again with Empath's Vision.
+ */
+function angerAsk(
+  state: GameState,
+  faction: FactionId,
+  rolled: number,
+  cluster: number,
+  then: Action,
+  fresh = false,
+): Continue {
   const { struck } = blightGround(state)
   const systems = struck.filter(inCluster(cluster))
   const go: Action = {
@@ -159,7 +179,11 @@ function angerAsk(state: GameState, faction: FactionId, rolled: number, cluster:
     systems.length === 0
       ? `No ship stands with Blight in cluster ${cluster}`
       : `A Blight Crisis in ${systems.join(', ')}`
-  return C.ask(faction, [go, ...changes], `Anger: ${now}. ${what}`)
+  const reroll: Action[] =
+    fresh && loreActive(state, faction, EMPATHS_VISION)
+      ? [{ type: 'campaign/anger-reroll', faction, then, label: "Empath's Vision: roll the number die again" }]
+      : []
+  return C.ask(faction, [go, ...changes, ...reroll], `Anger: ${now}. ${what}`)
 }
 
 /** A Psionic is spent, and the roll is a cluster further on or back. */
@@ -222,6 +246,8 @@ export function perform(state: GameState, action: Action): RuleResult | undefine
       return performAngerGo(state, action)
     case 'campaign/anger-change':
       return performAngerChange(state, action)
+    case 'campaign/anger-reroll':
+      return performAngerReroll(state, action)
     default:
       return undefined
   }

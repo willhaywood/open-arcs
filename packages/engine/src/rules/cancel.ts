@@ -15,7 +15,9 @@
  * **An action bought in the Prelude** costs no pip but a resource, or with Warlord's Terror or
  * Tyrant's Ego a trophy or a captive. The Prelude's menu marks those purchases, their action's
  * return carries the mark, and the Cancel goes back to the Prelude with the payment not made
- * (`bought` and `goBack` in `turn.ts`).
+ * (`bought` and `goBack` in `turn.ts`). So do the Guild cards spent there that ask something before
+ * they have done anything: where to place ships, and what to discard with Farseers (`unspent`).
+ * And the campaign's Golems, whose question has a decline besides (`caretaker.ts`).
  *
  * **Nothing may have happened.** A flow that does something and then asks again passes the return
  * on as `underWay(then)`: a Battle once the defender has been asked anything, the Steward's

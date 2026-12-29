@@ -36,7 +36,9 @@ const VERSIONS = [RULES_VERSION, UNRECORDED_RULES_VERSION]
 const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 /** The two menus an action's cost is paid from: a pip, and the Prelude. */
 const MENU = / — (action \d+ of \d+ \(|Prelude$)/
-const BOUGHT = ['turn/prelude-spend', 'turn/prelude-spoils']
+const BOUGHT = ['turn/prelude-spend', 'turn/prelude-spoils', 'turn/prelude-guild', 'campaign/golem-spend']
+/** What else a payment sets off before the action asks: slots seen to, and where a Golem goes. */
+const PAYING = /^(resources\/arrange|campaign\/golem-place)/
 
 /** Mulberry32, so a failure here is the same failure next time. */
 function randomOf(seed: number): () => number {
@@ -104,11 +106,11 @@ function play(options: NewGameOptions, registry: RuleRegistry, seed: number, ste
           : any(real.length > 0 && random() < 0.8 ? real : open)
     if (chosen.type === 'turn/prelude-arrange') arranged += 1
     else if (!chosen.type.startsWith('resources/arrange')) arranged = 0
-    if (BOUGHT.includes(chosen.type)) bought = String(chosen['pile'] ?? 'resource')
+    if (BOUGHT.includes(chosen.type)) bought = String(chosen['pile'] ?? chosen['ability'] ?? (chosen['golem'] === undefined ? 'resource' : 'golem'))
     const asked = r.state
     r = readOn(noSummit(applyExternal(r, chosen, registry), registry), registry)
     // The payment, and what the owner of a city sent home then does with their slots.
-    if (BOUGHT.includes(chosen.type) || chosen.type.startsWith('resources/arrange')) paid = r.state
+    if (BOUGHT.includes(chosen.type) || PAYING.test(chosen.type)) paid = r.state
     if (chosen.type !== BACK) continue
 
     const where = whereFrom(ask.actions)
@@ -146,6 +148,9 @@ describe('a Cancel before the action has done anything', () => {
     expect([...from.values()].reduce((a, b) => a + b, 0)).toBeGreaterThan(1000)
     // Purchases of the Prelude among them, and the resource given back.
     expect(refunds.get('resource')).toBeGreaterThan(100)
+    // And a Guild card that asks where to place its ships. An Awake Golem comes up too seldom to
+    // count on: `caretaker.test.ts` has those.
+    expect(refunds.get('ships')).toBeGreaterThan(0)
     expect(from.size).toBeGreaterThanOrEqual(15)
     for (const where of ['action/move-pick', 'action/influence', 'battle/system', 'battle/target', 'battle/roll']) {
       expect(from.get(where), where).toBeGreaterThan(0)
@@ -176,6 +181,8 @@ describe('a Cancel before the action has done anything', () => {
     expect([...from.values()].reduce((a, b) => a + b, 0)).toBeGreaterThan(500)
     // A trophy or a captive comes up too seldom to count on: `lore-ambition.test.ts` has those.
     expect(refunds.get('resource')).toBeGreaterThan(60)
+    expect(refunds.get('ships')).toBeGreaterThan(0)
+    expect(refunds.get('farseers')).toBeGreaterThan(0)
     expect(from.size).toBeGreaterThanOrEqual(10)
   })
 })

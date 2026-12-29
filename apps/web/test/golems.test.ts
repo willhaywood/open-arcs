@@ -8,14 +8,17 @@
  */
 
 import { HEARTH, campaignOptions, fatesForSeats, golemToken, withCampaignState } from '@arcs/campaign'
-import { ResourceSlot, applyExternal, contentsOf, move, parseResourceToken, startGame } from '@arcs/engine'
-import type { FactionId, GameState } from '@arcs/engine'
+import { Location, ResourceSlot, advance, applyExternal, contentsOf, move, parseResourceToken, startGame } from '@arcs/engine'
+import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
+import { AskModal } from '../src/components/AskModal.js'
+import { Board } from '../src/components/Board.js'
 import { PlayerBoards } from '../src/components/PlayerBoards.js'
 import { gameRegistry } from '../src/registry.js'
+import { surfaceFor } from '../src/surfaces.js'
 
 const registry = gameRegistry()
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -38,6 +41,48 @@ function inRedsSlot(state: GameState, golem: string): GameState {
   }
   return { ...state, resources: move(resources, golem, slot) }
 }
+
+describe('the ways out of a spent Golem', () => {
+  /** Red's Prelude after leading Aggression, with `golem` Awake in their first slot. */
+  const spending = (golem: string, ready: (state: GameState) => GameState = (s) => s): RuleResult => {
+    const state: GameState = {
+      ...ready(withCampaignState(inRedsSlot(withCaretaker(), golem), { awakeGolems: [golem] })),
+      lead: { faction: 'red', cardId: 'Aggression-4', suit: 'Aggression', strength: 4, pips: 2, zeroed: false },
+      current: 'red',
+    }
+    let r = advance(state, { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 2 }, registry)
+    r = advance(r.state, actions(r).find((a) => a.type === 'campaign/golem-spend' && a['golem'] === golem)!, registry)
+    // Several rivals may have room for it, and are asked about first.
+    for (;;) {
+      const settled = actions(r).find((a) => a.type === 'campaign/golem-place' || a.type === 'resources/arrange-done')
+      if (settled === undefined) return r
+      r = advance(r.state, settled, registry)
+    }
+  }
+  const actions = (r: RuleResult): readonly Action[] => (r.continue.kind === 'ask' ? r.continue.actions : [])
+  const both = ['Don&#x27;t take its action', 'Cancel']
+
+  it('are both on the hint bar where the map has its question', () => {
+    const damaged = (state: GameState): GameState => {
+      const ship = state.board.systems.flatMap((s) => contentsOf(state.figures, Location.system(s))).find((id) => id.startsWith('red/Ship/'))!
+      return { ...state, damaged: [ship] }
+    }
+    for (const golem of ['warrior', 'seeker', 'protector'] as const) {
+      const r = spending(golemToken(golem), damaged)
+      expect(surfaceFor(r.continue), golem).toBe('map')
+      const html = renderToStaticMarkup(createElement(Board, { state: r.state, cont: r.continue }))
+      const buttons = [...html.matchAll(/<button class="hint-out"[^>]*>([^<]*)<\/button>/g)].map((m) => m[1])
+      expect(buttons, golem).toEqual(both)
+    }
+  })
+
+  it('are both in the window that asks which resource the Harvester gains', () => {
+    const r = spending(golemToken('harvester'))
+    expect(surfaceFor(r.continue)).toBe('modal')
+    const html = renderToStaticMarkup(createElement(AskModal, { state: r.state, cont: r.continue }))
+    for (const label of both) expect(html).toContain(label)
+  })
+})
 
 describe('a Golem on the boards', () => {
   const warrior = golemToken('warrior')

@@ -725,7 +725,6 @@ button {
 /* The event band's Continue all wears it too: it was a bare browser button there. */
 .topbar .ghost,
 .es-foot .ghost {
-  white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 11px;
@@ -737,6 +736,10 @@ button {
   padding: 6px 13px;
   border-radius: 7px 3px 6px 2px / 3px 6px 2px 7px;
   transition: color 0.12s ease, border-color 0.12s ease;
+}
+/* The band's may wrap: its column is narrow, and Empath's Vision's labels are long. */
+.topbar .ghost {
+  white-space: nowrap;
 }
 .topbar .ghost:hover:not(:disabled),
 .es-foot .ghost:hover:not(:disabled) {

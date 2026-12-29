@@ -717,7 +717,7 @@ correctly as the base game plays them.
 | Predictive Sensors | Pulls in its holder's own fresh ships from the systems next door. Imperial ships are not Loyal and are not pulled | by reading |
 | Force Beams | Guide moves any ships through its holder's starport, Imperial ones among them. Moving a ship is not harm | by reading |
 | Raider Exosuits | One raid die where the defender has no buildings. Nothing in the laws touches it | by reading |
-| Empath's Vision | Rerolls a battle roll. It does not reach the event dice (below) | by reading |
+| Empath's Vision | Rerolls a battle roll, and the campaign's own dice (below) | test |
 | Keeper's Trust, Keeper's Solidarity | Guard their holder's resources and Guild cards in a raid. Solidarity counts frozen resources (section 20) | by reading |
 | Warlord's Cruelty | Taxes a city a second time. The city must still be one the laws let its holder tax | by reading |
 | Warlord's Terror, Tyrant's Ego | Return a trophy or a captive to act. An Imperial ship held as a trophy goes back to the Empire's supply | by reading |
@@ -741,8 +741,16 @@ save round-trip test had only passed because its game never stopped on that ques
   system, so it may annex a rival regent's building there. Annexing sends the building home
   rather than destroying it, and the truce names battle, hit, damage, destroy and tax. It is
   left as the base game plays it.
-- **Empath's Vision and the campaign's own dice.** The event roll and a Crisis roll are not
-  battle rolls and are not offered for a reroll.
+- **Empath's Vision and the campaign's own dice: built since.** The card says any dice its holder
+  rolls, in battle or not. While Empath is declared, whoever rolled the event dice may roll either
+  or both again, once, at the stop after them: an Event's, the Council's Crises' and
+  Stone-Speakers'. With Edicts showing the number die alone is not offered, as it would change
+  nothing, and at the Council the event die changes its symbol alone. Anger's and Seed's number die
+  may be rolled again before anything is paid to change it. These are options at a stop the game
+  already had, so older games have them. Planet-Eater Loose's Crisis is not one: the FAQ says no, as
+  its Crisis names nobody to roll the die. The dice of a setup are rolled with no ambition declared,
+  so the card does nothing there. *Not built:* the event die rolled as a move leaves the Twisted
+  Passage. The reference offers that one, and here it would be a new question.
 - **Keeper's Trust and the Imperial Trust.** An outlaw stealing from the Trust at the Council is
   not stopped by the First Regent's Keeper's Trust. (Stopped since section 48.)
 - **Lore and flagships** (p25) is an Act II rule.
@@ -1116,7 +1124,10 @@ was read for how it asks, and is not followed (see below).
   - *Promise Favor.* An agent from supply goes to the rival, who holds it as a Favor.
   - *Transfer Asset.* A Captive, a Trophy, a Favor or a resource. A piece handed to the player
     whose piece it is goes home to their supply. A resource goes into the receiver's first open
-    slot, and with no slot open it waits until they have made room.
+    slot, and with no slot open it waits until they have made room. From rules version 62 it may
+    also be one kept on a card its player may spend from: the Pirate Hoard or the Well of Empathy.
+    The one given is the one cheapest to raid, from a slot where they are level. Resources that are
+    frozen or in the Imperial Trust are not given.
   - *Invite to Empire.* The First Regent makes an Outlaw a Regent.
 - **After pieces change hands** both players see to their resource slots. A ceded city takes a
   slot with it, so its old owner may have to discard.
@@ -1813,6 +1824,10 @@ census was not run.
   may strike, the Protector the damaged ships (and names each ship's color in its hover text),
   and the Seeker lights the systems to launch from and then the destinations. Each has a hint
   with "Don't take its action". The Harvester's resources and the choice of rival are modals.
+- **Beside that, Cancel gives the Golem back** until its action has done something, as it gives back
+  a resource spent in the Prelude ([11](11-persistence.md)): the Golem, Awake, from wherever it
+  went, and the Caretaker's advance. "Don't take its action" stays because it is a choice: the Golem
+  is spent, and in Act I that alone advances the Caretaker.
 - **The start screen, the reader and the fate band** read the fate table. The reader shows the
   two laws after the fate's cards.
 - **Art.** The deploy's trim keeps Fate Set 5's Fate card, objective card, the three cards and
@@ -1836,7 +1851,8 @@ census was not run.
   choice" is as many as the player picks.
 - **Awaken takes every Golem** the Caretaker controls, not a choice of them.
 - **Stone-Speakers' Golems go onto the Golem Hearth,** each keeping its face. A holder without
-  the Hearth would take them into empty slots.
+  the Hearth takes them into their slots. With none open they make room, a Golem at a time, as they
+  do at Golem Worship and a Summit (from rules version 62; before it they took none).
 - **"Any Golems" is taken one at a time,** until the holder takes no more.
 - **Stone-Speakers asks on every declaration,** Golems with rivals or not, since the roll alone
   may be worth ending the turn for. It asks only in its holder's own turn: a declaration in a
@@ -2026,8 +2042,10 @@ Imperial ships moved with no Loyal ship alongside.
   They also ignore the Movement Law's limit of one Imperial ship for each Loyal ship:
   a fleet of theirs may bring every Imperial ship where it starts. And they move Imperial ships
   with no Loyal ship at all, from any system: a catapult run when they launch from a starport they
-  may use, as a fleet's is. "Bury this if you are an Outlaw": the card goes to the bottom of the
-  Court deck whenever an outlaw holds it.
+  may use, as a fleet's is. Where their own ships stand too, "Only Imperial ships" is an answer to
+  how many go, on the first leg of a move and on each later leg of a run whose Imperial ships came
+  along: the run is then the Imperial ships' alone. "Bury this if you are an Outlaw": the card goes
+  to the bottom of the Court deck whenever an outlaw holds it.
 - **Use Imperial Foundries** (edict 55). It resolves after Govern the Imperial Reach (edict 03),
   by whoever has Imperial Officers, First Regent or not. For each of their starports, they may
   replace one of their ships in its system with an Imperial ship from the Empire's reserve. With
