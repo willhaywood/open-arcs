@@ -943,3 +943,19 @@ export function surfaceFor(cont: Continue): Surface | undefined {
 export function owns(surface: Surface, cont: Continue): boolean {
   return surfaceFor(cont) === surface
 }
+
+/** The surfaces drawn as a dialog over the board, and what a phone's way back to each calls it. */
+const DIALOGS: Partial<Readonly<Record<Surface, string>>> = {
+  summit: 'the Summit',
+  battle: 'the battle',
+  raid: 'the raid',
+  slots: 'the resource slots',
+  shelf: 'the cards',
+  modal: 'the question',
+}
+
+/** The name of the dialog this Ask is in, or `undefined` for one answered elsewhere. */
+export function dialogFor(cont: Continue): string | undefined {
+  const surface = surfaceFor(cont)
+  return surface === undefined ? undefined : DIALOGS[surface]
+}

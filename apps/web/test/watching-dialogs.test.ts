@@ -79,6 +79,54 @@ describe.each(Object.entries(ASKS))('the %s dialog', (surface, actions) => {
   })
 })
 
+describe('seeing the board past a dialog on a phone', () => {
+  const OUT = '<button type="button" class="dialog-away">See the board</button>'
+  const VIEWS: readonly SeatView[] = [
+    { kind: 'seat', faction: ASKED },
+    { kind: 'hotseat' },
+    { kind: 'seat', faction: 'yellow' },
+    { kind: 'spectator' },
+  ]
+
+  it.each(Object.entries(ASKS))('is a button for everyone who sees the %s dialog, outside what is inert', (_, actions) => {
+    // The last thing in the box: were it inside the wrapper, a player who waits could not press it.
+    for (const view of VIEWS) expect(dialogs(actions, view)).toContain(`</div>${OUT}</div>`)
+  })
+
+  it('is not there for a question that no dialog asks', () => {
+    for (const view of VIEWS) expect(dialogs([{ type: 'turn/lead', faction: ASKED } as unknown as Action], view)).not.toContain(OUT)
+  })
+
+  it('is on a phone only, and so is the way back', () => {
+    const styles = read('../src/styles.css')
+    const wide = styles.slice(0, styles.indexOf('/* --- phones ---'))
+    expect(wide).toMatch(/\.dialog-away,\s*\.dialog-back,[^{}]*\{\s*display: none;/)
+    expect(wide).not.toContain('.dialogs.away')
+  })
+
+  it('hides the dialog and keeps it, so that it comes back scrolled and filled in as it was', () => {
+    expect(read('../src/styles.css')).toMatch(/\.dialogs\.away \{\s*visibility: hidden;\s*\}/)
+  })
+
+  it('has the way back over the tabs, outside what is closed to a player who waits', () => {
+    const before = read('../src/App.tsx').split('className="dialog-back"')[0]!
+    expect(before.match(/<Watching\b/g)?.length).toBe(before.match(/<\/Watching>/g)?.length)
+    expect(before).not.toContain('<PhoneTabs')
+    const styles = read('../src/styles.css')
+    // Both shapes of the phone have the row.
+    expect(styles).toMatch(/"tray"\s*"back"\s*"tabs";/)
+    expect(styles).toMatch(/"map tray"\s*"map back"\s*"map tabs";/)
+  })
+})
+
+describe('the slots dialog', () => {
+  it('stays for Done alone, which is what is asked once a player has no moves left', () => {
+    const html = dialogs([{ type: 'resources/arrange-done', faction: ASKED } as unknown as Action], { kind: 'hotseat' })
+    expect(html).toContain('da-modal sb-modal')
+    expect(html).toContain('<button class="sb-done">Done</button>')
+  })
+})
+
 describe('what a watcher is shown', () => {
   it('docks in a panel that scrolls, since nothing inert can be scrolled from inside', () => {
     const styles = read('../src/styles.css')

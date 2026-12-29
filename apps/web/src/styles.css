@@ -5202,11 +5202,13 @@ button {
 .board-rest {
   display: contents;
 }
-/* A phone's own: a watcher's sheet over the map, the way back to all of it, a tapped system, and
-   the tabs. */
+/* A phone's own: a watcher's sheet over the map, the way back to all of it, a tapped system, the
+   ways past a dialog and back to it, and the tabs. */
 .map-glass,
 .map-whole,
 .sys-pick,
+.dialog-away,
+.dialog-back,
 .phone-tabs {
   display: none;
 }
@@ -9515,9 +9517,10 @@ button.portal-secret:hover {
       "rest"
       "hand"
       "tray"
+      "back"
       "tabs";
     /* A tray gives way where there is not room for all of it, and scrolls. The map never does. */
-    grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) auto;
+    grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) auto auto;
   }
   /* With no tray, the hand and the played cards have the room between them. */
   .board-col[data-tab='hand']:has(.hand):not(:has(.at-tray, .pr-tray)) {
@@ -10005,6 +10008,47 @@ button.portal-secret:hover {
     width: auto;
     max-height: calc(44dvh - 53px);
   }
+  /* A dialog is put away to see the board, and the tabs with it. The way out is along its foot, and
+     the way back over the tabs. It is hidden and not gone, so that it comes back where it was. */
+  .dialogs.away {
+    visibility: hidden;
+  }
+  .dialog-away,
+  .dialog-back {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    border: solid rgba(201, 169, 97, 0.45);
+    border-width: 1px 0 0;
+    background: rgb(10, 12, 18);
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .dialog-away {
+    position: fixed;
+    inset: auto 0 0;
+    /* Over the dialog, and under the cover on a secret question. */
+    z-index: 301;
+  }
+  .dialogs > .surfaces:not(.watching) > .da-backdrop {
+    padding-bottom: 53px;
+  }
+  /* A waiting player's panel is short, and it is the foot of that. */
+  .dialogs:has(> .watching > .da-backdrop) .dialog-away {
+    position: sticky;
+    min-height: 36px;
+  }
+  .dialog-back {
+    grid-area: back;
+    /* Over the foot of the fan, as the tabs are. */
+    z-index: 61;
+    background: var(--gold);
+    color: #14100a;
+  }
 
   /* A card being read has the width of the screen, or its text is too small, and scrolls. What its
      reader says beside it is under it, and Close stays at the foot. */
@@ -10202,9 +10246,10 @@ button.portal-secret:hover {
       "map rest"
       "map hand"
       "map tray"
+      "map back"
       "map tabs";
     /* The hand gives way first, so that the rows never grow taller than the map beside them. */
-    grid-template-rows: auto max-content minmax(0, 1fr) var(--hand-row, minmax(0, auto)) minmax(0, auto) auto;
+    grid-template-rows: auto max-content minmax(0, 1fr) var(--hand-row, minmax(0, auto)) minmax(0, auto) auto auto;
   }
   .map-view {
     align-self: stretch;
@@ -10293,7 +10338,10 @@ button.portal-secret:hover {
  * sideways, where the tabs' labels are clear of the bar as they are.
  */
 @media (max-width: 640px) {
-  .from-home-screen .phone-tabs {
+  .from-home-screen :is(.phone-tabs, .dialogs:not(:has(> .watching)) > .dialog-away) {
     padding-bottom: 16px;
+  }
+  .from-home-screen .dialogs > .surfaces:not(.watching) > .da-backdrop {
+    padding-bottom: 69px;
   }
 }

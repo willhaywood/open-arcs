@@ -79,7 +79,9 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
     }))
   const discards = asked.filter((a) => a.type === 'resources/arrange-discard')
   const done = asked.find((a) => a.type === 'resources/arrange-done')
-  const open = moves.length > 0 || discards.length > 0
+  // Done alone is asked after the last move a step allows (`ARRANGE_MOVE_CAP`), and nothing else
+  // draws it.
+  const open = moves.length > 0 || discards.length > 0 || done !== undefined
 
   const moveFor = (token: string, to: string): Move | undefined =>
     moves.find((m) => m.token === token && m.to === to)
