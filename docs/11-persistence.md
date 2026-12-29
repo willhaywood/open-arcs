@@ -99,7 +99,8 @@ from, so every campaign already past the deal was dealt different cards on repla
 fate choices in its journal no longer matched: "yellow has no choice of the fate blight-speaker
 to make". The deploy of #147 did this to every game dealt before it.
 
-**The rule from now on.** A game records the rules version it begins under, and keeps it:
+**The rule from now on.** A game records the rules version it begins under, and keeps it unless its
+players update it (below):
 
 - `RULES_VERSION` (`packages/engine/src/index.ts`) is the newest version. A new game records it
   in its options as `rulesVersion` (`recordRulesVersion`): the store's `start` for a local game,
@@ -460,11 +461,11 @@ question it led to, which had no options, is passed over. No journal can hold an
 a game that stopped there replays to it and goes on.
 
 Nor did a pass that skips players with no cards in hand (issue #242, [06](06-turn-structure.md)).
-It had to reach games in progress, and a version cannot: a game keeps the one it began under. So the
-first lead or pass a game is offered carries a mark (`PASS_SKIPS` in
-`packages/engine/src/rules/turn.ts`), and the rule holds from the move that has it. An old journal's
-moves have none, so they replay as they were played, and the next one recorded changes the game over
-on every copy of it, online as well as local.
+It had to reach games in progress, and a version could not: a game kept the one it began under, as
+Update rules (below) did not exist yet. So the first lead or pass a game is offered carries a mark
+(`PASS_SKIPS` in `packages/engine/src/rules/turn.ts`), and the rule holds from the move that has it.
+An old journal's moves have none, so they replay as they were played, and the next one recorded
+changes the game over on every copy of it, online as well as local.
 
 The old stop had advanced a Partisan's objective in Act I. Replaying one notes where the marker
 should stand (`markerOwed`), and the marked move puts it there, with a line in the log. An objective
@@ -472,6 +473,31 @@ completed only by such an advance is open again. A game past Act I is left as it
 the act has settled the Power, the cards and the next fate. So is one whose Act I ends with no lead
 or pass after the change. An online page open since before the change plays on by the old rule until
 it is reloaded: it can replay marked moves, but shows the marker where it was.
+
+**Updating a game in progress.** Added 2026-12-29, when the project owner asked that online games
+begun under older rules get everything built since. **Update rules**, in the toolbar of any game on
+older rules, takes the game to the newest for everyone in it. Any seat may press it, on anyone's
+turn, and a watcher may not.
+
+- It is an entry in the journal, `game/update-rules` with the version it goes to (`UpdateRules`), so
+  it reaches every copy of a joined game as a move does, and the server needs no change. The options
+  go on recording the version the game began under. What was played before the entry replays by the
+  old rules, and nothing already played changes. Undo takes it back as it does a move, for the seat
+  that pressed it.
+- It is taken only while the game waits for a card to be led or followed with (`canUpdateRules`). In
+  the middle of a turn the old rules are still under way: a battle has counted its razed cities by
+  them, and a Cancel returns to a position that was played by them.
+- It needs nothing of the older game. Each rule in the list on `RULES_VERSION` is read as it
+  applies. The one thing it settles is a resource in a slot that a city covered before version 23,
+  which that player is asked to see to (`updatedRules`). **A later version keeps this so:** a rule
+  that needs something laid down earlier in the game has the update lay it down.
+- What a game missed stays missed: a Resolution card that was not applied is not applied later.
+- An online page open since before this was deployed cannot read the entry, and stops until it is
+  reloaded.
+
+Checked with games played by chance and updated at a random turn: 1,050 base games and 351
+campaigns, from every version from 5 to 60. Each played to its end, the campaigns to the end of Act
+III, and replayed to the same state.
 
 **Games that record no version.** Every game created before this change. Its version is
 `UNRECORDED_RULES_VERSION` (5) unless it went through a change under older rules: `loadGame` and

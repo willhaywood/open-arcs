@@ -819,6 +819,23 @@ button {
   border-radius: 6px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
 }
+/* The offer to update a game's rules, in the same box, wider for its text. */
+.update-rules {
+  width: min(290px, calc(100vw - 20px));
+  box-sizing: border-box;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.update-rules p {
+  margin: 0;
+}
+.update-wait {
+  color: var(--gold);
+}
+.update-choices {
+  display: flex;
+  gap: 8px;
+}
 /* The Home Screen app's list of games, in the same place, and on the start screen without the box. */
 .games-panel {
   position: absolute;

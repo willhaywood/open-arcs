@@ -35,6 +35,7 @@ import { PlayerBoards } from './components/PlayerBoards.js'
 import { SeatBadge } from './components/SeatBadge.js'
 import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
+import { UpdateRules, offersUpdate } from './components/UpdateRules.js'
 import { Watching } from './components/Watching.js'
 import { YourGames } from './components/YourGames.js'
 import { fromHomeScreen } from './home-screen.js'
@@ -79,6 +80,8 @@ export function App(): JSX.Element {
   const toolbar = useRef<HTMLDivElement>(null)
   /** Local games: the form that names the players, under the toolbar. */
   const [namesOpen, setNamesOpen] = useState(false)
+  /** A game on older rules: the offer to update it, in the same place. */
+  const [updateOpen, setUpdateOpen] = useState(false)
   /** In the Home Screen app: the list of the player's games, in the same place. */
   const [gamesOpen, setGamesOpen] = useState(false)
   // Leaving a game closes them, so the next game does not open with the last one's sheet up.
@@ -93,6 +96,7 @@ export function App(): JSX.Element {
       setEmpireOpen(false)
       setMenuOpen(false)
       setNamesOpen(false)
+      setUpdateOpen(false)
       setGamesOpen(false)
     }
   }, [inGame])
@@ -142,6 +146,7 @@ export function App(): JSX.Element {
       store.load(await file.text())
       // It holds the last game's names.
       setNamesOpen(false)
+      setUpdateOpen(false)
     } catch (e) {
       alert(`Could not load: ${(e as Error).message}`)
     }
@@ -241,6 +246,7 @@ export function App(): JSX.Element {
             onClick={() => {
               setMenuOpen((v) => !v)
               setNamesOpen(false)
+              setUpdateOpen(false)
               setGamesOpen(false)
             }}
           >
@@ -257,13 +263,40 @@ export function App(): JSX.Element {
               Log
             </button>
             {seatView.kind === 'hotseat' ? (
-              <button className="ghost" aria-expanded={namesOpen} onClick={() => setNamesOpen((v) => !v)}>
+              <button
+                className="ghost"
+                aria-expanded={namesOpen}
+                onClick={() => {
+                  setNamesOpen((v) => !v)
+                  setUpdateOpen(false)
+                }}
+              >
                 Names
+              </button>
+            ) : null}
+            {offersUpdate(state, seatView) ? (
+              <button
+                className="ghost"
+                aria-expanded={updateOpen}
+                onClick={() => {
+                  setUpdateOpen((v) => !v)
+                  setNamesOpen(false)
+                  setGamesOpen(false)
+                }}
+              >
+                Update rules
               </button>
             ) : null}
             {loadControl}
             {multiplayerEnabled() && fromHomeScreen() === true ? (
-              <button className="ghost" aria-expanded={gamesOpen} onClick={() => setGamesOpen((v) => !v)}>
+              <button
+                className="ghost"
+                aria-expanded={gamesOpen}
+                onClick={() => {
+                  setGamesOpen((v) => !v)
+                  setUpdateOpen(false)
+                }}
+              >
                 Your games
               </button>
             ) : (
@@ -278,6 +311,9 @@ export function App(): JSX.Element {
               onSave={(typed) => store.setNames(typed)}
               onClose={() => setNamesOpen(false)}
             />
+          ) : null}
+          {updateOpen && offersUpdate(state, seatView) ? (
+            <UpdateRules result={result} onUpdate={() => store.updateRules()} onClose={() => setUpdateOpen(false)} />
           ) : null}
           {gamesOpen ? (
             <div className="games-panel">
