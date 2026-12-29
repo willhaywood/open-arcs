@@ -626,8 +626,9 @@ export interface GameState {
   readonly colors: readonly ColorId[]
   /**
    * The rules version the game is played under, from its options (`RULES_VERSION`). A game keeps
-   * the rules it began with, so a rule that changes later reads this to play an older game the
-   * old way, and its save and its journal on the server still replay (docs/11 section 7).
+   * the rules it began with unless its players update it (`UpdateRules`), so a rule that changes
+   * later reads this to play an older game the old way, and its save and its journal on the server
+   * still replay (docs/11 section 7).
    */
   readonly rulesVersion: number
 

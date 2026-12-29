@@ -142,7 +142,7 @@ const Pass = (faction: FactionId): Action => ({ type: 'turn/pass', faction, labe
  * same player led, but in the campaign a Partisan stopped at advanced their objective for it. A
  * game recorded then has no mark in its journal, so it replays as it was played, and its next lead
  * or pass carries one: a game in progress goes over to the rule there, on every player's copy.
- * No rules version could do that, as a game keeps the one it began under (docs/11 section 7).
+ * A rules version reaches such a game only if its players update it (docs/11 section 7).
  */
 export const PASS_SKIPS = 'passSkips'
 

@@ -9,8 +9,10 @@
  */
 
 import {
+  UpdateRules,
   applyExternal,
   botToAct,
+  canUpdateRules,
   decodeAction,
   loadGame,
   serializeGame,
@@ -717,6 +719,17 @@ class GameStore {
     // A human's own action can end the chapter too; the interlude then holds the bots.
     if (!this.detectInterlude(prev)) this.scheduleBot()
     return sent
+  }
+
+  /**
+   * Bring the game up to the newest rules (`canUpdateRules`), for everyone in it. Any seat may, on
+   * anyone's turn. Playing locally, it is put down to whoever is asked.
+   */
+  updateRules(): void {
+    if (this.result === null || !canUpdateRules(this.result) || this.result.continue.kind !== 'ask') return
+    const view = this.seatView()
+    if (view.kind === 'spectator') return
+    void this.apply(UpdateRules(view.kind === 'seat' ? view.faction : this.result.continue.faction))
   }
 
   /**

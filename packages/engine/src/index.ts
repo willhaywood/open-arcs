@@ -136,7 +136,7 @@ import { AmbitionsModule } from './rules/ambitions.js'
 import { LeadersModule } from './rules/leaders.js'
 import { BattleModule } from './rules/battle.js'
 import { SetupModule, StartSetup } from './rules/setup.js'
-import { StandardActionsModule } from './rules/standard-actions.js'
+import { ARRANGE_ON_GAIN_FROM, StandardActionsModule, slotsSettled } from './rules/standard-actions.js'
 import { TurnModule } from './rules/turn.js'
 import { VoxModule } from './rules/vox.js'
 import { AMBITIONS } from './state.js'
@@ -208,7 +208,8 @@ export interface NewGameOptions {
  * A save, and a game on the server, is its options and its journal, replayed on whatever engine
  * is deployed. A rule that changes what a replay does breaks every game it reaches mid-play, so a
  * change of that kind takes the next version and reads `GameState.rulesVersion` to keep older
- * games on the old rule. Each version:
+ * games on the old rule. The players of such a game may update it (`UpdateRules`), so a change must
+ * also hold from the start of any turn. Each version:
  *
  * 1. Every game until the Pirate: of the Act II fates only the Blight Speaker is built.
  * 2. The Pirate is built for Act II (PR #143).
@@ -439,11 +440,58 @@ export function applyExternal(
   action: Action,
   registry: RuleRegistry = defaultRegistry(),
 ): RuleResult {
-  const next = advance(result.state, action, registry)
+  const next = action.type === UPDATE_RULES ? updatedRules(result, action) : advance(result.state, action, registry)
   return {
     ...next,
     state: { ...next.state, journal: [...result.state.journal, encodeAction(action)] },
   }
+}
+
+const UPDATE_RULES = 'game/update-rules'
+
+/**
+ * Bring a game begun under older rules up to the newest (docs/11 section 7), asked for by
+ * `faction`, on anyone's turn. It is an entry in the journal like any move, so it reaches every
+ * copy of a joined game, and what was played before it replays under the rules it was played by.
+ */
+export const UpdateRules = (faction: FactionId): Action => ({ type: UPDATE_RULES, faction, version: RULES_VERSION })
+
+/** The questions a turn begins with, a card to lead or to follow with. */
+const CARD_PLAYS: readonly string[] = ['turn/lead', 'turn/pass', 'turn/surpass', 'turn/pivot', 'turn/copy']
+
+/** Whether a game is on older rules, and may be updated now or at the next turn. */
+export const hasOlderRules = (state: GameState): boolean => state.rulesVersion < RULES_VERSION && !state.isOver
+
+/**
+ * Whether it may be updated now: while the game waits for a card to be played. In the middle of a
+ * turn some of the old rules are still under way. A battle has counted its razed cities by them,
+ * and a Cancel returns to a position that was played by them.
+ */
+export function canUpdateRules(result: RuleResult): boolean {
+  const c = result.continue
+  return hasOlderRules(result.state) && c.kind === 'ask' && c.actions.some((a) => CARD_PLAYS.includes(a.type))
+}
+
+/**
+ * The question stands as it was, and its answer is played by the new rules.
+ *
+ * Every rule that has changed is read as it applies, and needs nothing that a game begun before it
+ * went without, but for one. Before `ARRANGE_ON_GAIN_FROM` each Prelude let a player move a
+ * resource out of a slot that a city had covered, and after it a gain does, so anyone with one
+ * there is owed a look at their slots. A later change that needs something laid down earlier lays
+ * it down here.
+ */
+function updatedRules(result: RuleResult, action: Action): RuleResult {
+  const { state } = result
+  const version = action['version'] as number
+  if (!Number.isInteger(version) || version <= state.rulesVersion || version > RULES_VERSION) {
+    throw new Error(`a game on rules version ${state.rulesVersion} cannot be updated to ${version}`)
+  }
+  const line = `${action['faction'] as FactionId} updated the game to the newest rules`
+  const next: GameState = { ...state, rulesVersion: version, log: [...state.log, line] }
+  const covered = state.rulesVersion < ARRANGE_ON_GAIN_FROM ? state.factions.filter((f) => !slotsSettled(state, f)) : []
+  if (covered.length === 0) return { ...result, state: next }
+  return { ...result, state: { ...next, arrangeOwed: Object.fromEntries(covered.map((f) => [f, []])) } }
 }
 
 /** Rebuild a game from its options and a journal of encoded external actions. */

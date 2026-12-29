@@ -158,9 +158,10 @@ export const FATE_ACTS: Readonly<Record<FateId, Readonly<Partial<Record<Act, Fat
 
 /**
  * The rules version each fate was built in, for an act, where it is later than the first
- * (`RULES_VERSION`). A game keeps the rules it began under, so a fate built since is not built in
- * it: the Act II deal draws from the fates built, and a fate added to it changed the deal of every
- * game already past it. A fate built from now on takes the next version, here.
+ * (`RULES_VERSION`). A game keeps the rules it began under until its players update them, so a fate
+ * built since is not built in it: the Act II deal draws from the fates built, and a fate added to
+ * it changed the deal of every game already past it. A fate built from now on takes the next
+ * version, here.
  */
 const BUILT_FROM: Readonly<Partial<Record<FateId, Readonly<Partial<Record<Act, number>>>>>> = {
   pirate: { 2: 2, 3: 60 },
