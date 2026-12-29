@@ -18,6 +18,9 @@
  * footer begins the next act in place of a new game. Dismissed, the next act is begun from the
  * strip (`surfaces.ts`). A campaign played to its end has a winner, as a base game has, and tells
  * each player's three acts in place of the last act's objective.
+ *
+ * An act's end can be opened again in the acts after it, from the top bar (`TurnMeta`). It is drawn
+ * from the game as it stood then, and has only a way to close it.
  */
 
 import { useMemo, useState } from 'react'
@@ -56,8 +59,9 @@ export function GameOverScreen({
   cont: Continue
 }): JSX.Element | null {
   useInterlude()
+  const it = store.interlude
   // Campaign: the screen between two acts is this one, with the next act begun from it.
-  const open = store.interlude?.kind === 'gameOver' || store.interlude?.kind === 'actOver'
+  const open = it?.kind === 'gameOver' || it?.kind === 'actOver'
 
   /*
    * The history is a full journal replay — cheap enough to do once, not per render. Keyed on the
@@ -68,16 +72,31 @@ export function GameOverScreen({
     [open, state.journal.length],
   )
 
-  if (!open || history === null) return null
+  if (it?.kind === 'past') return it.shown.kind === 'act' ? <Summary key={it.shown.end.state.act} {...it.shown.end} past /> : null
+  return open && history !== null ? <Summary state={state} cont={cont} history={history} /> : null
+}
 
+function Summary({
+  state,
+  cont,
+  history,
+  past = false,
+}: {
+  state: GameState
+  cont: Continue
+  history: GameHistory
+  /** Opened again from a later act. */
+  past?: boolean
+}): JSX.Element {
   const winner = history.winner
   // Campaign, between acts: the game goes on, and the act's leader is named as its end would.
-  const begin = betweenActs(cont) && cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/act-setup') : []
+  const between = betweenActs(cont)
+  const begin = between && cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/act-setup') : []
   const act = state.act === 1 || state.act === 2 || state.act === 3 ? state.act : undefined
   const reason =
     cont.kind === 'gameOver'
       ? cont.reason
-      : begin.length > 0 && act !== undefined
+      : between && act !== undefined
         ? `Act ${roman(act)} ended after ${CHAPTERS_IN_ACT[act]} chapters; ${playerName(winner)} leads with ${history.standings[0]!.power} power`
         : named(history.reason)
   // Campaign: the act's result is ranked; the Intermission then halved the Power for the next act.
@@ -86,7 +105,7 @@ export function GameOverScreen({
   const told = havenTold(state)
 
   return createPortal(
-    <div className="draft interlude gos" role="dialog" aria-label={begin.length > 0 ? 'Act over' : 'Game over'}>
+    <div className="draft interlude gos" role="dialog" aria-label={between ? 'Act over' : 'Game over'}>
       <div className="il-col">
         {/* No borrowed art here — the grand-ambitions strips are score charts, not banners. */}
         <header className="gos-banner">
@@ -137,7 +156,7 @@ export function GameOverScreen({
         ) : null}
 
         <footer className="il-foot">
-          {begin.length > 0 ? (
+          {past ? null : begin.length > 0 ? (
             begin.map((a, i) => (
               <button key={i} className="il-continue" onClick={() => store.apply(a)}>
                 {String(a['label'] ?? 'Begin the next act')}

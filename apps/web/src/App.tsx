@@ -44,6 +44,7 @@ import { multiplayerEnabled } from './multiplayer/config.js'
 import { canAct, viewFor } from './multiplayer/seat.js'
 import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
+import { pastScreens } from './past-screens.js'
 import { dialogFor, owns } from './surfaces.js'
 import { colorOf } from './theme.js'
 import { store, useGame, useNames } from './store.js'
@@ -88,6 +89,8 @@ export function App(): JSX.Element {
   const [updateOpen, setUpdateOpen] = useState(false)
   /** In the Home Screen app: the list of the player's games, in the same place. */
   const [gamesOpen, setGamesOpen] = useState(false)
+  /** The list of chapters and acts that have ended, under the top bar's caption (`TurnMeta`). */
+  const [pastOpen, setPastOpen] = useState(false)
   // Leaving a game closes them, so the next game does not open with the last one's sheet up.
   const inGame = result !== null
   // Read from another tab. Not in a local game, where it is always the turn of somebody here.
@@ -113,6 +116,7 @@ export function App(): JSX.Element {
       setNamesOpen(false)
       setUpdateOpen(false)
       setGamesOpen(false)
+      setPastOpen(false)
     }
   }, [inGame])
   // An open menu or list of games closes on a click anywhere else, or on Escape.
@@ -196,6 +200,7 @@ export function App(): JSX.Element {
   }
 
   const { state, continue: engineCont } = result
+  const past = pastScreens(result)
   /*
    * `current` is read from the engine's own answer, before the seat filter — it drives the board
    * highlight and the "waiting for" badge, both of which have to keep naming whoever is genuinely
@@ -227,7 +232,13 @@ export function App(): JSX.Element {
           <span className="board-name">{setupLabel(state.board.name)}</span>
           {/* Was the status panel's heading; the panel itself is gone, the player boards
               along the bottom carry everything else it showed. */}
-          <TurnMeta state={state} />
+          <TurnMeta
+            state={state}
+            past={past}
+            open={pastOpen}
+            setOpen={setPastOpen}
+            onPick={(screen) => store.openPast(screen)}
+          />
           <SeatBadge view={seatView} current={current} onRename={(name) => store.rename(name)} />
           <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
@@ -300,6 +311,12 @@ export function App(): JSX.Element {
                 Update rules
               </button>
             ) : null}
+            {/* The caption opens the list too, but is small for a finger. */}
+            {past.length === 0 ? null : (
+              <button className="ghost menu-only" onClick={() => setPastOpen(true)}>
+                Past chapters
+              </button>
+            )}
             {loadControl}
             {multiplayerEnabled() && fromHomeScreen() === true ? (
               <button

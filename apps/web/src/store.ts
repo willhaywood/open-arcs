@@ -49,12 +49,13 @@ import type { GameLink } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
-import { ScoringWatch, buildGameHistory, chapterFollows, scoringOpen } from './chapter-report.js'
+import { ScoringWatch, buildGameHistory, chapterFollows, replayPast, scoringOpen } from './chapter-report.js'
 import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
 import { gameRegistry } from './registry.js'
-import type { ChapterReport, GameHistory } from './chapter-report.js'
+import type { ActEnd, ChapterReport, GameHistory, GamePast } from './chapter-report.js'
+import type { PastScreen } from './past-screens.js'
 
 type Listener = () => void
 
@@ -66,10 +67,18 @@ type Listener = () => void
  * in the snapshot from before the boundary.
  */
 export type Interlude =
-  | { kind: 'chapter'; report: ChapterReport; prevState: GameState }
+  | ChapterScreen
   | { kind: 'gameOver' }
   /** Campaign: the stop between two acts, where the next act is begun (`GameOverScreen`). */
   | { kind: 'actOver' }
+  /** One from earlier in the game, opened again, and the one that was showing, to go back to. */
+  | { kind: 'past'; shown: ChapterScreen | { kind: 'act'; end: ActEnd }; under: Interlude | null }
+
+interface ChapterScreen {
+  readonly kind: 'chapter'
+  readonly report: ChapterReport
+  readonly prevState: GameState
+}
 
 /**
  * Campaign: whether the game is stopped between two acts, asked to begin the next. The act's
@@ -282,6 +291,12 @@ class GameStore {
 
   /** Close the screen and, after a beat, let the bots play on. */
   dismissInterlude(): void {
+    const under = this.interlude?.kind === 'past' ? this.interlude.under : null
+    // In a joined game the next act may have been begun meanwhile.
+    if (under !== null && (under.kind !== 'actOver' || (this.result !== null && betweenActs(this.result.continue)))) {
+      this.openInterlude(under)
+      return
+    }
     this.clearInterlude()
     this.emit()
     this.scheduleBot(BOT_PACE * 2)
@@ -291,6 +306,35 @@ class GameStore {
   reopenGameOver(): void {
     if (this.result?.state.isOver === true) this.openInterlude({ kind: 'gameOver' })
     else if (this.result !== null && betweenActs(this.result.continue)) this.openInterlude({ kind: 'actOver' })
+  }
+
+  /** The last replay for `openPast`, and the game it was of. A campaign's takes half a second. */
+  private past: { options: NewGameOptions; journal: readonly string[]; found: GamePast } | null = null
+
+  /** Open a screen from earlier in the game again. The bots wait under it, as under any other. */
+  openPast({ act, chapter }: PastScreen): void {
+    if (this.result === null || this.options === null) return
+    const { options, registry } = this
+    const { state } = this.result
+    if (chapter === null && act === state.act) return this.reopenGameOver()
+    const find = ({ chapters, ends }: GamePast): Extract<Interlude, { kind: 'past' }>['shown'] | undefined => {
+      const scored = chapters.find(({ report: r }) => r.act === act && r.chapter === chapter)
+      if (scored !== undefined) return { kind: 'chapter', report: scored.report, prevState: scored.from }
+      const end = chapter === null ? ends.find((e) => e.state.act === act) : undefined
+      return end === undefined ? undefined : { kind: 'act', end }
+    }
+    // What has been told stays told as the journal grows. An Undo may have taken some of it back.
+    const { past } = this
+    const kept = past !== null && past.options === options && past.journal.every((a, i) => a === state.journal[i])
+    let shown = kept ? find(past.found) : undefined
+    if (shown === undefined) {
+      const found = replayPast(options, state.journal, registry)
+      this.past = { options, journal: state.journal, found }
+      shown = find(found)
+    }
+    if (shown === undefined) return
+    this.cancelBotStep()
+    this.openInterlude({ kind: 'past', shown, under: this.interlude?.kind === 'past' ? this.interlude.under : this.interlude })
   }
 
   /** Whether every seat is a bot — the interlude auto-dismisses then, so the show keeps rolling. */
