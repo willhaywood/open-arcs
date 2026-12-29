@@ -56,8 +56,8 @@ import {
   shipsRequisitioned,
   warriorProvokes,
 } from '@arcs/campaign'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { store, useBotUi } from '../store.js'
@@ -74,7 +74,7 @@ import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
 import type { HitCircle } from '../hit-areas.js'
-import { areaSeen, unitsPerPixel } from '../map-view.js'
+import { listColumns, roomFor, unitsPerPixel } from '../map-view.js'
 import type { MapArea } from '../map-view.js'
 
 interface Props {
@@ -1262,7 +1262,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
     const system = systemNear(state, x, y)
     setPicked((p) => (system === null || (p?.key === null && p.system === system) ? null : { system, key: null }))
   })
-  const seen = areaSeen(view, box, MAP_SIZE)
+  const room = roomFor(view, box, MAP_SIZE)
   /** What each choice drawn this frame does, by its key, for the row's button. */
   const choices = new Map<string, { label: string; run: () => void }>()
   /** The click on a choice: with a mouse it is made, and on a phone it is shown first. */
@@ -1667,7 +1667,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
           <CeasefiresOnMap state={state} />
 
           {fleet !== null ? (
-            <FleetPicker state={state} choice={fleet} scale={unitsPerPx} within={seen} />
+            <FleetPicker state={state} choice={fleet} scale={unitsPerPx} within={room} />
           ) : null}
 
           {/*
@@ -1745,7 +1745,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
               system={strikeAt}
               options={rifles.map.get(strikeAt)!.map((a) => ({ label: fireLabel(a), full: fireLabel(a, true), action: a }))}
               scale={unitsPerPx}
-              within={seen}
+              within={room}
               onPick={(a) => {
                 setStrikeAt(null)
                 store.apply(a)
@@ -1803,7 +1803,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
               system={buildAt}
               options={builds.get(buildAt)!.map((a) => ({ label: buildChipLabel(a), full: String(a['label'] ?? ''), action: a }))}
               scale={unitsPerPx}
-              within={seen}
+              within={room}
               onPick={(a) => {
                 setBuildAt(null)
                 store.apply(a)
@@ -2359,15 +2359,18 @@ function PickedSystem({
   )
 }
 
+/** How far a list on the map stays from the edge of its room, and its rows from the list's own. */
+const LIST_EDGE = 8
+const LIST_PAD = 9
+
 /** How tall a list's rows are: `least`, or on a phone a thumb's height if they all fit in view. */
 function rowHeight(least: number, rows: number, within: MapArea, scale: number): number {
   return onPhone() ? Math.max(least, Math.min(42 * scale, (within.height - 34 * scale) / rows)) : least
 }
 
 /**
- * Where a list of answers goes: above its system, or below it if that would leave what is in view
- * of the map. A list too tall for either (fresh and damaged Imperial ships, mixed every way) is
- * kept in view.
+ * Where a list of answers goes: above its system, or below it if that would leave the room there
+ * is for it (`roomFor`). A list too tall for either is kept in the room.
  */
 function listAt(
   target: HitCircle,
@@ -2375,7 +2378,7 @@ function listAt(
   within: MapArea,
   scale: number,
 ): { left: number; top: number } {
-  const edge = 8 * scale
+  const edge = LIST_EDGE * scale
   let top = target.cy - target.r - list.height - 12 * scale
   if (top < within.y + edge) top = target.cy + target.r + 12 * scale
   return {
@@ -2404,7 +2407,7 @@ function ChoicePopover({
   system: string
   options: { label: string; full: string; action: Action }[]
   scale: number
-  /** The part of the map in view, which the list stays in. */
+  /** Where on the map there is room for the list, which it stays in. */
   within: MapArea
   onPick: (a: Action) => void
 }): JSX.Element {
@@ -2459,12 +2462,58 @@ function ChoicePopover({
   )
 }
 
-/** The art of a row's round tokens: the Witnesses, or the fresh Blight and then the damaged. */
-const tokensOf = (o: FleetRow): readonly (string | null)[] => [
-  ...Array.from({ length: o.witnesses }, () => figureArt('white', 'witness')),
-  ...Array.from({ length: o.blight?.fresh ?? 0 }, () => figureArt('blight', 'blight')),
-  ...Array.from({ length: o.blight?.damaged ?? 0 }, () => figureArt('blight', 'blight', true)),
-]
+/** The pieces of one kind in a row of the picker, and the shape their art has. */
+interface Pieces {
+  readonly shape: keyof typeof PICKER_SIZE
+  readonly art: string | null
+  readonly n: number
+}
+
+/**
+ * How big a piece is drawn in the picker, in CSS pixels, and in its counted rows. A Flagship stands
+ * taller than a ship lies, and a Witness or a Blight is a round token, taller than a ship too.
+ */
+const PICKER_SIZE = {
+  ship: { width: 46, height: 19, counted: 1 },
+  flagship: { width: 24, height: 33, counted: 0.75 },
+  token: { width: 26, height: 26, counted: 0.85 },
+}
+
+/**
+ * What is in a row, in the order it is drawn: the fresh ships and then the damaged, the Flagship,
+ * the Witnesses or the Blight, and the Judge's pieces the same way.
+ */
+function piecesOf(o: FleetRow, faction: string): readonly Pieces[] {
+  const fleet = (color: string, { count, damaged, flagship }: Omit<ShipsGoing, 'color'>): Pieces[] => [
+    { shape: 'ship', art: figureArt(color, 'ship'), n: count - damaged },
+    { shape: 'ship', art: figureArt(color, 'ship', true), n: damaged },
+    { shape: 'flagship', art: figureArt(color, 'flagship'), n: flagship ? 1 : 0 },
+  ]
+  const row: Pieces[] = [
+    ...fleet(faction, o),
+    { shape: 'token', art: figureArt('white', 'witness'), n: o.witnesses },
+    { shape: 'token', art: figureArt('blight', 'blight'), n: o.blight?.fresh ?? 0 },
+    { shape: 'token', art: figureArt('blight', 'blight', true), n: o.blight?.damaged ?? 0 },
+    ...(o.judges === undefined ? [] : fleet(o.judges.color, o.judges)),
+  ]
+  return row.filter((p) => p.n > 0)
+}
+
+/** One piece in the picker, its middle at `y`. */
+function PickerPiece({ of, x, y, size }: { of: Pieces; x: number; y: number; size: number }): JSX.Element {
+  const { width, height } = PICKER_SIZE[of.shape]
+  return (
+    <image
+      className={`fp-ship${of.shape === 'ship' ? '' : ` fp-${of.shape}`}`}
+      href={of.art ?? undefined}
+      x={x}
+      y={y - (height * size) / 2}
+      width={width * size}
+      height={height * size}
+      preserveAspectRatio="xMidYMid meet"
+    />
+  )
+}
 
 /**
  * "How many carry on?" drawn as rows of ships beside the destination: four ships, then three,
@@ -2473,6 +2522,9 @@ const tokensOf = (o: FleetRow): readonly (string | null)[] => [
  * A count is a poor thing to read as a word when the pieces are right there — and the rows
  * make the trade-off visible, because the gap between the row you pick and the row above it
  * *is* the detachment you are leaving behind.
+ *
+ * That is while they fit. A row for each mix of fresh and damaged ships can come to 20, and a big
+ * fleet is wider than the map, so a list too big for its room has counted rows (`CountedRows`).
  */
 function FleetPicker({
   state,
@@ -2484,191 +2536,179 @@ function FleetPicker({
   choice: FleetChoice
   /** Map units per CSS pixel, so this chrome keeps a fixed on-screen size. */
   scale: number
-  /** The part of the map in view, which the list stays in. */
+  /** Where on the map there is room for the list, which it stays in. */
   within: MapArea
 }): JSX.Element {
-  const art = figureArt(choice.faction, 'ship')
-  const hurtArt = figureArt(choice.faction, 'ship', true)
-  const flagshipArt = figureArt(choice.faction, 'flagship')
   const target = centreOf(state, choice.to)
+  const rows = choice.options.map((o) => piecesOf(o, choice.faction))
 
   // Sizes below are CSS pixels, converted to map units so they do not shrink with the board.
   const px = (n: number): number => n * scale
-  const ICON_W = px(46)
-  const ICON_H = px(19)
   const GAP = px(5)
-  // Campaign: a Flagship stands taller than a ship lies, so a picker with one has taller rows.
-  const anyFlagship = choice.options.some((o) => o.flagship || o.judges?.flagship === true)
-  const FLAG_W = px(24)
-  const FLAG_H = px(33)
-  // A Witness or a Blight is a round token, taller than a ship lies too.
-  const anyToken = choice.options.some((o) => tokensOf(o).length > 0)
-  const TOKEN = px(26)
-  const TALLEST = anyFlagship ? FLAG_H : anyToken ? TOKEN : ICON_H
-  const ROW_H = rowHeight(TALLEST + px(12), choice.options.length, within, scale)
-  const PAD = px(9)
-
-  /** How wide some ships are, and their Flagship after them. */
-  const shipsWidth = (n: number, flagship: boolean): number =>
-    n * ICON_W + (flagship ? FLAG_W : 0) + Math.max(0, n + (flagship ? 1 : 0) - 1) * GAP
-  /** Where the Judge's pieces begin in a row: past its own, if it has some. */
-  const judgesAt = (o: FleetRow): number => (o.count > 0 || o.flagship ? shipsWidth(o.count, o.flagship) + GAP : 0)
-  /**
-   * How wide a row's pieces are: its ships, then its Flagship, then its Witnesses or its Blight, or
-   * the Judge's ships and Flagship.
-   */
-  const rowWidth = (o: FleetRow): number => {
-    if (o.judges !== undefined) return judgesAt(o) + shipsWidth(o.judges.count, o.judges.flagship)
-    const tokens = tokensOf(o).length
-    const pieces = o.count + (o.flagship ? 1 : 0) + tokens
-    return o.count * ICON_W + (o.flagship ? FLAG_W : 0) + tokens * TOKEN + Math.max(0, pieces - 1) * GAP
-  }
-  /** The number beside a row: the ships in it, whoever's. */
-  const shipsIn = (o: FleetRow): number => o.count + (o.judges?.count ?? 0)
-  const anyPiece = (o: FleetRow): boolean => o.flagship || tokensOf(o).length > 0 || o.judges?.flagship === true
-  const widestRow = Math.max(...choice.options.map(rowWidth))
+  const PAD = px(LIST_PAD)
+  const tallest = Math.max(...rows.flat().map((p) => px(PICKER_SIZE[p.shape].height)), px(PICKER_SIZE.ship.height))
+  const ROW_H = rowHeight(tallest + px(12), rows.length, within, scale)
+  const widthOf = (row: readonly Pieces[]): number =>
+    row.reduce((sum, p) => sum + p.n * (px(PICKER_SIZE[p.shape].width) + GAP), 0) - (row.length > 0 ? GAP : 0)
+  const widestRow = Math.max(...rows.map(widthOf))
   // The count sits in its own column. Leaving it out of the box width put the widest row's
   // numeral outside the panel.
   const NUM_GAP = px(8)
   const NUM_W = px(22)
   const boxW = PAD * 2 + widestRow + NUM_GAP + NUM_W
-  const boxH = choice.options.length * ROW_H + PAD * 2
+  const boxH = rows.length * ROW_H + PAD * 2
+  const edge = px(LIST_EDGE) * 2
+  if (boxW > within.width - edge || boxH > within.height - edge) {
+    return <CountedRows choice={choice} rows={rows} target={target} scale={scale} within={within} />
+  }
 
+  /** The number beside a row: the ships in it, whoever's. */
+  const shipsIn = (o: FleetRow): number => o.count + (o.judges?.count ?? 0)
   const { left, top } = listAt(target, { width: boxW, height: boxH }, within, scale)
-
   return (
     <g className="fleet-picker">
-      <rect
-        className="fp-box"
-        x={left}
-        y={top}
-        width={boxW}
-        height={boxH}
-        rx={px(10)}
-        style={{ strokeWidth: px(2) }}
-      />
+      <PickerBox at={{ x: left, y: top, width: boxW, height: boxH }} scale={scale} />
       {choice.options.map((o, i) => {
         const rowTop = top + PAD + i * ROW_H
-        // Its pieces, in the middle of it.
-        const rowY = rowTop + (ROW_H - px(12) - TALLEST) / 2
-        const rowX = left + PAD
+        const middle = rowTop + (ROW_H - px(12)) / 2
+        let x = left + PAD
         return (
-          <g
+          <PickerRow
             key={`${i}/${o.title}`}
-            className="fp-row"
-            onClick={() => store.apply(o.action)}
+            option={o}
+            at={{ x: left + PAD - px(4), y: rowTop - px(4), width: boxW - PAD * 2 + px(8), height: ROW_H - px(4) }}
+            scale={scale}
           >
-            <title>{o.title}</title>
-            {/* Full-width hit area, so the gap beside a short row is still clickable. */}
-            <rect
-              className="fp-hit"
-              x={rowX - px(4)}
-              y={rowTop - px(4)}
-              width={boxW - PAD * 2 + px(8)}
-              height={ROW_H - px(4)}
-              rx={px(6)}
-            />
-            {/* The fresh ships, then the damaged ones. */}
-            {Array.from({ length: o.count }, (_, k) => (
-              <image
-                key={k}
-                className="fp-ship"
-                href={(k < o.count - o.damaged ? art : hurtArt) ?? undefined}
-                x={rowX + k * (ICON_W + GAP)}
-                y={rowY + (TALLEST - ICON_H) / 2}
-                width={ICON_W}
-                height={ICON_H}
-                preserveAspectRatio="xMidYMid meet"
-              />
-            ))}
-            {o.flagship ? (
-              <image
-                className="fp-ship fp-flagship"
-                href={flagshipArt ?? undefined}
-                x={rowX + o.count * (ICON_W + GAP)}
-                y={rowY}
-                width={FLAG_W}
-                height={FLAG_H}
-                preserveAspectRatio="xMidYMid meet"
-              />
-            ) : null}
-            {tokensOf(o).map((art, k) => (
-              <image
-                key={`t${k}`}
-                className="fp-ship fp-token"
-                href={art ?? undefined}
-                x={rowX + o.count * (ICON_W + GAP) + (o.flagship ? FLAG_W + GAP : 0) + k * (TOKEN + GAP)}
-                y={rowY + (TALLEST - TOKEN) / 2}
-                width={TOKEN}
-                height={TOKEN}
-                preserveAspectRatio="xMidYMid meet"
-              />
-            ))}
-            {o.judges === undefined ? null : (
-              <JudgesPieces
-                going={o.judges}
-                x={rowX + judgesAt(o)}
-                y={rowY}
-                size={{ w: ICON_W, h: ICON_H, flagW: FLAG_W, flagH: FLAG_H, gap: GAP, tallest: TALLEST }}
-              />
+            {rows[i]!.flatMap((p, kind) =>
+              Array.from({ length: p.n }, (_, k) => {
+                const piece = <PickerPiece key={`${kind}/${k}`} of={p} x={x} y={middle} size={scale} />
+                x += px(PICKER_SIZE[p.shape].width) + GAP
+                return piece
+              }),
             )}
             {/* The ships in the row, counted: 0 marks an empty one. A Flagship or tokens alone need no number. */}
-            {choice.counted && (shipsIn(o) > 0 || !anyPiece(o)) ? (
-              <text
-                className="fp-n"
-                x={left + PAD + widestRow + NUM_GAP}
-                y={rowY + (TALLEST - ICON_H) / 2 + ICON_H * 0.85}
-                style={{ fontSize: px(17) }}
-              >
+            {choice.counted && (shipsIn(o) > 0 || rows[i]!.length === 0) ? (
+              <text className="fp-n" x={left + PAD + widestRow + NUM_GAP} y={middle + px(6.65)} style={{ fontSize: px(17) }}>
                 {shipsIn(o)}
               </text>
             ) : null}
-          </g>
+          </PickerRow>
         )
       })}
     </g>
   )
 }
 
-/** Campaign: the Judge's pieces in a row of the picker, their ships and then their Flagship. */
-function JudgesPieces({
-  going,
-  x,
-  y,
-  size,
+/**
+ * The picker's rows with each kind of piece drawn once and its number beside it, in as many columns
+ * as it takes. A kind is in the same place in every row, so the numbers read down as a table.
+ */
+function CountedRows({
+  choice,
+  rows,
+  target,
+  scale,
+  within,
 }: {
-  going: ShipsGoing
-  x: number
-  y: number
-  size: { w: number; h: number; flagW: number; flagH: number; gap: number; tallest: number }
+  choice: FleetChoice
+  rows: readonly (readonly Pieces[])[]
+  target: HitCircle
+  scale: number
+  within: MapArea
 }): JSX.Element {
-  const { w, h, flagW, flagH, gap, tallest } = size
+  // Every kind some row has, in the order the longest row has them.
+  const kinds: Pieces[] = []
+  for (const p of [...rows].sort((a, b) => b.length - a.length).flat()) {
+    if (!kinds.some((k) => k.art === p.art)) kinds.push(p)
+  }
+  const most = (art: string | null): number => Math.max(...rows.flat().map((p) => (p.art === art ? p.n : 0)))
+  const widths = kinds.map((k) => {
+    const { width, counted } = PICKER_SIZE[k.shape]
+    return width * counted + (k.shape === 'flagship' ? 0 : 12 + 10 * String(most(k.art)).length) + 12
+  })
+  const row = { width: widths.reduce((sum, w) => sum + w, 0), height: kinds.some((k) => k.shape !== 'ship') ? 34 : 29 }
+  const room = { width: within.width / scale - LIST_EDGE * 2, height: within.height / scale - LIST_EDGE * 2 }
+  const { columns, size } = listColumns(rows.length, row, LIST_PAD, room)
+
+  // From here on the sizes are of the list as it is drawn, `size` of the full one.
+  const px = (n: number): number => n * size * scale
+  const long = Math.ceil(rows.length / columns)
+  const ROW_H = rowHeight(px(row.height), long, within, scale)
+  const boxW = px(columns * (row.width + LIST_PAD) + LIST_PAD)
+  const boxH = long * ROW_H + px(LIST_PAD) * 2
+  const { left, top } = listAt(target, { width: boxW, height: boxH }, within, scale)
+  const columnAt = (column: number): number => left + px(LIST_PAD + column * (row.width + LIST_PAD))
   return (
-    <>
-      {Array.from({ length: going.count }, (_, k) => (
-        <image
+    <g className="fleet-picker">
+      <PickerBox at={{ x: left, y: top, width: boxW, height: boxH }} scale={scale} />
+      {/* A line between two columns, or a row in each would read as one answer. */}
+      {Array.from({ length: columns - 1 }, (_, k) => (
+        <rect
           key={k}
-          className="fp-ship"
-          href={figureArt(going.color, 'ship', k >= going.count - going.damaged) ?? undefined}
-          x={x + k * (w + gap)}
-          y={y + (tallest - h) / 2}
-          width={w}
-          height={h}
-          preserveAspectRatio="xMidYMid meet"
+          className="fp-rule"
+          x={columnAt(k + 1) - px(LIST_PAD)}
+          y={top + px(LIST_PAD)}
+          width={scale}
+          height={boxH - px(LIST_PAD) * 2}
         />
       ))}
-      {going.flagship ? (
-        <image
-          className="fp-ship fp-flagship"
-          href={figureArt(going.color, 'flagship') ?? undefined}
-          x={x + going.count * (w + gap)}
-          y={y}
-          width={flagW}
-          height={flagH}
-          preserveAspectRatio="xMidYMid meet"
-        />
-      ) : null}
-    </>
+      {choice.options.map((o, i) => {
+        const x = columnAt(Math.floor(i / long))
+        const y = top + px(LIST_PAD) + (i % long) * ROW_H
+        // An empty row has none of the first kind.
+        const said = rows[i]!.length === 0 ? [{ ...kinds[0]!, n: 0 }] : rows[i]!
+        return (
+          <PickerRow
+            key={`${i}/${o.title}`}
+            option={o}
+            at={{ x: x - px(4), y: y + px(1), width: px(row.width), height: ROW_H - px(2) }}
+            scale={scale}
+          >
+            {said.map((p) => {
+              const kind = kinds.findIndex((k) => k.art === p.art)
+              const at = x + px(widths.slice(0, kind).reduce((sum, w) => sum + w, 0))
+              const { width, counted } = PICKER_SIZE[p.shape]
+              return (
+                <Fragment key={kind}>
+                  <PickerPiece of={p} x={at} y={y + ROW_H / 2} size={px(counted)} />
+                  {p.shape === 'flagship' ? null : (
+                    <text className="fp-n" x={at + px(width * counted + 3)} y={y + ROW_H / 2 + px(5.5)} style={{ fontSize: px(15) }}>
+                      ×{p.n}
+                    </text>
+                  )}
+                </Fragment>
+              )
+            })}
+          </PickerRow>
+        )
+      })}
+    </g>
+  )
+}
+
+/** The panel behind the picker's rows. */
+const PickerBox = ({ at, scale }: { at: MapArea; scale: number }): JSX.Element => (
+  <rect className="fp-box" {...at} rx={10 * scale} style={{ strokeWidth: 2 * scale }} />
+)
+
+/** A row of the picker, which is one answer. All of it takes the click, beside its pieces too. */
+function PickerRow({
+  option,
+  at,
+  scale,
+  children,
+}: {
+  option: FleetRow
+  at: MapArea
+  scale: number
+  children: ReactNode
+}): JSX.Element {
+  return (
+    <g className="fp-row" onClick={() => store.apply(option.action)}>
+      <title>{option.title}</title>
+      <rect className="fp-hit" {...at} rx={6 * scale} />
+      {children}
+    </g>
   )
 }
 

@@ -1,7 +1,7 @@
 /** Where fingers take a phone's map, and what of it is then in view (docs/10 section 2ca). */
 import { describe, expect, it } from 'vitest'
 
-import { MAX_ZOOM, WHOLE_MAP, areaSeen, follow, transformOf, unitsPerPixel } from '../src/map-view.js'
+import { MAX_ZOOM, WHOLE_MAP, areaSeen, follow, listColumns, roomFor, transformOf, unitsPerPixel } from '../src/map-view.js'
 import type { Finger, MapView } from '../src/map-view.js'
 
 const FRAME = { width: 400, height: 281 }
@@ -60,5 +60,33 @@ describe('the part in view', () => {
     const box = { width: 5056, height: 1776 }
     expect(areaSeen({ k: 2, u: 0, v: 0 }, box, MAP)).toEqual({ x: 0, y: 0, width: 1264, height: 888 })
     expect(areaSeen({ k: 2, u: 0.25, v: 0 }, box, MAP)).toEqual({ x: 0, y: 0, width: 2528, height: 888 })
+  })
+})
+
+describe('a list on the map', () => {
+  it('has the bands beside the whole map too, and only what is in view of an enlarged one', () => {
+    const box = { width: 5056, height: 1776 }
+    expect(roomFor(WHOLE_MAP, box, MAP)).toEqual({ x: -1264, y: 0, width: 5056, height: 1776 })
+    const view = { k: 2, u: 0.25, v: 0 }
+    expect(roomFor(view, box, MAP)).toEqual(areaSeen(view, box, MAP))
+  })
+
+  const ROW = { width: 100, height: 30 }
+  it('is one column while its rows fit at their full size', () => {
+    expect(listColumns(6, ROW, 10, { width: 1000, height: 200 })).toEqual({ columns: 1, size: 1 })
+  })
+
+  it('takes the fewest columns that keep them at it', () => {
+    expect(listColumns(7, ROW, 10, { width: 1000, height: 200 })).toEqual({ columns: 2, size: 1 })
+    expect(listColumns(20, ROW, 10, { width: 1000, height: 200 })).toEqual({ columns: 4, size: 1 })
+  })
+
+  it('and where none does, those that shrink them least, all in the room', () => {
+    for (const room of [{ width: 250, height: 150 }, { width: 120, height: 300 }, { width: 500, height: 90 }]) {
+      const { columns, size } = listColumns(20, ROW, 10, room)
+      expect(size).toBeLessThan(1)
+      expect((columns * 110 + 10) * size).toBeLessThanOrEqual(room.width + 1e-9)
+      expect((Math.ceil(20 / columns) * 30 + 20) * size).toBeLessThanOrEqual(room.height + 1e-9)
+    }
   })
 })
