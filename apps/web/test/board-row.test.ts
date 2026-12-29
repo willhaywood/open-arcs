@@ -84,4 +84,13 @@ describe('the row of player boards', () => {
     expect(rule('.hand-card:not(.playable)')).toContain('brightness(0.7)')
     expect(rule('.hand-card:not(.playable)')).not.toContain('opacity')
   })
+
+  it('raises a waiting player\'s card over the tray of the rival who acts, and never from under an event', () => {
+    const z = (selector: string): number => Number(/z-index: (\d+)/.exec(rule(selector))![1])
+    const raised = '.board-col:has(> .watching > :is(.at-tray, .pr-tray)) .hand-row:has(.hand-card:hover)'
+    expect(z(raised)).toBeGreaterThan(z('.at-tray'))
+    expect(z(raised)).toBeGreaterThan(z('.pr-tray'))
+    expect(z(raised)).toBeLessThan(z('.player-boards'))
+    expect(rule('.board-col:has(.event-band) .hand-card')).toContain('pointer-events: none')
+  })
 })

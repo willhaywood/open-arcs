@@ -2032,6 +2032,17 @@ button {
 .hand-row:has(.hand-card:hover) {
   z-index: 2;
 }
+/*
+ * And over a rival's tray, which is up for most of the time that a player waits. The tray is
+ * `inert` for them, so the pointer goes through it to the cards.
+ */
+.board-col:has(> .watching > :is(.at-tray, .pr-tray)) .hand-row:has(.hand-card:hover) {
+  z-index: 46;
+}
+/* An event's panel is `inert` for them too, but has all of the hand under it. */
+.board-col:has(.event-band) .hand-card {
+  pointer-events: none;
+}
 .hand-card {
   --rot: 0deg;
   /* How many cards this one is from the middle of the fan, times the space between two. */
@@ -5219,8 +5230,9 @@ button {
  * read as unavailable. `inert` on the wrapper is what actually makes them unclickable — this is
  * only how it looks.
  *
- * Not the hand: its cards overlap, so a faded one shows the next card and the page through it. It
- * is solid and darker, as any card that cannot be played is (`.hand-card:not(.playable)`).
+ * The hand is not in it: a player who waits may raise their own cards. They are not faded either,
+ * as they overlap and would show through, but darker, as any card that cannot be played is
+ * (`.hand-card:not(.playable)`).
  */
 .watching button,
 .watching .setup-card {
