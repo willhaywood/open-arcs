@@ -20,7 +20,7 @@ const campaign = startGame(
 ).state
 
 const at = (state: GameState, place: Partial<GameState>): GameState => ({ ...state, ...place })
-const caption = (state: GameState): string => renderToStaticMarkup(createElement(TurnMeta, { state }))
+const caption = (state: GameState): string => renderToStaticMarkup(createElement(TurnMeta, { state, past: [], open: false, setOpen: () => {}, onPick: () => {} }))
 /** The caption as it reads where the bar has room, or where it has little. */
 const wide = (state: GameState): string => caption(state).replace(/<span class="turn-slash">.*?<\/span>/g, '').replace(/<[^>]*>/g, '')
 const tight = (state: GameState): string => caption(state).replace(/<span class="turn-of">.*?<\/span>/g, '').replace(/<[^>]*>/g, '')

@@ -11,6 +11,8 @@
  * nobody needs to click, so it dismisses itself after a few seconds and the show keeps rolling.
  * Rendered outside `Watching` — a summary is not a decision, and every seat and spectator gets
  * to read and dismiss it — and portalled to the body so no stacking context can trap it.
+ *
+ * It can be opened again later from the top bar (`TurnMeta`), and then has only a way to close it.
  */
 
 import { useEffect } from 'react'
@@ -56,11 +58,19 @@ export function ChapterInterlude(): JSX.Element | null {
     return () => clearTimeout(t)
   }, [open])
 
-  if (it?.kind !== 'chapter') return null
-  const { report, prevState } = it
+  const past = it?.kind === 'past'
+  const shown = past ? it.shown : it
+  if (shown?.kind !== 'chapter') return null
+  const { report, prevState } = shown
 
   return createPortal(
-    <div className="draft interlude" role="dialog" aria-label={`Chapter ${report.chapter} scoring`}>
+    // Keyed, so that going from one past chapter to another starts at the top.
+    <div
+      key={`${report.act}.${report.chapter}`}
+      className="draft interlude"
+      role="dialog"
+      aria-label={`Chapter ${report.chapter} scoring`}
+    >
       <div className="il-col">
         <header className="il-head">
           <img className="il-chapter-art" src={asset(`game-assets/chapter-${report.chapter}.webp`)} alt="" />
@@ -101,7 +111,7 @@ export function ChapterInterlude(): JSX.Element | null {
 
         <footer className="il-foot">
           <button className="il-continue" onClick={() => store.dismissInterlude()}>
-            Begin Chapter {roman(report.chapter + 1)}
+            {past ? 'Close' : `Begin Chapter ${roman(report.chapter + 1)}`}
           </button>
         </footer>
       </div>

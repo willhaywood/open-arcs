@@ -32,6 +32,7 @@ import {
 import type {
   Action,
   Ambition,
+  Continue,
   FactionId,
   GameState,
   NewGameOptions,
@@ -401,33 +402,62 @@ export class ScoringWatch {
   }
 }
 
+/** Campaign: the stop at the end of an act that another followed, with the game as it was then. */
+export interface ActEnd {
+  readonly state: GameState
+  readonly cont: Continue
+  readonly history: GameHistory
+}
+
+/** What a game has been through: every chapter's scoring, and every act that another followed. */
+export interface GamePast {
+  readonly chapters: readonly Scoring[]
+  readonly ends: readonly ActEnd[]
+  /** Where the journal stops. */
+  readonly last: RuleResult
+}
+
 /**
- * Every chapter's report, rebuilt by replaying the journal from the start.
+ * Every chapter and act a game has been through, rebuilt by replaying the journal from the start.
  *
  * Replayed on demand rather than accumulated as the game runs: the store would otherwise have
  * to invalidate its accumulation on undo, on load and on a multiplayer resync, and the replay
  * is the same property the whole save system already rests on — the journal reproduces
- * everything. Paid once, when the game-over screen opens.
+ * everything. Paid once, when the game-over screen opens, or a screen seen before is opened again.
  */
+export function replayPast(options: NewGameOptions, journal: readonly string[], registry: RuleRegistry): GamePast {
+  let result: RuleResult = startGame(options, registry)
+  const watch = new ScoringWatch()
+  const chapters: Scoring[] = []
+  const ends: ActEnd[] = []
+  for (const encoded of journal) {
+    const prev = result
+    result = applyExternal(prev, decodeAction(encoded), registry)
+    const scored = watch.step(prev, result)
+    if (scored !== null) chapters.push(scored)
+    // The stop between two acts is the last the state holds of the first. A base game is act 0.
+    if (prev.state.act >= 1 && result.state.act !== prev.state.act) {
+      ends.push({ state: prev.state, cont: prev.continue, history: historyAt(prev, chapters, ends) })
+    }
+  }
+  return { chapters, ends, last: result }
+}
+
+/** The history of a game over, or stopped between two acts. */
 export function buildGameHistory(
   options: NewGameOptions,
   journal: readonly string[],
   registry: RuleRegistry,
 ): GameHistory {
-  let result: RuleResult = startGame(options, registry)
-  const watch = new ScoringWatch()
-  const chapters: ChapterReport[] = []
-  const acts: GameHistory['acts'][number][] = []
-  for (const encoded of journal) {
-    const prev = result
-    result = applyExternal(prev, decodeAction(encoded), registry)
-    const scored = watch.step(prev, result)
-    if (scored !== null) chapters.push(scored.report)
-    // The stop between two acts is the last the state holds of the first. A base game is act 0.
-    if (prev.state.act >= 1 && result.state.act !== prev.state.act) acts.push(actResult(prev.state))
-  }
+  const { chapters, ends, last } = replayPast(options, journal, registry)
+  return historyAt(last, chapters, ends)
+}
 
+/** The history told at `result`, which `scorings` and the ends of the acts before it led to. */
+function historyAt(result: RuleResult, scorings: readonly Scoring[], ends: readonly ActEnd[]): GameHistory {
   const state = result.state
+  const chapters = scorings.map((s) => s.report)
+  const acts = ends.map((end) => actResult(end.state))
   // Campaign: the act's result is the Power before the Intermission halved it for the next act.
   const final = actPowerOf(state) ?? state.power
   if (state.act >= 1) acts.push(actResult(state))
