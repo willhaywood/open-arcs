@@ -698,13 +698,15 @@ Readings made here, each the nearest to the words:
   the system "for more purposes". Neither card says "on the map".
 - **Cede Control's last ship.** A Flagship is a ship on the map, so a player who has one keeps it,
   and the last ordinary ship beside it may be ceded.
-- **A Flagship left at a gate by a catapult run** gets no sprint, and nor do ships (below).
+- **A Flagship left at a gate by a catapult run** gets no sprint, and nor do ships (below). From
+  version 61 both do.
 
 Found on the way, in the base rules, and not changed here (each in Not covered of the PR):
 
 1. Sprinter Drives is not offered after a catapult run, though the card resolves after all
    Catapult moves and [21](21-leaders-lore-audit.md) says it is. A run of the Flagship, alone or
-   with ships, ends the same way.
+   with ships, ends the same way. Fixed from version 61, for the Slipstream Drive's runs and a
+   Seeker Golem's too.
 2. The sprint itself never goes on as a catapult, though the publisher's FAQ allows it from a
    starport.
 3. Signal Breaker can cancel Mirror Plating's intercept, which [14](14-leaders-and-lore.md)

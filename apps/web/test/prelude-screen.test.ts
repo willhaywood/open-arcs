@@ -184,7 +184,7 @@ describe("the Prelude's tiles", () => {
     const read = reads(tile(tiles, "Tycoon's Charm"))
     expect(read).toContain('Discards this card. | Clear your Material outrage')
     expect(read).toContain('Trade as many as you like, one at a time. You keep this card. | Relic | for Fuel')
-    expect(read).toHaveLength(6)
+    expect(read).toHaveLength(5)
   })
 
   it("hold Tycoon's Ambition, a choice for each ambition it may declare", () => {

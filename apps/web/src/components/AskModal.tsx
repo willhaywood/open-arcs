@@ -68,6 +68,7 @@ const TILE_TYPES = [
   'vox/outrage',
   'action/pressgang',
   'leaders/mythic-place',
+  'turn/interest-steal',
   'campaign/league-gain',
   'campaign/golem-harvest',
   'campaign/reap-gain',
@@ -197,11 +198,11 @@ const TITLES: Record<string, string> = {
 }
 
 /**
- * The card an ask is for, where it titles the ask: the Liaison a gain is for, and the card whose
- * agents move, Council Intrigue or the Steward's Empire Falls.
+ * The card an ask is for, where it titles the ask: the Interest that steals, the Liaison a gain is
+ * for, and the card whose agents move, Council Intrigue or the Steward's Empire Falls.
  */
-const liaisonTitle = (a: Action): string | undefined =>
-  a.type === 'campaign/liaison-take' || (a.type === 'campaign/intrigue-place' && a['card'] !== undefined)
+const cardTitle = (a: Action): string | undefined =>
+  a.type === 'turn/interest-steal' || a.type === 'campaign/liaison-take' || (a.type === 'campaign/intrigue-place' && a['card'] !== undefined)
     ? courtCard(String(a['card'])).name
     : undefined
 
@@ -537,7 +538,7 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
         ? 'Imperial Sponsor'
         : lay
           ? 'Set Lay Doctrine'
-          : (liaisonTitle(first) ?? TITLES[first.type] ?? 'Choose')
+          : (cardTitle(first) ?? TITLES[first.type] ?? 'Choose')
   // What to give depends on what everyone has, so the board is in view behind The Arbiter's gifts.
   // So it is behind what the Conspirator foretells, and a guess at it.
   const giving = gifts.length > 0

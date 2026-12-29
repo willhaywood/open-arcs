@@ -423,6 +423,19 @@ Pirate. The Rumors, Rumors Spread and Share Rumor come only with the setup, and 
 Call to Action and Silver-Tongues only with that card, so no older game has any of them. Every fate
 now has each of its acts, so from 60 the draw leaves none out.
 
+Version 61 puts three base rules right. An Interest that finds the supply empty asks whom it steals
+from (`turn/interest-steal`), where it took from the first rival in seating order
+([13](13-court.md)). Guild Struggle returns the discard's Guild cards to the deck after "Steal
+nothing" too, and a Sworn Guardians it steals is buried. And Sprinter Drives is offered when a
+catapult run ends ([14](14-leaders-and-lore.md)). Each would send an older journal down another
+path, so a game under 60 or before keeps what it had.
+
+Four fixes made with them took no version, as they only change what is offered. Press Gang and
+Execute ask whose Captive goes, and the answer is in the action, so an action without one still
+takes the first. Guild Struggle no longer offers a card Keeper's Solidarity keeps. Tycoon's Charm no
+longer offers a resource for one of its own type. And Nurture is offered for a city taxed already
+under Warlord's Cruelty.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

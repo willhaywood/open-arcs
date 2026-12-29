@@ -19,10 +19,10 @@ import type { Action } from '../action.js'
 import { clusterPlaces, placesLeft } from '../board.js'
 import { Continue as C } from '../continue.js'
 import type { Continue } from '../continue.js'
-import { honorGuardBars, rules } from '../control.js'
+import { guildCardKept, rules } from '../control.js'
 import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
-import { CourtPile, FARSEERS, SWORN_GUARDIANS, courtCard, hasGuild, isProtected, rulesOf } from '../court.js'
+import { CourtPile, FARSEERS, GUILD_STRUGGLE, SWORN_GUARDIANS, courtCard, hasGuild, isProtected, rulesOf } from '../court.js'
 import { CardLocation, Location, isFaction, parseFigureId } from '../ids.js'
 import type { ColorId, FactionId, SystemId } from '../ids.js'
 import { provokeOutrage } from '../outrage.js'
@@ -207,10 +207,17 @@ function uprisingPlacement(
 }
 
 /**
+ * The rules version from which Guild Struggle recycles the discard with nothing stolen, and buries
+ * a stolen Sworn Guardians. Under 60 "Steal nothing" left the discard as it was, and the thief kept
+ * the card. A game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+const STRUGGLE_WHOLE_FROM = 61
+
+/**
  * Guild Struggle (bc30): steal a Guild card from a rival, then shuffle the court discard's
  * **guild cards** back into the deck (`game-common.scala:347` — Vox cards stay discarded). A
- * protected card cannot be stolen (`isProtected`), nor a Weapon card the campaign's Honor Guard
- * keeps (`honorGuardBars`). Keeper's Solidarity is not checked here (docs/27 section 13).
+ * protected card cannot be stolen (`isProtected`), nor one that Keeper's Solidarity or the
+ * campaign's Honor Guard keeps (`guildCardKept`), as in any other steal.
  */
 function guildStruggle(state: GameState, faction: FactionId, card: string, then: unknown): Continue {
   const options: Action[] = []
@@ -222,7 +229,7 @@ function guildStruggle(state: GameState, faction: FactionId, card: string, then:
       // Sworn Guardians shields the holder's *other* cards — it can itself be taken
       // (`game-guilds.scala:100` excludes the card being stolen from the check).
       if (guarded && rulesOf(c) !== SWORN_GUARDIANS) continue
-      if (isProtected(c) || honorGuardBars(state, rival, c)) continue
+      if (isProtected(c) || guildCardKept(state, rival, c)) continue
       options.push({
         type: 'vox/steal-guild',
         faction,
@@ -234,7 +241,7 @@ function guildStruggle(state: GameState, faction: FactionId, card: string, then:
       })
     }
   }
-  // The recycle happens either way, so "skip" still runs the shuffle.
+  // The recycle happens either way, as this card is done (`vox/done`).
   return C.ask(
     faction,
     [...options, { ...skip(faction, card, then), label: 'Steal nothing' }],
@@ -415,10 +422,12 @@ export const VoxModule: RuleModule = {
       case 'vox/steal-guild': {
         const stolen = action['stolen'] as string
         const from = action['from'] as FactionId
+        // "If this card is stolen, bury it", as with Silver Tongues.
+        const buried = state.rulesVersion >= STRUGGLE_WHOLE_FROM && rulesOf(stolen) === SWORN_GUARDIANS
         const next: GameState = {
           ...state,
-          courtCards: move(state.courtCards, stolen, CourtPile.secured(faction)),
-          log: [...state.log, `${faction} stole ${courtCard(stolen).name} from ${from}`],
+          courtCards: move(state.courtCards, stolen, buried ? CourtPile.deck() : CourtPile.secured(faction)),
+          log: [...state.log, `${faction} stole ${courtCard(stolen).name} from ${from}${buried ? ' — buried' : ''}`],
         }
         return { state: recycleDiscard(next), continue: C.then(Done(faction, card, then)) }
       }
@@ -477,8 +486,11 @@ export const VoxModule: RuleModule = {
         return { state: next, continue: C.then(Done(faction, card, then)) }
       }
 
-      case 'vox/done':
-        return finish(state, faction, card, then, action['bury'] === true)
+      case 'vox/done': {
+        // Guild Struggle's recycle, where nothing was stolen. After a steal it is already done.
+        const recycles = state.rulesVersion >= STRUGGLE_WHOLE_FROM && rulesOf(card) === GUILD_STRUGGLE
+        return finish(recycles ? recycleDiscard(state) : state, faction, card, then, action['bury'] === true)
+      }
 
       default:
         return unhandled(state)

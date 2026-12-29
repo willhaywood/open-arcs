@@ -32,6 +32,7 @@ import {
   RAILGUN_ARRAYS,
   REPAIR_DRONES,
   RESOURCES,
+  RULES_VERSION,
   SEEKER_TORPEDOES,
   SIGNAL_BREAKER,
   SPRINTER_DRIVES,
@@ -2478,6 +2479,30 @@ describe('lore and a Flagship', () => {
       const left = answered(answered(r, labelled(`Move 2 ships to ${gate}`)), labelled('Leave your Flagship'))
       expect(sprints(left, next)).toEqual([`Sprint 2 ships on to ${next}`, `Sprint 1 ship on to ${next}`])
       expect(offered(arrived(freePort(state, planet), planet, gate))).toContain('action/move-more')
+    })
+
+    it('is offered of the Flagship and its fleet where a catapult run ends', () => {
+      const { state: base, planet, gate, next } = field(2)
+      const start = { ...withLore(freePort(base, planet), 'red', SPRINTER_DRIVES), rulesVersion: RULES_VERSION }
+      const over = answered(arrived(start, planet, gate), labelled('Stop here'))
+      expect(prompt(over)).toBe(`Sprinter Drives — move again from ${gate}?`)
+      expect(sprints(over, next)).toEqual([
+        `Sprint 2 ships and the Flagship on to ${next}`,
+        `Sprint 2 ships on to ${next}`,
+        `Sprint 1 ship and the Flagship on to ${next}`,
+        `Sprint 1 ship on to ${next}`,
+        `Sprint the Flagship on to ${next}`,
+      ])
+      const older = { ...start, rulesVersion: RULES_VERSION - 1 }
+      expect(stopped(answered(arrived(older, planet, gate), labelled('Stop here')))).toBe(true)
+    })
+
+    it('is offered of a Flagship that ran on alone', () => {
+      const { state: base, planet, gate, next } = field(0)
+      const start = { ...withLore(freePort(base, planet), 'red', SPRINTER_DRIVES), rulesVersion: RULES_VERSION }
+      const alone = answered(answered(taking(start, 'Move'), ofType('campaign/flagship-pick', (a) => a['to'] === gate)), ofType('campaign/flagship-move'))
+      expect(offered(alone)).toContain('action/move-more')
+      expect(sprints(answered(alone, labelled('Stop here')), next)).toEqual([`Sprint the Flagship on to ${next}`])
     })
   })
 

@@ -412,6 +412,19 @@ describe('Living Structures (lore10) — Nurture and Prune through the lore-alt 
     ).toBe(true)
   })
 
+  it("Nurture taxes a city again under Warlord's Cruelty, as a Tax does", () => {
+    const base = withLore(fresh(), 'red', 'lore10')
+    const cities = base.board.systems.flatMap((s) => contentsOf(base.figures, Location.system(s)).filter((id) => id.startsWith('red/City/')))
+    const taxed: GameState = { ...base, taxedThisTurn: cities }
+    expect(menuFor(taxed, 'Build').some((l) => l.startsWith('Nurture'))).toBe(false)
+    const cruel: GameState = {
+      ...withLore(taxed, 'red', 'lore23'),
+      declared: [{ ambition: 'Warlord', marker: { high: 5, low: 3 }, round: 0 }],
+    }
+    expect(menuFor(cruel, 'Build').some((l) => l.startsWith('Nurture'))).toBe(true)
+    expect(menuFor({ ...cruel, declared: [] }, 'Build').some((l) => l.startsWith('Nurture'))).toBe(false)
+  })
+
   it('Prune swaps a city for a starport in place', () => {
     const s = withLore(fresh(), 'red', 'lore10')
     const { system, city } = redCitySystem(s)
@@ -491,6 +504,85 @@ describe('Sprinter Drives (lore03) — one more move, once per turn', () => {
     const sprint = ask(out.continue).actions.find((a) => a.type === 'action/lore-sprint')!
     expect((sprint['ships'] as string[]).length).toBe(2)
     expect(sprint['ships']).not.toContain(ships[0])
+  })
+})
+
+describe('Sprinter Drives after a catapult run (version 61)', () => {
+  /*
+   * The FAQ: after a Catapult move the card takes a group of the fresh ships that just moved, and
+   * ships dropped off on the way may be that group.
+   */
+  const PORT = '6-Arrow'
+  const GATE = '6-Gate'
+
+  /** Red's starport and three ships at a planet, with every other ship off the gates. */
+  function ready(rulesVersion = RULES_VERSION, ...lores: string[]): GameState {
+    let s = fresh()
+    for (const id of s.board.systems) if (id === PORT || id.endsWith('Gate')) s = clearSystem(s, id)
+    s = place(place(s, 'red', PORT, 'Starport', 1), 'red', PORT, 'Ship', 3)
+    return { ...withLore(s, 'red', ...lores), rulesVersion }
+  }
+  const offered = (r: RuleResult, type: string): readonly Action[] =>
+    r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === type) : []
+  const sprints = (r: RuleResult): readonly Action[] => offered(r, 'action/lore-sprint')
+  const pick = (r: RuleResult, label: string | RegExp): RuleResult => {
+    const found = ask(r.continue).actions.find((a) => (typeof label === 'string' ? a['label'] === label : label.test(String(a['label']))))
+    if (found === undefined) throw new Error(`no ${label} in ${ask(r.continue).actions.map((a) => a['label']).join(' | ')}`)
+    return advance(r.state, found, registry)
+  }
+  const launched = (state: GameState): RuleResult =>
+    advance(state, { type: 'action/move-ships', faction: 'red', from: PORT, to: GATE, count: 3, then: STOP }, registry)
+  const shipsIn = (state: GameState, s: SystemId): number =>
+    contentsOf(state.figures, Location.system(s)).filter((id) => id.startsWith('red/Ship/')).length
+
+  it('is offered where the run stops', () => {
+    const run = launched(ready(RULES_VERSION, 'lore03'))
+    expect(offered(run, 'action/move-more').length).toBeGreaterThan(0)
+    expect(sprints(run)).toEqual([])
+    const stopped = pick(run, 'Stop here')
+    expect(ask(stopped.continue).prompt).toBe(`Sprinter Drives — move again from ${GATE}?`)
+    const gone = advance(stopped.state, sprints(stopped).find((a) => (a['ships'] as string[]).length === 3)!, registry)
+    expect(gone.state.loreUsedThisTurn).toContain('lore03')
+    expect(sprints(gone)).toEqual([])
+  })
+
+  it('takes one group, from any system the run left ships in', () => {
+    // Two go on to a planet, and one is left at the gate.
+    const run = pick(launched(ready(RULES_VERSION, 'lore03')), 'Continue to 6-Hex')
+    const split = pick(run, 'Continue 2 ships to 6-Hex (leave 1 behind)')
+    expect(ask(split.continue).prompt).toBe('Sprinter Drives — move again from 6-Hex?')
+    expect(Math.max(...sprints(split).map((a) => (a['ships'] as string[]).length))).toBe(2)
+    // Those stay put, and the one at the gate is asked of.
+    const left = pick(split, 'Stay put')
+    expect(ask(left.continue).prompt).toBe(`Sprinter Drives — move again from ${GATE}?`)
+    const last = pick(left, `Sprint 1 ship on to ${PORT}`)
+    expect([shipsIn(last.state, '6-Hex'), shipsIn(last.state, GATE), shipsIn(last.state, PORT)]).toEqual([2, 0, 1])
+    // Taken by the first group, the card is spent, and the ship at the gate is not asked of.
+    const first = pick(split, new RegExp(`^Sprint 2 ships on to ${GATE}$`))
+    expect(sprints(first)).toEqual([])
+    expect(first.state.loreUsedThisTurn).toContain('lore03')
+    // Both groups may stay put, and the card is still there for another move.
+    const neither = pick(left, 'Stay put')
+    expect(sprints(neither)).toEqual([])
+    expect(neither.state.loreUsedThisTurn).not.toContain('lore03')
+  })
+
+  it('is not offered without the card, once it is used, or in an older game', () => {
+    const over = (state: GameState): RuleResult => pick(launched(state), 'Stop here')
+    expect(sprints(over(ready()))).toEqual([])
+    expect(sprints(over({ ...ready(RULES_VERSION, 'lore03'), loreUsedThisTurn: ['lore03'] }))).toEqual([])
+    expect(sprints(over(ready(60, 'lore03')))).toEqual([])
+    // Without it the run goes on just as it did.
+    const now = launched(ready())
+    const before = launched(ready(60))
+    expect(now.continue).toEqual(before.continue)
+  })
+
+  it('leaves damaged ships where they stopped', () => {
+    const state = ready(RULES_VERSION, 'lore03')
+    const hurt = contentsOf(state.figures, Location.system(PORT)).filter((id) => id.startsWith('red/Ship/')).slice(0, 2)
+    const over = pick(launched({ ...state, damaged: [...state.damaged, ...hurt] }), 'Stop here')
+    expect(Math.max(...sprints(over).map((a) => (a['ships'] as string[]).length))).toBe(1)
   })
 })
 

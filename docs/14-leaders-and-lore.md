@@ -602,6 +602,9 @@ building that was worked. Same mechanism as a starport spending itself on a ship
 Saves store the action journal, not a state snapshot, so the new field is rebuilt by replay and
 needs no save-version bump. There is a test asserting that.
 
+**Tycoon's Charm does not offer a resource for one of its own type**, which would leave the player
+with what they had. The card does not say so; the reading is that a trade gets something else.
+
 **Nurture reuses the Tax offer** rather than restating which cities are taxable — it is a Tax
 bought with a Build pip. **Prune** is a swap, not a build: the standing building returns to reserve
 and its opposite comes out, so it needs one of the other kind in reserve to be possible.
@@ -610,6 +613,12 @@ and its opposite comes out, so it needs one of the other kind in reserve to be p
 explicit about, and it resolves *after* the catapult chain has finished — also stated on the card,
 and the reason it is offered where the catapult loop declines to continue. Declining does not spend
 the card.
+
+**After a run, it takes one group from any system the run left ships in** (from version 61,
+`thenSprint`). The FAQ has the ships be a group of those that just moved, ones dropped off on the
+way included. So the leg that starts a run gives it a `then` that names its ships, and wherever the
+run ends each system they stand in is offered in turn, until one group goes. Before version 61 a run
+went straight on and the card was never offered after one.
 
 **Railgun Arrays fires before the dice are collected**, and that ordering is the whole card. The
 hit can destroy an attacking ship, and the dice pool is capped by the ships still standing when it

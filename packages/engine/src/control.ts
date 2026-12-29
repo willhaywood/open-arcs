@@ -280,7 +280,8 @@ export function keepersTrustBars(state: GameState, victim: FactionId, thief: Fac
 /**
  * Keeper's Solidarity (lore22), while Keeper is declared: "Rivals cannot steal Guild cards from you
  * while you have any resources of the same type", the type being the card's suit. True when
- * `victim`'s card keeps Guild card `card` from being stolen: by a raid or by Silver-Tongues.
+ * `victim`'s card keeps Guild card `card` from being stolen: by a raid, by Silver Tongues or by
+ * Guild Struggle.
  */
 export function keepersSolidarityBars(state: GameState, victim: FactionId, card: string): boolean {
   if (!loreActive(state, victim, KEEPERS_SOLIDARITY)) return false
