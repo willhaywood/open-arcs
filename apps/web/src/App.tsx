@@ -44,7 +44,7 @@ import { multiplayerEnabled } from './multiplayer/config.js'
 import { canAct, viewFor } from './multiplayer/seat.js'
 import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
-import { owns } from './surfaces.js'
+import { dialogFor, owns } from './surfaces.js'
 import { colorOf } from './theme.js'
 import { store, useGame, useNames } from './store.js'
 
@@ -74,6 +74,8 @@ export function App(): JSX.Element {
   const [empireOpen, setEmpireOpen] = useState(false)
   /** On a phone, the tab last tapped, and the question it was tapped during (`PhoneTabs`). */
   const [looked, setLooked] = useState<{ tab: Tab; during: Continue | null }>({ tab: 'hand', during: null })
+  /** On a phone, the question whose dialog was put away to see the board. */
+  const [away, setAway] = useState<Continue | null>(null)
   /**
    * The toolbar's menu, on small screens: Save, Log, Load and New game fold behind one button
    * beside Undo. Wide screens show them in the row, and this has no effect there.
@@ -93,6 +95,17 @@ export function App(): JSX.Element {
   useEffect(() => {
     document.title = yourTurn ? 'Your turn · Arcs' : 'Arcs'
   }, [yourTurn])
+  // Whether what is asked is for somebody here. On one screen a bot's question is not, though
+  // `canAct` has it so.
+  const mine =
+    result !== null &&
+    canAct(result.continue, seatView) &&
+    !(result.continue.kind === 'ask' && store.botSeats().includes(result.continue.faction))
+  const dialog = cont === null ? undefined : dialogFor(cont)
+  // The player's own dialog is back with their next question. A rival's stays away until it is
+  // over: it changes with every step they take, and none is for this player to answer.
+  const putAway = dialog !== undefined && away !== null && (!mine || away === cont)
+  useEffect(() => setAway(null), [dialog, mine])
   useEffect(() => {
     if (!inGame) {
       setEmpireOpen(false)
@@ -201,9 +214,9 @@ export function App(): JSX.Element {
   const acting = canAct(engineCont, seatView)
   /*
    * What a phone shows under the map: where the question is answered, until the player looks at
-   * something else. On one screen a bot's question is not theirs, though `acting` has it so.
+   * something else.
    */
-  const asked = askedOn(state, cont, acting && !(cont.kind === 'ask' && store.botSeats().includes(cont.faction)))
+  const asked = askedOn(state, cont, mine)
   const tab = asked[0] !== undefined && looked.during !== cont ? asked[0] : looked.tab
 
   return (
@@ -376,6 +389,12 @@ export function App(): JSX.Element {
               <EventStop state={state} cont={cont} />
             </Watching>
           )}
+          {/* On a phone: the way back to a dialog put away. Everyone's, so it is outside `Watching`. */}
+          {putAway ? (
+            <button type="button" className="dialog-back" onClick={() => setAway(null)}>
+              Back to {dialog}
+            </button>
+          ) : null}
           <PhoneTabs
             tab={tab}
             asked={asked}
@@ -429,7 +448,7 @@ export function App(): JSX.Element {
         * A watcher's dialog docks in this box, and the box scrolls. It is outside the wrapper because
         * what is `inert` takes no wheel and no finger. For the player it is `display: contents`.
         */}
-      <div className="dialogs">
+      <div className={putAway ? 'dialogs away' : 'dialogs'}>
         <Watching canAct={acting}>
           {/*
             * The battle window, with the dice. It used to be rendered from inside `Board` — harmless,
@@ -464,6 +483,12 @@ export function App(): JSX.Element {
           {/* Campaign: the Summit, from the call through the deals to the last pass. */}
           <SummitModal state={state} cont={cont} />
         </Watching>
+        {/* On a phone a dialog covers the board, or what is under the map for a player who waits. */}
+        {dialog !== undefined ? (
+          <button type="button" className="dialog-away" onClick={() => setAway(cont)}>
+            See the board
+          </button>
+        ) : null}
       </div>
     </div>
   )
