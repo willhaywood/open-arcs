@@ -828,8 +828,8 @@ describe('the Magnate\'s saves', () => {
     const consent = parked('kept-advocate-consent.json')
     expect(consent.faction).toBe('red')
     const deal = campaignState(consent.state).summit!.deal!
-    expect([deal.by, deal.with]).not.toContain('red')
-    expect(deal).toMatchObject({ offered: true, waiting: ['red'] })
+    expect([deal.by, ...deal.with]).not.toContain('red')
+    expect(deal.waiting).toEqual(['red'])
     expect(consent.actions.map((a) => a.type)).toEqual(['campaign/summit-consent', 'campaign/summit-withhold'])
 
     const force = parked('kept-advocate-force.json')

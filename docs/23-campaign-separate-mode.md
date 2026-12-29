@@ -1186,7 +1186,7 @@ Every question is an ordinary ask of one player. `multiAsk` still has nothing em
 **Not built, or open.**
 
 - **A deal among three or more.** A deal has two players. An exchange among three has to be
-  made as two deals, and nothing binds the second to the first.
+  made as two deals, and nothing binds the second to the first. (Built since: section 60.)
 - **Dealing at once.** One player has the floor at a time. A player who keeps offering keeps
   the Summit open, as at the table.
 - **Promise Favor cannot be forced.** It would buy back the Favor it cost. The rulebook does not
@@ -4210,3 +4210,73 @@ to their rivals and takes the new Fate Set.
   - Undo went back to red's choice;
   - no console errors.
 - The full suite passes, 2103 tests in 110 files, and the typecheck is clean.
+
+## 60. Summit deals among three or more players
+
+Section 16 left this out. A deal had two players, so an exchange that went round three of them had
+to be made as separate deals, and nothing bound one to the next.
+
+**The sources.**
+
+- **The campaign rulebook** (p17, Multipart Negotiations) lets a player agree "with any players" to
+  take any number of Negotiation actions at the same time. Each action still affects one rival, and
+  needs that rival's consent.
+- **The reference** drafts a deal with one rival, or with everyone still at the table. It may hold
+  actions between any two of them, twelve at most. Those it needs to approve it are the players in
+  its actions, and one of them rejecting it is the end of it.
+- The official FAQ data says nothing on it.
+
+**As built** (`summit.ts`).
+
+- **Bringing others in.** A deal still starts with one rival. While it is drawn up, the player with
+  the floor may bring in any other player, and leave out again one who has no part in it yet.
+- **What it may hold** is any Negotiation action between any two of its players, two rivals of the
+  one drawing it up among them. The limit is still twelve, and what may be added is still read once
+  the actions before it have been taken (section 45). So three players with no agents in supply can
+  pass their places on three cards round.
+- **Every rival with a part in it accepts it, or it comes to nothing.** They are asked one at a
+  time, in turn order from the player who drew it up. The first to refuse ends it for all of them,
+  and nothing has moved. One brought in and given no part is not asked, and is not in the deal once
+  it is offered.
+- **Then anyone else whose consent it needs**, as before: the Advocate for a Guild card, and the
+  holder of a Monopoly for its resource. A player in the deal has consented by accepting all of it,
+  and is not asked again for a card or resource that two others exchange. One brought in and given
+  no part is asked for a consent like anyone outside it.
+- **It is carried out at once** when the last has agreed, and each player in it sees to their slots.
+- **What reads the gifts did not change.** The Magnate's and the Caretaker's objectives count each
+  gift by who gave it to whom, so in a deal of three they count what each rival gives them and
+  nothing the other two exchange.
+
+**No rules version is taken.** Bringing a player in is one more option at a question that was
+already asked. A deal of two asks what it asked before, in the same order and words, so every
+journal replays as it did, and a game in progress has it as soon as its players reload.
+
+**On screen.**
+
+- **Under the sheet**, a button for each player who is not in the deal.
+- **With three or four players** the dialog is wider and the table of players is in two columns, so
+  that the button that offers the deal stays on the screen. Each player has a side. Each thing on it
+  says who it goes to, and what could be added is under a heading for each of the others, which
+  opens onto the Negotiation actions as before. A player who may be left out has a cross.
+- **Once it is offered**, everyone sees who has accepted and who has still to.
+- **A deal of two** looks as it did.
+
+**Left as it was.** One player has the floor at a time, and nobody but them can change a deal: a
+rival who wants it different refuses it and offers their own.
+
+**Checks.**
+
+- Campaign tests (`summit.test.ts`, 9 new): who may be brought in and left out; what may be added;
+  an exchange round three that no two of them could make; the order they are asked in; one refusal;
+  a rival with no part; three supplies with no agents; full slots; and what is refused. One each in
+  `magnate.test.ts`, for the objective, and two in `advocates-demand.test.ts`, for the consents.
+  The thirty whole games now bring others into deals.
+- Web tests (`summit.test.ts`, 5 new): every option drawn, the sides and headings, the crosses, who
+  has accepted, and the consents of a deal of three.
+- Games recorded on the code before this change: 440, with 11,642 deals in them, replay the same.
+  180 Summits played by the same seeds on both, with the Advocate's and the Magnate's cards in play,
+  ask the same questions and end the same.
+- 36 random campaigns to the end of Act III, with deals of three and four in them, replay the same.
+- In the browser, with real clicks: a third player brought in, an exchange round three drawn up,
+  offered, accepted by each and carried out; the sheet at 1440x900, 1280x720, 1024x768 and phone
+  size, with long player names too.

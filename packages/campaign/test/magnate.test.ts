@@ -632,6 +632,22 @@ describe('Close Deals with Rivals', () => {
     expect(held(o.state, 'yellow')).toEqual(['Relic'])
   })
 
+  it('in a deal of three, counts what each rival gives the Magnate, and nothing the two give each other', () => {
+    const state = holding(traded(), 'red', ['Relic'])
+    const three = chooseAll(
+      floorTo(negotiating(state), 'red'),
+      'Offer yellow a deal',
+      'Bring blue into the deal',
+      'red gives yellow Relic',
+      'blue promises yellow a Favor',
+      'red promises blue a Favor',
+      'Offer the deal to yellow and blue',
+      'Accept the deal',
+      'Accept the deal',
+    )
+    expect(marker(settled(three))).toBe(6)
+  })
+
   it('a gift to a player who is not the Magnate moves no marker', () => {
     const state = holding(holding(traded(), 'yellow', ['Relic']), 'red', [])
     const r = deal(negotiating(state, 'yellow'), 'yellow', 'red', 'yellow gives red Relic')

@@ -294,20 +294,21 @@ export type SummitItem =
    */
   | { readonly kind: 'rumor'; readonly from: FactionId; readonly to: FactionId; readonly system: SystemId }
 
-/** A deal in a Summit's Negotiations: what one player puts to one rival. */
+/** A deal in a Summit's Negotiations: what one player puts to one rival or more. */
 export interface Deal {
   /** Who drew it up. */
   readonly by: FactionId
-  /** The rival it is put to, who must accept all of it or none. */
-  readonly with: FactionId
+  /**
+   * The rivals it is drawn up with: the first, then any brought in. Its actions are between any two
+   * of these players, and each rival in one must accept all of the deal or none (`partiesTo`).
+   */
+  readonly with: readonly FactionId[]
   /** The Negotiation actions it is made of, in the order they are taken. */
   readonly items: readonly SummitItem[]
-  /** True once it is offered: from then it waits on the rival's answer and cannot be changed. */
-  readonly offered: boolean
   /**
-   * Once the rival has accepted, the players who are no party to it whose consent it still waits
-   * for, in the order they are asked (`consentsOf`). Absent until then, and for a deal that needs
-   * nobody's.
+   * Once it is offered, the players it still waits for, in the order they are asked: each rival in
+   * it, then those who are no party to it whose consent it needs (`consentsOf`). Absent until then,
+   * and once it is there the deal cannot be changed.
    */
   readonly waiting?: readonly FactionId[]
 }

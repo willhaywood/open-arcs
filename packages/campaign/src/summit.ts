@@ -17,11 +17,15 @@
  *     Transfer Asset and Invite to Empire.
  *
  * **How Negotiations are asked** (docs/23). The rulebook lets everyone deal at once. Here the
- * floor goes round the table from the caller: the player with it draws up a deal with one rival
+ * floor goes round the table from the caller: the player with it draws up a deal with a rival
  * or passes, the rival takes all of the deal or none of it, and the floor moves on. The Summit
  * ends when every player has passed in a row. A deal is a list of Negotiation actions going
- * either way between its two players, taken in order when it is accepted, which is the
- * rulebook's Multipart Negotiation between two players. A deal among three or more is not built.
+ * either way between its players, taken in order when it is accepted: the rulebook's Multipart
+ * Negotiation.
+ *
+ * "You may agree with any players", so a deal may have more than two. The one drawing it up brings
+ * the others in, and its actions are between any two of them. Each rival with a part in it is asked
+ * in turn order (`partiesTo`), and it is carried out once all have accepted. One refusal ends it.
  *
  * A deal is checked as it is drawn up: each action must be one its player could take once the
  * actions before it have been. The rulebook takes a Multipart Negotiation's actions
@@ -39,10 +43,10 @@
  *
  * **The kept Advocate** (`advocates-demand.ts`) adds a sixth action, Transfer Guild Support, which
  * gives a Guild card and needs the Advocate's consent as well as its two players' (`consentOf`). In
- * the Negotiations a player who is no party to a deal is asked for it once the rival has accepted,
- * and a refusal ends the deal as the rival's does. In the Call to Order the caller may ask for it,
- * or force it with one of that player's own Favors. Nothing is paid until it is given, and a refusal
- * goes back to the Call to Order.
+ * the Negotiations a player who is no party to a deal is asked for it once its rivals have
+ * accepted, and a refusal ends the deal as a rival's does. In the Call to Order the caller may ask
+ * for it, or force it with one of that player's own Favors. Nothing is paid until it is given, and
+ * a refusal goes back to the Call to Order.
  *
  * **The kept Magnate** (`monopolies.ts`) adds none. Transfer Asset gives a resource only with the
  * consent of the player who has its Monopoly, asked for or forced as the Advocate's is. A deal may
@@ -75,8 +79,9 @@
  * second, who may force it for 1 Favor like any other.
  *
  * This file imports `advocates-demand.ts`, `caretaker.ts`, `ceasefires.ts`, `court.ts`,
- * `edicts.ts`, `fates.ts`, `flagship.ts`, `librarians.ts`, `magnate.ts`, `monopolies.ts`,
- * `nonviolence.ts`, `peacekeeper.ts`, `rumors.ts` and `steward.ts`; none of them imports it.
+ * `edicts.ts`, `effects.ts`, `fates.ts`, `flagship.ts`, `librarians.ts`, `magnate.ts`,
+ * `monopolies.ts`, `nonviolence.ts`, `peacekeeper.ts`, `rumors.ts` and `steward.ts`; none of them
+ * imports it.
  */
 
 import {
@@ -111,6 +116,7 @@ import { TO_BROKER, brokerable, brokeredBetween, controlledIn, turnCluster } fro
 import { COUNCIL_SLOT } from './court.js'
 import { Favors, favorsOf, leaveEmpire, leavingMeans } from './edicts.js'
 import { advance, objectiveOf } from './fates.js'
+import { list } from './effects.js'
 import { flagshipSystem } from './flagship.js'
 import { knowledgeFreed, loreGiftAdvance } from './librarians.js'
 import {
@@ -332,11 +338,28 @@ export function consentOf(state: GameState, item: SummitItem): FactionId | undef
   return whose === item.from || whose === item.to ? undefined : whose
 }
 
-/** The players who are no party to `deal` whose consent it needs, in turn order from who drew it up. */
-export function consentsOf(state: GameState, deal: Deal): readonly FactionId[] {
+/** Every rival of the player who drew `deal` up, in turn order from them. */
+function rivalsOf(state: GameState, deal: Deal): readonly FactionId[] {
   const seat = state.factions.indexOf(deal.by)
+  return [...state.factions.slice(seat + 1), ...state.factions.slice(0, seat)]
+}
+
+/**
+ * The rivals with a part in `deal`, in the order they are asked to accept it. One brought into a
+ * deal that has no action of theirs in it is not affected by it, and is not asked.
+ */
+export function partiesTo(state: GameState, deal: Deal): readonly FactionId[] {
+  return rivalsOf(state, deal).filter((f) => deal.items.some((item) => item.from === f || item.to === f))
+}
+
+/**
+ * The players who are no party to `deal` whose consent it needs, in turn order from who drew it up.
+ * A party has given theirs by accepting the whole deal, one for an action between two others too.
+ */
+export function consentsOf(state: GameState, deal: Deal): readonly FactionId[] {
+  const parties = partiesTo(state, deal)
   const needed = new Set(deal.items.map((item) => consentOf(state, item)))
-  return [...state.factions.slice(seat), ...state.factions.slice(0, seat)].filter((f) => needed.has(f))
+  return rivalsOf(state, deal).filter((f) => needed.has(f) && !parties.includes(f))
 }
 
 /** One name for each distinct Negotiation action, to tell two apart whatever order their fields came in. */
@@ -614,8 +637,7 @@ const PIECE_WORDS: Readonly<Record<string, string>> = { Ship: 'ships', City: 'ci
 /** What a deal still owes, in words: "one of blue's ships is", "... and one of red's agents are". */
 function owedWords(owed: readonly Owed[]): string {
   const each = owed.map((o) => `one of ${o.faction}'s ${PIECE_WORDS[o.piece] ?? o.piece.toLowerCase()}`)
-  const list = each.length <= 1 ? (each[0] ?? '') : `${each.slice(0, -1).join(', ')} and ${each.at(-1)!}`
-  return `${list} ${each.length === 1 ? 'is' : 'are'}`
+  return `${list(each)} ${each.length === 1 ? 'is' : 'are'}`
 }
 
 const without = <T>(list: readonly T[], index: number): T[] => list.filter((_, i) => i !== index)
@@ -628,14 +650,30 @@ function summitOf(state: GameState): Summit {
   return summit
 }
 
-function dealOf(state: GameState, faction: FactionId, offered: boolean): Deal {
+function dealOnTable(state: GameState): Deal {
   const { deal } = summitOf(state)
   if (deal === undefined) throw new Error('no deal is on the table')
-  if (deal.offered !== offered) throw new Error(offered ? 'the deal has not been offered' : 'the deal is already offered')
-  if (deal.waiting !== undefined) throw new Error('the deal has been accepted')
-  const answers = offered ? deal.with : deal.by
-  if (answers !== faction) throw new Error(`the deal is not ${faction}'s to ${offered ? 'answer' : 'draw up'}`)
   return deal
+}
+
+/** The deal on the table, checked to be `faction`'s and still being drawn up. */
+function draftOf(state: GameState, faction: FactionId): Deal {
+  const deal = dealOnTable(state)
+  if (deal.waiting !== undefined) throw new Error('the deal is already offered')
+  if (deal.by !== faction) throw new Error(`the deal is not ${faction}'s to draw up`)
+  return deal
+}
+
+type OfferedDeal = Deal & { readonly waiting: readonly FactionId[] }
+
+/** The deal on the table, checked to be offered and `faction`'s to accept or refuse next. */
+function dealPutTo(state: GameState, faction: FactionId): OfferedDeal {
+  const { waiting, ...deal } = dealOnTable(state)
+  if (waiting === undefined) throw new Error('the deal has not been offered')
+  const parties = partiesTo(state, deal)
+  if (!waiting.some((f) => parties.includes(f))) throw new Error('the deal has been accepted')
+  if (waiting[0] !== faction) throw new Error(`the deal is not ${faction}'s to answer`)
+  return { ...deal, waiting }
 }
 
 const withSummit = (state: GameState, patch: Partial<Summit>): GameState =>
@@ -1095,7 +1133,7 @@ export function performNegotiate(state: GameState, action: Action): RuleResult {
   return { state: next, continue: C.then(Floor(faction, action['then'] as Action)) }
 }
 
-/** The floor: draw up a deal with one rival, Broker Peace, or pass. */
+/** The floor: draw up a deal with a rival, Broker Peace, or pass. */
 export function performFloor(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
@@ -1337,31 +1375,39 @@ export function performDeal(state: GameState, action: Action): RuleResult {
   const rival = action['with'] as FactionId
   if (rival === faction || !state.factions.includes(rival)) throw new Error(`${faction} cannot deal with ${String(rival)}`)
   if (summitOf(state).deal !== undefined) throw new Error('a deal is already on the table')
-  const next = withSummit(state, { deal: { by: faction, with: rival, items: [], offered: false } })
+  const next = withSummit(state, { deal: { by: faction, with: [rival], items: [] } })
   return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
 }
 
+/** Whether `rival` may be left out of `deal`: they have no action in it, and another is in it. */
+const mayLeaveOut = (state: GameState, deal: Deal, rival: FactionId): boolean =>
+  deal.with.length > 1 && deal.with.includes(rival) && !partiesTo(state, deal).includes(rival)
+
 /**
- * The deal as it stands, and what may be added to it: every Negotiation action either of its
- * players could take once the ones already in it have been. It may be offered once it owes no
- * piece; until then the question says which.
+ * The deal as it stands, and what may be added to it: every Negotiation action any of its players
+ * could take, aimed at another of them, once the ones already in it have been; and any other
+ * player. It may be offered once it owes no piece; until then the question says which.
  */
 export function performCompose(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
-  const deal = dealOf(state, faction, false)
+  const deal = draftOf(state, faction)
   const reached = holds(state, deal.items)
   if (reached === undefined) throw new Error('the deal on the table cannot be carried out')
+  const players = [deal.by, ...deal.with]
   const options: Action[] = []
 
   if (deal.items.length < DEAL_LIMIT) {
     const { owed, moved } = reached
-    const items = [
-      ...itemsFrom(reached.state, deal.by, deal.with, owed, moved),
-      ...itemsFrom(reached.state, deal.with, deal.by, owed, moved),
-    ]
-    for (const item of toOffer(reached.state, items)) {
-      options.push({ type: 'campaign/summit-add', faction, item, then, label: describe(state, item) })
+    for (const from of players) {
+      for (const to of players) {
+        for (const item of toOffer(reached.state, itemsFrom(reached.state, from, to, owed, moved))) {
+          options.push({ type: 'campaign/summit-add', faction, item, then, label: describe(state, item) })
+        }
+      }
+    }
+    for (const rival of rivalsOf(state, deal).filter((f) => !deal.with.includes(f))) {
+      options.push({ type: 'campaign/summit-bring', faction, rival, then, label: `Bring ${rival} into the deal` })
     }
   }
   // Any one action may be taken back, unless a later one needs it: a Favor promised and then
@@ -1370,19 +1416,44 @@ export function performCompose(state: GameState, action: Action): RuleResult {
     if (holds(state, without(deal.items, index)) === undefined) return
     options.push({ type: 'campaign/summit-unadd', faction, index, then, label: `Take back: ${describe(state, item)}` })
   })
+  for (const rival of deal.with.filter((f) => mayLeaveOut(state, deal, f))) {
+    options.push({ type: 'campaign/summit-leave-out', faction, rival, then, label: `Leave ${rival} out of the deal` })
+  }
   if (deal.items.length > 0 && reached.owed.length === 0) {
-    options.push({ type: 'campaign/summit-propose', faction, then, label: `Offer the deal to ${deal.with}` })
+    options.push({ type: 'campaign/summit-propose', faction, then, label: `Offer the deal to ${list(partiesTo(state, deal))}` })
   }
   options.push({ type: 'campaign/summit-drop', faction, then, label: 'Offer nothing' })
   const short = reached.owed.length === 0 ? '' : `. It can be offered once ${owedWords(reached.owed)} back in supply`
-  return { state, continue: C.ask(faction, options, `The Summit: a deal with ${deal.with}${short}`) }
+  return { state, continue: C.ask(faction, options, `The Summit: a deal with ${list(deal.with)}${short}`) }
+}
+
+/** "You may agree with any players": another is brought into the deal being drawn up. */
+export function performBring(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const rival = action['rival'] as FactionId
+  const deal = draftOf(state, faction)
+  if (!rivalsOf(state, deal).includes(rival) || deal.with.includes(rival) || deal.items.length >= DEAL_LIMIT) {
+    throw new Error(`${String(rival)} cannot be brought into the deal`)
+  }
+  const next = withSummit(state, { deal: { ...deal, with: [...deal.with, rival] } })
+  return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
+}
+
+/** And one who has no part in it is left out again. */
+export function performLeaveOut(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const rival = action['rival'] as FactionId
+  const deal = draftOf(state, faction)
+  if (!mayLeaveOut(state, deal, rival)) throw new Error(`${String(rival)} cannot be left out of the deal`)
+  const next = withSummit(state, { deal: { ...deal, with: deal.with.filter((f) => f !== rival) } })
+  return { state: next, continue: C.then(Compose(faction, action['then'] as Action)) }
 }
 
 export function performAdd(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const item = action['item'] as SummitItem
-  const deal = dealOf(state, faction, false)
-  const between = (item.from === deal.by && item.to === deal.with) || (item.from === deal.with && item.to === deal.by)
+  const deal = draftOf(state, faction)
+  const between = [item.from, item.to].every((f) => f === deal.by || deal.with.includes(f))
   const reached = holds(state, deal.items)
   if (!between || deal.items.length >= DEAL_LIMIT || reached === undefined || !mayAdd(reached, item)) {
     throw new Error(`the deal cannot hold: ${describe(state, item)}`)
@@ -1395,7 +1466,7 @@ export function performAdd(state: GameState, action: Action): RuleResult {
 export function performUnadd(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const index = action['index'] as number
-  const deal = dealOf(state, faction, false)
+  const deal = draftOf(state, faction)
   if (!Number.isInteger(index) || deal.items[index] === undefined || holds(state, without(deal.items, index)) === undefined) {
     throw new Error(`the deal cannot lose action ${String(index)}`)
   }
@@ -1406,62 +1477,76 @@ export function performUnadd(state: GameState, action: Action): RuleResult {
 /** The deal is given up before it is offered. The floor stays where it was, and nobody has passed. */
 export function performDrop(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  dealOf(state, faction, false)
+  draftOf(state, faction)
   return { state: withSummit(state, { deal: undefined }), continue: C.then(Floor(faction, action['then'] as Action)) }
 }
 
-/** "To take a Negotiation action, you need the consent of the affected Rival." */
+/**
+ * "To take a Negotiation action, you need the consent of the affected Rival." So the deal is put to
+ * each rival with a part in it, and then to anyone else whose consent it needs. One brought in and
+ * given no part is no longer in it.
+ */
 export function performPropose(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const then = action['then'] as Action
-  const deal = dealOf(state, faction, false)
+  const draft = draftOf(state, faction)
+  const parties = partiesTo(state, draft)
+  const deal = { ...draft, with: draft.with.filter((f) => parties.includes(f)) }
   if (deal.items.length === 0) throw new Error('the deal is empty')
   const reached = holds(state, deal.items)
   if (reached === undefined || reached.owed.length > 0) throw new Error('the deal cannot be carried out as it stands')
-  const lines = [`${faction} offered ${deal.with} a deal:`, ...deal.items.map((item) => `  ${describe(state, item)}`)]
-  const next = withSummit(said(state, ...lines), { deal: { ...deal, offered: true } })
-  return {
-    state: next,
-    continue: C.ask(
-      deal.with,
-      [
-        { type: 'campaign/summit-accept', faction: deal.with, then, label: 'Accept the deal' },
-        { type: 'campaign/summit-refuse', faction: deal.with, then, label: 'Refuse it' },
-      ],
-      `The Summit: ${faction} offers you a deal`,
-    ),
-  }
+  const lines = [`${faction} offered ${list(parties)} a deal:`, ...deal.items.map((item) => `  ${describe(state, item)}`)]
+  return askNext(said(state, ...lines), deal, [...parties, ...consentsOf(state, deal)], action['then'] as Action)
 }
 
-/** The rival takes the deal. It is carried out, once anyone else whose consent it needs has given it. */
+/** A rival takes the deal. The next is asked, or it is carried out. */
 export function performAccept(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const deal = dealOf(state, faction, true)
+  const deal = dealPutTo(state, faction)
   const accepted = said(state, `${faction} accepted ${deal.by}'s deal`)
-  return askConsents(accepted, deal, consentsOf(state, deal), action['then'] as Action)
+  return askNext(accepted, deal, deal.waiting.slice(1), action['then'] as Action)
 }
 
-/** Ask the first of `waiting` whether they consent to `deal`, or carry it out with nobody left to ask. */
-function askConsents(state: GameState, deal: Deal, waiting: readonly FactionId[], then: Action): RuleResult {
+/**
+ * Ask the first of `waiting` for their answer to `deal`, or carry it out with nobody left to ask. A
+ * party to it accepts or refuses it, and anyone else is asked for their consent.
+ */
+function askNext(state: GameState, deal: Deal, waiting: readonly FactionId[], then: Action): RuleResult {
   const [faction] = waiting
   if (faction === undefined) return carryOutDeal(state, deal, then)
+  const parties = partiesTo(state, deal)
+  const next = withSummit(state, { deal: { ...deal, waiting } })
+  if (parties.includes(faction)) {
+    return {
+      state: next,
+      continue: C.ask(
+        faction,
+        [
+          { type: 'campaign/summit-accept', faction, then, label: 'Accept the deal' },
+          { type: 'campaign/summit-refuse', faction, then, label: 'Refuse it' },
+        ],
+        `The Summit: ${deal.by} offers ${list(['you', ...parties.filter((f) => f !== faction)])} a deal`,
+      ),
+    }
+  }
   return {
-    state: withSummit(state, { deal: { ...deal, waiting } }),
+    state: next,
     continue: C.ask(
       faction,
       [
         { type: 'campaign/summit-consent', faction, then, label: 'Consent to the deal' },
         { type: 'campaign/summit-withhold', faction, then, label: 'Refuse your consent' },
       ],
-      `The Summit: ${deal.by} and ${deal.with} have a deal that needs your consent`,
+      `The Summit: ${list([deal.by, ...parties])} have a deal that needs your consent`,
     ),
   }
 }
 
-/** The deal on the table, checked to be waiting for `faction`'s consent. */
-function dealWaitingOn(state: GameState, faction: FactionId): Deal & { readonly waiting: readonly FactionId[] } {
+/** The deal on the table, checked to be waiting for `faction`'s consent, who is no party to it. */
+function dealWaitingOn(state: GameState, faction: FactionId): OfferedDeal {
   const { deal } = summitOf(state)
-  if (deal?.waiting?.[0] !== faction) throw new Error(`no deal is waiting for ${faction}'s consent`)
+  if (deal?.waiting?.[0] !== faction || partiesTo(state, deal).includes(faction)) {
+    throw new Error(`no deal is waiting for ${faction}'s consent`)
+  }
   return { ...deal, waiting: deal.waiting }
 }
 
@@ -1469,22 +1554,22 @@ function dealWaitingOn(state: GameState, faction: FactionId): Deal & { readonly 
 export function performConsent(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const deal = dealWaitingOn(state, faction)
-  const next = said(state, `${faction} consented to ${deal.by}'s deal with ${deal.with}`)
-  return askConsents(next, deal, deal.waiting.slice(1), action['then'] as Action)
+  const next = said(state, `${faction} consented to ${deal.by}'s deal with ${list(partiesTo(state, deal))}`)
+  return askNext(next, deal, deal.waiting.slice(1), action['then'] as Action)
 }
 
-/** And refused: the deal is over, as it is when the rival refuses it. */
+/** And refused: the deal is over, as it is when a rival refuses it. */
 export function performWithhold(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const deal = dealWaitingOn(state, faction)
-  const refused = said(state, `${faction} refused their consent to ${deal.by}'s deal with ${deal.with}`)
+  const refused = said(state, `${faction} refused their consent to ${deal.by}'s deal with ${list(partiesTo(state, deal))}`)
   const next = withSummit(refused, { deal: undefined, quiet: 0 })
   return { state: next, continue: C.then(Floor(nextAfter(next, deal.by), action['then'] as Action)) }
 }
 
 /**
  * The deal is taken: every action in it, in order, each owed piece placed as soon as one is back
- * in supply, and then both players see to their slots.
+ * in supply, and then its players see to their slots.
  */
 function carryOutDeal(state: GameState, deal: Deal, then: Action): RuleResult {
   let reached: Reached = { state, owed: [] }
@@ -1496,12 +1581,13 @@ function carryOutDeal(state: GameState, deal: Deal, then: Action): RuleResult {
   if (reached.owed.length > 0) throw new Error('the deal can no longer be carried out: a piece is still owed')
   const settled = reached.moved === undefined ? reached.state : afterLore(reached.state)
   const next = withSummit(settled, { deal: undefined, quiet: 0 })
-  return { state: next, continue: C.then(Settle([deal.by, deal.with], Floor(nextAfter(next, deal.by), then))) }
+  return { state: next, continue: C.then(Settle([deal.by, ...partiesTo(state, deal)], Floor(nextAfter(next, deal.by), then))) }
 }
 
+/** A rival refuses it, which ends it for them all. */
 export function performRefuse(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
-  const deal = dealOf(state, faction, true)
+  const deal = dealPutTo(state, faction)
   const next = withSummit(said(state, `${faction} refused ${deal.by}'s deal`), { deal: undefined, quiet: 0 })
   return { state: next, continue: C.then(Floor(nextAfter(next, deal.by), action['then'] as Action)) }
 }
