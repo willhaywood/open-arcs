@@ -333,6 +333,10 @@ describe('the campaign\'s own asks', () => {
     expect(lone('campaign/pilgrims')).toBe('prelude')
     for (const type of ['pilgrim-move', 'use-portal', 'seek-scrap', 'seek-ship', 'seek-done']) expect(lone(`campaign/${type}`), type).toBe('map')
     for (const type of ['call-discard', 'call-suit']) expect(lone(`campaign/${type}`), type).toBe('modal')
+    // The Pirate's: a planet for each Rumor, a Rumor to put an agent on and a Rival's guess at the
+    // Haven, on the map; and emptying the Hoard, and what they declare of the Haven, in the window.
+    for (const type of ['rumor-place', 'rumor-agent', 'haven-guess']) expect(lone(`campaign/${type}`), type).toBe('map')
+    for (const type of ['hoard-spend', 'hoard-place', 'hoard-return', 'haven-declare']) expect(lone(`campaign/${type}`), type).toBe('modal')
     // The Founder's Incite Revolt: the system it rises in, on the map.
     expect(lone('campaign/revolt')).toBe('map')
     // The Warden's Claim Fief: the Court card on the shelf, and the Seat's city on the map.

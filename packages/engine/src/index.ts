@@ -122,7 +122,7 @@ export {
   stillAttacking,
   targetsAt,
 } from './rules/battle.js'
-export { BACK, cancelOr, isCancelable, underWay } from './rules/cancel.js'
+export { BACK, cancelOr, cancelable, isCancelable, underWay } from './rules/cancel.js'
 export { LeadersModule } from './rules/leaders.js'
 export { VoxModule, VoxTrigger, settleSlots } from './rules/vox.js'
 
@@ -310,8 +310,9 @@ export interface NewGameOptions {
  * 58. The Steward is built for Act III, and its Act II Resolution card is applied (docs/30 PR L14).
  * 59. The Pathfinder is built for Act III, and its Act II Resolution card is applied (docs/30 PR
  *     L15).
+ * 60. The Pirate is built for Act III, and its Act II Resolution card is applied (docs/30 PR L16).
  */
-export const RULES_VERSION = 59
+export const RULES_VERSION = 60
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

@@ -36,6 +36,7 @@ import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
 import { FateReader } from './FateReader.js'
 import { FactionChip, roman } from './ChapterInterlude.js'
+import { havenTold } from './Rumors.js'
 import { campaignOver } from '../chapter-report.js'
 import type { GameHistory } from '../chapter-report.js'
 
@@ -82,6 +83,7 @@ export function GameOverScreen({
   // Campaign: the act's result is ranked; the Intermission then halved the Power for the next act.
   const intermission = actPowerOf(state) !== undefined
   const ended = campaignOver(state)
+  const told = havenTold(state)
 
   return createPortal(
     <div className="draft interlude gos" role="dialog" aria-label={begin.length > 0 ? 'Act over' : 'Game over'}>
@@ -93,6 +95,8 @@ export function GameOverScreen({
             {state.act >= 1 && !ended ? `Act ${roman(state.act)} complete` : 'Victory'}
           </h1>
           <span className="il-sub">{reason}</span>
+          {/* Campaign: the Rumors are shown only as the last act ends, and 10 Power goes by them. */}
+          {told === undefined ? null : <span className="il-sub">{told}</span>}
           {intermission ? (
             <span className="il-sub">
               The Intermission cleared the Court, destroyed the damaged pieces and halved the Power, and{' '}

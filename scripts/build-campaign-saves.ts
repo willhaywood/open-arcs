@@ -90,6 +90,7 @@ import {
   heroOutrages,
   harmDisgraces,
   harmProvokes,
+  PIRATE_OBJECTIVE,
   POLICY_NAME,
   golemGate,
   golemsInPlay,
@@ -128,6 +129,7 @@ import {
   seatCities,
   slipstreamReady,
   slotLabel,
+  smuggles,
   spawnSystems,
   subduedNow,
   takeableFragments,
@@ -174,6 +176,7 @@ import {
   PSIONIC_LIAISONS,
   REFUGEES,
   RELIC_LIAISONS,
+  RUMORS_SPREAD,
   SEEK_THE_PORTAL,
   TWISTED_PASSAGE,
   UNSTABLE_HARVESTER,
@@ -6107,10 +6110,151 @@ function pilgrims(): Parked[] {
   throw new Error(`not every stop of the kept Pathfinder's was found, only: ${[...found.keys()].join(', ')}`)
 }
 
+/**
+ * The seeded player where a Pirate is kept into Act III. In both acts the Pirate raids for the
+ * Hoard (`pirating`). In Act III they put their Haven where they have pieces and no Rival does, and
+ * declare what they can of it. Everyone turns the Court over and goes after Rumors Spread, a Rival
+ * raids the Pirate, and two Rivals share a Rumor.
+ */
+function rumoring(ask: Ask, state: GameState, pirate: FactionId | undefined, salt: number, i: number): Action {
+  const fate = ask.actions.find((a) => a.type === 'campaign/choose-fate' && a['fate'] === 'pirate')
+  if (fate !== undefined) return fate
+  if (state.act !== 3) return pirating(ask, state, pirate, salt, i)
+  const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+  const taking = (action: string): Action[] => of('action/take').filter((a) => a['action'] === action)
+  const says = of('campaign/haven-declare')
+  if (says.length > 0) return says[0]!
+  const rumors = of('campaign/rumor-place')
+  if (rumors.length > 0) {
+    const pieces = (s: SystemId, whose: (f: string) => boolean): number =>
+      contentsOf(state.figures, Location.system(s)).filter((id) => whose(parseFigureId(id).color)).length
+    const homes = state.board.systems.filter((s) => planetResource(state, s) !== undefined && pieces(s, (f) => f === ask.faction) > 0)
+    const home = homes.find((s) => pieces(s, (f) => f !== ask.faction) === 0) ?? homes[0]
+    const by = rumors[0]!['face'] === 'cluster' ? 'cluster' : 'symbol'
+    const fits = home === undefined || rumors[0]!['face'] === 'false' ? [] : rumors.filter((a) => system(a['system'] as SystemId)[by] === system(home)[by])
+    return (fits.length > 0 ? fits : rumors)[salt % (fits.length > 0 ? fits.length : rumors.length)]!
+  }
+  // The Hoard's Material and Fuel are spent, and what is left kept.
+  const spend = [...of('campaign/hoard-spend'), ...of('campaign/hoard-place')]
+  if (spend.length > 0) return spend[0]!
+  const looks = of('campaign/rumor-agent')
+  if (looks.length > 0) return looks[(salt + i) % looks.length]!
+  const shared = of('campaign/summit-add').find((a) => (a['item'] as { kind: string }).kind === 'rumor')
+  if (shared !== undefined) return shared
+  const spreads = slotsInCourt(state).filter((n) => contentsOf(state.courtCards, CourtPile.slot(n)).some((card) => rulesOf(card) === RUMORS_SPREAD))
+  const court = [...of('action/secure'), ...of('action/influence')].find((a) => spreads.includes(Number(a['slot'])))
+  if (court !== undefined) return court
+  const turn = (salt + i) % (spreads.length > 0 ? 2 : 3) === 0
+  const after = turn ? [...taking('Secure'), ...taking('Influence')][0] : undefined
+  if (after !== undefined) return after
+  // In half the games they leave the Pirate alone, who may keep a Hoard then.
+  if (ask.faction !== pirate && salt % 2 === 0) {
+    const raids = of('battle/raid-take')
+    if (raids.length > 0) return raids[(salt + i) % raids.length]!
+    const rolls = of('battle/roll').filter((a) => a['enemy'] === pirate)
+    if (rolls.length > 0) return rolls.reduce((most, a) => (Number(a['raid']) > Number(most['raid']) ? a : most))
+    const foes = of('battle/pick').filter((a) => a['enemy'] === pirate)
+    if (foes.length > 0) return foes[(salt + i) % foes.length]!
+    const battle = taking('Battle')
+    if (battle.length > 0 && (salt + i) % 2 === 0) return battle[0]!
+  }
+  return pirating(ask, state, pirate, salt, i)
+}
+
+/**
+ * The Pirate kept for Act III (docs/30 PR L16), in games of three with whoever drew the fate for
+ * Act II, with Act III played over five times `KEPT_TRIES` from each. There are nine saves: the
+ * Hoard to empty, by its Resolution card; the setup's first Rumor; an agent to put on a Rumor, by
+ * Rumors Spread and by a raid; Share Rumor on offer at a Summit; Rumors Spread's Crisis; a city to
+ * tax by Pirate Smugglers; what to declare of the Haven; and the last guesses.
+ */
+function hiddenHaven(): Parked[] {
+  const found = new Map<string, Parked>()
+  const files = ['empty', 'setup', 'secured', 'raid', 'share', 'crisis', 'smuggle', 'declare', 'guess'].map((stop) => `haven-${stop}.json`)
+  const trio: FactionId[] = ['red', 'yellow', 'blue']
+  const fates: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder', blue: 'magnate' }
+  for (let seed = 1; seed <= BREAKING_SEEDS; seed++) {
+    const options = recordRulesVersion(campaignOptions({ factions: trio, seed, fates: fatesForSeats(trio, fates) }))
+    let pirate: FactionId | undefined
+    /**
+     * Played on by the seeded player of `salt`, to the next act, or in Act II to the next chapter.
+     */
+    const walk = (from: RuleResult, salt: number): RuleResult | undefined => {
+      let r = from
+      for (let i = 0; i < 3 * STEPS && r.continue.kind === 'ask' && r.continue.actions.length > 0; i++) {
+        const ask = r.continue
+        const last = r
+        const { state } = r
+        const park = (stop: string, what: string): void => {
+          const file = `haven-${stop}.json`
+          if (!found.has(file)) found.set(file, { file, what, seed, options, result: last })
+        }
+        const when = `Act III, chapter ${state.chapter}`
+        const of = (type: string): Action[] => ask.actions.filter((a) => a.type === type)
+        if (state.act === 2) pirate = state.factions.find((f) => campaignState(state).fates[f] === 'pirate')
+        // A game with nothing to find in it: nobody drew the fate.
+        if (state.act === 2 && pirate === undefined && ask.actions[0]!.type !== 'campaign/choose-fate') return undefined
+        const who = ask.faction === pirate ? `${ask.faction}, the Pirate,` : ask.faction
+        const spends = of('campaign/hoard-spend')
+        if (spends.length > 0) {
+          park('empty', `the end of Act II: ${who} completed the objective, and may spend ${[...new Set(spends.map((a) => `${String(a['resource'])} to ${String(a['action'])}`))].join(' or ')} from a Hoard of ${hoardTokens(state, pirate!).length}`)
+        }
+        if (of('campaign/rumor-place').length > 0) park('setup', `Act III's setup in a game of three: ${who} is to place the first of the 4 Rumors, on their own`)
+        const looks = of('campaign/rumor-agent')
+        const chance = looks[0]?.['chance'] === 'raid' ? 'raid' : 'secured'
+        if (looks.length > 1) {
+          park(chance, `${when}: ${who} ${chance === 'raid' ? `stole from ${pirate!}, the Pirate` : 'secured Rumors Spread'}, and may put an agent on one of ${looks.length} Rumors`)
+        }
+        const shared = of('campaign/summit-add').find((a) => (a['item'] as { kind: string }).kind === 'rumor')
+        if (shared !== undefined) {
+          park('share', `${when}: ${who} is at a Summit, and may add Share Rumor to a deal: "${String(shared['label'])}"`)
+        }
+        const smuggled = of('action/tax-city').find((a) => !rules(state, ask.faction, a['system'] as SystemId) && smuggles(state, ask.faction, a['system'] as SystemId))
+        if (smuggled !== undefined) {
+          park('smuggle', `${when}: ${who} is at a Tax with Pirate Smugglers, which lets them tax a Rival's city at ${String(smuggled['system'])} without control`)
+        }
+        const says = of('campaign/haven-declare')
+        if (says[0]?.['says'] === 'both') {
+          park('declare', `the end of ${when}: ${who} has ${hoardTokens(state, pirate!).length} resources on the Hoard, and may truthfully declare both things of the Haven`)
+        }
+        const guesses = of('campaign/haven-guess').filter((a) => a['system'] !== undefined)
+        if (guesses.length > 1) park('guess', `the end of Act III: ${who} may guess where ${pirate!}'s Haven is, of ${guesses.length} planets they control`)
+        // Another player of the same kind now and then, as one can go round and round.
+        const answer = rumoring(ask, state, pirate, salt + 2 * Math.floor(i / 400), i)
+        r = applyExternal(r, answer, registry)
+        const said = r.state.log.slice(state.log.length)
+        const turned = said.filter((line) => /^Rumors Spread: the Rumor at \S+ was turned face up/.test(line)).length
+        if (turned > 0 && said.some((line) => /^Rumors Spread: .* back to supply/.test(line))) {
+          park('crisis', `${when}: ${ask.faction}'s ${String(answer['label'] ?? answer.type)} brings Rumors Spread's Crisis, which turns ${turned === 1 ? 'a Rumor' : `${turned} Rumors`} face up and sends home the agents there`)
+        }
+        if (r.state.act > state.act || (state.act === 2 && r.state.chapter > state.chapter)) return r
+      }
+      return undefined
+    }
+    const two = walk(startGame(options, registry), seed)
+    pirate = two?.state.factions.find((f) => campaignState(two.state).nextFates[f] === 'pirate' || campaignState(two.state).fates[f] === 'pirate')
+    if (two === undefined || pirate === undefined) continue
+    // Each chapter of Act II is played some times over, and the best of them for the Pirate goes
+    // on.
+    let three = two
+    while (three.state.act === 2) {
+      const left = ({ state }: RuleResult): number =>
+        state.act > 2 ? (resolutionOf(state, pirate!, 2)?.completed === true ? -1 : 99) : (objectiveOf(state, pirate!) ?? PIRATE_OBJECTIVE[3]!)
+      const ends = Array.from({ length: CHAPTER_TRIES }, (_, t) => walk(three, seed + BREAKING_SEEDS * t)).filter((r) => r !== undefined)
+      if (ends.length === 0) break
+      three = ends.reduce((best, r) => (left(r) < left(best) ? r : best))
+    }
+    if (campaignState(three.state).fates[pirate] !== 'pirate' || three.state.act !== 3) continue
+    for (let t = 0; t < 5 * KEPT_TRIES && found.size < files.length; t++) walk(three, seed + t)
+    if (found.size === files.length) return files.map((file) => found.get(file)!)
+  }
+  throw new Error(`not every stop of the kept Pirate's was found, only: ${[...found.keys()].join(', ')}`)
+}
+
 const FATED: Partial<Record<FactionId, FateId>> = { red: 'steward', yellow: 'founder' }
 
 const fated = offers(FATED, '-fates')
-const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach(), ...entrenchedEmpire(), ...pilgrims()]
+const all = [...fated, ...inside(fated[0]!, '-fates'), ...stops(), heaviest(FATED, '-fates'), edicts(), ...magnate(), ...advocate(), ...caretaker(), ...partisan(), ...admiral(), ...believer(), ...actEnd(), ...actTwo(), ...actThree(), ...blightSpeaker(), ...pirate(), ...peacekeeper(), ...pacifist(), ...warden(), ...pathfinder(), ...hegemon(), ...planetBreaker(), ...breakingWorlds(), ...partisanResolution(), ...magnateResolution(), ...founderResolution(), ...caretakerResolution(), ...believerResolution(), ...advocateResolution(), ...stewardResolution(), ...admiralResolution(), ...keptAdmiral(), ...keptSteward(), ...keptPartisan(), ...keptAdvocate(), ...keptCaretaker(), ...keptBeliever(), ...keptMagnate(), ...keptFounder(), ...flagship(), ...flagshipBattles(), ...resettling(), ...overlord(), ...redeemer(), ...guardian(), ...naturalist(), ...survivalist(), ...judge(), ...gateWraith(), ...conspiracy(), ...happyHosts(), ...powerBloc(), ...brokenWorldsKept(), ...gorgedBlight(), ...monopolyOnForce(), ...guildSupremacies(), ...guidedFlocks(), ...oldWays(), ...citiesFreedom(), ...dangerousLore(), ...escapedReach(), ...nonviolence(), ...peacefulReach(), ...entrenchedEmpire(), ...pilgrims(), ...hiddenHaven()]
 
 /** "red Steward, yellow Founder, ...": who plays which fate in a save, in seating order. */
 function fatesOf(options: NewGameOptions): string {
@@ -6633,6 +6777,16 @@ const readme = [
   '`pilgrims-setup.json`, `pilgrims-one.json` and `pilgrims-both.json` the answer the table names sets',
   'them up or ends the chapter. In `pilgrims-seekers.json` it scores the third grand ambition of a',
   'player with Portal Seekers, which a failed search puts in the Court.',
+  '',
+  'The `haven-` games are of three, with whoever drew the Pirate for Act II and completed it. In',
+  '`haven-empty.json` spend the Hoard for actions in the window, then place or return what is left.',
+  '`haven-setup.json` is the setup\'s first Rumor: on one screen, pass it to the Pirate first, then',
+  'click a planet, four times. In `haven-secured.json` and `haven-raid.json` click a Rumor on the map',
+  'to put an agent on it, and then look at its face with Rumors in the top bar. In',
+  '`haven-share.json` add Share Rumor to the deal. `haven-crisis.json` is stopped before Rumors',
+  'Spread\'s Crisis turns two Rumors over, and the agents there go home. In `haven-smuggle.json` a',
+  'Rival\'s city is lit for the Tax, beside the Pirate\'s ships. In `haven-declare.json` the Pirate says',
+  'what is true of the Haven, and in `haven-guess.json` a Rival clicks the planet they guess it is.',
   '',
   '| Save | Fates | Parked on | Seed | Actions in |',
   '| --- | --- | --- | ---: | ---: |',

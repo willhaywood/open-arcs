@@ -159,6 +159,14 @@ export const CRISIS_RULE: Readonly<Record<string, string>> = {
       'Every player gives a Favor to the player on their left (Arrow), their right (Hex), or both (Crescent). Then the card is buried.',
     ]),
   ),
+  'f12-06':
+    'The player with the most resources draws the bottom card of the action discard pile. Then the card is discarded. With players level on the most, nobody draws and the card stays.',
+  ...Object.fromEntries(
+    ['f12-09', 'f12-10'].map((id) => [
+      id,
+      'Every Rumor in the rolled cluster is turned face up, and the agents on them go back to supply. If any was turned, the card is discarded.',
+    ]),
+  ),
   'f11-11':
     'The event die is rolled again. On the same symbol, the rolled planet breaks: every player provokes Outrage of its type, its buildings go onto Breaking Worlds, and every Guild card of the type is scrapped from the Court. The card stays.',
   ...Object.fromEntries(

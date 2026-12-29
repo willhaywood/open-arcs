@@ -7,28 +7,30 @@ import { playerName } from '../names.js'
 import { colorOf } from '../theme.js'
 
 /** The choices one player makes in secret from the rest of the table. */
-const SECRETS = ['campaign/pathfinder-secret', 'campaign/conspiracy-place']
+const SECRETS = ['campaign/pathfinder-secret', 'campaign/conspiracy-place', 'campaign/rumor-place', 'campaign/haven-declare']
 
 /**
  * Campaign: a cover over the screen while a secret choice is made, in a game played on one screen,
  * and what was chosen, for its chooser's seat.
  *
  * The player to the Pathfinder's right chooses the Portal's planet in secret, on the map (docs/26
- * section 2, ruling 2). And the Conspirator chooses which Conspiracy to put face down (docs/30
- * section 6.7). Online, only their own screen offers the choice (`PRIVATE_ASKS` in `surfaces.ts`).
+ * section 2, ruling 2). The Conspirator chooses which Conspiracy to put face down (docs/30 section
+ * 6.7). And the Pirate places their Rumors, and declares what is true of their Haven (docs/30
+ * section 7.4). Online, only their own screen offers the choice (`PRIVATE_ASKS` in `surfaces.ts`).
  * On one screen every player sees it, so first this asks the table to pass the screen to the
  * chooser, and the choice shows once they say they have it. Nothing on the screen names the planet
  * or the color afterwards.
  */
 export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }): JSX.Element | null {
   const secret = cont.kind === 'ask' ? cont.actions.find((a) => SECRETS.includes(a.type)) : undefined
-  const asked = secret !== undefined
-  const [shown, setShown] = useState(false)
+  // Whose choice it is, and of what. One player's next secret may follow another's at once.
+  const asked = secret === undefined || cont.kind !== 'ask' ? undefined : `${cont.faction} ${secret.type}`
+  const [shown, setShown] = useState<string | undefined>()
   // A later secret ask, in another game, is covered again.
   useEffect(() => {
-    if (!asked) setShown(false)
+    if (asked === undefined) setShown(undefined)
   }, [asked])
-  if (!asked || shown || view.kind !== 'hotseat' || cont.kind !== 'ask') return null
+  if (secret === undefined || shown === asked || view.kind !== 'hotseat' || cont.kind !== 'ask') return null
   const chooser = cont.faction
   const pathfinder = secret['pathfinder'] as FactionId
   if (secret.type === 'campaign/conspiracy-place') {
@@ -43,8 +45,31 @@ export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }):
             Pass the screen to <b style={{ color: colorOf(chooser) }}>{playerName(chooser)}</b>. They choose, in secret, the
             Conspiracy to put face down on {String(secret['ambition'])}. Everyone else looks away.
           </p>
-          <button className="secret-cover-go" onClick={() => setShown(true)}>
+          <button className="secret-cover-go" onClick={() => setShown(asked)}>
             I am {playerName(chooser)}: show the tokens
+          </button>
+        </div>
+      </div>
+    )
+  }
+  if (secret.type === 'campaign/rumor-place' || secret.type === 'campaign/haven-declare') {
+    const placing = secret.type === 'campaign/rumor-place'
+    return (
+      // Nothing shows through it: the map under it has the Rumors they have placed, by their faces.
+      <div className="secret-cover opaque" role="dialog" aria-modal="true" aria-labelledby="secret-cover-title">
+        <div className="secret-cover-panel">
+          <h2 id="secret-cover-title" className="secret-cover-title">
+            {placing ? 'Rumors of the Haven' : 'The Haven'}
+          </h2>
+          <p>
+            Pass the screen to <b style={{ color: colorOf(chooser) }}>{playerName(chooser)}</b>.{' '}
+            {placing
+              ? 'They choose, in secret, the planets for their 4 Rumors, and so where their Haven is.'
+              : 'They choose what to declare of their Haven, and are shown where it is. What they declare is public.'}{' '}
+            Everyone else looks away.
+          </p>
+          <button className="secret-cover-go" onClick={() => setShown(asked)}>
+            I am {playerName(chooser)}: show the {placing ? 'map' : 'question'}
           </button>
         </div>
       </div>
@@ -60,7 +85,7 @@ export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }):
           Pass the screen to <b style={{ color: colorOf(chooser) }}>{playerName(chooser)}</b>. They choose, in secret, the planet
           where <b style={{ color: colorOf(pathfinder) }}>{playerName(pathfinder)}</b>&apos;s Portal is. Everyone else looks away.
         </p>
-        <button className="secret-cover-go" onClick={() => setShown(true)}>
+        <button className="secret-cover-go" onClick={() => setShown(asked)}>
           I am {playerName(chooser)}: show the map
         </button>
       </div>

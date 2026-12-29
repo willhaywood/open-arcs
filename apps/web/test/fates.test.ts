@@ -318,9 +318,10 @@ describe('a fate, read off the game', () => {
   })
 
   it('reads a fate played inert in an act it is not built for as not built yet, never complete', () => {
-    // Act III, for a fate not built for it yet. Every one is for Act II.
+    // Every fate is built now for each act it has, so this is one in an act before its own, which
+    // no game deals.
     const base = campaign(FOUR)
-    const state = withCampaignState({ ...base, act: 3 }, { fates: { red: 'pirate' }, objectives: {} })
+    const state = withCampaignState({ ...base, act: 1 }, { fates: { red: 'pirate' }, objectives: {} })
     for (const f of ['red'] as const) {
       const sheet = fateSheet(state, f)!
       expect(sheet.left, f).toBeUndefined()
@@ -1249,6 +1250,10 @@ describe('the fate reader', () => {
       ['Setup', 'f12/f12-01a.webp'],
       ['Pirate Hoard', 'f12/f12-02.webp'],
       ['Pirate Fleet', 'f12/f12-03.webp'],
+      // And what its Resolution card does.
+      ['Pirate Smugglers', 'f12/f12-05.webp'],
+      ['Call to Action', 'f12/f12-06.webp'],
+      ['Silver Tongues', 'f12/f12-07.webp'],
     ])
     expect(readInFull('founder')).toBe(true)
     expect(readInFull('founder', 2)).toBe(true)
@@ -1291,16 +1296,25 @@ describe('the fate reader', () => {
     expect(html).not.toContain(FATE.founder.objective!)
   })
 
-  it('for Act III, reads any fate that is not built by its Fate card and its Act III objective card', () => {
-    const faces = (fate: FateId) => fateFaces(fate, undefined, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('pirate')).toEqual(['f12/f12-08b.webp', 'fate/fate12.webp', 'f12/f12-08a.webp'])
-    for (const fate of ['pirate'] as const) {
-      const html = renderToStaticMarkup(
-        createElement(FateReaderBody, { fate, act: 3, face: 'setup', onFace: noop, onClose: noop }),
-      )
-      expect(html, fate).toContain('Fate for Act III')
-      expect(html, fate).toContain('Its Act III is not built yet: its rules are on the cards')
-    }
+  it('for Act III, reads the Pirate, the last fate to be built, and every other in full', () => {
+    expect(fateFaces('pirate', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])).toEqual([
+      ['Objective', 'f12/f12-08b.webp', undefined],
+      ['Fate card', 'fate/fate12.webp', undefined],
+      ['Setup', 'f12/f12-08a.webp', undefined],
+      ['Rumors of the Haven', 'f12/f12-11.webp', 'a law in force for every player'],
+      ['Sharing Rumors', 'f12/f12-12.webp', 'a rule of the Summit, for every player'],
+      ['Rumors Spread', 'f12/f12-09.webp', 'into the Court at the Act III setup'],
+      ['Rumors Spread', 'f12/f12-10.webp', 'into the Court at the Act III setup'],
+      ['Pirate Hoard', 'f12/f12-02.webp', undefined],
+      ['Pirate Fleet', 'f12/f12-03.webp', undefined],
+      ['Pirate Smugglers', 'f12/f12-05.webp', 'gained at the end of Act II, with the objective complete'],
+    ])
+    for (const fate of Object.keys(FATE) as FateId[]) expect(readInFull(fate, 3), fate).toBe(true)
+    const html = renderToStaticMarkup(
+      createElement(FateReaderBody, { fate: 'pirate', act: 3, face: 'setup', onFace: noop, onClose: noop }),
+    )
+    expect(html).toContain('Fate for Act III')
+    expect(html).not.toContain('is not built yet')
   })
 
   it('opens on a board in Act III, for a fate drawn for it and for one kept', () => {
@@ -1348,18 +1362,6 @@ describe('the fate reader', () => {
     expect(html).toContain('Scrap Elder Broker, Relic Fence and Prison Wardens')
     // The Magnate's cards are built (rules version 9), and this game records no version.
     expect(html).toContain('Not applied, as this game began before its cards were built')
-    // Every Act I card is built (R8 of docs/27), and no Act II card yet.
-    const unbuilt = withCampaignState(
-      { ...state, act: 2 },
-      {
-        resolutions: {
-          red: [{ ...campaignState(state).resolutions['red']![0]!, act: 2, fate: 'pirate', steps: ['scrap the Hoard'] }],
-        },
-      },
-    )
-    expect(renderToStaticMarkup(createElement(FateOutcome, { state: unbuilt, faction: 'red', open: true }))).toContain(
-      'Not applied yet, as its cards are not built',
-    )
     const applied = withCampaignState(state, {
       resolutions: { red: [{ ...campaignState(state).resolutions['red']![0]!, applied: true }] },
     })

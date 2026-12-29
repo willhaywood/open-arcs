@@ -416,6 +416,13 @@ for the Pathfinder. Pilgrims and Seek the Portal come only with the setup, and C
 and Portal Seekers only with that card, so no older game has any of them, and its Moves offer what
 they did.
 
+Version 60 builds the Pirate for Act III ([30](30-act-three.md) section 7.4) and applies their Act
+II Resolution card, both sides, with the question that empties the Hoard. A game under 59 or before
+goes on saying that card is not applied, asks nothing at Resolve Fate, and has no Act III for the
+Pirate. The Rumors, Rumors Spread and Share Rumor come only with the setup, and Pirate Smugglers,
+Call to Action and Silver-Tongues only with that card, so no older game has any of them. Every fate
+now has each of its acts, so from 60 the draw leaves none out.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

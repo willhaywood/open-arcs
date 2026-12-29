@@ -69,10 +69,14 @@ export type {
   FateId,
   GrandResult,
   GrandTest,
+  HavenGuess,
   PlacedConspiracy,
   Policy,
   PortalSearch,
   Resolution,
+  Rumor,
+  RumorFace,
+  Rumors,
   Standing,
   Summit,
   SummitItem,
@@ -394,6 +398,7 @@ export {
   hoardScore,
   hoardTokens,
   richerTypes,
+  smuggles,
 } from './pirate.js'
 export {
   ARSENAL,
@@ -515,6 +520,28 @@ export {
   seeksTucked,
 } from './pilgrims.js'
 export { POWER_FOR_A_SHIP, SEEKERS_ASK } from './seek-the-portal.js'
+// The Pirate kept for Act III, the Haven, and the Rumors that tell of it.
+export {
+  FOR_THE_HAVEN,
+  HOARD_TO_DECLARE,
+  PIRATE_ACT_THREE,
+  RUMOR_TOKENS,
+  guessable,
+  havenTruths,
+} from './haven.js'
+export {
+  RUMORS_OF_THE_HAVEN,
+  SHARING_RUMORS,
+  agentsOnRumor,
+  haven,
+  havenKnownTo,
+  havenOf,
+  rumorSays,
+  rumored,
+  rumorsOf,
+  rumorsPlaced,
+  seesRumor,
+} from './rumors.js'
 export {
   BLIGHT_PIECES,
   CAMPAIGN_BOARD,

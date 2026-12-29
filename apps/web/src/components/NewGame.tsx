@@ -317,7 +317,7 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              Acts I and II, for two to four players. No bots.
+              All three acts, for two to four players. No bots.
             </em>
           ) : null}
           {campaign ? (

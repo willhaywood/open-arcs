@@ -23,8 +23,10 @@ import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { systemName } from '../names.js'
+import { store } from '../store.js'
 import { systemControl } from '../system-control.js'
 import { colorName, figureArt } from '../theme.js'
+import { rumorSeen } from './Rumors.js'
 
 /** How long the pointer rests on a system before its tip shows, in milliseconds. */
 const DWELL = 350
@@ -145,6 +147,7 @@ export function SystemTip({
 /** A system's name, and who controls it and has ships there: the tip's contents, a row to a fact. */
 export function SystemFacts({ state, system }: { state: GameState; system: SystemId }): JSX.Element {
   const control = systemControl(state, system)
+  const rumor = rumorSeen(state, system, store.seatView())
   return (
     <>
       <div className="sys-tip-title">{systemName(control.system).replace(/^the /, 'The ')}</div>
@@ -207,6 +210,24 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
             </span>
           ))}
         </div>
+      ) : null}
+      {rumor !== undefined ? (
+        // Campaign: the Pirate's Rumor here, as far as this client may see it, and whose agents
+        // may.
+        <>
+          <div className="sys-tip-row">
+            <span className="sys-tip-label">Rumor</span>
+            {rumor.says}
+          </div>
+          {rumor.agents.length > 0 ? (
+            <div className="sys-tip-row">
+              <span className="sys-tip-label">Seen by</span>
+              {rumor.agents.map((f) => (
+                <img key={f} className="sys-tip-flagship" src={figureArt(f, 'agent') ?? ''} alt={`${colorName(f)} agent`} />
+              ))}
+            </div>
+          ) : null}
+        </>
       ) : null}
       {control.commanders !== undefined ? (
         <div className="sys-tip-row">

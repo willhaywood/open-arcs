@@ -9165,6 +9165,54 @@ button {
   color: var(--gold);
   letter-spacing: 0.04em;
 }
+/* On one screen the Rumors are looked at behind a cover, and this opens it (Rumors.tsx). */
+button.portal-secret {
+  background: none;
+  cursor: pointer;
+}
+button.portal-secret:hover {
+  color: var(--gold);
+}
+.secret-cover-back {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+/* A Rumor each, as its token and what it says, for the player who is looking. */
+.rumor-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.rumor-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rumor-list img {
+  width: 48px;
+  height: 48px;
+}
+.rumor-list b {
+  display: block;
+  color: var(--gold);
+}
+.secret-cover-panel .rumor-haven {
+  font-size: 17px;
+}
+/* On the map: a face only some may see, as the token is face down to the rest of the table. */
+.rumor-seen {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 4;
+  stroke-dasharray: 9 7;
+}
 
 /* --- phones ------------------------------------------------------------------
  *
@@ -9203,6 +9251,19 @@ button {
   .turn-meta,
   .portal-secret {
     grid-column: 1 / -1;
+  }
+  .portal-secret {
+    justify-self: start;
+    margin-left: 0;
+  }
+  /* Room for a finger, as the bell has. */
+  button.portal-secret {
+    position: relative;
+  }
+  button.portal-secret::after {
+    content: '';
+    position: absolute;
+    inset: -12px -10px;
   }
   /* What it has to say goes under the bar, which has the width for it. */
   .notify {

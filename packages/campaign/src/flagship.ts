@@ -442,7 +442,18 @@ const BUILT_AT: Readonly<Record<Slot, Readonly<Record<Row, Resource | 'any'>>>> 
 }
 
 /** The mark each ship built at a Flagship leaves in `usedThisTurn`, which the turn's end clears. */
-const shipBuilt = (faction: FactionId): string => `flagship-ship:${faction}`
+const SHIP_BUILT = 'flagship-ship:'
+const shipBuilt = (faction: FactionId): string => `${SHIP_BUILT}${faction}`
+
+/**
+ * The table with no ship built this turn, at a starport or at a Flagship, so that the next build
+ * ignores ship build limits (`pirate.ts`).
+ */
+export const withoutShipLimits = (state: GameState): GameState => ({
+  ...state,
+  workedThisTurn: state.workedThisTurn.filter((id) => parseFigureId(id).piece !== 'Starport'),
+  usedThisTurn: state.usedThisTurn.filter((mark) => !mark.startsWith(SHIP_BUILT)),
+})
 
 const BuildOnBoard = (faction: FactionId, slot: Slot, row: Row, piece: Building, then: Action, anywhere = false): Action => ({
   type: 'campaign/flagship-build',

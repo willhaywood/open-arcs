@@ -79,6 +79,7 @@ const TILE_TYPES = [
   'campaign/provided',
   'campaign/sponsored-take',
   'campaign/call-suit',
+  'campaign/hoard-spend',
 ]
 const CARD_TYPES = [
   'vox/steal-guild',
@@ -165,6 +166,10 @@ const TITLES: Record<string, string> = {
   'campaign/manipulate-take': 'Mind Managers',
   'campaign/manipulate-give': 'Mind Managers',
   'campaign/pirate-stash': 'Pirate Hoard',
+  'campaign/hoard-spend': 'Pirate Hoard',
+  'campaign/hoard-place': 'Pirate Hoard',
+  'campaign/hoard-return': 'Pirate Hoard',
+  'campaign/haven-declare': 'The Haven',
   'campaign/arsenal': 'Arsenal Keepers',
   'campaign/vault': 'Green Vault',
   'campaign/overseers-take': 'Guild Overseers',
@@ -537,9 +542,13 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
   // So it is behind what the Conspirator foretells, and a guess at it.
   const giving = gifts.length > 0
   const plotting = conspiracies.length > 0 || guesses.length > 0 || cards.some((a) => a.type === 'campaign/conspirator-card')
-  // And whose Fief a card is kept for, or who has a ship in supply, is read off the board too.
-  const aside = giving || plotting || courts.length > 0 || levies.length > 0
-  const prompt = aside ? cont.prompt?.replace(/^(?:The Arbiter|Conspiracies|Foiling Conspiracies|Feudal Courts|Levy): /, '') : cont.prompt
+  // And whose Fief a card is kept for, or who has a ship in supply, is read off the board too. So
+  // is what the Pirate's Hoard may buy, and who is in their Haven.
+  const pirates = cont.actions.some((a) => a.type === 'campaign/hoard-return' || a.type === 'campaign/haven-declare')
+  const aside = giving || plotting || pirates || courts.length > 0 || levies.length > 0
+  const prompt = aside
+    ? cont.prompt?.replace(/^(?:The Arbiter|Conspiracies|Foiling Conspiracies|Feudal Courts|Levy|Pirate Hoard): /, '')
+    : cont.prompt
 
   return (
     <div className={`da-backdrop${drag.dragged || aside ? ' aside' : ''}`}>

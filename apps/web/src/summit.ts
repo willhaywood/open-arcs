@@ -19,9 +19,10 @@ import { figureArt } from './theme.js'
 /**
  * The five Negotiation actions, in the rulebook's order, then the one that a kept Advocate's Guild
  * Negotiations adds, the two that a kept Caretaker's Knowledge Set Free does, the one that a kept
- * Pacifist's Reconcile with the Outraged does and the one that a kept Peacekeeper's Peace Accords
- * does: the headings a list of them is grouped under, each with the kinds of thing it gives. `lone`
- * marks the two a player can take only one way for a given rival, which need no list under them.
+ * Pacifist's Reconcile with the Outraged does, the one that a kept Peacekeeper's Peace Accords
+ * does and the one that a kept Pirate's Sharing Rumors does: the headings a list of them is grouped
+ * under, each with the kinds of thing it gives. `lone` marks the two a player can take only one way
+ * for a given rival, which need no list under them.
  */
 export const NEGOTIATION_ACTIONS: readonly {
   readonly name: string
@@ -40,6 +41,7 @@ export const NEGOTIATION_ACTIONS: readonly {
   // other's.
   { name: 'Outrage to Forgive', kinds: ['forgive'], lone: false },
   { name: 'Broker Peace', kinds: ['peace'], lone: false },
+  { name: 'Share Rumor', kinds: ['rumor'], lone: false },
 ]
 
 /** What a Negotiation action gives, without who gives it or who gets it. */
@@ -81,6 +83,8 @@ export function giftPhrase(state: Pick<GameState, 'courtCards' | 'ext'>, item: S
     case 'peace':
       // Theirs to give, as the one of the two who controls the more of it.
       return `Peace in cluster ${item.cluster}`
+    case 'rumor':
+      return `A look at the Rumor at ${systemName(item.system)}, with an agent there`
   }
 }
 
@@ -117,5 +121,7 @@ export function giftArt(state: GameState, item: SummitItem): string | null {
     }
     case 'peace':
       return asset('game-assets/figure/ceasefire-peace.webp')
+    case 'rumor':
+      return asset('game-assets/figure/rumor.webp')
   }
 }

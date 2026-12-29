@@ -35,40 +35,73 @@
  *     damaged ships are counted after this battle's hits. With Raider Exosuits held too, the
  *     Fleet's terms apply to every raid die collected under them.
  *
- * The Resolution card is `PIRATE_ACT_TWO.resolve`. The cards it names are Act III's, so neither
- * side of it is applied yet (`effects.ts`).
+ * What its Resolution card (`f12-04`) carries into Act III is here too, with the Hoard:
  *
- * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it.
+ *   - **With the objective completed**, the Pirate gains Pirate Smugglers, and Call to Action and
+ *     Silver-Tongues are scrapped. The Pirate may spend the Hoard's Fuel, Material and Relics for
+ *     their Prelude actions, Material without ship build limits, then place any of its resources on
+ *     the player board. The rest go back to the supply (`emptyHoard`).
+ *   - **With it failed**, those three and Pirate Fleet join the Court deck, and the Hoard's
+ *     resources go back.
+ *   - **Pirate Smugglers** (Guild, Weapon, `f12-05`): its holder may tax Rival cities where they
+ *     have any Loyal ship, whoever controls the system. That tax takes no Captive (`laws.ts`).
+ *
+ * And where that leaves a choice:
+ *
+ *   - **The Hoard card stays**, empty, on either side: nothing scraps it.
+ *   - **The spending is the Pirate's own turn** for the rules that ask, so a Regent has the
+ *     Imperial ships with them. It is one action a resource, in any order, and Outrage stops its
+ *     type as it does in a Prelude. A Loyal guild lifts that for its own type, and does not have
+ *     the others spent as it, since each is spent for its own Prelude action.
+ *   - **Without ship build limits** a starport, or a Flagship, builds a ship for each Material.
+ *   - **Pirate Smugglers taxes a Rival's city**, another player's, by the control rule alone: the
+ *     Imperial Truce and Closed Economy still bar it. The Flagship is a Loyal ship.
+ *   - **Silver-Tongues and Call to Action** print the base game's cards, and the second has a
+ *     Crisis besides (`court.ts`).
+ *
+ * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it. What the Pirate
+ * does in Act III is in `haven.ts` and `rumors.ts`.
  */
 
 import {
+  BACK,
+  CardLocation,
   Continue as C,
   CourtPile,
   Location,
   PIRATE_FLEET,
   PIRATE_HOARD,
+  PIRATE_SMUGGLERS,
   RESOURCES,
   ResourceSlot,
+  canSpendForPrelude,
+  canTake,
+  cancelable,
   cartelSupply,
   contentsOf,
   countResource,
   hasGuild,
   hasLore,
   isResourceToken,
+  loyalSuits,
   move,
   openSlots,
+  overflowThen,
   parseFigureId,
   parseResourceToken,
   place,
+  preludeGrants,
   register,
+  resourcesHad,
   slotsOf,
+  spendToken,
   system as systemInfo,
   tokenName,
 } from '@arcs/engine'
-import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, FactionId, FigureId, GameState, Resource, RuleResult, StandardAction, SystemId } from '@arcs/engine'
 
 import type { FateAct } from './fate-acts.js'
-import { flagshipSystem, gainFlagship } from './flagship.js'
+import { flagshipSystem, gainFlagship, isShiplike, withoutShipLimits } from './flagship.js'
 import type { StartingPieces } from './flagship.js'
 import { campaignState, withCampaignState } from './state.js'
 
@@ -362,6 +395,166 @@ export function hoardScore(state: GameState, faction: FactionId): { by: number; 
   return { by, why: parts.join(', and ') }
 }
 
+// --- The Resolution card: emptying the Hoard -----------------------------------------------------
+
+const EMPTYING = 'campaign/hoard-empty'
+
+/** What the Hoard's question goes on to: `was` is whose turn it was, which it is again after. */
+interface Emptying {
+  readonly faction: FactionId
+  readonly was?: FactionId
+  readonly then: Action
+}
+
+const Emptying = ({ faction, was, then }: Emptying): Action => ({
+  type: EMPTYING,
+  faction,
+  ...(was === undefined ? {} : { was }),
+  then,
+})
+
+/** The types the Resolution card has spent for their Prelude actions. */
+const SPENT_FOR_ACTIONS = ['Material', 'Fuel', 'Relic'] as const
+
+/** The Prelude actions the Hoard's resources buy now, each with something to do. */
+function hoardActions(state: GameState, menu: Action): readonly { resource: Resource; action: StandardAction }[] {
+  const faction = menu['faction'] as FactionId
+  return SPENT_FOR_ACTIONS.filter(
+    (r) => hoardOf(state, faction, r) > 0 && (canSpendForPrelude(state, faction, r) || loyalSuits(state, faction).includes(r)),
+  ).flatMap((resource) =>
+    // What each buys does not turn on the lead card, as only Psionic's does.
+    preludeGrants(resource, 'Construction')
+      .filter((action) => canTake(state, faction, action, menu))
+      .map((action) => ({ resource, action })),
+  )
+}
+
+/** The Hoard's question, asked until it is empty: an action, or what becomes of what is left. */
+function emptyHoard(asked: GameState, action: Action): RuleResult {
+  const at = action as unknown as Emptying
+  const { faction } = at
+  // Back here the last purchase is over, and a ship it built counts toward no limit.
+  const state = withoutShipLimits({ ...asked, beforePurchase: undefined })
+  const left = hoardTokens(state, faction)
+  if (left.length === 0) return leaveHoard(state, at)
+  const all = `${count(left.length, 'resource')}`
+  return {
+    state,
+    continue: C.ask(
+      faction,
+      [
+        ...hoardActions(state, Emptying(at)).map(({ resource, action: act }) => ({
+          type: 'campaign/hoard-spend',
+          faction,
+          resource,
+          action: act,
+          menu: Emptying(at),
+          label: `Spend ${resource}: ${act}`,
+        })),
+        { type: 'campaign/hoard-place', faction, menu: Emptying(at), label: `Place what is left on your board (${all})` },
+        { type: 'campaign/hoard-return', faction, menu: Emptying(at), label: `Return what is left to the supply (${all})` },
+      ],
+      `Pirate Hoard: spend its Fuel, Material and Relics for their Prelude actions, then place or return what is left`,
+    ),
+  }
+}
+
+/** The Hoard is empty: whose turn it was is so again, with nothing used in it. */
+function leaveHoard(state: GameState, { was, then }: Emptying): RuleResult {
+  const next: GameState = { ...state, current: was, workedThisTurn: [], usedThisTurn: [], loreUsedThisTurn: [] }
+  return { state: next, continue: C.then(then) }
+}
+
+/** A resource spent, and the action it buys. Its Cancel gives the resource back (`hoardBack`). */
+function performHoardSpend(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const resource = action['resource'] as Resource
+  const act = action['action'] as StandardAction
+  const menu = action['menu'] as Action
+  const token = hoardTokens(state, faction).find((id) => parseResourceToken(id).resource === resource)
+  if (token === undefined || !hoardActions(state, menu).some((a) => a.resource === resource && a.action === act)) {
+    throw new Error(`${faction} cannot spend ${resource} from the Pirate Hoard for ${act}`)
+  }
+  const paid = said(
+    { ...state, resources: spendToken(state.resources, token), beforePurchase: state },
+    `${faction} spent ${resource} from the Pirate Hoard for ${act}`,
+  )
+  return { state: paid, continue: C.then({ type: 'action/take', faction, action: act, then: cancelable(menu) }) }
+}
+
+/** For `action/back`: the Cancel of an action the Hoard bought, or undefined for any other. */
+export function hoardBack(state: GameState, action: Action): RuleResult | undefined {
+  const then = action['then'] as Action | undefined
+  if (action.type !== BACK || then?.type !== EMPTYING) return undefined
+  if (state.beforePurchase === undefined) throw new Error('nothing was bought from the Pirate Hoard to give back')
+  return { state: { ...state.beforePurchase, journal: state.journal }, continue: C.then(Emptying(then as unknown as Emptying)) }
+}
+
+/**
+ * The rest of the Hoard onto the player board, each arranged or discarded as any resource gained.
+ */
+function performHoardPlace(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const tokens = hoardTokens(state, faction)
+  let { resources } = state
+  for (const token of tokens) {
+    resources = move(resources, token, openSlots(resources, slotsOf(state, faction))[0] ?? ResourceSlot.overflow(faction))
+  }
+  const next = said({ ...state, resources }, `${faction} took ${list(tokens.map(tokenName))} from the Pirate Hoard`)
+  return { state: next, continue: overflowThen(next, faction, action['menu'] as Action) }
+}
+
+/** Every resource on the Hoard back to the supply. */
+function hoardToSupply(state: GameState, faction: FactionId): GameState {
+  const tokens = hoardTokens(state, faction)
+  if (tokens.length === 0) return said(state, 'The Pirate Hoard is empty')
+  let { resources } = state
+  for (const token of tokens) resources = move(resources, token, ResourceSlot.supply(parseResourceToken(token).resource))
+  return said({ ...state, resources }, `The Pirate Hoard's ${list(tokens.map(tokenName))} went back to the supply`)
+}
+
+// --- Call to Action: its Crisis ------------------------------------------------------------------
+
+const CALL = 'Call to Action'
+
+/**
+ * "The player with the most resources takes the When Secured action": the bottom card of the action
+ * discard goes to their hand, and then this card is discarded. What a player has is what counts
+ * toward their ambitions, as Extortion reads it. With players level on the most, nobody is the
+ * player with the most, so nothing is drawn and the card stays. `drawn` says whether it goes.
+ */
+export function actionCrisis(state: GameState): { readonly state: GameState; readonly drawn: boolean } {
+  const had = state.initiativeOrder.map((faction) => ({
+    faction,
+    n: RESOURCES.reduce((sum, r) => sum + resourcesHad(state, faction, r), 0),
+  }))
+  const most = Math.max(...had.map(({ n }) => n))
+  const who = had.filter(({ n }) => n === most).map(({ faction }) => faction)
+  const [faction] = who
+  if (faction === undefined || who.length > 1) {
+    return { state: said(state, `${CALL}: ${list(who)} are level on the most resources, ${most}, so nobody draws`), drawn: false }
+  }
+  const has = `${CALL}: ${faction} has the most resources, ${most},`
+  const bottom = contentsOf(state.cards, CardLocation.discard())[0]
+  if (bottom === undefined) return { state: said(state, `${has} but the action discard pile is empty`), drawn: true }
+  return {
+    state: {
+      ...said(state, `${has} and drew the bottom card of the action discard pile`),
+      cards: move(state.cards, bottom, CardLocation.hand(faction)),
+    },
+    drawn: true,
+  }
+}
+
+// --- Pirate Smugglers ----------------------------------------------------------------------------
+
+/**
+ * Whether Pirate Smugglers lets `faction` tax a Rival's city in `s`: its holder, with a Loyal ship
+ * there, damaged or not, or the Flagship.
+ */
+export const smuggles = (state: GameState, faction: FactionId, s: SystemId): boolean =>
+  hasGuild(state, faction, PIRATE_SMUGGLERS) && piecesOf(state, faction, s).some(isShiplike)
+
 /**
  * The Pirate in Act II: its setup, its count at each chapter's end, and its Resolution card
  * (`f12-04`).
@@ -369,7 +562,7 @@ export function hoardScore(state: GameState, faction: FactionId): { by: number; 
 export const PIRATE_ACT_TWO: FateAct = {
   setUp: setUpPirate,
   onChapterEnd: hoardScore,
-  resolve: (_state, _faction, completed) =>
+  resolve: (_state, faction, completed) =>
     completed
       ? [
           { kind: 'gain', card: 'f12-05', named: 'Pirate Smugglers' },
@@ -381,6 +574,8 @@ export const PIRATE_ACT_TWO: FateAct = {
               'ignoring ship build limits, move any of its resources to the player board, and return ' +
               'the rest to the supply',
             cards: [PIRATE_HOARD],
+            // Asked once the card is applied (`afterResolve`).
+            apply: (table) => table,
           },
         ]
       : [
@@ -389,8 +584,18 @@ export const PIRATE_ACT_TWO: FateAct = {
             cards: [PIRATE_FLEET, 'f12-05', 'f12-06', 'f12-07'],
             named: 'Pirate Fleet, Pirate Smugglers, Call to Action and Silver-Tongues',
           },
-          { kind: 'custom', text: 'return every resource on the Pirate Hoard to the supply', cards: [PIRATE_HOARD] },
+          {
+            kind: 'custom',
+            text: 'return every resource on the Pirate Hoard to the supply',
+            cards: [PIRATE_HOARD],
+            apply: (table) => hoardToSupply(table, faction),
+          },
         ],
+  afterResolve: (state, faction, completed, then) => {
+    if (!completed || hoardTokens(state, faction).length === 0) return { state, continue: C.then(then) }
+    const was = state.current === undefined ? {} : { was: state.current }
+    return { state: { ...state, current: faction }, continue: C.then(Emptying({ faction, ...was, then })) }
+  },
 }
 
 /** This file's own actions (docs/24 section 3.3), or undefined for any other. */
@@ -402,6 +607,14 @@ export function perform(state: GameState, action: Action): RuleResult | undefine
       return performToGate(state, action)
     case 'campaign/pirate-stash':
       return performStash(state, action)
+    case EMPTYING:
+      return emptyHoard(state, action)
+    case 'campaign/hoard-spend':
+      return performHoardSpend(state, action)
+    case 'campaign/hoard-place':
+      return performHoardPlace(state, action)
+    case 'campaign/hoard-return':
+      return { state: hoardToSupply(state, action['faction'] as FactionId), continue: C.then(action['menu'] as Action) }
     default:
       return undefined
   }

@@ -507,6 +507,16 @@ for 2 Power each. In `pilgrims-suit.json` pick the suit of Guild cards that the 
 them up or ends the chapter. In `pilgrims-seekers.json` it scores the third grand ambition of a
 player with Portal Seekers, which a failed search puts in the Court.
 
+The `haven-` games are of three, with whoever drew the Pirate for Act II and completed it. In
+`haven-empty.json` spend the Hoard for actions in the window, then place or return what is left.
+`haven-setup.json` is the setup's first Rumor: on one screen, pass it to the Pirate first, then
+click a planet, four times. In `haven-secured.json` and `haven-raid.json` click a Rumor on the map
+to put an agent on it, and then look at its face with Rumors in the top bar. In
+`haven-share.json` add Share Rumor to the deal. `haven-crisis.json` is stopped before Rumors
+Spread's Crisis turns two Rumors over, and the agents there go home. In `haven-smuggle.json` a
+Rival's city is lit for the Tax, beside the Pirate's ships. In `haven-declare.json` the Pirate says
+what is true of the Haven, and in `haven-guess.json` a Rival clicks the planet they guess it is.
+
 | Save | Fates | Parked on | Seed | Actions in |
 | --- | --- | --- | ---: | ---: |
 | `summit-offer-council-fates.json` | red Steward, yellow Founder, blue Magnate, white Advocate | white may call a Summit from the Imperial Council, before its decision | 58 | 500 |
@@ -824,6 +834,15 @@ player with Portal Seekers, which a failed search puts in the Court.
 | `pilgrims-one.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 1: yellow's Influence Seek the Portal scores it, and red, the Pathfinder, fulfills one grand ambition for 2 Power | 7 | 1131 |
 | `pilgrims-both.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 3: yellow's Build Ship in 5-Hex scores it, and blue, the Pathfinder, fulfills both grand ambitions for 14 Power | 23 | 1531 |
 | `pilgrims-seekers.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: red's Influence Relic Fence scores it, and blue, who has Portal Seekers, controls the Portal and gains 3 Power | 4 | 1360 |
+| `haven-empty.json` | red Steward, yellow Founder, blue Magnate | the end of Act II: blue, the Pirate, completed the objective, and may spend Fuel to Move from a Hoard of 4 | 2 | 1166 |
+| `haven-setup.json` | red Steward, yellow Founder, blue Magnate | Act III's setup in a game of three: blue, the Pirate, is to place the first of the 4 Rumors, on their own | 2 | 1175 |
+| `haven-secured.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: red secured Rumors Spread, and may put an agent on one of 2 Rumors | 2 | 1681 |
+| `haven-raid.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: red stole from blue, the Pirate, and may put an agent on one of 4 Rumors | 2 | 1725 |
+| `haven-share.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: yellow is at a Summit, and may add Share Rumor to a deal: "red shares the Rumor at 3-Arrow with yellow" | 2 | 1696 |
+| `haven-crisis.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: red's Continue brings Rumors Spread's Crisis, which turns 2 Rumors face up and sends home the agents there | 2 | 1753 |
+| `haven-smuggle.json` | red Steward, yellow Founder, blue Magnate | Act III, chapter 4: blue, the Pirate, is at a Tax with Pirate Smugglers, which lets them tax a Rival's city at 6-Hex without control | 2 | 1718 |
+| `haven-declare.json` | red Steward, yellow Founder, blue Magnate | the end of Act III, chapter 2: blue, the Pirate, has 3 resources on the Hoard, and may truthfully declare both things of the Haven | 2 | 1417 |
+| `haven-guess.json` | red Steward, yellow Founder, blue Magnate | the end of Act III: yellow may guess where blue's Haven is, of 2 planets they control | 2 | 1820 |
 
 The engine cannot load these, as it does not know the campaign, so its own replay test
 passes this folder by. `packages/campaign/test/saves-replay.test.ts` replays them.
