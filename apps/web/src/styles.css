@@ -154,7 +154,7 @@ button {
   letter-spacing: 0.04em;
   text-transform: none;
 }
-/* What the campaign preview is and is not, under the Game switch. */
+/* What the campaign is and is not, under the Game switch. */
 .ng-mode-note {
   color: var(--muted);
   font-style: normal;
