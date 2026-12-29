@@ -17,10 +17,12 @@
  *     a Favor to; and for one asked, the same table and their answer.
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
  *     a cross to take it back out, and what could be added. The rival answers the same sheet,
- *     with Accept and Refuse under it.
+ *     with Accept and Refuse under it. Others may be brought in, each with a side of their own.
+ *     A side then says who each thing goes to, and has what could be added under a heading for
+ *     each of the others. Every rival in the deal answers it, and all are told who has.
  *   - **A consent.** A deal with a Guild card in it needs the Advocate's, and one with a resource
  *     in it that of the player who has its Monopoly, where they are no party to it. The sheet says
- *     so while the deal is drawn up, and each answers the same sheet once the rival has. For one
+ *     so while the deal is drawn up, and each answers the same sheet once its rivals have. For one
  *     forced in the Call to Order, they are shown the card.
  *
  * The engine words every option in full ("yellow cedes a ship in 1-Arrow to blue"). On the sheet
@@ -33,10 +35,21 @@
  * view draws is a labelled button, not a dead game. Draggable, to see the map a deal is about.
  */
 
-import { MONOPOLIES, TO_BROKER, campaignState, consentOf, consentsOf, controlledIn, favorsOf, standing } from '@arcs/campaign'
+import {
+  MONOPOLIES,
+  TO_BROKER,
+  campaignState,
+  consentOf,
+  consentsOf,
+  controlledIn,
+  favorsOf,
+  partiesTo,
+  standing,
+} from '@arcs/campaign'
 import type { Deal, SummitItem } from '@arcs/campaign'
 import { courtCard, parseFigureId } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState } from '@arcs/engine'
+import { Fragment } from 'react'
 
 import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
@@ -63,6 +76,20 @@ function Who({ faction }: { faction: string }): JSX.Element {
     <span className="am-who" style={{ background: colorOf(faction), color: textOn(faction) }}>
       {playerName(faction)}
     </span>
+  )
+}
+
+/** "Red, Blue and White". */
+function Names({ factions }: { factions: readonly FactionId[] }): JSX.Element {
+  return (
+    <>
+      {factions.map((f, i) => (
+        <Fragment key={f}>
+          {i === 0 ? '' : i === factions.length - 1 ? ' and ' : ', '}
+          <Who faction={f} />
+        </Fragment>
+      ))}
+    </>
   )
 }
 
@@ -229,34 +256,50 @@ function Offers({ state, actions, group }: { state: GameState; actions: readonly
 }
 
 /**
- * The deal, a side for each of its two players. `adds` are the actions that would add to it and
- * `takes` the ones that would take an action back out, by its place in the deal: both empty for
- * the rival answering it, and for anyone watching.
+ * The deal, a side for each of its players. `adds` are the actions that would add to it, `takes`
+ * the ones that would take an action back out, by its place in the deal, and `leaves` the ones that
+ * would leave a player out of it: all empty for a rival answering it, and for anyone watching.
+ *
+ * With two players a side's gifts all go to the other. With more each says who it goes to, and what
+ * could be added is under a heading for each of them.
  */
 function Sheet({
   state,
   deal,
   adds,
   takes,
+  leaves,
 }: {
   state: GameState
   deal: Deal
   adds: readonly Action[]
   takes: ReadonlyMap<number, Action>
+  leaves: readonly Action[]
 }): JSX.Element {
-  const sides: [FactionId, FactionId][] = [
-    [deal.by, deal.with],
-    [deal.with, deal.by],
-  ]
+  const players = [deal.by, ...deal.with]
+  const grouped = players.length > 2
   return (
-    <div className="sm-sheet">
-      {sides.map(([from, to]) => {
+    <div className={players.length === 3 ? 'sm-sheet sm-sheet-three' : 'sm-sheet'}>
+      {players.map((from) => {
+        const others = players.filter((f) => f !== from)
         const given = deal.items.map((item, i) => ({ item, i })).filter(({ item }) => item.from === from)
         const offers = adds.filter((a) => (a['item'] as SummitItem).from === from)
+        const leave = leaves.find((a) => a['rival'] === from)
         return (
           <div key={from} className="sm-side">
             <div className="sm-side-head">
-              <Who faction={from} /> gives <Who faction={to} />
+              <Who faction={from} /> gives{grouped ? null : <> <Who faction={others[0]!} /></>}
+              {leave !== undefined ? (
+                <button
+                  type="button"
+                  className="sm-take"
+                  title={String(leave['label'] ?? 'Leave out')}
+                  aria-label={String(leave['label'] ?? 'Leave out')}
+                  onClick={() => store.apply(leave)}
+                >
+                  ×
+                </button>
+              ) : null}
             </div>
             {given.length === 0 ? (
               <div className="sm-none">Nothing</div>
@@ -267,6 +310,11 @@ function Sheet({
                   return (
                     <li key={i}>
                       <Gift state={state} item={item} />
+                      {grouped ? (
+                        <span className="sm-to">
+                          {item.kind === 'peace' ? 'with' : 'to'} <Who faction={item.to} />
+                        </span>
+                      ) : null}
                       {take !== undefined ? (
                         <button
                           type="button"
@@ -292,7 +340,26 @@ function Sheet({
             {offers.length > 0 ? (
               <div className="sm-adds">
                 <span className="sm-adds-label">Add</span>
-                <Offers state={state} actions={offers} group={`sm-add-${from}`} />
+                {grouped ? (
+                  <div className="sm-cats">
+                    {others.map((to) => {
+                      const toThem = offers.filter((a) => (a['item'] as SummitItem).to === to)
+                      return toThem.length === 0 ? null : (
+                        <details key={to} className="sm-cat" name={`sm-add-${from}`}>
+                          <summary className="sm-cat-row">
+                            To <Who faction={to} />
+                            <span className="sm-cat-count">{toThem.length}</span>
+                          </summary>
+                          <div className="sm-cat-inner">
+                            <Offers state={state} actions={toThem} group={`sm-add-${from}-${to}`} />
+                          </div>
+                        </details>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <Offers state={state} actions={offers} group={`sm-add-${from}`} />
+                )}
               </div>
             ) : null}
           </div>
@@ -315,19 +382,42 @@ function sayOver(state: GameState, deal: Deal, consenter: FactionId): string {
   ].join(', and ')
 }
 
-/** Whose consent the deal needs beside its two players', and where that stands. Null for nobody's. */
+/** For a deal offered to more than one rival, who has accepted it and who has still to answer. */
+function Answers({ state, deal }: { state: GameState; deal: Deal }): JSX.Element | null {
+  const parties = partiesTo(state, deal)
+  const { waiting } = deal
+  if (waiting === undefined || parties.length < 2) return null
+  const accepted = parties.filter((f) => !waiting.includes(f))
+  const left = parties.filter((f) => waiting.includes(f))
+  if (left.length === 0) return null
+  return (
+    <p className="sm-note sm-answers">
+      {accepted.length > 0 ? (
+        <>
+          <Names factions={accepted} /> {accepted.length === 1 ? 'has' : 'have'} accepted.{' '}
+        </>
+      ) : null}
+      It is carried out only if <Names factions={left} /> {left.length === 1 ? 'accepts' : left.length === 2 ? 'both accept' : 'all accept'}
+      {accepted.length > 0 ? ' too' : ''}.
+    </p>
+  )
+}
+
+/** Whose consent the deal needs beside its players', and where that stands. Null for nobody's. */
 function Consents({ state, deal }: { state: GameState; deal: Deal }): JSX.Element | null {
-  const needed = deal.waiting ?? consentsOf(state, deal)
+  const parties = partiesTo(state, deal)
+  const needed = (deal.waiting ?? consentsOf(state, deal)).filter((f) => !parties.includes(f))
   if (needed.length === 0) return null
+  const answered = deal.waiting !== undefined && needed.length === deal.waiting.length
   return (
     <div className="sm-note sm-consent">
-      {deal.waiting === undefined ? (
+      {answered ? (
         <>
-          If <Who faction={deal.with} /> accepts, the deal needs the consent of:
+          <Names factions={parties} /> {parties.length === 1 ? 'has' : 'have'} accepted. The deal waits for the consent of:
         </>
       ) : (
         <>
-          <Who faction={deal.with} /> has accepted. The deal waits for the consent of:
+          If <Names factions={parties} /> {parties.length === 1 ? 'accepts' : 'accept'}, the deal needs the consent of:
         </>
       )}
       <ul>
@@ -464,6 +554,8 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const agree = answers.find((a) => a['consents'] === true)
   const disagree = answers.find((a) => a['consents'] !== true)
   const adds = all('campaign/summit-add')
+  const brings = all('campaign/summit-bring')
+  const leaves = all('campaign/summit-leave-out')
   const drop = one('campaign/summit-drop')
   const propose = one('campaign/summit-propose')
   const accept = one('campaign/summit-accept')
@@ -496,6 +588,8 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     ...answers,
     pass,
     ...adds,
+    ...brings,
+    ...leaves,
     ...takes.values(),
     drop,
     propose,
@@ -521,7 +615,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
       {call !== undefined ? (
         <p className="sm-note">
           A Summit opens with your Call to Order. Then the floor goes round the table: each
-          player in turn offers a rival a deal or passes, until everyone has passed in a row.
+          player in turn offers the others a deal or passes, until everyone has passed in a row.
         </p>
       ) : null}
 
@@ -630,7 +724,24 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
 
       {deal !== undefined && [drop, accept, refuse, consent, withhold].some((a) => a !== undefined) ? (
         <>
-          <Sheet state={state} deal={deal} adds={adds} takes={takes} />
+          <Sheet state={state} deal={deal} adds={adds} takes={takes} leaves={leaves} />
+          {brings.length > 0 ? (
+            <div className="sm-bring">
+              Bring into the deal:
+              {brings.map((a) => (
+                <button
+                  key={String(a['rival'])}
+                  type="button"
+                  className="sm-add"
+                  title={String(a['label'] ?? '')}
+                  onClick={() => store.apply(a)}
+                >
+                  + <Who faction={String(a['rival'])} />
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <Answers state={state} deal={deal} />
           <Consents state={state} deal={deal} />
         </>
       ) : null}
@@ -675,10 +786,11 @@ export function SummitModal({ state, cont }: { state: GameState; cont: Continue 
   const drag = useModalDrag()
   if (cont.kind !== 'ask' || !owns('summit', cont)) return null
   const summit = campaignState(state).summit
+  const grouped = (summit?.deal?.with.length ?? 0) > 1
 
   return (
     <div className={`da-backdrop${drag.dragged ? ' aside' : ''}`}>
-      <div ref={drag.ref} className="da-modal summit-modal" style={drag.style}>
+      <div ref={drag.ref} className={`da-modal summit-modal${grouped ? ' sm-group' : ''}`} style={drag.style}>
         <div className="da-head" {...drag.handle}>
           <span className="da-title">The Summit</span>
           {summit !== undefined ? (

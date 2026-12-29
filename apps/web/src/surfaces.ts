@@ -788,6 +788,9 @@ const SUMMIT = [
   'campaign/summit-pass',
   'campaign/summit-add',
   'campaign/summit-unadd',
+  // Another player brought into the deal being drawn up, or left out of it again.
+  'campaign/summit-bring',
+  'campaign/summit-leave-out',
   'campaign/summit-propose',
   'campaign/summit-drop',
   'campaign/summit-accept',

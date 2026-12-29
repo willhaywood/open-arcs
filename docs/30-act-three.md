@@ -2570,5 +2570,5 @@ acts", as the project owner chose (decision 6).
 - **The thirty new cards of section 5.2**, one by one. Each is its fate's PR to design from its
   card, the FAQ and the reference notes.
 - **Known and separate**: the cities a scoring returns, whose owners are not asked to settle at
-  once ([28](28-pacifist-peacekeeper-warden.md) section 7); Summit deals among three or more
-  players.
+  once ([28](28-pacifist-peacekeeper-warden.md) section 7). Summit deals among three or more
+  players were here too, and are built ([23](23-campaign-separate-mode.md) section 60).

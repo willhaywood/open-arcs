@@ -6682,6 +6682,13 @@ button {
 .summit-modal {
   width: min(780px, 100%);
 }
+/*
+ * A deal among more than two players: a side for each of three across it, or four in two rows, and
+ * the table in two columns above them, so that what offers the deal is still on the screen.
+ */
+.summit-modal.sm-group {
+  width: min(980px, 100%);
+}
 .sm-stage {
   display: inline-flex;
   align-items: center;
@@ -6842,7 +6849,8 @@ button {
   width: 22px;
   height: 22px;
 }
-/* Under the deal's sheet, whose consent it waits for. */
+/* Under the deal's sheet, who has still to accept it and whose consent it waits for. */
+.sm-answers,
 .sm-consent {
   margin: 12px 0 0;
 }
@@ -6864,6 +6872,33 @@ button {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+/* Who a thing goes to, in a deal among more than two players. A long name is cut short. */
+.sm-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  max-width: 50%;
+  margin-left: auto;
+  color: var(--muted);
+}
+.sm-to + .sm-take {
+  margin-left: 0;
+}
+/* What could be added for one of them, under their heading and set in from it. */
+.sm-cat-inner {
+  padding: 6px 0 3px 10px;
+}
+/* The players not in the deal, each a button that brings them in. */
+.sm-bring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .sm-side {
   display: flex;
@@ -6925,6 +6960,10 @@ button {
   color: var(--text);
   border-color: rgba(224, 96, 78, 0.6);
   background: rgba(224, 96, 78, 0.14);
+}
+/* The one that leaves a player out of the deal, which makes the line it is on no taller. */
+.sm-side-head .sm-take {
+  margin-block: -3px;
 }
 /* The cross of an action a later one depends on: in its place, and not to be pressed. */
 .sm-take-held,
@@ -7038,6 +7077,17 @@ button {
   line-height: 1;
   text-align: center;
   color: var(--gold);
+}
+@media (min-width: 641px) {
+  .sm-group .sm-table {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 900px) {
+  .sm-sheet-three {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
 }
 @media (max-width: 640px) {
   .sm-sheet {

@@ -435,7 +435,8 @@ describe('Transfer Guild Support', () => {
       const accepted = choose(offer, 'Accept the deal')
       expect(askedOf(accepted)).toBe('yellow')
       expect(labels(accepted)).toEqual(['Consent to the deal', 'Refuse your consent'])
-      expect(summit(accepted)!.deal).toMatchObject({ offered: true, waiting: ['yellow'] })
+      expect(summit(offer)!.deal!.waiting).toEqual(['blue', 'yellow'])
+      expect(summit(accepted)!.deal!.waiting).toEqual(['yellow'])
       // Nothing has moved yet.
       expect(accepted.state.courtCards).toEqual(state.courtCards)
       expect(accepted.state.figures).toEqual(state.figures)
@@ -496,6 +497,44 @@ describe('Transfer Guild Support', () => {
       const drafted = choose(empty, 'red gives blue Arms Union')
       expect(labels(drafted)).not.toContain('red gives blue Arms Union')
       expect(labels(choose(drafted, 'Take back: red gives blue Arms Union'))).toEqual(labels(empty))
+    })
+
+    describe('among three or more', () => {
+      const grouped = (state: GameState, by: FactionId, rivals: readonly FactionId[], ...items: string[]): RuleResult => {
+        let r = choose(choose(called(state, by), 'Open the Negotiations'), `Offer ${rivals[0]!} a deal`)
+        for (const f of rivals.slice(1)) r = choose(r, `Bring ${f} into the deal`)
+        return items.reduce(choose, r)
+      }
+
+      it('asks the Advocate once every rival in it has accepted', () => {
+        const state = table({ red: [ARMS_UNION] }, 4)
+        const draft = grouped(state, 'red', ['blue', 'white'], 'red gives blue Arms Union', 'blue promises white a Favor')
+        const offer = choose(draft, 'Offer the deal to blue and white')
+        expect(summit(offer)!.deal!.waiting).toEqual(['blue', 'white', 'yellow'])
+        const accepted = choose(choose(offer, 'Accept the deal'), 'Accept the deal')
+        expect(askedOf(accepted)).toBe('yellow')
+        expect(accepted.state.courtCards).toEqual(state.courtCards)
+        const done = choose(accepted, 'Consent to the deal')
+        expect(done.state.log).toContain("yellow consented to red's deal with blue and white")
+        expect(securedCards(done.state, 'blue')).toEqual([ARMS_UNION])
+        expect(favors(done.state, 'white', 'blue')).toBe(1)
+      })
+
+      it('asks for no consent of an Advocate who is in it, for a card two others exchange', () => {
+        const state = table({ red: [ARMS_UNION] })
+        // They answer the whole deal, the card in it too, and are not asked again.
+        const inIt = grouped(state, 'red', ['blue', 'yellow'], 'red gives blue Arms Union', 'blue promises yellow a Favor')
+        expect(consentsOf(inIt.state, summit(inIt)!.deal!)).toEqual([])
+        expect(summit(choose(inIt, 'Offer the deal to yellow and blue'))!.deal!.waiting).toEqual(['yellow', 'blue'])
+        // Brought in with no part in it, they are asked as one who is no party.
+        const beside = grouped(state, 'red', ['blue', 'yellow'], 'red gives blue Arms Union')
+        expect(consentsOf(beside.state, summit(beside)!.deal!)).toEqual(['yellow'])
+        const offer = choose(beside, 'Offer the deal to blue')
+        expect(labels(choose(offer, 'Accept the deal'))).toEqual(['Consent to the deal', 'Refuse your consent'])
+        // And one who draws it up between two others agrees to it by offering it.
+        const theirs = grouped(state, 'yellow', ['blue', 'red'], 'red gives blue Arms Union')
+        expect(consentsOf(theirs.state, summit(theirs)!.deal!)).toEqual([])
+      })
     })
 
     it('a card an Outlaw buries is buried once the deal is done, by whoever it left an Outlaw', () => {

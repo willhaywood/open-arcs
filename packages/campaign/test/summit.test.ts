@@ -4,7 +4,8 @@
  * A Summit is called at the end of a round with an Event in it, by the player with the
  * initiative, or at the end of a round the Imperial Council was secured in, by its securer. The
  * caller's Call to Order comes first. Then the floor goes round the table: the player with it
- * offers one rival a deal or passes, and the Summit ends when everyone has passed in a row.
+ * offers a deal to a rival or more, or passes, and the Summit ends when everyone has passed in a
+ * row.
  */
 
 import {
@@ -916,7 +917,7 @@ describe('the Negotiations', () => {
     const draft = dealing(table(), 'yellow', 'blue')
     expect(askedOf(draft)).toBe('yellow')
     expect(prompt(draft)).toBe('The Summit: a deal with blue')
-    expect(summitOf(draft)?.deal).toEqual({ by: 'yellow', with: 'blue', items: [], offered: false })
+    expect(summitOf(draft)?.deal).toEqual({ by: 'yellow', with: ['blue'], items: [] })
     const adds = asked(draft).filter((a) => a.type === 'campaign/summit-add')
     const items = adds.map((a) => a['item'] as SummitItem)
     // Both directions, and nobody else's pieces.
@@ -992,7 +993,7 @@ describe('the Negotiations', () => {
     expect(askedOf(offered)).toBe('blue')
     expect(prompt(offered)).toBe('The Summit: yellow offers you a deal')
     expect(labels(offered)).toEqual(['Accept the deal', 'Refuse it'])
-    expect(summitOf(offered)?.deal?.offered).toBe(true)
+    expect(summitOf(offered)?.deal?.waiting).toEqual(['blue'])
     expect(offered.state.log.slice(-3)).toEqual([
       'yellow offered blue a deal:',
       '  yellow promises blue a Favor',
@@ -1151,11 +1152,186 @@ describe('the Negotiations', () => {
     })
   })
 
+  describe('among three or more', () => {
+    const swapping = (): { state: GameState; draft: RuleResult } => {
+      // Each has the one thing the next wants, so no two of them could make the exchange.
+      let state = holding(table(), 'yellow', ['Relic'])
+      state = holding(holding(state, 'blue', ['Material']), 'white', ['Fuel'])
+      return { state, draft: choose(dealing(state, 'yellow', 'blue'), 'Bring white into the deal') }
+    }
+    const roundTheTable = ['yellow gives blue Relic', 'blue gives white Material', 'white gives yellow Fuel']
+
+    it('brings in any other player at the table, and leaves out one with no part in it', () => {
+      const pair = dealing(table(), 'yellow', 'blue')
+      const others = (r: RuleResult): string[] => labels(r).filter((l) => /^(Bring|Leave) /.test(l))
+      expect(others(pair)).toEqual(['Bring white into the deal', 'Bring red into the deal'])
+
+      const three = choose(pair, 'Bring white into the deal')
+      expect(askedOf(three)).toBe('yellow')
+      expect(prompt(three)).toBe('The Summit: a deal with blue and white')
+      expect(summitOf(three)?.deal).toEqual({ by: 'yellow', with: ['blue', 'white'], items: [] })
+      expect(others(three)).toEqual(['Bring red into the deal', 'Leave blue out of the deal', 'Leave white out of the deal'])
+      const four = choose(three, 'Bring red into the deal')
+      expect(prompt(four)).toBe('The Summit: a deal with blue, white and red')
+      expect(others(four)).toEqual(['blue', 'white', 'red'].map((f) => `Leave ${f} out of the deal`))
+
+      // Either may be left out, the first as well as one brought in, but not the last of them.
+      const swapped = choose(three, 'Leave blue out of the deal')
+      expect(summitOf(swapped)?.deal?.with).toEqual(['white'])
+      expect(others(swapped)).toEqual(['Bring blue into the deal', 'Bring red into the deal'])
+      // Nor one with an action of theirs in it.
+      const part = choose(three, 'white promises blue a Favor')
+      expect(others(part)).toEqual(['Bring red into the deal'])
+      expect(others(choose(three, 'yellow promises blue a Favor'))).toEqual([
+        'Bring red into the deal',
+        'Leave white out of the deal',
+      ])
+    })
+
+    it('has nobody to bring in with two players, or once the deal is full', () => {
+      expect(labels(dealing(table(2), 'yellow', 'red')).filter((l) => l.startsWith('Bring'))).toEqual([])
+      let r = dealing(table(), 'yellow', 'blue')
+      for (let i = 0; i < DEAL_LIMIT; i++) {
+        expect(labels(r)).toContain('Bring white into the deal')
+        r = choose(r, i % 2 === 0 ? 'yellow promises blue a Favor' : 'blue promises yellow a Favor')
+      }
+      expect(labels(r).filter((l) => l.startsWith('Bring'))).toEqual([])
+    })
+
+    it('is drawn up from what any of its players could do for another', () => {
+      const pairs = (r: RuleResult): string[] => [
+        ...new Set(
+          asked(r)
+            .filter((a) => a.type === 'campaign/summit-add')
+            .map((a) => a['item'] as SummitItem)
+            .map((i) => `${i.from}>${i.to}`),
+        ),
+      ]
+      const three = choose(dealing(table(), 'yellow', 'blue'), 'Bring white into the deal')
+      expect(pairs(three)).toEqual(['yellow>blue', 'yellow>white', 'blue>yellow', 'blue>white', 'white>yellow', 'white>blue'])
+      expect(pairs(choose(three, 'Bring red into the deal'))).toHaveLength(12)
+    })
+
+    it('is each rival\'s to accept in turn order, and is carried out at once when all have', () => {
+      const { state, draft } = swapping()
+      const drawn = roundTheTable.reduce(choose, draft)
+      const offered = choose(drawn, 'Offer the deal to blue and white')
+      expect(offered.state.log.slice(-4)).toEqual([
+        'yellow offered blue and white a deal:',
+        ...roundTheTable.map((line) => `  ${line}`),
+      ])
+      expect([askedOf(offered), prompt(offered)]).toEqual(['blue', 'The Summit: yellow offers you and white a deal'])
+      expect(summitOf(offered)?.deal?.waiting).toEqual(['blue', 'white'])
+
+      const one = choose(offered, 'Accept the deal')
+      expect([askedOf(one), prompt(one)]).toEqual(['white', 'The Summit: yellow offers you and blue a deal'])
+      expect(labels(one)).toEqual(['Accept the deal', 'Refuse it'])
+      expect(summitOf(one)?.deal?.waiting).toEqual(['white'])
+      // Blue's yes moves nothing until white has given theirs.
+      expect(one.state.resources).toEqual(state.resources)
+
+      const done = choose(one, 'Accept the deal')
+      expect(done.state.log.slice(-2)).toEqual(["blue accepted yellow's deal", "white accepted yellow's deal"])
+      expect([held(done.state, 'yellow'), held(done.state, 'blue'), held(done.state, 'white')]).toEqual([
+        ['Fuel'],
+        ['Relic'],
+        ['Material'],
+      ])
+      // The floor moves on from the player who offered it.
+      expect(summitOf(done)?.deal).toBeUndefined()
+      expect([askedOf(done), prompt(done)]).toEqual(['blue', 'The Summit: you have the floor'])
+    })
+
+    it('is over for all of them when one refuses', () => {
+      const { state, draft } = swapping()
+      const offered = choose(roundTheTable.reduce(choose, draft), 'Offer the deal to blue and white')
+      for (const refused of [choose(offered, 'Refuse it'), choose(choose(offered, 'Accept the deal'), 'Refuse it')]) {
+        expect(refused.state.resources).toEqual(state.resources)
+        expect(summitOf(refused)).toMatchObject({ quiet: 0, deal: undefined })
+        expect([askedOf(refused), prompt(refused)]).toEqual(['blue', 'The Summit: you have the floor'])
+      }
+    })
+
+    it('asks only the rivals with a part in it, in turn order whatever order they were brought in', () => {
+      const four = choose(choose(dealing(table(), 'yellow', 'red'), 'Bring white into the deal'), 'Bring blue into the deal')
+      const without = choose(choose(four, 'red promises yellow a Favor'), 'blue promises red a Favor')
+      const offered = choose(without, 'Offer the deal to blue and red')
+      expect(summitOf(offered)?.deal?.waiting).toEqual(['blue', 'red'])
+      // White, who has no part in it, is out of it once it is offered.
+      expect([summitOf(without)?.deal?.with, summitOf(offered)?.deal?.with]).toEqual([['red', 'white', 'blue'], ['red', 'blue']])
+      const done = choose(choose(offered, 'Accept the deal'), 'Accept the deal')
+      expect([favors(done.state, 'yellow', 'red'), favors(done.state, 'red', 'blue')]).toEqual([1, 1])
+      expect(done.state.log.some((l) => l.startsWith('white accepted'))).toBe(false)
+
+      // It may hold actions between two rivals alone. Both must still accept.
+      const between = choose(choose(four, 'blue promises red a Favor'), 'Offer the deal to blue and red')
+      expect(summitOf(between)?.deal?.waiting).toEqual(['blue', 'red'])
+    })
+
+    it('three players with no agents in supply pass their places on three cards round, at once', () => {
+      const base = table()
+      const row = courtSlots(4).filter((n) => contentsOf(base.courtCards, CourtPile.slot(n)).length > 0)
+      const at = { yellow: row[0]!, blue: row[1]!, white: row[2]! }
+      let state = base
+      for (const [f, slot] of Object.entries(at)) {
+        state = take(state, f as FactionId, 'Agent', Location.court(slot))
+        state = take(state, f as FactionId, 'Agent', Location.scrap(), supply(state, f as FactionId, 'Agent'))
+      }
+      let r = choose(dealing(state, 'yellow', 'blue'), 'Bring white into the deal')
+      r = choose(r, /^yellow gives blue its agent's place on /)
+      expect(prompt(r)).toBe("The Summit: a deal with blue and white. It can be offered once one of blue's agents is back in supply")
+      r = choose(r, /^blue gives white its agent's place on /)
+      expect(prompt(r)).toMatch(/once one of white's agents is back in supply$/)
+      r = choose(r, /^white gives yellow its agent's place on /)
+      r = choose(choose(choose(r, 'Offer the deal to blue and white'), 'Accept the deal'), 'Accept the deal')
+      for (const [slot, now] of [[at.yellow, 'blue'], [at.blue, 'white'], [at.white, 'yellow']] as const) {
+        expect(SEATS.filter((f) => agentsOn(r.state, slot, f) > 0)).toEqual([now])
+      }
+    })
+
+    it('has each of its players make room for what they were given', () => {
+      let state = holding(table(), 'yellow', ['Relic', 'Relic'])
+      state = holding(state, 'blue', ['Fuel', 'Fuel', 'Fuel', 'Fuel'])
+      state = holding(state, 'white', ['Material', 'Material', 'Material', 'Material'])
+      let r = choose(dealing(state, 'yellow', 'blue'), 'Bring white into the deal')
+      for (const label of ['yellow gives blue Relic', 'yellow gives white Relic', 'Offer the deal to blue and white']) r = choose(r, label)
+      r = choose(choose(r, 'Accept the deal'), 'Accept the deal')
+      for (const f of ['blue', 'white']) {
+        expect(askedOf(r)).toBe(f)
+        const discard = asked(r).find((a) => a.type === 'resources/arrange-discard')!
+        r = advance(r.state, discard, registry)
+        r = advance(r.state, asked(r).find((a) => a.type === 'resources/arrange-done')!, registry)
+      }
+      expect(prompt(r)).toBe('The Summit: you have the floor')
+      expect([...held(r.state, 'blue'), ...held(r.state, 'white')]).toHaveLength(8)
+    })
+
+    it('refuses anyone who cannot be brought in or left out, and an answer out of turn', () => {
+      const pair = dealing(table(3), 'yellow', 'blue')
+      const act = (r: RuleResult, type: string, faction: FactionId, rival?: string) => () =>
+        advance(r.state, { type: `campaign/summit-${type}`, faction, rival, then: STOP }, registry)
+      // The player drawing it up, one already in it, and one not at the table.
+      for (const rival of ['yellow', 'blue', 'white']) expect(act(pair, 'bring', 'yellow', rival)).toThrow(/cannot be brought into/)
+      expect(act(pair, 'bring', 'blue', 'red')).toThrow(/not blue's to draw up/)
+      // The only rival in it, one who is not, and one with a part in it.
+      for (const rival of ['blue', 'red', 'yellow']) expect(act(pair, 'leave-out', 'yellow', rival)).toThrow(/cannot be left out/)
+      const three = choose(choose(pair, 'Bring red into the deal'), 'blue promises red a Favor')
+      expect(act(three, 'leave-out', 'yellow', 'red')).toThrow(/cannot be left out/)
+
+      const offered = choose(three, 'Offer the deal to blue and red')
+      expect(act(offered, 'accept', 'red')).toThrow(/not red's to answer/)
+      expect(act(offered, 'consent', 'blue')).toThrow(/no deal is waiting for blue's consent/)
+      const one = choose(offered, 'Accept the deal')
+      expect(act(one, 'accept', 'blue')).toThrow(/not blue's to answer/)
+      expect(act(one, 'bring', 'yellow', 'white')).toThrow(/already offered/)
+    })
+  })
+
   it(`holds at most ${DEAL_LIMIT} actions`, () => {
     let r = dealing(table(), 'yellow', 'blue')
     for (let i = 0; i < DEAL_LIMIT; i++) r = choose(r, i % 2 === 0 ? 'yellow promises blue a Favor' : 'blue promises yellow a Favor')
     expect(summitOf(r)?.deal?.items).toHaveLength(DEAL_LIMIT)
-    // Nothing more to add: only taking back, offering and giving up.
+    // Nothing more to add, and nobody more to bring in: only taking back, offering and giving up.
     expect(asked(r).map((a) => a.type)).toEqual([
       ...Array.from({ length: DEAL_LIMIT }, () => 'campaign/summit-unadd'),
       'campaign/summit-propose',
@@ -1242,7 +1418,9 @@ function summiteer(ask: { actions: readonly Action[] }, seed: number, i: number)
   const drop = of('campaign/summit-drop')[0]
   if (drop !== undefined) {
     const adds = of('campaign/summit-add')
+    const bring = of('campaign/summit-bring')
     const propose = of('campaign/summit-propose')[0]
+    if (bring.length > 0 && roll(4, 9) === 0) return any(bring)
     const sized = ask.actions.filter((a) => a.type === 'campaign/summit-unadd').length > 0
     if (adds.length > 0 && (!sized || roll(3, 6) !== 0)) return any(adds)
     return propose ?? drop
@@ -1258,7 +1436,7 @@ function summiteer(ask: { actions: readonly Action[] }, seed: number, i: number)
 
 describe('whole games with Summits in them', () => {
   it('the pieces add up after every answer, a Summit always ends, and every save replays', () => {
-    const seen = { called: 0, ended: 0, forced: 0, offered: 0, accepted: 0, refused: 0, left: 0, revived: 0, petitioned: 0 }
+    const seen = { called: 0, ended: 0, forced: 0, offered: 0, grouped: 0, taken: 0, refused: 0, left: 0, revived: 0, petitioned: 0 }
     const dealt = new Set<string>()
 
     for (const players of [2, 3, 4]) {
@@ -1299,7 +1477,7 @@ describe('whole games with Summits in them', () => {
             expect(deal.items.length).toBeLessThanOrEqual(DEAL_LIMIT)
             const reached = holds(r.state, deal.items)
             expect(reached).toBeDefined()
-            if (deal.offered) expect(reached!.owed).toEqual([])
+            if (deal.waiting !== undefined) expect(reached!.owed).toEqual([])
           }
         }
 
@@ -1309,6 +1487,8 @@ describe('whole games with Summits in them', () => {
 
         let open = false
         let offering = false
+        // How many of the rivals in the deal on the table have yet to accept it.
+        let answering = 0
         for (const line of r.state.log) {
           if (line.endsWith('called a Summit')) {
             expect(open).toBe(false)
@@ -1321,10 +1501,13 @@ describe('whole games with Summits in them', () => {
             seen.ended += 1
           }
           if (/ returned \d+ Favors? to /.test(line)) seen.forced += 1
-          if (/ offered \w+ a deal:$/.test(line)) {
-            expect(open).toBe(true)
+          const rivals = / offered (.+) a deal:$/.exec(line)?.[1]
+          if (rivals !== undefined) {
+            expect([open, answering]).toEqual([true, 0])
             offering = true
             seen.offered += 1
+            answering = rivals.split(/, | and /).length
+            if (answering > 1) seen.grouped += 1
           } else if (offering && line.startsWith('  ')) {
             const kind = / cedes a /.test(line)
               ? 'cede'
@@ -1345,8 +1528,14 @@ describe('whole games with Summits in them', () => {
           } else {
             offering = false
           }
-          if (/ accepted \w+'s deal$/.test(line)) seen.accepted += 1
-          if (/ refused \w+'s deal$/.test(line)) seen.refused += 1
+          if (/ accepted \w+'s deal$/.test(line)) {
+            answering -= 1
+            if (answering === 0) seen.taken += 1
+          }
+          if (/ refused \w+'s deal$/.test(line)) {
+            answering = 0
+            seen.refused += 1
+          }
           if (line.endsWith('petitioned the Council: the Imperial Council is in session')) seen.petitioned += 1
           if (line.endsWith('revived the Empire')) seen.revived += 1
           if (line.endsWith('became an Outlaw')) seen.left += 1
@@ -1360,8 +1549,9 @@ describe('whole games with Summits in them', () => {
 
     expect(seen.called).toBeGreaterThan(40)
     expect(seen.ended).toBe(seen.called)
-    expect(seen.offered).toBe(seen.accepted + seen.refused)
-    expect(seen.accepted).toBeGreaterThan(40)
+    expect(seen.offered).toBe(seen.taken + seen.refused)
+    expect(seen.taken).toBeGreaterThan(40)
+    expect(seen.grouped).toBeGreaterThan(20)
     expect(seen.refused).toBeGreaterThan(10)
     expect(seen.forced).toBeGreaterThan(5)
     expect(seen.left).toBeGreaterThan(5)

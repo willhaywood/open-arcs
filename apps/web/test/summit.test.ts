@@ -1,7 +1,7 @@
 /**
  * The Summit dialog, read off asks the engine made.
  *
- * A Summit is twenty kinds of option over eight views. What is checked is that each view draws
+ * A Summit is twenty-odd kinds of option over eight views. What is checked is that each view draws
  * every option it was given (an option nobody draws is a Summit nobody can finish), that the
  * deal sheet says what is in the deal, and that everyone at the table may watch.
  */
@@ -218,6 +218,61 @@ describe('the Summit dialog', () => {
     expect(drawn(answer)).not.toContain('sm-take')
   })
 
+  describe('a deal among three or more', () => {
+    /** Yellow's deal with blue, white brought in: drawn up, offered, and accepted by one. */
+    const three = (): Record<'pair' | 'brought' | 'drafted' | 'answer' | 'second', RuleResult> => {
+      const pair = views()['empty']!
+      const brought = choose(pair, 'Bring white into the deal')
+      const drafted = ['yellow promises blue a Favor', 'blue promises white a Favor', 'white promises yellow a Favor'].reduce(choose, brought)
+      const answer = choose(drafted, 'Offer the deal to blue and white')
+      return { pair, brought, drafted, answer, second: choose(answer, 'Accept the deal') }
+    }
+
+    it('draws every option of each question', () => {
+      const { pair, brought } = three()
+      const four = choose(brought, 'Bring red into the deal')
+      for (const [name, r] of Object.entries({ ...three(), four, part: choose(four, 'red promises blue a Favor') })) {
+        expect(surfaceFor(r.continue), name).toBe('summit')
+        expect(buttons(drawn(r)), name).toBe(ask(r).actions.length)
+      }
+      expect(text(drawn(pair))).toMatch(/Bring into the deal: \+ white \+ red Offer nothing/)
+    })
+
+    it('has a side for each of them, and says who each thing goes to', () => {
+      const { brought, drafted } = three()
+      const blank = text(drawn(brought))
+      for (const f of ['yellow', 'blue', 'white']) expect(blank).toMatch(new RegExp(`${f} gives (× )?Nothing Add To `))
+      expect(text(drawn(drafted))).toMatch(/yellow gives A Favor to blue × .*blue gives A Favor to white × .*white gives A Favor to yellow ×/)
+      // What could be added is under a heading for each of the others, with how many there are.
+      const count = (from: string, to: string): number =>
+        ask(brought).actions.filter((a) => (a['item'] as SummitItem | undefined)?.from === from && (a['item'] as SummitItem).to === to).length
+      expect(blank).toContain(`blue gives × Nothing Add To yellow ${count('blue', 'yellow')} `)
+      expect(blank).toContain(` To white ${count('blue', 'white')} `)
+    })
+
+    it('has a cross beside each player who may be left out, and on nobody once each has a part', () => {
+      const { pair, brought, drafted } = three()
+      const crosses = (r: RuleResult): string[] => [...drawn(r).matchAll(/aria-label="(Leave [^"]+)"/g)].map((m) => m[1]!)
+      expect(crosses(pair)).toEqual([])
+      expect(crosses(brought)).toEqual(['Leave blue out of the deal', 'Leave white out of the deal'])
+      expect(crosses(drafted)).toEqual([])
+    })
+
+    it('tells everyone who has accepted it, and who has still to', () => {
+      const { drafted, answer, second } = three()
+      expect(text(drawn(drafted))).not.toContain('carried out only if')
+      expect(text(drawn(answer))).toContain('It is carried out only if blue and white both accept.')
+      expect(ask(second).faction).toBe('white')
+      expect(text(drawn(second))).toContain('blue has accepted. It is carried out only if white accepts too.')
+      for (const r of [answer, second]) {
+        expect(drawn(r)).not.toContain('sm-take')
+        expect(text(drawn(r))).not.toContain('Bring into the deal')
+      }
+      // A deal of two says none of it: there is only the one answer.
+      expect(text(drawn(views()['answer']!))).not.toContain('carried out only if')
+    })
+  })
+
   it('puts a cross on each action that can come out of the deal, and none on one a later action needs', () => {
     const { drafted, empty } = views()
     const crosses = (r: RuleResult): string[] =>
@@ -358,6 +413,19 @@ describe("a Guild card in a Summit, with an Advocate's Guild Negotiations", () =
     expect(text(drawn(empty))).not.toContain('consent')
     expect(text(drawn(drafted()))).toContain(line)
     expect(text(drawn(answer()))).toContain(line)
+  })
+
+  it('says so of a deal among three, until each rival has accepted and then after', () => {
+    let r = choose(choose(floor(), 'Offer blue a deal'), 'Bring red into the deal')
+    r = choose(choose(choose(r, 'blue gives yellow Arms Union'), 'yellow promises red a Favor'), 'Offer the deal to blue and red')
+    const over = 'the deal needs the consent of: white , the Advocate, for the Guild card'
+    expect(text(drawn(r))).toContain(`If blue and red accept, ${over}`)
+    r = choose(r, 'Accept the deal')
+    expect(text(drawn(r))).toContain(`If blue and red accept, ${over}`)
+    r = choose(r, 'Accept the deal')
+    expect(ask(r).faction).toBe('white')
+    expect(text(drawn(r))).toContain('blue and red have accepted. The deal waits for the consent of: white , the Advocate')
+    expect(text(drawn(r))).not.toContain('carried out only if')
   })
 
   it('gives the Advocate the same sheet to answer', () => {
