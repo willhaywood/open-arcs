@@ -79,7 +79,7 @@ export function SystemTip({
     }
     const move = (e: PointerEvent): void => {
       if (e.pointerType === 'touch') return
-      // A hint's button lies on the map, and is not a system.
+      // A button that lies on the map is not a system.
       if (e.target instanceof Element && e.target.closest('button') !== null) {
         leave()
         return

@@ -69,6 +69,7 @@ export function App(): JSX.Element {
    * the game stays playable behind it.
    */
   const [logOpen, setLogOpen] = useState(false)
+  const [hintSlot, setHintSlot] = useState<HTMLElement | null>(null)
   /** Campaign: the Empire sheet. A reference, so local state like the log and open to every seat. */
   const [empireOpen, setEmpireOpen] = useState(false)
   /** On a phone, the tab last tapped, and the question it was tapped during (`PhoneTabs`). */
@@ -335,7 +336,7 @@ export function App(): JSX.Element {
               * watcher gets the board at full strength and simply cannot move anything on it.
               */}
             <Watching canAct={acting}>
-              <Board state={state} cont={cont} />
+              <Board state={state} cont={cont} hintSlot={hintSlot} />
             </Watching>
             {/* On a phone, what a watcher moves the map by and taps to look at a system (`map-touch.ts`). */}
             {acting ? null : <div className="map-glass" />}
@@ -344,6 +345,10 @@ export function App(): JSX.Element {
             {/* Joined games: a banner when another seat takes an action back (docs/17 7a). */}
             <TakeBackCallout notices={store.takeBackNotices()} />
           </div>
+          {/* What the map asks, in words, between it and the hand. `Board` fills it. */}
+          <Watching canAct={acting}>
+            <div className="hint-slot" ref={setHintSlot} />
+          </Watching>
           {/*
             * The decision surfaces. Wrapped so a watcher sees them and cannot touch them —
             * `Watching` is `display: contents`, so `.hand-row` and its siblings stay grid items of

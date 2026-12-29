@@ -105,10 +105,9 @@ describe('Sower of Division', () => {
   it("is asked on the map's hint bar and the Rivals' boards, and nowhere else", () => {
     const { state, continue: cont } = asked()
     expect(surfaceFor(cont)).toBe('map')
-    const hint = /<div class="(board-hint[^"]*)"[^>]*>(.*?)<\/div>/.exec(draw(Board, { state, cont }))!
-    expect(hint[1]).toContain('wide')
-    expect(hint[2]).toContain('Sower of Division — place an agent on an empty Outrage slot of a Rival’s board')
-    expect(hint[2]).toContain('>Decline</button>')
+    const hint = /<div class="board-hint"[^>]*>(.*?)<\/div>/.exec(draw(Board, { state, cont }))!
+    expect(hint[1]).toContain('Sower of Division — place an agent on an empty Outrage slot of a Rival’s board')
+    expect(hint[1]).toContain('>Decline</button>')
   })
 
   it("makes a button of each empty slot on each Rival's board, and none on the asker's", () => {

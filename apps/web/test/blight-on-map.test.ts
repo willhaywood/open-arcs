@@ -161,11 +161,6 @@ describe('Seed on the map', () => {
     expect(cards.buttons.map((b) => [b.answer?.['slot'], b.answer?.['to']])).toEqual([[1, up], [2, up], [undefined, undefined]])
     expect(cards.buttons.map((b) => b.label)).toEqual([...new Set(cards.buttons.map((b) => b.label))])
     expect(cards.buttons.at(-1)).toEqual({ label: 'Back', to: null })
-    // At the top of the map while the systems to click are in its lower half, at either step.
-    const low = [3, 4, 5].includes(rolled)
-    expect([seedBar(two.continue, null)!.top, cards.top]).toEqual([low, low])
-    const changed = on(two, (a) => a['to'] === up)
-    expect(seedBar(changed.continue, null)!.top).toBe([3, 4, 5].includes(up))
     // A cluster no agent leads to is the bar as it opens.
     expect(seedBar(two.continue, rolled)).toEqual(seedBar(two.continue, null))
   })

@@ -646,7 +646,6 @@ In every PR, beside the full test run and the typecheck:
   is drawn as tokens in the rows of the map's ship picker, damaged ones with their damaged art.
   Seed rings the systems of the cluster. Its hint bar has the roll, a button for each cluster an
   agent changes it to, which asks whose agent only where several cards have one, and Place nothing.
-  For clusters 3, 4 and 5 the bar is at the top of the map, so that it covers none of the rings.
   The Crises' question is on the hint bar too, as the map marks the systems that would be spared.
 - **Saves:** `naturalist-setup.json`, `naturalist-move.json`, `naturalist-seed.json`,
   `naturalist-crises.json`, `naturalist-chapter.json` and `naturalist-wins.json`, games of four with
@@ -676,9 +675,8 @@ In every PR, beside the full test run and the typecheck:
 - **On the screen:** a Bunker is drawn as a round token, like a Banner. Naming one in Captive
   Release is a click on its system. The other questions are on the map's hint bar, as buttons, with
   the board in view: whose agent to capture, which Captive to scrap or keep, and what to do about
-  the Bunker named, which the map marks. The bar moves to the top of the map where it would cover
-  the Bunkers asked about. The report at a chapter's end says when a win was paid as second, and how
-  many Captives were kept.
+  the Bunker named, which the map marks. The report at a chapter's end says when a win was paid as
+  second, and how many Captives were kept.
 - **Saves:** `survivalist-setup.json`, `survivalist-bunker.json`, `survivalist-scrap.json`,
   `survivalist-keep.json`, `survivalist-release.json`, `survivalist-chapter.json` and
   `survivalist-wins.json`.
@@ -1084,11 +1082,10 @@ Commonwealth stays in `commonwealth.ts`:
   who has the most agents, Dealmakers included. A tie with a Member and a player who is no Member
   may be secured.
 - **On the screen:** the systems to rise are clicks on the map. The hint names the ships where there
-  is one system, warns of Outrage, and goes to the top of the map where every system on offer is at
-  its foot. The hover of each says what it would destroy and whose ships it would spare. The shelf
-  of Court cards is headed by the edict in force, and tells a holder of Spirit of Freedom whom they
-  may be tied with. A card they may secure on a tie is ringed as theirs in the Court. The Empire
-  sheet has the edict with the Armistices left under it.
+  is one system, and warns of Outrage. The hover of each says what it would destroy and whose ships
+  it would spare. The shelf of Court cards is headed by the edict in force, and tells a holder of
+  Spirit of Freedom whom they may be tied with. A card they may secure on a tie is ringed as theirs
+  in the Court. The Empire sheet has the edict with the Armistices left under it.
 - **Saves:** `secure-freedom-setup.json`, `secure-freedom-member.json`,
   `secure-freedom-founder.json`, `secure-freedom-revolt.json`, `secure-freedom-spared.json`,
   `secure-freedom-tie.json`, `secure-freedom-one.json` and `secure-freedom-both.json`: games of
