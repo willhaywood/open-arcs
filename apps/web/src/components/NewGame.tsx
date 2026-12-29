@@ -299,12 +299,12 @@ export function NewGame(): JSX.Element {
               disabled={revealed}
               onClick={() => setCampaign(true)}
             >
-              Campaign (preview)
+              Campaign
             </button>
           </div>
           {/*
             The setting, in this project's own words: the campaign booklet's introduction is the
-            publisher's text and is not copied here. What the preview leaves out stays below it,
+            publisher's text and is not copied here. What the campaign leaves out stays below it,
             since a player has no other way to learn there are no bots.
           */}
           {campaign ? (

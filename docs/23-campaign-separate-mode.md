@@ -130,8 +130,8 @@ have no art mapping; the surfaces test sweeps only base and Leaders & Lore confi
 
 ## 7. Slice 0 as built
 
-Start screen: **Game → Campaign (preview)**, two to four players, played by hand on one screen or
-over the deployed multiplayer.
+Start screen: **Game → Campaign** (labeled a preview until all three acts were built), two to
+four players, played by hand on one screen or over the deployed multiplayer.
 
 **What a game does.** Setup rolls the Empire's two neighboring clusters (one Imperial ship in each
 of their eight systems), puts one damaged Blight in each of the other sixteen systems, and rolls
