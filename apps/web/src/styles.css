@@ -1079,6 +1079,11 @@ button {
    * raises a card 120px and scales it, and that has to stay free.
    */
   clip-path: inset(-600px -600px -10px -600px);
+  /*
+   * The cards take the pointer, and the row does not: it is as wide as the window and over the hint
+   * while a card is raised, so it took a press that went straight from the card to a hint's button.
+   */
+  pointer-events: none;
 }
 /* Player boards, bottom-most. Above `.hand` (z 40) so their tooltips are not swallowed by
    the hand cards' hover strips, which overhang the row — the strips only need to cover the
@@ -2006,12 +2011,26 @@ button {
   /* Hangs past the row so the lower two thirds of each card sit behind the player boards. */
   bottom: -84px;
   transform: translateX(-50%);
+  transition: transform 0.16s ease;
   height: 172px;
   display: flex;
   justify-content: center;
   align-items: flex-end;
   pointer-events: none;
   z-index: 40;
+}
+/*
+ * The fan sinks while there is a hint, which has the top of its row. At 920px and below the cards
+ * are smaller and rest clear of it already, and a phone's hint has a row of its own.
+ */
+@media (min-width: 921px) and (min-height: 501px) {
+  .board-col:has(.board-hint) .hand {
+    transform: translate(-50%, 30px);
+  }
+}
+/* A raised card comes over the hint, and over its buttons. */
+.hand-row:has(.hand-card:hover) {
+  z-index: 2;
 }
 .hand-card {
   --rot: 0deg;
@@ -3208,58 +3227,52 @@ button {
 }
 
 /*
- * The instruction floating under the map. It is the caption to whatever the reticles are showing,
- * so it wears their gold and their display face — and it is deliberately quiet: the map is doing
- * the talking, and a bright pill under it competed with the very rings it was describing.
+ * The instruction under the map. It is the caption to whatever the reticles are showing, so it
+ * wears their gold and their display face, and it is deliberately quiet: the map is doing the
+ * talking, and a bright pill under it competed with the very rings it was describing.
+ *
+ * It is in the top of the hand's row, and the fan sinks to make room (`.hand`). Lying over the
+ * map's foot, it covered the systems there, some of them to be clicked, and a long one ran under
+ * the played cards. Here it has the window's whole width, and the map keeps its size.
  */
+.hint-slot {
+  grid-area: hand;
+  align-self: start;
+  justify-self: center;
+  max-width: 100%;
+  margin-top: -4px;
+  /* Over the fan at rest, where it needs two lines, and under a raised card (`.hand-row`). */
+  z-index: 1;
+  pointer-events: none;
+}
 .board-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 12px;
   background: linear-gradient(rgba(14, 17, 24, 0.92), rgba(10, 12, 18, 0.95));
   border: 1px solid rgba(201, 169, 97, 0.45);
   color: var(--gold);
-  padding: 6px 18px;
+  padding: 5px 18px;
   border-radius: 3px;
   font-family: var(--font-display);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
+  text-align: center;
   text-transform: uppercase;
-  white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
 }
 /*
- * A hint with a row of choices, such as the Partisan's five Outrages to seize by: it may wrap to a
- * second line rather than run off the map's edge on a narrow screen.
+ * The declare hint where an ambition flag could cover it (Board.tsx, `clearOfFlags`): it ends left
+ * of the flags, in the middle of the room that leaves. On a phone no flag reaches it.
  */
-.board-hint.wide {
-  white-space: normal;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  text-align: center;
-  line-height: 2.1;
-}
-/* Over the map's top edge, for what is to be clicked at its foot (Board.tsx, `seedBar`). */
-.board-hint.top {
-  top: 10px;
-  bottom: auto;
-}
-/*
- * The declare hint where an ambition flag could cover its way out (Board.tsx, `clearOfFlags`): it
- * ends left of the flags, centered in the room that leaves, and wraps as `.wide` does if it must.
- */
-.board-hint.clear-flags {
-  left: 12px;
-  right: var(--flags-clear);
-  width: fit-content;
-  margin-inline: auto;
-  transform: none;
-  white-space: normal;
-  text-align: center;
-  line-height: 2.1;
+@media (min-width: 641px) and (min-height: 501px) {
+  .board-hint.clear-flags {
+    margin-right: var(--flags-clear);
+  }
 }
 /* Battle speaks in the game's red, the same split the reticles make. */
 .board-hint.battle {
@@ -7186,7 +7199,6 @@ button {
    * real mouse showed it. The re-enable below is what makes every hint button work.
    */
   pointer-events: auto;
-  margin-left: 12px;
   font-family: var(--font-display);
   font-size: 9.5px;
   font-weight: 700;
@@ -9586,27 +9598,17 @@ button.portal-secret:hover {
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  .board-hint,
-  .board-hint.wide,
-  .board-hint.clear-flags {
+  .hint-slot {
+    display: contents;
+  }
+  .board-hint {
     grid-area: hint;
-    position: static;
-    transform: none;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
     gap: 6px 10px;
-    width: auto;
-    max-width: none;
-    margin: 0;
     padding: 6px 10px;
     border-width: 1px 0;
     border-radius: 0;
     letter-spacing: 0.08em;
     line-height: 1.4;
-    text-align: center;
-    white-space: normal;
     box-shadow: none;
   }
   /* One way out is beside the words, and more than one is under them. */
@@ -9617,7 +9619,6 @@ button.portal-secret:hover {
   }
   .board-hint .hint-out {
     min-height: 40px;
-    margin-left: 0;
     padding: 3px 14px;
     font-size: 11px;
   }

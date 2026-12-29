@@ -80,6 +80,8 @@ import type { MapArea } from '../map-view.js'
 interface Props {
   state: GameState
   cont: Continue
+  /** The strip between the map and the hand, where the hint goes so that it covers no system. */
+  hintSlot?: HTMLElement | null
 }
 
 /** Systems a battle may be declared in, from `battle/system` actions — click to fight there. */
@@ -481,21 +483,18 @@ const visionButton = (actions: readonly Action[], type: string): SeedButton[] =>
 /**
  * Campaign: the Naturalist's Seed, for the hint bar: the roll, with a button for each cluster that
  * an agent of theirs comes back from the Court to change it to. Where agents on several Court cards
- * would, `to` is the cluster picked and the bar asks which. All of it at once is up to ten buttons,
- * and those covered the systems to click. Nor does the bar lie over them: for the clusters of the
- * map's lower half, it goes to the `top`.
+ * would, `to` is the cluster picked and the bar asks which, since all of it at once is up to ten
+ * buttons.
  */
-export function seedBar(cont: Continue, to: number | null): { text: string; buttons: SeedButton[]; top: boolean } | null {
+export function seedBar(cont: Continue, to: number | null): { text: string; buttons: SeedButton[] } | null {
   if (cont.kind !== 'ask') return null
   const changes = cont.actions.filter((a) => a.type === 'campaign/seed-change')
   const nothing = cont.actions.find((a) => a.type === 'campaign/seed-nothing')
   const place = cont.actions.find((a) => a.type === 'campaign/seed-place')
   if (nothing === undefined && place === undefined) return null
-  const top = [3, 4, 5].includes(Number(place?.['cluster']))
   const cards = changes.filter((a) => a['to'] === to)
   if (cards.length > 0) {
     return {
-      top,
       text: `Seed: cluster ${to}, for your agent on`,
       buttons: [
         ...cards.map((a) => ({ label: seedCard(a), title: String(a['label']), answer: a })),
@@ -506,7 +505,6 @@ export function seedBar(cont: Continue, to: number | null): { text: string; butt
   // "Seed: you rolled 4, now 5. Place…", cut to keep the bar to one line.
   const prompt = (cont.prompt ?? 'Seed').replace('you rolled', 'rolled')
   return {
-    top,
     text: place === undefined ? prompt : `${prompt.split('. ')[0]} — click a system of cluster ${String(place['cluster'])}`,
     buttons: [
       ...[...new Set(changes.map((a) => Number(a['to'])))].map((cluster) => {
@@ -528,17 +526,15 @@ export function seedBar(cont: Continue, to: number | null): { text: string; butt
  * Empaths there may be several resources to spend as one, and then the bar asks which, as Seed's
  * does for the agent.
  */
-export function angerBar(cont: Continue, to: number | null): { text: string; buttons: SeedButton[]; top: boolean } | null {
+export function angerBar(cont: Continue, to: number | null): { text: string; buttons: SeedButton[] } | null {
   if (cont.kind !== 'ask') return null
   const go = cont.actions.find((a) => a.type === 'campaign/anger-go')
   if (go === undefined) return null
   const changes = cont.actions.filter((a) => a.type === 'campaign/anger-change')
   const systems = go['systems'] as readonly SystemId[]
-  const top = underBar(systems)
   const spends = changes.filter((a) => a['to'] === to)
   if (spends.length > 0) {
     return {
-      top,
       text: `Anger: cluster ${to}, spending`,
       buttons: [
         ...spends.map((a) => ({ label: String(a['resource']), title: String(a['label']), answer: a })),
@@ -550,7 +546,6 @@ export function angerBar(cont: Continue, to: number | null): { text: string; but
   const cluster = Number(go['cluster'])
   const strikes = systems.length === 1 ? 'a Blight Crisis where marked' : 'Blight Crises where marked'
   return {
-    top,
     text: `${rolled} — ${systems.length === 0 ? `no ship stands with Blight in cluster ${cluster}` : strikes}`,
     buttons: [
       { label: systems.length === 0 ? 'Go on' : `Strike cluster ${cluster}`, title: String(go['label']), answer: go },
@@ -564,10 +559,6 @@ export function angerBar(cont: Continue, to: number | null): { text: string; but
     ],
   }
 }
-
-/** Whether these systems are all low on the map, where the hint bar would cover them. */
-const underBar = (systems: readonly SystemId[]): boolean =>
-  systems.length > 0 && systems.every((s) => [3, 4, 5].includes(systemInfo(s).cluster))
 
 /**
  * The questions with nothing on the map to click: the Survivalist's (`survivalist.ts`), the marker
@@ -616,20 +607,16 @@ function barText(a: Action, prompt: string): string {
  * captures, which Captive its destroyer scraps, which Captives a player keeps, what the Survivalist
  * does about a Bunker named, which marker the Judge declares with, who has Judge's Chosen, what a
  * Catapult that breaks a gate loses, and what Navy Reprisal does. Most are asked of a player on
- * another's turn, or on nobody's, so the bar says whom. A Bunker named low on the map is marked, so
- * the bar for it goes to the `top`, and so does one for a low gate.
+ * another's turn, or on nobody's, so the bar says whom.
  */
-export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[]; top: boolean } | null {
+export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[] } | null {
   if (cont.kind !== 'ask' || !cont.actions.some((a) => BAR_ASKS.includes(a.type))) return null
   // Beside the clusters of Navy Reprisal, its question is the way back.
   if (cont.actions.some((a) => a.type === 'vox/uprising')) return null
-  const first = cont.actions[0]!
-  const at = (first.type === 'campaign/launch' ? first['to'] : first['system']) as SystemId | undefined
   return {
     who: cont.faction,
     text: named(barText(cont.actions[0]!, cont.prompt ?? '')),
     answers: cont.actions,
-    top: at !== undefined && underBar([at]),
   }
 }
 
@@ -1206,36 +1193,32 @@ function BotEventMark({
 const FLAG_GAP = 8
 
 /**
- * How far in from the board's right edge the declare hint has to end so that no ambition flag can
- * cover its way-out button, or null when none can where the hint normally sits.
+ * How far in from the right the declare hint has to end so that no ambition flag can cover it, or
+ * null when none can where the hint normally sits.
  *
- * The flags are fixed-position portals that hang left of the ambition track, over the map's right
- * edge (AmbitionTrack.tsx), so only their measured rects say where they are. On a short map, such
- * as a campaign's tall player boards at 1024x768, the lower ones come down level with the hint.
- * Scrolling the track only ever lifts them, so a flag that is level with the button or below it
- * when the track is scrolled back to the top can cover the button at some scroll. A flag measured
- * while it slides in sits up to 8px left of where it settles, which only errs toward moving.
+ * The flags are fixed-position portals that hang left of the ambition track (AmbitionTrack.tsx), so
+ * only their measured rects say where they are. In a short window the track scrolls, and the flag
+ * of a row past its foot is level with the hint, or below it. Scrolling the track only ever lifts
+ * the flags, so one that is level with the hint or below it when the track is scrolled back to the
+ * top can cover it at some scroll. A flag measured while it slides in sits up to 8px left of where
+ * it settles, which only errs toward moving.
  */
 function clearOfFlags(hint: HTMLElement): number | null {
-  const out = hint.querySelector('.hint-out')
-  const board = hint.parentElement
+  const column = hint.closest('.board-col')
   const flags = [...document.querySelectorAll('.amb-flag')].map((f) => f.getBoundingClientRect())
-  if (out === null || board === null || flags.length === 0) return null
-  // The button is measured where the hint normally sits, however it is drawn right now.
+  if (column === null || flags.length === 0) return null
+  // The hint is measured where it normally sits, however it is drawn right now.
   const moved = hint.classList.contains('clear-flags')
   hint.classList.remove('clear-flags')
-  const button = out.getBoundingClientRect()
+  const at = hint.getBoundingClientRect()
   if (moved) hint.classList.add('clear-flags')
   const lift = document.querySelector('.ambition-track')?.scrollTop ?? 0
-  const reaches = flags.some(
-    (f) => f.left < button.right && f.right > button.left && f.bottom + lift > button.top,
-  )
-  if (!reaches) return null
-  const flagsLeft = Math.min(...flags.map((f) => f.left))
-  return Math.ceil(board.getBoundingClientRect().right - flagsLeft + FLAG_GAP)
+  if (!flags.some((f) => f.left < at.right && f.right > at.left && f.bottom + lift > at.top)) return null
+  const edge = column.getBoundingClientRect().right - parseFloat(getComputedStyle(column).paddingRight)
+  return Math.ceil(edge - Math.min(...flags.map((f) => f.left)) + FLAG_GAP)
 }
 
-export function Board({ state, cont }: Props): JSX.Element {
+export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
   const systems = state.board.systems.map(systemInfo)
   const { origins, onward } = moveGraph(cont)
   const [from, setFrom] = useState<string | null>(null)
@@ -1297,6 +1280,8 @@ export function Board({ state, cont }: Props): JSX.Element {
     open()
   }
   const lit = (key: string): string => (picked?.key === key ? ' picked' : '')
+  const inSlot = (hint: JSX.Element | null): JSX.Element | null =>
+    hintSlot === null ? hint : createPortal(hint, hintSlot)
 
   // The cluster a Seed's or an Anger's roll is to be changed to, while the hint bar asks by what.
   const [seedTo, setSeedTo] = useState<number | null>(null)
@@ -1462,9 +1447,9 @@ export function Board({ state, cont }: Props): JSX.Element {
       ? cont.actions.find((a) => ['ambition/skip-declare', 'turn/bards-skip', 'campaign/conspirator-draw', 'campaign/leave-ideals'].includes(a.type) || isWayOut(a))
       : undefined
   /*
-   * Where a flag could cover the declare hint's way out, the hint moves left of the flags
-   * (`clearOfFlags`); otherwise it stays centered under the map, as every other hint does. Checked
-   * again once this commit's flags have settled and whenever the board is resized.
+   * Where a flag could cover the declare hint, the hint moves left of the flags (`clearOfFlags`);
+   * otherwise it stays in the middle, as every other hint does. Checked again when it or the map
+   * changes size, a frame later, since the flags are placed again by then.
    */
   const declareHintRef = useRef<HTMLDivElement>(null)
   const [flagsInset, setFlagsInset] = useState<number | null>(null)
@@ -1473,10 +1458,10 @@ export function Board({ state, cont }: Props): JSX.Element {
     if (hint === null) return
     const check = (): void => setFlagsInset(clearOfFlags(hint))
     check()
-    const ro = new ResizeObserver(check)
-    ro.observe(hint.parentElement ?? hint)
+    const ro = new ResizeObserver(() => requestAnimationFrame(check))
+    for (const el of [hint, cell]) if (el !== null) ro.observe(el)
     return () => ro.disconnect()
-  }, [cont])
+  }, [cont, hintSlot, cell])
   const pieceOut =
     cont.kind === 'ask' && (piecePicks.length > 0 || boardPrunes || boardReturns)
       ? cont.actions.find((a) => isWayOut(a) || a.type === 'vox/done')
@@ -1490,8 +1475,6 @@ export function Board({ state, cont }: Props): JSX.Element {
     cont.kind === 'ask' && uprising.map.size > 0
       ? cont.actions.find((a) => a.type === 'vox/done' || isWayOut(a) || DECLINES.includes(a.type))
       : undefined
-  // Captive Release's Bunkers and Incite Revolt's systems, where the bar would cover them.
-  const placesLow = ['campaign/release-name', 'campaign/revolt'].includes(String(placeType)) && underBar([...uprising.map.keys()] as SystemId[])
   const seeding = seedBar(cont, seedTo) ?? angerBar(cont, seedTo)
   const barred = barAsk(cont)
   // And whether they spend a Psionic to prevent the Blight Crises in the systems the map marks.
@@ -1924,7 +1907,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         : null}
       {/* Who controls the system under the pointer, in icons. */}
       <SystemTip state={state} svgRef={svgRef} revolts={revolts} />
-      {fleet !== null ? (
+      {inSlot(fleet !== null ? (
         <div className="board-hint">
           {fleet.hint}
           {imperialOnly !== undefined ? (
@@ -1947,9 +1930,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         <div
           ref={declareHintRef}
           className={flagsInset === null ? 'board-hint' : 'board-hint clear-flags'}
-          style={
-            flagsInset === null ? undefined : ({ '--flags-clear': `${flagsInset}px` } as CSSProperties)
-          }
+          style={flagsInset === null ? undefined : ({ '--flags-clear': `${flagsInset}px` } as CSSProperties)}
         >
           {markable !== undefined
             ? `Commonwealth Ambition — click ${String(markable)} on the track to put the marker there`
@@ -1971,7 +1952,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ) : null}
         </div>
       ) : handMode.kind === 'seize' ? (
-        <div className={handMode.provokes.length > 0 ? 'board-hint wide' : 'board-hint'}>
+        <div className="board-hint">
           {handMode.provokes.length > 0
             ? 'Partisan Seizing — provoke an Outrage to seize'
             : 'Seize the initiative — press Seize on a card below'}
@@ -2070,7 +2051,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ) : null}
         </div>
       ) : sowing ? (
-        <div className="board-hint wide">
+        <div className="board-hint">
           Sower of Division — place an agent on an empty Outrage slot of a Rival’s board
           {sowOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(sowOut)}>
@@ -2079,7 +2060,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ) : null}
         </div>
       ) : resettleKeep !== undefined ? (
-        <div className="board-hint wide">
+        <div className="board-hint">
           Resettle — on your Flagship board, trade your Flagship for a ship, a city and a starport, and ships up to{' '}
           {FLEET_REPLENISHED} on the map
           <button className="hint-out" onClick={() => store.apply(resettleKeep)}>
@@ -2096,7 +2077,7 @@ export function Board({ state, cont }: Props): JSX.Element {
               : `Resettle — no slot is empty: click a system to replace a Free building with your ${resettledKinds.join(' or ')}`}
         </div>
       ) : builds.size > 0 || boardBuilds ? (
-        <div className={`board-hint${noShips || givenBuild !== undefined ? ' wide' : ''}`}>
+        <div className="board-hint">
           {givenBuild !== undefined
             ? givenBuild
             : placing
@@ -2155,7 +2136,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : prevents.length > 0 ? (
         // Not optional: letting them happen is one of the answers.
-        <div className="board-hint wide">
+        <div className="board-hint">
           {`Blight Society — prevent ${spared.length === 1 ? 'the Crisis' : `the ${spared.length} Crises`} marked?`}
           {prevents.map((a) => (
             <button key={String(a['label'])} className="hint-out" title={String(a['label'])} onClick={() => store.apply(a)}>
@@ -2165,7 +2146,7 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : barred !== null ? (
         // Every answer is a button here: these questions have no way out.
-        <div className={`board-hint wide${barred.top ? ' top' : ''}`}>
+        <div className="board-hint">
           <span>
             <span style={{ color: colorOf(barred.who) }}>{playerName(barred.who)}</span>
             {`. ${barred.text}`}
@@ -2182,7 +2163,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ))}
         </div>
       ) : seeding !== null ? (
-        <div className={`board-hint wide${seeding.top ? ' top' : ''}`}>
+        <div className="board-hint">
           {seeding.text}
           {seeding.buttons.map(({ label, title, answer, to }) => (
             <button
@@ -2200,7 +2181,7 @@ export function Board({ state, cont }: Props): JSX.Element {
           ))}
         </div>
       ) : uprising.map.size > 0 ? (
-        <div className={`board-hint battle${outrageIn.length > 0 || revolts.size > 0 || rumors !== null ? ' wide' : ''}${placesLow ? ' top' : ''}`}>
+        <div className="board-hint battle">
           {placeType === 'campaign/balk'
             ? 'Empire Balks at Peace — click a cluster to turn it to War'
             : navyDeed === 'crisis'
@@ -2288,7 +2269,7 @@ export function Board({ state, cont }: Props): JSX.Element {
          * target — the same shape of trap as the Railgun deadlock, one surface stepping back and
          * the other not covering everything it took on.
          */
-        <div className={`board-hint battle${riflesDisgrace || riflesOutrage.length > 0 ? ' wide' : ''}`}>
+        <div className="board-hint battle">
           {rifles.kind === 'from'
             ? 'Galactic Rifles — click one of your systems to fire from'
             : `Galactic Rifles — ${
@@ -2335,7 +2316,7 @@ export function Board({ state, cont }: Props): JSX.Element {
             </button>
           ) : null}
         </div>
-      ) : null}
+      ) : null)}
     </div>
   )
 }

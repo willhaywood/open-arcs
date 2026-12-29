@@ -149,8 +149,6 @@ describe('Anger, on the hint bar', () => {
     expect(html).toContain('Anger: rolled 2 — a Blight Crisis where marked')
     expect(html).toContain('class="sys-mark ahead"')
     expect(buttons(html)).toEqual(['Strike cluster 2'])
-    // Over the top of the map where the systems marked are low on it.
-    expect([angerBar(r.continue, null)!.top, angerBar(angry(4).continue, null)!.top]).toEqual([false, true])
   })
 
   it('has a button for each cluster a Psionic changes it to, and asks which resource only where several would', () => {

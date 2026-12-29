@@ -142,12 +142,6 @@ describe('Incite Revolt', () => {
     expect(map(revolt(under))).toContain("click 2-Arrow to destroy 1 white ship and 1 Imperial ship (yellow's are spared)")
   })
 
-  it('puts its hint over the top of the map where the systems are all at its foot', () => {
-    const hint = (state: GameState): string => /class="(board-hint[^"]*)"/.exec(map(revolt(state)))![1]!
-    expect(hint(damaged(table(), THERE))).toBe('board-hint battle wide top')
-    expect(hint(damaged(damaged(table(), HERE), THERE))).toBe('board-hint battle wide')
-  })
-
   it('warns of the Outrage it would provoke under Feudal Law', () => {
     const lord = put(put(put(damaged(table(), HERE), on(SEAT), 'red', 'City'), on(SEAT), 'red', 'Ship', 2), on('2-Crescent'), 'yellow', 'City')
     const seat = contentsOf(lord.figures, on(SEAT)).find((id) => id.startsWith('red/City/'))!

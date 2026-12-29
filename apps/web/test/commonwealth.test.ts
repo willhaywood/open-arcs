@@ -137,8 +137,6 @@ describe('what costs a Member their title is said before they do it', () => {
     })
     expect(membersOf(state)).toContain('yellow')
     expect(map(volley('free'))).toContain('Firing at a Free building ends your membership')
-    // It wraps, or its way out would run under the ambitions beside a narrow map.
-    expect(map(volley('free'))).toContain('class="board-hint battle wide"')
     expect(map(volley('blue'))).not.toContain('ends your membership')
   })
 })

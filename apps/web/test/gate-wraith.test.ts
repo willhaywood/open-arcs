@@ -83,11 +83,10 @@ const drawn = (component: unknown, state: GameState, cont: Continue): string =>
   renderToStaticMarkup(createElement(component as ComponentType<Record<string, unknown>>, { state, cont }))
 const draw = (component: unknown, r: RuleResult): string => drawn(component, r.state, namedAsk(r.continue))
 const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'")
-/** The hint bar: its classes, its words, then its buttons. */
-function hint(r: RuleResult): [classes: string, text: string, buttons: string[]] {
-  const [, classes, inside] = /<div class="(board-hint[^"]*)"[^>]*>(.*?)<\/div>/.exec(draw(Board, r))!
+/** The hint bar: its words, then its buttons. */
+function hint(r: RuleResult): [text: string, buttons: string[]] {
+  const [, inside] = /<div class="board-hint[^"]*"[^>]*>(.*?)<\/div>/.exec(draw(Board, r))!
   return [
-    classes!,
     plain(inside!.split('<button')[0]!),
     [...inside!.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, label]) => plain(label!)),
   ]
@@ -112,7 +111,7 @@ describe('the Passages on the map', () => {
   it('start with a gate to click, on the map', () => {
     const r = setUp()
     expect(surfaceFor(r.continue)).toBe('map')
-    expect(hint(r).slice(1)).toEqual(['Placing Passages — click a gate to break it', []])
+    expect(hint(r)).toEqual(['Placing Passages — click a gate to break it', []])
     expect(titles(r)).toContain('Place a Passage on 4-Gate')
   })
 })
@@ -129,14 +128,11 @@ describe('what launches a Catapult that breaks a gate', () => {
     const r = going(ready(1), 1)
     expect(surfaceFor(r.continue)).toBe('map')
     expect(hint(r)).toEqual([
-      'board-hint wide',
       'red. Breaking Gates — break 1-Gate? Your ships stop in the Twisted Passage',
       ['Lose your starport', "Lose yellow's starport", 'Only move there', 'Cancel'],
     ])
-    // For a gate at the foot of the map the bar is over its top edge.
-    expect(hint(going(ready(3), 3))[0]).toBe('board-hint wide top')
     showNames({ factions: SEATS, names: { yellow: 'Alex' } })
-    expect(hint(r)[2]).toContain("Lose Alex's starport")
+    expect(hint(r)[1]).toContain("Lose Alex's starport")
   })
 
   it('names the Slipstream Drive', () => {
@@ -146,7 +142,7 @@ describe('what launches a Catapult that breaks a gate', () => {
     const drive = at.hooks.preludeExtras!(at, 'red', STOP)!.find((a) => a.type === 'campaign/slipstream')!
     const where = on(advance(at, drive, registry), (a) => a['to'] === '1-Gate')
     const r = on(where, (a) => a.type === 'campaign/slipstream-go')
-    expect(hint(r)[2]).toEqual(['Lose the Slipstream Drive', 'Cancel'])
+    expect(hint(r)[1]).toEqual(['Lose the Slipstream Drive', 'Cancel'])
   })
 })
 
@@ -172,7 +168,7 @@ describe('Passage Storms', () => {
     const state = put(broken(), TWISTED_PASSAGE, 'red', 'Ship', 2)
     const r = advance(state, { type: 'campaign/storms', faction: 'red', then: STOP }, registry)
     expect(surfaceFor(r.continue)).toBe('map')
-    expect(hint(r).slice(1)).toEqual(['Passage Storms — click the center to move from it', ['Done moving']])
+    expect(hint(r)).toEqual(['Passage Storms — click the center to move from it', ['Done moving']])
     expect(titles(r)).toContain('Move from the Twisted Passage')
   })
 })
