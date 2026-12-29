@@ -4,7 +4,7 @@
  */
 
 import { campaignOptions, fatesForSeats } from '@arcs/campaign'
-import { applyExternal, encodeAction, startGame } from '@arcs/engine'
+import { RULES_VERSION, applyExternal, encodeAction, startGame } from '@arcs/engine'
 import type { NewGameOptions } from '@arcs/engine'
 import { MemoryStore, handle } from '@arcs/server'
 import { createElement } from 'react'
@@ -139,7 +139,7 @@ describe('what the list says of a game', () => {
     expect(await seen('yellow')).toMatchObject({ turn: 'Your turn', isYourTurn: true })
     const red = await seen('red')
     expect(red).toMatchObject({ turn: "Alex's turn", isYourTurn: false })
-    expect(red.about).toContain('Chapter 1')
+    expect(red.about).toContain('Chapter 1 of 5')
     expect(red.about).not.toContain('Act')
     expect(red.players).toEqual([
       { seat: 'red', name: 'Red', isYou: true },
@@ -155,10 +155,11 @@ describe('what the list says of a game', () => {
     expect(await seen('red')).toMatchObject({ turn: 'Your turn', isYourTurn: true })
   })
 
-  it('says which act a campaign is in, and no chapter before the first', async () => {
+  it('says which act a campaign is in, and that it is being set up before the first chapter', async () => {
     const client = new MultiplayerClient('https://arcs.test')
-    const game = await client.create(campaignOptions({ factions: seats, seed: 5, fates: fatesForSeats(seats) }), seats)
-    expect(summarize(await client.read(game.gameId, 0)).about).toBe('Blighted Reach · Act 1 · ')
+    const newest = { ...campaignOptions({ factions: seats, seed: 5, fates: fatesForSeats(seats) }), rulesVersion: RULES_VERSION }
+    const game = await client.create(newest, seats)
+    expect(summarize(await client.read(game.gameId, 0)).about).toBe('Blighted Reach · Act 1 of 3 · Setup · ')
   })
 
   it('draws the turn, and which one is on screen', () => {

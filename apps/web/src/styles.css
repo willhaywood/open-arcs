@@ -524,6 +524,24 @@ button {
   text-transform: uppercase;
   color: var(--muted);
 }
+/*
+ * "2 of 5", or "2/5" where the bar has little to spare: with two long names on it, the longer form
+ * put the toolbar on a second line. The short one takes no more room than the numbers alone did.
+ */
+.turn-slash {
+  display: none;
+}
+@media (max-width: 1800px) {
+  .turn-meta {
+    letter-spacing: 0.05em;
+  }
+  .turn-of {
+    display: none;
+  }
+  .turn-slash {
+    display: inline;
+  }
+}
 /* Which seat you are, in a joined game. Absent entirely in hotseat — see SeatBadge.tsx. */
 .seat-badge {
   display: inline-flex;
@@ -7589,6 +7607,11 @@ button {
   height: auto;
   margin-left: auto;
 }
+.il-of {
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
 .il-sub {
   display: block;
   margin-top: 4px;
@@ -9361,6 +9384,11 @@ button.portal-secret:hover {
     min-width: 0;
     letter-spacing: 0.06em;
     white-space: normal;
+  }
+  /* On one line from 375px, as a second one would make the bar taller in a joined game. */
+  .turn-meta {
+    font-size: 10px;
+    letter-spacing: 0;
   }
   .toolbar {
     flex: none;

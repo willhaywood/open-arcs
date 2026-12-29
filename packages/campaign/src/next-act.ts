@@ -102,6 +102,9 @@ export function nextAct(state: Pick<GameState, 'act'>): Act {
  */
 export const ACT_THREE_FROM = 33
 
+/** The last act a game's rules have. */
+export const lastAct = (state: Pick<GameState, 'rulesVersion'>): Act => (state.rulesVersion < ACT_THREE_FROM ? 2 : 3)
+
 /**
  * Whether the next act can be played once its fates are chosen: the game's rules have the act, and
  * every player's fate is built for it, or may be played inert under the development option. When
@@ -110,7 +113,7 @@ export const ACT_THREE_FROM = 33
  */
 export function nextActPlayable(state: GameState): boolean {
   const next = nextAct(state)
-  if (next === 3 && state.rulesVersion < ACT_THREE_FROM) return false
+  if (next > lastAct(state)) return false
   const { nextFates, dealUnbuiltFates } = campaignState(state)
   return dealUnbuiltFates || state.factions.every((f) => isBuilt(nextFates[f]!, next, state.rulesVersion))
 }

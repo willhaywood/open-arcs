@@ -35,6 +35,7 @@ import { PlayerBoards } from './components/PlayerBoards.js'
 import { SeatBadge } from './components/SeatBadge.js'
 import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
+import { TurnMeta } from './components/TurnMeta.js'
 import { UpdateRules, offersUpdate } from './components/UpdateRules.js'
 import { Watching } from './components/Watching.js'
 import { YourGames } from './components/YourGames.js'
@@ -212,9 +213,7 @@ export function App(): JSX.Element {
           <span className="board-name">{setupLabel(state.board.name)}</span>
           {/* Was the status panel's heading; the panel itself is gone, the player boards
               along the bottom carry everything else it showed. */}
-          <span className="turn-meta">
-            Act {state.act} · Chapter {state.chapter} · Round {state.round}
-          </span>
+          <TurnMeta state={state} />
           <SeatBadge view={seatView} current={current} onRename={(name) => store.rename(name)} />
           <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
