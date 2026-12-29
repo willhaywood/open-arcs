@@ -5216,9 +5216,11 @@ button {
  * surface at all, so they stay at full strength; only the things that would have been clickable
  * read as unavailable. `inert` on the wrapper is what actually makes them unclickable — this is
  * only how it looks.
+ *
+ * Not the hand: its cards overlap, so a faded one shows the next card and the page through it. It
+ * is solid and darker, as any card that cannot be played is (`.hand-card:not(.playable)`).
  */
 .watching button,
-.watching .hand-card,
 .watching .setup-card {
   opacity: 0.45;
   filter: saturate(0.6);
@@ -6815,8 +6817,9 @@ button {
 }
 .sm-seat-who {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 3px 7px;
 }
 .sm-fate {
   font-family: var(--font-display);
@@ -6999,6 +7002,7 @@ button {
 }
 .sm-side-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: 12px;
@@ -8126,8 +8130,9 @@ button {
 }
 .il-power-cell {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .il-power-nums {
   font-size: 14px;
@@ -8710,6 +8715,13 @@ button {
   font-size: 12px;
   color: var(--text);
 }
+/* The marker and its numbers, which go under a long name together. */
+.il-objective-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
 .il-objective-mark {
   width: 16px;
   height: 16px;
@@ -8717,6 +8729,16 @@ button {
 .il-objective-togo {
   font-style: normal;
   font-size: 11px;
+}
+/* With no room for all three, who scored goes under the ambition and what each player had. */
+@media (max-width: 900px) {
+  .il-ambition-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .il-awards,
+  .il-grand-players {
+    grid-area: 2 / 1 / auto / -1;
+  }
 }
 .gos-fate {
   font-size: 12px;
@@ -9159,14 +9181,12 @@ button {
 /* Joined games: another seat took an action back. Low on the map, clear of the fate banners. */
 .takeback-callouts {
   position: absolute;
-  bottom: 12px;
-  left: 50%;
+  inset: auto 8px 12px;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 .takeback-callout {
@@ -9199,22 +9219,22 @@ button {
   color: #ff9a8f;
 }
 
+/* As wide as the map at most. */
 .fate-callouts {
   position: absolute;
-  top: 10px;
-  left: 50%;
+  inset: 10px 8px auto;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 .fate-callout {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 2px 10px;
   padding: 6px 14px;
   border: 1px solid var(--gold-dim);
   border-left: 4px solid var(--fate-color);
@@ -9226,8 +9246,17 @@ button {
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  white-space: nowrap;
   animation: fate-callout-in 0.35s ease-out;
+}
+/* Who moved and how far, then what for and where that leaves it, which goes under if it must. */
+.fate-callout-part {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.fate-callout-by,
+.fate-callout-left {
+  white-space: nowrap;
 }
 .fate-callout-who {
   color: var(--fate-color);
@@ -10062,6 +10091,12 @@ button.portal-secret:hover {
     width: 100%;
   }
 
+  /* The notices that lie over the map: the cell that places them on a larger screen has no box. */
+  .fate-callouts,
+  .takeback-callouts {
+    grid-area: map;
+  }
+
   /* The chapter's end and the game's: what is side by side goes under when it does not fit. */
   .gos-hero-row,
   .il-award {
@@ -10130,6 +10165,26 @@ button.portal-secret:hover {
   .court-modal-side:not(.fate-side) > .cm-name,
   .draft-reader-side > .cm-name {
     display: none;
+  }
+  /* The chapter's end: the title goes under the chapter's and the act's art. */
+  .draft.interlude {
+    padding-inline: 14px;
+  }
+  .il-head {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .il-head > div {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .il-chapter-art,
+  .il-act-art {
+    width: 130px;
+  }
+  .il-leader-thumb {
+    width: 72px;
   }
 }
 
