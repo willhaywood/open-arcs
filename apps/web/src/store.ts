@@ -40,7 +40,7 @@ import { useSyncExternalStore } from 'react'
 import { Session } from './multiplayer/session.js'
 import type { RenameOutcome } from './multiplayer/client.js'
 import type { SeatView } from './multiplayer/seat.js'
-import { remember, toStartScreen } from './multiplayer/link.js'
+import { keepTold, remember, toStartScreen, toldUpTo } from './multiplayer/link.js'
 import { dismiss } from './multiplayer/notify.js'
 import type { NotifySeat } from './multiplayer/notify.js'
 import { takeBackHistory } from './multiplayer/take-backs.js'
@@ -49,12 +49,13 @@ import type { GameLink } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import type { BotEvent } from './bot-events.js'
-import { ScoringWatch, buildGameHistory, chapterFollows, replayPast, scoringOpen } from './chapter-report.js'
+import { ScoringWatch, betweenActs, buildGameHistory, chapterFollows, replayPast, scoringOpen } from './chapter-report.js'
 import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
 import { gameRegistry } from './registry.js'
 import type { ActEnd, ChapterReport, GameHistory, GamePast } from './chapter-report.js'
+import { pastScreens, placeOf } from './past-screens.js'
 import type { PastScreen } from './past-screens.js'
 
 type Listener = () => void
@@ -72,20 +73,14 @@ export type Interlude =
   /** Campaign: the stop between two acts, where the next act is begun (`GameOverScreen`). */
   | { kind: 'actOver' }
   /** One from earlier in the game, opened again, and the one that was showing, to go back to. */
-  | { kind: 'past'; shown: ChapterScreen | { kind: 'act'; end: ActEnd }; under: Interlude | null }
+  | { kind: 'past'; shown: PastShown; under: Interlude | null }
+
+type PastShown = ChapterScreen | { readonly kind: 'act'; readonly end: ActEnd }
 
 interface ChapterScreen {
   readonly kind: 'chapter'
   readonly report: ChapterReport
   readonly prevState: GameState
-}
-
-/**
- * Campaign: whether the game is stopped between two acts, asked to begin the next. The act's
- * result is read there on the screen the game's end uses.
- */
-export function betweenActs(cont: Continue): boolean {
-  return cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/act-setup')
 }
 
 /** Milliseconds between bot actions — slow enough that each on-board event reads. */
@@ -298,6 +293,7 @@ class GameStore {
       return
     }
     this.clearInterlude()
+    this.noteTold()
     this.emit()
     this.scheduleBot(BOT_PACE * 2)
   }
@@ -312,12 +308,39 @@ class GameStore {
   private past: { options: NewGameOptions; journal: readonly string[]; found: GamePast } | null = null
 
   /** Open a screen from earlier in the game again. The bots wait under it, as under any other. */
-  openPast({ act, chapter }: PastScreen): void {
-    if (this.result === null || this.options === null) return
+  openPast(screen: PastScreen): void {
+    if (screen.chapter === null && screen.act === this.result?.state.act) return this.reopenGameOver()
+    const shown = this.findPast(screen)
+    if (shown === undefined) return
+    this.cancelBotStep()
+    this.openInterlude({ kind: 'past', shown, under: this.interlude?.kind === 'past' ? this.interlude.under : this.interlude })
+  }
+
+  /**
+   * In a joined game, show the last chapter or act to end if it was never closed in this browser:
+   * its player was away, or left with it open. A browser new to the game is not told of what ended
+   * before it came.
+   */
+  private showMissed(gameId: string): void {
+    if (this.result === null) return
+    const last = pastScreens(this.result).at(-1)
+    const shown = last !== undefined && placeOf(last) > (toldUpTo(gameId) ?? Infinity) ? this.findPast(last) : undefined
+    if (shown === undefined) this.noteTold()
+    else this.openInterlude(shown.kind === 'chapter' ? shown : { kind: 'past', shown, under: null })
+  }
+
+  /** In a joined game, remember that all that has ended by now has been shown here. */
+  private noteTold(): void {
+    if (this.session === null || this.result === null) return
+    keepTold(this.session.link.gameId, placeOf(pastScreens(this.result).at(-1)))
+  }
+
+  /** What a screen from earlier in the game showed, or `undefined` if there was no such screen. */
+  private findPast({ act, chapter }: PastScreen): PastShown | undefined {
+    if (this.result === null || this.options === null) return undefined
     const { options, registry } = this
     const { state } = this.result
-    if (chapter === null && act === state.act) return this.reopenGameOver()
-    const find = ({ chapters, ends }: GamePast): Extract<Interlude, { kind: 'past' }>['shown'] | undefined => {
+    const find = ({ chapters, ends }: GamePast): PastShown | undefined => {
       const scored = chapters.find(({ report: r }) => r.act === act && r.chapter === chapter)
       if (scored !== undefined) return { kind: 'chapter', report: scored.report, prevState: scored.from }
       const end = chapter === null ? ends.find((e) => e.state.act === act) : undefined
@@ -332,9 +355,7 @@ class GameStore {
       this.past = { options, journal: state.journal, found }
       shown = find(found)
     }
-    if (shown === undefined) return
-    this.cancelBotStep()
-    this.openInterlude({ kind: 'past', shown, under: this.interlude?.kind === 'past' ? this.interlude.under : this.interlude })
+    return shown
   }
 
   /** Whether every seat is a bot — the interlude auto-dismisses then, so the show keeps rolling. */
@@ -362,12 +383,15 @@ class GameStore {
    * chapter's scoring never bumps the counter and appears inside the game-over history instead
    * of as a second stacked screen.
    */
-  private detectInterlude(prev: RuleResult): boolean {
+  private detectInterlude(prev: RuleResult, remote = false): boolean {
     const next = this.result
     if (next === null) return false
-    // The screen between two acts is left behind once the next act is begun, here or by another client.
+    // The screen between two acts closes as the next act is begun from it. One that another client
+    // began leaves it to be read, as an act that is over.
     if (this.interlude?.kind === 'actOver' && !betweenActs(next.continue)) {
       this.clearInterlude()
+      if (remote) this.openPast({ act: prev.state.act, chapter: null })
+      else this.noteTold()
       this.emit()
     }
     const behind = this.boundaryCrossed(prev, next)
@@ -617,6 +641,7 @@ class GameStore {
         // Adopting a finished game shows its summary, same as loading one.
         if (result.state.isOver) this.openInterlude({ kind: 'gameOver' })
         else if (betweenActs(result.continue)) this.openInterlude({ kind: 'actOver' })
+        else this.showMissed(link.gameId)
       },
       applyRemote: (action) => {
         if (this.result === null) return
@@ -628,7 +653,7 @@ class GameStore {
         this.result = applyExternal(prev, action, this.registry)
         this.emit()
         // Screens show for every client; dismissal is local. Bots are off in joined games.
-        this.detectInterlude(prev)
+        this.detectInterlude(prev, true)
       },
       renamed: (names) => {
         if (this.options === null) return

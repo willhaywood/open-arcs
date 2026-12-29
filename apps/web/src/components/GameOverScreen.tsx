@@ -34,13 +34,13 @@ import { asset } from '../assets.js'
 import { fateArt } from '../campaign-art.js'
 import { fateSheet, grandFulfilled } from '../fates.js'
 import { named, playerName } from '../names.js'
-import { betweenActs, store, useInterlude } from '../store.js'
+import { store, useInterlude } from '../store.js'
 import { colorOf, figureArt, numberText, textOn } from '../theme.js'
 import { FaceArt, faceOf } from './LeaderCardReader.js'
 import { FateReader } from './FateReader.js'
 import { FactionChip, roman } from './ChapterInterlude.js'
 import { havenTold } from './Rumors.js'
-import { campaignOver } from '../chapter-report.js'
+import { betweenActs, campaignOver } from '../chapter-report.js'
 import type { GameHistory } from '../chapter-report.js'
 
 const RESOURCES = ['Material', 'Fuel', 'Weapon', 'Relic', 'Psionic'] as const
@@ -72,8 +72,9 @@ export function GameOverScreen({
     [open, state.journal.length],
   )
 
+  // Keyed by act: another act starts at the top, and this one keeps its place as the next is begun.
   if (it?.kind === 'past') return it.shown.kind === 'act' ? <Summary key={it.shown.end.state.act} {...it.shown.end} past /> : null
-  return open && history !== null ? <Summary state={state} cont={cont} history={history} /> : null
+  return open && history !== null ? <Summary key={state.act} state={state} cont={cont} history={history} /> : null
 }
 
 function Summary({

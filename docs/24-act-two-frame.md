@@ -320,9 +320,9 @@ As built (PR F4):
   and the chapter counter never moves, so `finalChapterReport` now keys on the scoring itself
   (`ambitionWins` is replaced by every scoring and nothing else) instead of the game's end. Act
   I's last chapter had been missing from the screen since the fate choice came after the scoring.
-- **The act's screen** is closed by Begin, here or on another client: the store clears it in
-  `detectInterlude` once the game is no longer between acts. Before that fix an Undo back to the
-  stop found it still open.
+- **The act's screen** is closed by Begin: the store clears it in `detectInterlude` once the game is
+  no longer between acts. Before that fix an Undo back to the stop found it still open. Begun on
+  another client, it stays with only Close (docs/10 section 2cb).
 - **The fate reader in the choice of fate** offers Act II's cards. At the end of Act II the "C"
   fates are shown by name with their reader off, as the reader has no Act III cards. A fate
   kept into Act II under the option still shows its Act I cards in the reader.

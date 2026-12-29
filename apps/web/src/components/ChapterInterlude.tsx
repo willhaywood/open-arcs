@@ -111,7 +111,7 @@ export function ChapterInterlude(): JSX.Element | null {
 
         <footer className="il-foot">
           <button className="il-continue" onClick={() => store.dismissInterlude()}>
-            {past ? 'Close' : `Begin Chapter ${roman(report.chapter + 1)}`}
+            {past ? 'Close' : `Continue to Chapter ${roman(report.chapter + 1)}`}
           </button>
         </footer>
       </div>
