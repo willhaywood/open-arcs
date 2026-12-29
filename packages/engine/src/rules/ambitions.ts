@@ -72,6 +72,9 @@ export const MARKERS: readonly AmbitionMarker[] = [
   { high: 6, low: 3 },
 ]
 
+/** How many chapters a base game has at most. It ends sooner on Power (`performCheckWin`). */
+export const CHAPTERS_IN_GAME = 5
+
 /** The three markers available to declare in a given (1-based) chapter. */
 export function chapterAmbitionable(chapter: number): AmbitionMarker[] {
   const start = Math.max(0, chapter - 1)
@@ -1042,7 +1045,7 @@ function performScore(state: GameState): RuleResult {
 function performCheckWin(state: GameState): RuleResult {
   const threshold = 39 - state.factions.length * 3
   const maxPower = Math.max(...state.factions.map((f) => state.power[f] ?? 0))
-  const finalChapter = state.chapter >= 5
+  const finalChapter = state.chapter >= CHAPTERS_IN_GAME
 
   if (maxPower >= threshold || finalChapter) {
     const level = state.factions.filter((f) => (state.power[f] ?? 0) === maxPower)
@@ -1053,7 +1056,7 @@ function performCheckWin(state: GameState): RuleResult {
     const reason =
       maxPower >= threshold
         ? `${winner} reached ${maxPower} power (threshold ${threshold})${tie}`
-        : `game ended after 5 chapters; ${winner} leads with ${maxPower} power${tie}`
+        : `game ended after ${CHAPTERS_IN_GAME} chapters; ${winner} leads with ${maxPower} power${tie}`
     return {
       state: { ...state, isOver: true, winners: [winner] },
       continue: C.gameOver([winner], reason),

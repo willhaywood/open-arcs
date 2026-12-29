@@ -93,6 +93,7 @@ export {
 } from './rules/standard-actions.js'
 export {
   AmbitionsModule,
+  CHAPTERS_IN_GAME,
   MARKERS,
   AMBITION_STRENGTH,
   PHANTOM_AMBITION,

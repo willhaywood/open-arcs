@@ -20,6 +20,7 @@ import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 
 import { asset } from '../assets.js'
 import { named, playerName } from '../names.js'
+import { chaptersIn } from '../progress.js'
 import { store, useInterlude } from '../store.js'
 import { colorOf, numberText, textOn } from '../theme.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
@@ -64,7 +65,9 @@ export function ChapterInterlude(): JSX.Element | null {
         <header className="il-head">
           <img className="il-chapter-art" src={asset(`game-assets/chapter-${report.chapter}.webp`)} alt="" />
           <div>
-            <h1 className="draft-title">Chapter {roman(report.chapter)}</h1>
+            <h1 className="draft-title">
+              Chapter {roman(report.chapter)} <span className="il-of">of {roman(chaptersIn(report.act))}</span>
+            </h1>
             <span className="il-sub">Ambitions scored</span>
           </div>
           {/* Campaign: the act the chapter is in, as each act counts its chapters from I. */}

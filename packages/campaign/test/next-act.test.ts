@@ -44,6 +44,7 @@ import {
   chapterMarkers,
   fatesForSeats,
   isBuilt,
+  lastAct,
   nextActPlayable,
   resolutionOf,
   withCampaignState,
@@ -511,6 +512,7 @@ describe("Act III, to the campaign's end", () => {
     const { between } = played(3, 11, RULES_VERSION)
     expect(nextActPlayable(between)).toBe(true)
     expect(nextActPlayable({ ...between, rulesVersion: ACT_THREE_FROM - 1 })).toBe(false)
+    expect([lastAct(between), lastAct({ rulesVersion: ACT_THREE_FROM - 1 })]).toEqual([3, 2])
     // Without the option, one fate that is not built ends the game after Act II: a fate kept from it.
     // Every fate is built now, so that is a game begun before the last of them, the Pirate, was.
     const undealt = withCampaignState(between, { dealUnbuiltFates: false })
