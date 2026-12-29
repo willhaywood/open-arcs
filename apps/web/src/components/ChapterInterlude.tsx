@@ -327,16 +327,18 @@ function ObjectiveStrip({ report }: { report: ChapterReport }): JSX.Element | nu
         <span key={o.faction} className="il-power-cell" title={`${playerName(o.faction)}'s objective marker`}>
           <FactionChip faction={o.faction} />
           <span className="il-objective-fate">{o.fate}</span>
-          <img className="il-objective-mark" src={asset('game-assets/icon/objective.webp')} alt="objective" />
-          <span className="il-power-nums">
-            {o.before}
-            {o.after !== o.before ? (
-              <>
-                {' → '}
-                <b className="il-delta">{o.after === 0 ? 'complete' : o.after}</b>
-              </>
-            ) : null}
-            {o.after === 0 ? null : <em className="il-objective-togo"> to go</em>}
+          <span className="il-objective-left">
+            <img className="il-objective-mark" src={asset('game-assets/icon/objective.webp')} alt="objective" />
+            <span className="il-power-nums">
+              {o.before}
+              {o.after !== o.before ? (
+                <>
+                  {' → '}
+                  <b className="il-delta">{o.after === 0 ? 'complete' : o.after}</b>
+                </>
+              ) : null}
+              {o.after === 0 ? null : <em className="il-objective-togo"> to go</em>}
+            </span>
           </span>
         </span>
       ))}

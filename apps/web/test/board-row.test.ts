@@ -78,4 +78,10 @@ describe('the row of player boards', () => {
     expect(rule('.hand-card:hover::after')).toContain('height: 104px')
     expect(styles).not.toMatch(/\.hand-card::after/)
   })
+
+  it('has solid cards while someone else is deciding: they overlap, and would show through', () => {
+    expect(styles).not.toMatch(/\.watching \.hand/)
+    expect(rule('.hand-card:not(.playable)')).toContain('brightness(0.7)')
+    expect(rule('.hand-card:not(.playable)')).not.toContain('opacity')
+  })
 })

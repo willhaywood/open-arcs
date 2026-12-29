@@ -75,15 +75,21 @@ export function FateCallout({ state }: { state: GameState }): JSX.Element | null
             className={`fate-callout${s.left === 0 ? ' done' : ''}`}
             style={{ '--fate-color': colorOf(s.faction) } as CSSProperties}
           >
-            <span className="fate-callout-who">
-              {playerName(s.faction)}
-              {sheet !== undefined ? ` · ${sheet.name}` : ''}
+            <span className="fate-callout-part">
+              <span className="fate-callout-who">
+                {playerName(s.faction)}
+                {sheet !== undefined ? ` · ${sheet.name}` : ''}
+              </span>
+              <span className="fate-callout-by">{s.by < 0 ? numberText(s.by) : `+${s.by}`}</span>
             </span>
-            <span className="fate-callout-by">{s.by < 0 ? numberText(s.by) : `+${s.by}`}</span>
-            <span className="fate-callout-why">{named(s.why)}</span>
-            {/* Progress made, as the board's band counts it. */}
-            <span className="fate-callout-left">
-              {sheet?.start !== undefined ? `${numberText(sheet.start - s.left)}/${sheet.start}` : objectiveProgress(s.left)}
+            <span className="fate-callout-part">
+              <span className="fate-callout-why">{named(s.why)}</span>
+              {/* Progress made, as the board's band counts it. */}
+              <span className="fate-callout-left">
+                {sheet?.start !== undefined
+                  ? `${numberText(sheet.start - s.left)}/${sheet.start}`
+                  : objectiveProgress(s.left)}
+              </span>
             </span>
           </div>
         )
