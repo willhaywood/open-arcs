@@ -401,6 +401,58 @@ describe('Imperial Officers: Imperial ships moved alone', () => {
     expect(campaignState(r.state).escorting).toBe(false)
   })
 
+  describe('on a later leg of a mixed run', () => {
+    /** Yellow's `own` ships and both Imperial ships at the gate, asked how many go to `beyond`. */
+    const mixed = (own: number): { r: RuleResult; gate: SystemId; beyond: SystemId } => {
+      const { state, planet, gate, beyond } = launchpad(2, true)
+      const start = adding(state, planet, 'yellow', 'Ship', own)
+      let r = run(start, { type: 'action/move-ships', faction: 'yellow', from: planet, to: gate, count: own, then: STOP })
+      r = choose(r, 'Bring 2 Imperial ships')
+      const onward = asked(r).find((a) => a.type === 'action/move-more' && a['to'] === beyond)!
+      return { r: advance(r.state, onward, registry), gate, beyond }
+    }
+
+    it('the holder may send its Imperial ships on alone, and leave their own at the gate', () => {
+      const { r, gate, beyond } = mixed(2)
+      expect(labels(r)).toEqual([
+        `Continue 2 ships to ${beyond}`,
+        `Continue 1 ship to ${beyond} (leave 1 behind)`,
+        'Only Imperial ships',
+        'Stop here',
+      ])
+      const many = choose(r, 'Only Imperial ships')
+      expect(labels(many)).toEqual([`Continue 2 ships to ${beyond}`, `Continue 1 ship to ${beyond} (leave 1 behind)`, 'Stop here'])
+      const on = choose(many, `Continue 1 ship to ${beyond} (leave 1 behind)`)
+      expect(piecesAt(on.state, beyond, 'empire', 'Ship')).toHaveLength(1)
+      expect(piecesAt(on.state, beyond, 'yellow', 'Ship')).toEqual([])
+      expect(piecesAt(on.state, gate, 'empire', 'Ship')).toHaveLength(1)
+      expect(piecesAt(on.state, gate, 'yellow', 'Ship')).toHaveLength(2)
+      // The run is theirs from here: the next leg is of the one that went.
+      const next = asked(on).find((a) => a.type === 'action/move-more')
+      expect((next?.['group'] as string[]).map((id) => parseFigureId(id).color)).toEqual(['empire'])
+    })
+
+    it('a run of one ship, asked no "how many?", is asked with the Imperial ships it brings', () => {
+      const { r, gate, beyond } = mixed(1)
+      expect(labels(r)).toEqual(['Bring 2 Imperial ships', 'Bring 1 Imperial ship', 'No Imperial ships', 'Only Imperial ships'])
+      const on = choose(choose(r, 'Only Imperial ships'), `Continue 2 ships to ${beyond}`)
+      expect(piecesAt(on.state, beyond, 'empire', 'Ship')).toHaveLength(2)
+      expect(piecesAt(on.state, gate, 'yellow', 'Ship')).toHaveLength(1)
+    })
+
+    it('a regent without the card is not offered it, nor the holder once the Imperial ships are dropped', () => {
+      const { r } = mixed(2)
+      const given = { ...r.state, courtCards: move(r.state.courtCards, IMPERIAL_OFFICERS, CourtPile.secured('red')) }
+      const { gate, beyond } = mixed(2)
+      const own = piecesAt(r.state, gate, 'yellow', 'Ship')
+      const along = piecesAt(r.state, gate, 'empire', 'Ship')
+      const onward: Action = { type: 'action/move-more', faction: 'yellow', to: beyond, group: own, escort: along, then: STOP }
+      expect(labels(run(r.state, onward))).toContain('Only Imperial ships')
+      expect(labels(run(given, onward))).not.toContain('Only Imperial ships')
+      expect(labels(run(r.state, { ...onward, escort: [] }))).not.toContain('Only Imperial ships')
+    })
+  })
+
   it('an Outlaw\'s gate ends the run; a rival regent\'s does not', () => {
     const { state, planet, gate } = launchpad(2, true)
     const go = (s: GameState): RuleResult =>

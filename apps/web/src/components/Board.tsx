@@ -474,6 +474,10 @@ interface SeedButton {
   readonly to?: number | null
 }
 
+/** Empath's Vision's reroll of the number die, where it is offered. */
+const visionButton = (actions: readonly Action[], type: string): SeedButton[] =>
+  actions.filter((a) => a.type === type).map((a) => ({ label: 'Roll again', title: String(a['label']), answer: a }))
+
 /**
  * Campaign: the Naturalist's Seed, for the hint bar: the roll, with a button for each cluster that
  * an agent of theirs comes back from the Court to change it to. Where agents on several Court cards
@@ -513,6 +517,7 @@ export function seedBar(cont: Continue, to: number | null): { text: string; butt
           : { label, title: `Return an agent from the Court: cluster ${cluster}`, to: cluster }
       }),
       ...(nothing === undefined ? [] : [{ label: String(nothing['label']), answer: nothing }]),
+      ...visionButton(cont.actions, 'campaign/seed-reroll'),
     ],
   }
 }
@@ -555,6 +560,7 @@ export function angerBar(cont: Continue, to: number | null): { text: string; but
           ? { label: `${String(ways[0]!['resource'])} for cluster ${cluster}`, title: String(ways[0]!['label']), answer: ways[0]! }
           : { label: `Spend for cluster ${cluster}`, title: `Spend a resource as Psionic: cluster ${cluster}`, to: cluster }
       }),
+      ...visionButton(cont.actions, 'campaign/anger-reroll'),
     ],
   }
 }
@@ -1491,6 +1497,10 @@ export function Board({ state, cont }: Props): JSX.Element {
   // And whether they spend a Psionic to prevent the Blight Crises in the systems the map marks.
   const prevents = cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'campaign/blight-prevent') : []
   const spared = (prevents[0]?.['spared'] as readonly string[] | undefined) ?? []
+  // Campaign: a Golem spent in the Prelude is declined, which leaves it spent, or its Cancel gives
+  // it back. Both are drawn, the decline first (`caretaker.ts`).
+  const ways = cont.kind === 'ask' ? cont.actions.filter((a) => a.type === 'action/skip' || a.type === 'action/back') : []
+  const golemBack = ways.length > 1 ? ways.find((a) => a.type === 'action/back') : undefined
   const riflesOut =
     cont.kind === 'ask' && rifles.map.size > 0
       ? cont.actions.find((a) => a.type === 'battle/cancel' || isWayOut(a))
@@ -1998,10 +2008,15 @@ export function Board({ state, cont }: Props): JSX.Element {
         </div>
       ) : handMode.kind === 'farseers' ? (
         <div className="board-hint">
-          Farseers — press Discard on cards below ({handMode.picked.length} picked)
+          Farseers — discard any cards below ({handMode.picked.length} picked)
           <button className="hint-out" onClick={() => store.apply(handMode.done)}>
             {String(handMode.done['label'] ?? 'Done')}
           </button>
+          {handMode.back !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(handMode.back!)}>
+              {String(handMode.back['label'] ?? 'Cancel')}
+            </button>
+          ) : null}
         </div>
       ) : handMode.kind === 'place' ? (
         <div className="board-hint">
@@ -2034,7 +2049,7 @@ export function Board({ state, cont }: Props): JSX.Element {
             ? !boardRepairs
               ? 'Protector Golem — click a damaged ship to repair it'
               : repairs.length > 0
-                ? 'Protector Golem — click a damaged ship, or a damaged piece on a Flagship board, to repair it'
+                ? 'Protector Golem — click a damaged ship or Flagship piece'
                 : 'Protector Golem — click a damaged piece on a Flagship board to repair it'
             : `${droning ? 'Repair Drones' : unstable ? 'Unstable Protector' : 'Repair'} — ${
                 !boardRepairs
@@ -2046,6 +2061,11 @@ export function Board({ state, cont }: Props): JSX.Element {
           {repairOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(repairOut)}>
               {String(repairOut['label'] ?? 'Cancel')}
+            </button>
+          ) : null}
+          {golemBack !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(golemBack)}>
+              {String(golemBack['label'])}
             </button>
           ) : null}
         </div>
@@ -2206,7 +2226,7 @@ export function Board({ state, cont }: Props): JSX.Element {
                       : placeType === 'campaign/golem-warrior'
                         ? outrageIn.length > 0
                           ? `Warrior Golem — click a system. Outrage in ${outrageIn.join(', ')}`
-                          : 'Warrior Golem — click a system to destroy every damaged ship in it'
+                          : 'Warrior Golem — click a system to destroy its damaged ships'
                         : placeType === 'campaign/blight-speaker-replenish' || placeType === 'campaign/replenish'
                           ? `Replenish your fleet — click any system to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                           : placeType === 'campaign/blight-speaker-spawn'
@@ -2253,6 +2273,11 @@ export function Board({ state, cont }: Props): JSX.Element {
           {voxOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(voxOut)}>
               {String(voxOut['label'] ?? 'Skip')}
+            </button>
+          ) : null}
+          {golemBack !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(golemBack)}>
+              {String(golemBack['label'])}
             </button>
           ) : null}
         </div>
@@ -2302,6 +2327,11 @@ export function Board({ state, cont }: Props): JSX.Element {
           {moveOut !== undefined ? (
             <button className="hint-out" onClick={() => store.apply(moveOut)}>
               {String(moveOut['label'] ?? 'Cancel')}
+            </button>
+          ) : null}
+          {golemBack !== undefined ? (
+            <button className="hint-out" onClick={() => store.apply(golemBack)}>
+              {String(golemBack['label'])}
             </button>
           ) : null}
         </div>

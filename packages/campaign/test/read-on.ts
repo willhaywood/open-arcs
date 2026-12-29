@@ -20,8 +20,8 @@ export function readOn(result: RuleResult, registry: RuleRegistry): RuleResult {
     if (ask.kind !== 'ask') return next
     const on = ask.actions.find((a) => a.type === EVENT_CONTINUE)
     if (on === undefined) return next
-    // Planet-Eater Loose's roll as it is secured, which is no event's, may be rolled again.
-    if (ask.actions.length !== 1 && campaignState(next.state).step?.kind !== 'subdue') {
+    // The dice may be rolled again with Empath's Vision, and nothing else is offered.
+    if (ask.actions.some((a) => a !== on && !a.type.endsWith('-reroll'))) {
       throw new Error('a stop offers something besides going on')
     }
     next = applyExternal(next, on, registry)

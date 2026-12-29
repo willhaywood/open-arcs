@@ -12,6 +12,7 @@ import {
   BLIGHT_HUNGER,
   BLIGHT_PANIC,
   BLIGHT_REAPERS,
+  EMPATHS_VISION,
   CourtPile,
   Location,
   ResourceSlot,
@@ -166,6 +167,19 @@ describe('Anger, on the hint bar', () => {
       text: 'Anger: cluster 2, spending',
       buttons: [{ label: 'Fuel' }, { label: 'Relic' }, { label: 'Back', to: null }],
     })
+  })
+
+  it("has Empath's Vision's reroll as a button of its own", () => {
+    const state = table()
+    const vision: GameState = {
+      ...state,
+      lores: { red: [...(state.lores['red'] ?? []), EMPATHS_VISION] },
+      declared: [{ ambition: 'Empath', marker: { high: 5, low: 3 } }] as unknown as GameState['declared'],
+    }
+    const r = angry(2, vision)
+    expect(surfaceFor(r.continue)).toBe('map')
+    expect(buttons(board(r))).toEqual(['Strike cluster 2', 'Roll again'])
+    expect(buttons(board(answered(r, (a) => a.type === 'campaign/anger-reroll')))).not.toContain('Roll again')
   })
 
   it('leads to the event panel, which says who used it and what Blight Hunger took, with no event dice', () => {

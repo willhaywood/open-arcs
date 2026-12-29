@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   BACK,
+  CourtPile,
   Location,
   RULES_VERSION,
   ResourceSlot,
@@ -181,6 +182,51 @@ describe('Cancel on an action taken from the pip menu', () => {
       expect(ask(built.continue).prompt).toBe('red — Prelude')
       expect(buys(built).some((a) => a['resource'] === 'Material')).toBe(false)
       expect(built.state.beforePurchase).toBeUndefined()
+    })
+
+    describe('a Guild card discarded for its Prelude action', () => {
+      const FARSEERS = 'bc17'
+      /** A card discarded to place 3 ships in a system its holder controls. */
+      const SHIP_PLACER = 'bc13'
+      const holding = (card: string, more: (s: GameState) => GameState = (s) => s): RuleResult => {
+        const at = prelude().state
+        const s = more({ ...at, courtCards: move(at.courtCards, card, CourtPile.secured('red')) })
+        return advance(s, { type: 'turn/prelude', faction: 'red', suit: 'Mobilization', pips: 2 }, registry)
+      }
+      const cardIn = (s: GameState, card: string): boolean => contentsOf(s.courtCards, CourtPile.secured('red')).includes(card)
+      const use = (r: RuleResult, ability: string): RuleResult =>
+        advance(r.state, offered(r, (a) => a.type === 'turn/prelude-guild' && a['ability'] === ability, ability), registry)
+
+      it('comes back from Farseers, whatever was picked, until the hand is changed', () => {
+        const at = holding(FARSEERS)
+        const asking = use(at, 'farseers')
+        expect(cardIn(asking.state, FARSEERS)).toBe(false)
+        const picked = advance(asking.state, offered(asking, (a) => a.type === 'turn/farseers-pick', 'a card'), registry)
+        for (const r of [asking, picked]) {
+          const back = advance(r.state, cancelOf(r), registry)
+          expect(back.state).toEqual(at.state)
+          expect(back.continue).toEqual(at.continue)
+        }
+      })
+
+      it('comes back from the ships it would place, before the system is picked', () => {
+        const at = holding(SHIP_PLACER)
+        const asking = use(at, 'ships')
+        expect(cardIn(asking.state, SHIP_PLACER)).toBe(false)
+        const back = advance(asking.state, cancelOf(asking), registry)
+        expect(back.state).toEqual(at.state)
+        const placed = advance(asking.state, offered(asking, (a) => a.type === 'turn/ships-place', 'a system'), registry)
+        expect(placed.state.beforePurchase).toBeUndefined()
+        expect(cardIn(placed.state, SHIP_PLACER)).toBe(false)
+      })
+
+      it('in a recorded game stays discarded', () => {
+        const at = holding(FARSEERS)
+        const { cancelable: _, ...recorded } = offered(at, (a) => a['ability'] === 'farseers', 'farseers')
+        const asking = advance(at.state, recorded as Action, registry)
+        expect(asking.state.beforePurchase).toBeUndefined()
+        expect(ask(asking.continue).actions.some((a) => a.type === BACK)).toBe(false)
+      })
     })
 
     it('keeps the old Cancel in a recorded game, whose purchase carries no mark', () => {

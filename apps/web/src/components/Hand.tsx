@@ -70,7 +70,7 @@ export type HandMode =
       provokes: readonly Action[]
     }
   | { kind: 'mulligan'; draw: Action; keep: Action }
-  | { kind: 'farseers'; done: Action; picked: readonly string[] }
+  | { kind: 'farseers'; done: Action; picked: readonly string[]; back: Action | undefined }
   // Campaign: the card The Young Light or The Prodigal One is placed for, and the way back to the
   // Prelude (`young-light.ts`).
   | { kind: 'place'; name: string; back: Action | undefined }
@@ -90,7 +90,7 @@ export function modeOf(cont: Continue): HandMode {
   if (draw !== undefined && keep !== undefined) return { kind: 'mulligan', draw, keep }
   const done = find('turn/farseers-done')
   if (done !== undefined) {
-    return { kind: 'farseers', done, picked: (done['picked'] as readonly string[]) ?? [] }
+    return { kind: 'farseers', done, picked: (done['picked'] as readonly string[]) ?? [], back: find('action/back') }
   }
   const placing = find('campaign/place-discard')
   if (placing !== undefined) {

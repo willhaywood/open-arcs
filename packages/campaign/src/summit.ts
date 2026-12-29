@@ -162,15 +162,29 @@ const cardIn = (state: GameState, slot: number): string | undefined =>
 const agentsOn = (state: GameState, faction: FactionId, slot: number): FigureId[] =>
   contentsOf(state.figures, Location.court(slot)).filter((id) => parseFigureId(id).color === faction)
 
-/** The token of `resource` in `faction`'s slots that is cheapest to raid, and what it would cost. */
+/**
+ * The rules version from which a Summit gives a resource kept on a card, the Pirate Hoard's or the
+ * Well of Empathy's. Under the older rules it gave those in slots alone, and a game played under
+ * those keeps that so its journal replays (`RULES_VERSION`).
+ */
+export const GIVES_FROM_CARDS_FROM = 62
+
+/**
+ * The token of `resource` `faction` may give that is cheapest to raid, and what it would cost: one
+ * in their slots, or one a card keeps for them to spend as their own, at the card's raid cost.
+ */
 function cheapest(state: GameState, faction: FactionId, resource: Resource): { token: string; keys: number } | undefined {
+  const isOne = (token: string): boolean => isResourceToken(token) && parseResourceToken(token).resource === resource
   let best: { token: string; keys: number } | undefined
   for (const slot of slotsOf(state, faction)) {
-    for (const token of contentsOf(state.resources, slot)) {
-      if (parseResourceToken(token).resource !== resource) continue
-      const keys = slotKeys(slot)
-      if (best === undefined || keys < best.keys) best = { token, keys }
-    }
+    const token = contentsOf(state.resources, slot).find(isOne)
+    if (token !== undefined && (best === undefined || slotKeys(slot) < best.keys)) best = { token, keys: slotKeys(slot) }
+  }
+  if (state.rulesVersion < GIVES_FROM_CARDS_FROM) return best
+  // A frozen resource is not theirs to spend, and the Merchant League's is offered apart.
+  const own = state.hooks.alsoSpendable?.(state, faction) ?? []
+  for (const { token, keys } of state.hooks.alsoRaidable?.(state, faction) ?? []) {
+    if (own.includes(token) && isOne(token) && (best === undefined || keys < best.keys)) best = { token, keys }
   }
   return best
 }
@@ -730,9 +744,10 @@ function favorsFrom(state: GameState, holder: FactionId, rival: FactionId): numb
 /**
  * What a forced Negotiation action costs in Favors: "By default, each Negotiation action you
  * force costs 1 Favor", and "forcing you to give a resource ... costs Favors equal to its raid
- * cost" (p16-17). A resource's raid cost is its slot's; the cheapest slot holding one is used. So
- * does a Guild card, by Guild Negotiations, and a Golem, by Knowledge Set Free. A consent it needs
- * from another player is paid for apart, with one of that player's own Favors (`performForce`).
+ * cost" (p16-17). A resource's raid cost is its slot's, or the card's it is kept on, and the
+ * cheapest is used. A Guild card costs its raid cost too, by Guild Negotiations, and so does a
+ * Golem, by Knowledge Set Free. A consent it needs from another player is paid for apart, with one
+ * of that player's own Favors (`performForce`).
  */
 export function forceCost(state: GameState, item: SummitItem): number {
   if (item.kind === 'guild') return courtCard(item.card).keys ?? 1

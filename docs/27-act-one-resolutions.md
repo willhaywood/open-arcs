@@ -301,8 +301,8 @@ take it, and discard the card.
 - **Self-scrap** is checked when the card would resolve, its Crisis or its secure: with its Golem
   gone the card leaves the row to the scrap, agents home and the slot refilled.
 - **When Secured** takes the Golem where Stone-Speakers would: onto the Hearth for its holder,
-  else to an open slot. *Default:* with no room it is flipped Awake and not taken, as
-  Stone-Speakers does.
+  else to an open slot. With none open the player makes room for it, and may discard it, before the
+  card is scrapped (from rules version 62; before it the Golem was flipped Awake and not taken).
 - **The steps.** The Golems go to the Hearth by `move`, as they are Sleeping. The scrapped Golems
   go to a scrap pile whose name does not begin `golem:` (which `golemGate` would read as a gate),
   and `golemsInPlay` leaves it out.

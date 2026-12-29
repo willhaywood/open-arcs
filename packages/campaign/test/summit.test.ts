@@ -12,7 +12,9 @@ import {
   Continue as C,
   CourtPile,
   Location,
+  PIRATE_HOARD,
   ResourceSlot,
+  WELL_OF_EMPATHY,
   advance,
   applyExternal,
   contentsOf,
@@ -21,7 +23,9 @@ import {
   move,
   parseFigureId,
   parseResourceToken,
+  register,
   replayGame,
+  slotKeys,
   slotsInCourt,
   slotsOf,
   startGame,
@@ -35,7 +39,9 @@ import {
   COUNCIL_SLOT,
   DEAL_LIMIT,
   Favors,
+  HOARD,
   TRUST,
+  WELL,
   campaignOptions,
   campaignRegistry,
   campaignState,
@@ -48,7 +54,7 @@ import {
   withCampaignState,
 } from '../src/index.js'
 import type { SummitItem } from '../src/index.js'
-import { holds } from '../src/summit.js'
+import { GIVES_FROM_CARDS_FROM, holds } from '../src/summit.js'
 import { actOneOver, atActTwo } from './act-one.js'
 
 const SEATS: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -808,6 +814,45 @@ describe('the Negotiation actions', () => {
       expect(askedOf(waiting)).toBe('blue')
       expect(asked(waiting).every((a) => a.type.startsWith('resources/arrange'))).toBe(true)
       expect(held(settled(waiting).state, 'blue')).toHaveLength(4)
+    })
+
+    describe('a resource kept on a card', () => {
+      /** Yellow with `n` of a type on the Pirate Hoard or Well of Empathy, and `slots` in slots. */
+      const kept = (card: string, pile: string, r: Resource, n: number, slots: readonly Resource[] = []): GameState => {
+        const state = holding(table(), 'yellow', slots)
+        let resources = state.resources.contents.has(pile) ? state.resources : register(state.resources, pile)
+        for (const token of supplyOf(resources, r).slice(-n)) resources = move(resources, token, pile)
+        return { ...state, resources, lores: { ...state.lores, yellow: [card] }, rulesVersion: GIVES_FROM_CARDS_FROM }
+      }
+      const gift = (state: GameState, r: Resource): SummitItem | undefined =>
+        itemsFrom(state, 'yellow', 'blue').find((i) => i.kind === 'resource' && i.resource === r)
+
+      it('may be given: what the Pirate Hoard holds, and the Psionic on the Well of Empathy', () => {
+        for (const [card, pile, r] of [[PIRATE_HOARD, HOARD, 'Fuel'], [WELL_OF_EMPATHY, WELL, 'Psionic']] as const) {
+          const state = holding(kept(card, pile, r, 2), 'blue', [])
+          const draft = choose(dealing(state, 'yellow', 'blue'), `yellow gives blue ${r}`)
+          // A second of the type may go in the same deal.
+          const both = choose(draft, `yellow gives blue ${r}`)
+          expect(labels(both)).not.toContain(`yellow gives blue ${r}`)
+          const done = choose(choose(both, 'Offer the deal to blue'), 'Accept the deal')
+          expect(contentsOf(done.state.resources, pile)).toEqual([])
+          expect(held(done.state, 'blue')).toEqual([r, r])
+        }
+      })
+
+      it('is forced at the card\'s raid cost, or a cheaper slot\'s', () => {
+        const onCard = owed(kept(PIRATE_HOARD, HOARD, 'Fuel', 1), 'red', 'yellow', 3)
+        const costOf = (state: GameState): number | undefined =>
+          forcedFrom(state, 'red', 'yellow').find(({ item }) => item.kind === 'resource' && item.resource === 'Fuel')?.cost
+        expect(costOf(onCard)).toBe(2)
+        const inSlot = owed(kept(PIRATE_HOARD, HOARD, 'Fuel', 1, ['Fuel']), 'red', 'yellow', 3)
+        expect(costOf(inSlot)).toBe(Math.min(2, slotKeys(ResourceSlot.citySlot('yellow', 0))))
+      })
+
+      it('stays on it under the older rules', () => {
+        expect(gift(kept(PIRATE_HOARD, HOARD, 'Fuel', 1), 'Fuel')).toBeDefined()
+        expect(gift({ ...kept(PIRATE_HOARD, HOARD, 'Fuel', 1), rulesVersion: GIVES_FROM_CARDS_FROM - 1 }, 'Fuel')).toBeUndefined()
+      })
     })
 
     it('never gives what is in the Imperial Trust', () => {

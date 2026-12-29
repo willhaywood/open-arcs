@@ -11,7 +11,7 @@
  */
 
 import { campaignOptions, fatesForSeats } from '@arcs/campaign'
-import { CardLocation, applyExternal, contentsOf, startGame } from '@arcs/engine'
+import { CardLocation, CourtPile, advance, applyExternal, contentsOf, move, startGame } from '@arcs/engine'
 import type { Action, Continue, FactionId, GameState, NewGameOptions, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -101,6 +101,24 @@ describe("the hand's ways out", () => {
     // Each card in the hand wears a Discard button, for that card and not the Guild card.
     const fan = renderToStaticMarkup(createElement(Hand, { state: r.state, cont: ask }))
     expect(fan.match(/<button class="play-btn">Discard<\/button>/g)).toHaveLength(hand.length)
+  })
+
+  it('Farseers has its Cancel beside its Done, whatever is picked', () => {
+    const { state } = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry)
+    const held = { ...state, courtCards: move(state.courtCards, 'bc17', CourtPile.secured('red')) }
+    const menu = advance(held, { type: 'turn/prelude', faction: 'red', suit: 'Aggression', pips: 1 }, registry)
+    const take = (r: RuleResult, is: (a: Action) => boolean): RuleResult => {
+      if (r.continue.kind !== 'ask') throw new Error('not at a question')
+      return applyExternal(r, r.continue.actions.find(is)!, registry)
+    }
+    const asking = take(menu, (a) => a['ability'] === 'farseers')
+    const picked = take(asking, (a) => a.type === 'turn/farseers-pick')
+    for (const r of [asking, picked]) {
+      expect(surfaceFor(r.continue)).toBe('hand')
+      const buttons = hintButtons(renderToStaticMarkup(createElement(Board, { state: r.state, cont: r.continue })))
+      expect(buttons).toHaveLength(2)
+      expect(buttons[1]).toBe('Cancel')
+    }
   })
 
   it('the lead, with cards to lead, reads as the lead and carries its Pass', () => {

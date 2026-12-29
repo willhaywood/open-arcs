@@ -42,6 +42,7 @@ import {
   BLIGHT_SOCIETY,
   Continue as C,
   CourtPile,
+  EMPATHS_VISION,
   Location,
   SPORE_GUIDES,
   clusterPlaces,
@@ -49,6 +50,7 @@ import {
   courtCard,
   hasGuild,
   hasLore,
+  loreActive,
   loyalSuits,
   move,
   parseFigureId,
@@ -280,14 +282,30 @@ export function performSeed(state: GameState, action: Action): RuleResult {
   if (!hasGuild(state, faction, SPORE_GUIDES)) throw new Error(`${faction} does not hold Spore Guides`)
   const [rolled, rng] = roll(state.rng, 6)
   const next = said({ ...state, rng }, `${faction} rolled ${rolled} for Seed (Spore Guides)`)
-  return { state: next, continue: seedAsk(next, faction, rolled, rolled, underWay(action['then'] as Action)) }
+  return { state: next, continue: seedAsk(next, faction, rolled, rolled, underWay(action['then'] as Action), true) }
+}
+
+/** Empath's Vision: the number die is rolled again, once, before an agent is spent on it. */
+function performSeedReroll(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const [rolled, rng] = roll(state.rng, 6)
+  const next = said({ ...state, rng }, `${faction} rolled ${rolled} for Seed again (Empath's Vision)`)
+  return { state: next, continue: seedAsk(next, faction, rolled, rolled, action['then'] as Action) }
 }
 
 /**
  * Where the Blight goes in the cluster the roll now names, or an agent back from the Court to
- * change it. Nothing is placed only where every system of the cluster has Blight.
+ * change it. Nothing is placed only where every system of the cluster has Blight. A `fresh` roll
+ * may be rolled again with Empath's Vision.
  */
-function seedAsk(state: GameState, faction: FactionId, rolled: number, cluster: number, then: Action): Continue {
+function seedAsk(
+  state: GameState,
+  faction: FactionId,
+  rolled: number,
+  cluster: number,
+  then: Action,
+  fresh = false,
+): Continue {
   const clear = clearIn(state, cluster)
   const places: Action[] = clear.map((system) => ({
     type: 'campaign/seed-place',
@@ -321,7 +339,11 @@ function seedAsk(state: GameState, faction: FactionId, rolled: number, cluster: 
   const now = cluster === rolled ? `you rolled ${rolled}` : `you rolled ${rolled}, now ${cluster}`
   const what =
     clear.length === 0 ? `Every system of cluster ${cluster} has Blight` : `Place a damaged Blight in cluster ${cluster}`
-  return C.ask(faction, [...places, ...changes, ...nothing], `Seed: ${now}. ${what}`)
+  const reroll: Action[] =
+    fresh && loreActive(state, faction, EMPATHS_VISION)
+      ? [{ type: 'campaign/seed-reroll', faction, then, label: "Empath's Vision: roll the number die again" }]
+      : []
+  return C.ask(faction, [...places, ...changes, ...nothing, ...reroll], `Seed: ${now}. ${what}`)
 }
 
 /** An agent comes back from the Court, and the roll is a cluster further on or back. */
@@ -400,6 +422,8 @@ export function perform(state: GameState, action: Action): RuleResult | undefine
       return performSeedPlace(state, action)
     case 'campaign/seed-change':
       return performSeedChange(state, action)
+    case 'campaign/seed-reroll':
+      return performSeedReroll(state, action)
     case 'campaign/seed-nothing':
       return performSeedNothing(state, action)
     default:

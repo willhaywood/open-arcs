@@ -485,6 +485,7 @@ const MAP = [
   'campaign/seed-place',
   'campaign/seed-change',
   'campaign/seed-nothing',
+  'campaign/seed-reroll',
   /*
    * Campaign: the Blight Speaker's cards for Act III. Harvest's damaged Blight is a system pick
    * (`blight-cards.ts`). Anger's roll is the hint bar's, with a Psionic for the clusters beside it,
@@ -493,6 +494,7 @@ const MAP = [
   'campaign/reap',
   'campaign/anger-go',
   'campaign/anger-change',
+  'campaign/anger-reroll',
   // Campaign: whether Blight Society's holder spends a Psionic to prevent the Blight Crises where
   // their ships are. The map marks those systems (`event-step.ts`), and the hint bar asks.
   'campaign/blight-prevent',
@@ -806,14 +808,14 @@ const SUMMIT = [
 
 /**
  * Campaign: an event's stops, one after the dice, after each Blight Crisis, after each Fate Crisis
- * and after each Court Crisis (`EventStop`). And Planet-Eater Loose's dice as it is secured, which
- * Empath's Vision may roll again.
+ * and after each Court Crisis (`EventStop`). And Planet-Eater Loose's dice as it is secured.
  *
- * But for that, the one option is to go on, and a button would carry it anywhere. What the surface
- * is for is the step itself: what was rolled, what the Blight dealt and to whom, what the card did.
- * So it is a panel beside the board, which stays in view and marks where the step happened.
+ * But for rolling the dice again with Empath's Vision, the one option is to go on, and a button
+ * would carry it anywhere. What the surface is for is the step itself: what was rolled, what the
+ * Blight dealt and to whom, what the card did. So it is a panel beside the board, which stays in
+ * view and marks where the step happened.
  */
-const EVENT = ['campaign/event-continue', 'campaign/planet-eater-reroll']
+const EVENT = ['campaign/event-continue', 'campaign/event-reroll', 'campaign/planet-eater-reroll']
 
 /**
  * What the bottom band's AskStrip draws as a row of labelled buttons.

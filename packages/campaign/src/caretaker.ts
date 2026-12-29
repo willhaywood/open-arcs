@@ -52,6 +52,7 @@
  */
 
 import {
+  BACK,
   Continue as C,
   CourtPile,
   GOLEM_BEACON,
@@ -60,11 +61,13 @@ import {
   RESOURCES,
   ResourceSlot,
   STONE_SPEAKERS,
+  cancelable,
   colorWord,
   contentsOf,
   destroyedHome,
   gain,
   hasLore,
+  isCancelable,
   lorePool,
   metric,
   move,
@@ -331,6 +334,22 @@ export function golemRoom(state: GameState, faction: FactionId): string {
   return openSlots(state.resources, slotsOf(state, faction))[0] ?? ResourceSlot.overflow(faction)
 }
 
+/**
+ * The rules version from which a player with no open slot may make room for a Golem an Unstable
+ * card or Stone-Speakers gives them. Under the older rules they did not take it, and a game played
+ * under those keeps that so its journal replays (`RULES_VERSION`).
+ */
+export const ROOM_FOR_A_GOLEM_FROM = 62
+
+/**
+ * Where a Golem goes that `faction` takes from the Court: `golemRoom`, as in a Summit. Undefined
+ * with no open slot under the older rules, where it is not taken.
+ */
+export function golemTakenTo(state: GameState, faction: FactionId): string | undefined {
+  const to = golemRoom(state, faction)
+  return to === ResourceSlot.overflow(faction) && state.rulesVersion < ROOM_FOR_A_GOLEM_FROM ? undefined : to
+}
+
 /** A Golem as the table sees it: a Sleeping one shows only that it sleeps. */
 export const golemSeen = (state: Pick<GameState, 'ext'>, golem: string): string =>
   isAwake(state, golem) ? `the Awake ${golemName(golem)}` : 'a Sleeping Golem'
@@ -489,19 +508,25 @@ export const CARETAKER_ACT_ONE: FateAct = {
 export function golemPreludes(state: GameState, faction: FactionId, then: Action): readonly Action[] | undefined {
   const awake = golemsHeld(state, faction).filter((g) => isAwake(state, g))
   if (awake.length === 0) return undefined
-  return awake.map((golem) => ({
-    type: 'campaign/golem-spend',
-    faction,
-    golem,
-    then,
-    label: `Spend the ${golemName(golem)}`,
-  }))
+  return awake.map((golem) =>
+    cancelable({
+      type: 'campaign/golem-spend',
+      faction,
+      golem,
+      then,
+      label: `Spend the ${golemName(golem)}`,
+    }),
+  )
 }
 
 /**
  * Spend an Awake Golem in the Prelude. It flips Sleeping and is released, for `settleGolems` to
  * place before anything else happens; in Act I the Caretaker advances whether or not its action is
  * taken; and then the player is asked about its action.
+ *
+ * That question has two ways out. "Don't take its action" leaves the Golem spent. The Cancel gives
+ * it back, where the option carried the mark (`cancel.ts` in the engine): the position before the
+ * spending is kept, and with it where the Golem was and the Caretaker's marker.
  */
 export function performGolemSpend(
   state: GameState,
@@ -521,15 +546,31 @@ export function performGolemSpend(
   )
   const keeper = next.act === 1 ? caretaker(next) : undefined
   if (keeper !== undefined) next = advance(next, keeper, FOR_A_GOLEM_SPENT, `${faction} spending a Golem`)
-  return { state: next, continue: golemActionAsk(next, faction, golem, then) }
+  if (isCancelable(action)) next = { ...next, beforePurchase: state }
+  return { state: next, continue: golemActionAsk(next, faction, golem, then, isCancelable(action)) }
 }
 
-/** The Golem's action, as the choices it offers, and declining it. */
-function golemActionAsk(state: GameState, faction: FactionId, golem: string, then: Action): Continue {
+/** The Golem's action, as the choices it offers, declining it, and the Cancel that unspends it. */
+function golemActionAsk(state: GameState, faction: FactionId, golem: string, then: Action, unspent: boolean): Continue {
   const options = golemOptions(state, faction, golemKind(golem), then)
   if (options.length === 0) return C.then(then)
   const decline: Action = { type: 'action/skip', faction, then, label: `Don't take its action` }
-  return C.ask(faction, [...options, decline], `${golemName(golem)} — take its action?`)
+  const ways = unspent ? [...options.map(cancelable), decline, unspend(faction, then)] : [...options, decline]
+  return C.ask(faction, ways, `${golemName(golem)} — take its action?`)
+}
+
+const unspend = (faction: FactionId, then: Action): Action => ({ type: BACK, faction, then: cancelable(then), label: 'Cancel' })
+
+/**
+ * The Seeker's launch asks how many ships go before any has, so its way out is the Cancel too,
+ * where the launch carries the mark. Any other run's "Stop here" stands.
+ */
+export function withLaunchCancel(action: Action, result: RuleResult): RuleResult {
+  const c = result.continue
+  if (c.kind !== 'ask' || !isCancelable(action)) return result
+  const cancel = unspend(action['faction'] as FactionId, action['then'] as Action)
+  const actions = c.actions.map((a) => (a.type === 'action/skip' ? cancel : a))
+  return { ...result, continue: { ...c, actions } }
 }
 
 function golemOptions(state: GameState, faction: FactionId, kind: GolemKind, then: Action): Action[] {
@@ -741,6 +782,7 @@ export function performSeek(state: GameState, action: Action): RuleResult {
       to: action['to'] as SystemId,
       group,
       ...(flagship !== undefined && own.length > 0 ? { withFlagship: true } : {}),
+      ...(isCancelable(action) ? { cancelable: true } : {}),
       then: action['then'] as Action,
     }),
   }

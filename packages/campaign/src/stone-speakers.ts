@@ -10,16 +10,18 @@
  * Ending the turn drops whatever the turn was going on to and ends it once the dice are done.
  *
  * Readings, each in docs/23 section 23:
- *   - The Golems taken go onto the Golem Hearth, which always has room. A Golem keeps its face.
+ *   - The Golems taken go onto the Golem Hearth, which always has room. Any other holder of this
+ *     card takes each into an open slot, and with none makes room for it first. A Golem keeps its
+ *     face.
  *   - "Any Golems" is the holder's choice: one at a time, until they take no more.
  *   - Both dice are rolled, as for an Event: the event die decides, and the number die gives the
  *     cluster a Court Crisis such as Blight Looms acts on. Edicts rolled do nothing.
  */
 
-import { Continue as C, STONE_SPEAKERS, hasGuild, move, openSlots, slotsOf } from '@arcs/engine'
+import { Continue as C, ResourceSlot, STONE_SPEAKERS, hasGuild, move, overflowThen } from '@arcs/engine'
 import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
 
-import { HEARTH, golemName, golemsHeld, hasHearth, isAwake } from './caretaker.js'
+import { HEARTH, golemName, golemTakenTo, golemsHeld, isAwake } from './caretaker.js'
 import { RollForCrises } from './events.js'
 
 const said = (state: GameState, ...lines: string[]): GameState => ({ ...state, log: [...state.log, ...lines] })
@@ -59,11 +61,6 @@ export function performStoneEnd(state: GameState, action: Action): RuleResult {
   return offerTakes(said(state, `${faction} ended their turn with Stone-Speakers`), faction, true)
 }
 
-/** Where a taken Golem goes: the Golem Hearth, or for a holder without it, an empty slot. */
-function destination(state: GameState, faction: FactionId): string | undefined {
-  return hasHearth(state, faction) ? HEARTH : openSlots(state.resources, slotsOf(state, faction))[0]
-}
-
 /** What the table can see of a Golem: a Sleeping one does not show which it is. */
 const face = (state: GameState, golem: string): string =>
   isAwake(state, golem) ? `Awake ${golemName(golem)}` : 'Sleeping Golem'
@@ -71,7 +68,7 @@ const face = (state: GameState, golem: string): string =>
 /** "Take any Golems from Rivals": each rival's Golems, one at a time, until no more. */
 function offerTakes(state: GameState, faction: FactionId, first: boolean): RuleResult {
   const roll = RollForCrises(faction, EndTurn(faction))
-  const to = destination(state, faction)
+  const to = golemTakenTo(state, faction)
   const options: Action[] =
     to === undefined
       ? []
@@ -105,12 +102,20 @@ export function performStoneTake(state: GameState, action: Action): RuleResult {
   const from = action['from'] as FactionId
   const golem = action['golem'] as string
   if (from === faction || !golemsHeld(state, from).includes(golem)) throw new Error(`${from} does not have the ${golem}`)
-  const to = destination(state, faction)
+  const to = golemTakenTo(state, faction)
   if (to === undefined) throw new Error(`${faction} has no room for a Golem`)
   const seen = face(state, golem)
   const next = said(
     { ...state, resources: move(state.resources, golem, to) },
     `${faction} took ${from}'s ${seen} with Stone-Speakers${to === HEARTH ? ', onto the Golem Hearth' : ''}`,
   )
+  // With no slot open they make room for it before they choose another.
+  if (to === ResourceSlot.overflow(faction)) {
+    return { state: next, continue: overflowThen(next, faction, { type: 'campaign/stone-more', faction }) }
+  }
   return offerTakes(next, faction, false)
 }
+
+/** Room made for the last Golem taken: whether to take another. */
+export const performStoneMore = (state: GameState, action: Action): RuleResult =>
+  offerTakes(state, action['faction'] as FactionId, false)
