@@ -346,18 +346,16 @@ export function PlayerBoards({
         picks={flagshipPicks(cont, active)}
         sow={sowPicks(cont, active)}
       />
-      <div className="mini-boards">
-        {others.map((f) => (
-          <MiniBoard
-            key={f}
-            state={state}
-            board={read(state, f)}
-            onEmpire={onEmpire}
-            picks={flagshipPicks(cont, f)}
-            sow={sowPicks(cont, f)}
-          />
-        ))}
-      </div>
+      {others.map((f) => (
+        <MiniBoard
+          key={f}
+          state={state}
+          board={read(state, f)}
+          onEmpire={onEmpire}
+          picks={flagshipPicks(cont, f)}
+          sow={sowPicks(cont, f)}
+        />
+      ))}
       {empire ? <EmpireSheet state={state} onClose={() => setEmpire(false)} /> : null}
     </div>
   )

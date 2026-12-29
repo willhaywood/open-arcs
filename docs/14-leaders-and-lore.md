@@ -254,7 +254,9 @@ and it is worth recording how, because the constraint is not obvious:
   down the card it is safe to pan depends on how wide the board is: the full board (378px) sees a
   quarter of the card and could pan to 35%, a mini (~200px) sees nearly half and can pan to 6%. A
   single value for both dragged the card's name band up into the minis' tallies. They are pinned
-  to the top, which is safe at any width.
+  to the top, which was safe until the boards of a four-player campaign grew tall and narrow and
+  the printed rules came into view. So the art is never drawn narrower than 430px, where its top
+  half is 300px tall and a board is less.
 - **The acting player, bounded by height.** `background-size: auto 196%` scales the card so its
   top 51% is exactly the panel's height (1 / 0.51), and `center top` shows precisely that. This
   holds at any panel height, so unlike the width-driven crop it cannot drift if the board is
@@ -270,10 +272,19 @@ here — the `boards` grid area is sized by the grid's `1fr` track, never by the
 (The row still spans the full track even though the boards are now centred within it, which is
 what the query wants to know: how much room is available, not how much is currently used.)
 
-The thresholds are measured, not guessed. With every portrait shown the row needs 1002px at three
-players and 1272px at four; the queries sit at 1040px and 1310px, leaving headroom for a long lore
-name widening a board. Two thresholds are needed because a fourth player adds a whole board rather
-than just a panel, hence the `p3` / `p4` class on the row.
+The thresholds are measured, not guessed, over 198 saves with the players' names as long as they
+go. With every portrait shown the row needs:
+
+| Players | Base game | Threshold | Campaign | Threshold |
+| --- | --- | --- | --- | --- |
+| 2 | 771px | 780px | 821px | 830px |
+| 3 | 1051px | 1060px | 1191px | 1200px |
+| 4 | 1359px | 1360px | 1525px | 1530px |
+
+Each count needs its own because another player adds a whole board rather than just a panel, hence
+the `p2` / `p3` / `p4` class on the row. A campaign needs more because each board also has the fate,
+the standing with the Empire and the titles. What else gives way in a narrow row is in docs/10
+section 2bb.
 
 **The panel carries no caption.** It had one at first, and it truncated: the longest leader names
 ("Feastbringer" needs 101px in a 75px panel, "Quartermaster" more) are single words with no break

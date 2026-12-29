@@ -2045,8 +2045,9 @@ button {
    and it oscillates — you can never reach the buttons. This strip extends the hit area down
    past the resting position so hover survives the lift. The parent's scale applies to it
    too, so 90px covers 135px of travel against the 120px lift. The lateral overhang covers
-   the fan's outer cards, which un-rotate as they rise and so pull their edges inward. */
-.hand-card::after {
+   the fan's outer cards, which un-rotate as they rise and so pull their edges inward.
+   Only on a raised card: at rest the strips hung past the window's foot and the page scrolled. */
+.hand-card:hover::after {
   content: '';
   position: absolute;
   left: -14px;
@@ -2350,7 +2351,7 @@ button {
   opacity: 0.4;
 }
 .pb-hand.mini {
-  margin-left: 7px;
+  margin-left: 4px;
 }
 .pb-hand.mini .pb-hand-art {
   width: 10px;
@@ -2391,7 +2392,7 @@ button {
 }
 .pb-supply.mini {
   gap: 7px;
-  margin-left: 7px;
+  margin-left: 4px;
 }
 .pb-supply.mini .pb-sup-art.ship {
   width: 17px;
@@ -2409,11 +2410,6 @@ button {
   flex-direction: column;
   gap: 5px;
 }
-.mini-boards {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-}
 .pboard.mini {
   padding: 6px 8px 7px;
   gap: 5px;
@@ -2423,6 +2419,9 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+.pboard.mini .pb-head {
+  column-gap: 6px;
 }
 /*
  * Campaign: where a player stands with the Empire. Imperial purple for the First Regent, the same
@@ -3432,12 +3431,9 @@ button {
       "boards boards boards boards";
     grid-template-rows: minmax(0, 1fr) 96px auto;
   }
-  /* Four player boards will not fit side by side; let the row scroll instead of crushing. */
+  /* Below about 1000px four player boards do not fit side by side, and the row scrolls. */
   .player-boards {
     overflow-x: auto;
-  }
-  .mini-boards {
-    flex: 0 0 auto;
   }
   .pb-name-text.long {
     max-width: 110px;
@@ -4210,6 +4206,11 @@ button {
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
+/* On a board, a name wider than the board goes onto a second line. */
+.pb-guilds .pb-guild-name {
+  text-align: left;
+  white-space: normal;
+}
 .pb-guild-suit {
   width: 13px;
   height: 13px;
@@ -4696,18 +4697,18 @@ button {
 /*
  * Rivals: a wash, bounded by width.
  *
- * Under `cover` the art scales to the board's *width*, so how far down the card it is safe to pan
- * depends on how wide the board is — and a mini (~200px) sees nearly half the card, leaving almost
- * no room to move. Pinned to the top, which is safe at any width; a first attempt panned to 30%
- * here and dragged the card's name band up into the tallies. The scrim is heavy on purpose: this
- * is decoration behind a dense readout, and the readout wins.
+ * The art is as wide as the board, and never under 430px, where its top half, the illustration, is
+ * 300px tall and a board is less: at the width of a narrow, tall board the rules below it showed.
+ * Pinned to the top; a first attempt panned to 30% here and dragged the card's name band up into
+ * the tallies. The scrim is heavy on purpose: this is decoration behind a dense readout, and the
+ * readout wins.
  */
 .pboard.mini.has-portrait {
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0)),
-    linear-gradient(180deg, rgba(9, 11, 16, 0.88) 0%, rgba(9, 11, 16, 0.93) 100%),
-    var(--portrait-art);
-  background-size: auto, auto, cover;
+    var(--rival-wash, linear-gradient(180deg, rgba(9, 11, 16, 0.88) 0%, rgba(9, 11, 16, 0.93) 100%)),
+    var(--rival-wash, var(--portrait-art));
+  background-size: auto, auto, max(100%, 430px) auto;
   background-position: center, center, center top;
   background-repeat: no-repeat;
 }
@@ -4762,48 +4763,103 @@ button {
   );
 }
 /*
- * Rival portraits are opt-in on width — see the media queries below. Hidden rather than not
+ * Rival portraits are opt-in on width — see the container queries below. Hidden rather than not
  * rendered so the whole thing is one CSS decision; the component is cheap and stateless.
  */
 .pb-portrait.mini {
-  display: none;
+  display: var(--rival-portrait, none);
   width: 54px;
   margin: -4px -6px -5px 0;
 }
 /*
- * Rival portraits, once the row can pay for them.
+ * Rival portraits, once the row can pay for them, and what gives way when it cannot pay for less.
  *
- * Measured rather than guessed: with every portrait shown the row needs 1002px at 3 players and
- * 1272px at 4, so these are those numbers plus headroom for a long lore name widening a board.
- * Below the threshold the rivals keep the wash, which costs no width at all. The two counts need
- * separate thresholds because a fourth player adds a whole board, not just a panel.
+ * Measured rather than guessed, over 198 saved games with long names: the boards of four players go
+ * no narrower than 1359px with every portrait shown, and 1525px in a campaign, whose boards say
+ * more. Of three, 1051px and 1191px; of two, 771px and 821px. Below its threshold a row's rivals
+ * keep the wash, which costs no width at all. Each count of players needs a threshold of its own
+ * because another player adds a whole board, not just a panel.
  */
 @container boards (min-width: 780px) {
-  .player-boards.p2 .pb-portrait.mini {
-    display: block;
-  }
-  .player-boards.p2 .pboard.mini.has-portrait {
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0));
+  .player-boards.p2:not(:has(.pb-standing)) .pboard {
+    --rival-portrait: block;
+    --rival-wash: none;
   }
 }
-@container boards (min-width: 1040px) {
-  .player-boards.p3 .pb-portrait.mini {
-    display: block;
-  }
-  /* The panel replaces the wash rather than joining it. */
-  .player-boards.p3 .pboard.mini.has-portrait {
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0));
+@container boards (min-width: 830px) {
+  .player-boards.p2 .pboard {
+    --rival-portrait: block;
+    --rival-wash: none;
   }
 }
-@container boards (min-width: 1310px) {
-  .player-boards.p4 .pb-portrait.mini {
-    display: block;
-  }
-  .player-boards.p4 .pboard.mini.has-portrait {
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0));
+@container boards (min-width: 1060px) {
+  .player-boards.p3:not(:has(.pb-standing)) .pboard {
+    --rival-portrait: block;
+    --rival-wash: none;
   }
 }
-
+@container boards (min-width: 1200px) {
+  .player-boards.p3 .pboard {
+    --rival-portrait: block;
+    --rival-wash: none;
+  }
+}
+@container boards (min-width: 1360px) {
+  .player-boards.p4:not(:has(.pb-standing)) .pboard {
+    --rival-portrait: block;
+    --rival-wash: none;
+  }
+}
+@container boards (min-width: 1530px) {
+  .player-boards.p4 .pboard {
+    --rival-portrait: block;
+    --rival-wash: none;
+  }
+}
+/*
+ * Narrower than that, a fate's objective has what is left on its line, so that the width goes to
+ * the boards with the most cards and the row stays low.
+ */
+@container boards (max-width: 1530px) {
+  .player-boards.p4 .pb-fband-obj {
+    width: 0;
+  }
+}
+/* Then a long name is cut shorter. */
+@container boards (max-width: 1370px) {
+  .pb-name-text.long {
+    min-width: 48px;
+  }
+}
+/* Then a board's first line goes onto two. The acting player's board is the tallest as a rule, so
+   its line is drawn closer, to be no longer than its slots are, */
+@container boards (max-width: 1330px) {
+  .player-boards.p4:has(.pb-standing) .pb-head {
+    flex-wrap: wrap;
+    gap: 3px 6px;
+  }
+  .player-boards.p4:has(.pb-standing) :is(.pb-supply, .pb-hand) {
+    margin-left: 4px;
+  }
+}
+@container boards (max-width: 1180px) {
+  .pb-head,
+  .pb-mini-foot {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+  .pb-head {
+    column-gap: 6px;
+  }
+  .pb-supply,
+  .pb-hand {
+    margin-left: 4px;
+  }
+  /* and last the acting player's portrait goes: the name on the board opens the same reader. */
+  .player-boards.p4 .pb-portrait {
+    display: none;
+  }
+}
 
 /*
  * The two-player rival, in the ambition boxes it was dealt to.
@@ -9017,6 +9073,8 @@ button {
   min-width: 0;
 }
 .pb-fband-name {
+  flex: none;
+  white-space: nowrap;
   color: var(--gold);
   font-family: var(--font-display);
   font-size: 11px;
@@ -9024,15 +9082,19 @@ button {
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+/* Cut to one line as a long name is (`.pb-name-text.long`), and for its reason: a line that cannot
+   break would hold the board as wide as the whole sentence. */
 .pb-fband-obj {
   flex: 1 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
   font-size: 10.5px;
   font-style: italic;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-all;
 }
 .pb-fband-left {
   color: var(--gold);
@@ -9687,8 +9749,7 @@ button.portal-secret:hover {
   }
   /* The boards one under another, each the full width. The leader's or the fate's name on a board
      opens what its portrait does, which is what makes the room. */
-  .player-boards,
-  .mini-boards {
+  .player-boards {
     flex-flow: column;
     overflow: visible;
   }
@@ -9701,7 +9762,8 @@ button.portal-secret:hover {
     gap: 6px;
   }
   .pb-fband-obj {
-    white-space: normal;
+    display: block;
+    word-break: normal;
   }
 
   /* The fan fits its row, however many cards are in it. */
