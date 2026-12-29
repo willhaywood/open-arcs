@@ -113,6 +113,11 @@ describe("the hand's ways out", () => {
     }
     const asking = take(menu, (a) => a['ability'] === 'farseers')
     const picked = take(asking, (a) => a.type === 'turn/farseers-pick')
+    // A card picked is tagged on the fan, and no longer a choice. The rest are, and have no tag.
+    const fan = renderToStaticMarkup(createElement(Hand, { state: picked.state, cont: picked.continue }))
+    expect(fan.match(/class="hand-card picked"/g)).toHaveLength(1)
+    expect(fan.match(/<span class="hand-picked">Picked<\/span>/g)).toHaveLength(1)
+    expect(fan.match(/class="hand-card playable"/g)).toHaveLength(contentsOfHand(picked.state, 'red').length - 1)
     for (const r of [asking, picked]) {
       expect(surfaceFor(r.continue)).toBe('hand')
       const buttons = hintButtons(renderToStaticMarkup(createElement(Board, { state: r.state, cont: r.continue })))

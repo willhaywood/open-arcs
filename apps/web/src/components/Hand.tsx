@@ -189,6 +189,7 @@ export function Hand({ state, cont }: Props): JSX.Element | null {
             }}
           >
             <CardFace cardId={cardId} />
+            {picked ? <span className="hand-picked">Picked</span> : null}
             {playable ? (
               <div className="card-plays">
                 {plays.map((a, j) => (
