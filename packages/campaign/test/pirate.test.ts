@@ -10,6 +10,7 @@ import {
   Continue as C,
   CourtPile,
   Location,
+  MATERIAL_CARTEL,
   PIRATE_FLEET,
   PIRATE_HOARD,
   RAIDER_EXOSUITS,
@@ -614,6 +615,18 @@ describe('steals that reach the Hoard', () => {
     expect(countResource(r.state.resources, slotsOf(r.state, 'yellow'), 'Psionic')).toBe(0)
   })
 
+  it('a Cartel, from version 63', () => {
+    const stolen = (rulesVersion: number): Resource[] => {
+      let state = stripped(pirate(), 'red')
+      state = filled(given(stripped(state, 'yellow'), 'yellow', 'Material'), 'red', 'Fuel')
+      state = { ...state, rulesVersion, courtCards: move(state.courtCards, MATERIAL_CARTEL, CourtPile.secured('red')), current: 'red' }
+      const cartel = { ability: 'cartel', card: MATERIAL_CARTEL, rival: 'yellow', resource: 'Material' }
+      const r = advance(state, { type: 'turn/prelude-guild', faction: 'red', suit: 'Aggression', pips: 1, ...cartel })
+      expect(countResource(r.state.resources, slotsOf(r.state, 'yellow'), 'Material')).toBe(0)
+      return hoardTokens(r.state, 'red').map((t) => parseResourceToken(t).resource)
+    }
+    expect([stolen(RULES_VERSION), stolen(62)]).toEqual([['Material'], []])
+  })
 })
 
 describe('whole games with a Pirate', () => {

@@ -532,10 +532,14 @@ const MAP = [
    * Campaign: the Gate Wraith (`gate-wraith.ts`). The gate for the first Passage is a system pick.
    * What launches a Catapult that breaks a gate is lost with it, so it is asked, on the hint bar
    * with the board in view. Passage Storms' moves are a move's own, with Done moving on that bar.
+   * And after a move out of the Twisted Passage, whether Empath's Vision rolls the event die again,
+   * on that bar with the exits marked on the map.
    */
   'campaign/passage-place',
   'campaign/launch',
   'campaign/storms-done',
+  'campaign/exit-reroll',
+  'campaign/exit-keep',
 ]
 
 /** The action phase, grouped by the card or pip each option comes from. */

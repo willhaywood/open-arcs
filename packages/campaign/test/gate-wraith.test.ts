@@ -10,6 +10,7 @@ import {
   CATAPULT_OVERDRIVE,
   CLAIMS_OF_NOBILITY,
   CourtPile,
+  EMPATHS_VISION,
   Location,
   PASSAGE_STORMS,
   ResourceSlot,
@@ -33,6 +34,7 @@ import {
   place,
   recordRulesVersion,
   register,
+  rng,
   slotsOf,
   startGame,
   system,
@@ -353,6 +355,49 @@ describe('Breaking Gates & Placing Passages', () => {
     expect([...new Set(next.map((a) => a['to']))].sort()).toEqual([...exits(one.state)].sort())
   })
 
+  describe("by Sprinter Drives' further move from a starport", () => {
+    const CATAPULT = 'Catapult from your starport, lose it, and break 1-Gate'
+    const PLAIN = 'Move to 1-Gate and stop there, breaking nothing'
+    /** Three ships moved out of the gate to the planet with the starport, where the card asks. */
+    const arrived = (rulesVersion?: number): RuleResult => {
+      const base = put(put(broken(), '1-Arrow', 'red', 'Starport'), '1-Gate', 'red', 'Ship', 3)
+      const swift = { ...base, lores: { ...base.lores, red: [CATAPULT_OVERDRIVE, SPRINTER_DRIVES] } }
+      return going(rulesVersion === undefined ? swift : { ...swift, rulesVersion }, 'red', '1-Gate', '1-Arrow', 3)
+    }
+    const from = (r: RuleResult): unknown[] => [...new Set(actions(r).filter((a) => a.type === 'action/lore-sprint').map((a) => a['from']))]
+
+    it('asks what launches it, with no way back from a move already made', () => {
+      const ask = chose(arrived(), 'Sprint 3 ships on to 1-Gate — and further')
+      expect(labels(ask)).toEqual([CATAPULT, PLAIN])
+      const r = chose(ask, CATAPULT)
+      expect(stopped(r)).toBe(true)
+      expect(r.state.board.broken).toEqual([FIRST, '1-Gate'])
+      expect([inCenter(r.state, 'red'), inSystem(r.state, '1-Arrow', 'red', 'Starport')]).toEqual([3, 0])
+      expect(r.state.loreUsedThisTurn).toContain(SPRINTER_DRIVES)
+    })
+
+    it('goes on to the ships still behind, where they stand', () => {
+      const ask = chose(arrived(), 'Sprint 1 ship on to 1-Gate — and further')
+      const r = chose(ask, CATAPULT)
+      expect([inCenter(r.state, 'red'), inSystem(r.state, '1-Arrow', 'red')]).toEqual([1, 2])
+      expect(from(r)).toEqual(['1-Arrow'])
+      // The starport is gone, and the gate, so theirs is a plain move by the Passage.
+      const more = answered(r, (a) => a['label'] === 'Sprint 2 ships on to 7-Gate')
+      expect([inCenter(more.state, 'red'), stopped(more)]).toEqual([3, true])
+      // Stopping there instead breaks nothing, and the two behind may yet break it.
+      const plain = chose(ask, PLAIN)
+      expect([inSystem(plain.state, '1-Gate', 'red'), plain.state.board.broken]).toEqual([1, [FIRST]])
+      expect(from(plain)).toEqual(['1-Arrow'])
+      expect(labels(chose(plain, 'Sprint 2 ships on to 1-Gate — and further'))).toEqual([CATAPULT, PLAIN])
+    })
+
+    it('was a plain move in an older game', () => {
+      const r = chose(arrived(62), 'Sprint 3 ships on to 1-Gate')
+      expect(stopped(r)).toBe(true)
+      expect([inSystem(r.state, '1-Gate', 'red'), r.state.board.broken]).toEqual([3, [FIRST]])
+    })
+  })
+
   it('is no Catapult for ships that bring Blight, which move into the gate and break nothing', () => {
     const tended = { ...put(ready(), '1-Arrow', 'blights', 'Blight'), damaged: [], lores: { red: [CATAPULT_OVERDRIVE, BLIGHT_SOCIETY] } }
     const asks = going(tended, 'red', '1-Arrow', '1-Gate')
@@ -421,6 +466,68 @@ describe('Passages & The Twisted Passage', () => {
     const into = going(home, 'yellow', '4-Arrow', TWISTED_PASSAGE)
     expect(inCenter(into.state, 'yellow')).toBe(1)
     expect(into.state.rng).toEqual(home.rng)
+  })
+
+  describe("the die a move out rolls, and Empath's Vision", () => {
+    /** Two of yellow's ships in the center, with the card and Empath declared. */
+    const seeing = (seed = 1, rulesVersion?: number): GameState => {
+      const state = put(broken(table(), 'Hex'), TWISTED_PASSAGE, 'yellow', 'Ship', 2)
+      return {
+        ...state,
+        ...(rulesVersion === undefined ? {} : { rulesVersion }),
+        rng: rng(seed),
+        lores: { ...state.lores, yellow: [EMPATHS_VISION] },
+        declared: [{ ambition: 'Empath', marker: { high: 5, low: 3 }, by: 'blue' }] as unknown as GameState['declared'],
+      }
+    }
+    const out = (state: GameState, count = 2): RuleResult => going(state, 'yellow', TWISTED_PASSAGE, '2-Hex', count)
+    const AGAIN = "Empath's Vision: roll the event die again"
+
+    it('is rolled again once, if the mover chooses', () => {
+      const showed = new Set<string>()
+      for (let seed = 1; seed <= 12; seed++) {
+        const state = seeing(seed)
+        const ask = out(state)
+        const first = dieAt(ask.state)
+        expect([asked(ask), labels(ask)]).toEqual(['yellow', [AGAIN, `Keep ${first}`]])
+        const kept = chose(ask, `Keep ${first}`)
+        expect([stopped(kept), dieAt(kept.state)]).toEqual([true, first])
+        expect(kept.state.rng).toEqual(ask.state.rng)
+        const rolled = chose(ask, AGAIN)
+        expect(stopped(rolled)).toBe(true)
+        expect(rolled.state.rng).not.toEqual(ask.state.rng)
+        expect(said(ask.state, rolled.state)).toEqual([
+          `yellow rolled the event die again (Empath's Vision): the Twisted Passage leads to ${dieAt(rolled.state)} planets now`,
+        ])
+        showed.add(`${first} ${dieAt(rolled.state)}`)
+      }
+      expect(showed.size).toBeGreaterThan(3)
+    })
+
+    it('is asked of nobody without the card in play, nor in an older game', () => {
+      expect(stopped(out({ ...seeing(), declared: [] }))).toBe(true)
+      const rival = seeing()
+      expect(stopped(out({ ...rival, lores: { blue: [EMPATHS_VISION] } }))).toBe(true)
+      expect(stopped(out(seeing(1, 62)))).toBe(true)
+      // Nor of a move in, which rolls nothing.
+      const home = put(seeing(), '4-Arrow', 'yellow')
+      expect(stopped(going(home, 'yellow', '4-Arrow', TWISTED_PASSAGE))).toBe(true)
+    })
+
+    it('comes before Sprinter Drives, and again as the ship left behind goes', () => {
+      const state = put(seeing(), '4-Arrow', 'yellow', 'Ship', 2)
+      const swift = { ...state, lores: { yellow: [EMPATHS_VISION, SPRINTER_DRIVES] } }
+      // Into the center, and one of the two on out of it by the card.
+      const into = going(swift, 'yellow', '4-Arrow', TWISTED_PASSAGE, 2)
+      const one = chose(into, 'Sprint 1 ship on to 3-Hex')
+      expect(labels(one)[0]).toBe(AGAIN)
+      const r = chose(one, AGAIN)
+      const sprints = actions(r).filter((a) => a.type === 'action/lore-sprint')
+      expect([...new Set(sprints.map((a) => a['to']))].sort()).toEqual([...exits(r.state)].sort())
+      const last = answered(r, (a) => a.type === 'action/lore-sprint')
+      expect(labels(last)[0]).toBe(AGAIN)
+      expect(stopped(chose(last, AGAIN))).toBe(true)
+    })
   })
 
   it('is a gate: a Catapult into it goes on to the exits, unless a Rival or Blight ends it there', () => {

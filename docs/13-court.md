@@ -221,7 +221,7 @@ mechanic, and the printed card is the authority (the same lesson as the p14 trop
 
 | Cards | Ability |
 | --- | --- |
-| Mining Interest, Shipping Interest | fill every open resource slot with Material / Fuel |
+| Mining Interest, Shipping Interest | fill every open resource slot with Material / Fuel, stealing once the supply is out |
 | Material Cartel, Fuel Cartel | take that one resource off a rival (their Prelude line; the supply claim and the scoring discard below are passive) |
 | Admin / Construction / Spacing / Arms Union | take a played card of that suit into your hand |
 | Gatekeepers | a ship at every gate |

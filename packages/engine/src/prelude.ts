@@ -110,8 +110,8 @@ export type GuildPrelude =
   | { kind: 'farseers'; card: string }
   /** Mining / Shipping Interest: fill every open slot with one resource type. */
   | { kind: 'fill-slots'; card: string; resource: Resource }
-  /** A Cartel: steal its one resource from a rival. */
-  | { kind: 'cartel'; card: string; rival: FactionId; resource: Resource }
+  /** A Cartel: steal its one resource from a rival, named as Silver Tongues' is. */
+  | { kind: 'cartel'; card: string; rival: FactionId; resource: Resource; token?: string; from?: string }
   /** The four Unions: take a card of their suit out of a played pile. */
   | { kind: 'take-played'; card: string; taken: string; from: FactionId }
   /** Gatekeepers: a ship at every gate. */
@@ -216,6 +216,29 @@ export function stealableResources(state: GameState, thief: FactionId, rival: Fa
     out.push({ resource, token, from })
   }
   return out
+}
+
+/**
+ * The rules version from which a Cartel and an Interest steal as Silver Tongues does, from the
+ * places a mode keeps resources outside the slots too (`RuleHooks.alsoStealable`). Under 62 they
+ * took from the slots alone. A game begun then keeps that, so its journal replays
+ * (`RULES_VERSION`).
+ */
+export const CARDS_STEAL_FROZEN_FROM = 63
+
+/** What a Cartel or an Interest of `thief`'s may steal of the one resource it names, by rival. */
+export function stealableOf(
+  state: GameState,
+  thief: FactionId,
+  resource: Resource,
+): (StealableResource & { readonly rival: FactionId })[] {
+  return state.factions
+    .filter((rival) => rival !== thief)
+    .flatMap((rival) =>
+      stealableResources(state, thief, rival)
+        .filter((o) => o.resource === resource && (o.token === undefined || state.rulesVersion >= CARDS_STEAL_FROZEN_FROM))
+        .map((o) => ({ rival, ...o })),
+    )
 }
 
 /**
@@ -391,14 +414,7 @@ export function guildPreludes(state: GameState, faction: FactionId): GuildPrelud
   for (const [cartel, resource] of CARTELS) {
     const card = held(cartel)
     if (card === undefined) continue
-    for (const rival of state.factions) {
-      if (rival === faction) continue
-      if (hasGuild(state, rival, SWORN_GUARDIANS)) continue
-      if (keepersTrustBars(state, rival, faction, resource)) continue
-      if (spendable(state, rival).includes(resource)) {
-        out.push({ kind: 'cartel', card, rival, resource })
-      }
-    }
+    for (const taking of stealableOf(state, faction, resource)) out.push({ kind: 'cartel', card, ...taking })
   }
 
   // The Unions — take a played card of their suit out of the round.

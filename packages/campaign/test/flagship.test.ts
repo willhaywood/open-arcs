@@ -2497,6 +2497,32 @@ describe('lore and a Flagship', () => {
       expect(stopped(answered(arrived(older, planet, gate), labelled('Stop here')))).toBe(true)
     })
 
+    it('is a Catapult from a starport, of the Flagship and its fleet together', () => {
+      const { state: base, planet, gate, next } = field()
+      const start = sent(flagshipTo(withLore(freePort(base, planet), 'red', SPRINTER_DRIVES), 'red', gate), 'red', 'Ship', gate, 2)
+      const run = answered(arrived({ ...start, rulesVersion: RULES_VERSION }, gate, planet), labelled(`Sprint 2 ships and the Flagship on to ${gate} — and further`))
+      expect(prompt(run)).toBe(`Catapult — continue from ${gate}?`)
+      // The run goes on as any with a Flagship does, which may be left on the way.
+      const leg = answered(run, ofType('action/move-more', (a) => a['to'] === next))
+      expect(labels(leg)).toContain('Continue 2 ships to ' + next)
+      const along = answered(leg, labelled('Continue 2 ships to ' + next))
+      expect(labels(along)).toEqual(['Bring your Flagship', 'Leave your Flagship'])
+      const both = answered(along, labelled('Bring your Flagship'))
+      expect([ships(both.state, next), flagshipSystem(both.state, 'red')]).toEqual([2, next])
+      expect(both.state.loreUsedThisTurn).toContain(SPRINTER_DRIVES)
+    })
+
+    it('is a Catapult of the Flagship alone', () => {
+      const { state: base, planet, gate, next } = field()
+      const start = { ...flagshipTo(withLore(freePort(base, planet), 'red', SPRINTER_DRIVES), 'red', gate), rulesVersion: RULES_VERSION }
+      const alone = answered(answered(taking(start, 'Move'), ofType('campaign/flagship-pick', (a) => a['to'] === planet)), ofType('campaign/flagship-move'))
+      const run = answered(alone, labelled(`Sprint the Flagship on to ${gate} — and further`))
+      const there = answered(run, ofType('action/move-more', (a) => a['to'] === next))
+      const landed = offered(there).includes('action/move-more-go') ? answered(there, ofType('action/move-more-go')) : there
+      expect(flagshipSystem(landed.state, 'red')).toBe(next)
+      expect(sprints(landed, gate)).toEqual([])
+    })
+
     it('is offered of a Flagship that ran on alone', () => {
       const { state: base, planet, gate, next } = field(0)
       const start = { ...withLore(freePort(base, planet), 'red', SPRINTER_DRIVES), rulesVersion: RULES_VERSION }

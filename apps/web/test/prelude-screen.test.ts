@@ -113,6 +113,19 @@ describe("the Prelude's tiles", () => {
     ])
   })
 
+  it("name the place a Cartel steals a rival's frozen resource from", () => {
+    const steal = (more: object) => ({ type: 'turn/prelude-guild', faction: 'red', card: 'bc03', ability: 'cartel', resource: 'Material', ...more })
+    const tiles = tilesOf(
+      steal({ rival: 'yellow', label: 'Material Cartel — steal Material from yellow' }),
+      steal({ rival: 'blue', token: 'Material#1', from: 'Imperial Trust', label: "Material Cartel — steal Material from blue's Imperial Trust" }),
+      DONE,
+    )
+    expect(reads(tile(tiles, 'Material Cartel'))).toEqual([
+      'Steal one of these. Discards this card. | Material | yellow',
+      "Steal one of these. Discards this card. | Material | blue's Imperial Trust",
+    ])
+  })
+
   it('do not say Relic Fence is discarded, as it is the one Guild card that is kept', () => {
     const tiles = tilesOf({ type: 'turn/prelude-guild', faction: 'red', card: 'bc24', ability: 'relic-fence', spend: 'Fuel', label: 'Relic Fence — spend Fuel for a Relic' })
     expect(reads(tile(tiles, 'Relic Fence'))).toEqual(['Once a turn, trade a resource for a Relic. You keep this card. | Spend Fuel'])

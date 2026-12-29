@@ -447,6 +447,14 @@ Three fixes made with them took no version. Empath's Vision's rerolls of the eve
 Imperial ships" on a run's later legs, are further options at questions already asked. The Cancel
 below also gives back a Golem or a Guild card spent in the Prelude.
 
+Version 63 changes one rule of the base game and two of the campaign's. Sprinter Drives' further
+move may be a Catapult where it leaves a starport, as the FAQ allows, so it asks where the ships go
+on to from the gate, and in the campaign what launches one that breaks a gate. A Cartel and an
+Interest steal frozen resources, as Silver-Tongues does, and what a Cartel steals may go on the
+Pirate Hoard. And Empath's Vision may roll again the event die a move out of the Twisted Passage
+rolls. A game under 62 or before keeps the further move of one system, the steals from the slots
+alone, and the die as it was rolled.
+
 A change that took no version: the Cancel that gives the pip back (PR #157). Before it, closing an
 action's first question was `action/skip` or `battle/cancel`, which go on to the next pip, so the
 pip was lost. Now the pip menu marks its return (`cancelable` on the `turn/pips` an action takes

@@ -708,7 +708,7 @@ Found on the way, in the base rules, and not changed here (each in Not covered o
    with ships, ends the same way. Fixed from version 61, for the Slipstream Drive's runs and a
    Seeker Golem's too.
 2. The sprint itself never goes on as a catapult, though the publisher's FAQ allows it from a
-   starport.
+   starport. Fixed from version 63, with the Flagship in the run where it went with the ships.
 3. Signal Breaker can cancel Mirror Plating's intercept, which [14](14-leaders-and-lore.md)
    records as deliberate; the FAQ says it cannot.
 4. Signal Breaker reads freshness after Railgun Arrays' hit; the FAQ says at the battle's start.

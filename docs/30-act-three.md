@@ -1695,14 +1695,19 @@ before The Dead Live returns any ship.
 2. **Breaking is not a choice.** The card says "do the following" of every such Catapult, so the
    Gate Wraith cannot Catapult out through their own cluster's gate and keep it. They may still
    make a plain move into it, which is no Catapult. The game shows what the move will cost before
-   it is made. The reference makes Break Gate an action of its own.
+   it is made. The reference makes Break Gate an action of its own. Sprinter Drives' further move
+   from a starport is a Catapult too (rules version 63), and asks the same, with no Cancel, as the
+   move before it is made.
 3. **Blight on the gate is a token** and moves with its side.
 4. **For the project owner: the ring is cut at a broken gate.** The systems adjacent to it are its
    three planets and the two gates beside it, and those two gates are not adjacent to each other.
    The way round is through the center. The overlays draw exactly these five arrows. The card does
    not say, and the reference's move code could not be read.
 5. **One planet a move** out of the center, in any cluster, and then the reroll. The die is the
-   Events' die, so an event's roll moves the exit too.
+   Events' die, so an event's roll moves the exit too. The player who made the move rolls it. So
+   with Empath's Vision, and Empath declared, they may roll it once more, before Sprinter Drives or
+   anything else goes by it (rules version 63). It is asked on the bar over the map, which shows
+   where the Passage leads.
 6. **The center is adjacent to nothing** for any other effect (the FAQ on Galactic Rifles).
 7. **"Cannot harm Rivals"** leaves Blight, Free pieces and Imperial ships open to battle there.
 8. **Imperial ships are on The Dead Live.** The card says "all ships", which does not leave them

@@ -30,7 +30,7 @@ import {
 } from '../cards.js'
 import type { Continue } from '../continue.js'
 import { Continue as C } from '../continue.js'
-import { citiesInReserve, destroyedHome, keepersTrustBars, rules, slotsOf } from '../control.js'
+import { citiesInReserve, destroyedHome, rules, slotsOf } from '../control.js'
 import { gatePlaces, placesLeft, system as systemInfo } from '../board.js'
 import {
   CourtPile,
@@ -47,7 +47,7 @@ import type { RuleModule, RuleResult } from '../dispatch.js'
 import { unhandled } from '../dispatch.js'
 import { CardLocation, Location, parseFigureId, pieceName, withArticle } from '../ids.js'
 import type { FactionId, FigureId, SystemId } from '../ids.js'
-import { Prelude, guildPreludes, lorePreludes, preludeOffers } from '../prelude.js'
+import { CARDS_STEAL_FROZEN_FROM, Prelude, guildPreludes, lorePreludes, preludeOffers, stealableOf } from '../prelude.js'
 import type { GuildPrelude } from '../prelude.js'
 import type { Resource } from '../resources.js'
 import {
@@ -772,59 +772,53 @@ function tokenOf(state: GameState, faction: FactionId, r: Resource): string | un
  */
 const INTEREST_ASKS_FROM = 61
 
-/**
- * The rivals an Interest may steal `r` from. Sworn Guardians keeps it, and so does Keeper's Trust
- * from a thief who has some (`game-guilds.scala:77`, `hasStealable`).
- */
-const interestVictims = (state: GameState, faction: FactionId, r: Resource): readonly FactionId[] =>
-  state.factions.filter(
-    (e) =>
-      e !== faction &&
-      !hasGuild(state, e, SWORN_GUARDIANS) &&
-      !keepersTrustBars(state, e, faction, r) &&
-      tokenOf(state, e, r) !== undefined,
-  )
+/** One resource an Interest may steal, and whose: from their slots, or by `token` from `from`. */
+type Theft = ReturnType<typeof stealableOf>[number]
 
-/** `state` with a `r` of `victim`'s in an open slot of `faction`'s, by an Interest. */
-function interestTakes(state: GameState, faction: FactionId, r: Resource, victim: FactionId): GameState {
-  const resources = spendToken(state.resources, tokenOf(state, victim, r)!)
-  return { ...state, resources: gain(resources, slotsOf(state, faction), r, ResourceSlot.overflow(faction)).tracker }
+/** Where a stolen resource is taken from: "blue", or "blue's Imperial Trust". */
+const takenFrom = ({ rival, from }: Pick<Theft, 'rival' | 'from'>): string => (from === undefined ? rival : `${rival}'s ${from}`)
+
+/** `state` with the resource of a rival's in an open slot of `faction`'s, by an Interest. */
+function interestTakes(state: GameState, faction: FactionId, { rival, resource, token }: Theft): GameState {
+  const resources = spendToken(state.resources, token ?? tokenOf(state, rival, resource)!)
+  return { ...state, resources: gain(resources, slotsOf(state, faction), resource, ResourceSlot.overflow(faction)).tracker }
 }
 
-const InterestSteal = (faction: FactionId, card: string, resource: Resource, rival: FactionId, then: Action): Action => ({
+const InterestSteal = (faction: FactionId, card: string, theft: Theft, then: Action): Action => ({
   type: 'turn/interest-steal',
   faction,
   card,
-  resource,
-  rival,
+  ...theft,
   then,
 })
 
 /**
  * The steals of an Interest once the supply is out: one for each slot still open, each from a rival
- * the thief names. They are not a choice to pass, and with one rival to take from there is nothing
- * to ask.
+ * the thief names, and from one place of theirs where a mode keeps some outside the slots. They are
+ * not a choice to pass, and with one place to take from there is nothing to ask.
  */
 function interestSteals(state: GameState, faction: FactionId, card: string, r: Resource, then: Action): RuleResult {
   let next = state
   while (openSlots(next.resources, slotsOf(next, faction)).length > 0) {
-    const [victim, ...others] = interestVictims(next, faction, r)
-    if (victim === undefined) break
+    const [theft, ...others] = stealableOf(next, faction, r)
+    if (theft === undefined) break
     if (others.length > 0) {
-      const options = [victim, ...others].map((rival) => ({
-        ...InterestSteal(faction, card, r, rival, then),
-        label: `Steal ${r} from ${rival}`,
+      const thefts = [theft, ...others]
+      const options = thefts.map((t) => ({
+        ...InterestSteal(faction, card, t, then),
+        label: `Steal ${r} from ${takenFrom(t)}`,
       }))
-      return { state: next, continue: C.ask(faction, options, `Steal ${r} from whom?`) }
+      const which = thefts.some((t) => t.from !== undefined) ? 'from where' : 'from whom'
+      return { state: next, continue: C.ask(faction, options, `Steal ${r} ${which}?`) }
     }
-    next = stolenByInterest(next, faction, card, r, victim)
+    next = stolenByInterest(next, faction, card, theft)
   }
   return { state: next, continue: C.then(then) }
 }
 
-function stolenByInterest(state: GameState, faction: FactionId, card: string, r: Resource, victim: FactionId): GameState {
-  const next = interestTakes(state, faction, r, victim)
-  return { ...next, log: [...next.log, `${faction} stole ${r} from ${victim} (${courtCard(card).name})`] }
+function stolenByInterest(state: GameState, faction: FactionId, card: string, theft: Theft): GameState {
+  const next = interestTakes(state, faction, theft)
+  return { ...next, log: [...next.log, `${faction} stole ${theft.resource} from ${takenFrom(theft)} (${courtCard(card).name})`] }
 }
 
 /** Pay one token of `r` back to the supply. Throws rather than silently granting a freebie. */
@@ -1080,6 +1074,7 @@ function guildPreludeLabel(g: GuildPrelude): string {
   switch (g.kind) {
     case 'relic-fence':
       return `${name} — spend ${g.spend} for a Relic`
+    case 'cartel':
     case 'silver-tongues-resource':
       return g.token === undefined
         ? `${name} — steal ${g.resource} from ${g.rival}`
@@ -1090,8 +1085,6 @@ function guildPreludeLabel(g: GuildPrelude): string {
       return `${name} — discard your hand and redraw`
     case 'fill-slots':
       return `${name} — fill your open slots with ${g.resource}`
-    case 'cartel':
-      return `${name} — steal ${g.resource} from ${g.rival}`
     case 'take-played':
       return `${name} — take ${g.taken} from ${g.from}`
     case 'gates':
@@ -1196,6 +1189,7 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
       return { state: next, continue: back }
     }
 
+    case 'cartel':
     case 'silver-tongues-resource': {
       const rival = action['rival'] as FactionId
       const resource = action['resource'] as Resource
@@ -1210,10 +1204,13 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
             ? named
             : undefined
       if (token === undefined) return { state, continue: back }
+      const cartel = action['ability'] === 'cartel'
       const where = named === undefined ? rival : `${rival}'s ${from ?? 'play area'}`
-      const stole = spent(state, `stole ${resource} from ${where}`)
+      const stole = spent(state, `${cartel ? 'took' : 'stole'} ${resource} from ${where}`)
       // A mode's own place for stolen resources takes it from where it is (`RuleHooks.stealInto`).
-      const placed = state.hooks.stealInto?.(stole, faction, token, backTo)
+      // What a Cartel stole always went to the slots before it stole as Silver Tongues does.
+      const placed =
+        cartel && state.rulesVersion < CARDS_STEAL_FROZEN_FROM ? undefined : state.hooks.stealInto?.(stole, faction, token, backTo)
       if (placed !== undefined) return placed
       let resources = spendToken(stole.resources, token)
       const capacity = slotsOf(state, faction)
@@ -1285,23 +1282,13 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
       }
       let stolen = 0
       while (openSlots(next.resources, slotsOf(next, faction)).length > 0) {
-        const victim = interestVictims(next, faction, r)[0]
-        if (victim === undefined) break
-        next = interestTakes(next, faction, r, victim)
+        const theft = stealableOf(next, faction, r)[0]
+        if (theft === undefined) break
+        next = interestTakes(next, faction, theft)
         stolen++
       }
       const note = `filled ${gained} slot(s) with ${r}${stolen > 0 ? `, stealing ${stolen}` : ''}`
       return { state: spent(next, note), continue: back }
-    }
-
-    case 'cartel': {
-      const rival = action['rival'] as FactionId
-      const r = action['resource'] as Resource
-      const token = tokenOf(state, rival, r)
-      if (token === undefined) return { state, continue: back }
-      let resources = spendToken(state.resources, token)
-      resources = gain(resources, slotsOf(state, faction), r, ResourceSlot.overflow(faction)).tracker
-      return { state: spent({ ...state, resources }, `took ${r} from ${rival}`), continue: back }
     }
 
     /**
@@ -2259,9 +2246,9 @@ export const TurnModule: RuleModule = {
         const faction = action['faction'] as FactionId
         const card = action['card'] as string
         const r = action['resource'] as Resource
-        const rival = action['rival'] as FactionId
-        if (!interestVictims(state, faction, r).includes(rival)) throw new Error(`${faction} cannot steal ${r} from ${rival}`)
-        return interestSteals(stolenByInterest(state, faction, card, r, rival), faction, card, r, action['then'] as Action)
+        const theft = stealableOf(state, faction, r).find((t) => t.rival === action['rival'] && t.token === action['token'])
+        if (theft === undefined) throw new Error(`${faction} cannot steal ${r} from ${action['rival'] as string}`)
+        return interestSteals(stolenByInterest(state, faction, card, theft), faction, card, r, action['then'] as Action)
       }
       case 'turn/prelude-spoils':
         return performPreludeSpoils(state, action)

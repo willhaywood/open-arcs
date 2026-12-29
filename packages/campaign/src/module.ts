@@ -135,6 +135,7 @@ import {
   performOwnMove,
   performRegentMove,
   performRunOn,
+  sprintRun,
   withImperialOnly,
 } from './movement.js'
 import { performDisciples, performTeach, takesTeach, teachAsk } from './believer.js'
@@ -700,11 +701,12 @@ const ACTIONS = {
         // ships, with those set down beside it.
         return performRegentMove(state, action) ?? performOwnMove(state, action)
       }
-      // Sprinter Drives' further move of a fleet, which Witnesses may go with too.
+      // Sprinter Drives' further move of a fleet, which Witnesses may go with too, and which may be
+      // a Catapult.
       case 'action/lore-sprint': {
         const witnesses = witnessAsk(state, action)
         if (witnesses !== undefined) return { state, continue: witnesses }
-        return performWithWitnesses(state, action) ?? unhandled(state)
+        return sprintRun(state, action, performWithWitnesses(state, action) ?? StandardActionsModule.perform(state, action))
       }
       // A Flagship moved alone is a Loyal ship moved: it may bring Blight and the Judge's ships,
       // and a regent's an Imperial ship.

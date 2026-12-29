@@ -10,6 +10,7 @@ import {
   GREEN_VAULT,
   Location,
   ResourceSlot,
+  SPRINTER_DRIVES,
   THE_ARBITER,
   UNHANDLED,
   VOW_OF_FAIRNESS,
@@ -516,6 +517,19 @@ describe("Judge's Chosen moves the Judge's ships", () => {
     const dropped = chose(again, 'Leave the red ships')
     const next = actions(dropped).find((a) => a.type === 'action/move-more')
     expect(next?.['withJudges']).toEqual([])
+  })
+
+  it("not by Sprinter Drives' further move, whose Catapult picks none up either", () => {
+    const start = put(put(put(chosen(), HOME, 'yellow', 'Starport'), HOME, 'red', 'Ship', 1), GATE, 'red', 'Ship', 1, true)
+    const state = { ...put(start, GATE, 'yellow', 'Ship', 1), lores: { yellow: [SPRINTER_DRIVES] } }
+    const one = move1(state, GATE, HOME)
+    const home = answered(one, (a) => a.type === 'action/move-ships' || a.type === 'campaign/judge-along')
+    const here = offered(home).includes('campaign/judge-along') ? chose(home, 'Leave the red ships') : home
+    const run = chose(here, `Sprint 1 ship on to ${GATE} — and further`)
+    const on = answered(run, (a) => a.type === 'action/move-more' && a['to'] === NEXT_GATE)
+    const landed = offered(on).includes('action/move-more-go') ? answered(on, (a) => a.type === 'action/move-more-go') : on
+    expect([inSystem(landed.state, NEXT_GATE, 'yellow'), inSystem(landed.state, NEXT_GATE, 'red')]).toEqual([1, 0])
+    expect(offered(landed)).not.toContain('campaign/judge-along')
   })
 
   it('from a starport of their own, alone and on through gates', () => {
