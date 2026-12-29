@@ -277,9 +277,9 @@ function AmbitionRow({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.E
  * What the count was made over: the resource icons an ambition scores, per faction that held
  * any, or the trophy/captive tallies for Warlord and Tyrant (no icon art exists for those —
  * the number is the figure). A resource is counted wherever the player had it, on their cards and
- * in a supply that was theirs too. Under War Profiteering, what Warlord counts past the Trophies is
- * Weapons. Captives count the resources Green Vault put with them. Edenguard is of planets, and
- * Blightkin of systems.
+ * in a supply that was theirs too, and what their Guild cards' suits added is said after it. Under
+ * War Profiteering, Warlord counts Weapons past the Trophies. Captives count the resources Green
+ * Vault put with them. Edenguard is of planets, and Blightkin of systems.
  */
 export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): JSX.Element | null {
   if (r.holdings.length === 0) return null
@@ -290,7 +290,7 @@ export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): J
         <span key={h.faction} className="il-holding" title={`${playerName(h.faction)}: ${h.value}`}>
           <i className="il-dot" style={{ background: colorOf(h.faction) }} />
           {r.ambition === 'Warlord' ? (
-            <WarlordHolding value={h.value} trophies={contentsOf(prev.figures, Location.trophies(h.faction)).length} />
+            <WarlordHolding h={h} prev={prev} />
           ) : r.ambition === 'Edenguard' ? (
             <span>{h.value === 1 ? '1 planet' : `${h.value} planets`}</span>
           ) : r.ambition === 'Blightkin' ? (
@@ -298,7 +298,7 @@ export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): J
           ) : resources === undefined ? (
             <span>{h.value} captives</span>
           ) : (
-            resources.map((res) => <Counted key={res} resource={res} n={resourcesHad(prev, h.faction, res)} />)
+            <Icons h={h} resources={resources} prev={prev} />
           )}
         </span>
       ))}
@@ -306,19 +306,39 @@ export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): J
   )
 }
 
-const Counted = ({ resource, n }: { resource: Resource; n: number }): JSX.Element | null =>
-  n === 0 ? null : (
-    <span className="il-res">
-      <img src={asset(`game-assets/icon/${resource.toLowerCase()}.webp`)} alt={resource} />×{n}
-    </span>
-  )
+type Holding = AmbitionResult['holdings'][number]
 
-/** What a player's Warlord count was made of: Trophies, and by a kept Magnate's law Weapons. */
-function WarlordHolding({ value, trophies }: { value: number; trophies: number }): JSX.Element {
+/**
+ * A count made of resource icons: the resources the player had, and the rest, which is what their
+ * Guild cards added (`metric`). A card adds 1 icon of its suit, or 2 under Guild Supremacy, so the
+ * number is of icons and not of cards.
+ */
+function Icons({ h, resources, prev }: { h: Holding; resources: readonly Resource[]; prev: GameState }): JSX.Element {
+  const had = resources.map((resource) => ({ resource, n: resourcesHad(prev, h.faction, resource) }))
+  const cards = h.value - had.reduce((sum, { n }) => sum + n, 0)
   return (
     <>
-      {trophies === 0 && value > 0 ? null : <span>{trophies} trophies</span>}
-      <Counted resource="Weapon" n={value - trophies} />
+      {had.map(({ resource, n }) =>
+        n === 0 ? null : (
+          <span key={resource} className="il-res">
+            <img src={asset(`game-assets/icon/${resource.toLowerCase()}.webp`)} alt={resource} />×{n}
+          </span>
+        ),
+      )}
+      {cards === 0 ? null : <span>{cards} from cards</span>}
+    </>
+  )
+}
+
+/** What a player's Warlord count was made of: Trophies, and by a kept Magnate's law Weapons. */
+function WarlordHolding({ h, prev }: { h: Holding; prev: GameState }): JSX.Element {
+  const trophies = contentsOf(prev.figures, Location.trophies(h.faction)).length
+  // Weapons count only by that law, so with nothing past the Trophies there are none to show.
+  const armed = h.value - trophies
+  return (
+    <>
+      {trophies === 0 ? null : <span>{trophies} trophies</span>}
+      {armed === 0 ? null : <Icons h={{ ...h, value: armed }} resources={['Weapon']} prev={prev} />}
     </>
   )
 }

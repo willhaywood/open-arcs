@@ -60,6 +60,12 @@ describe("the chapter's end", () => {
     expect(narrow).toMatch(/\.il-awards,\s*\.il-grand-players \{\s*grid-area: 2 \/ 1 \/ auto \/ -1;/)
   })
 
+  it('wraps what a player had, and does not run it under the markers', () => {
+    const narrow = styles.slice(styles.indexOf('/* With no room for all three, who scored goes under'))
+    expect(rule(narrow, '.il-ambition-row')).toContain('minmax(min-content, 1fr) auto;')
+    expect(rule(wide, '.il-holding')).toContain('flex-wrap: wrap;')
+  })
+
   it("keeps an objective's marker with its numbers, under a name too long for them", () => {
     expect(rule(wide, '.il-power-cell')).toContain('flex-wrap: wrap;')
     expect(rule(wide, '.il-objective-left')).toContain('white-space: nowrap;')

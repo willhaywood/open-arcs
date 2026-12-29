@@ -7,8 +7,23 @@
  * a line that matches nothing is ignored, and the section ends at the next chapter's deal.
  */
 
-import { BLIGHTKIN_AMBITION, EDENGUARD_AMBITION, WAR_PROFITEERING, campaignOptions, fatesForSeats, gardens, greenPlanets, withCampaignState } from '@arcs/campaign'
-import { Location, StartChapter, contentsOf, defaultRegistry, move, moveAll, parseFigureId, register, slotsOf, startGame, supplyOf } from '@arcs/engine'
+import { BLIGHTKIN_AMBITION, EDENGUARD_AMBITION, GUILD_SUPREMACY, WAR_PROFITEERING, campaignOptions, fatesForSeats, gardens, greenPlanets, withCampaignState } from '@arcs/campaign'
+import {
+  CourtPile,
+  Location,
+  ResourceSlot,
+  StartChapter,
+  contentsOf,
+  defaultRegistry,
+  move,
+  moveAll,
+  parseFigureId,
+  parseResourceToken,
+  register,
+  slotsOf,
+  startGame,
+  supplyOf,
+} from '@arcs/engine'
 import type { Ambition, Continue, FactionId, GameState, SystemId } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -276,6 +291,33 @@ describe('what each player held as an ambition was counted', () => {
     const state = base.board.systems.map(beside).find((x) => gardens(x, 'red').length > gardens(base, 'red').length)!
     const n = gardens(state, 'red').length
     expect(rows(state, 'Blightkin')).toContain(`red: ${n} | ${n === 1 ? '1 system' : `${n} systems`}`)
+  })
+
+  /** Nobody with a resource, and red with 2 Trophies and these Guild cards. */
+  const carded = (cards: readonly string[], law?: string): GameState => {
+    const start = table(false)
+    const held = start.factions.flatMap((f) => slotsOf(start, f)).flatMap((s) => contentsOf(start.resources, s))
+    let resources = start.resources
+    for (const token of held) resources = move(resources, token, ResourceSlot.supply(parseResourceToken(token).resource))
+    const courtCards = moveAll(start.courtCards, cards, CourtPile.secured('red'))
+    return withCampaignState({ ...start, resources, courtCards }, law === undefined ? {} : { laws: [law] })
+  }
+
+  it('says what Guild cards added, for a player with nothing else and beside a resource', () => {
+    const state = carded(['bc23', 'bc24'])
+    expect(rows(state, 'Keeper')).toEqual(['red: 2 | 2 from cards'])
+    const slot = slotsOf(state, 'red')[0]!
+    const both = { ...state, resources: move(state.resources, supplyOf(state.resources, 'Relic')[0]!, slot) }
+    expect(rows(both, 'Keeper')).toEqual(['red: 3 | Relic ×1 2 from cards'])
+  })
+
+  it('says 2 from a single Guild card under Guild Supremacy', () => {
+    expect(rows(carded(['bc23'], GUILD_SUPREMACY), 'Keeper')).toEqual(['red: 2 | 2 from cards'])
+  })
+
+  it('says Weapon cards under Warlord by War Profiteering, and only then', () => {
+    expect(rows(carded(['bc11'], WAR_PROFITEERING), 'Warlord')).toEqual(['red: 3 | 2 trophies 1 from cards'])
+    expect(rows(carded(['bc11']), 'Warlord')).toEqual(['red: 2 | 2 trophies'])
   })
 
   it("counts a Monopoly's supply as its holder's", () => {
