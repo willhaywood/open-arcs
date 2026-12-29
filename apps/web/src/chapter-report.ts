@@ -180,6 +180,14 @@ function actResult(state: GameState): GameHistory['acts'][number] {
 }
 
 /**
+ * Campaign: whether the game is stopped between two acts, asked to begin the next. The act's
+ * result is read there on the screen the game's end uses.
+ */
+export function betweenActs(cont: Continue): boolean {
+  return cont.kind === 'ask' && cont.actions.some((a) => a.type === 'campaign/act-setup')
+}
+
+/**
  * Whether the next chapter has begun since `prev`, or begins once players have seen to their slots:
  * a trophy city home from the scoring can cover one, and its owner is asked before the next deal.
  */

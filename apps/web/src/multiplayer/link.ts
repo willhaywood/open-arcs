@@ -26,6 +26,8 @@ const SEAT = 'arcs:seat:'
 const KEY = (gameId: string): string => `${SEAT}${gameId}`
 /** When this browser last opened the game, in milliseconds. */
 const OPENED = (gameId: string): string => `arcs:opened:${gameId}`
+/** The last end of a chapter or act that was shown and closed here, as its `placeOf`. */
+const TOLD = (gameId: string): string => `arcs:told:${gameId}`
 
 /** Parse `#/g/<gameId>[/s/<seatToken>]`, or `undefined` for an ordinary local game. */
 export function parseLink(hash: string): GameLink | undefined {
@@ -95,6 +97,24 @@ export function recall(gameId: string): string | undefined {
     return localStorage.getItem(KEY(gameId)) ?? undefined
   } catch {
     return undefined
+  }
+}
+
+/** How far this browser has been told of the game, if it has been in it before. */
+export function toldUpTo(gameId: string): number | undefined {
+  try {
+    const kept = localStorage.getItem(TOLD(gameId))
+    return kept === null ? undefined : Number(kept)
+  } catch {
+    return undefined
+  }
+}
+
+export function keepTold(gameId: string, place: number): void {
+  try {
+    localStorage.setItem(TOLD(gameId), String(place))
+  } catch {
+    /* no storage: the screens are still listed under the top bar's caption */
   }
 }
 

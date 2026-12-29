@@ -8,15 +8,21 @@
 
 import type { RuleResult } from '@arcs/engine'
 
-import { chapterFollows } from './chapter-report.js'
+import { betweenActs, chapterFollows } from './chapter-report.js'
 import { chaptersIn } from './progress.js'
-import { betweenActs } from './store.js'
 
 /** The end of a chapter, or with `chapter` null the end of the act, or of a base game, at act 0. */
 export interface PastScreen {
   readonly act: number
   readonly chapter: number | null
 }
+
+/**
+ * How far into the game a screen comes, for telling which of two is the later. No screen at all is
+ * before the first, and an act's end is after its chapters.
+ */
+export const placeOf = (screen: PastScreen | undefined): number =>
+  screen === undefined ? 0 : screen.act * 10 + (screen.chapter ?? 9)
 
 /**
  * Every screen shown so far, in order. The last chapter of an act or a game has none of its own: it
