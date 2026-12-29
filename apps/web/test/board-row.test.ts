@@ -85,6 +85,13 @@ describe('the row of player boards', () => {
     expect(rule('.hand-card:not(.playable)')).not.toContain('opacity')
   })
 
+  it("has solid cards when they are picked for Farseers, darker by the face alone, so the tag is not", () => {
+    expect(rule('.hand-card.picked')).not.toMatch(/opacity|brightness/)
+    expect(rule('.hand-card.picked > .cardface')).toContain('brightness(0.7)')
+    // One class as strong as the other: the later has the last word on the card's own filter.
+    expect(styles.indexOf('\n.hand-card.picked {')).toBeGreaterThan(styles.indexOf('\n.hand-card:not(.playable) {'))
+  })
+
   it('raises a waiting player\'s card over the tray of the rival who acts, and never from under an event', () => {
     const z = (selector: string): number => Number(/z-index: (\d+)/.exec(rule(selector))![1])
     const raised = '.board-col:has(> .watching > :is(.at-tray, .pr-tray)) .hand-row:has(.hand-card:hover)'

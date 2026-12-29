@@ -2059,12 +2059,6 @@ button {
   pointer-events: auto;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
 }
-/* A card already clicked into Farseers' discard pile. */
-.hand-card.picked {
-  opacity: 0.45;
-  filter: saturate(0.6);
-}
-
 .hand-card:hover {
   transform: translateX(var(--tx)) translateY(-120px) rotate(0deg) scale(1.5);
   z-index: 100 !important;
@@ -2090,6 +2084,40 @@ button {
 }
 .hand-card:not(.playable) {
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)) grayscale(0.5) brightness(0.7);
+}
+/*
+ * A card picked for Farseers' discard: as dark as one that cannot be played, and solid, as the
+ * cards overlap. Its tag is over its top edge, clear of the number, and the card sinks to make the
+ * room. The filter is on the face alone, or it would darken the tag.
+ */
+.hand-card.picked {
+  bottom: -14px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+.hand-card.picked > .cardface {
+  filter: grayscale(0.5) brightness(0.7);
+}
+/*
+ * As wide as the part of a card that the next one leaves in view. It takes no pointer: a card turns
+ * upright as it rises, which moves a corner of the tag out from under one.
+ */
+.hand-picked {
+  pointer-events: none;
+  position: absolute;
+  bottom: 100%;
+  left: 2px;
+  width: min(calc(100% - 4px), calc(var(--gap) - 4px));
+  padding: 1px 0 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--gold);
+  color: #1d1a15;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 11px;
+  text-align: center;
+  text-transform: uppercase;
 }
 .cardface {
   width: 100%;
