@@ -8189,9 +8189,12 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 }
 .il-holding {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   font-size: 12px;
+  white-space: nowrap;
   color: var(--muted);
 }
 .il-dot {
@@ -8832,8 +8835,9 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 }
 /* With no room for all three, who scored goes under the ambition and what each player had. */
 @media (max-width: 900px) {
+  /* The ambition keeps its width, so what a player had wraps before it runs under the markers. */
   .il-ambition-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(min-content, 1fr) auto;
   }
   .il-awards,
   .il-grand-players {
