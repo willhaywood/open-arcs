@@ -563,8 +563,8 @@ export function angerBar(cont: Continue, to: number | null): { text: string; but
 /**
  * The questions with nothing on the map to click: the Survivalist's (`survivalist.ts`), the marker
  * and the title of Judge Sets Agenda (`judge.ts`), what launches the Gate Wraith's Catapult into a
- * gate it breaks (`gate-wraith.ts`), and what the securer of Navy Reprisal does with it, before the
- * cluster it does it in (`navy-reprisal.ts`).
+ * gate it breaks and whether Empath's Vision rolls the exits again (`gate-wraith.ts`), and what the
+ * securer of Navy Reprisal does with it, before the cluster it does it in (`navy-reprisal.ts`).
  */
 const BAR_ASKS = [
   'campaign/bunker-capture',
@@ -575,12 +575,14 @@ const BAR_ASKS = [
   'campaign/agenda-marker',
   'campaign/agenda-chosen',
   'campaign/launch',
+  'campaign/exit-reroll',
   'campaign/navy',
 ]
 
 /** A bar's button, where the whole label is too long for a row of them: it is the title too. */
 const barLabel = (a: Action): string => {
   if (a.type === 'campaign/agenda-chosen') return String(a['rival'])
+  if (a.type === 'campaign/exit-reroll') return 'Roll again'
   if (a.type === 'campaign/launch') {
     if (a['launch'] === NO_LAUNCH) return 'Only move there'
     // "Catapult from your starport, lose it, and break 4-Gate": what is lost is the choice.
@@ -597,6 +599,8 @@ function barText(a: Action, prompt: string): string {
   if (a.type === 'campaign/launch') {
     return `Breaking Gates — break ${String(a['to'])}? Your ships stop in the Twisted Passage`
   }
+  // The map marks the exits, and the buttons are the question.
+  if (a.type === 'campaign/exit-reroll') return prompt.split('. ')[0]!.replace(': ', ' — ')
   if (a.type !== 'campaign/agenda-chosen') return prompt.replace(': ', ' — ')
   const [, held = ''] = /\.( \w+ had it)$/.exec(prompt) ?? []
   return `Judge's Chosen — who may act with your ships?${held}`
@@ -606,8 +610,8 @@ function barText(a: Action, prompt: string): string {
  * Campaign: a question the hint bar asks whole, with a button for each answer: whose agent a Bunker
  * captures, which Captive its destroyer scraps, which Captives a player keeps, what the Survivalist
  * does about a Bunker named, which marker the Judge declares with, who has Judge's Chosen, what a
- * Catapult that breaks a gate loses, and what Navy Reprisal does. Most are asked of a player on
- * another's turn, or on nobody's, so the bar says whom.
+ * Catapult that breaks a gate loses, whether the exits are rolled again, and what Navy Reprisal
+ * does. Most are asked of a player on another's turn, or on nobody's, so the bar says whom.
  */
 export function barAsk(cont: Continue): { who: FactionId; text: string; answers: readonly Action[] } | null {
   if (cont.kind !== 'ask' || !cont.actions.some((a) => BAR_ASKS.includes(a.type))) return null

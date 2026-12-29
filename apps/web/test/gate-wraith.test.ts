@@ -9,8 +9,10 @@
 import { DEAD_LIVE, FATE_ACTS, campaignOptions, campaignState, fatesForSeats, gainFlagship, withCampaignState } from '@arcs/campaign'
 import {
   CourtPile,
+  EMPATHS_VISION,
   Location,
   PASSAGE_STORMS,
+  RULES_VERSION,
   TWISTED_PASSAGE,
   advance,
   contentsOf,
@@ -143,6 +145,29 @@ describe('what launches a Catapult that breaks a gate', () => {
     const where = on(advance(at, drive, registry), (a) => a['to'] === '1-Gate')
     const r = on(where, (a) => a.type === 'campaign/slipstream-go')
     expect(hint(r)[1]).toEqual(['Lose the Slipstream Drive', 'Cancel'])
+  })
+})
+
+describe("Empath's Vision after a move out of the Twisted Passage", () => {
+  it('is asked on the hint bar, which says where the Passage leads now, with the exits on the map', () => {
+    const base = put(broken(), TWISTED_PASSAGE, 'yellow', 'Ship')
+    const state: GameState = {
+      ...base,
+      rulesVersion: RULES_VERSION,
+      current: 'yellow',
+      lores: { yellow: [EMPATHS_VISION] },
+      declared: [{ ambition: 'Empath', marker: { high: 5, low: 3 }, by: 'blue' }] as unknown as GameState['declared'],
+    }
+    const r = advance(state, { type: 'action/move-ships', faction: 'yellow', from: TWISTED_PASSAGE, to: '2-Arrow', count: 1, then: STOP }, registry)
+    const exit = campaignState(r.state).passages!.exit
+    expect(surfaceFor(r.continue)).toBe('map')
+    expect(hint(r)).toEqual([
+      `yellow. Empath's Vision — the Twisted Passage leads to ${exit} planets now`,
+      ['Roll again', `Keep ${exit}`],
+    ])
+    expect(draw(Board, r)).toContain('class="passages"')
+    showNames({ factions: SEATS, names: { yellow: 'Alex' } })
+    expect(hint(r)[0]).toMatch(/^Alex\. Empath's Vision/)
   })
 })
 

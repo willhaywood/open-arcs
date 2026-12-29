@@ -89,6 +89,7 @@ export {
   offerSprint,
   overflowThen,
   RANSACK_DUE_FROM,
+  SPRINT_CATAPULT_FROM,
   thenSprint,
 } from './rules/standard-actions.js'
 export {
@@ -322,8 +323,12 @@ export interface NewGameOptions {
  *     Unstable card or Stone-Speakers, where under 61 they did not take it
  *     (`ROOM_FOR_A_GOLEM_FROM`). And a Summit gives what the Pirate Hoard and the Well of Empathy
  *     hold (`GIVES_FROM_CARDS_FROM`).
+ * 63. Sprinter Drives' further move from a starport may be a Catapult (`SPRINT_CATAPULT_FROM`). And
+ *     two rules of the campaign put right. A Cartel and an Interest steal frozen resources, as
+ *     Silver-Tongues does (`CARDS_STEAL_FROZEN_FROM`). And Empath's Vision rerolls the event die
+ *     rolled as a move leaves the Twisted Passage (`EXIT_REROLL_FROM`).
  */
-export const RULES_VERSION = 62
+export const RULES_VERSION = 63
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

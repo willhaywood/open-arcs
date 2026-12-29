@@ -47,10 +47,10 @@ import { escortsAny } from './admiral.js'
 import { blightAlone, performWithBlight } from './blight-move.js'
 import { performWithJudges } from './chosen-move.js'
 import { commandsFleet } from './control.js'
-import { flagshipSystem } from './flagship.js'
+import { flagshipOf, flagshipSystem } from './flagship.js'
 import { FLAGSHIP_MOVE, beforeTheWayOut, performFlagshipMove } from './flagship-move.js'
 import { lanesFrom, overdrivePort, passageEnds } from './passages.js'
-import { isRegent, withCampaignState } from './state.js'
+import { isRegent, judgeFor, withCampaignState } from './state.js'
 import { performWithWitnesses, witnessesAlone } from './witness-move.js'
 
 /**
@@ -279,6 +279,32 @@ export function carrying(result: RuleResult, escort: readonly FigureId[]): RuleR
   if (c.kind === 'ask') return { ...result, continue: { ...c, actions: c.actions.map(mark) } }
   if (c.kind === 'then') return { ...result, continue: { ...c, action: mark(c.action) } }
   return result
+}
+
+/**
+ * Sprinter Drives' further move, `made`. Where it is a Catapult, the run says what is with it, as a
+ * fleet's does: the Flagship where that went with ships, since the base rules have it in the run's
+ * group and the campaign moves it beside one; and no Imperial ship and none of the Judge's, as the
+ * card moves Loyal ships alone (FAQ), and a run picks none up.
+ */
+export function sprintRun(state: GameState, moving: Action, made: RuleResult): RuleResult {
+  const c = made.continue
+  if (c.kind !== 'ask') return made
+  const faction = moving['faction'] as FactionId
+  const flagship = flagshipOf(state, faction)
+  const actions = c.actions.map((a): Action => {
+    if (a.type !== 'action/move-more') return a
+    const group = a['group'] as readonly FigureId[]
+    return {
+      ...a,
+      ...(flagship !== undefined && group.length > 1 && group.includes(flagship)
+        ? { group: group.filter((id) => id !== flagship), withFlagship: true }
+        : {}),
+      ...(isRegent(state, faction) ? { escort: [] } : {}),
+      ...(judgeFor(state, faction) === undefined ? {} : { withJudges: [] }),
+    }
+  })
+  return { ...made, continue: { ...c, actions } }
 }
 
 /**

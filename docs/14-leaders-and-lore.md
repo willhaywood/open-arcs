@@ -804,6 +804,11 @@ the 2024 FAQ/errata PDFs) is still the best available text but is the previous p
   **except using Sprinter Drives**", closing a sprint triggering another sprint. Nothing re-offers
   on the sprint's own arrival, so that was already the behaviour — but it is now the *stated*
   reason, rather than resting on HRF's per-turn `used` flag.
+- **Sprinter Drives: the further move may be a Catapult.** The FAQ allows it where the ships move
+  from a starport. From rules version 63 a group that sprints from one into a gate goes on as any
+  Catapult does, dropping ships on the way. The card is spent as that run starts, so no leg of it
+  is offered the card again. The ships that did not go are asked of once the run ends, and may
+  Catapult too (`performSprint` in `standard-actions.ts`).
 
 ### Mass Uprising (bc26) — corrected against HRF
 

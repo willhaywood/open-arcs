@@ -8,6 +8,8 @@
 
 import {
   Location,
+  RULES_VERSION,
+  SPRINTER_DRIVES,
   advance,
   applyExternal,
   connected,
@@ -392,6 +394,18 @@ describe('a catapult run carries its Imperial ships on, and picks none up', () =
     expect(shipsOf(again.state, 'red', gate2)).toHaveLength(2)
     expect(shipsOf(again.state, 'empire', gate1)).toEqual(along)
     expect(shipsOf(again.state, 'empire', gate2)).toEqual(waiting)
+  })
+
+  it("takes none by Sprinter Drives' further move, which moves Loyal ships alone", () => {
+    const state: GameState = { ...start(1, 2), rulesVersion: RULES_VERSION, lores: { red: [SPRINTER_DRIVES] } }
+    const ships = shipsOf(state, 'red', planet)
+    const sprint = { type: 'action/lore-sprint', faction: 'red', from: planet, to: gate1, ships, rest: [], then: STOP }
+    const launched = advance(state, sprint, registry)
+    expect(escorts(launched)).toEqual([])
+    const on = onTo(launched, gate2)
+    expect(escorts(on)).toEqual([])
+    expect([planet, gate1, gate2].map((s) => shipsOf(on.state, 'empire', s).length)).toEqual([1, 2, 0])
+    expect(shipsOf(on.state, 'red', gate2)).toEqual(ships)
   })
 })
 

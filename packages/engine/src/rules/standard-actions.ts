@@ -336,8 +336,9 @@ function movableCount(state: GameState, faction: FactionId, fleet: number): numb
  * was only ever offered under (a)–(c), so stopping is always safe, and continuing is re-checked.
  */
 function mustFollowBattle(then: PipReturn): boolean {
-  // A run may have Sprinter Drives to offer before it goes on (`thenSprint`).
-  const after = then.type === SPRINT_AFTER ? (then['then'] as Action) : then
+  // A run may have Sprinter Drives to offer before it goes on (`thenSprint`), or the rest of it.
+  let after: Action = then
+  while (after.type === SPRINT_AFTER || after.type === SPRINT_REST) after = after['then'] as Action
   return after.type === 'leaders/must-follow' && after['act'] === 'Battle'
 }
 
@@ -726,6 +727,15 @@ const SPRINT_AFTER_RUN_FROM = 61
 const SPRINT_AFTER = 'action/lore-sprint-after'
 
 /**
+ * The rules version from which Sprinter Drives' further move may be a Catapult. Under 62 it was one
+ * system and no more. A game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+export const SPRINT_CATAPULT_FROM = 63
+
+/** Sprinter Drives again, for the ships that waited while others of the group made a Catapult. */
+const SPRINT_REST = 'action/lore-sprint-rest'
+
+/**
  * What a catapult run of `ships` goes on to when it ends: Sprinter Drives, where the player may use
  * it, and then `then`. A run ends in several ways, some of them a mode's, and each goes on to the
  * `then` it was given. So this is said once, of the leg the ships first move by, and a further leg
@@ -777,6 +787,11 @@ function performSprintAfter(state: GameState, faction: FactionId, ships: readonl
  * Sprinter Drives**", closing the loop where a sprint would trigger another sprint. Nothing here
  * re-offers on the sprint's own arrival, so that is already the behaviour.
  *
+ * The FAQ has the further move be a Catapult when it leaves a starport, so from
+ * `SPRINT_CATAPULT_FROM` one goes on from the gate as any run does. The card is spent as that run
+ * begins, so that no leg of it is offered the card again (`thenSprint`), and the ships still behind
+ * are asked of once it ends.
+ *
  * Exported for a mode that moves a piece beside the fleet: the campaign's Flagship. A piece in
  * `group` that is no `Ship` goes or stays by name, and the ships by number as ever.
  */
@@ -799,6 +814,7 @@ export function offerSprint(
   const named = fresh.filter((id) => parseFigureId(id).piece !== 'Ship')
   const options: Action[] = []
   for (const dest of moveDestinations(state, faction, from)) {
+    const onward = sprintCatapults(state, faction, from, dest) ? ' — and further' : ''
     for (let n = ships.length; n >= 0; n--) {
       for (const beside of named.length > 0 ? [named, []] : [[]]) {
         const going = [...ships.slice(0, n), ...beside]
@@ -811,7 +827,7 @@ export function offerSprint(
           ships: going,
           rest: fresh.filter((id) => !going.includes(id)),
           then,
-          label: `Sprint ${groupName(going)} on to ${dest}`,
+          label: `Sprint ${groupName(going)} on to ${dest}${onward}`,
         })
       }
     }
@@ -819,6 +835,10 @@ export function offerSprint(
   if (options.length === 0) return started ? C.then(stop) : C.then(then as Action)
   return C.ask(faction, [...options, stop], `Sprinter Drives — move again from ${from}?`)
 }
+
+/** Whether Sprinter Drives' move from `from` to `to` may go on from there. */
+const sprintCatapults = (state: GameState, faction: FactionId, from: SystemId, to: SystemId): boolean =>
+  state.rulesVersion >= SPRINT_CATAPULT_FROM && canCatapult(state, faction, from, to)
 
 /** "2 ships", "2 ships and the Flagship", "the Flagship": ships by number, any other piece by name. */
 function groupName(ids: readonly string[]): string {
@@ -843,6 +863,12 @@ function performSprint(
     ...tolled,
     figures,
     log: [...tolled.log, `${faction} sprinted ${groupName(ships)} to ${to} (Sprinter Drives)`],
+  }
+  // Read from the board before the ships landed, as every leg of a run is.
+  if (sprintCatapults(state, faction, from, to)) {
+    const after: PipReturn = rest.length > 0 ? { type: SPRINT_REST, faction, from, ships: rest, then } : then
+    const run = spendSprint(next)
+    return { state: run, continue: offerMoveMore(run, faction, to, ships, after) }
   }
   // Ships still behind may fan out to somewhere else before the card is spent.
   if (rest.length > 0) {
@@ -3252,6 +3278,18 @@ export const StandardActionsModule: RuleModule = {
           action['ships'] as readonly string[],
           action['then'] as PipReturn,
         )
+      case SPRINT_REST:
+        return {
+          state,
+          continue: offerSprint(
+            state,
+            action['faction'] as FactionId,
+            action['from'] as SystemId,
+            action['ships'] as readonly string[],
+            action['then'] as PipReturn,
+            true,
+          ),
+        }
       case 'action/lore-sprint-stop':
         return {
           state: action['spent'] === true ? spendSprint(state) : state,

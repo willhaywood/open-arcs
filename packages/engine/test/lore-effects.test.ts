@@ -586,6 +586,103 @@ describe('Sprinter Drives after a catapult run (version 61)', () => {
   })
 })
 
+describe('Sprinter Drives from a starport (version 63)', () => {
+  /*
+   * The FAQ: the further move can be a Catapult move, if it leaves a starport. The card is not
+   * offered again of that run, as it is not recursive.
+   */
+  const PORT = '6-Arrow'
+  const GATE = '6-Gate'
+  const NEXT = '6-Hex'
+
+  /** Red's starport at a planet, and three ships at its gate, with no other ship at a gate. */
+  function ready(rulesVersion = RULES_VERSION): GameState {
+    let s = fresh()
+    for (const id of s.board.systems) if (id === PORT || id === NEXT || id.endsWith('Gate')) s = clearSystem(s, id)
+    s = place(place(s, 'red', PORT, 'Starport', 1), 'red', GATE, 'Ship', 3)
+    return { ...withLore(s, 'red', 'lore03'), rulesVersion }
+  }
+  const offered = (r: RuleResult, type: string): readonly Action[] =>
+    r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === type) : []
+  const labels = (r: RuleResult, type: string): string[] => offered(r, type).map((a) => String(a['label']))
+  /** Whether the game has gone on: no leg of a run is offered, nor the card. */
+  const ended = (r: RuleResult): boolean => offered(r, 'action/move-more').length + offered(r, 'action/lore-sprint').length === 0
+  const pick = (r: RuleResult, label: string): RuleResult => {
+    const found = ask(r.continue).actions.find((a) => a['label'] === label)
+    if (found === undefined) throw new Error(`no ${label} in ${ask(r.continue).actions.map((a) => a['label']).join(' | ')}`)
+    return advance(r.state, found, registry)
+  }
+  /** The three moved to the starport, where the card is asked of. */
+  const arrived = (state: GameState, then: Action = STOP): RuleResult =>
+    advance(state, { type: 'action/move-ships', faction: 'red', from: GATE, to: PORT, count: 3, then }, registry)
+  const shipsIn = (state: GameState, s: SystemId): number =>
+    contentsOf(state.figures, Location.system(s)).filter((id) => id.startsWith('red/Ship/')).length
+
+  it('goes on from the gate as a Catapult does, and is spent as it starts', () => {
+    const at = arrived(ready())
+    expect(labels(at, 'action/lore-sprint')).toContain(`Sprint 3 ships on to ${GATE} — and further`)
+    const run = pick(at, `Sprint 3 ships on to ${GATE} — and further`)
+    expect(ask(run.continue).prompt).toBe(`Catapult — continue from ${GATE}?`)
+    expect(run.state.loreUsedThisTurn).toContain('lore03')
+    const there = pick(pick(run, `Continue to ${NEXT}`), `Continue 2 ships to ${NEXT} (leave 1 behind)`)
+    expect([PORT, GATE, NEXT].map((s) => shipsIn(there.state, s))).toEqual([0, 1, 2])
+    // Neither the ships that went on nor the one left is offered the card again.
+    expect(ended(there)).toBe(true)
+  })
+
+  it('may stop at the gate', () => {
+    const over = pick(pick(arrived(ready()), `Sprint 3 ships on to ${GATE} — and further`), 'Stop here')
+    expect(shipsIn(over.state, GATE)).toBe(3)
+    expect(ended(over)).toBe(true)
+  })
+
+  it('asks of the ships still behind once the run ends, each of which may Catapult too', () => {
+    const run = pick(arrived(ready()), `Sprint 1 ship on to ${GATE} — and further`)
+    const rest = pick(run, `Continue to ${NEXT}`)
+    expect(ask(rest.continue).prompt).toBe(`Sprinter Drives — move again from ${PORT}?`)
+    expect(labels(rest, 'action/lore-sprint')).toContain(`Sprint 2 ships on to ${GATE} — and further`)
+    const second = pick(pick(rest, `Sprint 1 ship on to ${GATE} — and further`), 'Stop here')
+    expect([PORT, GATE, NEXT].map((s) => shipsIn(second.state, s))).toEqual([1, 1, 1])
+    // The last may go too, or stay, and the card is spent once.
+    const done = pick(second, 'Done sprinting')
+    expect(ended(done)).toBe(true)
+    expect(done.state.loreUsedThisTurn).toEqual(['lore03'])
+  })
+
+  it('is one system and no more where it leaves no starport, or where a rival holds the gate', () => {
+    const { figures } = ready()
+    const port = contentsOf(figures, Location.system(PORT)).find((id) => id.startsWith('red/Starport/'))!
+    const bare = arrived({ ...ready(), figures: move(figures, port, Location.reserve('red')) })
+    const held = arrived(place(ready(), 'yellow', GATE, 'Ship', 4))
+    for (const at of [bare, held]) {
+      expect(labels(at, 'action/lore-sprint')).toContain(`Sprint 3 ships on to ${GATE}`)
+      const over = pick(at, `Sprint 3 ships on to ${GATE}`)
+      expect(ended(over)).toBe(true)
+    }
+  })
+
+  it('was one system and no more in an older game', () => {
+    const at = arrived(ready(62))
+    expect(labels(at, 'action/lore-sprint')).toContain(`Sprint 3 ships on to ${GATE}`)
+    const over = pick(at, `Sprint 3 ships on to ${GATE}`)
+    expect(shipsIn(over.state, GATE)).toBe(3)
+    expect(ended(over)).toBe(true)
+  })
+
+  it('offers no leg that a Battle to follow would not survive', () => {
+    // One ship of yellow's to fight, at the planet the run may go on to, and none anywhere else.
+    let state = ready()
+    for (const s of state.board.systems) if (![PORT, GATE].includes(s)) state = clearSystem(state, s)
+    state = place(state, 'yellow', NEXT, 'Ship', 1)
+    const must: Action = { type: 'leaders/must-follow', faction: 'red', act: 'Battle', then: STOP }
+    const run = pick(arrived(state, must), `Sprint 3 ships on to ${GATE} — and further`)
+    expect(offered(run, 'action/move-more').map((a) => a['to'])).toEqual([NEXT])
+    // The same with some still behind, whose question comes first.
+    const some = pick(arrived(state, must), `Sprint 2 ships on to ${GATE} — and further`)
+    expect(offered(some, 'action/move-more').map((a) => a['to'])).toEqual([NEXT])
+  })
+})
+
 describe('the per-turn lore flag survives the journal', () => {
   it('is rebuilt by replay, because saves store actions rather than state', () => {
     const from = fresh().board.systems[0]!

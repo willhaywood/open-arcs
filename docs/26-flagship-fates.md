@@ -210,7 +210,8 @@ Readings made while building, each a default:
 
 1. *The steals that reach the Hoard* are a raid's resource, the Free States' included, and
    Silver-Tongues'. An Outlaw's steal from the Trust at the Council and the Interests' steals fill
-   the slots, as their own rules place what they take.
+   the slots, as their own rules place what they take. From rules version 63 a Cartel's reaches it
+   too, as its card steals a resource and names no place for it.
 2. *A spend takes from the slots before the Hoard.* The Prelude's discard with no effect is a
    spend, so it may take a Hoard resource when the slots hold none of the type.
 3. *The Edicts' collection, the Summit's cheapest resource and a Cartel's discard at Tycoon* read

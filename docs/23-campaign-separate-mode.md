@@ -696,7 +696,7 @@ the cards' wording.
 | --- | --- | --- |
 | Tool Priests | Builds at any city in a system its holder controls, a Free city or a rival regent's among them. Building is not harm | test |
 | Galactic Rifles | Keeps the truce: no shot at the Empire, or at a rival regent beside Imperial ships. An outlaw is a target | test |
-| Sprinter Drives | Moves fresh Loyal ships once more. Imperial ships do not sprint: the extra move asks for no escort | by reading |
+| Sprinter Drives | Moves fresh Loyal ships once more. Imperial ships do not sprint: the extra move asks for no escort, and where it is a Catapult (rules version 63) its run picks none up | test |
 | Mirror Plating | One more Intercept for its holder defending. The strikes come from the whole defending fleet, as any Intercept does | by reading |
 | Hidden Harbors | Reads its holder's own fresh starport | by reading |
 | Signal Breaker | Asks that its holder's own ships be fresh. A damaged Imperial ship in the fleet does not matter | test |
@@ -749,8 +749,9 @@ save round-trip test had only passed because its game never stopped on that ques
   may be rolled again before anything is paid to change it. These are options at a stop the game
   already had, so older games have them. Planet-Eater Loose's Crisis is not one: the FAQ says no, as
   its Crisis names nobody to roll the die. The dice of a setup are rolled with no ambition declared,
-  so the card does nothing there. *Not built:* the event die rolled as a move leaves the Twisted
-  Passage. The reference offers that one, and here it would be a new question.
+  so the card does nothing there. The event die rolled as a move leaves the Twisted Passage may be
+  rolled again too, by whoever made the move, from rules version 63, as it is a new question
+  ([30](30-act-three.md) section 6.6).
 - **Keeper's Trust and the Imperial Trust.** An outlaw stealing from the Trust at the Council is
   not stopped by the First Regent's Keeper's Trust. (Stopped since section 48.)
 - **Lore and flagships** (p25) is an Act II rule.
@@ -2819,7 +2820,8 @@ Relic on the League out of the Demand's reach, and Silver-Tongues could not touc
 **Not built, or open.**
 
 - **Material and Fuel Cartels** take a resource from a rival too. They are in no Act I Court, and
-  the Magnate's Act II Resolution brings them, so they still read the slots only.
+  the Magnate's Act II Resolution brings them, so they still read the slots only. (Since rules
+  version 63 all five Cartels, and the Interests, steal frozen resources too: section 56.)
 - **Skirmishers' count** of a player's Weapons misses frozen ones (the readiness list's item 9).
   (Built since: section 53.)
 - **A player with no resources had no Prelude,** so they could not use a Guild or lore card's
@@ -3960,7 +3962,9 @@ in section 39).
   in seating order with that resource. The reference asks the player which rival. Unchanged here.
 - **An Interest or a Cartel reaching frozen resources.** Both steal only from a rival's slots, while
   rivals can steal frozen resources (p27) and Silver-Tongues reaches them (section 34). Unchanged
-  here.
+  here. (Built since, from rules version 63: `stealableOf` in `prelude.ts` lists for both what
+  Silver-Tongues may take of the one resource, each place by name. An Interest with more than one
+  place to take from asks which. A Cartel's own supply is still nobody's to steal, as the FAQ says.)
 
 **Checks.**
 

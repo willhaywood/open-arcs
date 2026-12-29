@@ -26,7 +26,7 @@
  *   - **Breaking is not a choice.** Every Catapult of theirs into their cluster's gate breaks it.
  *     But a starport lets a move be a Catapult and does not make it one (base rulebook p13), so
  *     they may still move in and stop there, and break nothing. What it will cost is said before
- *     the move is made.
+ *     the move is made. Sprinter Drives' further move may be such a Catapult too.
  *   - **One launch is lost.** With more than one starport to launch from, or a starport beside a
  *     Slipstream Drive, they choose which they used (the official FAQ). A Seeker Golem's Catapult
  *     used none, and costs none.
@@ -36,7 +36,8 @@
  *   - **A move that brings Blight is no Catapult** (`blight-move.ts`), so it breaks nothing. How
  *     much Blight goes is asked first.
  *   - **The die is rerolled after each move out** of the Twisted Passage, whoever makes it, and by
- *     whatever number of pieces.
+ *     whatever number of pieces. The mover rolls it, so with Empath's Vision they may roll it again
+ *     once, before anything else is done.
  *
  * This file imports none of `laws.ts`, `fates.ts` or `module.ts`: they import it.
  */
@@ -45,8 +46,10 @@ import {
   CATAPULT_OVERDRIVE,
   Continue as C,
   CourtPile,
+  EMPATHS_VISION,
   Location,
   PASSAGE_STORMS,
+  SPRINT_CATAPULT_FROM,
   StandardActionsModule,
   TWISTED_PASSAGE,
   UNHANDLED,
@@ -56,6 +59,7 @@ import {
   contentsOf,
   has,
   isFaction,
+  loreActive,
   move,
   offerSprint,
   parseFigureId,
@@ -84,6 +88,7 @@ import {
   withPassages,
 } from './passages.js'
 import { PLANET_SYMBOLS, campaignState, withCampaignState } from './state.js'
+import type { PlanetSymbol } from './state.js'
 
 /** Where the objective marker starts, by the number of players. */
 export const GATE_WRAITH_OBJECTIVE: Readonly<Record<number, number>> = { 2: 24, 3: 21, 4: 18 }
@@ -232,6 +237,9 @@ function performPlace(state: GameState, action: Action): RuleResult {
  */
 const BY_GOLEM = 'golem'
 
+/** Sprinter Drives' further move of ships, which may be a Catapult. */
+const SPRINT_MOVE = 'action/lore-sprint'
+
 /** The actions that may be the launch of a Catapult. */
 const LAUNCHES: ReadonlySet<string> = new Set([
   'action/move-ships',
@@ -240,6 +248,7 @@ const LAUNCHES: ReadonlySet<string> = new Set([
   'campaign/imperial-move',
   'campaign/judge-move',
   'campaign/slipstream-go',
+  SPRINT_MOVE,
 ])
 
 /**
@@ -281,6 +290,7 @@ function portName(state: GameState, id: FigureId, faction: FactionId): string {
  */
 export function launchAsk(state: GameState, moving: Action): Continue | undefined {
   if (!LAUNCHES.has(moving.type) || moving['launch'] !== undefined) return undefined
+  if (moving.type === SPRINT_MOVE && state.rulesVersion < SPRINT_CATAPULT_FROM) return undefined
   if (campaignState(state).passages === undefined) return undefined
   const faction = moving['faction'] as FactionId
   if (gateWraith(state) !== faction) return undefined
@@ -322,7 +332,9 @@ export function launchAsk(state: GameState, moving: Action): Continue | undefine
   }
   if (ports.length === 0) return undefined
   const plain = answer(NO_LAUNCH, `Move to ${to} and stop there, breaking nothing`)
-  return C.ask(faction, [...ports, plain, cancelOr(faction, then, back)], prompt)
+  // Sprinter Drives follows a move already made, so going on to `then` would be no Cancel of it.
+  const cancel = moving.type === SPRINT_MOVE ? [] : [cancelOr(faction, then, back)]
+  return C.ask(faction, [...ports, plain, ...cancel], prompt)
 }
 
 /** The answer, given: the move goes ahead, naming its launch. */
@@ -346,7 +358,7 @@ function launchersOf(state: GameState, launch: string): readonly FigureId[] {
 const MOVES: ReadonlySet<string> = new Set([
   'action/move-ships',
   'action/move-more-go',
-  'action/lore-sprint',
+  SPRINT_MOVE,
   FLAGSHIP_MOVE,
   'campaign/escort',
   'campaign/imperial-move',
@@ -370,7 +382,7 @@ const SPRINT = 'campaign/passage-sprint'
 /** The offer of Sprinter Drives a question is, or undefined for any other. */
 function sprintIn(c: Continue): Sprint | undefined {
   if (c.kind !== 'ask') return undefined
-  const go = c.actions.find((a) => a.type === 'action/lore-sprint')
+  const go = c.actions.find((a) => a.type === SPRINT_MOVE)
   if (go === undefined) return undefined
   return {
     faction: go['faction'] as FactionId,
@@ -385,41 +397,86 @@ const offerAgain = (state: GameState, s: Sprint): Continue =>
   offerSprint(state, s.faction, s.from, s.ships, s.then, s.started)
 
 /**
+ * What a move that is over goes on to, as an action, so that something may come first: the end of
+ * the move, or Sprinter Drives, offered from where its ships stand in `state`. Undefined for a move
+ * that has a question of its own yet to answer.
+ */
+function onwardsFrom(state: GameState, c: Continue): Action | undefined {
+  const sprint = sprintIn(c)
+  if (sprint !== undefined) return { type: SPRINT, ...sprint, from: standsIn(state, sprint.ships[0]) ?? sprint.from }
+  return c.kind === 'then' ? c.action : undefined
+}
+
+/**
  * The move is made and its pieces are at the gate: it breaks, and they go to the Twisted Passage.
+ * Every run was stopped at the gate, so the move is over, but for Sprinter Drives. Where that was
+ * the move, its ships still behind are the ones asked of.
  */
 function performBreak(made: RuleResult, gate: SystemId, launch: string): RuleResult {
   const { state, uncovered } = breakAt(made.state, gate, launchersOf(made.state, launch))
-  // Every run was stopped at the gate, so what comes next is the end of the move, or Sprinter
-  // Drives.
-  const sprint = sprintIn(made.continue)
-  if (sprint === undefined && made.continue.kind !== 'then') {
-    throw new Error(`a Catapult that broke ${gate} went on to ${made.continue.kind}`)
-  }
-  const next: Action =
-    sprint === undefined
-      ? (made.continue as { readonly action: Action }).action
-      : { type: SPRINT, ...sprint, from: TWISTED_PASSAGE }
+  const next = onwardsFrom(state, made.continue)
+  if (next === undefined) throw new Error(`a Catapult that broke ${gate} went on to ${made.continue.kind}`)
   return { state, continue: C.then(settled(uncovered, next)) }
 }
 
 /**
- * A move that left the Twisted Passage rerolls the event die, and where Sprinter Drives is offered
- * next it goes by the new one. Passage Storms' moves do not (`passage-storms.ts`).
+ * The rules version from which Empath's Vision may reroll the event die a move out of the Twisted
+ * Passage rolls. Under 62 it was not asked. A game begun then keeps that, so its journal replays
+ * (`RULES_VERSION`).
  */
-function rerolled(before: GameState, made: RuleResult): RuleResult {
+const EXIT_REROLL_FROM = 63
+
+/** Empath's Vision after a move out: the event die rolled again, or left as it is. */
+const EXIT_REROLL = 'campaign/exit-reroll'
+const EXIT_KEEP = 'campaign/exit-keep'
+
+/** The event die is rolled, and the Twisted Passage leads where it says. */
+function rollExit(state: GameState, line: (exit: PlanetSymbol) => string): { readonly state: GameState; readonly exit: PlanetSymbol } {
+  const [exit, rng] = pick(state.rng, PLANET_SYMBOLS)
+  return { state: said(withPassages({ ...state, rng }, { exit }), line(exit)), exit }
+}
+
+/**
+ * A move of `faction`'s that left the Twisted Passage rerolls the event die, and where Sprinter
+ * Drives is offered next it goes by the new one. With Empath's Vision they may roll it once more
+ * first. Passage Storms' moves roll nothing (`passage-storms.ts`).
+ */
+function rerolled(before: GameState, made: RuleResult, faction: FactionId): RuleResult {
   if (campaignState(made.state).passages?.storming !== undefined) return made
   const left = contentsOf(before.figures, CENTER).some((id) => {
     const s = standsIn(made.state, id)
     return s !== undefined && s !== TWISTED_PASSAGE
   })
   if (!left) return made
-  const [exit, rng] = pick(made.state.rng, PLANET_SYMBOLS)
-  const state = said(
-    withPassages({ ...made.state, rng }, { exit }),
-    `The event die was rerolled as a move left the Twisted Passage: it leads to ${exit} planets now`,
+  const { state, exit } = rollExit(
+    made.state,
+    (to) => `The event die was rerolled as a move left the Twisted Passage: it leads to ${to} planets now`,
   )
+  const then = onwardsFrom(state, made.continue)
+  if (then !== undefined && state.rulesVersion >= EXIT_REROLL_FROM && loreActive(state, faction, EMPATHS_VISION)) {
+    return {
+      state,
+      continue: C.ask(
+        faction,
+        [
+          { type: EXIT_REROLL, faction, then, label: "Empath's Vision: roll the event die again" },
+          { type: EXIT_KEEP, faction, then, label: `Keep ${exit}` },
+        ],
+        `Empath's Vision: the Twisted Passage leads to ${exit} planets now. Roll the event die again?`,
+      ),
+    }
+  }
   const sprint = sprintIn(made.continue)
   return { state, continue: sprint === undefined ? made.continue : offerAgain(state, sprint) }
+}
+
+function performExitReroll(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as string
+  const rolled = rollExit(
+    state,
+    (to) => `${faction} rolled the event die again (Empath's Vision): the Twisted Passage leads to ${to} planets now`,
+  )
+  return { state: rolled.state, continue: C.then(action['then'] as Action) }
 }
 
 /**
@@ -442,14 +499,17 @@ export function throughPassages(
   const began = launch === undefined ? state : withPassages(state, { stopping: true })
   const result = act(began, action)
   const made = result.continue === UNHANDLED ? StandardActionsModule.perform(began, action) : result
-  if (launch === undefined) return rerolled(state, made)
+  if (launch === undefined) return rerolled(state, made, moving['faction'] as FactionId)
 
   // From a planet into a gate, so nothing left the Twisted Passage.
   const stopped = { ...made, state: withPassages(made.state, { stopping: false }) }
   const to = moving['to'] as SystemId
   const before = contentsOf(state.figures, Location.system(to))
   const arrived = contentsOf(stopped.state.figures, Location.system(to)).some((id) => !before.includes(id))
-  return arrived && launch !== NO_LAUNCH ? performBreak(stopped, to, launch) : stopped
+  if (arrived && launch !== NO_LAUNCH) return performBreak(stopped, to, launch)
+  // Sprinter Drives was offered while every run ended at a gate, and says which moves may go on.
+  const sprint = sprintIn(stopped.continue)
+  return sprint === undefined ? stopped : { ...stopped, continue: offerAgain(stopped.state, sprint) }
 }
 
 // --- The Dead Live -------------------------------------------------------------------------------
@@ -501,5 +561,7 @@ export function perform(state: GameState, action: Action): RuleResult | undefine
   if (action.type === 'campaign/passage-place') return performPlace(state, action)
   if (action.type === 'campaign/launch') return performLaunch(state, action)
   if (action.type === SPRINT) return { state, continue: offerAgain(state, action as unknown as Sprint) }
+  if (action.type === EXIT_KEEP) return { state, continue: C.then(action['then'] as Action) }
+  if (action.type === EXIT_REROLL) return performExitReroll(state, action)
   return undefined
 }

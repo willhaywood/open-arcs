@@ -20,9 +20,9 @@
  *     is open for it; with none, it goes to the Hoard. Nothing else moves onto or off the Hoard in
  *     Act II but by being spent, raided or stolen.
  *   - **What counts as stealing**: a raid (a Free States raid included, which the card's reminder
- *     names), and Silver-Tongues. The two steals counted by empty slots, Mining and Shipping
- *     Interest's and the Imperial Council's from the Imperial Trust, fill slots, as their count is
- *     the slots.
+ *     names), Silver-Tongues, and a Cartel (from rules version 63). The two steals counted by
+ *     empty slots, Mining and Shipping Interest's and the Imperial Council's from the Imperial
+ *     Trust, fill slots, as their count is the slots.
  *   - **A spend takes from the slots first**, and the Hoard's resources after (`alsoSpendable`).
  *   - **The replenish counts the Flagship as a Loyal ship**, places fresh ships, and with too few
  *     in the supply lets the Pirate choose the gates, one at a time.

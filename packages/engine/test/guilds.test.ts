@@ -1932,6 +1932,74 @@ describe('Silver Tongues and what a mode keeps outside the slots (RuleHooks.also
     const state = withCard2(vaulted(), 'yellow', 'bc22')
     expect(guildPreludes(state, 'red').some((o) => o.kind === 'silver-tongues-resource' && o.rival === 'yellow')).toBe(false)
   })
+
+  describe('a Cartel and an Interest steal from it too, from version 63', () => {
+    /** Red with one card, yellow with `held` Material in slots and two in the pile, no supply. */
+    function stocked(card: string, held = 0, rulesVersion = RULES_VERSION): GameState {
+      let state = withCard2(fresh(), 'red', card)
+      for (const f of THREE) state = stripSlots(state, f)
+      let resources = register(register(state.resources, VAULT), 'aside')
+      const tokens = [...supplyOf(resources, 'Material')]
+      for (const token of tokens.splice(0, 2)) resources = move(resources, token, VAULT)
+      slotsOf(state, 'yellow')
+        .slice(0, held)
+        .forEach((slot) => (resources = move(resources, tokens.shift()!, slot)))
+      for (const token of tokens) resources = move(resources, token, 'aside')
+      return {
+        ...state,
+        resources,
+        rulesVersion,
+        hooks: {
+          ...state.hooks,
+          alsoStealable: (s, f) =>
+            f === 'yellow' ? contentsOf(s.resources, VAULT).map((token) => ({ token, from: 'Vault' })) : undefined,
+        },
+      }
+    }
+    const has = (state: GameState, f: FactionId): number => countResource(state.resources, slotsOf(state, f), 'Material')
+    const inVault = (state: GameState): number => contentsOf(state.resources, VAULT).length
+    const cartels = (state: GameState) => guildPreludes(state, 'red').filter((o) => o.kind === 'cartel')
+
+    it('a Cartel takes the token named', () => {
+      const state = stocked('bc03', 1)
+      const [token] = contentsOf(state.resources, VAULT)
+      expect(cartels(state)).toEqual([
+        { kind: 'cartel', card: 'bc03', rival: 'yellow', resource: 'Material' },
+        { kind: 'cartel', card: 'bc03', rival: 'yellow', resource: 'Material', token, from: 'Vault' },
+      ])
+      const { state: after } = preludeGuild(state, { ability: 'cartel', card: 'bc03', rival: 'yellow', resource: 'Material', token, from: 'Vault' })
+      expect([has(after, 'red'), has(after, 'yellow'), inVault(after)]).toEqual([1, 1, 1])
+      expect(after.log.at(-1)).toMatch(/took Material from yellow's Vault$/)
+      expect(contentsOf(after.courtCards, CourtPile.discard())).toContain('bc03')
+    })
+
+    it('an Interest asks from where, one resource at a time', () => {
+      const fill = (state: GameState): RuleResult => preludeGuild(state, { ability: 'fill-slots', card: 'bc02', resource: 'Material' })
+      const asked = fill(stocked('bc02', 1))
+      expect(asked.continue).toMatchObject({ kind: 'ask', faction: 'red', prompt: 'Steal Material from where?' })
+      expect(labels(asked.continue)).toEqual(['Steal Material from yellow', "Steal Material from yellow's Vault"])
+      const pile = asked.continue.kind === 'ask' ? asked.continue.actions[1]! : STOP
+      // With one place left to take from, the rest follows unasked.
+      const after = advance(asked.state, pile, terminal)
+      expect(after.state.log).toContain("red stole Material from yellow's Vault (Mining Interest)")
+      expect(has(after.state, 'red') + has(after.state, 'yellow') + inVault(after.state)).toBe(3)
+      const alone = fill(stocked('bc02'))
+      expect([has(alone.state, 'red'), inVault(alone.state)]).toEqual([2, 0])
+    })
+
+    it('neither does in an older game', () => {
+      expect(cartels(stocked('bc03', 0, 62))).toEqual([])
+      expect(cartels(stocked('bc03', 1, 62))).toEqual([{ kind: 'cartel', card: 'bc03', rival: 'yellow', resource: 'Material' }])
+      const old = preludeGuild(stocked('bc02', 1, 62), { ability: 'fill-slots', card: 'bc02', resource: 'Material' })
+      expect([has(old.state, 'red'), has(old.state, 'yellow'), inVault(old.state)]).toEqual([1, 0, 2])
+    })
+
+    it('Sworn Guardians keeps it from both', () => {
+      expect(cartels(withCard2(stocked('bc03', 1), 'yellow', 'bc22'))).toEqual([])
+      const kept = preludeGuild(withCard2(stocked('bc02', 1), 'yellow', 'bc22'), { ability: 'fill-slots', card: 'bc02', resource: 'Material' })
+      expect([has(kept.state, 'red'), has(kept.state, 'yellow'), inVault(kept.state)]).toEqual([0, 1, 2])
+    })
+  })
 })
 
 describe("a mode's pile a player spends from and steals into (RuleHooks.alsoSpendable, stealInto)", () => {
@@ -1980,6 +2048,16 @@ describe("a mode's pile a player spends from and steals into (RuleHooks.alsoSpen
     expect(countResource(step.state.resources, slotsOf(step.state, 'red'), 'Psionic')).toBe(0)
     expect(contentsOf(step.state.courtCards, CourtPile.discard())).toContain('bc20')
     expect(step.state.log.some((l) => /stole Psionic from yellow/.test(l))).toBe(true)
+  })
+
+  it('places what a Cartel of its player steals too, from version 63', () => {
+    const took = (rulesVersion: number): number[] => {
+      const state = withCard2(piled(stripSlots(stripSlots(fresh(), 'red'), 'yellow'), 'red', 'Material', 0), 'red', 'bc03')
+      const rich = { ...state, rulesVersion, resources: gain(state.resources, slotsOf(state, 'yellow'), 'Material').tracker }
+      const { state: after } = preludeGuild(rich, { ability: 'cartel', card: 'bc03', rival: 'yellow', resource: 'Material' })
+      return [contentsOf(after.resources, PILE).length, countResource(after.resources, slotsOf(after, 'red'), 'Material')]
+    }
+    expect([took(RULES_VERSION), took(62)]).toEqual([[1, 0], [0, 1]])
   })
 })
 

@@ -197,14 +197,13 @@ function cardChoice(state: GameState, a: Action, name: string): PreludeChoice {
       const spend = String(a['spend'])
       return { ...base, label: `Spend ${spend}`, art: { src: icon(spend) }, note: `Once a turn, trade a resource for a Relic. ${KEPT}` }
     }
+    case 'cartel':
     case 'silver-tongues-resource':
       return { ...base, label: resource, under: taken(a['rival'], a['from']), art: { src: icon(resource) }, note: `Steal one of these. ${DISCARDED}` }
     case 'silver-tongues-card': {
       const stolen = String(a['stolen'])
       return { ...base, label: courtCard(stolen).name, under: taken(a['rival']), art: { src: courtArt(stolen, state), card: true }, note: `Steal one of these. ${DISCARDED}` }
     }
-    case 'cartel':
-      return { ...base, label: resource, under: taken(a['rival']), art: { src: icon(resource) }, note: `Steal one of these. ${DISCARDED}` }
     case 'fill-slots':
       return { ...base, art: { src: icon(resource) }, note: DISCARDED }
     case 'take-played':

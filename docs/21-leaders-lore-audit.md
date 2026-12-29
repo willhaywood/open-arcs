@@ -165,7 +165,7 @@ leftmost slots in printed order (`seatFaction`), setup traits per-seat in turn o
 | Resilient | repairs per starport in systems the holder rules, any color (the card's "Even Rival ones!"), battle system only, both sides of any battle, not off Rifles |
 | Tool Priests (l01) | Summon in the Build menu, any color's city in a ruled system, once per turn via `workedThisTurn` |
 | Galactic Rifles (l02) | LORE_ALTS on Battle; not a battle — no battle triggers fire (`ctx.rifles` guard) |
-| Sprinter Drives (l03) | post-move fresh-ship continuation, damaged excluded, after catapults (lore-effects tests pin the ordering) |
+| Sprinter Drives (l03) | post-move fresh-ship continuation, damaged excluded, after catapults (lore-effects tests pin the ordering), and a Catapult itself from a starport (rules version 63) |
 | Mirror Plating (l04) | +1 intercept against assault-carrying rolls, defender-held |
 | Hidden Harbors (l05) | clause 2 correct (fresh defending starport blocks raid dice); clause 1 — see A1 |
 | Signal Breaker (l06) | −1 intercept for an all-fresh attacking fleet; net vs Mirror Plating on one count |

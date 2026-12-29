@@ -10,8 +10,11 @@ import {
   CourtPile,
   IMPERIAL_OFFICERS,
   Location,
+  MATERIAL_CARTEL,
   MERCHANT_LEAGUE,
+  MINING_INTEREST,
   RESOURCES,
+  RULES_VERSION,
   ResourceSlot,
   SILVER_TONGUES,
   advance,
@@ -787,6 +790,34 @@ describe('frozen resources: rivals steal and take them (p21, p27)', () => {
     expect(trust(stole.state)).toEqual([])
     expect(held(stole.state, 'blue')).toEqual(['Relic'])
     expect(league(stole.state)).toEqual(['Fuel'])
+  })
+
+  it('a Cartel and an Interest steal from both too, from version 63', () => {
+    // Blue again, by a card for Material, of which red and yellow each have one frozen.
+    const opened = (card: string, rulesVersion = RULES_VERSION): RuleResult => {
+      let state = withLeague(withTrust(under('peace'), ['Material']), 'yellow', ['Material'])
+      let resources = register(state.resources, 'aside')
+      for (const id of supplyOf(resources, 'Material')) resources = move(resources, id, 'aside')
+      state = { ...state, resources, rulesVersion, current: 'blue' }
+      state = { ...state, courtCards: move(state.courtCards, card, CourtPile.secured('blue')) }
+      return advance(state, { type: 'turn/prelude', faction: 'blue', suit: 'Construction', pips: 1 }, registry)
+    }
+    const cartel = opened(MATERIAL_CARTEL)
+    expect(labels(cartel).filter((l) => l.includes('steal'))).toEqual([
+      "Material Cartel — steal Material from red's Imperial Trust",
+      "Material Cartel — steal Material from yellow's Merchant League",
+    ])
+    const took = choose(cartel, "Material Cartel — steal Material from yellow's Merchant League")
+    expect([trust(took.state), league(took.state), held(took.state, 'blue')]).toEqual([['Material'], [], ['Material']])
+
+    const asks = choose(opened(MINING_INTEREST), 'Mining Interest — fill your open slots with Material')
+    expect(labels(asks)).toEqual(["Steal Material from red's Imperial Trust", "Steal Material from yellow's Merchant League"])
+    const stole = choose(asks, "Steal Material from red's Imperial Trust")
+    expect(stole.state.log).toContain("blue stole Material from red's Imperial Trust (Mining Interest)")
+
+    expect(labels(opened(MATERIAL_CARTEL, 62)).filter((l) => l.includes('steal'))).toEqual([])
+    const old = choose(opened(MINING_INTEREST, 62), 'Mining Interest — fill your open slots with Material')
+    expect([trust(old.state), league(old.state), held(old.state, 'blue')]).toEqual([['Material'], ['Material'], []])
   })
 
   it('a frozen Weapon is a Weapon its holder has, for Skirmishers, Court Enforcers and Irregular', () => {

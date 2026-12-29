@@ -16,7 +16,8 @@
  *
  * As docs/30 section 6.6 settles:
  *
- *   - **The die is the Events'**, so an event's roll moves the exits too.
+ *   - **The die is the Events'**, so an event's roll moves the exits too. A move out rolls it for
+ *     the mover, whose Empath's Vision may roll it again (`gate-wraith.ts`).
  *   - **The center is adjacent to nothing** for any other effect. Only a move goes in or out.
  *   - **Blight, Free pieces and Imperial ships** may be harmed there, as they are no Rival.
  *   - **Imperial ships** are on The Dead Live with the players', as its card says all ships
