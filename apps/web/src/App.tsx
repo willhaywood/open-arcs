@@ -375,19 +375,23 @@ export function App(): JSX.Element {
           {cont.kind === 'gameOver' ? (
             <AskStrip cont={cont} onNewGame={() => store.reset()} />
           ) : (
-            <Watching canAct={acting}>
+            <>
+              {/* Outside `Watching`, so that a player who waits can raise their cards and read them. They
+                  are their own, and have nothing to press: `Hand` gives a play to the asked player alone. */}
               <div className="hand-row">
                 <Hand state={state} cont={cont} />
               </div>
-              {/* Shares the hand's grid area, as a sibling: `.hand-row` clips its own children. */}
-              <PreludeScreen state={state} cont={cont} />
-              {/* The action phase, on the same terms as the Prelude: over the hand, map still visible. */}
-              <ActionTray state={state} cont={cont} />
-              {/* Every decision without a bespoke surface, in the same band — see AskStrip. */}
-              <AskStrip state={state} cont={cont} onNewGame={() => store.reset()} />
-              {/* Campaign: an event's stops. Under the map, over the hand and the player boards. */}
-              <EventStop state={state} cont={cont} />
-            </Watching>
+              <Watching canAct={acting}>
+                {/* Shares the hand's grid area, as a sibling: `.hand-row` clips its own children. */}
+                <PreludeScreen state={state} cont={cont} />
+                {/* The action phase, on the same terms as the Prelude: over the hand, map still visible. */}
+                <ActionTray state={state} cont={cont} />
+                {/* Every decision without a bespoke surface, in the same band — see AskStrip. */}
+                <AskStrip state={state} cont={cont} onNewGame={() => store.reset()} />
+                {/* Campaign: an event's stops. Under the map, over the hand and the player boards. */}
+                <EventStop state={state} cont={cont} />
+              </Watching>
+            </>
           )}
           {/* On a phone: the way back to a dialog put away. Everyone's, so it is outside `Watching`. */}
           {putAway ? (
