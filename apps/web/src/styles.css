@@ -1110,8 +1110,14 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
    * grow the auto row past the hand's 96px, and the map — minmax(0, 1fr) — gave up the height,
    * so the board resized every time an ask came or went. The trays now fit this height and
    * scroll internally in the rare case they cannot, so the map never moves.
+   *
+   * The map has `--map-min` of the window's height at least, and the player boards give way for it.
+   * Late in a campaign they are half as tall as a laptop's window, or more. In a short window the
+   * map gives way first, down to where they have the 162px that a base game's take: everything but
+   * the two of them comes to 190px here, and to more in the layouts below.
    */
-  grid-template-rows: minmax(0, 1fr) 96px auto;
+  --map-min: min(40dvh, 100dvh - 352px);
+  grid-template-rows: minmax(var(--map-min), 1fr) 96px minmax(0, auto);
   gap: 10px;
 }
 .board-cell {
@@ -1148,6 +1154,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
    cards' own resting area, which sits inside the hand row above this. */
 .player-boards {
   grid-area: boards;
+  min-height: 0;
   /* Queried by the leader-portrait rules, which turn on for the rival boards once this row is
      wide enough. The row's own width is the honest signal and the viewport is not: the side
      column is `clamp(220px, 21vw, 300px)`, so the space left for the boards is not a fixed
@@ -2526,6 +2533,24 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   flex-direction: column;
   gap: 5px;
 }
+/* What scrolls on a board with less room than it needs: all but the player's name and Power. */
+.pb-rest {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+@media (min-width: 641px) and (min-height: 501px) {
+  .pb-rest {
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dim) transparent;
+  }
+  /* They scroll, and are not pressed flat, as the Flagship's panel would be. */
+  .pb-rest > * {
+    flex-shrink: 0;
+  }
+}
 .pboard.mini {
   padding: 6px 8px 7px;
   gap: 5px;
@@ -3294,6 +3319,9 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   stroke: rgba(201, 169, 97, 0.65);
   stroke-width: 2;
 }
+.fp-rule {
+  fill: rgba(201, 169, 97, 0.3);
+}
 .fp-row {
   cursor: pointer;
 }
@@ -3539,7 +3567,6 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
       "court play map ambitions"
       "hand  hand hand hand"
       "boards boards boards boards";
-    grid-template-rows: minmax(0, 1fr) 96px auto;
   }
   /* Below about 1000px four player boards do not fit side by side, and the row scrolls. */
   .player-boards {
@@ -3558,7 +3585,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
  * 1.17:1 at 1150px, so 9:8 here; below 920px, where the Court is a strip too, at 0.83:1 at 768px
  * and 0.89:1 at 900px, so 6:7 there.
  */
-@media (max-width: 1150px) and (max-aspect-ratio: 9/8) {
+@media (min-width: 921px) and (max-width: 1150px) and (max-aspect-ratio: 9/8) {
   .board-col {
     grid-template-columns: clamp(80px, 9vw, 104px) minmax(0, 1fr) calc(var(--lane) + clamp(92px, 10vw, 116px));
     grid-template-areas:
@@ -3566,7 +3593,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
       "court play ambitions"
       "hand  hand hand"
       "boards boards boards";
-    grid-template-rows: minmax(0, 1fr) auto 96px auto;
+    grid-template-rows: minmax(var(--map-min), 1fr) auto 96px minmax(0, auto);
   }
 }
 /*
@@ -3632,18 +3659,25 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   }
 }
 
-/* Tablet and narrow windows. The court rail folds into a horizontal strip under the map,
-   which keeps every card reachable — the enlarged view is where they are read anyway. The
-   played cards keep their column beside the map. */
-@media (max-width: 920px) {
+/*
+ * Tablet and narrow windows. The court rail folds into a horizontal strip under the map,
+ * which keeps every card reachable — the enlarged view is where they are read anyway. The
+ * played cards keep their column beside the map.
+ *
+ * A window wider than it is tall keeps the Court's column, as the strip takes 114px of the height
+ * and that is what its map is short of. A phone's own rules (last in this file) build on the strip.
+ */
+@media (max-width: 920px) and (max-aspect-ratio: 1/1), (max-width: 640px), (max-width: 920px) and (max-height: 500px) {
   .board-col {
+    /* No taller than the map is at the width left for it. The strip is 114px of the 465px. */
+    --map-min: min(40dvh, 100dvh - 465px, (100vw - 190px) * 1776 / 2528);
     grid-template-columns: var(--play-col) minmax(0, 1fr) calc(var(--lane) + clamp(84px, 12vw, 104px));
     grid-template-areas:
       "play map ambitions"
       "court court court"
       "hand hand hand"
       "boards boards boards";
-    grid-template-rows: minmax(0, 1fr) auto 96px auto;
+    grid-template-rows: minmax(var(--map-min), 1fr) auto 96px minmax(0, auto);
   }
   .court-rail {
     flex-direction: row;
@@ -3663,6 +3697,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   .court-slot:hover:not(:disabled) {
     transform: translateY(-3px);
   }
+}
+@media (max-width: 920px) {
   .hand-card {
     width: 96px;
     height: 134px;
@@ -3672,6 +3708,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
    the Court (the flat strip above). */
 @media (max-width: 920px) and (max-aspect-ratio: 6/7) {
   .board-col {
+    --map-min: min(40dvh, 100dvh - 620px, (100vw - 190px) * 1776 / 2528);
     grid-template-columns: minmax(0, 1fr) calc(var(--lane) + clamp(84px, 12vw, 104px));
     grid-template-areas:
       "map ambitions"
@@ -3679,7 +3716,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
       "court court"
       "hand hand"
       "boards boards";
-    grid-template-rows: minmax(0, 1fr) auto auto 96px auto;
+    grid-template-rows: minmax(var(--map-min), 1fr) auto auto 96px minmax(0, auto);
   }
 }
 

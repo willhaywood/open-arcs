@@ -87,6 +87,23 @@ describe('moving Blight on the map', () => {
     expect(hint(r)).toContain(`Click the ships that carry on to ${NEXT}`)
   })
 
+  it('counts each kind once, in two columns, where every mix of fresh and damaged is too long a list', () => {
+    const many = put(put(put(empty, HOME, 'red', 'Ship', 2), HOME, 'blights', 'Blight', 4), HOME, 'blights', 'Blight', 3, true)
+    const r = on(taking(many, 'Move'), (a) => a.type === 'action/move-pick' && a['from'] === HOME && a['to'] === NEXT)
+    expect(rows(r)).toHaveLength(21)
+    expect(rows(r).slice(0, 3)).toEqual([
+      'r-ship: Continue with 2 ships',
+      'r-ship: Continue with 1 ship',
+      'blight blight-damaged: Only 7 Blight (4 fresh, 3 damaged)',
+    ])
+    const said = [...map(r).matchAll(/class="fp-n"[^>]*>(.*?)</g)].map(([, n]) => n)
+    expect(said.slice(0, 4)).toEqual(['×2', '×1', '×4', '×3'])
+    expect(map(r).match(/class="fp-rule"/g)).toHaveLength(1)
+    const across = [...map(r).matchAll(/class="fp-hit" x="([\d.-]+)"/g)].map(([, x]) => x)
+    expect(across.filter((x) => x === across[0])).toHaveLength(11)
+    expect(new Set(across).size).toBe(2)
+  })
+
   it('then draws how much goes with the ships, and the ships by themselves', () => {
     const fleet = on(taking(mixed, 'Move'), (a) => a.type === 'action/move-pick' && a['from'] === HOME && a['to'] === NEXT)
     const r = on(fleet, (a) => a.type === 'action/move-ships' && a['count'] === 1)

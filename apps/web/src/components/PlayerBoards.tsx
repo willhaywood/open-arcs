@@ -73,7 +73,7 @@ import {
 } from '@arcs/campaign'
 import type { Standing } from '@arcs/campaign'
 import type { Action, Ambition, Continue, FactionId, GameState, Resource } from '@arcs/engine'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { eatenTokens } from '../blight-hunger.js'
 import { fateArt } from '../campaign-art.js'
@@ -314,6 +314,9 @@ function read(state: GameState, faction: FactionId): FactionBoard {
   }
 }
 
+/** What a board can be asked for: a slot of its Outrage, or something on its Flagship's panel. */
+const ASKED = '.pb-sow, .pb-flagship button'
+
 export function PlayerBoards({
   state,
   current,
@@ -336,9 +339,15 @@ export function PlayerBoards({
    */
   const [empire, setEmpire] = useState(false)
   const onEmpire = (): void => setEmpire(true)
+  // What a board is asked for may be in the part of it that is scrolled out of view.
+  const rowRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const asked = rowRef.current?.querySelector(ASKED)
+    ;(asked?.closest('.pb-flagship') ?? asked)?.scrollIntoView({ block: 'nearest' })
+  }, [cont])
 
   return (
-    <div className={`player-boards p${state.factions.length}`}>
+    <div ref={rowRef} className={`player-boards p${state.factions.length}`}>
       <FullBoard
         state={state}
         board={read(state, active)}
@@ -431,50 +440,53 @@ function FullBoard({
         </span>
       </header>
 
-      <div className="pb-slots-row">
-        <div className="pb-slots">
-          {groupSlots(board.slots).map((g, gi) => (
-            <SlotGroup
-              key={gi}
-              group={g}
+      {/* By player, so that the next one's board is not left scrolled where this one's was. */}
+      <div key={board.faction} className="pb-rest">
+        <div className="pb-slots-row">
+          <div className="pb-slots">
+            {groupSlots(board.slots).map((g, gi) => (
+              <SlotGroup
+                key={gi}
+                group={g}
+                faction={board.faction}
+                built={board.citiesTotal - board.citiesLeft}
+              />
+            ))}
+          </div>
+          <div className="pb-shields">
+            <Shield
+              value={2}
+              active={board.reserve < 2}
+              needs={4}
               faction={board.faction}
               built={board.citiesTotal - board.citiesLeft}
             />
-          ))}
+            <Shield
+              value={3}
+              active={board.reserve < 1}
+              needs={5}
+              faction={board.faction}
+              built={board.citiesTotal - board.citiesLeft}
+            />
+          </div>
         </div>
-        <div className="pb-shields">
-          <Shield
-            value={2}
-            active={board.reserve < 2}
-            needs={4}
-            faction={board.faction}
-            built={board.citiesTotal - board.citiesLeft}
-          />
-          <Shield
-            value={3}
-            active={board.reserve < 1}
-            needs={5}
-            faction={board.faction}
-            built={board.citiesTotal - board.citiesLeft}
-          />
-        </div>
-      </div>
 
-      <div className="pb-lower">
-        <div className="pb-outrage" title="Outraged resources cannot be spent in your Prelude">
-          <Outrage board={board} sow={sow} />
+        <div className="pb-lower">
+          <div className="pb-outrage" title="Outraged resources cannot be spent in your Prelude">
+            <Outrage board={board} sow={sow} />
+          </div>
+          <Tally label="Trophies" hint="from destroying others" n={board.trophies} />
+          <Tally label="Captives" hint={captivesHint(board)} n={board.captives} resources={board.captiveResources} />
+          {/* Campaign: shown only once there are any, so a base game's board is as it was. */}
+          {board.favors > 0 ? (
+            <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand or promised at a Summit" n={board.favors} />
+          ) : null}
         </div>
-        <Tally label="Trophies" hint="from destroying others" n={board.trophies} />
-        <Tally label="Captives" hint={captivesHint(board)} n={board.captives} resources={board.captiveResources} />
-        {/* Campaign: shown only once there are any, so a base game's board is as it was. */}
-        {board.favors > 0 ? (
-          <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand or promised at a Summit" n={board.favors} />
-        ) : null}
-      </div>
 
-      <Drafted board={board} />
-      <Secured state={state} board={board} />
-      <FlagshipPanel flagship={board.flagship} faction={board.faction} picks={picks} />
+        <Drafted board={board} />
+        <Secured state={state} board={board} />
+        <FlagshipPanel flagship={board.flagship} faction={board.faction} picks={picks} />
+      </div>
       </div>
       <Portrait board={board} />
     </section>
@@ -509,48 +521,50 @@ function MiniBoard({
         </span>
       </header>
 
-      <div className="pb-slots mini">
-        {groupSlots(board.slots).map((g, gi) => (
-          <SlotGroup
-            key={gi}
-            group={g}
-            faction={board.faction}
-            built={board.citiesTotal - board.citiesLeft}
-            mini
-          />
-        ))}
-      </div>
+      <div className="pb-rest">
+        <div className="pb-slots mini">
+          {groupSlots(board.slots).map((g, gi) => (
+            <SlotGroup
+              key={gi}
+              group={g}
+              faction={board.faction}
+              built={board.citiesTotal - board.citiesLeft}
+              mini
+            />
+          ))}
+        </div>
 
-      <div className="pb-mini-foot">
-        {/* Spelled out and labelled: "T 0  C 0" ran together and read as "TO CO". */}
-        <span className="pb-mini-tally" title="Trophies — from destroying others">
-          <em>Troph</em>
-          <b>{board.trophies}</b>
-        </span>
-        <span className="pb-mini-tally" title={`Captives — ${captivesHint(board)}`}>
-          <em>Capt</em>
-          <b>{board.captives}</b>
-          <TallyResources resources={board.captiveResources} />
-        </span>
-        {board.favors > 0 ? (
-          <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand or promised at a Summit">
-            <em>Fav</em>
-            <b>{board.favors}</b>
+        <div className="pb-mini-foot">
+          {/* Spelled out and labelled: "T 0  C 0" ran together and read as "TO CO". */}
+          <span className="pb-mini-tally" title="Trophies — from destroying others">
+            <em>Troph</em>
+            <b>{board.trophies}</b>
           </span>
-        ) : null}
-        {/* Rivals show outrage only when there is some, or a slot to fill, so a clean board stays
-            clean. Grouped, so the icons sit as close as the full board's and not at the tallies'
-            spacing. */}
-        {board.outraged.length > 0 || sow !== undefined ? (
-          <span className={`pb-mini-outrage${sow === undefined ? '' : ' asked'}`}>
-            <Outrage board={board} sow={sow} mini />
+          <span className="pb-mini-tally" title={`Captives — ${captivesHint(board)}`}>
+            <em>Capt</em>
+            <b>{board.captives}</b>
+            <TallyResources resources={board.captiveResources} />
           </span>
-        ) : null}
-      </div>
+          {board.favors > 0 ? (
+            <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand or promised at a Summit">
+              <em>Fav</em>
+              <b>{board.favors}</b>
+            </span>
+          ) : null}
+          {/* Rivals show outrage only when there is some, or a slot to fill, so a clean board stays
+              clean. Grouped, so the icons sit as close as the full board's and not at the tallies'
+              spacing. */}
+          {board.outraged.length > 0 || sow !== undefined ? (
+            <span className={`pb-mini-outrage${sow === undefined ? '' : ' asked'}`}>
+              <Outrage board={board} sow={sow} mini />
+            </span>
+          ) : null}
+        </div>
 
-      <Drafted board={board} mini />
-      <Secured state={state} board={board} mini />
-      <FlagshipPanel flagship={board.flagship} faction={board.faction} mini picks={picks} />
+        <Drafted board={board} mini />
+        <Secured state={state} board={board} mini />
+        <FlagshipPanel flagship={board.flagship} faction={board.faction} mini picks={picks} />
+      </div>
       </div>
       <Portrait board={board} mini />
     </section>

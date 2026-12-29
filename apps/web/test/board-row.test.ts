@@ -54,6 +54,20 @@ describe('the row of player boards', () => {
     expect(depths(markup)).toEqual([1, 1, 1, 1])
   })
 
+  it('gives way to the map in a short window, and each board scrolls under its player\'s name', () => {
+    // Every layout's rows, but for a phone's: the map's least height first, the boards' none last.
+    const rows = [...styles.matchAll(/grid-template-rows: (minmax\(var\(--map-min\), 1fr\).*);/g)].map(([, r]) => r!)
+    expect(rows).toHaveLength(4)
+    for (const r of rows) expect(r).toMatch(/ 96px minmax\(0, auto\)$/)
+    expect(rule('  .pb-rest')).toContain('overflow: hidden auto')
+
+    const { state } = startGame(games[1]![1], gameRegistry())
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'red' }))
+    const boards = markup.split(/class="pboard[ "]/).slice(1)
+    expect(boards).toHaveLength(4)
+    for (const b of boards) expect(b.indexOf('</header>')).toBeLessThan(b.indexOf('class="pb-rest"'))
+  })
+
   it('has no line on a board that holds it as wide as a sentence', () => {
     const objective = rule('.pb-fband-obj')
     expect(objective).toContain('-webkit-line-clamp: 1')

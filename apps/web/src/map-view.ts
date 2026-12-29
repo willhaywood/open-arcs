@@ -77,3 +77,30 @@ export function areaSeen(view: MapView, box: Size, map: Size): MapArea {
   const [top, bottom] = along(view.v, box.height, map.height)
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
+
+/**
+ * Where a list on the map can go: the part of the map in view, and with the whole map in view the
+ * empty band beside it too, which a window much wider than its map has.
+ */
+export function roomFor(view: MapView, box: Size, map: Size): MapArea {
+  if (view.k !== 1) return areaSeen(view, box, map)
+  const units = unitsPerPixel(box, map)
+  const width = box.width * units
+  const height = box.height * units
+  return { x: (map.width - width) / 2, y: (map.height - height) / 2, width, height }
+}
+
+/**
+ * How a list of `rows` goes in `room`, `pad` being the edge around it and the space between two of
+ * its columns: the fewest columns that leave its rows nearest their full size, and that size.
+ */
+export function listColumns(rows: number, row: Size, pad: number, room: Size): { columns: number; size: number } {
+  const best = { columns: 1, size: 0 }
+  for (let columns = 1; columns <= Math.min(rows, 4); columns++) {
+    const width = columns * (row.width + pad) + pad
+    const height = Math.ceil(rows / columns) * row.height + 2 * pad
+    const size = Math.min(1, room.width / width, room.height / height)
+    if (size > best.size) Object.assign(best, { columns, size })
+  }
+  return best
+}
