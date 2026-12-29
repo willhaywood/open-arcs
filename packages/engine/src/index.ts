@@ -89,6 +89,7 @@ export {
   offerSprint,
   overflowThen,
   RANSACK_DUE_FROM,
+  thenSprint,
 } from './rules/standard-actions.js'
 export {
   AmbitionsModule,
@@ -311,8 +312,12 @@ export interface NewGameOptions {
  * 59. The Pathfinder is built for Act III, and its Act II Resolution card is applied (docs/30 PR
  *     L15).
  * 60. The Pirate is built for Act III, and its Act II Resolution card is applied (docs/30 PR L16).
+ * 61. Three base rules put right (docs/13, docs/14). An Interest asks whom it steals from once the
+ *     supply is out (`INTEREST_ASKS_FROM`). Guild Struggle recycles the discard with nothing
+ *     stolen, and buries a stolen Sworn Guardians (`STRUGGLE_WHOLE_FROM`). And Sprinter Drives is
+ *     offered when a catapult run ends (`SPRINT_AFTER_RUN_FROM`).
  */
-export const RULES_VERSION = 60
+export const RULES_VERSION = 61
 
 /**
  * The rules of a game whose options record none: one created before versions were recorded, by an

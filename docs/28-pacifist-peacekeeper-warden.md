@@ -302,9 +302,8 @@ and add Arsenal Keepers to the Court deck if they still have it.
    (`returnPile`, `ambitions.ts`). The reference returns battle Trophies only.
    - *A city* goes back on its owner's board, and where it covers a slot its owner settles their
      slots at once (base p17). The interrupt asks them, keeping the step it broke into to resume,
-     as Sycophants asks (`askSycophants`, `planet-breaker.ts`). The engine leaves a city that
-     scoring returns to its owner's next gain ([07](07-resources.md)); here a raid may follow at
-     once, and a token in a covered slot is hidden from it, so the question is asked.
+     as Sycophants asks (`askSycophants`, `planet-breaker.ts`). A raid may follow at once, and a
+     token in a covered slot is hidden from it, so the question cannot wait.
    - *To confirm in B1:* that no question resumed this way was built from the owner's slots.
      *Inference.*
 8. *The Policy.* At the Edicts (`performEdicts`), the only place the Policy changes, a First
@@ -584,7 +583,6 @@ fate's setup, objective and each new question.
   The Young Light already attached. With Claims of Nobility or a Liaison attached to the Plot,
   The Young Light was not taken from its holder. Found building B3, and corrected with the kept
   Caretaker ([29](29-kept-fates.md), PR K5), at rules version 27.
-- The cities a chapter's scoring returns (`returnPile`, `ambitions.ts`). Their owners are not
-  asked to settle the slots they cover until their next gain, as [07](07-resources.md) records,
-  where base p17 has it at once. A change there alters how games replay, so it needs a rules
-  version of its own.
+- The cities a chapter's scoring returns (`returnPile`, `ambitions.ts`). Their owners were not
+  asked to settle the slots they cover until their next gain, where base p17 has it at once. Since
+  the board that opens after every gain ([07](07-resources.md)) they are, before the next chapter.

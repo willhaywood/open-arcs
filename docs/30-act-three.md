@@ -831,7 +831,8 @@ In every PR, beside the full test run and the typecheck:
   campaign's interrupt. It waits while a battle's hits may still be dealt again. When Secured it
   takes Banners one at a time, and a Hegemon may take their own.
 - **Press Gang and Execute ask which Captive** once a ship is among them, or for a holder of Mind
-  Managers. In any other game they go on taking the first, as before.
+  Managers. In any other game they went on taking the first, until the fixes of version 61 had them
+  ask wherever the Captives are of two or more colors ([13](13-court.md)).
 - **On the screen:** the board's bar reads how many of the two are fulfilled as things stand, with
   each one's reason on hover. While the act is being set up, before a chapter is dealt, they are read
   for chapter 1 (`grandChapter`). The reader has them as rows with the chart. The end of a chapter

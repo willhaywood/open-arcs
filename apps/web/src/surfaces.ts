@@ -571,10 +571,11 @@ const AMBITIONS_SURFACE = [
 const TRAY = ['action/take', 'action/guild-alt']
 
 /**
- * Decisions that want a focused dialog: resource-tile picks (Outrage Spreads, Press Gang,
- * Mythic's reshaping) and card-with-recipient picks (Guild Struggle's steal, Generous' gift,
- * Elder Broker's trade). Each is a short, self-contained matrix that neither the map nor the
- * band can carry — `AskModal` draws them, one layout per family, draggable like every dialog.
+ * Decisions that want a focused dialog: resource-tile picks (Outrage Spreads, Press Gang, an
+ * Interest's steals, Mythic's reshaping) and card-with-recipient picks (Guild Struggle's steal,
+ * Generous' gift, Elder Broker's trade). Each is a short, self-contained matrix that neither the
+ * map nor the band can carry — `AskModal` draws them, one layout per family, draggable like every
+ * dialog.
  */
 const MODAL = [
   'vox/outrage',
@@ -583,6 +584,8 @@ const MODAL = [
   'vox/steal-guild',
   'leaders/generous-give',
   'action/trade',
+  // Mining, Shipping or Arms Interest with the supply out: whom the next resource is stolen from.
+  'turn/interest-steal',
   /*
    * Campaign: the Edicts. The First Regent enforces or changes the Policy, chooses what the
    * Imperial Demand takes where there is a choice, and decides who goes short of Weapons. Short

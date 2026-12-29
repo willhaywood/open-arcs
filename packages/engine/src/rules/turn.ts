@@ -765,6 +765,68 @@ function tokenOf(state: GameState, faction: FactionId, r: Resource): string | un
   return heldTokens(state.resources, capacity).find(isR) ?? state.hooks.alsoSpendable?.(state, faction)?.find(isR)
 }
 
+/**
+ * The rules version from which an Interest asks whom it steals from. Under 60 it took from the
+ * first rival in seating order who had the resource. A game begun then keeps that, so its journal
+ * replays (`RULES_VERSION`).
+ */
+const INTEREST_ASKS_FROM = 61
+
+/**
+ * The rivals an Interest may steal `r` from. Sworn Guardians keeps it, and so does Keeper's Trust
+ * from a thief who has some (`game-guilds.scala:77`, `hasStealable`).
+ */
+const interestVictims = (state: GameState, faction: FactionId, r: Resource): readonly FactionId[] =>
+  state.factions.filter(
+    (e) =>
+      e !== faction &&
+      !hasGuild(state, e, SWORN_GUARDIANS) &&
+      !keepersTrustBars(state, e, faction, r) &&
+      tokenOf(state, e, r) !== undefined,
+  )
+
+/** `state` with a `r` of `victim`'s in an open slot of `faction`'s, by an Interest. */
+function interestTakes(state: GameState, faction: FactionId, r: Resource, victim: FactionId): GameState {
+  const resources = spendToken(state.resources, tokenOf(state, victim, r)!)
+  return { ...state, resources: gain(resources, slotsOf(state, faction), r, ResourceSlot.overflow(faction)).tracker }
+}
+
+const InterestSteal = (faction: FactionId, card: string, resource: Resource, rival: FactionId, then: Action): Action => ({
+  type: 'turn/interest-steal',
+  faction,
+  card,
+  resource,
+  rival,
+  then,
+})
+
+/**
+ * The steals of an Interest once the supply is out: one for each slot still open, each from a rival
+ * the thief names. They are not a choice to pass, and with one rival to take from there is nothing
+ * to ask.
+ */
+function interestSteals(state: GameState, faction: FactionId, card: string, r: Resource, then: Action): RuleResult {
+  let next = state
+  while (openSlots(next.resources, slotsOf(next, faction)).length > 0) {
+    const [victim, ...others] = interestVictims(next, faction, r)
+    if (victim === undefined) break
+    if (others.length > 0) {
+      const options = [victim, ...others].map((rival) => ({
+        ...InterestSteal(faction, card, r, rival, then),
+        label: `Steal ${r} from ${rival}`,
+      }))
+      return { state: next, continue: C.ask(faction, options, `Steal ${r} from whom?`) }
+    }
+    next = stolenByInterest(next, faction, card, r, victim)
+  }
+  return { state: next, continue: C.then(then) }
+}
+
+function stolenByInterest(state: GameState, faction: FactionId, card: string, r: Resource, victim: FactionId): GameState {
+  const next = interestTakes(state, faction, r, victim)
+  return { ...next, log: [...next.log, `${faction} stole ${r} from ${victim} (${courtCard(card).name})`] }
+}
+
 /** Pay one token of `r` back to the supply. Throws rather than silently granting a freebie. */
 function paying(state: GameState, faction: FactionId, r: Resource): GameState {
   const token = tokenOf(state, faction, r)
@@ -908,10 +970,11 @@ function performPrelude(
   }
 
   /*
-   * Tycoon's Charm (lore28), first half: "you may discard any number of Material and Fuel to gain
-   * 1 resource for each." Offered one swap at a time — the Prelude loops, so "any number" is
-   * taking it repeatedly, and that keeps each swap a separate journalled choice rather than a
-   * bulk action the player cannot undo halfway through.
+   * Tycoon's Charm (lore28), first half: "you may discard any number of Material and Fuel to gain 1
+   * resource for each." Offered one swap at a time — the Prelude loops, so "any number" is taking
+   * it repeatedly, and that keeps each swap a separate journalled choice rather than a bulk action
+   * the player cannot undo halfway through. A resource is not offered for one of its own type,
+   * which would leave the player with what they had.
    */
   const charm: Action[] = []
   if (loreActive(state, faction, TYCOONS_CHARM)) {
@@ -919,6 +982,7 @@ function performPrelude(
     for (const spend of ['Material', 'Fuel'] as const) {
       if (countResource(state.resources, slots, spend) === 0) continue
       for (const gain of RESOURCES) {
+        if (gain === spend) continue
         charm.push({
           type: 'turn/prelude-charm',
           faction,
@@ -1192,33 +1256,28 @@ function performGuildPrelude(state: GameState, action: Action): RuleResult {
     /**
      * Mining / Shipping / Arms Interest: top every open slot up. HRF falls back to *stealing* the
      * resource once the supply empties (`game-guilds.scala:77`), which is the card's second
-     * sentence and easy to miss.
+     * sentence and easy to miss. The thief names each rival it takes from (`interestSteals`).
      */
     case 'fill-slots': {
       const r = action['resource'] as Resource
       let next = state
       let gained = 0
-      let stolen = 0
       for (;;) {
         const capacity = slotsOf(next, faction)
         if (openSlots(next.resources, capacity).length === 0) break
-        if (contentsOf(next.resources, ResourceSlot.supply(r)).length > 0) {
-          next = { ...next, resources: gain(next.resources, capacity, r, ResourceSlot.overflow(faction)).tracker }
-          gained++
-          continue
-        }
-        // Supply dry — take one off a rival instead, if any is reachable. Keeper's Trust keeps it
-        // from a rival once the thief has one (`game-guilds.scala:77`, `hasStealable`).
-        const victim = next.factions.find(
-          (e) =>
-            e !== faction &&
-            !hasGuild(next, e, SWORN_GUARDIANS) &&
-            !keepersTrustBars(next, e, faction, r) &&
-            tokenOf(next, e, r) !== undefined,
-        )
-        if (victim === undefined) break
-        next = { ...next, resources: spendToken(next.resources, tokenOf(next, victim, r)!) }
+        if (contentsOf(next.resources, ResourceSlot.supply(r)).length === 0) break
         next = { ...next, resources: gain(next.resources, capacity, r, ResourceSlot.overflow(faction)).tracker }
+        gained++
+      }
+      if (state.rulesVersion >= INTEREST_ASKS_FROM) {
+        const filled = gained === 0 ? `no ${r} left in the supply` : `filled ${gained} slot(s) with ${r}`
+        return interestSteals(spent(next, filled), faction, card, r, backTo)
+      }
+      let stolen = 0
+      while (openSlots(next.resources, slotsOf(next, faction)).length > 0) {
+        const victim = interestVictims(next, faction, r)[0]
+        if (victim === undefined) break
+        next = interestTakes(next, faction, r, victim)
         stolen++
       }
       const note = `filled ${gained} slot(s) with ${r}${stolen > 0 ? `, stealing ${stolen}` : ''}`
@@ -2168,6 +2227,14 @@ export const TurnModule: RuleModule = {
           log: [...state.log, `${faction} traded ${spend} for ${want} (Tycoon's Charm)`],
         }
         return { state: next, continue: overflowThen(next, faction, Prelude(faction, suit, pips)) }
+      }
+      case 'turn/interest-steal': {
+        const faction = action['faction'] as FactionId
+        const card = action['card'] as string
+        const r = action['resource'] as Resource
+        const rival = action['rival'] as FactionId
+        if (!interestVictims(state, faction, r).includes(rival)) throw new Error(`${faction} cannot steal ${r} from ${rival}`)
+        return interestSteals(stolenByInterest(state, faction, card, r, rival), faction, card, r, action['then'] as Action)
       }
       case 'turn/prelude-spoils':
         return performPreludeSpoils(state, action)

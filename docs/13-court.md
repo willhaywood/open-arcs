@@ -109,9 +109,10 @@ Details worth keeping:
 
 - **Press Gang returns the captive to its *owner's* reserve**, not the captor's
   (`game-guilds.scala:158`). It was never the captor's piece.
-- **Execute converts Tyrant points into Warlord points.** Both metrics count interchangeable
-  agents, so *which* captive is never a decision — which is why the loop-one-at-a-time flow
-  is exactly as expressive as HRF's multi-select, without needing one.
+- **Execute converts Tyrant points into Warlord points.** Both metrics count agents alike, but
+  whose agent goes is the player's to say, there and for Press Gang: it decides which Rival gets a
+  piece back, and when. So both ask once the Captives are of two or more colors, one kind to an
+  option (`captiveKinds`). Until version 61's fixes the first captured went unasked.
 - **Abduct's reach is Weapon tokens *plus* secured Weapon-suit guild cards**
   (`game.scala:1684`). Court Enforcers is itself Weapon-suited, so holding it is always worth
   at least 1 — the card is self-starting. A slot is reachable only when rivals hold
@@ -139,12 +140,15 @@ kept: it fires once and goes — and **how** it goes differs in a way that matte
 | Guild Struggle | steal a Guild card from a rival, then recycle the discard |
 | Song of Freedom | free a City in a system you rule, then optionally seize the initiative |
 
-Four points worth keeping:
+Five points worth keeping:
 
 - **Discard vs bury.** Five go to the court discard. **Song of Freedom is buried** — back into
   the *deck*, which is then shuffled (`game-common.scala:658`), so it can come round again.
 - **Guild Struggle recycles only *guild* cards** from the discard (`game-common.scala:347`).
-  Vox cards stay discarded, which is what stops them cycling endlessly.
+  Vox cards stay discarded, which is what stops them cycling endlessly. From version 61 it does so
+  after "Steal nothing" as well, as the card's shuffle does not depend on the steal.
+- **Guild Struggle steals as anything else does.** A card Keeper's Solidarity keeps is not offered,
+  and from version 61 a Sworn Guardians it takes is buried, as that card says, and not kept.
 - **Populist Demands must not zero a played card.** Zeroing is a consequence of declaring off
   *your action card*, not of declaring as such. `takeAmbitionMarker` was split out of
   `performDeclare` for exactly this — the marker-taking is shared, the zeroing is not.
@@ -229,7 +233,9 @@ Two details that are easy to miss:
 
 - **Fill-slots steals when the supply runs dry.** That is the card's second sentence — "if the
   Material supply empties, steal the Material instead" (`game-guilds.scala:77`). Sworn
-  Guardians still blocks the theft leg.
+  Guardians still blocks the theft leg. From version 61 the player names the rival for each one
+  stolen (`interestSteals`). With one rival to take from there is no question, and there is no way
+  to pass, as the card has none. Before that it took from the first in seating order.
 - **The Unions take the card straight to hand**, where HRF holds it until end of round
   (`discardAfterRound`). Equivalent here, and worth stating why: the Prelude runs *after* you
   have played, so you cannot replay the taken card this round either way.

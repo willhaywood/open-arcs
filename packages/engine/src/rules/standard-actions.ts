@@ -336,7 +336,9 @@ function movableCount(state: GameState, faction: FactionId, fleet: number): numb
  * was only ever offered under (a)–(c), so stopping is always safe, and continuing is re-checked.
  */
 function mustFollowBattle(then: PipReturn): boolean {
-  return then.type === 'leaders/must-follow' && then['act'] === 'Battle'
+  // A run may have Sprinter Drives to offer before it goes on (`thenSprint`).
+  const after = then.type === SPRINT_AFTER ? (then['then'] as Action) : then
+  return after.type === 'leaders/must-follow' && after['act'] === 'Battle'
 }
 
 /** A battle in some system other than `except`: my ships and enemy pieces already together. */
@@ -707,11 +709,55 @@ function performMoveShips(
   }
   // A catapult lets the same group carry on from the gate it just reached.
   if (cat) {
-    return { state: next, continue: offerMoveMore(next, faction, to, group, then) }
+    return { state: next, continue: offerMoveMore(next, faction, to, group, thenSprint(next, faction, group, then)) }
   }
   // Sprinter Drives resolves *after* all catapult movement, which the card says explicitly, so
-  // it is offered only once the catapult chain above has declined to continue.
+  // a run goes on to it when it ends (`thenSprint`).
   return { state: next, continue: offerSprint(next, faction, to, group, then) }
+}
+
+/**
+ * The rules version from which Sprinter Drives is offered when a catapult run ends. Under 60 a run
+ * went straight on. A game begun then keeps that, so its journal replays (`RULES_VERSION`).
+ */
+const SPRINT_AFTER_RUN_FROM = 61
+
+/** Sprinter Drives, for ships that have just moved, wherever each of them stands now. */
+const SPRINT_AFTER = 'action/lore-sprint-after'
+
+/**
+ * What a catapult run of `ships` goes on to when it ends: Sprinter Drives, where the player may use
+ * it, and then `then`. A run ends in several ways, some of them a mode's, and each goes on to the
+ * `then` it was given. So this is said once, of the leg the ships first move by, and a further leg
+ * leaves it as it is.
+ *
+ * Exported for a mode that sends a piece of its own on a run: the campaign's Flagship.
+ */
+export function thenSprint(state: GameState, faction: FactionId, ships: readonly string[], then: PipReturn): PipReturn {
+  if (state.rulesVersion < SPRINT_AFTER_RUN_FROM || then.type === SPRINT_AFTER || !maySprint(state, faction)) return then
+  const loyal = ships.filter((id) => parseFigureId(id).color === faction)
+  return loyal.length === 0 ? then : { type: SPRINT_AFTER, faction, ships: loyal, then }
+}
+
+const maySprint = (state: GameState, faction: FactionId): boolean =>
+  hasLore(state, faction, SPRINTER_DRIVES) && !state.loreUsedThisTurn.includes(SPRINTER_DRIVES)
+
+/**
+ * The official FAQ: the ships that go again are a group that stands together, and ships dropped off
+ * along a run may be it. So each place the run left ships in is offered in turn, until one is
+ * taken: that spends the card, and the rest have nothing to use.
+ */
+function performSprintAfter(state: GameState, faction: FactionId, ships: readonly string[], then: PipReturn): RuleResult {
+  const places = new Map<string, string[]>()
+  for (const id of ships) {
+    const at = state.figures.at.get(id)
+    if (at?.startsWith('system:') === true) places.set(at, [...(places.get(at) ?? []), id])
+  }
+  const [first, ...others] = [...places]
+  if (first === undefined) return { state, continue: C.then(then as Action) }
+  const [at, group] = first
+  const rest = thenSprint(state, faction, others.flatMap(([, ids]) => ids), then)
+  return { state, continue: offerSprint(state, faction, at.slice('system:'.length) as SystemId, group, others.length === 0 ? then : rest) }
 }
 
 /**
@@ -742,10 +788,7 @@ export function offerSprint(
   then: PipReturn,
   started = false,
 ): Continue {
-  if (!started) {
-    if (!hasLore(state, faction, SPRINTER_DRIVES)) return C.then(then as Action)
-    if (state.loreUsedThisTurn.includes(SPRINTER_DRIVES)) return C.then(then as Action)
-  }
+  if (!started && !maySprint(state, faction)) return C.then(then as Action)
 
   const here = new Set(contentsOf(state.figures, Location.system(from)))
   const fresh = group.filter((id) => here.has(id) && !state.damaged.includes(id))
@@ -943,8 +986,10 @@ function performMoveMoreGo(
    * both ends of the chain now agree about when control is counted.
    */
   const onward = systemInfo(to).isGate && !endsCatapult(state, faction, to)
-  if (onward) return { state: next, continue: offerMoveMore(next, faction, to, going, then) }
-  return { state: next, continue: C.then(then as Action) }
+  // A run launched by a mode's own piece begins with this leg, so it is here that ships first move.
+  const after = thenSprint(next, faction, going, then)
+  if (onward) return { state: next, continue: offerMoveMore(next, faction, to, going, after) }
+  return { state: next, continue: C.then(after as Action) }
 }
 
 // --- Tax -------------------------------------------------------------------
@@ -2697,16 +2742,16 @@ function gaining(state: GameState, faction: FactionId, r: Resource, how: string)
  * The kinds of Captive a player picks between for Press Gang and Execute, each with one of its
  * pieces, or undefined where the first goes with no question.
  *
- * It is a question only in a mode that captures ships, or whose cards read whose Captives a player
- * has: the campaign's Happy Hosts and Mind Managers. In a base game every Captive is an agent, and
- * the first one goes.
+ * It is a question wherever the Captives differ: whose agent goes home, and whose becomes a Trophy,
+ * is the player's to say. With one kind of agent the first goes.
  */
 function captiveKinds(
   state: GameState,
   faction: FactionId,
 ): readonly { readonly name: string; readonly captive: FigureId }[] | undefined {
   const held = captivesOf(state, faction)
-  if (!hasGuild(state, faction, MIND_MANAGERS) && held.every((id) => parseFigureId(id).piece === 'Agent')) return undefined
+  const agents = new Set(held.map((id) => (parseFigureId(id).piece === 'Agent' ? parseFigureId(id).color : undefined)))
+  if (!hasGuild(state, faction, MIND_MANAGERS) && agents.size <= 1 && !agents.has(undefined)) return undefined
   const kinds = new Map<string, FigureId>()
   for (const id of held) {
     const { color, piece } = parseFigureId(id)
@@ -2771,8 +2816,7 @@ function performPressgang(
 /**
  * Execute (Prison Wardens, on Influence): move captives to your trophies
  * (`game-guilds.scala:167-177`) — Tyrant points converted into Warlord points. Offered one at
- * a time; captives are interchangeable for both metrics, so which one is no decision in a base
- * game (`captiveKinds`).
+ * a time. Captives count alike for both, so all there is to ask is whose goes (`captiveKinds`).
  */
 function offerExecute(state: GameState, faction: FactionId, then: PipReturn): Continue {
   const n = captivesOf(state, faction).length
@@ -3199,6 +3243,13 @@ export const StandardActionsModule: RuleModule = {
           action['to'] as SystemId,
           action['ships'] as readonly string[],
           (action['rest'] as readonly string[]) ?? [],
+          action['then'] as PipReturn,
+        )
+      case SPRINT_AFTER:
+        return performSprintAfter(
+          state,
+          action['faction'] as FactionId,
+          action['ships'] as readonly string[],
           action['then'] as PipReturn,
         )
       case 'action/lore-sprint-stop':

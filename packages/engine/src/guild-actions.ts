@@ -57,12 +57,14 @@ import {
   GALACTIC_RIFLES,
   LIVING_STRUCTURES,
   SURVIVAL_OVERRIDES,
+  WARLORDS_CRUELTY,
   CLAIMS_OF_NOBILITY,
   GOLEM_BEACON,
   PLANET_HAMMER,
   SONG_OF_THE_BANNER,
   WARDENS_LEVY,
   hasLore,
+  loreActive,
 } from './lore.js'
 import { riflesSources } from './rules/battle.js'
 import type { FactionId, FigureId, SystemId } from './ids.js'
@@ -241,14 +243,18 @@ export const GUILD_ALTS: readonly GuildAlt[] = [
 export const taxedAlready = (state: GameState, faction: FactionId, city: FigureId): boolean =>
   state.taxedThisTurn.includes(city) && state.hooks.taxesAgain?.(state, faction, city) !== true
 
-/** Your cities that may still be taxed this turn — what Nurture can act on. */
+/**
+ * Your cities that may still be taxed this turn — what Nurture can act on. Warlord's Cruelty lifts
+ * the limit here as it does for a Tax.
+ */
 export function taxableCities(state: GameState, faction: FactionId): readonly string[] {
+  const relentless = loreActive(state, faction, WARLORDS_CRUELTY)
   const out: string[] = []
   for (const s of state.board.systems) {
     if (planetResource(state, s) === undefined || state.hooks.mayTaxLoyal?.(state, faction, s) === false) continue
     for (const id of contentsOf(state.figures, Location.system(s))) {
       const f = parseFigureId(id)
-      if (f.color === faction && f.piece === 'City' && !taxedAlready(state, faction, id)) out.push(id)
+      if (f.color === faction && f.piece === 'City' && (relentless || !taxedAlready(state, faction, id))) out.push(id)
     }
   }
   return out

@@ -8,6 +8,7 @@ import {
   CourtPile,
   Location,
   MERCHANT_LEAGUE,
+  RULES_VERSION,
   ResourceSlot,
   advance,
   contentsOf,
@@ -398,5 +399,63 @@ describe('Guild Struggle (bc30) — steal, then recycle the discard', () => {
     // bc30 is a Vox card: it stays out of the deck.
     expect(courtCard('bc30').kind).toBe('vox')
     expect(contentsOf(step.state.courtCards, CourtPile.deck())).not.toContain('bc30')
+  })
+
+  /** Guild Struggle just secured by red under `rulesVersion`, answered with `label`. */
+  function answered(state: GameState, label: string, rulesVersion = RULES_VERSION): GameState {
+    const asked = fire({ ...state, rulesVersion }, 'bc30')
+    const picked = asked.continue.kind === 'ask' ? asked.continue.actions.find((a) => a.label === label) : undefined
+    return advance(asked.state, picked!, registry).state
+  }
+
+  it('returns them with nothing stolen too, from version 61', () => {
+    let state = putCard(fresh(), 'bc30', CourtPile.discard())
+    state = putCard(state, 'bc03', CourtPile.discard())
+    state = putCard(state, 'bc02', CourtPile.secured('yellow'))
+
+    const now = answered(state, 'Steal nothing')
+    expect(contentsOf(now.courtCards, CourtPile.deck())).toContain('bc03')
+    expect(contentsOf(now.courtCards, CourtPile.discard())).toEqual(['bc30'])
+    expect(contentsOf(now.courtCards, CourtPile.secured('yellow'))).toContain('bc02')
+    // An older game leaves the discard as it was, and its dice with it.
+    const before = answered(state, 'Steal nothing', 60)
+    expect(contentsOf(before.courtCards, CourtPile.discard())).toContain('bc03')
+    expect(before.rng).toEqual(state.rng)
+  })
+
+  it('returns them once after a steal', () => {
+    let state = putCard(fresh(), 'bc30', CourtPile.discard())
+    state = putCard(state, 'bc03', CourtPile.discard())
+    state = putCard(state, 'bc02', CourtPile.secured('yellow'))
+    const now = answered(state, 'Steal Mining Interest from yellow')
+    const before = answered(state, 'Steal Mining Interest from yellow', 60)
+    expect(now.log.filter((l) => /returned to the court deck/.test(l))).toHaveLength(1)
+    expect([now.courtCards, now.rng]).toEqual([before.courtCards, before.rng])
+  })
+
+  it('buries Sworn Guardians when it is stolen, from version 61', () => {
+    const state = putCard(putCard(fresh(), 'bc30', CourtPile.discard()), 'bc22', CourtPile.secured('yellow'))
+    const now = answered(state, 'Steal Sworn Guardians from yellow')
+    expect(now.courtCards.at.get('bc22')).toBe(CourtPile.deck())
+    expect(now.log).toContain('red stole Sworn Guardians from yellow — buried')
+    const before = answered(state, 'Steal Sworn Guardians from yellow', 60)
+    expect(before.courtCards.at.get('bc22')).toBe(CourtPile.secured('red'))
+  })
+
+  it("does not offer a card Keeper's Solidarity keeps", () => {
+    // Yellow's lore22 with Keeper declared, and a Relic in hand: a Relic card of theirs stays.
+    let state = putCard(fresh(), 'bc30', CourtPile.discard())
+    for (const id of ['bc02', 'bc25']) state = putCard(state, id, CourtPile.secured('yellow'))
+    const relic = supplyOf(state.resources, 'Relic')[0]!
+    const slot = slotsOf(state, 'yellow').find((s) => contentsOf(state.resources, s).length === 0)!
+    state = { ...state, resources: move(state.resources, relic, slot) }
+    const kept: GameState = {
+      ...state,
+      lores: { yellow: ['lore22'] },
+      declared: [{ ambition: 'Keeper', marker: { high: 6, low: 3 }, round: 0 }],
+    }
+    const offered = (st: GameState): string[] => labels(fire(st, 'bc30').continue).filter((l) => l.endsWith('from yellow'))
+    expect(offered(state)).toEqual(['Steal Mining Interest from yellow', 'Steal Galactic Bards from yellow'])
+    expect(offered(kept)).toEqual(['Steal Mining Interest from yellow'])
   })
 })

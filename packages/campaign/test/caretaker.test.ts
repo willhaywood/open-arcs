@@ -18,7 +18,9 @@ import {
   IMPERIAL_OFFICERS,
   Location,
   RESOURCES,
+  RULES_VERSION,
   ResourceSlot,
+  SPRINTER_DRIVES,
   STONE_SPEAKERS,
   advance,
   altsFor,
@@ -486,6 +488,28 @@ describe('Golem Actions: spending a Golem in the Prelude', () => {
     r = advance(r.state, leg!, registry)
     expect(shipsOf(r.state, 'red', gate)).toHaveLength(0)
     expect(shipsOf(r.state, 'red', String(leg!['to']))).toHaveLength(1)
+  })
+
+  it('Seeker is a Catapult move, so Sprinter Drives may take on the ships it launched, and only those', () => {
+    let state = filled(holding(set(), 'red', SEEKER), 'blue')
+    const gate = gateOf(state, WARRIOR)
+    state = bring(cleared(state, gate), 'red', gate, 3)
+    state = { ...state, rulesVersion: RULES_VERSION, lores: { red: [SPRINTER_DRIVES] } }
+    let r = run(state, { type: 'campaign/golem-spend', faction: 'red', golem: SEEKER, then: STOP })
+    const leg = asked(r).find((a) => a.type === 'campaign/golem-seek' && a['from'] === gate && !system(String(a['to'])).isGate)!
+    const to = String(leg['to'])
+    r = advance(r.state, leg, registry)
+    // Whoever the Golem went to may look at their slots first.
+    const settled = asked(r).find((a) => a.type === 'resources/arrange-done')
+    if (settled !== undefined) r = advance(r.state, settled, registry)
+    r = choose(r, `Continue 2 ships to ${to} (leave 1 behind)`)
+    expect(prompt(r)).toBe(`Sprinter Drives — move again from ${to}?`)
+    expect(asked(r).filter((a) => a.type === 'action/lore-sprint' && a['to'] === gate).map((a) => a['label'])).toEqual([
+      `Sprint 2 ships on to ${gate}`,
+      `Sprint 1 ship on to ${gate}`,
+    ])
+    // The ship left at the gate never moved, so it is not asked of.
+    expect(stopped(choose(r, 'Stay put'))).toBe(true)
   })
 
   it('Seeker launches Imperial ships alone for Imperial Officers\' holder, from where they have none', () => {

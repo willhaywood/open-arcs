@@ -315,7 +315,7 @@ describe('guild names match the art ids', () => {
 // --- the alt-action hook ---------------------------------------------------
 
 /** Give a faction `n` captives taken from `from`. */
-function withCaptives(state: GameState, faction: 'red', from: 'yellow', n: number): GameState {
+function withCaptives(state: GameState, faction: 'red', from: 'yellow' | 'blue', n: number): GameState {
   const contents = new Map(state.figures.contents)
   const at = new Map(state.figures.at)
   const reserve = `reserve:${from}`
@@ -433,6 +433,31 @@ describe('the alt-action hook', () => {
     expect(contentsOf(step.state.figures, Location.reserve('red')).some((id) => id.startsWith('yellow/'))).toBe(
       false,
     )
+  })
+
+  it('both ask whose agent, once the captives are of two rivals', () => {
+    const own = withCaptives(withCard(fresh(), 'red', 'bc12'), 'red', 'yellow', 2)
+    const mixed = withCaptives(own, 'red', 'blue', 1)
+    const offered = (state: GameState, alt: string): readonly Action[] => {
+      const c = advance(stoppable(state), { type: 'action/guild-alt', faction: 'red', alt, then: STOP }, terminal).continue
+      return c.kind === 'ask' ? c.actions.filter((a) => a.type === `action/${alt}`) : []
+    }
+    // One rival's agents are all alike, so there is nothing to ask of them.
+    expect(offered(own, 'execute').map((a) => a['captive'])).toEqual([undefined])
+    expect(offered(own, 'pressgang').every((a) => a['captive'] === undefined)).toBe(true)
+
+    const whose = (actions: readonly Action[]): string[] => [...new Set(actions.map((a) => String(a['captive']).split('/')[0]!))]
+    expect(whose(offered(mixed, 'execute'))).toEqual(['yellow', 'blue'])
+    expect(whose(offered(mixed, 'pressgang'))).toEqual(['yellow', 'blue'])
+    expect(offered(mixed, 'pressgang')).toHaveLength(2 * offered(own, 'pressgang').length)
+
+    // The one named is the one that goes: blue's, though yellow's were taken first.
+    const blues = offered(mixed, 'execute').find((a) => String(a['captive']).startsWith('blue/'))!
+    const done = advance(stoppable(mixed), blues, terminal).state
+    expect(contentsOf(done.figures, Location.trophies('red')).map((id) => id.split('/')[0])).toEqual(['blue'])
+    const home = offered(mixed, 'pressgang').find((a) => String(a['captive']).startsWith('blue/'))!
+    const freed = advance(stoppable(mixed), home, terminal).state
+    expect(contentsOf(freed.figures, Location.captives('red')).map((id) => id.split('/')[0])).toEqual(['yellow', 'yellow'])
   })
 
   it('losing the card removes the option', () => {
@@ -1200,6 +1225,78 @@ describe('Prelude discard abilities', () => {
     const taken = preludeGuild(state, fill)
     expect(countResource(taken.state.resources, slotsOf(taken.state, 'blue'), 'Material')).toBe(0)
     expect(taken.state.log.at(-1)).toMatch(/stealing 1/)
+  })
+
+  describe('an Interest with the supply out, from version 61', () => {
+    /** Red with Mining Interest and every slot open. The rivals hold all of it but `supply`. */
+    function dry(held: { readonly yellow: number; readonly blue: number }, supply = 0): GameState {
+      let state = withCard2(fresh(), 'red', 'bc02')
+      for (const f of THREE) state = stripSlots(state, f)
+      let { resources } = state
+      const tokens = [...supplyOf(resources, 'Material')]
+      for (const f of ['yellow', 'blue'] as const) {
+        const slots = slotsOf(state, f)
+        for (let i = 0; i < held[f]; i++) resources = move(resources, tokens.shift()!, slots[i]!)
+      }
+      resources = register(resources, 'aside')
+      for (const token of tokens.slice(supply)) resources = move(resources, token, 'aside')
+      return { ...state, resources, rulesVersion: RULES_VERSION }
+    }
+    const filled = (state: GameState) => preludeGuild(state, { ability: 'fill-slots', card: 'bc02', resource: 'Material' })
+    const has = (state: GameState, f: FactionId): number => countResource(state.resources, slotsOf(state, f), 'Material')
+    const steals = (r: RuleResult): readonly Action[] =>
+      r.continue.kind === 'ask' ? r.continue.actions.filter((a) => a.type === 'turn/interest-steal') : []
+    const from = (r: RuleResult, rival: FactionId): RuleResult =>
+      advance(r.state, steals(r).find((a) => a['rival'] === rival)!, terminal)
+
+    it('asks whom, one resource at a time, with no way to pass', () => {
+      const asked = filled(dry({ yellow: 1, blue: 2 }))
+      expect(asked.continue).toMatchObject({ kind: 'ask', faction: 'red', prompt: 'Steal Material from whom?' })
+      expect(labels(asked.continue)).toEqual(['Steal Material from yellow', 'Steal Material from blue'])
+      // The card is spent first, whatever is taken.
+      expect(contentsOf(asked.state.courtCards, CourtPile.discard())).toContain('bc02')
+      const one = from(asked, 'blue')
+      expect([has(one.state, 'red'), has(one.state, 'yellow'), has(one.state, 'blue')]).toEqual([1, 1, 1])
+      expect(one.state.log).toContain('red stole Material from blue (Mining Interest)')
+      expect(steals(one)).toHaveLength(2)
+    })
+
+    it('takes from the only rival with any unasked, and stops when nobody has more', () => {
+      const alone = filled(dry({ yellow: 0, blue: 1 }))
+      expect(steals(alone)).toEqual([])
+      expect([has(alone.state, 'red'), has(alone.state, 'blue')]).toEqual([1, 0])
+      // With one each, the last is taken with nothing to ask.
+      const last = from(filled(dry({ yellow: 1, blue: 1 })), 'yellow')
+      expect(steals(last)).toEqual([])
+      expect([has(last.state, 'red'), has(last.state, 'yellow'), has(last.state, 'blue')]).toEqual([2, 0, 0])
+    })
+
+    it('fills from the supply before it steals, and only as many slots as are open', () => {
+      const state = dry({ yellow: 1, blue: 1 }, 1)
+      const open = slotsOf(state, 'red').length
+      const asked = filled(state)
+      expect([has(asked.state, 'red'), steals(asked).length]).toEqual([1, 2])
+      expect(asked.state.log).toContain('red discarded Mining Interest — filled 1 slot(s) with Material')
+      const full = filled(dry({ yellow: 1, blue: 1 }, open))
+      expect([has(full.state, 'red'), steals(full).length]).toEqual([open, 0])
+    })
+
+    it('refuses a rival it cannot steal from', () => {
+      const guarded = withCard2(dry({ yellow: 1, blue: 1 }), 'yellow', 'bc22')
+      const r = filled(guarded)
+      expect(steals(r)).toEqual([])
+      expect([has(r.state, 'yellow'), has(r.state, 'blue')]).toEqual([1, 0])
+      const forced = { type: 'turn/interest-steal', faction: 'red', card: 'bc02', resource: 'Material', rival: 'yellow', then: STOP }
+      expect(() => advance(stoppable(guarded), forced, terminal)).toThrow(/cannot steal/)
+    })
+
+    it('asks nothing in an older game, which takes from the first in seating order', () => {
+      const old = filled({ ...dry({ yellow: 1, blue: 2 }), rulesVersion: 60 })
+      const open = slotsOf(old.state, 'red').length
+      expect(steals(old)).toEqual([])
+      expect(old.state.log).toContain(`red discarded Mining Interest — filled 0 slot(s) with Material, stealing ${open}`)
+      expect([has(old.state, 'yellow'), has(old.state, 'blue')]).toEqual([0, 3 - open])
+    })
   })
 
   it('a Cartel takes its one resource off a rival', () => {

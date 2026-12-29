@@ -51,6 +51,7 @@ import {
   offerSprint,
   parseFigureId,
   system as systemInfo,
+  thenSprint,
 } from '@arcs/engine'
 import type { Action, Continue, FactionId, FigureId, GameState, RuleResult, SystemId } from '@arcs/engine'
 
@@ -98,16 +99,19 @@ function isAloneLeg(moving: Action): boolean {
   return f.piece === 'Flagship' && f.color === moving['faction']
 }
 
-/** How many of the mover's ships a fleet's move will take. */
-export function shipsGoing(state: GameState, moving: Action): number {
+/** The mover's ships that a fleet's move will take. */
+function fleetGoing(state: GameState, moving: Action): readonly FigureId[] {
   const asked = moving['count'] as number
   if (moving.type === 'action/move-ships') {
-    return Math.min(asked, shipsAt(state, moving['faction'] as FactionId, moving['from'] as SystemId).length)
+    return shipsAt(state, moving['faction'] as FactionId, moving['from'] as SystemId).slice(0, asked)
   }
   const group = moving['group'] as readonly FigureId[]
   const home = state.figures.at.get(group[0]!)
-  return Math.min(asked, group.filter((id) => state.figures.at.get(id) === home).length)
+  return group.filter((id) => state.figures.at.get(id) === home).slice(0, asked)
 }
+
+/** How many of them there are. */
+export const shipsGoing = (state: GameState, moving: Action): number => fleetGoing(state, moving).length
 
 /** `actions` with `added` set before the way out of the question, or last where it has none. */
 export function beforeTheWayOut(actions: readonly Action[], added: Action): Action[] {
@@ -182,8 +186,11 @@ function performAlongside(state: GameState, faction: FactionId, flagship: Figure
   const sprints =
     moving.type === 'action/move-ships' &&
     !canCatapult(state, faction, moving['from'] as SystemId, moving['to'] as SystemId)
-  const group = sprints ? shipsAt(state, faction, moving['from'] as SystemId).slice(0, shipsGoing(state, moving)) : []
-  const base = StandardActionsModule.perform(state, moving)
+  const group = [...fleetGoing(state, moving), flagship]
+  const then = moving['then'] as Action
+  // A run says what may sprint once it ends as it begins, so the Flagship is named before the base
+  // rules move the ships.
+  const base = StandardActionsModule.perform(state, { ...moving, then: sprints ? then : thenSprint(state, faction, group, then) })
   if (base.continue.kind === 'unhandled') throw new Error(`the base rules did not move: ${moving.type}`)
   // No ship moved, so the offer was a stale one: the Flagship stays with them.
   if (base.state.figures === state.figures) return base
@@ -193,7 +200,7 @@ function performAlongside(state: GameState, faction: FactionId, flagship: Figure
     `${faction}'s Flagship went with them to ${to}`,
   )
   if (sprints) {
-    return { state: next, continue: offerSprint(next, faction, to, [...group, flagship], moving['then'] as Action) }
+    return { state: next, continue: offerSprint(next, faction, to, group, then) }
   }
   return { state: next, continue: withTheRun(base.continue) }
 }
@@ -307,8 +314,12 @@ function performAlone(state: GameState, faction: FactionId, flagship: FigureId, 
     { ...tolled, figures: move(tolled.figures, flagship, Location.system(to)) },
     `${faction} moved their Flagship ${from} → ${to}`,
   )
-  const go = onward ? offerMoveMore : offerSprint
-  return { state: next, continue: go(next, faction, to, [flagship], then) }
+  return {
+    state: next,
+    continue: onward
+      ? offerMoveMore(next, faction, to, [flagship], thenSprint(next, faction, [flagship], then))
+      : offerSprint(next, faction, to, [flagship], then),
+  }
 }
 
 /** A further leg of a run of the Flagship alone: the base rules' catapult leg, for a group of one. */
@@ -323,7 +334,9 @@ function performAloneLeg(state: GameState, faction: FactionId, moving: Action): 
     { ...tolled, figures: move(tolled.figures, flagship, Location.system(to)) },
     `${faction} continued their Flagship to ${to}`,
   )
-  return { state: next, continue: onward ? offerMoveMore(next, faction, to, [flagship], then) : C.then(then) }
+  // The Slipstream Drive's run, or a Seeker Golem's, begins with this leg.
+  const after = thenSprint(next, faction, [flagship], then)
+  return { state: next, continue: onward ? offerMoveMore(next, faction, to, [flagship], after) : C.then(after) }
 }
 
 // --- Performing ----------------------------------------------------------------------------------

@@ -528,6 +528,12 @@ describe('Tycoon\'s Charm (lore28) — trade Material and Fuel', () => {
     expect(countResource(after.resources, slots, 'Relic')).toBe(1)
   })
 
+  it('offers no trade of a resource for one of its own type', () => {
+    const s = declared(give(withLore(fresh(), 'red', 'lore28'), 'red', 'Material', 1), 'Tycoon')
+    const trades = ask(prelude(s)).actions.filter((a) => a.type === 'turn/prelude-charm' && a['spend'] === 'Material')
+    expect(trades.map((a) => a['gain'])).toEqual(['Fuel', 'Weapon', 'Relic', 'Psionic'])
+  })
+
   it('offers nothing to trade when you hold no Material or Fuel', () => {
     const s = declared(give(withLore(fresh(), 'red', 'lore28'), 'red', 'Relic', 2), 'Tycoon')
     expect(labels(prelude(s)).some((l) => /Charm — trade/.test(l))).toBe(false)

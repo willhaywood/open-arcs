@@ -5,10 +5,10 @@
  * Every one is a Prelude action that leaves the position as it was, chosen because it stood before
  * Begin on the menu and scored the same, and then offered again:
  *
- *   - **A Material spent on a Build that can only gain it back** (Manufacture), and **Tycoon's
- *     Charm trading Material for Material**, on a turn of one pip. A bot that does not settle
- *     through actions reads such a line at the end of the turn, so the repeat gate saw the worth of
- *     the action after it and let it through.
+ *   - **A Material spent on a Build that can only gain it back** (Manufacture), on a turn of one
+ *     pip. A bot that does not settle through actions reads such a line at the end of the turn, so
+ *     the repeat gate saw the worth of the action after it and let it through. Tycoon's Charm
+ *     trading Material for Material was the same, and is no longer offered.
  *   - **Tycoon's Charm trading Fuel for Material and back.** The two are priced alike, and the sum
  *     taken in another order came out 7e-15 higher: strictly greater, so a gain.
  *   - **Tycoon's Ambition declared with no Guild card to give.** The declare is forfeit, and the
@@ -142,33 +142,6 @@ describe('a turn that has come full circle does not go round again', () => {
       expect(names.every((name) => typeof name === 'string')).toBe(true)
     }
     expect(step.asked.taken?.size).toBeGreaterThan(0)
-  })
-
-  it("Tycoon's Charm trading Material for Material — easy, one pip", () => {
-    /*
-     * Board3CoreConflict seed 372, yellow following with one pip. More ways round than one: a
-     * trade of Material for Fuel is a new position with trades of its own, so four are taken
-     * before every way back has been used. It ends, which is the claim; it does not end well.
-     * (Seed 87, yellow, was the pin until the raze Outrage moved ahead of the raid, and seed 226,
-     * red, until a raid needed an attacking ship left. Each moved the games.)
-     */
-    const { chose, before, step } = decisionAt(
-      'easy',
-      { board: 'Board3CoreConflict', factions: ['red', 'yellow', 'blue'], seed: 372, ...LORE },
-      401,
-    )
-    const trades = chose.slice(397, 401)
-    expect(trades.every((label) => label.startsWith("Tycoon's Charm — trade "))).toBe(true)
-    expect(trades).toContain("Tycoon's Charm — trade Material for Material")
-    const { prompt, labels } = menu(before)
-    expect(prompt).toBe('yellow — Prelude')
-    const offered = labels.filter((label) => label.startsWith("Tycoon's Charm — trade "))
-    expect(offered.length).toBeGreaterThan(0)
-
-    // Trades are still on the engine's menu; the ones already taken from here are not on the bot's.
-    const left = weighed(step).filter((label) => label.startsWith("Tycoon's Charm — trade "))
-    expect(left.length).toBeLessThan(offered.length)
-    expect(step.decision.action.type).toBe('turn/prelude-done')
   })
 
   it("Tycoon's Charm trading Fuel for Material and back — hard", () => {

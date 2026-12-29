@@ -735,7 +735,7 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   buried.
 - **Guild Struggle, secured.** The base steal, then the Guild cards in the Court discard go into
   the Court deck and it is shuffled, after "Steal nothing" as well, then the card is buried. This
-  is the carried card's only: the base card keeps its skip (section 13).
+  was the carried card's only until version 61, when the base card came to do it too (section 13).
 - **The rulings** stand as section 7's defaults and section 12's ruling 5. Two readings from
   another implementation are not taken, as the cards do not say them: Material, Fuel and Psionic
   Liaisons declare only the ambition they name, not Edenguard or Blightkin, and the gain makes no
@@ -852,9 +852,9 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   takes another fate stops it there. Officers stays with its holder into Act II, as Choose Fate
   leaves fate cards in play, so the edict has someone to resolve it.
 - **Honor Guard.** Checked by a raid's card offer and Silver Tongues (`guildCardKept`, with
-  Keeper's Solidarity) and by the base Guild Struggle's steal (`honorGuardBars`). Solidarity is
-  still not checked there (section 13), as adding it would change base games. Honor Guard itself
-  has an X for its raid cost, so it is protected, as Imperial Officers is.
+  Keeper's Solidarity) and by the base Guild Struggle's steal, which came to check Solidarity as
+  well with the fixes of version 61 (section 13). Honor Guard itself has an X for its raid cost, so
+  it is protected, as Imperial Officers is.
 - **Rogue Admirals: the laws.** `ignoresPresence` (Officers or Rogue Admirals) widens
   `commandsAnywhere`, `escortsAny` and `commandersOf`. `ignoresTruce` lifts the Truce for the
   holder's own harm and tax: `underTruce` no longer stops them, and `mayHarm` lets them harm
@@ -892,8 +892,7 @@ Pacifist, the Peacekeeper and the Warden, are their own designs.
   card's title. The Crisis panel has the Defectors' text, and the fate reader lists the edict with
   when it is scrapped, Honor Guard and the six cards. Both deploy trims keep their art.
 - **Not covered.** No save shows the Defectors' short reserve, their secured Crisis, or Rogue
-  Admirals buried by an Outlaw: the tests alone cover them. Keeper's Solidarity is still not checked
-  by the base Guild Struggle's steal (section 13).
+  Admirals buried by an Outlaw: the tests alone cover them.
 - **Saves.** Six `admiral-resolution-` games of three, red the Admiral, yellow the Magnate and
   blue the Advocate: Act II's first question after a completed objective and after a failed one,
   the Court Crisis of Imperial Defectors replacing Imperial ships with an Outlaw's, a Prelude with
@@ -945,7 +944,8 @@ Each was settled by the project owner on 2026-12-18 as its default.
 - The surveys also reported, not checked: the base Guild Struggle's "Steal nothing" skips the
   recycle of the discard's Guild cards (engine `vox.ts`), and its steal does not check Keeper's
   Solidarity as Silver Tongues' does. The first is confirmed: R6's carried card recycles after
-  "Steal nothing", and the base card still skips it.
+  "Steal nothing", and the base card still skips it. Both fixed with version 61
+  ([13](13-court.md)).
 - **The declare banner's way out is covered on small screens.** At 1024 by 768 the ambition track's
   Declare Empath flag lies over the banner's button, so it takes the click: seen with the Lesser
   Regent's Cancel, and the same button carries the base game's "Do not declare". At 1440 by 900
