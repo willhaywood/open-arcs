@@ -43,7 +43,7 @@ export function ReplayOffer({ missed }: { missed: Missed }): JSX.Element {
   )
 }
 
-/** In the hand's place, as none of it could be played: the board is not the game as it is now. */
+/** In place of the hand, as none of it could be played: the board is not the game as it is now. */
 export function ReplayBar({
   replay: { beats, at, playing },
   listed,

@@ -871,7 +871,12 @@ export function performOrder(state: GameState, action: Action): RuleResult {
     })
   }
   if (campaign.council === 'decided') {
-    options.push({ type: 'campaign/summit-petition', faction, then, label: 'Petition the Council' })
+    options.push({
+      type: 'campaign/summit-petition',
+      faction,
+      then,
+      label: 'Petition the Council (puts it back in session)',
+    })
   }
   if (isRegent(state, faction)) {
     const means = leavingMeans(state, faction)
