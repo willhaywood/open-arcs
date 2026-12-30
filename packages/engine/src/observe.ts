@@ -121,6 +121,20 @@ export interface ObservedState {
   readonly workedThisTurn: readonly string[]
   readonly usedThisTurn: readonly string[]
   readonly loreUsedThisTurn: readonly string[]
+
+  /** What a mode adds to the table. Absent in the base game. */
+  readonly mode?: ObservedMode
+}
+
+/** A mode's part of the game, as one faction may see it (`RuleHooks.seenBy`). */
+export interface ObservedMode {
+  /** The mode's own state, without what this faction may not know. */
+  readonly ext: GameState['ext']
+  readonly hooks: GameState['hooks']
+  readonly ruleChain: GameState['ruleChain']
+  readonly rulesVersion: number
+  readonly ambitionWins: GameState['ambitionWins']
+  readonly ambitionPlaces: GameState['ambitionPlaces']
 }
 
 /**
@@ -182,6 +196,20 @@ export function observe(state: GameState, self: FactionId): ObservedState {
     workedThisTurn: state.workedThisTurn,
     usedThisTurn: state.usedThisTurn,
     loreUsedThisTurn: state.loreUsedThisTurn,
+
+    // Only through the hook: a mode that does not say what may be seen shows a bot nothing.
+    ...(state.hooks.seenBy === undefined
+      ? {}
+      : {
+          mode: {
+            ext: state.hooks.seenBy(state, self),
+            hooks: state.hooks,
+            ruleChain: state.ruleChain,
+            rulesVersion: state.rulesVersion,
+            ambitionWins: state.ambitionWins,
+            ambitionPlaces: state.ambitionPlaces,
+          },
+        }),
   } as unknown as ObservedState
 }
 

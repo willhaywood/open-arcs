@@ -13,6 +13,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { campaignOptions } from '@arcs/campaign'
 import { ARRANGE_WITH_ROOM_FROM } from '@arcs/engine'
 import type { NewGameOptions } from '@arcs/engine'
 
@@ -104,6 +105,13 @@ const GENEROUS: NewGameOptions = {
   rulesVersion: ARRANGE_WITH_ROOM_FROM - 1,
 }
 
+/** A campaign, whose bots are its own and whose rules the Worker has to know too (docs/31). */
+const CAMPAIGN: NewGameOptions = {
+  ...campaignOptions({ factions: ['red', 'yellow', 'blue'], seed: 3, drawFates: true, randomInitiative: true, tableFirst: true }),
+  bots: ['red', 'yellow', 'blue'],
+  botLevel: 'easy',
+}
+
 function start(options: NewGameOptions = THREE_PLAYERS): void {
   store.start(options)
 }
@@ -134,6 +142,7 @@ describe('a bot decision taken in the Worker', () => {
     ['normal', { ...THREE_PLAYERS, botLevel: 'normal' }, 120],
     ['hard', { ...THREE_PLAYERS, botLevel: 'hard' }, 120],
     ["hard, through Generous's give", GENEROUS, 143],
+    ['in a campaign', CAMPAIGN, 120],
   ] as const)('is the one this thread takes — %s', (_name, options, decisions) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     start(options)

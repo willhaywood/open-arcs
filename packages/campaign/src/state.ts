@@ -920,6 +920,13 @@ const NOT_STARTED: CampaignState = {
 }
 
 /**
+ * What `campaignState` has read, by what it read it from. Nearly every rule asks for it, and a bot
+ * asks every rule thousands of times a turn. A state is never changed in place, so one reading
+ * does.
+ */
+const READ = new WeakMap<Partial<CampaignState>, CampaignState>()
+
+/**
  * The campaign's state, or an empty one for a game that is not (yet) a campaign.
  *
  * Before setup runs, what is in `ext` is only the options the game was started with, so every
@@ -927,7 +934,12 @@ const NOT_STARTED: CampaignState = {
  */
 export function campaignState(state: Pick<GameState, 'ext'>): CampaignState {
   const held = state.ext[CAMPAIGN_MODULE] as Partial<CampaignState> | undefined
-  return held === undefined ? NOT_STARTED : { ...NOT_STARTED, ...held }
+  if (held === undefined) return NOT_STARTED
+  const read = READ.get(held)
+  if (read !== undefined) return read
+  const filled = { ...NOT_STARTED, ...held }
+  READ.set(held, filled)
+  return filled
 }
 
 export function withCampaignState(state: GameState, patch: Partial<CampaignState>): GameState {

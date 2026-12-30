@@ -113,6 +113,14 @@ export function isPrivateAsk(actions: readonly { readonly type: string }[]): boo
   return actions.some((a) => PRIVATE_ASKS.includes(a.type))
 }
 
+/**
+ * Whether an ask of a bot is not worth a person's look, on one screen: whether to call a Summit,
+ * which most turns end on and which would cover the board each time to say no.
+ */
+export function isOwnAffair(actions: readonly { readonly type: string }[]): boolean {
+  return actions.some((a) => a.type === 'campaign/summit-call')
+}
+
 /** Whether an ask may be drawn for someone who is not the one being asked. */
 export function isPublicAsk(actions: readonly { readonly type: string }[], surface: Surface): boolean {
   return isPublicSurface(surface) && !isPrivateAsk(actions)

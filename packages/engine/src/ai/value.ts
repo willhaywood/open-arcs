@@ -27,6 +27,7 @@ import {
   countResource,
   courtCard,
   courtSlots,
+  isSuitCard,
   parseCardId,
   parseFigureId,
   slotKeys,
@@ -588,6 +589,8 @@ export function featuresOf(
    */
   if (observed.self === self) {
     for (const id of observed.hand) {
+      // A mode's own card, such as the campaign's Event cards, has no pips and no strength.
+      if (!isSuitCard(id)) continue
       const card = parseCardId(id)
       x.handPips += card.pips
       if (card.strength > x.handTopCard) x.handTopCard = card.strength

@@ -316,6 +316,7 @@ interface DifficultyConfig {
 
 Bots must eventually play the Blighted Reach campaign — deferred to phase 2 with the rest of it
 (see [04 — scope and phasing](04-scope-and-phasing.md)), but with one consequence for phase 1.
+**Built since:** [31](31-campaign-bots.md).
 
 Each of the 24 fates is an **alternate win condition**, so "maximise power differential" stops
 being the objective. The value function therefore needs a per-fate override hook, and phase 1

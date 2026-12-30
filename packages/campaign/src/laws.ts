@@ -29,6 +29,7 @@ import type { ColorId, Continue, FactionId, FigureId, GameState, RuleHooks, Rule
 
 import { buryOfficersOfOutlaws, commandsAnywhere } from './admiral.js'
 import { buryRogueAdmiralsOfOutlaws, ignoresTruce, rogueAdmiralsPreludes } from './admiral-cards.js'
+import { dealSecrets, seenBy } from './ai/table.js'
 import { overseersAllow } from './advocate.js'
 import { disciplesOnDeclare, faithfulDeclaresAny, teachReady } from './believer.js'
 import { huntsBlight, reapReady } from './blight-cards.js'
@@ -199,6 +200,11 @@ function underTruce(state: GameState, a: FactionId, b: ColorId, s: SystemId): bo
 export const CAMPAIGN_HOOKS: RuleHooks = {
   // Not a law: the action deck carries the Event cards (`events.ts`).
   actionDeck: campaignDeck,
+
+  // Not laws: what a bot is shown of the campaign's own state, without a rival's secrets, and what
+  // stands for those secrets where it tries a choice out.
+  seenBy,
+  dealSecrets,
 
   /*
    * Not a law: a search for the Portal is answered at once from the planet only the chooser knows

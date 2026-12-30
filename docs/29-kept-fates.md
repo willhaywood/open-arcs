@@ -938,7 +938,7 @@ With K8 built, the draw is the printed rule at every table.
   designed in [30](30-act-three.md) section 5.
 - Act III of these fates, and the "C" fates, designed in [30](30-act-three.md) from the cards and
   against the reference's live build.
-- Campaign bots.
+- Campaign bots. Built since: [31](31-campaign-bots.md).
 - The item [28](28-pacifist-peacekeeper-warden.md) section 7 records: the cities a scoring returns,
   whose owners are not asked to settle at once. Its other, Plot to Kidnap's Crisis reading any
   attached card as The Young Light, was corrected in K5.

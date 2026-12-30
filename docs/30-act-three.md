@@ -2564,7 +2564,7 @@ acts", as the project owner chose (decision 6).
 
 ## 11. Not covered
 
-- **Campaign bots.** No bot plays the campaign.
+- **Campaign bots.** Built since: [31](31-campaign-bots.md).
 - **What an online game hides from each seat.** The Pirate's Rumors and the Conspirator's tokens
   are private to some seats. Each screen shows a seat only what it may see, and no line of the log
   names a secret, but every client still holds the whole state. Keeping it from the client is its

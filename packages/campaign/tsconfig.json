@@ -12,6 +12,6 @@
   // `boundary.test.ts` reads the engine's files, and `saves-replay.test.ts`, `rules-version.test.ts`
   // and the six `-games.test.ts` the saves, so they need Node's types — and adding those here would
   // let `src` import `node:fs` and compile. Excluded instead; they still run under vitest.
-  "exclude": ["test/boundary.test.ts", "test/saves-replay.test.ts", "test/rules-version.test.ts", "test/happy-hosts-games.test.ts", "test/nonviolence-games.test.ts", "test/peaceful-reach-games.test.ts", "test/imperial-sponsor-games.test.ts", "test/pilgrims-games.test.ts", "test/haven-games.test.ts"],
+  "exclude": ["test/boundary.test.ts", "test/saves-replay.test.ts", "test/rules-version.test.ts", "test/happy-hosts-games.test.ts", "test/nonviolence-games.test.ts", "test/peaceful-reach-games.test.ts", "test/imperial-sponsor-games.test.ts", "test/pilgrims-games.test.ts", "test/haven-games.test.ts", "test/campaign-bot.test.ts"],
   "references": [{ "path": "../engine" }]
 }

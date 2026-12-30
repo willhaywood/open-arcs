@@ -951,6 +951,9 @@ export function stepBot(
    */
   // Hoisted: one registry per decision, not one per candidate probed.
   const reg = registry ?? defaultRegistry()
+  // What every candidate is played from: a mode's own secrets are dealt from what this faction
+  // knows of them, or a guess at one would be tried out against the answer.
+  const imagined = result.state.hooks.dealSecrets?.(result.state, faction) ?? result.state
   const asking = result.continue
   // The question being answered counts as asked, which is what makes a one-step loop a repeat.
   const seen =
@@ -1021,7 +1024,7 @@ export function stepBot(
     const out: ObservedState[] = []
     for (let s = 0; s < options.samples; s++) {
       try {
-        const seeded = advance(probeFrom(result.state, s + 977), action, reg)
+        const seeded = advance(probeFrom(imagined, s + 977), action, reg)
         out.push(
           playOut(
             seeded,
@@ -1075,7 +1078,7 @@ export function stepBot(
           break
         }
       }
-      let at = current ?? advance(probeFrom(result.state, 0), path[0]!, reg)
+      let at = current ?? advance(probeFrom(imagined, 0), path[0]!, reg)
       if (current === undefined) {
         start = 1
         exploreCache.set(keys.slice(0, 1).join('\u0000'), at)
@@ -1088,10 +1091,10 @@ export function stepBot(
       const landed = observe(at.state, faction)
       const samples: ObservedState[] = [landed]
       // The generator moving is what "random" means here, exactly as `sampleOutcomes` reads it.
-      if (at.state.rng.seed !== probeFrom(result.state, 0).rng.seed) {
+      if (at.state.rng.seed !== probeFrom(imagined, 0).rng.seed) {
         for (let s = 1; s < SAMPLES; s++) {
           try {
-            let re = advance(probeFrom(result.state, s), path[0]!, reg)
+            let re = advance(probeFrom(imagined, s), path[0]!, reg)
             for (let i = 1; i < path.length; i++) re = advance(re.state, path[i]!, reg)
             samples.push(observe(re.state, faction))
           } catch {
@@ -1153,7 +1156,7 @@ export function stepBot(
          * derived from the journal, so any client reproduces it, and offset well away from the
          * salts `sampleOutcomes` and `rollout` use so the streams never collide.
          */
-        const base = probeFrom(result.state, 4000 + d)
+        const base = probeFrom(imagined, 4000 + d)
         const swapped = dealRivals(base, faction)
         let at: RuleResult = { ...result, state: swapped }
         for (const a of path) at = advance(at.state, a, reg)
@@ -1201,11 +1204,11 @@ export function stepBot(
   }
 
   // Shared by every settled probe at this decision; see `BattleMemo`.
-  const battles: BattleMemo = { root: result.state, chosen: new Map() }
+  const battles: BattleMemo = { root: imagined, chosen: new Map() }
   const lookahead = (action: Action): Probe | undefined => {
     try {
       const leg = legOf(result.state, action)
-      const next = advance(probeFrom(result.state, 0), action, reg)
+      const next = advance(probeFrom(imagined, 0), action, reg)
       const c = next.continue
       /*
        * Going in circles is landing back on a question already put this turn **without unwinding**.
@@ -1231,7 +1234,7 @@ export function stepBot(
        * candidates have to share to be comparable.
        */
       const settled = settle(next, faction, reg, resolve, settling, battles)
-      const unmoved = probeFrom(result.state, 0).rng.seed
+      const unmoved = probeFrom(imagined, 0).rng.seed
       const random = (through ? settled : next).state.rng.seed !== unmoved
       // Settling through actions, a line that stops back at this question repeats it (`settle`) —
       // in this turn: the next turn's Prelude carries the same prompt.
@@ -1251,7 +1254,7 @@ export function stepBot(
         observed: observe(settled.state, faction),
         samples: [
           observe(settled.state, faction),
-          ...settledSamples(result.state, action, faction, reg, resolve, settling, random, battles),
+          ...settledSamples(imagined, action, faction, reg, resolve, settling, random, battles),
         ],
         repeats: (at !== undefined && at >= depth) || home,
         undoes:

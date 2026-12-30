@@ -132,12 +132,20 @@ export function RumorList({ state, viewer }: { state: GameState; viewer: Faction
 
 /**
  * On one screen: a button for a look at the Rumors, and the cover behind which each player has
- * theirs.
+ * theirs. What a bot may see is nobody's there to read, so the bots (`bots`) are not on its list.
  */
-export function RumorLook({ state, view }: { state: GameState; view: SeatView }): JSX.Element | null {
+export function RumorLook({
+  state,
+  view,
+  bots = [],
+}: {
+  state: GameState
+  view: SeatView
+  bots?: readonly FactionId[]
+}): JSX.Element | null {
   const [open, setOpen] = useState(false)
   const [viewer, setViewer] = useState<FactionId | undefined>()
-  const may = view.kind === 'hotseat' ? lookers(state) : []
+  const may = view.kind === 'hotseat' ? lookers(state).filter((f) => !bots.includes(f)) : []
   const none = may.length === 0
   // With nothing left to look at, a cover that was up goes, and does not come back by itself.
   useEffect(() => {

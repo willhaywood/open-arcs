@@ -541,6 +541,18 @@ export interface RuleHooks {
    */
   readonly alsoBuildings?: (state: GameState, color: ColorId, system: SystemId) => readonly FigureId[] | undefined
   /**
+   * The mode's own state (`GameState.ext`) as `faction` may see it, for its bot (`observe`): the
+   * whole of it without what the rules keep from that player. With no answer, a bot sees none of
+   * it.
+   */
+  readonly seenBy?: (state: GameState, faction: FactionId) => GameState['ext']
+  /**
+   * The game with each of the mode's secrets that `faction` may not know dealt at random from what
+   * they could be, for its bot to try choices out on (`stepBot`). It must come out the same for two
+   * games that look the same to `faction`.
+   */
+  readonly dealSecrets?: (state: GameState, faction: FactionId) => GameState
+  /**
    * Why the action that turned `before` into `after` showed `actor` one of the mode's hidden zones,
    * so a joined game will not let them take it back (`take-back.ts`): the campaign's Portal
    * search. Not a rule: it is read only by the client, and changes no game. Base: nothing hidden.
