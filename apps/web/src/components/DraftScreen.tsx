@@ -112,12 +112,12 @@ function draftAtRandom(): void {
  *
  * The draft re-renders after every pick, so without this the whole table would flip again each
  * time somebody took a card. A card turns over once, the first time it is seen — the same reason
- * and the same shape as `watched` in `Dice3D`, which keeps a roll from re-tumbling on undo.
+ * and the same shape as `watched` in `Dice3D`, which keeps a roll from being thrown again on undo.
  *
  * **The game number is what makes a new deal deal again.** Two games from the same seed are
  * identical in state, right down to the card ids, so a set keyed on the id alone would open the
  * second game with every card already face up. `store.generation` counts games started and is the
- * only thing that separates them — exactly the role `instance` plays for a roll in `Dice3D`.
+ * only thing that separates them — the role the journal entry plays for a roll in `Dice3D`.
  *
  * Marked when the flip *starts firing*, not on mount: under StrictMode the effect runs twice, and
  * marking it up front would let the second pass cancel the reveal the first pass was scheduling.

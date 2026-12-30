@@ -32,6 +32,7 @@ import { BUNKER_TOUGHNESS, attackingFlagships, onWardensLevy, seatsOnMap } from 
 import { Location, RAILGUN_ARRAYS, WARDENS_LEVY, battleFleet, contentsOf, hasLore, isFaction, parseFigureId } from '@arcs/engine'
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
+import { rolledAt } from '../dice-throw.js'
 import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { SEAT_ART, colorOf, figureArt, piecesName } from '../theme.js'
@@ -270,17 +271,18 @@ export function DamageAssign({
   /*
    * Where this battle's roll sits in the journal — it is the entry just before the run of hits.
    * Used to tell one roll from another with the same faces, so undoing back in does not replay
-   * the tumble while a genuinely new roll still does. Stable while hits are placed and undone,
-   * since journal and hit count move together.
+   * the throw while a genuinely new roll still does. Stable while hits are placed and undone,
+   * since journal and hit count move together. After a reroll it is the reroll, and only the dice
+   * that went back in the cup are thrown.
    */
   const rollAt = state.journal.length - placed.length - 1
   /*
    * `lastRoll` is absent for the Railgun Arrays volley — it strikes before the attacker collects
    * dice, so there is no roll to show and `rollAt` points at the `battle/target` entry instead.
    * `useRoll` renders nothing and reports settled immediately in that case, so the assignment is
-   * usable rather than waiting on a tumble that will never come.
+   * usable rather than waiting on a throw that will never come.
    */
-  const { rolling, row } = useRoll(lastRoll, String(rollAt))
+  const { rolling, landed, row } = useRoll(lastRoll, rolledAt(state.journal, rollAt, lastRoll?.dice.length ?? 0))
   const mine = rosterFor(state, ctx.system, ctx.faction, true, placed)
   const theirs = rosterFor(state, ctx.system, ctx.enemy, false, placed)
 
@@ -320,7 +322,7 @@ export function DamageAssign({
 
       {!rolling ? (
         <>
-          <div className="bt-tally da-tally">
+          <div className={`bt-tally da-tally${landed ? ' landed' : ''}`}>
             {chip('Self', ctx.self)}
             {chip('Ships', ctx.ships)}
             {chip('Buildings', ctx.buildings)}

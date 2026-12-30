@@ -3954,39 +3954,73 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   cursor: default;
 }
 
-/* Roll result: real 3D dice that tumble in and settle on their faces. */
-.bt-result.three-d {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  margin: 6px 0 12px;
-  padding: 14px 4px 20px;
-  perspective: 560px;
-  perspective-origin: 50% 24%;
-}
-.die3d {
+/* --- the dice tray: a roll thrown in, and picked from for a reroll ---------- */
+/*
+ * `Dice3D.tsx` puts every die, shadow and height here, a frame at a time while a throw plays. The
+ * tray leans away from the player and is drawn at one size, then scaled to the window, so that the
+ * sums in `dice-throw.ts` hold at every width.
+ */
+.dice-tray {
   position: relative;
-  width: 54px;
-  height: 54px;
+  margin: 2px 0 12px;
 }
-/* Soft contact shadow so the die reads as sitting above the tray. */
-.die3d::after {
-  content: '';
+/*
+ * Dice come in from the sides and bounce over the header. They are cut off at the window's edges:
+ * anything past its right edge would give the window a scrollbar while they fly.
+ */
+.dice-clip {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -9px;
-  height: 8px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), transparent 70%);
+  inset: -52px calc(-1 * var(--da-side)) -8px;
+  overflow: hidden;
+  pointer-events: none;
 }
-.cube {
-  position: relative;
-  width: 100%;
-  height: 100%;
+.dice-world {
+  position: absolute;
+  left: var(--da-side);
+  top: 52px;
+  transform-origin: 0 0;
+}
+.dice-floor,
+.dice-air {
+  position: absolute;
+  height: var(--deep);
+  transform-origin: 50% 0;
+}
+.dice-floor {
+  border-radius: 12px;
+  border: 1px solid rgba(201, 169, 97, 0.24);
+  background: radial-gradient(ellipse at 50% 30%, #23202a, #131218 78%);
+}
+.dice-air {
   transform-style: preserve-3d;
-  transition: transform 1s cubic-bezier(0.2, 0.7, 0.24, 1);
-  will-change: transform;
+}
+.dice-shadow {
+  position: absolute;
+  left: -38px;
+  top: -38px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.4) 45%, transparent 70%);
+}
+/* Spreads from under a die that scored, as the dice land. */
+.dice-ring {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  margin: -44px;
+  border-radius: 50%;
+  border: 3px solid #ffd98a;
+  opacity: 0;
+}
+/* A die is a point, its middle, and its faces stand around it. */
+.die {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
 }
 /*
  * The face art is a disc on a transparent field covering about π/4 of the square, so the four
@@ -3996,105 +4030,119 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
  * Do NOT scale the image up to cover the corners instead: `overflow: hidden` does not clip a
  * face inside a `transform-style: preserve-3d` cube, so the art spills past the die's edge.
  *
- * **The vignette must go over the art, not under it.** An `inset` box-shadow paints above the
- * background but *below* child content, so shading the face that way darkened the bare corners
- * and left the disc untouched — drawing a visible seam at the disc's edge that no amount of
- * colour-matching could close, because the two halves were being lit differently. The art is
- * perfectly flat (every opaque pixel of `skirmish-die-4` is `78,125,132`), so once both are lit
- * the same the join disappears. It is an `::after` overlay now.
+ * **The shade must go over the art, not under it.** Under it, the bare corners darken and the disc
+ * does not, which draws a seam at the disc's edge that no amount of colour-matching can close.
  */
-.cube .face {
+.die-side,
+.die-core {
   position: absolute;
+  left: -27px;
+  top: -27px;
   width: 54px;
   height: 54px;
   border-radius: 11px;
-  overflow: hidden;
   background: var(--die-face, #10131b);
+  backface-visibility: hidden;
+  transform: var(--side) translateZ(27px);
+  transition: filter 200ms ease;
 }
-.cube .face::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    inset 0 0 12px rgba(0, 0, 0, 0.35);
+.die-core {
+  left: -25.5px;
+  top: -25.5px;
+  width: 51px;
+  height: 51px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--die-face, #10131b) 72%, #000);
+  transform: var(--side) translateZ(25.5px);
 }
-.cube .face img {
+.die .front {
+  --side: rotateY(0deg);
+}
+.die .back {
+  --side: rotateY(180deg);
+}
+.die .right {
+  --side: rotateY(90deg);
+}
+.die .left {
+  --side: rotateY(-90deg);
+}
+.die .top {
+  --side: rotateX(90deg);
+}
+.die .bottom {
+  --side: rotateX(-90deg);
+}
+.die-side img {
   display: block;
   width: 100%;
   height: 100%;
 }
-/*
- * The cube's shape comes from shading whole faces rather than from the body colour differing
- * from the art — the filter takes the background and the art together, so they cannot drift
- * apart again. Lit from above: the top catches it, the bottom is in shadow.
- */
-.cube .face.top {
-  filter: brightness(1.14);
+.die-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #000;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
-.cube .face.right {
-  filter: brightness(0.9);
+/* Not merely disabled: this source is not allowed to touch these, and that has to read at a
+   glance next to the ones it can. On the faces, as fading the die itself would flatten it. */
+.die.locked .die-side,
+.die.locked .die-core {
+  filter: grayscale(0.8) brightness(0.4);
 }
-.cube .face.left {
-  filter: brightness(0.82);
-}
-.cube .face.back {
-  filter: brightness(0.76);
-}
-.cube .face.bottom {
-  filter: brightness(0.66);
-}
-.cube .face.front {
-  transform: translateZ(27px);
-}
-.cube .face.back {
-  transform: rotateY(180deg) translateZ(27px);
-}
-.cube .face.right {
-  transform: rotateY(90deg) translateZ(27px);
-}
-.cube .face.left {
-  transform: rotateY(-90deg) translateZ(27px);
-}
-.cube .face.top {
-  transform: rotateX(90deg) translateZ(27px);
-}
-.cube .face.bottom {
-  transform: rotateX(-90deg) translateZ(27px);
-}
-/* --- reroll tray: the rolled dice, clickable ------------------------------ */
 
-/* The dice are buttons here, so the cube needs a bare frame to sit in. */
-.rr-die {
+/* While the dice are in the air, a press anywhere on the tray has them land. */
+.dice-finish,
+.dice-pick {
+  position: absolute;
+  padding: 0;
   background: none;
   border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 6px;
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
 }
-.rr-die:hover:not(.locked) {
+.dice-finish {
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+}
+/* The frame around a die that can go back in the cup. The die is drawn under it. */
+.dice-pick {
+  box-sizing: content-box;
+  margin: -6px;
+  padding: 5px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.dice-pick:hover:not(:disabled) {
   border-color: rgba(201, 169, 97, 0.45);
   background: rgba(201, 169, 97, 0.07);
 }
-/* Chosen dice lift toward the viewer — "these are the ones going back in the cup". */
-.rr-die.on {
+.dice-pick.on {
   border-color: var(--gold);
   background: rgba(201, 169, 97, 0.14);
-  transform: translateY(-4px);
 }
-/* Not merely disabled: this source is not allowed to touch these, and that has to read at a
-   glance next to the ones it can. */
-.rr-die.locked {
+.dice-pick:disabled {
   cursor: default;
-  opacity: 0.3;
-  filter: grayscale(0.8);
 }
-/* The tray sits closer than a result row — nothing follows it but the chips and the buttons. */
-.bt-result.three-d.rr-tray {
-  padding-bottom: 10px;
+
+/* In the battle window's header, for the player's own rolls and any they watch. */
+.da-sound {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 7px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.da-sound:hover {
+  border-color: rgba(201, 169, 97, 0.45);
+}
+.da-sound.on {
+  color: var(--gold);
 }
 
 /* A note that leads with a card pill rather than plain prose. */
@@ -4127,6 +4175,25 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 .bt-chip strong {
   color: var(--gold);
 }
+/* What the dice came to, as they land. */
+.bt-tally.landed .bt-chip {
+  animation: tally-in 320ms cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+.bt-tally.landed .bt-chip:nth-child(2) {
+  animation-delay: 90ms;
+}
+.bt-tally.landed .bt-chip:nth-child(3) {
+  animation-delay: 180ms;
+}
+.bt-tally.landed .bt-chip:nth-child(4) {
+  animation-delay: 270ms;
+}
+@keyframes tally-in {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
 
 /* --- battle resolution modal (dice + both fleets) ------------------------- */
 
@@ -4152,6 +4219,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
  * chrome the map's reticles and the Prelude tray wear.
  */
 .da-modal {
+  /* Its padding at the sides, which the dice are thrown across. */
+  --da-side: 22px;
   position: relative;
   width: min(720px, 100%);
   max-height: 90vh;
@@ -4159,7 +4228,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   background: linear-gradient(rgba(17, 14, 16, 0.98), rgba(9, 10, 15, 0.99));
   border: 1px solid rgba(224, 96, 78, 0.45);
   border-radius: 10px;
-  padding: 18px 22px 20px;
+  padding: 18px var(--da-side) 20px;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.75);
 }
 /* A hot filament along the top edge — the console is live. */
@@ -10400,6 +10469,7 @@ button.portal-secret:hover {
     padding: 54px 8px 8px;
   }
   .da-backdrop > .da-modal {
+    --da-side: 12px;
     max-height: 100%;
     padding: 12px;
   }

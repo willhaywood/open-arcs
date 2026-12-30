@@ -210,7 +210,7 @@ two games from the same seed are *identical in state*, right down to the card id
 engine holds separates them, so a set keyed on the id alone opened the second game with every card
 already face up. The same number is in the React key, which is what remounts the cards — clearing a
 set does not reset a mounted component's own state, which is the trap this went through on the way.
-It is the problem `Dice3D` already solves with `instance` in a roll's signature.
+It is the problem `Dice3D` already solves with the journal entry in a roll's signature.
 
 A draft is a reading exercise before it is a choosing one: what makes a leader worth taking is
 its printed text, and what makes it worth taking *now* is what everyone else has already got. So
