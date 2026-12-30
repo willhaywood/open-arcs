@@ -7,16 +7,18 @@ import { readFileSync } from 'node:fs'
 
 import { MemoryStore, actorOf, handle } from '@arcs/server'
 import { applyExternal, decodeAction, startGame } from '@arcs/engine'
-import type { FactionId, NewGameOptions, RuleResult } from '@arcs/engine'
+import type { FactionId, GameState, NewGameOptions, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../src/App.js'
+import { ReplayBar, ReplayTurns } from '../src/components/Replay.js'
 import { isShown, isTold, moveOf, takenBy } from '../src/move-events.js'
 import type { Move } from '../src/move-events.js'
+import { named, showNames } from '../src/names.js'
 import { gameRegistry } from '../src/registry.js'
-import { beatsAfter, beatsSinceTurn, dwell } from '../src/replay.js'
+import { beatsAfter, beatsSinceTurn, dwell, turnsOf } from '../src/replay.js'
 import type { Beat } from '../src/replay.js'
 import { MARK_GAP, MOST_WAITING, store } from '../src/store.js'
 
@@ -49,6 +51,7 @@ const { at, moves } = played(game)
 const saidIn = (beats: readonly Beat[]): string[] => beats.flatMap((b) => b.lines)
 const toldIn = (some: readonly Move[]): string[] => some.filter(isTold).flatMap((m) => m.lines)
 const isMarked = (m: Move): boolean => isTold(m) && isShown(m)
+const roundOf = ({ act, chapter, round }: GameState): string => `${act}/${chapter}/${round}`
 
 /** After red's own move at `mine`, the `away` actions by the others until red's next. */
 const { mine, away } = ((): { mine: number; away: number } => {
@@ -99,10 +102,9 @@ describe('the beats of a replay', () => {
 
   it.each(['red', null] as const)('since a turn begin where it ended, and end with somebody else: %s', (seat) => {
     const theirs = (m: Move): boolean => m.faction !== seat && isTold(m)
-    const round = ({ state }: RuleResult): string => `${state.act}/${state.chapter}/${state.round}`
     const endedAt = (i: number): boolean =>
       seat === null
-        ? round(at[i]!) !== round(at[i + 1]!)
+        ? roundOf(at[i]!.state) !== roundOf(at[i + 1]!.state)
         : at[i]!.state.current === seat && at[i + 1]!.state.current !== seat
     for (const upTo of [end, end + 1, Math.floor(journal.length / 2), journal.length]) {
       let first = 0
@@ -139,6 +141,118 @@ describe('the beats of a replay', () => {
     const of = (n: number): number => dwell({ ...beat, lines: Array.from({ length: n }, () => 'x') })
     expect(of(2)).toBeGreaterThan(of(1))
     expect(of(40)).toBe(of(20))
+  })
+})
+
+describe('the turns of a replay', () => {
+  const SAVES = ['act-two-chapter-one', 'pathfinder-search', 'conspirator-guess', 'crises-heavy-fates']
+
+  it.each(SAVES)('have every beat once and in order, each under who made it and in its round: %s', (name) => {
+    const save = saved(name)
+    const beats = beatsAfter(save.options, save.journal, 0, registry)
+    const turns = turnsOf(beats)
+    const listed = turns.flatMap((t) => t.beats)
+    expect(listed.map((b) => b.at)).toEqual(beats.map((_, i) => i))
+    expect(listed.every((b) => b.beat === beats[b.at])).toBe(true)
+    turns.forEach((turn, i) => {
+      const last = turns[i - 1]
+      const round = roundOf(turn.before)
+      for (const { beat } of turn.beats) expect([beat.faction, roundOf(beat.before)]).toEqual([turn.faction, round])
+      expect(turn.opens).toBe(last === undefined || roundOf(last.before) !== round)
+      // A player's beats in a row are one turn, unless a round ended between them.
+      if (last?.faction === turn.faction) expect(turn.opens).toBe(true)
+    })
+    expect(turns.some((t) => t.beats.length > 1 && !t.opens)).toBe(true)
+  })
+
+  it('begin again in the same round of a later chapter, or of a later act', () => {
+    const beat = missedBeats[0]!
+    const later = (more: Partial<GameState>): Beat => ({ ...beat, before: { ...beat.before, ...more } })
+    const { act, chapter } = beat.before
+    expect(turnsOf([beat, beat])).toHaveLength(1)
+    expect(turnsOf([beat, later({ chapter: chapter + 1 })]).map((t) => t.opens)).toEqual([true, true])
+    expect(turnsOf([beat, later({ act: (act + 1) as typeof act })]).map((t) => t.opens)).toEqual([true, true])
+  })
+
+  it.each(SAVES)('have nothing of one round in a beat of another: %s', (name) => {
+    const save = saved(name)
+    const { at: positions, moves: all } = played(save)
+    let i = 0
+    for (const beat of beatsAfter(save.options, save.journal, 0, registry)) {
+      expect(beat.before.journal.length).toBeLessThan(beat.result.state.journal.length)
+      for (; i < beat.result.state.journal.length; i++) {
+        if (isTold(all[i]!)) expect(roundOf(positions[i]!.state)).toBe(roundOf(beat.before))
+      }
+    }
+  })
+
+  describe('as they are listed', () => {
+    const beats = beatsAfter(options, journal, 0, registry)
+    const list = (n: number): string =>
+      renderToStaticMarkup(createElement(ReplayTurns, { replay: { beats, at: n, playing: false } }))
+    const text = (html: string): string => html.replace(/<[^>]*>/g, '')
+    const rows = (html: string): string[] => html.match(/<button[\s\S]*?<\/button>/g)!
+
+    afterEach(() => showNames(null))
+
+    it('are a heading for each round and player, with a button for each move', () => {
+      const html = list(0)
+      const turns = turnsOf(beats)
+      const count = (cls: string): number => html.split(`class="${cls}"`).length - 1
+      expect(count('rt-move')).toBe(beats.length)
+      expect(count('rt-turn')).toBe(turns.length)
+      expect(count('rt-round')).toBe(turns.filter((t) => t.opens).length)
+      const { chapter, round } = beats[0]!.before
+      expect(text(html)).toMatch(new RegExp(`^Chapter ${chapter} · Round ${round}${turns[0]!.faction}`))
+    })
+
+    it('have the one on the board lit, and no other', () => {
+      for (const n of [0, 7, beats.length - 1]) {
+        const lit = rows(list(n)).map((row) => row.includes('aria-current="step"'))
+        expect(lit.filter(Boolean)).toHaveLength(1)
+        expect(lit[n]).toBe(true)
+      }
+    })
+
+    it("leave out the name a move's lines are under, and give everyone else's", () => {
+      showNames({ factions: options.factions, names: { red: 'Alex', yellow: 'Sam' } })
+      const html = rows(list(0))
+      const escaped = (line: string): string => line.replace(/'/g, '&#x27;').replace(/"/g, '&quot;')
+      let own = 0
+      let others = 0
+      beats.forEach(({ faction, lines }, i) => {
+        const said = lines.map((line) => {
+          const isOwn = line.startsWith(`${faction} `)
+          if (isOwn) own++
+          else if (/^(red|yellow|blue|white) /.test(line)) others++
+          return named(isOwn ? line.slice(faction.length + 1) : line)
+        })
+        expect(html[i]!.match(/<span>[^<]*/g)!.map((s) => s.slice(6))).toEqual(said.map(escaped))
+      })
+      expect(own).toBeGreaterThan(0)
+      expect(others).toBeGreaterThan(0)
+    })
+  })
+
+  it('are opened and closed from the bar, which says which they are', () => {
+    const replay = { beats: missedBeats, at: 0, playing: false }
+    const button = (listed: boolean): string =>
+      /<button[^>]*replay-list-toggle[^>]*>/.exec(
+        renderToStaticMarkup(createElement(ReplayBar, { replay, listed, onList: () => {} })),
+      )![0]
+    expect(button(false)).toContain('aria-expanded="false"')
+    expect(button(true)).toContain('aria-expanded="true"')
+  })
+
+  it('are closed until asked for, and have the room of a tab on a phone', () => {
+    const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
+    const app = read('../src/App.tsx')
+    expect(app).toContain('const [turnsOpen, setTurnsOpen] = useState(false)')
+    expect(app).toContain('{replay !== null && turnsOpen ? <ReplayTurns replay={replay} /> : null}')
+    // A tab shows what it is for, so it closes them.
+    expect(app).toMatch(/onTab=\{\(t\) => \{[^}]*\}\)[^}]*setTurnsOpen\(false\)/)
+    const places = [...read('../src/styles.css').matchAll(/\.replay-turns \{\s*grid-area: (\w+);/g)].map((m) => m[1])
+    expect(places).toEqual(['ambitions', 'rest'])
   })
 })
 
@@ -365,6 +479,28 @@ describe('a replay', () => {
     expect(beatOn()).toBe(1)
     for (let i = 0; i < beats.length + 3; i++) store.stepReplay(1)
     expect(beatOn()).toBe(beats.length - 1)
+  })
+
+  it('goes straight to a beat that is picked, and waits there until it is played', async () => {
+    const beats = await start()
+    const last = beats.length - 1
+    store.toBeat(last)
+    expect(store.replay).toMatchObject({ at: last, playing: false })
+    expect(store.moveEvents).toMatchObject([{ faction: beats[last]!.faction, lines: beats[last]!.lines }])
+    store.toBeat(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.replay).toMatchObject({ at: 1, playing: false })
+    expect(store.moveEvents).toMatchObject([{ lines: beats[1]!.lines }])
+    store.toBeat(beats.length)
+    store.toBeat(-1)
+    expect(beatOn()).toBe(1)
+    store.toggleReplay()
+    await vi.advanceTimersByTimeAsync(dwell(beats[1]!))
+    expect(store.replay).toMatchObject({ at: 2, playing: true })
+    // Once it is over there is nothing to go to.
+    store.endReplay()
+    store.toBeat(0)
+    expect(store.replay).toBeNull()
   })
 
   it('waits while the page is out of sight', async () => {

@@ -3500,8 +3500,83 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   gap: 6px;
 }
 .replay-bar button {
+  gap: 7px;
   min-width: 36px;
   min-height: 34px;
+}
+.replay-list-toggle[aria-expanded='true'] {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.14);
+}
+/* The turns of a replay, over the ambitions and no wider: the map is what to watch. */
+.replay-turns {
+  grid-area: ambitions;
+  position: relative;
+  z-index: 45;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px 8px;
+  overflow: hidden auto;
+  border: 1px solid rgba(201, 169, 97, 0.5);
+  border-radius: 6px;
+  background: rgb(10, 12, 18);
+}
+.rt-round {
+  padding: 8px 2px 5px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.rt-turn {
+  margin-bottom: 8px;
+  padding-left: 7px;
+  border-left: 2px solid;
+}
+.rt-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 5px 3px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.rt-move {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 4px 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.rt-move > span::first-letter {
+  text-transform: uppercase;
+}
+/* What came with the move, as in the bar. */
+.rt-move > :not(:first-child) {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.rt-move:hover {
+  background: rgba(201, 169, 97, 0.1);
+}
+.rt-move[aria-current] {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.16);
 }
 .replay-bar button:disabled {
   opacity: 0.35;
@@ -9945,9 +10020,34 @@ button.portal-secret:hover {
   }
   .replay-keys {
     flex: 1;
+    gap: 4px;
   }
-  .replay-end {
+  .replay-list-toggle > span {
+    display: none;
+  }
+  .replay-bar .replay-end {
     margin-left: auto;
+    padding-inline: 8px;
+    letter-spacing: 0.06em;
+  }
+  /* The turns have the room between the map and the bar, in place of the open tab's content. They
+     have the bar's lines, so it leaves those out, and its buttons stay where they were. */
+  .replay-turns {
+    grid-area: rest;
+    z-index: 61;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .board-col:has(.replay-turns) .replay-said {
+    display: none;
+  }
+  .rt-move {
+    min-height: 40px;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .rt-move > :not(:first-child) {
+    font-size: 12.5px;
   }
   .board-hint {
     grid-area: hint;

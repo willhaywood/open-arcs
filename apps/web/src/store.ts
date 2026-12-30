@@ -355,10 +355,15 @@ class GameStore {
     this.showBeat({ beats, at: 0, playing: true })
   }
 
-  /** The beat before the one on screen, or after it. Whoever steps has it wait for them. */
+  /** The beat before the one on screen, or after it. */
   stepReplay(by: 1 | -1): void {
+    if (this.replay !== null) this.toBeat(this.replay.at + by)
+  }
+
+  /** Go to a beat of the replay. Whoever picks one has it wait for them. */
+  toBeat(at: number): void {
     const { replay } = this
-    if (replay?.beats[replay.at + by] !== undefined) this.showBeat({ ...replay, at: replay.at + by, playing: false })
+    if (replay?.beats[at] !== undefined) this.showBeat({ ...replay, at, playing: false })
   }
 
   toggleReplay(): void {

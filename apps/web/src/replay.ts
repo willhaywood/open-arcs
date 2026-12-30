@@ -7,13 +7,15 @@
  */
 
 import { applyExternal, decodeAction, startGame } from '@arcs/engine'
-import type { Action, FactionId, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
+import type { Action, FactionId, GameState, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
 
 import { isShown, isTold, moveOf, takenBy } from './move-events.js'
 import type { Move } from './move-events.js'
 
 /** One move of a replay, and what followed from it. */
 export interface Beat extends Move {
+  /** The position it was made in. */
+  readonly before: GameState
   /** The position it led to. */
   readonly result: RuleResult
 }
@@ -21,9 +23,9 @@ export interface Beat extends Move {
 /**
  * `beats` with the action that took the game from `prev` to `next`.
  *
- * What the board shows nothing for joins the beat before it if the same player made both: a
- * resource spent goes with the card just played. A step the log says nothing of, and a choice only
- * its player may know, is no part of any beat.
+ * What the board shows nothing for joins the beat before it if the same player made both in one
+ * round: a resource spent goes with the card just played. A step the log says nothing of, and a
+ * choice only its player may know, is no part of any beat.
  */
 export function withMove(beats: readonly Beat[], prev: RuleResult, action: Action, next: RuleResult): readonly Beat[] {
   const faction = takenBy(prev, action)
@@ -31,7 +33,8 @@ export function withMove(beats: readonly Beat[], prev: RuleResult, action: Actio
   const move = moveOf(faction, action, prev, next)
   if (!isTold(move)) return beats
   const last = beats.at(-1)
-  if (last === undefined || last.faction !== faction || isShown(move)) return [...beats, { ...move, result: next }]
+  const joins = last !== undefined && last.faction === faction && sameRound(last.before, prev.state) && !isShown(move)
+  if (!joins) return [...beats, { ...move, before: prev.state, result: next }]
   return [...beats.slice(0, -1), { ...last, lines: [...last.lines, ...move.lines], result: next }]
 }
 
@@ -94,7 +97,36 @@ export function beatsSinceTurn(
 /** Whether the turn of `seat`, or for a spectator the round, ended between two positions. */
 function ended({ state: a }: RuleResult, { state: b }: RuleResult, seat: FactionId | null): boolean {
   if (seat !== null) return a.current === seat && b.current !== seat
-  return a.act !== b.act || a.chapter !== b.chapter || a.round !== b.round
+  return !sameRound(a, b)
+}
+
+const sameRound = (a: GameState, b: GameState): boolean =>
+  a.act === b.act && a.chapter === b.chapter && a.round === b.round
+
+/** A player's beats in a row, with where each is in the replay. */
+export interface Turn {
+  readonly faction: FactionId
+  /** The position it began in. */
+  readonly before: GameState
+  /** Whether it is the first of its round, of those in the replay. */
+  readonly opens: boolean
+  readonly beats: readonly { readonly at: number; readonly beat: Beat }[]
+}
+
+/**
+ * A replay by turn. What a player does in another's turn, such as taking a deal, is a turn of its
+ * own here: each is under the name of whoever made it.
+ */
+export function turnsOf(beats: readonly Beat[]): readonly Turn[] {
+  const turns: Turn[] = []
+  beats.forEach((beat, at) => {
+    const last = turns.at(-1)
+    const opens = last === undefined || !sameRound(last.before, beat.before)
+    if (opens || last.faction !== beat.faction)
+      turns.push({ faction: beat.faction, before: beat.before, opens, beats: [{ at, beat }] })
+    else turns[turns.length - 1] = { ...last, beats: [...last.beats, { at, beat }] }
+  })
+  return turns
 }
 
 /** How long a beat stays up as a replay plays, in milliseconds: the more to read, the longer. */

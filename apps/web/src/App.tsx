@@ -32,7 +32,7 @@ import { PhoneTabs, askedOn } from './components/PhoneTabs.js'
 import type { Tab } from './components/PhoneTabs.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
-import { ReplayBar, ReplayOffer } from './components/Replay.js'
+import { ReplayBar, ReplayOffer, ReplayTurns } from './components/Replay.js'
 import { SeatBadge } from './components/SeatBadge.js'
 import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
@@ -85,6 +85,8 @@ export function App(): JSX.Element {
    * the game stays playable behind it.
    */
   const [logOpen, setLogOpen] = useState(false)
+  /** Whether a replay has its turns listed. It stays as it was for the next one. */
+  const [turnsOpen, setTurnsOpen] = useState(false)
   const [hintSlot, setHintSlot] = useState<HTMLElement | null>(null)
   /** Campaign: the Empire sheet. A reference, so local state like the log and open to every seat. */
   const [empireOpen, setEmpireOpen] = useState(false)
@@ -411,7 +413,7 @@ export function App(): JSX.Element {
             * gameOver continue, so inside `Watching` those buttons would be inert in joined games.
             */}
           {replay !== null ? (
-            <ReplayBar replay={replay} />
+            <ReplayBar replay={replay} listed={turnsOpen} onList={() => setTurnsOpen((v) => !v)} />
           ) : cont.kind === 'gameOver' ? (
             <AskStrip cont={cont} onNewGame={() => store.reset()} />
           ) : (
@@ -443,7 +445,11 @@ export function App(): JSX.Element {
             tab={tab}
             asked={asked}
             actions={asked[0] === 'hand' && !owns('hand', cont)}
-            onTab={(t) => setLooked({ tab: t, during: cont })}
+            onTab={(t) => {
+              setLooked({ tab: t, during: cont })
+              // Its place is theirs, on a phone.
+              setTurnsOpen(false)
+            }}
           />
           {/*
             * What is read rather than answered. On a phone this is one box that scrolls between the
@@ -463,6 +469,7 @@ export function App(): JSX.Element {
             {/* The boards take a click only for an ask on a player's own board, and only from whoever may answer it. */}
             <PlayerBoards state={state} current={current} cont={acting ? cont : undefined} />
           </div>
+          {replay !== null && turnsOpen ? <ReplayTurns replay={replay} /> : null}
         </section>
         {logOpen ? (
           <div className="log-drawer" role="complementary" aria-label="Game log">
