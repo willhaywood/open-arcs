@@ -10,9 +10,11 @@ import { readFileSync } from 'node:fs'
 import { campaignOptions, campaignState, fatesForSeats, flagshipOf, gainFlagship, withCampaignState } from '@arcs/campaign'
 import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame, system } from '@arcs/engine'
 import type { FactionId, GameState, SystemId } from '@arcs/engine'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { systemNear } from '../src/components/SystemTip.js'
+import { SystemFacts, systemNear } from '../src/components/SystemTip.js'
 import { gameRegistry } from '../src/registry.js'
 import { systemControl } from '../src/system-control.js'
 
@@ -45,6 +47,7 @@ describe('a base game', () => {
         { color: 'yellow', count: 1 },
       ],
       damaged: [],
+      buildings: [],
       imperial: false,
       commanders: undefined,
       scoring: undefined,
@@ -76,6 +79,43 @@ describe('a base game', () => {
       { color: 'yellow', count: 2 },
       { color: 'red', count: 1 },
     ])
+  })
+})
+
+describe('the cities and starports in a system', () => {
+  const base = startGame({ board: 'Board3MixUp', factions: ['red', 'yellow', 'blue'], seed: 1 }, registry).state
+  const s = base.board.systems.find((x) => !system(x).isGate)!
+  const piece = (color: FactionId, kind: string, n = 0): string =>
+    contentsOf(base.figures, Location.reserve(color)).filter((id) => parseFigureId(id).piece === kind)[n]!
+  const [city, port, theirs] = [piece('red', 'City'), piece('red', 'Starport'), piece('yellow', 'City')]
+  const empty = fleetsIn(base, s, { red: 1 })
+  const built: GameState = {
+    ...empty,
+    figures: [theirs, port, city].reduce((figures, id) => move(figures, id, Location.system(s)), empty.figures),
+    damaged: [port],
+  }
+
+  it('are listed by color, cities first, with their damage, and decide nothing', () => {
+    expect(systemControl(built, s)).toMatchObject({
+      controller: 'red',
+      fresh: [{ color: 'red', count: 1 }],
+      buildings: [
+        { color: 'red', piece: 'City', damaged: false },
+        { color: 'red', piece: 'Starport', damaged: true },
+        { color: 'yellow', piece: 'City', damaged: false },
+      ],
+    })
+  })
+
+  it('are drawn as their pieces, in a row a system with none has not', () => {
+    const facts = (state: GameState): string => renderToStaticMarkup(createElement(SystemFacts, { state, system: s }))
+    const row = facts(built).split('>Buildings</span>')[1]!.split('</div>')[0]!
+    expect([...row.matchAll(/figure\/([\w-]+)\.webp" alt="([^"]*)"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['r-city', 'city: red'],
+      ['r-starport-damaged', 'Damaged starport: red'],
+      ['y-city', 'city: yellow'],
+    ])
+    expect(facts(empty)).not.toContain('Buildings')
   })
 })
 

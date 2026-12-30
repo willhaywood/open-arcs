@@ -856,7 +856,9 @@ what a player could see of it. What was missing and is now drawn:
   standing, fate and favors; the three Policy cards with the one in force marked, and Guild
   Envoys Depart at two players; the Imperial Trust; the three law cards and both sides of the
   title card; the Council's two faces with the one showing marked; and the last event roll.
-  Each printed card opens at full size. Nothing on the sheet acts.
+  Each printed card opens at full size. Nothing on the sheet acts. Every edict a fate has added is
+  shown while it is in force, in the order they resolve (`fateEdictsInForce`), so a new one needs
+  only its line in `EDICTS` and a note of what it does (`EDICT_NOTE`).
 - **The Bargain** is a card shelf like Secure, listing the cards a rival leads on.
 - **Scoring.** The chapter screen has a line for each objective marker and how far the scoring
   moved it, and the screen that ends the act says how far short each objective stopped.

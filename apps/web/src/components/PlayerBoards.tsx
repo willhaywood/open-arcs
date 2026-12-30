@@ -29,6 +29,7 @@ import {
   metric,
   GOLEM_HEARTH,
   PIRATE_HOARD,
+  PLANET_HAMMER,
   WARDENS_LEVY,
   WELL_OF_EMPATHY,
   outragedResources,
@@ -76,6 +77,7 @@ import type { Action, Ambition, Continue, FactionId, GameState, Resource } from 
 import { useEffect, useRef, useState } from 'react'
 
 import { eatenTokens } from '../blight-hunger.js'
+import { brokenTokens } from '../breaking-worlds.js'
 import { fateArt } from '../campaign-art.js'
 import { FINAL_OBJECTIVE_WINS, fateSheet, grandForMarker, grandMet, grandPays, pilgrimLine, stackLine } from '../fates.js'
 import { leviedTokens } from '../feudal-courts.js'
@@ -170,6 +172,8 @@ interface FactionBoard {
   eaten: readonly TokenArt[]
   /** Campaign only, and only for Warden's Levy's holder: their Vassals' ships on the card. */
   levied: readonly TokenArt[]
+  /** Campaign only, and only for the Planet Hammer's holder: the pieces on Breaking Worlds. */
+  broken: readonly TokenArt[]
   /**
    * Campaign only, and only for the player to the Pathfinder's right while the Portal is unfound:
    * the Pathfinder whose Clues to the Portal they hold. The planet is secret, and not on any board
@@ -301,6 +305,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     well: wellTokens(state, faction).map((id) => tokenArt(state, id)),
     eaten: hasLore(state, faction, BLIGHT_HUNGER) ? eatenTokens(state) : [],
     levied: hasLore(state, faction, WARDENS_LEVY) ? leviedTokens(state) : [],
+    broken: hasLore(state, faction, PLANET_HAMMER) ? brokenTokens(state) : [],
     clues: cluesHeld(state, faction),
     fiefs: fiefsOf(state, faction).map((cluster) => ({ cluster, vassals: vassalsIn(state, cluster) })),
     monopolies: monopoliesHeld(state, faction),
@@ -891,13 +896,19 @@ function levyOnCard(levied: readonly TokenArt[]): OnCard {
   return { tokens: levied, note: 'Ships on the Levy, hit first when its holder attacks' }
 }
 
-/** What a lore card carries, for the five that carry anything. */
+/** The pieces on Breaking Worlds, as the Planet Hammer carries them. Nobody raids them. */
+function brokenOnCard(broken: readonly TokenArt[]): OnCard {
+  return { tokens: broken, note: 'Pieces on Breaking Worlds, out of play' }
+}
+
+/** What a lore card carries, for the six that carry anything. */
 function onLoreCard(id: string, board: FactionBoard): OnCard | undefined {
   if (id === GOLEM_HEARTH) return hearthOnCard(board.hearth)
   if (id === PIRATE_HOARD) return hoardOnCard(board.hoard)
   if (id === WELL_OF_EMPATHY) return wellOnCard(board.well)
   if (id === BLIGHT_HUNGER) return hungerOnCard(board.eaten)
   if (id === WARDENS_LEVY) return levyOnCard(board.levied)
+  if (id === PLANET_HAMMER) return brokenOnCard(board.broken)
   return undefined
 }
 

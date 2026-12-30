@@ -105,6 +105,7 @@ describe("a name in the engine's sentences", () => {
       ['red lost a red Ship (blue trophy)', "Alex lost Alex's Ship (Sam's trophy)"],
       ['Damage blue City', "Damage Sam's City"],
       ['damaged 1 blue ship, 2 red cities', "damaged 1 ship of Sam's, 2 cities of Alex's"],
+      ['On it: 2 red Banners, 1 blue Bunker', "On it: 2 Banners of Alex's, 1 Bunker of Sam's"],
       ['red gives blue Fuel', 'Alex gives Sam Fuel'],
       ['blue gives red an Imperial ship trophy', 'Sam gives Alex an Imperial ship trophy'],
       ['red 5, blue 4', 'Alex 5, Sam 4'],

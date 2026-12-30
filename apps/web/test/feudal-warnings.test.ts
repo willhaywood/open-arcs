@@ -1,7 +1,7 @@
 /**
  * What the screens say before a harm outside a battle provokes Outrage under Feudal Law (docs/28
  * section 4, ruling 9): on a Martyr's button, in the Warrior Golem's hint and on Break World's row.
- * An attack's warning is in `warden-seat.test.ts`.
+ * And before a volley of Galactic Rifles. A battle's warning is in `warden-seat.test.ts`.
  *
  * Rendered to markup, with no browser.
  */
@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 
 import { altCost } from '../src/components/ActionTray.js'
 import { AskStrip } from '../src/components/AskStrip.js'
-import { Board } from '../src/components/Board.js'
+import { Board, volleyProvokes } from '../src/components/Board.js'
 import { gameRegistry } from '../src/registry.js'
 
 const registry = gameRegistry()
@@ -69,6 +69,18 @@ describe('a harm outside a battle is warned of', () => {
     }
     expect(hint([shipOf(state, at, on)])).toContain(`Warrior Golem — click a system. Outrage in ${at}`)
     expect(hint([shipOf(state, at, by)])).toContain('Warrior Golem — click a system to destroy its damaged ships')
+  })
+
+  it('in the Galactic Rifles hint, naming the systems, whoever else is there to fire at', () => {
+    const { state, by, on, at } = fief()
+    const other = state.factions.find((f) => f !== by && f !== on && harmProvokes(state, by, f, at) === undefined) ?? 'empire'
+    const volley = (enemy: ColorId): Action => ({ type: 'rifles/roll', faction: by, from: at, at, enemy, then: { type: 'test/stop' } })
+    const hint = (...enemies: ColorId[]): string => html(createElement(Board, { state, cont: ask(by, ...enemies.map(volley)) }))
+    expect(hint(on)).toContain(`Galactic Rifles — click a system. Outrage in ${at}`)
+    expect(hint(other, on)).toContain(`Galactic Rifles — click a system. Outrage in ${at}`)
+    expect(hint(other)).toContain('Galactic Rifles — click an adjacent system to strike')
+    // The list of targets there marks the one, and not the other.
+    expect([on, other].map((enemy) => volleyProvokes(state, volley(enemy)))).toEqual([true, false])
   })
 
   it("on Break World's row, while a Lord or a Vassal has a building there", () => {

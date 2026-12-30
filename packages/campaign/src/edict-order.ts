@@ -13,7 +13,7 @@
 import { Continue as C } from '@arcs/engine'
 import type { Action, GameState, RuleResult } from '@arcs/engine'
 
-import { foundriesInForce } from './admiral.js'
+import { IMPERIAL_FOUNDRIES, foundriesInForce } from './admiral.js'
 import { ADVOCATES_DEMAND, advocateOf } from './advocates-demand.js'
 import { CALL_FOR_ARMISTICE, MASS_CALL_FOR_ARMISTICE } from './commonwealth.js'
 import { GOLEMS_SATE_THEIR_APPETITE } from './consume-lore.js'
@@ -33,7 +33,10 @@ import { GUILDS_DECRY_TERROR } from './terror.js'
 interface Edict {
   /** The number on its card, which is its place in the order. */
   readonly number: number
-  readonly inForce: (state: GameState) => boolean
+  /** A fate's card, by which the rules booklet has it. The booklet's own two have none here. */
+  readonly id?: string
+  /** Whether it is in force, for one that is not so whenever the booklet has its card. */
+  readonly inForce?: (state: GameState) => boolean
   /** The step that resolves it, and then goes on to `then`. */
   readonly step: string
 }
@@ -42,55 +45,63 @@ const EDICTS: readonly Edict[] = [
   // Guild Envoys Depart, the two-player edict (`court.ts`).
   { number: 0, inForce: (state) => state.factions.length === 2, step: 'campaign/envoys' },
   // Imperial Quorum, the Steward's in Act II (`quorum.ts`), which takes Edict 03's place.
-  { number: 2, inForce: (state) => edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/quorum' },
+  { number: 2, id: IMPERIAL_QUORUM, step: 'campaign/quorum' },
   // Govern the Imperial Reach (`edicts.ts`).
   { number: 3, inForce: (state) => !edictInForce(state, IMPERIAL_QUORUM), step: 'campaign/imperial-reach' },
   // Imperial Sponsor, the Steward's in Act III (`imperial-sponsor.ts`).
-  { number: 5, inForce: (state) => edictInForce(state, IMPERIAL_SPONSOR), step: 'campaign/imperial-sponsor' },
+  { number: 5, id: IMPERIAL_SPONSOR, step: 'campaign/imperial-sponsor' },
   // Golems Sate Their Appetite, the Caretaker's in Act III (`consume-lore.ts`).
-  { number: 10, inForce: (state) => edictInForce(state, GOLEMS_SATE_THEIR_APPETITE), step: 'campaign/golems-appetite' },
+  { number: 10, id: GOLEMS_SATE_THEIR_APPETITE, step: 'campaign/golems-appetite' },
   // Judge Sets Agenda, the Judge's in Act III (`judge.ts`).
-  { number: 15, inForce: (state) => edictInForce(state, JUDGE_SETS_AGENDA), step: 'campaign/judge-sets-agenda' },
+  { number: 15, id: JUDGE_SETS_AGENDA, step: 'campaign/judge-sets-agenda' },
   // Gain Monopolies, the Magnate's in Act II (`monopolies.ts`).
-  { number: 20, inForce: (state) => edictInForce(state, GAIN_MONOPOLIES), step: 'campaign/monopolies' },
+  { number: 20, id: GAIN_MONOPOLIES, step: 'campaign/monopolies' },
   // Call for Armistice, the Founder's in Act II (`commonwealth.ts`).
-  { number: 25, inForce: (state) => edictInForce(state, CALL_FOR_ARMISTICE), step: 'campaign/armistice' },
+  { number: 25, id: CALL_FOR_ARMISTICE, step: 'campaign/armistice' },
   // Mass Call for Armistice, which takes its place in Act III (`freedom-for-all.ts`).
-  { number: 25, inForce: (state) => edictInForce(state, MASS_CALL_FOR_ARMISTICE), step: 'campaign/mass-armistice' },
+  { number: 25, id: MASS_CALL_FOR_ARMISTICE, step: 'campaign/mass-armistice' },
   // Empire Balks at Peace, the Peacekeeper's in Act III (`peaceful-reach.ts`).
-  { number: 34, inForce: (state) => edictInForce(state, EMPIRE_BALKS_AT_PEACE), step: 'campaign/empire-balks' },
+  { number: 34, id: EMPIRE_BALKS_AT_PEACE, step: 'campaign/empire-balks' },
   // Peace Dividends, the Peacekeeper's in Act III too.
-  { number: 35, inForce: (state) => edictInForce(state, PEACE_DIVIDENDS), step: 'campaign/peace-dividends' },
+  { number: 35, id: PEACE_DIVIDENDS, step: 'campaign/peace-dividends' },
   // Advocate's Demand, the Advocate's in Act II (`advocates-demand.ts`): "Scrap this if the Advocate
   // is not in play."
   {
     number: 45,
+    id: ADVOCATES_DEMAND,
     inForce: (state) => edictInForce(state, ADVOCATES_DEMAND) && advocateOf(state) !== undefined,
     step: 'campaign/advocates-demand',
   },
   // Use Imperial Foundries, the Admiral's (`admiral.ts`).
-  { number: 55, inForce: foundriesInForce, step: 'campaign/foundries' },
+  { number: 55, id: IMPERIAL_FOUNDRIES, inForce: foundriesInForce, step: 'campaign/foundries' },
   // Rebuke of the Empaths, the Pacifist's in Act III (`nonviolence.ts`).
-  { number: 60, inForce: (state) => edictInForce(state, REBUKE_OF_THE_EMPATHS), step: 'campaign/rebuke-of-the-empaths' },
+  { number: 60, id: REBUKE_OF_THE_EMPATHS, step: 'campaign/rebuke-of-the-empaths' },
   // Reach Rejects Overlord, the Overlord's in Act III (`overlord.ts`).
-  { number: 65, inForce: (state) => edictInForce(state, REACH_REJECTS_OVERLORD), step: 'campaign/reach-rejects-overlord' },
+  { number: 65, id: REACH_REJECTS_OVERLORD, step: 'campaign/reach-rejects-overlord' },
   // Rebuke of the Keepers, the Redeemer's in Act III (`redeemer.ts`).
-  { number: 70, inForce: (state) => edictInForce(state, REBUKE_OF_THE_KEEPERS), step: 'campaign/rebuke-of-the-keepers' },
+  { number: 70, id: REBUKE_OF_THE_KEEPERS, step: 'campaign/rebuke-of-the-keepers' },
   // Guilds Decry Terror, the Partisan's, which their Act II Resolution card adds (`terror.ts`).
-  { number: 75, inForce: (state) => edictInForce(state, GUILDS_DECRY_TERROR), step: 'campaign/guilds-decry-terror' },
+  { number: 75, id: GUILDS_DECRY_TERROR, step: 'campaign/guilds-decry-terror' },
   // Lords Gain Power, the Warden's in Act III (`feudal-courts.ts`).
-  { number: 80, inForce: (state) => edictInForce(state, LORDS_GAIN_POWER), step: 'campaign/lords-gain-power' },
+  { number: 80, id: LORDS_GAIN_POWER, step: 'campaign/lords-gain-power' },
   // Captive Release, the Survivalist's in Act III (`survivalist.ts`).
-  { number: 85, inForce: (state) => edictInForce(state, CAPTIVE_RELEASE), step: 'campaign/captive-release' },
+  { number: 85, id: CAPTIVE_RELEASE, step: 'campaign/captive-release' },
   // Set Doctrine, the Believer's in Act II (`doctrine.ts`).
-  { number: 90, inForce: (state) => edictInForce(state, SET_DOCTRINE), step: 'campaign/set-doctrine' },
+  { number: 90, id: SET_DOCTRINE, step: 'campaign/set-doctrine' },
   // Set Lay Doctrine, which takes its place in Act III where the Believer failed Act II.
-  { number: 90, inForce: (state) => edictInForce(state, SET_LAY_DOCTRINE), step: 'campaign/set-lay-doctrine' },
+  { number: 90, id: SET_LAY_DOCTRINE, step: 'campaign/set-lay-doctrine' },
 ]
+
+const applies = (state: GameState, { id, inForce }: Edict): boolean =>
+  inForce === undefined ? id !== undefined && edictInForce(state, id) : inForce(state)
+
+/** The fates' edicts in force, by their cards, in the order they resolve. */
+export const fateEdictsInForce = (state: GameState): readonly string[] =>
+  EDICTS.filter((edict) => applies(state, edict)).flatMap(({ id }) => id ?? [])
 
 /** Resolve the Edicts: each in force, lowest number first, and then what play was about to do. */
 export function performEdicts(state: GameState, action: Action): RuleResult {
-  const first = EDICTS.filter((edict) => edict.inForce(state)).reduceRight<Action>(
+  const first = EDICTS.filter((edict) => applies(state, edict)).reduceRight<Action>(
     (then, edict) => ({ type: edict.step, then }),
     action['then'] as Action,
   )

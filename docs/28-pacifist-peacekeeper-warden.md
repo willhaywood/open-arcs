@@ -512,6 +512,8 @@ build settled where the rulings left a choice:
   Otherwise the tie is the one noted at the dice, since the hits may take the city that made it.
 - *A raze between Vassals* (ruling 11) is the `razeProvokes` hook, read in battle and by Ruthless.
 - *The dice window* warns of the harm before the roll, with the types it provokes (`harmProvokes`).
+  The map's hint does before a volley of Galactic Rifles, which provokes it hits or none, and so
+  does the list of targets where a system has several (`volleyProvokes`).
   A system's tip names its Lord and their Vassals. The shelf says when no city can take a Seat,
   since the card is attached and lost to the Court all the same. None was in the screens above.
 - *The new-game note* now reads "Acts I and II, for two to four players. No bots.", the words the

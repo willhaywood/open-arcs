@@ -82,7 +82,7 @@ export const withPlaces = (text: string): string => text.replace(PASSAGE, system
  * nothing else that way, so a whole lowercase word is always a player.
  */
 const COLORS =
-  /\b(?:(an?|the|\d+) )?(red|yellow|blue|white)\b(?: ((?:(?:[Ss]hip|[Ss]tarport|[Aa]gent|[Cc]aptive|[Pp]iece|[Bb]uilding)s?|[Cc]ity|[Cc]ities|[Tt]rophy|Flagship|Banner|Bunker|Witness|Pilgrim)\b))?/g
+  /\b(?:(an?|the|\d+) )?(red|yellow|blue|white)\b(?: ((?:(?:[Ss]hip|[Ss]tarport|[Aa]gent|[Cc]aptive|[Pp]iece|[Bb]uilding|Banner|Bunker)s?|[Cc]ity|[Cc]ities|[Tt]rophy|Flagship|Witness|Pilgrim)\b))?/g
 
 /**
  * The engine's text with each named player's name in place of their color. A color before a piece

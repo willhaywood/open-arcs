@@ -11,6 +11,7 @@ import {
   ADMIRAL_OBJECTIVE,
   ADVOCATES_DEMAND,
   ADVOCATE_OBJECTIVE,
+  AUTHORITY,
   BLIGHTKIN_AMBITION,
   BUNKERS_LAW,
   CAPTIVE_RELEASE,
@@ -30,6 +31,7 @@ import {
   JUDGE_SETS_AGENDA,
   KNOWLEDGE_SET_FREE,
   MAGNATE_OBJECTIVE,
+  MARTIAL_LAW,
   MONOPOLY_CONSENT,
   PARTISAN_SEIZING_LAW,
   PIRATE_OBJECTIVE,
@@ -42,6 +44,7 @@ import {
   advance,
   campaignOptions,
   campaignState,
+  fateEdictsInForce,
   fatesForSeats,
   gardens,
   greenPlanets,
@@ -97,7 +100,7 @@ import { describe, expect, it } from 'vitest'
 
 import { fateArt } from '../src/campaign-art.js'
 import { buildChapterReport } from '../src/chapter-report.js'
-import { EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
+import { EDICT_NOTE, EmpireSheetBody, STANDING_MARK, hasEmpire } from '../src/components/EmpireSheet.js'
 import { FateReaderBody, fateFaces, readInFull } from '../src/components/FateReader.js'
 import { FateOutcome, NextActCards } from '../src/components/GameOverScreen.js'
 import { FaceArt, faceOf } from '../src/components/LeaderCardReader.js'
@@ -1419,6 +1422,61 @@ describe('the Empire sheet', () => {
     const tally = html.split('class="es-tally"')[1]!.split('</ul>')[0]!
     for (const [f, n] of quorumCount(state, 'Starport').regents.map((r) => [r.faction, r.built])) expect(tally).toContain(`>${f} ${n}</b>`)
     expect(tally).not.toContain('blue')
+  })
+
+  it("shows every fate's edict while it is in force, in the order they resolve, each with what it does", () => {
+    // Govern with Authority's three are the Policy, and are drawn as it.
+    const isPolicy = (id: string): boolean => Object.values(AUTHORITY).includes(id)
+    const all = Object.values(FATE)
+      .flatMap((f) => [...(f.edicts ?? []), ...(f.kept?.edicts ?? []), ...(f.last?.edicts ?? [])])
+      .filter((e) => !isPolicy(e.id))
+    const started = campaign(FOUR)
+    // Use Imperial Foundries goes by the Admiral's setup, and Advocate's Demand needs an Advocate.
+    const state = withCampaignState(started, {
+      fates: { ...campaignState(started).fates, red: 'admiral', yellow: 'advocate' },
+      edicts: all.map((e) => e.id).reverse(),
+    })
+    expect([...fateEdictsInForce(state)].sort()).toEqual([...new Set(all.map((e) => e.id))].sort())
+    expect(Object.keys(EDICT_NOTE).sort()).toEqual([...fateEdictsInForce(state)].sort())
+    const html = sheetOf(state).replaceAll('&#x27;', "'")
+    const cards = html.matchAll(/class="es-card on"[^>]*><img src="[^"]*game-assets\/f\d\d\/([\w-]+)\.webp" alt="([^"]*)"/g)
+    const drawn = [...cards].filter((m) => !isPolicy(m[1]!))
+    expect(drawn.map((m) => m[1])).toEqual(fateEdictsInForce(state))
+    expect(drawn.map((m) => m[2])).toEqual([
+      'Imperial Quorum',
+      'Imperial Sponsor',
+      'Golems Sate Their Appetite',
+      'Judge Sets Agenda',
+      'Gain Monopolies',
+      'Call for Armistice',
+      'Mass Call for Armistice',
+      'Empire Balks at Peace',
+      'Peace Dividends',
+      "Advocate's Demand",
+      'Use Imperial Foundries',
+      'Rebuke of the Empaths',
+      'Reach Rejects Overlord',
+      'Rebuke of the Keepers',
+      'Guilds Decry Terror',
+      'Lords Gain Power',
+      'Captive Release',
+      'Set Doctrine',
+      'Set Lay Doctrine',
+    ])
+  })
+
+  it("shows none of them in a game without their fates, and no Advocate's Demand with the Advocate gone", () => {
+    const plain = withCampaignState(campaign(FOUR), { fates: { red: 'founder' }, edicts: [] })
+    expect(fateEdictsInForce(plain)).toEqual([])
+    expect(sheetOf(plain)).not.toContain('Use Imperial Foundries')
+    expect(fateEdictsInForce(withCampaignState(plain, { edicts: [ADVOCATES_DEMAND] }))).toEqual([])
+  })
+
+  it('says a law a fate brought in binds whom its card says, and not every player', () => {
+    const started = campaign(FOUR)
+    expect(sheetOf(started)).toContain('Every regent plays under all three.')
+    const html = sheetOf(withCampaignState(started, { laws: [MARTIAL_LAW] }))
+    expect(html).toContain('Every regent plays under the first three. A fate brought in the rest, and each card says whom it binds.')
   })
 
   it('shows the Policy in force among the three, and the Trust', () => {

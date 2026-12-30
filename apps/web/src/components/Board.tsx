@@ -44,6 +44,7 @@ import {
   hammerToken,
   empathyProvokes,
   harmDisgraces,
+  harmProvokes,
   judgeFor,
   navyProvokes,
   peaceful,
@@ -463,6 +464,12 @@ export function outOfShips(state: GameState, faction: FactionId): boolean {
 /** A volley at one color: "Fire at yellow", and with its system for the hover text. */
 function fireLabel(a: Action, withSystem = false): string {
   return `Fire at ${colorName(String(a['enemy']))}${withSystem ? ` in ${String(a['at'])}` : ''}`
+}
+
+/** Campaign: whether a volley of Galactic Rifles would provoke Outrage by a law, hits or none. */
+export function volleyProvokes(state: GameState, volley: Action): boolean {
+  const [by, at] = [volley['faction'] as FactionId, String(volley['at'])]
+  return empathyProvokes(state, by, at) !== undefined || harmProvokes(state, by, volley['enemy'] as ColorId, at) !== undefined
 }
 
 /** The Court card an agent comes back from to change a Seed's roll, by the option's label. */
@@ -1544,9 +1551,9 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
     )
 
   // Campaign: the systems on offer where a Warrior Golem's destruction, or Incite Revolt's, would
-  // provoke Outrage, under Feudal Law or Empathy for All. And those where a Harvest, a Spawn or a
-  // volley of Galactic Rifles would under Empathy for All, whoever is harmed. The hint is cut short
-  // to name them, so it stays on one line.
+  // provoke Outrage, under Feudal Law or Empathy for All. And those where a Harvest or a Spawn
+  // would under Empathy for All, whoever is harmed. The hint is cut short to name them, so it stays
+  // on one line.
   const provokes =
     placeType === 'campaign/golem-warrior'
       ? warriorProvokes
@@ -1561,10 +1568,12 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
     provokes === undefined
       ? []
       : [...uprising.map].filter(([s, a]) => provokes(state, a['faction'] as FactionId, s) !== undefined).map(([s]) => s)
+  // The same for a volley of Galactic Rifles, under either. Feudal Law turns on whom it is fired
+  // at, so where a system has several targets the list of them says which.
   const riflesOutrage =
     rifles.kind === 'at'
       ? [...rifles.map]
-          .filter(([s, [a]]) => (strikeAt === null || strikeAt === s) && empathyProvokes(state, a!['faction'] as FactionId, s) !== undefined)
+          .filter(([s, volleys]) => (strikeAt === null || strikeAt === s) && volleys.some((a) => volleyProvokes(state, a)))
           .map(([s]) => s)
       : []
   // Campaign: what Incite Revolt would destroy, for the hint where there is one system, and for the
@@ -1790,7 +1799,10 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
             <ChoicePopover
               state={state}
               system={strikeAt}
-              options={rifles.map.get(strikeAt)!.map((a) => ({ label: fireLabel(a), full: fireLabel(a, true), action: a }))}
+              options={rifles.map.get(strikeAt)!.map((a) => {
+                const outrage = volleyProvokes(state, a) ? ': Outrage' : ''
+                return { label: `${fireLabel(a)}${outrage}`, full: `${fireLabel(a, true)}${outrage}`, action: a }
+              })}
               scale={unitsPerPx}
               within={room}
               onPick={(a) => {

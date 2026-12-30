@@ -7,7 +7,8 @@
  * Flagship is a fresh ship of its player's, and is shown beside theirs.
  *
  * Damaged ships are shown apart, as they decide nothing. Leaving them out read as a miscount, and
- * a system with only damaged ships read as empty.
+ * a system with only damaged ships read as empty. The cities and starports here are shown too, and
+ * decide nothing either.
  *
  * A fresh Imperial ship gives the Empire the system whatever the players have there, so in such a
  * system the players' ships decide nothing. On a regent's own turn the Presence Law lends it that
@@ -60,6 +61,8 @@ export interface SystemControl {
   readonly fresh: ReadonlyArray<{ readonly color: ColorId; readonly count: number; readonly flagship?: true }>
   /** The damaged ships here by color, most first, the Empire's too. None counts for control. */
   readonly damaged: ReadonlyArray<{ readonly color: ColorId; readonly count: number }>
+  /** The cities and starports here, in the colors' order, each color's cities first. */
+  readonly buildings: ReadonlyArray<{ readonly color: ColorId; readonly piece: 'City' | 'Starport'; readonly damaged: boolean }>
   /** A campaign system with a fresh Imperial ship: the Empire's control decides, not the players' ships. */
   readonly imperial: boolean
   /** In a campaign where Imperial ships stand: the regents who command them on their own turn. */
@@ -114,6 +117,13 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     .map((color) => ({ color, count: ships(color, true) }))
     .filter((d) => d.count > 0)
     .sort((a, b) => b.count - a.count)
+  const buildings = state.colors.flatMap((color) =>
+    (['City', 'Starport'] as const).flatMap((piece) =>
+      here
+        .filter((id) => parseFigureId(id).color === color && parseFigureId(id).piece === piece)
+        .map((id) => ({ color, piece, damaged: state.damaged.includes(id) })),
+    ),
+  )
   const campaign = state.ruleChain.includes(CAMPAIGN_MODULE)
   const imperial = campaign && fresh.some((f) => f.color === 'empire')
   const controller = state.colors.find((c) => rules(state, c, s))
@@ -138,6 +148,7 @@ export function systemControl(state: GameState, s: SystemId): SystemControl {
     commanding: imperial && controller !== undefined && isFaction(controller),
     fresh,
     damaged,
+    buildings,
     imperial,
     commanders: campaign && present(state, 'empire', s) ? commandersOf(state, s) : undefined,
     barred: barred.length > 0 ? barred : undefined,

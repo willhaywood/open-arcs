@@ -18,6 +18,7 @@
 
 import {
   ACT_NAME,
+  BREAKING_WORLDS,
   CALL_FOR_ARMISTICE,
   CLOSED_AND_OPEN_ECONOMY,
   CLUES_TO_THE_PORTAL,
@@ -26,6 +27,7 @@ import {
   FATE,
   FATE_ACTS,
   GRAND_POWER,
+  MARTIAL_LAW,
   MEMBER_TITLES,
   UNCOVERING_CLUES,
   actDrawnFor,
@@ -116,16 +118,21 @@ function cardFaces(fate: FateId, info: FateActInfo, sheet: FateSheet | undefined
       key: ability.id,
       label: ability.name,
       art: fateCardArt(ability.id)!,
-      note: (ability.held === undefined ? `the ${FATE[fate].name}'s own ability` : `held by ${ability.held}`) as
-        | string
-        | undefined,
+      note: [
+        ability.held === undefined ? `the ${FATE[fate].name}'s own ability` : `held by ${ability.held}`,
+        // The pieces on Breaking Worlds, which are out of play.
+        ...(ability.id !== BREAKING_WORLDS || sheet?.broken === undefined || sheet.broken.length === 0
+          ? []
+          : [`On it: ${sheet.broken.join(', ')}`]),
+      ].join('. ') as string | undefined,
     })),
-    // The laws it brings into force, which bind every player: at its setup, or from its Resolution.
+    // The laws it brings into force, at its setup or from its Resolution. They bind every player,
+    // but for Martial Law, which binds the Regents it names.
     ...(info.laws ?? []).map((law) => ({
       key: law.id,
       label: law.name,
       art: fateCardArt(law.id)!,
-      note: `a law in force for every player${law.when === undefined ? '' : ` ${law.when}`}` as string | undefined,
+      note: `a law in force for ${law.id === MARTIAL_LAW ? 'the Regents it binds' : 'every player'}${law.when === undefined ? '' : ` ${law.when}`}` as string | undefined,
     })),
     // The kept Believer's Doctrine card, which that law reads: the side that is up. Before Act II's
     // setup it has none, and either may come.
