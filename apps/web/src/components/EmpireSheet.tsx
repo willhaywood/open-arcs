@@ -16,6 +16,7 @@
 import {
   ADVOCATES_DEMAND,
   CALL_FOR_ARMISTICE,
+  CAPTIVE_RELEASE,
   CLOSED_AND_OPEN_ECONOMY,
   CAMPAIGN_MODULE,
   CEASEFIRES,
@@ -28,8 +29,10 @@ import {
   GUILDS_DECRY_TERROR,
   GUILD_SUPREMACY,
   GOLEMS_SATE_THEIR_APPETITE,
+  IMPERIAL_FOUNDRIES,
   IMPERIAL_QUORUM,
   IMPERIAL_SPONSOR,
+  JUDGE_SETS_AGENDA,
   LORDS_GAIN_POWER,
   MARTIAL_LAW,
   MASS_CALL_FOR_ARMISTICE,
@@ -37,6 +40,7 @@ import {
   POLICIES,
   POLICY_NAME,
   REACH_REJECTS_OVERLORD,
+  REBUKE_OF_THE_EMPATHS,
   REBUKE_OF_THE_KEEPERS,
   SET_DOCTRINE,
   SET_LAY_DOCTRINE,
@@ -45,6 +49,7 @@ import {
   campaignState,
   edictInForce,
   faithInForce,
+  fateEdictsInForce,
   favorsOf,
   peaceful,
   quorumCount,
@@ -133,6 +138,59 @@ export const sponsorNote = (state: GameState): string =>
   "The Steward's, resolved after the Policy. The First Regent puts the Sponsored token on an undeclared ambition and may add 1 " +
   `resource to the Imperial Trust. The token is on ${sponsoredAmbition(state) ?? 'the First Regent tile'}.`
 
+/** Who gives an Armistice as Call for Armistice resolves, and how many are left under it. */
+const armisticeNote = (state: GameState, then = ''): string =>
+  "The Founder's, resolved after the Policy. The Member of the Commonwealth with the least Power may attach an Armistice to a Court " +
+  `card${then}. ${armisticesLeft(state).length} left under it.`
+
+/** What each edict of a fate's does, under its card. */
+export const EDICT_NOTE: Readonly<Record<string, (state: GameState) => string>> = {
+  [IMPERIAL_QUORUM]: (state) => `The Steward's, which says who resolves each part of ${policyCards(state)}.`,
+  [IMPERIAL_SPONSOR]: sponsorNote,
+  [GOLEMS_SATE_THEIR_APPETITE]: () =>
+    "The Caretaker's, resolved after the Policy. Each player scraps a Guild card for each Awake Golem they have, or one " +
+    'from the Court with agents on it where they have none left. Then every Sleeping Golem wakes.',
+  [JUDGE_SETS_AGENDA]: () =>
+    "The Judge's, resolved after the Policy. The Judge may declare any ambition, and loses the Power its marker pays for second " +
+    "place. Then they give a rival Judge's Chosen, to act with their ships.",
+  [GAIN_MONOPOLIES]: () =>
+    "The Magnate's, resolved after the Policy. A player with more than half of a resource takes its Monopoly.",
+  [CALL_FOR_ARMISTICE]: (state) => armisticeNote(state),
+  [MASS_CALL_FOR_ARMISTICE]: (state) => armisticeNote(state, ', and then the Founder may'),
+  [EMPIRE_BALKS_AT_PEACE]: () =>
+    "The Peacekeeper's, resolved after the Policy. Under the War Policy, with the Peacekeeper an Outlaw, the First " +
+    'Regent may turn to War one cluster where the Empire controls 2 systems.',
+  [PEACE_DIVIDENDS]: () =>
+    "The Peacekeeper's, resolved after the Policy. Each player gains 2 Power for each system they control in a cluster " +
+    'at Peace. The First Regent counts the Empire’s only under the Peace Policy.',
+  [ADVOCATES_DEMAND]: () => "The Advocate's, resolved after the Policy.",
+  [IMPERIAL_FOUNDRIES]: () =>
+    "The Admiral's, resolved after the Policy, by whoever has Imperial Officers. At each of their starports they may replace one of " +
+    'their ships with an Imperial ship.',
+  [REBUKE_OF_THE_EMPATHS]: () =>
+    "The Pacifist's, resolved after the Policy. With Empath declared, every player discards the resources that match their Outrage. " +
+    'Then each player without Psionic Outrage gains 1 Psionic.',
+  [REACH_REJECTS_OVERLORD]: () =>
+    "The Overlord's, resolved after the Policy. They lose 1, 3, 6, 8 or 10 Power for 1 to 5 Outrages.",
+  [REBUKE_OF_THE_KEEPERS]: () =>
+    "The Redeemer's, resolved after the Policy. With Keeper declared and the Redeemer not winning it, they lose Power equal to its " +
+    'first place. With Keeper not declared, the player with the most Relics may declare it, but not the Redeemer.',
+  [GUILDS_DECRY_TERROR]: () =>
+    "The Partisan's, resolved after the Policy. With no Diplomatic Fiasco in the Court, one in the Court deck is " +
+    'attached to the Imperial Council, which goes back In Session.',
+  [LORDS_GAIN_POWER]: () =>
+    "The Warden's, resolved after the Policy. From Cluster 1 on, the Lord of each Fief gains 3 Power, and may then " +
+    'influence or secure the card with its Court token.',
+  [CAPTIVE_RELEASE]: () =>
+    "The Survivalist's, resolved after the Policy. Each player with more Power than the Survivalist, and agents among the " +
+    "Survivalist's Captives, may name a Bunker they control. The Survivalist returns those agents, or provokes Outrage of its " +
+    "planet's type.",
+  [SET_DOCTRINE]: (state) => `The Believer's, resolved last, by whoever has ${courtCard(theLight(state)).name}.`,
+  [SET_LAY_DOCTRINE]: () =>
+    "The Believer's, resolved last. Every player reveals the Faithful cards in their hand, and whoever has the highest " +
+    'may turn the Doctrine over.',
+}
+
 /** The sheet's contents, apart from the dialog they sit in, so they can be drawn without a browser. */
 export function EmpireSheetBody({
   state,
@@ -162,6 +220,7 @@ export function EmpireSheetBody({
   // Monopoly Consent, a kept Pacifist's Reconcile with the Outraged and a kept Peacekeeper's Peace
   // Accords are held with them, and are cards for the Summit.
   const lawCards = Object.values(FATE).flatMap((f) => [...(f.laws ?? []), ...(f.kept?.laws ?? []), ...(f.last?.laws ?? [])])
+  const edictCards = Object.values(FATE).flatMap((f) => [...(f.edicts ?? []), ...(f.kept?.edicts ?? []), ...(f.last?.edicts ?? [])])
   const summitCards = Object.values(FATE).flatMap((f) => [...(f.kept?.summits ?? []), ...(f.last?.summits ?? [])])
   const inForce = held.laws ?? []
   const added = inForce.filter((id) => id !== DOCTRINAL_FAITH || !inForce.includes(DOMINANT_FAITH)).map((id) => {
@@ -278,200 +337,13 @@ export function EmpireSheetBody({
                 'two players',
               )
             : null}
-          {quorum
-            ? thumb(
-                {
-                  art: fateCardArt(IMPERIAL_QUORUM)!,
-                  name: 'Imperial Quorum',
-                  kind: 'Edict',
-                  note: `The Steward's, which says who resolves each part of ${policyCards(state)}.`,
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, IMPERIAL_SPONSOR)
-            ? thumb(
-                {
-                  art: fateCardArt(IMPERIAL_SPONSOR)!,
-                  name: 'Imperial Sponsor',
-                  kind: 'Edict',
-                  note: sponsorNote(state),
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, GAIN_MONOPOLIES)
-            ? thumb(
-                {
-                  art: fateCardArt(GAIN_MONOPOLIES)!,
-                  name: 'Gain Monopolies',
-                  kind: 'Edict',
-                  note: "The Magnate's, resolved after the Policy. A player with more than half of a resource takes its Monopoly.",
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, GOLEMS_SATE_THEIR_APPETITE)
-            ? thumb(
-                {
-                  art: fateCardArt(GOLEMS_SATE_THEIR_APPETITE)!,
-                  name: 'Golems Sate Their Appetite',
-                  kind: 'Edict',
-                  note:
-                    "The Caretaker's, resolved after the Policy. Each player scraps a Guild card for each Awake Golem they have, or one " +
-                    'from the Court with agents on it where they have none left. Then every Sleeping Golem wakes.',
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, CALL_FOR_ARMISTICE)
-            ? thumb(
-                {
-                  art: fateCardArt(CALL_FOR_ARMISTICE)!,
-                  name: 'Call for Armistice',
-                  kind: 'Edict',
-                  note: `The Founder's, resolved after the Policy. The Member of the Commonwealth with the least Power may attach an Armistice to a Court card. ${armisticesLeft(state).length} left under it.`,
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, MASS_CALL_FOR_ARMISTICE)
-            ? thumb(
-                {
-                  art: fateCardArt(MASS_CALL_FOR_ARMISTICE)!,
-                  name: 'Mass Call for Armistice',
-                  kind: 'Edict',
-                  note: `The Founder's, resolved after the Policy. The Member of the Commonwealth with the least Power may attach an Armistice to a Court card, and then the Founder may. ${armisticesLeft(state).length} left under it.`,
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, ADVOCATES_DEMAND)
-            ? thumb(
-                {
-                  art: fateCardArt(ADVOCATES_DEMAND)!,
-                  name: "Advocate's Demand",
-                  kind: 'Edict',
-                  note: "The Advocate's, resolved after the Policy.",
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, GUILDS_DECRY_TERROR)
-            ? thumb(
-                {
-                  art: fateCardArt(GUILDS_DECRY_TERROR)!,
-                  name: 'Guilds Decry Terror',
-                  kind: 'Edict',
-                  note:
-                    "The Partisan's, resolved after the Policy. With no Diplomatic Fiasco in the Court, one in the Court deck is " +
-                    'attached to the Imperial Council, which goes back In Session.',
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, REACH_REJECTS_OVERLORD)
-            ? thumb(
-                {
-                  art: fateCardArt(REACH_REJECTS_OVERLORD)!,
-                  name: 'Reach Rejects Overlord',
-                  kind: 'Edict',
-                  note: `The Overlord's, resolved after the Policy. They lose 1, 3, 6, 8 or 10 Power for 1 to 5 Outrages.`,
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, REBUKE_OF_THE_KEEPERS)
-            ? thumb(
-                {
-                  art: fateCardArt(REBUKE_OF_THE_KEEPERS)!,
-                  name: 'Rebuke of the Keepers',
-                  kind: 'Edict',
-                  note:
-                    `The Redeemer's, resolved after the Policy. With Keeper declared and the Redeemer not winning it, they lose Power equal to its first place. ` +
-                    `With Keeper not declared, the player with the most Relics may declare it, but not the Redeemer.`,
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, LORDS_GAIN_POWER)
-            ? thumb(
-                {
-                  art: fateCardArt(LORDS_GAIN_POWER)!,
-                  name: 'Lords Gain Power',
-                  kind: 'Edict',
-                  note:
-                    "The Warden's, resolved after the Policy. From Cluster 1 on, the Lord of each Fief gains 3 Power, and may then " +
-                    'influence or secure the card with its Court token.',
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, EMPIRE_BALKS_AT_PEACE)
-            ? thumb(
-                {
-                  art: fateCardArt(EMPIRE_BALKS_AT_PEACE)!,
-                  name: 'Empire Balks at Peace',
-                  kind: 'Edict',
-                  note:
-                    "The Peacekeeper's, resolved after the Policy. Under the War Policy, with the Peacekeeper an Outlaw, the First " +
-                    'Regent may turn to War one cluster where the Empire controls 2 systems.',
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, PEACE_DIVIDENDS)
-            ? thumb(
-                {
-                  art: fateCardArt(PEACE_DIVIDENDS)!,
-                  name: 'Peace Dividends',
-                  kind: 'Edict',
-                  note:
-                    "The Peacekeeper's, resolved after the Policy. Each player gains 2 Power for each system they control in a cluster " +
-                    'at Peace. The First Regent counts the Empire’s only under the Peace Policy.',
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, SET_DOCTRINE)
-            ? thumb(
-                {
-                  art: fateCardArt(SET_DOCTRINE)!,
-                  name: 'Set Doctrine',
-                  kind: 'Edict',
-                  note: `The Believer's, resolved last, by whoever has ${courtCard(theLight(state)).name}.`,
-                },
-                ' on',
-                'in force',
-              )
-            : null}
-          {edictInForce(state, SET_LAY_DOCTRINE)
-            ? thumb(
-                {
-                  art: fateCardArt(SET_LAY_DOCTRINE)!,
-                  name: 'Set Lay Doctrine',
-                  kind: 'Edict',
-                  note:
-                    "The Believer's, resolved last. Every player reveals the Faithful cards in their hand, and whoever has the highest " +
-                    'may turn the Doctrine over.',
-                },
-                ' on',
-                'in force',
-              )
-            : null}
+          {fateEdictsInForce(state).map((id) =>
+            thumb(
+              { art: fateCardArt(id)!, name: edictCards.find((e) => e.id === id)?.name ?? id, kind: 'Edict', note: EDICT_NOTE[id]?.(state) },
+              ' on',
+              'in force',
+            ),
+          )}
         </div>
       </section>
 
@@ -501,7 +373,7 @@ export function EmpireSheetBody({
         <p className="es-say">
           {added.length === 0
             ? 'Every regent plays under all three.'
-            : 'Every regent plays under the first three, and every player under the rest, which a fate brought in.'}{' '}
+            : 'Every regent plays under the first three. A fate brought in the rest, and each card says whom it binds.'}{' '}
           The title card says which side of them a player is on.
         </p>
         <div className="es-cards">

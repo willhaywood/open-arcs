@@ -25,7 +25,7 @@ import {
   fatesForSeats,
   withCampaignState,
 } from '@arcs/campaign'
-import { AMBITIONS, Continue, CourtPile, IRE_OF_THE_KEEPERS, IRE_OF_THE_TYCOONS, ResourceSlot, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
+import { AMBITIONS, Continue, CourtPile, IRE_OF_THE_KEEPERS, IRE_OF_THE_TYCOONS, OATH_OF_PEACE, ResourceSlot, VOW_OF_SURVIVAL, contentsOf, isResourceToken, move, place, slotsOf, startGame, supplyOf } from '@arcs/engine'
 import type { Ambition, FactionId, GameState, Resource } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -149,6 +149,27 @@ describe("the Redeemer's Ire of the Keepers", () => {
     expect(closedAmbitions(state, asks('red', 'ambition/declare', ...AMBITIONS))).toEqual([])
     // Rebuke of the Keepers offers Keeper and nothing else.
     expect(closedAmbitions(state, asks('red', 'campaign/rebuke-declare', 'Keeper'))).toEqual([])
+  })
+})
+
+describe("the Peacekeeper's Oath of Peace and the Survivalist's Vow of Survival", () => {
+  const holding = (lore: string): GameState => ({ ...campaign(), act: 3, lores: { yellow: [lore] } })
+  const asks = (...ambitions: Ambition[]) =>
+    Continue.ask('yellow', ambitions.map((ambition) => ({ type: 'ambition/declare', faction: 'yellow', ambition })), 'declare')
+
+  it('say why Warlord and Tyrant are closed, where there is a choice of ambitions', () => {
+    const [oath, vow] = [holding(OATH_OF_PEACE), holding(VOW_OF_SURVIVAL)]
+    expect(closedAmbitions(oath, asks('Tycoon', 'Tyrant', 'Keeper', 'Empath'))).toEqual([['Warlord', 'Warlord closed: you hold Oath of Peace']])
+    expect(closedAmbitions(vow, asks('Tycoon', 'Warlord', 'Keeper', 'Empath'))).toEqual([['Tyrant', 'Tyrant closed: you hold Vow of Survival']])
+    // A card that declares one ambition closes no other.
+    expect(closedAmbitions(oath, asks('Tyrant'))).toEqual([])
+    expect(closedAmbitions(vow, asks('Warlord'))).toEqual([])
+  })
+
+  it('say whose card it is to anyone but the player asked', () => {
+    expect(closedAmbitions(holding(OATH_OF_PEACE), asks('Tycoon', 'Tyrant', 'Keeper', 'Empath'), false)).toEqual([
+      ['Warlord', 'Warlord closed: yellow holds Oath of Peace'],
+    ])
   })
 })
 

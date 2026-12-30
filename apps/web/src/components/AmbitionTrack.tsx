@@ -60,11 +60,14 @@ import {
   IRE_OF_THE_KEEPERS,
   IRE_OF_THE_TYCOONS,
   Location,
+  OATH_OF_PEACE,
   RESOURCES,
   ResourceSlot,
+  VOW_OF_SURVIVAL,
   ambitionsForStrength,
   contentsOf,
   courtCard,
+  findLore,
   hasGuild,
   hasLore,
   isFaithfulCard,
@@ -276,18 +279,29 @@ function markerSrc(m: AmbitionMarker): string {
 }
 
 /**
- * The ambitions a question to declare would have offered but for their Ideal, or for the Redeemer's
- * Ire of the Keepers or the Guardian's Ire of the Tycoons, each with the reason. Every such
- * question offers any ambition to a player whose card is Faithful, but the Witnesses' and the
- * Edict's, which are one ambition's alone. The Commonwealth Ambition marker's declares nothing, and
- * nor does the Conspirator's of a box to put a token in, Breaking the Faith's or Imperial
- * Sponsor's. A card that declares one ambition closes no other, so Keeper is said to be closed only
- * where there are several to choose from, or the card is Faithful, to which the laws on faith can
- * leave one. Tycoon is wherever Edenguard is offered, which any card that declares it does. An
- * ambition on offer is never closed: Judge Sets Agenda declares with no card, so past any Ideal.
+ * The lore whose holder may not declare one ambition: the Peacekeeper's, the Survivalist's and the
+ * Redeemer's, and the Guardian's.
+ */
+const CLOSED_BY_LORE: readonly (readonly [Ambition, string])[] = [
+  ['Warlord', OATH_OF_PEACE],
+  ['Tyrant', VOW_OF_SURVIVAL],
+  ['Keeper', IRE_OF_THE_KEEPERS],
+  ['Tycoon', IRE_OF_THE_TYCOONS],
+]
+
+/**
+ * The ambitions a question to declare would have offered but for their Ideal, or for a lore card
+ * the player holds (`CLOSED_BY_LORE`), each with the reason. Every such question offers any
+ * ambition to a player whose card is Faithful, but the Witnesses' and the Edict's, which are one
+ * ambition's alone. The Commonwealth Ambition marker's declares nothing, and nor does the
+ * Conspirator's of a box to put a token in, Breaking the Faith's or Imperial Sponsor's. A card that
+ * declares one ambition closes no other, so Keeper, say, is said to be closed only where there are
+ * several to choose from, or the card is Faithful, to which the laws on faith can leave one. Tycoon
+ * is wherever Edenguard is offered, which any card that declares it does. An ambition on offer is
+ * never closed: Judge Sets Agenda declares with no card, so past any Ideal.
  *
- * `asked` is whether the reader is the player asked. To anyone else a card played face down is not
- * said to be other than Faithful.
+ * `asked` is whether the reader is the player asked. Anyone else is told whose card it is, and a
+ * card played face down is not said to be other than Faithful.
  */
 export function closedAmbitions(
   state: GameState,
@@ -298,18 +312,18 @@ export function closedAmbitions(
   const any =
     cont.actions.filter((a) => a['ambition'] !== undefined).length > 1 ||
     state.roundPlays.some((p) => p.faction === cont.faction && p.kind !== 'copy' && isFaithfulCard(p.cardId))
-  const keepers = any && hasLore(state, cont.faction, IRE_OF_THE_KEEPERS)
-  const tycoons = cont.actions.some((a) => a['ambition'] === 'Edenguard') && hasLore(state, cont.faction, IRE_OF_THE_TYCOONS)
   const offered = cont.actions.map((a) => a['ambition'])
   const named = namedByCard(state, cont, asked)
   return state.ambitions.filter((a) => !offered.includes(a)).flatMap((a): readonly (readonly [Ambition, string])[] => {
-    if (a === 'Keeper' && keepers) return [[a, 'Keeper closed: you hold Ire of the Keepers']]
-    if (a === 'Tycoon' && tycoons) return [[a, 'Tycoon closed: you hold Ire of the Tycoons']]
+    const lore = CLOSED_BY_LORE.find(([closed, id]) => closed === a && hasLore(state, cont.faction, id))?.[1]
+    if (lore !== undefined && (a === 'Tycoon' ? offered.includes('Edenguard') : any)) {
+      return [[a, `${a} closed: ${asked ? 'you hold' : `${playerName(cont.faction)} holds`} ${findLore(lore)!.name}`]]
+    }
     const ideal = closedByIdeal(state, cont.faction, a)
     if (ideal !== undefined) return [[a, `${a} closed: its Ideal is ${ideal}`]]
     if (closedWithoutIdeal(state, cont.faction, a)) return [[a, `${a} closed: it has no Ideal`]]
     return named.includes(a) && closedToUnfaithful(state, cont.faction, a)
-      ? [[a, `${a} closed: it has an Ideal, and your card is not Faithful`]]
+      ? [[a, `${a} closed: it has an Ideal, and ${asked ? 'your' : `${playerName(cont.faction)}'s`} card is not Faithful`]]
       : []
   })
 }

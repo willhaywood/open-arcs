@@ -1,11 +1,12 @@
 /**
  * The Planet Breaker kept for Act III, on the screen (docs/30 PR L3): Planet-Eater Loose's dice in
- * the event panel, its Crisis in words, and the two grand ambitions in the fate reader.
+ * the event panel, its Crisis in words, and the two grand ambitions and the pieces on Breaking
+ * Worlds in the fate reader.
  *
  * Each question is the rules' own, rendered to markup with no browser.
  */
 
-import { campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
+import { ON_BREAKING_WORLDS, campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import {
   CourtPile,
   EMPATHS_VISION,
@@ -19,10 +20,11 @@ import {
   parseFigureId,
   place,
   recordRulesVersion,
+  register,
   rng,
   startGame,
 } from '@arcs/engine'
-import type { FactionId, GameState, RuleResult } from '@arcs/engine'
+import type { ColorId, FactionId, FigureId, GameState, RuleResult } from '@arcs/engine'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eaterNote } from '../src/components/CardShelf.js'
 import { EventStop } from '../src/components/EventStop.js'
 import { FateReaderBody, fateFaces } from '../src/components/FateReader.js'
+import { PlayerBoards } from '../src/components/PlayerBoards.js'
 import { CRISIS_RULE } from '../src/event-step.js'
 import { fateSheet } from '../src/fates.js'
 import { gameRegistry } from '../src/registry.js'
@@ -138,5 +141,35 @@ describe('the Planet Breaker in Act III, to read', () => {
     const html = renderToStaticMarkup(createElement(FateReaderBody, { fate: 'planet-breaker', sheet, face: PLANET_HAMMER, onFace: noop, onClose: noop }))
     expect(html).toContain('Every player Outraged, and no Rival first in Warlord')
     expect(html).toContain('no Outrage for yellow, blue and white')
+  })
+
+  it('has the pieces on Breaking Worlds by its name, a kind at a time, in either act', () => {
+    const { state } = secured(1, 1)
+    const of = (color: ColorId, piece: string, n: number): FigureId[] =>
+      contentsOf(state.figures, Location.reserve(color)).filter((id) => parseFigureId(id).piece === piece).slice(0, n)
+    const gone = [...of('free', 'Starport', 1), ...of('yellow', 'City', 2), ...of('red', 'City', 1)]
+    const table = (act: number, pieces: readonly FigureId[]): GameState => {
+      let figures = register(state.figures, ON_BREAKING_WORLDS)
+      for (const id of pieces) figures = move(figures, id, ON_BREAKING_WORLDS)
+      return withCampaignState({ ...state, act, figures }, { fates: { ...campaignState(state).fates, red: 'planet-breaker' }, objectives: {} })
+    }
+    // And on the Planet Hammer's pill, whatever the fate of its holder.
+    const board = (from: GameState): string => {
+      const holding: GameState = { ...from, lores: { ...from.lores, blue: [PLANET_HAMMER] } }
+      return renderToStaticMarkup(createElement(PlayerBoards, { state: holding, current: 'red' }))
+    }
+    const tokens = (from: GameState): (string | undefined)[] =>
+      [...board(from).matchAll(/class="pb-card-token[^"]*"[^>]*alt="([^"]*)"/g)].map((m) => m[1])
+    expect(tokens(table(3, gone))).toEqual(['1 red city', '2 yellow cities', '1 Free starport'])
+    expect(board(table(3, gone))).toContain('Pieces on Breaking Worlds, out of play')
+    expect(tokens(table(3, []))).toEqual([])
+    expect(tokens(state)).toEqual([])
+
+    const note = (from: GameState): string | undefined =>
+      fateFaces('planet-breaker', fateSheet(from, 'red')).find((f) => f.label === 'Breaking Worlds')!.note
+    for (const act of [2, 3]) {
+      expect(note(table(act, gone))).toBe("the Planet Breaker's own ability. On it: 1 red city, 2 yellow cities, 1 Free starport")
+      expect(note(table(act, []))).toBe("the Planet Breaker's own ability")
+    }
   })
 })

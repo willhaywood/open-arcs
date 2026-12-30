@@ -83,6 +83,8 @@ import type { Act, Economy, FateActInfo, FateId, GrandTest, Standing } from '@ar
 import { CourtPile, courtCard, hasLore, locationOf } from '@arcs/engine'
 import type { FactionId, FaithfulSide, GameState } from '@arcs/engine'
 
+import { brokenTokens } from './breaking-worlds.js'
+
 /** Where one of a fate's cards is now. */
 export interface FateCard {
   readonly id: string
@@ -141,6 +143,8 @@ export interface FateSheet {
    * Pathfinder kept for Act III. Absent for any other fate.
    */
   readonly pilgrims?: { readonly delivered: number; readonly tucked: number }
+  /** The pieces on Breaking Worlds, in words, for a Planet Breaker. Absent for any other fate. */
+  readonly broken?: readonly string[]
 }
 
 /** A player's grand ambitions as the table stands, and what they pay (docs/30 section 4.6). */
@@ -270,6 +274,7 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
     ...(fate !== 'magnate' || economy === undefined ? {} : { economy }),
     ...(hasPilgrims(state, faction) ? { pilgrims: { delivered: pilgrimsDelivered(state), tucked: seeksTucked(state).length } } : {}),
     ...(fate === 'founder' && commonwealthInPlay(state) ? { members: membersOf(state) } : {}),
+    ...(fate === 'planet-breaker' ? { broken: brokenTokens(state).map((t) => t.label) } : {}),
     ...(objectiveOf(state, faction) === undefined || NOW[fate] === undefined ? {} : { now: NOW[fate](state, faction) }),
   }
 }

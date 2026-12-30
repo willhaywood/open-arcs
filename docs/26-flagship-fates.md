@@ -493,7 +493,8 @@ by the Presence Law, below.
   and Decline in place of Cancel. The Hammer token and the Broken Worlds are drawn on their
   planets above the building row, as the Fragments are since #154. The fate reader shows the five
   Refugees cards with when each comes into the Court (`FateInfo.toCourt`), and the deploy keeps
-  their art.
+  their art. The pieces on Breaking Worlds are on the Planet Hammer's pill on its holder's board, a
+  count for each kind of each color, and by the ability's name in the reader (`brokenTokens`).
 - **The saves.** Five from one seeded game of three, recorded under version 6: Prepare on offer,
   Break World on offer, a rival asked, a Broken World, and a Resettle on offer
   (`saves/campaigns/README.md`).

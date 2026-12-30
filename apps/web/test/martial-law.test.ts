@@ -109,8 +109,9 @@ describe('the Admiral kept for Act III', () => {
   it('has the objective, and Martial Law, in the fate reader', () => {
     const sheet = fateSheet(table(), 'red')
     expect(sheet).toMatchObject({ act: 3, objective: 'Keep the Monopoly on Force' })
-    const faces = fateFaces('admiral', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])
+    const faces = fateFaces('admiral', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
     expect(faces[0]![0]).toBe('Objective')
-    expect(faces).toContainEqual(['Martial Law', `f07/${MARTIAL_LAW}.webp`])
+    // Every other law binds every player.
+    expect(faces).toContainEqual(['Martial Law', `f07/${MARTIAL_LAW}.webp`, 'a law in force for the Regents it binds'])
   })
 })

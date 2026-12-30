@@ -85,6 +85,7 @@ export type {
 export { actPowerOf } from './intermission.js'
 export { notApplied, resolutionOf } from './resolution.js'
 export { EVENT_CONTINUE } from './steps.js'
+export { fateEdictsInForce } from './edict-order.js'
 export { DEAL_LIMIT, consentOf, consentsOf, forcedFrom, itemsFrom, partiesTo } from './summit.js'
 export { ADMIRAL_OBJECTIVE, IMPERIAL_FOUNDRIES } from './admiral.js'
 export {

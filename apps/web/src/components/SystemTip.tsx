@@ -1,5 +1,5 @@
 /**
- * The map's hover: who controls the system under the pointer and the ships there, in icons
+ * The map's hover: who controls the system under the pointer and what stands there, in icons
  * (`system-control.ts`). A phone has no hover: a tap puts the same facts under its map (`Board`).
  *
  * Nothing is drawn on the map for it, and there are no hit areas: the system under the pointer is
@@ -25,6 +25,7 @@ import { createPortal } from 'react-dom'
 import { systemName } from '../names.js'
 import { store } from '../store.js'
 import { systemControl } from '../system-control.js'
+import type { SystemControl } from '../system-control.js'
 import { colorName, figureArt } from '../theme.js'
 import { rumorSeen } from './Rumors.js'
 
@@ -144,7 +145,7 @@ export function SystemTip({
   )
 }
 
-/** A system's name, and who controls it and has ships there: the tip's contents, a row to a fact. */
+/** A system's name, who controls it and whose pieces are there: the tip, a row to a fact. */
 export function SystemFacts({ state, system }: { state: GameState; system: SystemId }): JSX.Element {
   const control = systemControl(state, system)
   const rumor = rumorSeen(state, system, store.seatView())
@@ -208,6 +209,14 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
               <Mark color={d.color} damaged />
               {d.count}
             </span>
+          ))}
+        </div>
+      ) : null}
+      {control.buildings.length > 0 ? (
+        <div className="sys-tip-row">
+          <span className="sys-tip-label">Buildings</span>
+          {control.buildings.map((b, i) => (
+            <BuildingMark key={i} {...b} />
           ))}
         </div>
       ) : null}
@@ -371,6 +380,15 @@ function FlagshipMark({ color }: { color: ColorId }): JSX.Element {
   const name = `${colorName(color)} Flagship`
   if (art === null) return <span className="sys-tip-none">{name}</span>
   return <img className="sys-tip-flagship" src={art} alt={name} />
+}
+
+/** A city or a starport, by its color's piece, with its damage on it. */
+function BuildingMark({ color, piece, damaged }: SystemControl['buildings'][number]): JSX.Element {
+  const kind = piece.toLowerCase()
+  const name = `${damaged ? 'Damaged ' : ''}${kind}: ${colorName(color)}`
+  const art = figureArt(color, kind, damaged)
+  if (art === null) return <span className="sys-tip-none">{name}</span>
+  return <img className="sys-tip-ship" src={art} alt={name} />
 }
 
 /** A color's ship, as the player boards mark a player: the Empire's is an Imperial ship. */

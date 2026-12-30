@@ -97,7 +97,9 @@ describe('why an ambition is closed', () => {
     expect(closedAmbitions(state, cont)).toEqual([TYCOON, KEEPER])
     expect(closedAmbitions(state, cont, false)).toEqual([])
     // A card face up is there for everyone to see.
-    expect(closedAmbitions(played(guiding(), 'Aggression-3', 'surpass'), cont, false)).toEqual([TYCOON, KEEPER])
+    expect(closedAmbitions(played(guiding(), 'Aggression-3', 'surpass'), cont, false)).toEqual(
+      ['Tycoon', 'Keeper'].map((a) => [a, `${a} closed: it has an Ideal, and ${cont.faction}'s card is not Faithful`]),
+    )
   })
 
   it('by Repressed Faith, for want of an Ideal', () => {
