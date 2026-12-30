@@ -75,6 +75,23 @@ describe('the board', () => {
   })
 })
 
+describe('the note under it', () => {
+  const note = (kinds: readonly Resource[]): string => {
+    vi.stubGlobal('document', { body: {} })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const state = holding(kinds)
+    const cont = arrangeThen(state, 'red', { type: 'turn/lead-main', faction: 'red' })
+    const markup = renderToStaticMarkup(createElement(SlotBoard, { state, cont }))
+    return /<p class="da-note">(.*?)<\/p>/.exec(markup)![1]!
+  }
+
+  it('says what a full slot does to what lands on it: a swap, or a loss for one arriving', () => {
+    const slots = slotsOf(startGame(OPTIONS, registry).state, 'red').length
+    expect(note(['Fuel', 'Relic'])).toMatch(/A full slot swaps with it\.$/)
+    expect(note(Array<Resource>(slots + 1).fill('Fuel'))).toMatch(/What an arriving resource lands on is discarded\.$/)
+  })
+})
+
 describe('a board the scoring opens', () => {
   it('waits under the chapter report, which is shown once', () => {
     const table = holding(['Fuel', 'Relic'])

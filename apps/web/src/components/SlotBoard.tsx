@@ -25,7 +25,8 @@
  *
  * Dragging is pointer-based rather than HTML5 drag-and-drop, so it works under touch and so the
  * token can follow the cursor. **A press that does not move is a lift**, left in the air for a
- * second click to place — the accessible path, and the one the tests drive. Escape puts it down.
+ * second click to place, on a slot or on the token that fills it — the accessible path, and the one
+ * the tests drive. Escape puts it down.
  *
  * The screen renders exactly the moves it was offered and invents nothing: a slot is a legal
  * target only if an action exists for it.
@@ -44,7 +45,11 @@ import { colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { tokenArt } from '../golems.js'
 import type { TokenArt } from '../golems.js'
+import { touchWords } from '../touch-words.js'
+import { TAP_SLOP } from './map-touch.js'
 
+
+type PointerDown = Pick<PointerEvent, 'clientX' | 'clientY'>
 
 interface Move {
   action: Action
@@ -63,9 +68,11 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   // Pointer handlers are bound to the window and must read the current lift without re-binding.
   const heldRef = useRef<string | null>(null)
-  /** Is the button still down? Only then is movement a drag. */
-  const downRef = useRef(false)
+  /** Where the button went down, while it is. Only then is movement a drag. */
+  const downRef = useRef<{ x: number; y: number } | null>(null)
   const movedRef = useRef(false)
+  /** What was already in the air when a token was pressed. */
+  const overRef = useRef<string | null>(null)
 
   const asked = cont.kind === 'ask' ? cont.actions : []
   const moves: Move[] = asked
@@ -100,10 +107,19 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
     if (m !== undefined) store.apply(m.action)
   }
 
+  /** A press on a token lifts it, so that it can be dragged from there. */
+  function lift(token: string, e: PointerDown): void {
+    const over = heldRef.current
+    put(token)
+    downRef.current = { x: e.clientX, y: e.clientY }
+    overRef.current = over === token ? null : over
+  }
+
   function put(token: string | null): void {
     heldRef.current = token
+    overRef.current = null
     movedRef.current = false
-    downRef.current = token !== null
+    downRef.current = null
     setHeld(token)
     setAt(null)
   }
@@ -114,26 +130,31 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
    * press that goes nowhere is a *lift*, and waits for a second click to place it. Without it,
    * moving the mouse after a click-lift armed the next click to drop the token wherever the cursor
    * happened to be, which quietly discarded resources.
+   *
+   * A token fills its slot, so a press on one while another is in the air is that second click, and
+   * lands the other there. It goes by the release and not by `click`, which Safari on a phone does
+   * not send for the second of two quick taps.
    */
   useEffect(() => {
     const onMove = (e: PointerEvent): void => {
-      if (heldRef.current === null || !downRef.current) return
+      const from = downRef.current
+      if (heldRef.current === null || from === null) return
+      if (!movedRef.current && Math.hypot(e.clientX - from.x, e.clientY - from.y) < TAP_SLOP) return
       movedRef.current = true
       setAt({ x: e.clientX, y: e.clientY })
     }
     const onUp = (e: PointerEvent): void => {
-      const token = heldRef.current
-      const dragged = downRef.current && movedRef.current
-      downRef.current = false
-      if (token === null || !dragged) return
+      const dragged = downRef.current !== null && movedRef.current
+      const token = dragged ? heldRef.current : overRef.current
+      downRef.current = null
+      overRef.current = null
+      if (token === null) return
       const target = document
         .elementsFromPoint(e.clientX, e.clientY)
         .find((el): el is HTMLElement => el instanceof HTMLElement && el.dataset['drop'] !== undefined)
-      if (target === undefined) {
-        put(null)
-        return
-      }
-      release(token, target.dataset['drop']!)
+      const drop = target?.dataset['drop']
+      if (dragged && drop === undefined) put(null)
+      else if (drop !== undefined && (dragged || moveFor(token, drop) !== undefined)) release(token, drop)
     }
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') put(null)
@@ -200,7 +221,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
             <h3 className="da-force-head">Arriving — no room for it as things stand</h3>
             <div className="sb-tokens" data-drop="arrivals">
               {arrivals.map((t) => (
-                <Token key={t} token={t} art={tokenArt(state, t)} held={held === t} onDown={() => put(t)} />
+                <Token key={t} token={t} art={tokenArt(state, t)} held={held === t} onDown={(e) => lift(t, e)} />
               ))}
             </div>
           </section>
@@ -230,7 +251,7 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
                     onDrop={() => {
                       if (held !== null) release(held, slot.id)
                     }}
-                    onLift={(t) => put(t)}
+                    onLift={lift}
                   />
                 ))}
                 {group.locked && city !== null ? (
@@ -253,7 +274,12 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
                 <img className="sb-keys" src={asset(`game-assets/icon/keys-${p.keys}.webp`)} alt={`${p.keys} keys`} />
                 <div className="sb-well">
                   {p.top === undefined ? null : (
-                    <Token token={p.top} art={tokenArt(state, p.top)} held={held === p.top} onDown={() => put(p.top!)} />
+                    <Token
+                      token={p.top}
+                      art={tokenArt(state, p.top)}
+                      held={held === p.top}
+                      onDown={(e) => lift(p.top!, e)}
+                    />
                   )}
                   {p.tokens.length > 1 ? <span className="sb-count">×{p.tokens.length}</span> : null}
                 </div>
@@ -291,7 +317,10 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
           </button>
         </div>
 
-        <p className="da-note">Drag resources to re-arrange. Dropping onto a full slot swaps them.</p>
+        <p className="da-note">
+          {touchWords('Drag a resource to re-arrange, or click it and then a slot.')}{' '}
+          {arrivals.length > 0 ? 'What an arriving resource lands on is discarded.' : 'A full slot swaps with it.'}
+        </p>
       </div>
 
       {at !== null && held !== null ? (
@@ -323,7 +352,7 @@ function Slot({
   heldToken: string | null
   art: (token: string) => TokenArt
   onDrop: () => void
-  onLift: (token: string) => void
+  onLift: (token: string, e: PointerDown) => void
 }): JSX.Element {
   return (
     <div
@@ -357,7 +386,7 @@ function Slot({
             token={slot.token}
             art={art(slot.token)}
             held={heldToken === slot.token}
-            onDown={() => onLift(slot.token!)}
+            onDown={(e) => onLift(slot.token!, e)}
           />
         )}
       </div>
@@ -374,7 +403,7 @@ function Token({
   token: string
   art: TokenArt
   held: boolean
-  onDown: () => void
+  onDown: (e: PointerDown) => void
 }): JSX.Element {
   return (
     <img
@@ -386,7 +415,7 @@ function Token({
       draggable={false}
       onPointerDown={(e) => {
         e.stopPropagation()
-        onDown()
+        onDown(e)
       }}
       // Kept off the slot beneath, so lifting a token never counts as clicking its slot.
       onClick={(e) => e.stopPropagation()}

@@ -10,7 +10,7 @@
  * reaches none of its choices.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 
 import { WHOLE_MAP, follow, transformOf } from '../map-view.js'
@@ -18,6 +18,12 @@ import type { Finger, MapView } from '../map-view.js'
 
 /** The phone layout, upright or sideways. The style sheet's own query for it. */
 export const PHONE_QUERY = '(max-width: 640px), (max-height: 500px)'
+
+/**
+ * The part of it that has no room for the hand under a tray: every phone held sideways, and the
+ * shortest upright. The style sheet's own query for it too.
+ */
+export const SHORT_QUERY = '(max-width: 640px) and (max-height: 600px), (max-height: 500px)'
 
 /**
  * A touch screen: its main pointer is a finger and cannot hover. That holds for phones and tablets,
@@ -31,6 +37,19 @@ export const onPhone = (): boolean =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia(PHONE_QUERY).matches &&
   window.matchMedia(TOUCH_QUERY).matches
+
+/** Whether a media query holds, for as long as the component is drawn. Never on a page not in a browser. */
+export function useMedia(query: string): boolean {
+  const watch = useCallback(
+    (changed: () => void) => {
+      const media = window.matchMedia(query)
+      media.addEventListener('change', changed)
+      return () => media.removeEventListener('change', changed)
+    },
+    [query],
+  )
+  return useSyncExternalStore(watch, () => window.matchMedia(query).matches, () => false)
+}
 
 /** How far a finger may stray and still be a tap, in CSS pixels. */
 export const TAP_SLOP = 10

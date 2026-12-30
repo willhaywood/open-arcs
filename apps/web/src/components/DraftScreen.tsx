@@ -24,6 +24,7 @@ import { store } from '../store.js'
 import { SetupBoard } from './SetupBoard.js'
 import { colorOf, figureArt } from '../theme.js'
 import { LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
+import { touchWords } from '../touch-words.js'
 import { asset } from '../assets.js'
 
 /** A card on the table: what it is, who has it, and whether it can be taken right now. */
@@ -211,7 +212,7 @@ export function DraftScreen({
       </div>
 
       <p className="draft-note">
-        Click a card to read it. Cards already taken stay on the table, so everyone can see what
+        {touchWords('Click a card to read it.')} Cards already taken stay on the table, so everyone can see what
         has gone.
       </p>
 

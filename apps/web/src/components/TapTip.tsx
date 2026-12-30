@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useGame } from '../store.js'
+import { touchWords } from '../touch-words.js'
 import { TAP_SLOP, TOUCH_QUERY } from './map-touch.js'
 
 /** What a tap presses, or lifts and puts down (`SlotBoard`). */
@@ -98,7 +99,7 @@ export function TapTip(): JSX.Element | null {
       setTapped(null)
       return
     }
-    tip.textContent = text
+    tip.textContent = touchWords(text)
     const { clientWidth, clientHeight } = document.documentElement
     const { left, top } = tipPlace(at, tip.getBoundingClientRect(), { width: clientWidth, height: clientHeight })
     tip.style.left = `${left}px`

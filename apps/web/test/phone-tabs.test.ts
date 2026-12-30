@@ -9,7 +9,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { PhoneTabs, askedOn } from '../src/components/PhoneTabs.js'
+import { SHORT_QUERY } from '../src/components/map-touch.js'
+import { PhoneTabs, askedOn, inTray, tabUp } from '../src/components/PhoneTabs.js'
 import type { Tab } from '../src/components/PhoneTabs.js'
 import { gameRegistry } from '../src/registry.js'
 
@@ -45,6 +46,56 @@ describe('the tab a question brings up', () => {
       expect(askedOn(state, ask({ type: 'campaign/event-continue' }), mine)).toEqual(['hand'])
       expect(askedOn(state, { kind: 'gameOver' } as unknown as Continue, mine)).toEqual(['hand'])
     }
+  })
+})
+
+describe("the hand's own tab, on a screen too short for it under a tray", () => {
+  const moves = ask({ type: 'action/take' }, { type: 'turn/end' })
+  const next = ask({ type: 'turn/prelude-done' })
+
+  it('is there for a tray of buttons, and for nothing else', () => {
+    for (const cont of [moves, next, ask({ type: 'vox/done' }), ask({ type: 'turn/end' }), ask({ type: 'not/claimed' })]) {
+      expect(inTray(cont)).toBe(true)
+    }
+    const others = ['turn/lead', 'turn/ships-place', 'ambition/declare', 'battle/roll', 'campaign/event-continue']
+    for (const type of others) expect(inTray(ask({ type })), type).toBe(false)
+    expect(inTray({ kind: 'gameOver' } as unknown as Continue)).toBe(false)
+  })
+
+  it('is beside the first, which keeps the buttons and is marked while the hand is up', () => {
+    const html = renderToStaticMarkup(
+      createElement(PhoneTabs, { tab: 'cards', asked: ['hand'], actions: true, apart: true, onTab: () => {} }),
+    )
+    expect([...html.matchAll(/<button type="button"([^>]*)>(\w+)</g)].map(([, how, name]) => `${name}${how}`)).toEqual([
+      'Actions class="asked" aria-pressed="false"',
+      'Hand aria-pressed="true"',
+      'Court aria-pressed="false"',
+      'Ambitions aria-pressed="false"',
+      'Players aria-pressed="false"',
+    ])
+  })
+
+  it('stays up until the next question, or until it has gone', () => {
+    const looked = { tab: 'cards', during: moves } as const
+    expect(tabUp(['hand'], moves, looked, true)).toBe('cards')
+    // The next question brings its buttons up.
+    expect(tabUp(['hand'], next, looked, true)).toBe('hand')
+    // Turned upright, or with nothing asked, the first tab has the hand.
+    expect(tabUp(['hand'], moves, looked, false)).toBe('hand')
+    expect(tabUp([], next, looked, false)).toBe('hand')
+    // The others are as they were.
+    expect(tabUp(['hand'], moves, { tab: 'court', during: moves }, true)).toBe('court')
+    expect(tabUp(['ambitions'], next, looked, false)).toBe('ambitions')
+  })
+
+  it('goes by the same screens as the styles that put the hand away', () => {
+    const styles = read('../src/styles.css')
+    expect(styles).toMatch(/\.board-col:has\(\.at-tray, \.pr-tray\) \.hand-row \{\s*display: none;/)
+    const at = styles.search(/\.board-col:has\(\.at-tray, \.pr-tray\) \.hand-row \{\s*display: none;/)
+    expect(styles.slice(styles.lastIndexOf('@media', at), at).trim()).toBe(`@media ${SHORT_QUERY} {`)
+    // The hand's tab is the hand's with the tray away, so the styles know only the one.
+    expect(read('../src/App.tsx')).toContain("data-tab={tab === 'cards' ? 'hand' : tab}")
+    expect(styles).not.toContain("[data-tab='cards']")
   })
 })
 

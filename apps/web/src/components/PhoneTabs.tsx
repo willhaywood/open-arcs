@@ -5,6 +5,9 @@
  * The first is the player's own: the round's played cards and their hand, with whatever is asked of
  * them over it. A question brings up the tab it is answered on, and from then on a tap is the
  * player's own choice until the next question. Its tab is marked while they look at another.
+ *
+ * A short screen has no room for the hand under a tray of buttons, so there the two have a tab each
+ * for as long as the tray is up.
  */
 
 import type { Continue, GameState } from '@arcs/engine'
@@ -14,7 +17,7 @@ import { surfaceFor } from '../surfaces.js'
 import { flagshipPicks } from './FlagshipPanel.js'
 import { sowPicks } from './PlayerBoards.js'
 
-export type Tab = 'hand' | 'court' | 'ambitions' | 'players'
+export type Tab = 'hand' | 'cards' | 'court' | 'ambitions' | 'players'
 
 const TABS: readonly (readonly [Tab, string])[] = [
   ['hand', 'Hand'],
@@ -22,6 +25,7 @@ const TABS: readonly (readonly [Tab, string])[] = [
   ['ambitions', 'Ambitions'],
   ['players', 'Players'],
 ]
+const APART: typeof TABS = [TABS[0]!, ['cards', 'Hand'], ...TABS.slice(1)]
 
 /**
  * The tabs a question is answered on, the one to bring up first. There are none for a question on
@@ -53,16 +57,37 @@ export function askedOn(state: GameState, cont: Continue, mine: boolean): readon
   }
 }
 
+/** Whether what is asked is a tray of buttons over the hand: the Prelude's, the actions', or a list. */
+export function inTray(cont: Continue): boolean {
+  if (cont.kind !== 'ask') return false
+  const surface = surfaceFor(cont)
+  return surface === undefined || ['tray', 'prelude', 'strip'].includes(surface)
+}
+
+/** The tab that is up: the question's until the player taps one, and then theirs for as long as it is there. */
+export function tabUp(
+  asked: readonly Tab[],
+  cont: Continue | null,
+  looked: { tab: Tab; during: Continue | null },
+  apart: boolean,
+): Tab {
+  const tab = asked[0] !== undefined && looked.during !== cont ? asked[0] : looked.tab
+  return tab === 'cards' && !apart ? 'hand' : tab
+}
+
 export function PhoneTabs({
   tab,
   asked,
   actions,
+  apart = false,
   onTab,
 }: {
   tab: Tab
   asked: readonly Tab[]
   /** Whether what is asked is a list of buttons over the hand, which the first tab is then named for. */
   actions: boolean
+  /** Whether the hand has a tab beside that one's. */
+  apart?: boolean
   onTab: (tab: Tab) => void
 }): JSX.Element {
   const bar = useRef<HTMLElement>(null)
@@ -82,7 +107,7 @@ export function PhoneTabs({
   }, [tab, onBoard])
   return (
     <nav className="phone-tabs" ref={bar}>
-      {TABS.map(([id, name]) => (
+      {(apart ? APART : TABS).map(([id, name]) => (
         <button
           key={id}
           type="button"
