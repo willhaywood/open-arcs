@@ -9949,9 +9949,13 @@ button.portal-secret:hover {
     /* A tray gives way where there is not room for all of it, and scrolls. The map never does. */
     grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) repeat(3, auto);
   }
-  /* With no tray, the hand and the played cards have the room between them. */
+  /* With no tray, the hand and the played cards halve the room between them, so that a long hint
+     takes no more from one than from the other. A hand that is asked for a card keeps its tops. */
   .board-col[data-tab='hand']:has(.hand):not(:has(.at-tray, .pr-tray)) {
-    --hand-row: minmax(96px, 1fr);
+    --hand-row: minmax(0, 1fr);
+  }
+  .board-col[data-tab='hand']:has(.hand-card.playable):not(:has(.at-tray, .pr-tray)) {
+    --hand-row: minmax(56px, 1fr);
   }
   /* So the map and its hint are items of the grid, and the hint has a row instead of the map. */
   .board-cell,
@@ -10184,6 +10188,14 @@ button.portal-secret:hover {
   .phone-tabs button:first-child {
     flex-basis: 7.4em;
   }
+  /* Five of them, while the hand has one of its own. They fit that column too. */
+  .phone-tabs:has(> :nth-child(5)) button {
+    font-size: clamp(9px, calc(var(--col) * 0.0315), 11px);
+    letter-spacing: 0;
+  }
+  .phone-tabs:has(> :nth-child(5)) button:first-child {
+    flex-basis: auto;
+  }
   .phone-tabs button[aria-pressed='true'] {
     border-color: var(--gold);
     background: rgba(201, 169, 97, 0.1);
@@ -10231,7 +10243,7 @@ button.portal-secret:hover {
   }
   /* A tray on a small phone can leave less of the played cards than says anything. */
   @container rest (max-height: 40px) {
-    .play-rail {
+    .board-col:has(.at-tray, .pr-tray) .play-rail {
       visibility: hidden;
     }
   }
@@ -10399,13 +10411,15 @@ button.portal-secret:hover {
   .at-src {
     min-height: 40px;
   }
-  /* On two lines, to fit beside the standings. Why an ambition is closed can be a long sentence. */
+  /* On two lines, to fit beside the standings, or three. Why an ambition is closed can be a long
+     sentence. */
   .amb-flag {
     width: max-content;
-    max-width: 102px;
+    max-width: 106px;
     min-height: 34px;
-    padding: 5px 8px;
+    padding: 5px 6px;
     line-height: 1.25;
+    letter-spacing: 0.02em;
     text-align: center;
     white-space: normal;
   }
@@ -10476,9 +10490,180 @@ button.portal-secret:hover {
   .da-backdrop button {
     min-height: 36px;
   }
-  .da-head {
+  .da-head,
+  .da-actions {
     flex-wrap: wrap;
   }
+  /* A name is whole in a dialog, on a second line if it has to be. */
+  .da-modal .am-who,
+  .da-vs .da-swatch {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .da-vs {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  /* A question longer than the screen keeps its answers at its foot. A waiting player has none. */
+  .surfaces:not(.watching) :is(.sb-modal, .summit-modal) .da-actions {
+    position: sticky;
+    bottom: -13px;
+    z-index: 1;
+    margin: 12px -12px -12px;
+    padding: 8px 12px 12px;
+    background: #0a0b10;
+  }
+  .surfaces:not(.watching) :is(.sb-modal, .summit-modal) .da-actions button {
+    min-height: 44px;
+    padding-inline: 14px;
+    letter-spacing: 0.06em;
+  }
+
+  /* The resource slots: the six in a row however narrow the screen, and what else a resource can go
+     to in a row under them. */
+  .sb-modal {
+    --well: min(60px, calc((100vw - 42px) / 6 - 8px));
+  }
+  .sb-tray,
+  .sb-row {
+    margin-top: 8px;
+  }
+  .sb-tokens {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 6px;
+  }
+  .sb-slots {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 0;
+  }
+  .sb-group {
+    gap: 0;
+  }
+  .sb-slot,
+  .sb-bin {
+    padding: 4px 3px 5px;
+  }
+  .sb-well {
+    width: var(--well);
+    height: var(--well);
+  }
+  .sb-city {
+    max-width: 100%;
+    height: calc(var(--well) - 2px);
+    object-fit: contain;
+  }
+  .sb-token {
+    width: calc(var(--well) - 4px);
+    height: calc(var(--well) - 4px);
+  }
+  .sb-place {
+    margin-left: 0;
+    padding-inline: 10px;
+    border-left: 0;
+  }
+  .sb-bin {
+    margin-inline: 10px;
+  }
+
+  /* The question window: two cards to a row, or three of a long list. */
+  .am-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 14px 12px;
+  }
+  .am-cards:has(> :nth-child(7)) {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 12px 8px;
+  }
+  .am-cards .am-card-slot,
+  .am-cards .am-card-slot img {
+    width: 100%;
+    max-width: 150px;
+  }
+  .am-cards .am-card-slot {
+    justify-self: center;
+  }
+  .am-act {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+  }
+  /* Who a gift may go to is under it, the names side by side as they fit. */
+  .am-gift,
+  .am-foil {
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .am-gift-to {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  /* Room for a finger about a card's magnifier, which is on the card a tap chooses. */
+  .shelf-read,
+  .raid-read {
+    width: 30px;
+    height: 30px;
+    min-height: 0 !important;
+  }
+  .shelf-read::after,
+  .raid-read::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+
+  /* The Empire sheet: over the way out of a question's dialog, with its Close at the top throughout. */
+  .da-backdrop:has(> .es-modal) {
+    z-index: 302;
+  }
+  .es-modal > .da-head {
+    position: sticky;
+    top: -13px;
+    z-index: 1;
+    margin: -12px -12px 0;
+    padding: 10px 12px 8px;
+    background: #110e10;
+  }
+  .es-player {
+    gap: 6px 8px;
+  }
+  .es-standing {
+    min-width: 0;
+  }
+  .es-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 10px 8px;
+  }
+  .es-card,
+  .es-card img {
+    width: 100%;
+  }
+
+  /* The Summit: a row to a player, so that the deal is not a screen away, and room for a finger about
+     the cross that takes a thing back out of it. */
+  button.sm-take {
+    position: relative;
+  }
+  button.sm-take::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0 -4px -20px;
+  }
+  .sm-table {
+    gap: 4px;
+  }
+  .sm-seat {
+    gap: 10px;
+    padding: 4px 8px 4px 4px;
+  }
+  .sm-face {
+    width: 62px;
+  }
+
   .dg-cards {
     gap: 6px;
   }
@@ -10695,6 +10880,13 @@ button.portal-secret:hover {
   }
 }
 
+/* On the narrowest, the flags stand nearer the track, or they start off the screen. */
+@media (max-width: 340px) {
+  :root {
+    --lane: 78px;
+  }
+}
+
 /* Upright, a joined game's seat has room for the two names and little more. */
 @media (max-width: 640px) {
   /* Who is waited for is cut last: a player knows their own name, and its color is on the frame. */
@@ -10808,6 +11000,89 @@ button.portal-secret:hover {
   .dialogs:has(> .watching > .da-backdrop) {
     left: calc(var(--map) + 8px);
     max-height: calc(100dvh - 107px);
+  }
+  /* The slots' window has all of it side by side: what has just arrived, the slots, and the way on.
+     A waiting player's is in the narrow column, and is as it is upright. */
+  .watching .sb-modal {
+    --well: calc((100vw - var(--map) - 44px) / 6 - 8px);
+  }
+  .surfaces:not(.watching) > .da-backdrop > .sb-modal {
+    --well: clamp(40px, calc((100vw - 420px) / 6), 54px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+  }
+  .surfaces:not(.watching) .sb-modal > :is(.da-head, .da-note) {
+    flex: 1 0 100%;
+  }
+  .surfaces:not(.watching) .sb-modal > .da-head {
+    flex-wrap: nowrap;
+  }
+  .surfaces:not(.watching) .sb-modal .da-title {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  /* The question has just said that there is no room for it. */
+  .sb-tray > h3 {
+    display: none;
+  }
+  .sb-row {
+    flex: 1;
+  }
+  .surfaces:not(.watching) .sb-slots {
+    flex-wrap: nowrap;
+  }
+  .sb-modal.placed .sb-bin-label {
+    white-space: normal;
+  }
+  .surfaces:not(.watching) .sb-modal > .da-actions {
+    position: static;
+    margin: 8px 0 0;
+    padding: 0;
+    border-top: 0;
+    background: none;
+  }
+  .surfaces:not(.watching) .sb-modal .sb-done {
+    max-width: 112px;
+    padding-inline: 12px;
+  }
+  .surfaces:not(.watching) .summit-modal .da-actions {
+    padding-block: 5px;
+  }
+  .surfaces:not(.watching) .summit-modal .da-actions button {
+    min-height: 40px;
+    padding-block: 2px;
+  }
+  /* A Summit's table is a line to a player, two or three side by side, and so are a deal's sides. */
+  .sm-table {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    margin-bottom: 8px;
+  }
+  .sm-table:has(> :nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sm-face {
+    display: none;
+  }
+  .sm-seat {
+    padding: 4px 8px;
+  }
+  .sm-seat-body {
+    flex-flow: row wrap;
+    gap: 2px 10px;
+  }
+  .sm-sheet {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px;
+  }
+  .summit-modal .da-prompt {
+    margin-block: 4px 8px;
+    padding-block: 6px;
+  }
+  .es-cards {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   }
   /* What a Prelude tile offers opens beside the tray, over the map: above it there is no room. It
      goes down to the foot of the map, past the tabs, which are 45px with their edge. */

@@ -52,6 +52,17 @@ describe('the phone layout', () => {
     }
   })
 
+  it('halves the room under a hint between the hand and the played cards', () => {
+    // A minimum for the hand came out of the played cards, and left none of them under a long hint.
+    const phone = styles.slice(styles.indexOf('/* --- phones ---'))
+    const [plain, asked] = [...phone.matchAll(/--hand-row: ([^;]+);/g)].map((m) => m[1])
+    expect(plain).toBe('minmax(0, 1fr)')
+    expect(asked).toBe('minmax(56px, 1fr)')
+    expect(phone).toMatch(/\.hand-card\.playable\)[^{]*\{\s*--hand-row: minmax\(56px/)
+    // And what little is left is drawn, unless a tray has taken the room.
+    expect(phone).toMatch(/@container rest \(max-height: 40px\) \{\s*\.board-col:has\(\.at-tray, \.pr-tray\) \.play-rail/)
+  })
+
   it('has the sheet that takes the fingers of a watcher outside what is closed to them', () => {
     const cell = read('../src/App.tsx').split('className="board-cell"')[1]!
     const [closed, open] = cell.split('</Watching>')

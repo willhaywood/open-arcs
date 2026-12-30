@@ -27,6 +27,7 @@ import { useEffect, useState } from 'react'
 import { playerName } from '../names.js'
 import { store } from '../store.js'
 import { colorOf } from '../theme.js'
+import { touchWords } from '../touch-words.js'
 import { LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
 
 /** The action whose kept pair is exactly this selection, if the engine offered one. */
@@ -127,7 +128,7 @@ export function LearnedScreen({ cont }: { cont: Continue }): JSX.Element | null 
       </div>
 
       <p className="draft-note">
-        Click a card to keep it. Nothing is decided until you confirm — the cards you do not keep
+        {touchWords('Click a card to keep it.')} Nothing is decided until you confirm — the cards you do not keep
         are scrapped and returned to the box.
       </p>
 

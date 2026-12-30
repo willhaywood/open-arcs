@@ -28,7 +28,7 @@ import { TakeBackCallout } from './components/TakeBackCallout.js'
 import { NamesForm } from './components/NamesForm.js'
 import { NewGame } from './components/NewGame.js'
 import { NotifyButton } from './components/NotifyButton.js'
-import { PhoneTabs, askedOn } from './components/PhoneTabs.js'
+import { PhoneTabs, askedOn, inTray, tabUp } from './components/PhoneTabs.js'
 import type { Tab } from './components/PhoneTabs.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
@@ -37,6 +37,7 @@ import { SeatBadge } from './components/SeatBadge.js'
 import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
 import { TurnMeta } from './components/TurnMeta.js'
+import { SHORT_QUERY, useMedia } from './components/map-touch.js'
 import { UpdateRules, offersUpdate } from './components/UpdateRules.js'
 import { Watching } from './components/Watching.js'
 import { YourGames } from './components/YourGames.js'
@@ -94,6 +95,8 @@ export function App(): JSX.Element {
   const [looked, setLooked] = useState<{ tab: Tab; during: Continue | null }>({ tab: 'hand', during: null })
   /** On a phone, the question whose dialog was put away to see the board. */
   const [away, setAway] = useState<Continue | null>(null)
+  /** Whether it is one with no room for the hand under a tray. */
+  const short = useMedia(SHORT_QUERY)
   /**
    * The toolbar's menu, on small screens: Save, Log, Load and New game fold behind one button
    * beside Undo. Wide screens show them in the row, and this has no effect there.
@@ -232,7 +235,11 @@ export function App(): JSX.Element {
    * something else.
    */
   const asked = askedOn(state, cont, mine)
-  const tab = asked[0] !== undefined && looked.during !== cont ? asked[0] : looked.tab
+  // On a short one the hand has a tab beside the tray's, and a player who waits has theirs in place
+  // of a rival's tray.
+  const apart = short && asked[0] === 'hand' && inTray(cont)
+  const tab = tabUp(asked, cont, looked, apart)
+  const trays = !short || (acting && tab !== 'cards')
 
   return (
     <div className="app">
@@ -378,7 +385,7 @@ export function App(): JSX.Element {
       </header>
 
       <main className="layout">
-        <section className="board-col" data-tab={tab}>
+        <section className="board-col" data-tab={tab === 'cards' ? 'hand' : tab}>
           <div className="board-cell">
             {/*
               * Every click on the map dispatches an action, so it is gated like any other surface.
@@ -424,12 +431,16 @@ export function App(): JSX.Element {
                 <Hand state={state} cont={cont} />
               </div>
               <Watching canAct={acting}>
-                {/* Shares the hand's grid area, as a sibling: `.hand-row` clips its own children. */}
-                <PreludeScreen state={state} cont={cont} />
-                {/* The action phase, on the same terms as the Prelude: over the hand, map still visible. */}
-                <ActionTray state={state} cont={cont} />
-                {/* Every decision without a bespoke surface, in the same band — see AskStrip. */}
-                <AskStrip state={state} cont={cont} onNewGame={() => store.reset()} />
+                {trays ? (
+                  <>
+                    {/* Shares the hand's grid area, as a sibling: `.hand-row` clips its own children. */}
+                    <PreludeScreen state={state} cont={cont} />
+                    {/* The action phase, on the same terms as the Prelude: over the hand, map still visible. */}
+                    <ActionTray state={state} cont={cont} />
+                    {/* Every decision without a bespoke surface, in the same band — see AskStrip. */}
+                    <AskStrip state={state} cont={cont} onNewGame={() => store.reset()} />
+                  </>
+                ) : null}
                 {/* Campaign: an event's stops. Under the map, over the hand and the player boards. */}
                 <EventStop state={state} cont={cont} />
               </Watching>
@@ -445,6 +456,7 @@ export function App(): JSX.Element {
             tab={tab}
             asked={asked}
             actions={asked[0] === 'hand' && !owns('hand', cont)}
+            apart={apart}
             onTab={(t) => {
               setLooked({ tab: t, during: cont })
               // Its place is theirs, on a phone.

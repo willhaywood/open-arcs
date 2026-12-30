@@ -15,7 +15,7 @@ const wide = styles.slice(0, styles.indexOf('/* --- phones ---'))
 
 /** The declarations of the first rule of `css` for exactly `selector`. */
 function rule(css: string, selector: string): string {
-  const at = css.search(new RegExp(`(^|\\n)\\s*${selector.replace(/[.>]/g, '\\$&')} \\{`))
+  const at = css.search(new RegExp(`(^|\\n)\\s*${selector.replace(/[.>()]/g, '\\$&')} \\{`))
   expect(at, selector).toBeGreaterThan(-1)
   return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at))
 }
@@ -72,6 +72,54 @@ describe("the chapter's end", () => {
     const strip = read('../src/components/ChapterInterlude.tsx').split('function ObjectiveStrip')[1]!
     const left = strip.split('className="il-objective-left"')[1]!
     expect(left).toMatch(/^>\s*<img className="il-objective-mark"[^>]*>\s*<span className="il-power-nums">/)
+  })
+})
+
+describe('the windows of a question', () => {
+  it('have the six resource slots in a row, sized to the screen', () => {
+    expect(rule(phones, '.sb-modal')).toContain('--well: min(60px, calc((100vw - 42px) / 6 - 8px));')
+    expect(rule(phones, '.sb-well')).toMatch(/width: var\(--well\);\s*height: var\(--well\);/)
+    expect(rule(phones, '.sb-slots')).toContain('flex-wrap: wrap;')
+  })
+
+  it("keep the slots' and the Summit's answers in view, for whoever has one to give", () => {
+    const foot = rule(phones, '.surfaces:not(.watching) :is(.sb-modal, .summit-modal) .da-actions')
+    expect(foot).toMatch(/position: sticky;\s*bottom: -13px;/)
+    // It lies over what scrolls under it.
+    expect(foot).toMatch(/background: #[0-9a-f]{6};/)
+  })
+
+  it("cut no player's name", () => {
+    expect(phones).toMatch(/\.da-modal \.am-who,\s*\.da-vs \.da-swatch \{\s*white-space: normal;\s*overflow-wrap: anywhere;/)
+    expect(rule(phones, '.am-gift-to')).toContain('grid-column: 1 / -1;')
+  })
+
+  it("have a finger's room on a card's magnifier, and on the cross that takes a thing out of a deal", () => {
+    // Kept inside the window on the right, where the cross is at its edge and would make it scroll.
+    expect(rule(phones, 'button.sm-take::after')).toContain('inset: -4px 0 -4px -20px;')
+    expect(phones).toMatch(/\.shelf-read,\s*\.raid-read \{\s*width: 30px;\s*height: 30px;/)
+    expect(phones).toMatch(/\.shelf-read::after,\s*\.raid-read::after \{[^}]*inset: -7px;/)
+  })
+})
+
+describe('the Empire sheet', () => {
+  it("lies over the way out of a question's dialog, and keeps its own in view", () => {
+    const over = (selector: string): number => Number(/z-index: (\d+)/.exec(rule(phones, selector))![1])
+    expect(over('.da-backdrop:has(> .es-modal)')).toBeGreaterThan(over('.dialog-away'))
+    // And under the cover on a secret question, as the way out is.
+    expect(over('.da-backdrop:has(> .es-modal)')).toBeLessThan(Number(/z-index: (\d+)/.exec(rule(wide, '.secret-cover'))![1]))
+    expect(rule(phones, '.es-modal > .da-head')).toContain('position: sticky;')
+  })
+})
+
+describe('the declare flags', () => {
+  it('hold the longest name an ambition has, and stay on the narrowest screen', () => {
+    const flag = rule(phones, '.amb-flag')
+    expect(flag).toContain('max-width: 106px;')
+    expect(flag).toContain('letter-spacing: 0.02em;')
+    const lane = Number(/@media \(max-width: 340px\) \{\s*:root \{\s*--lane: (\d+)px;/.exec(phones)![1])
+    // At 320px the track is 116px wide and ends 8px from the edge.
+    expect(320 - 8 - 116 - lane - 106).toBeGreaterThanOrEqual(0)
   })
 })
 

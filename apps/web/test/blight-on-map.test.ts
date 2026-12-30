@@ -84,7 +84,7 @@ describe('moving Blight on the map', () => {
       'blight-damaged: Only 1 damaged Blight',
     ])
     expect(map(r).match(/class="fp-n"/g)).toHaveLength(2)
-    expect(hint(r)).toContain(`Click the ships that carry on to ${NEXT}`)
+    expect(hint(r)).toContain(`Click the ships to move to ${NEXT} — the rest stay behind`)
   })
 
   it('counts each kind once, in two columns, where every mix of fresh and damaged is too long a list', () => {

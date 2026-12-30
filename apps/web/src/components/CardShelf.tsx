@@ -42,6 +42,7 @@ import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { owns } from '../surfaces.js'
 import { colorOf, figureArt } from '../theme.js'
+import { touchWords } from '../touch-words.js'
 import { CardZoom } from './CardZoom.js'
 
 /**
@@ -356,7 +357,7 @@ export function CardShelf({ state, cont }: { state: GameState; cont: Continue })
         )}
 
         <p className="da-note">
-          {copy.note}
+          {touchWords(copy.note)}
           {noSeatNote(state, items[0]!.action)}
           {armisticeNote(state, actions)}
           {eaterNote(state, actions)}

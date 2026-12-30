@@ -64,6 +64,7 @@ import { createPortal } from 'react-dom'
 import { store, useMoves } from '../store.js'
 import { stepMarks } from '../event-step.js'
 import { revoltHint, revoltsOffered } from '../freedom.js'
+import { touchText } from '../touch-words.js'
 import { modeOf } from './Hand.js'
 import { rumorArt, rumorsShown } from './Rumors.js'
 import { SystemFacts, SystemTip, systemNear } from './SystemTip.js'
@@ -995,6 +996,8 @@ export function fleetChoice(state: GameState, cont: Continue): FleetChoice | nul
     })
     .sort((a, b) => b.count - a.count || b.witnesses - a.witnesses)
   const to = opts[0]!['to'] as string
+  // Only a later leg of a catapult has ships that have come this far and may stop here.
+  const goingOn = opts.some((a) => a.type === 'action/move-more-go')
   return {
     to,
     // Drawn in the color of the ships going, not the mover's: a catapult leg may be Imperial ships
@@ -1003,7 +1006,7 @@ export function fleetChoice(state: GameState, cont: Continue): FleetChoice | nul
     // Campaign: a picker holding the Flagship and no ships is its own move, to be confirmed, and so
     // is one holding Witnesses or Blight, which says how many.
     hint: options.some((o) => o.count > 0)
-      ? `Click the ships that carry on to ${to} — the rest stay behind`
+      ? `Click the ships ${goingOn ? 'that carry on' : 'to move'} to ${to} — the rest stay behind`
       : options.some((o) => o.witnesses > 0)
         ? `Click the Witnesses to move to ${to} — the rest stay behind`
         : options.some((o) => o.flagship)
@@ -1334,8 +1337,8 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
     open()
   }
   const lit = (key: string): string => (picked?.key === key ? ' picked' : '')
-  const inSlot = (hint: JSX.Element | null): JSX.Element | null =>
-    hintSlot === null ? hint : createPortal(hint, hintSlot)
+  const inSlot = (hint: JSX.Element | null): ReactNode =>
+    hintSlot === null ? touchText(hint) : createPortal(touchText(hint), hintSlot)
 
   // The cluster a Seed's or an Anger's roll is to be changed to, while the hint bar asks by what.
   const [seedTo, setSeedTo] = useState<number | null>(null)
