@@ -17,9 +17,9 @@ import { isFaithfulCard } from '@arcs/engine'
 import type { FaithfulSide, GameState, RoundPlay, Suit } from '@arcs/engine'
 import { useState } from 'react'
 
-import { liveFlash, playedCardFlash } from '../bot-events.js'
+import { liveFlash, playedCardFlash } from '../move-events.js'
 import { playerName } from '../names.js'
-import { store, useBotUi } from '../store.js'
+import { store, useMoves } from '../store.js'
 import { colorOf } from '../theme.js'
 import { CardFace } from './CardFace.js'
 import { asset } from '../assets.js'
@@ -36,9 +36,9 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
   // The side a two-sided card was played on: a pivot names its own, the rest are the lead suit's.
   const sideOf = (p: RoundPlay): Suit | undefined => p.suit ?? state.lead?.suit
 
-  // A bot's lead, surpass, copy or pivot flashes the card it just laid down (see bot-events.ts).
-  useBotUi()
-  const flash = liveFlash(store.botEvents, performance.now(), playedCardFlash)
+  // A bot's or another player's play flashes the card they just laid down (see move-events.ts).
+  useMoves()
+  const flash = liveFlash(store.moveEvents, performance.now(), playedCardFlash)
   const doctrine = faithInForce(state)?.doctrine
 
   return (

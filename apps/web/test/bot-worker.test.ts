@@ -178,7 +178,7 @@ describe('a bot decision taken in the Worker', () => {
     expect(worker().asked).toHaveLength(1)
     worker().answer()
     expect(journal()).toHaveLength(1)
-    expect(store.botEvents).toHaveLength(1)
+    expect(store.moveEvents).toHaveLength(1)
   })
 })
 
@@ -226,7 +226,7 @@ describe('an answer that arrives after the position has moved', () => {
     expect(after).toHaveLength(4)
     // The fourth entry is the action taken by hand, not the bot's answer to the same question.
     expect(store.getSnapshot()?.state.journal.at(-1)).toBe(after[3])
-    expect(store.botEvents).toHaveLength(3)
+    expect(store.moveEvents).toHaveLength(3)
   })
 
   it('is dropped after a load', () => {
@@ -236,7 +236,7 @@ describe('an answer that arrives after the position has moved', () => {
     expect(first.terminated).toBe(true)
     first.answer()
     expect(journal()).toHaveLength(1)
-    expect(store.botEvents).toHaveLength(0)
+    expect(store.moveEvents).toHaveLength(0)
   })
 
   it('is dropped after the game is left', () => {

@@ -3220,8 +3220,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   }
 }
 
-/* --- bot events: the bot's last actions, drawn where they happened --- */
-.bot-events {
+/* --- move events: the last moves of a bot or another player, drawn where they happened --- */
+.move-events {
   pointer-events: none;
 }
 /* An expanding, fading ring — the "something just landed here" gesture. Runs once per event. */
@@ -3233,7 +3233,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   transform-origin: center;
   animation: evt-pulse 2.2s ease-out forwards;
 }
-.bot-event.battle .evt-pulse {
+.move-event.battle .evt-pulse {
   stroke: #e0604e;
 }
 @keyframes evt-pulse {
@@ -3258,7 +3258,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   text-anchor: middle;
   paint-order: stroke;
 }
-.bot-event.battle .evt-caption rect {
+.move-event.battle .evt-caption rect {
   stroke: rgba(224, 96, 78, 0.6);
 }
 /*

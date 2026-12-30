@@ -147,6 +147,9 @@ polling was "completely adequate" and to upgrade "later if it feels sluggish", w
 reason wrong. Polling is perfectly responsive; it is the *cost* that bites, at roughly thirty
 times the requests. Section 4d has the arithmetic and the one line that decides it.
 
+An entry that arrives this way is applied as it comes, and what another player did is marked on the
+board for a moment (docs/10 section 2ba).
+
 **Where to run it**
 
 | | Fit | Why |

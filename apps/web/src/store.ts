@@ -47,7 +47,8 @@ import type { TakenBack } from './multiplayer/take-backs.js'
 import type { GameLink } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
-import type { BotEvent } from './bot-events.js'
+import { isTold, moveOf, takenBy } from './move-events.js'
+import type { Move, MoveEvent } from './move-events.js'
 import { ScoringWatch, betweenActs, buildGameHistory, chapterFollows, replayPast, scoringOpen } from './chapter-report.js'
 import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
@@ -85,6 +86,12 @@ interface ChapterScreen {
 
 /** Milliseconds between bot actions — slow enough that each on-board event reads. */
 const BOT_PACE = 1500
+
+/** Milliseconds between two marks of other players' moves that arrive together. */
+export const MARK_GAP = 1200
+
+/** How many of other players' moves wait to be marked. Of more, the last are kept. */
+export const MOST_WAITING = 8
 
 /**
  * Decisions a bot seat may take in one turn before the store stops trusting it.
@@ -182,13 +189,52 @@ class GameStore {
 
   /**
    * Bot turns always run, paced so a human can follow (docs/19 section 2a) — the step/take-over
-   * panel is gone; the pacing plus the on-board event visuals (`bot-events.ts`) are the whole
+   * panel is gone; the pacing plus the on-board event visuals (`move-events.ts`) are the whole
    * presentation. Presentation only — none of it reaches the journal, so a paced game and a
    * skipped one produce identical saves.
    */
-  /** The last few bot actions, drawn on the board and the side surfaces as they happen. */
-  botEvents: BotEvent[] = []
+  /**
+   * The last few moves of a bot, or in a joined game of the other players, drawn on the board and
+   * the side surfaces as they happen.
+   */
+  moveEvents: MoveEvent[] = []
   private nextEventId = 1
+
+  /**
+   * Other players' moves that are not on the board yet. A few can arrive at once, as when a phone
+   * wakes, and all drawn together none could be read. They also wait while the map cannot be seen,
+   * with the page out of sight or the end of a chapter over it.
+   */
+  private toMark: readonly Move[] = []
+  /** Set while a mark has been up for less than `MARK_GAP`. */
+  private marking: ReturnType<typeof setTimeout> | null = null
+
+  /** Put a move on the board. The caller tells the surfaces (`emitMoves`). */
+  private mark(move: Move): void {
+    this.moveEvents = [...this.moveEvents.slice(-7), { ...move, id: this.nextEventId++, at: performance.now() }]
+  }
+
+  /** Mark the next of the moves that wait, if the player can see it. */
+  private markNext(): void {
+    const [move, ...rest] = this.toMark
+    const unseen = this.interlude !== null || (typeof document !== 'undefined' && document.hidden)
+    if (move === undefined || this.marking !== null || unseen) return
+    this.toMark = rest
+    this.mark(move)
+    this.emitMoves()
+    this.marking = setTimeout(() => {
+      this.marking = null
+      this.markNext()
+    }, MARK_GAP)
+  }
+
+  /** Take every mark off the board: the position they were made in is not the game any more. */
+  private clearMarks(): void {
+    this.moveEvents = []
+    this.toMark = []
+    if (this.marking !== null) clearTimeout(this.marking)
+    this.marking = null
+  }
 
   private timer: ReturnType<typeof setTimeout> | null = null
 
@@ -232,22 +278,21 @@ class GameStore {
   private botTurnSteps = { turn: '', steps: 0 }
 
   /**
-   * Bumped whenever bot *presentation* state changes — the event feed the surfaces draw.
+   * Bumped whenever the event feed the surfaces draw changes.
    *
    * `getSnapshot` returns `this.result`, so `useSyncExternalStore` compares object identity and
-   * bails out when the position has not moved. Every one of those fields can change without the
-   * position moving, and switching mode silently did nothing as a result: the store updated, the
-   * event fired, React re-used the old render. A separate primitive snapshot is what makes those
-   * changes visible.
+   * bails out when the position has not moved. The feed can change without the position moving: a
+   * move that waited to be marked is one the game has long since taken. A separate primitive
+   * snapshot is what makes that visible.
    */
-  botUiVersion = 0
+  movesVersion = 0
 
-  private emitBotUi(): void {
-    this.botUiVersion += 1
+  private emitMoves(): void {
+    this.movesVersion += 1
     this.emit()
   }
 
-  getBotUiSnapshot = (): number => this.botUiVersion
+  getMovesSnapshot = (): number => this.movesVersion
 
   /** Whose turn it is, if a bot should take it. */
   botTurn(): FactionId | undefined {
@@ -308,6 +353,7 @@ class GameStore {
     this.clearInterlude()
     this.noteTold()
     this.emit()
+    this.markNext()
     this.scheduleBot(BOT_PACE * 2)
   }
 
@@ -510,21 +556,8 @@ class GameStore {
     this.result = next
     // A secret choice is not told: its action names what only its chooser may know, such as the
     // planet the Pathfinder's Portal is on.
-    if (!isPrivateAsk([action])) {
-      this.botEvents = [
-        ...this.botEvents.slice(-7),
-        {
-          id: this.nextEventId++,
-          faction,
-          action,
-          // The log lines appended by this one action are the event's own narration
-          // (bot-events.ts).
-          lines: next.state.log.slice(prev.state.log.length),
-          at: performance.now(),
-        },
-      ]
-    }
-    this.emitBotUi()
+    if (!isPrivateAsk([action])) this.mark(moveOf(faction, action, prev, next))
+    this.emitMoves()
     this.persist()
     // A chapter interlude holds the game: the timer re-arms when it is dismissed.
     if (!this.detectInterlude(prev)) this.scheduleBot()
@@ -657,7 +690,7 @@ class GameStore {
         this.scoring = new ScoringWatch()
         this.result = result
         this.generation += 1
-        this.botEvents = []
+        this.clearMarks()
         this.clearInterlude()
         this.emit()
         // Adopting a finished game shows its summary, same as loading one.
@@ -674,8 +707,15 @@ class GameStore {
         const prev = this.result
         this.result = applyExternal(prev, action, this.registry)
         this.emit()
+        // Not this seat's own, made on another of its player's devices.
+        const actor = takenBy(prev, action)
+        if (actor !== undefined && actor !== session.faction) {
+          const move = moveOf(actor, action, prev, this.result)
+          if (isTold(move)) this.toMark = [...this.toMark, move].slice(-MOST_WAITING)
+        }
         // Screens show for every client; dismissal is local. Bots are off in joined games.
         this.detectInterlude(prev, true)
+        this.markNext()
       },
       renamed: (names) => {
         if (this.options === null) return
@@ -717,6 +757,7 @@ class GameStore {
 
   /** The player is at this screen, so nothing needs to tell them that it is their turn. */
   here(): void {
+    this.markNext()
     if (this.session?.here() === true) void dismiss(this.session.link.gameId)
   }
 
@@ -777,7 +818,7 @@ class GameStore {
     this.scoring = new ScoringWatch()
     this.generation += 1
     this.result = startGame(recorded, this.registry)
-    this.botEvents = []
+    this.clearMarks()
     this.clearInterlude()
     this.emit()
     this.persist()
@@ -792,6 +833,8 @@ class GameStore {
     if (this.result === null) return Promise.resolve()
     if (!this.mayAct(action)) return Promise.resolve()
     this.cancelBotStep()
+    // Whoever plays on has seen enough of what they missed.
+    this.toMark = []
     /*
      * The first hook. Read the length *before* applying: that is what the server compares against,
      * and it is what makes a double-tap or a stale tab a no-op rather than a duplicated action.
@@ -880,7 +923,7 @@ class GameStore {
     this.cancelBotStep()
     this.forgetBotTurn()
     this.result = engineUndo(this.options, this.result, this.registry)
-    this.botEvents = []
+    this.clearMarks()
     this.clearInterlude()
     this.emit()
     this.persist()
@@ -985,7 +1028,7 @@ class GameStore {
     this.play(options)
     this.scoring = new ScoringWatch()
     this.result = result
-    this.botEvents = []
+    this.clearMarks()
     this.clearInterlude()
     /*
      * Firing off a bot move the instant a file opens is startling — a save parked on a bot's
@@ -1005,7 +1048,7 @@ class GameStore {
     this.leaveSession()
     this.cancelBotStep()
     this.forgetBotTurn()
-    this.botEvents = []
+    this.clearMarks()
     this.clearInterlude()
     clearAutosave()
     this.result = null
@@ -1048,13 +1091,13 @@ class GameStore {
 export const store = new GameStore()
 
 /**
- * Subscribe to bot presentation state — mode, pace, last decision, override count.
+ * Subscribe to the moves being marked on the board (`moveEvents`).
  *
  * Separate from `useGame` because those change without the position changing, and `useGame`'s
  * snapshot is the position. A component showing both needs both.
  */
-export function useBotUi(): number {
-  return useSyncExternalStore(store.subscribe, store.getBotUiSnapshot, store.getBotUiSnapshot)
+export function useMoves(): number {
+  return useSyncExternalStore(store.subscribe, store.getMovesSnapshot, store.getMovesSnapshot)
 }
 
 /** Subscribe to the interlude — the chapter/game-over screen state, separate from the position. */
