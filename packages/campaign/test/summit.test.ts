@@ -349,10 +349,11 @@ describe('the Call to Order', () => {
     it('flips a Decided Council back to In Session, once', () => {
       const state = withCampaignState(table(), { council: 'decided' })
       const order = called(state, 'yellow')
-      expect(labels(order)).toContain('Petition the Council')
+      // It says what it does: nothing on the Decided card or in the Summit does.
+      expect(labels(order)).toContain('Petition the Council (puts it back in session)')
       expect(slotsInCourt(order.state)).not.toContain(COUNCIL_SLOT)
 
-      const petitioned = choose(order, 'Petition the Council')
+      const petitioned = choose(order, /^Petition the Council/)
       expect(campaignState(petitioned.state).council).toBe('in session')
       expect(slotsInCourt(petitioned.state)).toContain(COUNCIL_SLOT)
       expect(petitioned.state.log.at(-1)).toBe('yellow petitioned the Council: the Imperial Council is in session')
@@ -363,7 +364,7 @@ describe('the Call to Order', () => {
 
     it('is not offered while the Council is In Session, and is refused', () => {
       const order = called(table(), 'yellow')
-      expect(labels(order)).not.toContain('Petition the Council')
+      expect(labels(order).filter((l) => l.startsWith('Petition'))).toEqual([])
       expect(() => advance(order.state, { type: 'campaign/summit-petition', faction: 'yellow', then: STOP }, registry)).toThrow(
         /already in session/,
       )

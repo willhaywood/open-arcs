@@ -256,6 +256,25 @@ describe('the turns of a replay', () => {
   })
 })
 
+describe('the bar of a replay', () => {
+  it('is at the foot of the window with the boards above it, so that what they do cannot move it', () => {
+    const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+    const at = styles.indexOf('\n@media (min-width: 641px) and (min-height: 501px) {\n  .replay-bar {')
+    expect(at).toBeGreaterThan(-1)
+    const wide = styles.slice(at, styles.indexOf('\n}', at))
+    // Out of the grid's flow, at the bottom of its last row.
+    expect(wide).toMatch(/grid-area: boards;\s*position: absolute;\s*inset: auto 0 0;\s*height: 96px;/)
+    expect(wide).toMatch(/\.board-col:has\(\.replay-bar\) \.player-boards \{\s*top: calc\(-96px - 10px\);/)
+    // Every layout has the hand's row over the boards', as high as the bar, and the same gap.
+    const rows = [...styles.matchAll(/grid-template-rows: minmax\(var\(--map-min\), 1fr\)(.*);/g)].map((m) => m[1]!)
+    expect(rows.length).toBeGreaterThan(1)
+    for (const row of rows) expect(row).toMatch(/ 96px minmax\(0, auto\)$/)
+    expect(/\n\.board-col \{[\s\S]*?\n\}/.exec(styles)![0]).toContain('gap: 10px;')
+    // A phone's is over the tabs.
+    expect(styles).toMatch(/\.replay-offer,\s*\.replay-bar \{\s*grid-area: replay;/)
+  })
+})
+
 let server: MemoryStore
 let gameId: string
 let token: (faction: string) => string

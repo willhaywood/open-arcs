@@ -3442,11 +3442,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   padding-inline: 6px;
   border-color: transparent;
 }
-/* It has the hand's row, and its height, so that the map keeps its size as one starts and ends. */
 .replay-bar {
-  grid-area: hand;
   z-index: 45;
-  min-width: 0;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -3455,6 +3452,24 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   border-radius: 12px;
   background: linear-gradient(rgba(14, 17, 24, 0.93), rgba(10, 12, 18, 0.97));
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.6);
+}
+/*
+ * The bar is at the foot of the window, where its buttons stay still. The boards are a line or more
+ * taller or shorter from one move to the next, in most waits of a campaign, and all that is above
+ * them moves with that. So they trade places with the hand's row, whose height the bar has: the map
+ * keeps its size as a replay starts and ends.
+ */
+@media (min-width: 641px) and (min-height: 501px) {
+  .replay-bar {
+    grid-area: boards;
+    position: absolute;
+    inset: auto 0 0;
+    height: 96px;
+  }
+  /* Up by that row, and the gap under it. */
+  .board-col:has(.replay-bar) .player-boards {
+    top: calc(-96px - 10px);
+  }
 }
 .replay-head {
   flex: none;

@@ -1113,7 +1113,8 @@ was read for how it asks, and is not followed (see below).
     cost, which is the keys of the slot it sits in: the rulebook's example, two Favors for a
     Relic in a two-key slot, is a test. It is offered only for a rival the Favors held could
     force something out of.
-  - *Petition the Council.* A Decided Council goes back In Session.
+  - *Petition the Council.* A Decided Council goes back In Session, as the button says. It
+    did not at first, and a player who had chosen it asked why the card was open again.
   - *Leave the Empire.* `leaveEmpire` of section 14: the tile passes on, a tie is put to the one
     leaving, and the last regent out empties the Trust.
   - *Revive the Empire.* With no regents, the caller becomes one and takes the First Regent tile.
