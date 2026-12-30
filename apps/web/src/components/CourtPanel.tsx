@@ -16,11 +16,11 @@ import { CourtPile, PASSAGE_STORMS, contentsOf, courtSlots, rulesOf } from '@arc
 import type { GameState } from '@arcs/engine'
 import { useState } from 'react'
 
-import { courtFlashSlot, liveFlash } from '../bot-events.js'
+import { courtFlashSlot, liveFlash } from '../move-events.js'
 import { councilDecided, courtArt, railSlots, readSlot } from '../court-slot.js'
 import { courtTokenArt, courtTokenWords, leadWords } from '../feudal-courts.js'
 import { playerName } from '../names.js'
-import { store, useBotUi } from '../store.js'
+import { store, useMoves } from '../store.js'
 import { colorOf, figureArt } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
 import { asset } from '../assets.js'
@@ -54,9 +54,9 @@ export function CourtPanel({ state }: { state: GameState }): JSX.Element {
   const decided = councilDecided(state)
   const deckLeft = contentsOf(state.courtCards, CourtPile.deck()).length
   const [open, setOpen] = useState<number | null>(null)
-  // A bot influencing, securing or ransacking flashes the slot it acted on (see bot-events.ts).
-  useBotUi()
-  const flash = liveFlash(store.botEvents, performance.now(), courtFlashSlot)
+  // A bot or another player influencing, securing or ransacking flashes the slot (move-events.ts).
+  useMoves()
+  const flash = liveFlash(store.moveEvents, performance.now(), courtFlashSlot)
 
   const zoomed = open === null ? undefined : slots.find((s) => s.n === open)
 

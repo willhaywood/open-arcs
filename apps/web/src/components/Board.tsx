@@ -60,15 +60,15 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import { store, useBotUi } from '../store.js'
+import { store, useMoves } from '../store.js'
 import { stepMarks } from '../event-step.js'
 import { revoltHint, revoltsOffered } from '../freedom.js'
 import { modeOf } from './Hand.js'
 import { rumorArt, rumorsShown } from './Rumors.js'
 import { SystemFacts, SystemTip, systemNear } from './SystemTip.js'
 import { onPhone, useMapTouch } from './map-touch.js'
-import { caption, derivePlacement, liveEvents } from '../bot-events.js'
-import type { BotEvent } from '../bot-events.js'
+import { caption, captioned, liveEvents, markedAt, placeOf, wrapped } from '../move-events.js'
+import type { MoveEvent } from '../move-events.js'
 import { named, playerName, systemName } from '../names.js'
 import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
@@ -1128,67 +1128,110 @@ function Route({
   )
 }
 
+/** The least size of a mark's caption, in CSS pixels, so that it can be read on a phone. */
+const CAPTION_PX = 12
+
+/** From one line of a caption to the next, in its own units, where its letters are 30 high. */
+const CAPTION_LINE = 36
+
 /**
- * The bot's actions, drawn where they happened.
+ * What the bots do, and in a joined game the other players, drawn where it happened.
  *
- * Replaces the BotPanel's prose narration: each event from `store.botEvents` renders for
+ * Replaces the BotPanel's prose narration: each event from `store.moveEvents` renders for
  * ~2.6 seconds as a pulse (or battle pulse) on its system — an arrow along its move — with the
  * engine's own log line as a caption chip. The interval only runs while something is live, and
  * expiry is handled here so the store never needs a cleanup timer.
  */
-function BotEventLayer({ state }: { state: GameState }): JSX.Element | null {
-  useBotUi()
+function MoveEventLayer({
+  state,
+  scale,
+  within,
+}: {
+  state: GameState
+  scale: number
+  within: MapArea
+}): JSX.Element | null {
+  useMoves()
   const [, bump] = useState(0)
-  const events = liveEvents(store.botEvents, performance.now())
+  const events = liveEvents(store.moveEvents, performance.now())
   useEffect(() => {
-    if (store.botEvents.length === 0) return
-    const t = setInterval(() => bump((n) => n + 1), 300)
+    if (store.moveEvents.length === 0) return
+    const t = setInterval(() => {
+      bump((n) => n + 1)
+      if (liveEvents(store.moveEvents, performance.now()).length === 0) clearInterval(t)
+    }, 300)
     return () => clearInterval(t)
-  }, [store.botEvents.length > 0 ? store.botEvents[store.botEvents.length - 1]!.id : 0])
+  }, [store.moveEvents.length > 0 ? store.moveEvents[store.moveEvents.length - 1]!.id : 0])
   if (events.length === 0) return null
 
   const known = new Set(state.board.systems)
+  const told = captioned(events)
   return (
-    <g className="bot-events">
+    <g className="move-events">
       {events.map((e) => (
-        <BotEventMark key={e.id} state={state} event={e} known={known} />
+        <MoveEventMark
+          key={e.id}
+          state={state}
+          event={e}
+          known={known}
+          told={told.has(e.id)}
+          scale={scale}
+          within={within}
+        />
       ))}
     </g>
   )
 }
 
-function BotEventMark({
+function MoveEventMark({
   state,
   event,
   known,
+  told,
+  scale,
+  within,
 }: {
   state: GameState
-  event: BotEvent
+  event: MoveEvent
   known: ReadonlySet<string>
+  /** Whether its caption shows. */
+  told: boolean
+  /** Map units per CSS pixel. */
+  scale: number
+  /** The part of the map that is on screen, which the caption stays in. */
+  within: MapArea
 }): JSX.Element | null {
-  const place = derivePlacement(event.action)
-  if (place === null) return null
-  const at = place.kind === 'arrow' ? place.to : place.system
-  if (at === undefined || !known.has(at)) return null
+  const place = placeOf(event)
+  const at = markedAt(place)
+  if (place === null || at === undefined || !known.has(at)) return null
   const { cx, cy } = centreOf(state, at)
   const battle = place.kind === 'battle'
   const text = named(caption(event))
-  // Clamped to the map: a caption for an edge system flips above it / slides in from the sides.
-  const half = text.length * 8.4 + 14
-  const capX = Math.min(Math.max(cx, half + 8), MAP_SIZE.width - half - 8)
-  const below = cy + RETICLE_R + 46
-  const capY = below + 19 > MAP_SIZE.height - 8 ? cy - RETICLE_R - 46 : below
+  // Drawn at 30 map units, which is too small to read on a small map. A battle's then needs lines.
+  const size = Math.max(1, (CAPTION_PX * scale) / 30)
+  const lines = wrapped(text, Math.floor(((within.width - 16) / size - 28) / 16.8))
+  const long = Math.max(...lines.map((l) => l.length)) * 8.4 + 14
+  const foot = 19 + (lines.length - 1) * CAPTION_LINE
+  // Clamped to the room: a caption for an edge system flips above it / slides in from the sides.
+  const half = long * size
+  const capX = Math.min(Math.max(cx, within.x + half + 8), within.x + within.width - half - 8)
+  const below = cy + RETICLE_R + 21 + 25 * size
+  const capY = below + foot * size > within.y + within.height - 8 ? cy - RETICLE_R - 27 - foot * size : below
   return (
-    <g className={`bot-event${battle ? ' battle' : ''}`}>
+    <g className={`move-event${battle ? ' battle' : ''}`}>
       {place.kind === 'arrow' && place.from !== undefined && known.has(place.from) ? (
         <Route from={centreOf(state, place.from)} to={centreOf(state, at)} />
       ) : null}
       <Reticle cx={cx} cy={cy} kind={battle ? 'battle' : 'dest'} />
       <circle className="evt-pulse" cx={cx} cy={cy} r={RETICLE_R} />
-      <g className="evt-caption" transform={`translate(${capX}, ${capY})`}>
-        <rect x={-half} y={-25} width={half * 2} height={44} rx={22} />
-        <text x={0} y={7}>{text}</text>
-      </g>
+      {told ? (
+        <g className="evt-caption" transform={`translate(${capX}, ${capY}) scale(${size})`}>
+          <rect x={-long} y={-25} width={long * 2} height={25 + foot} rx={22} />
+          {lines.map((line, i) => (
+            <text key={i} x={0} y={7 + i * CAPTION_LINE}>{line}</text>
+          ))}
+        </g>
+      ) : null}
     </g>
   )
 }
@@ -1881,7 +1924,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
                 </g>
               )
             })}
-          <BotEventLayer state={state} />
+          <MoveEventLayer state={state} scale={unitsPerPx} within={room} />
         </svg>
       </div>
       {/*

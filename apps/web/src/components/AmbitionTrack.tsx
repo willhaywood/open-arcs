@@ -80,12 +80,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { ART_WIDTH, ambitionLayout } from '../ambition-layout.js'
-import { ambitionFlash, liveFlash } from '../bot-events.js'
+import { ambitionFlash, liveFlash } from '../move-events.js'
 import { canAct } from '../multiplayer/seat.js'
 import type { SeatView } from '../multiplayer/seat.js'
 import { playerName } from '../names.js'
 import { standingOf } from '../standings.js'
-import { store, useBotUi } from '../store.js'
+import { store, useMoves } from '../store.js'
 import { colorOf } from '../theme.js'
 import { asset } from '../assets.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
@@ -263,7 +263,7 @@ const PLOT_DROP = 52
 /** Where the `i`th of `n` Conspiracies in a box is across it: side by side, or lapped where many. */
 export const plotX = (i: number, n: number): string => `${Number((11 + i * Math.min(14, 78 / Math.max(n - 1, 1))).toFixed(2))}%`
 
-/** The height of the flash on a box a bot has declared, in the same pixels. */
+/** The height of the flash on a box just declared, in the same pixels. */
 const EVENT_HEIGHT = 184
 
 /** Centres of the three hex slots for undeclared markers. */
@@ -380,9 +380,9 @@ export function AmbitionTrack({
   /** The middle of an ambition's box, or `up` above it in the art's pixels, down the panel. */
   const rowY = (a: Ambition, up = 0): string => percent(layout.row(a) - up / layout.height)
 
-  // A bot declaring an ambition flashes that row (see bot-events.ts).
-  useBotUi()
-  const flash = liveFlash(store.botEvents, performance.now(), ambitionFlash)
+  // A bot or another player declaring an ambition flashes that row (see move-events.ts).
+  useMoves()
+  const flash = liveFlash(store.moveEvents, performance.now(), ambitionFlash)
   const rowFlash =
     flash !== undefined && state.ambitions.includes(flash.value as Ambition) ? (
       <div
@@ -642,7 +642,7 @@ export function AmbitionTrack({
         {/* Populist Demands — click the ambition's row to declare it. */}
         {claims}
 
-        {/* A bot's declaration, flashed on the row it claimed. */}
+        {/* A declaration, flashed on the row it claimed. */}
         {rowFlash}
 
         {/*

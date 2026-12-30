@@ -126,9 +126,9 @@ describe("a bot's secret choice", () => {
     expect(renderToStaticMarkup(createElement(SecretCover, { cont, view: HOTSEAT }))).toBe('')
     store.stepBotOnce()
     expect(asks('campaign/conspiracy-place')).toBe(false)
-    expect(store.botEvents).toEqual([])
+    expect(store.moveEvents).toEqual([])
     store.stepBotOnce()
-    expect(store.botEvents).toHaveLength(1)
+    expect(store.moveEvents).toHaveLength(1)
   })
 
   it('is no cover for the one player at a table of bots, who has nobody to hide theirs from', () => {

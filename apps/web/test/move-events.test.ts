@@ -1,5 +1,5 @@
 /**
- * The pure half of the bot event surface: where an action lands, and what caption it carries.
+ * The pure half of the move event surface: where an action lands, and what caption it carries.
  *
  * `derivePlacement` is a *generic field scan* rather than a per-type table, and this test is why
  * that is safe: the representative actions here pin what each family of fields must resolve to, so
@@ -16,17 +16,63 @@ import {
   EVENT_LIFE_MS,
   ambitionFlash,
   caption,
+  captioned,
   courtFlashSlot,
   derivePlacement,
   liveEvents,
   liveFlash,
+  placeOf,
   playedCardFlash,
-} from '../src/bot-events.js'
-import type { BotEvent } from '../src/bot-events.js'
+  wrapped,
+} from '../src/move-events.js'
+import type { MoveEvent } from '../src/move-events.js'
 
-function event(action: Action, lines: string[] = [], at = 0, id = 1): BotEvent {
+function event(action: Action, lines: string[] = [], at = 0, id = 1): MoveEvent {
   return { id, faction: 'red', action, lines, at }
 }
+
+describe('placeOf', () => {
+  const place = (type: string, line: string, fields: object = {}): unknown =>
+    placeOf(event({ type, faction: 'red', ...fields } as Action, [line]))
+
+  it('reads the log where the action names no place', () => {
+    expect(place('action/repair', 'red repaired a City in 1-Hex')).toEqual({ kind: 'pulse', system: '1-Hex' })
+    expect(place('action/move-more-go', 'red continued 2 ships to 6-Gate', { to: '6-Gate' })).toEqual({ kind: 'pulse', system: '6-Gate' })
+    expect(place('campaign/escort', 'red moved 5 ships 6-Arrow → 5-Hex')).toEqual({ kind: 'arrow', from: '6-Arrow', to: '5-Hex' })
+    expect(place('battle/raid-take', 'red raided the Free States in 4-Crescent: took 1 Fuel')).toEqual({ kind: 'battle', system: '4-Crescent' })
+  })
+
+  it('goes by the action where it does name one', () => {
+    expect(place('action/build', 'red built a Ship in 2-Hex', { system: '1-Hex' })).toEqual({ kind: 'pulse', system: '1-Hex' })
+  })
+
+  it('is nowhere when neither does', () => {
+    expect(place('action/influence', 'red influenced Lattice Spies', { slot: 2 })).toBeNull()
+    expect(place('turn/pass', 'red passed')).toBeNull()
+    expect(placeOf(event({ type: 'turn/prelude-done', faction: 'red' } as Action))).toBeNull()
+  })
+})
+
+describe('captioned', () => {
+  const built = (system: string, id: number): MoveEvent => event({ type: 'action/build', faction: 'red', system } as Action, [], 0, id)
+
+  it('is the last event at each system', () => {
+    const moved = event({ type: 'action/move-ships', faction: 'red', from: '1-Hex', to: '2-Gate' } as Action, [], 0, 4)
+    expect(captioned([built('1-Hex', 1), built('2-Gate', 2), built('1-Hex', 3), moved])).toEqual(new Set([3, 4]))
+  })
+
+  it('leaves out an event with no place, which draws nothing', () => {
+    expect(captioned([built('1-Hex', 1), event({ type: 'turn/pass', faction: 'red' } as Action, ['red passed'], 0, 2)])).toEqual(new Set([1]))
+  })
+})
+
+describe('wrapped', () => {
+  it('breaks a caption between words, only where it must', () => {
+    expect(wrapped('blue attacks yellow in 1-Crescent', 40)).toEqual(['blue attacks yellow in 1-Crescent'])
+    expect(wrapped('blue attacks yellow in 1-Crescent', 19)).toEqual(['blue attacks yellow', 'in 1-Crescent'])
+    expect(wrapped('Mobilization led', 5)).toEqual(['Mobilization', 'led'])
+  })
+})
 
 describe('derivePlacement', () => {
   it('a build pulses its system', () => {
