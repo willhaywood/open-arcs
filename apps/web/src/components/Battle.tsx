@@ -23,17 +23,19 @@
  */
 
 import { attackingFlagships, empathyProvokes, harmDisgraces, harmProvokes, judge } from '@arcs/campaign'
-import type { Action, ColorId, Continue, DieType, FactionId, GameState } from '@arcs/engine'
+import { tallyOf } from '@arcs/engine'
+import type { Action, ColorId, Continue, DieRoll, DieType, FactionId, GameState } from '@arcs/engine'
 import { useMemo, useState } from 'react'
 
 import { dieArt } from '../dice-art.js'
+import { rolledAt } from '../dice-throw.js'
 import { playerName, systemName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { colorName, colorOf, textOn } from '../theme.js'
 import { owns } from '../surfaces.js'
 import { DamageAssign, Forces } from './DamageAssign.js'
-import { Die3D } from './Dice3D.js'
+import { DiceSoundButton, useRoll } from './Dice3D.js'
 
 const DICE: readonly DieType[] = ['Skirmish', 'Assault', 'Raid']
 
@@ -101,7 +103,13 @@ export function Battle({ state, cont }: Props): JSX.Element | null {
         faction={String(first['faction'])}
         enemy={String(first['enemy'])}
       >
-        <RerollTray options={rerollOpts} prompt={cont.kind === 'ask' ? cont.prompt : undefined} />
+        {/* One to a question: a second card's reroll starts with no dice chosen. */}
+        <RerollTray
+          key={state.journal.length}
+          options={rerollOpts}
+          prompt={cont.kind === 'ask' ? cont.prompt : undefined}
+          journal={state.journal}
+        />
       </Shell>
     )
   }
@@ -198,6 +206,7 @@ function Shell({
                 <Swatch color={enemy} />
               </>
             ) : null}
+            <DiceSoundButton />
           </span>
         </div>
         {children}
@@ -216,56 +225,85 @@ function Swatch({ color }: { color: string }): JSX.Element {
 
 // --- gather ----------------------------------------------------------------
 
+/** What a die's face shows, in words: "2 hits, 1 self-hit". */
+export function faceWords(roll: DieRoll): string {
+  const { hits, buildings, keys, self, intercept } = tallyOf([roll])
+  const some = (n: number, one: string): string[] => (n === 0 ? [] : [`${n} ${one}${n === 1 ? '' : 's'}`])
+  const shows = [
+    ...some(hits, 'hit'),
+    ...some(buildings, 'building hit'),
+    ...some(keys, 'key'),
+    ...some(self, 'self-hit'),
+    ...(intercept > 0 ? ['intercept'] : []),
+  ]
+  return shows.length === 0 ? 'blank' : shows.join(', ')
+}
+
+/**
+ * The reroll of the dice picked, by their places in the roll, or nothing if it is not on offer.
+ *
+ * The engine offers one reroll for each set of faces, as two dice that show the same are one choice
+ * to it. The offer may then name another die than the one picked, and it is the picked one that has
+ * to go back in the cup. With Empath's Vision, which takes any dice, the two may not even be of a
+ * kind.
+ */
+export function rerollOf(options: readonly Action[], picked: readonly number[]): Action | undefined {
+  const dice = (options[0]?.['rolls'] ?? []) as readonly DieRoll[]
+  const facesOf = (idx: readonly number[]): string =>
+    idx
+      .map((i) => dice[i]?.face ?? 0)
+      .sort((a, b) => a - b)
+      .join(',')
+  const want = facesOf(picked)
+  const offer = options.find((o) => facesOf((o['indices'] ?? []) as readonly number[]) === want)
+  return offer === undefined ? undefined : { ...offer, indices: [...picked].sort((a, b) => a - b) }
+}
+
 /**
  * Pick which dice go back in the cup.
  *
  * **The engine enumerates reroll options by the *faces* they take, not by which physical die.**
  * `offerReroll` dedupes on the sorted face list, so rerolling "the 3 and the 5" is one option no
  * matter which two dice show a 3 and a 5. This tray therefore lets you click dice, then looks up
- * the option whose faces match the selection — clicking either of two 4s reaches the same action,
- * which is correct rather than a shortcut.
+ * the option whose faces match the selection, and sends it with the dice you clicked (`rerollOf`).
  *
  * Dice this source cannot touch are shown but locked: Seeker Torpedoes rerolls assault dice only,
  * and seeing the skirmish dice sitting there greyed is what makes that legible. The eligible set
  * is read off the options rather than re-derived from the card, so the tray cannot disagree with
- * the engine about what is allowed.
+ * the engine about what is allowed. A die that shows the same as one the options name is as good as
+ * it, and with a limit of one the options name only the first.
  */
 function RerollTray({
   options,
   prompt,
+  journal,
 }: {
   options: readonly Action[]
   prompt: string | undefined
+  journal: readonly string[]
 }): JSX.Element {
-  const dice = (options[0]?.['rolls'] ?? []) as readonly { die: DieType; face: number }[]
+  const dice = (options[0]?.['rolls'] ?? []) as readonly DieRoll[]
   const source = String(options[0]?.['source'] ?? 'Reroll')
 
   // Which dice any option is willing to take, and the most that may go at once.
   const { eligible, limit } = useMemo(() => {
-    const set = new Set<number>()
+    const named = new Set<number>()
     let max = 0
     for (const o of options) {
       const idx = (o['indices'] ?? []) as readonly number[]
-      for (const i of idx) set.add(i)
+      for (const i of idx) named.add(i)
       max = Math.max(max, idx.length)
     }
+    const alike = (a: DieRoll, b: DieRoll): boolean => a.die === b.die && a.face === b.face
+    const set = new Set(dice.flatMap((d, i) => ([...named].some((n) => alike(d, dice[n]!)) ? [i] : [])))
     return { eligible: set, limit: max }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options])
 
   const [picked, setPicked] = useState<readonly number[]>([])
 
-  const facesOf = (idx: readonly number[]): string =>
-    idx
-      .map((i) => dice[i]?.face ?? 0)
-      .sort((a, b) => a - b)
-      .join(',')
-
   // The action matching the current selection — the "keep" option is simply the empty one.
-  const chosen = useMemo(() => {
-    const want = facesOf(picked)
-    return options.find((o) => facesOf((o['indices'] ?? []) as readonly number[]) === want)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options, picked, dice])
+  const chosen = useMemo(() => rerollOf(options, picked), [options, picked])
 
   function toggle(i: number): void {
     if (!eligible.has(i)) return
@@ -276,27 +314,19 @@ function RerollTray({
     })
   }
 
+  // The dice on the table came from the last entry: the roll, or the reroll before this one.
+  const { rolling, row } = useRoll({ dice }, rolledAt(journal, journal.length - 1, dice.length), {
+    chosen: picked,
+    eligible,
+    title: (i) => `${dice[i]!.die} — ${faceWords(dice[i]!)}${eligible.has(i) ? '' : `. ${source} cannot reroll this`}`,
+    toggle,
+  })
+  if (rolling) return <>{row}</>
+
   return (
     <>
+      {row}
       <div className="da-prompt">{prompt ?? `${source} — choose dice to reroll`}</div>
-      <div className="bt-result three-d rr-tray">
-        {dice.map((d, i) => {
-          const locked = !eligible.has(i)
-          const on = picked.includes(i)
-          return (
-            <button
-              key={i}
-              type="button"
-              className={`rr-die${on ? ' on' : ''}${locked ? ' locked' : ''}`}
-              onClick={() => toggle(i)}
-              disabled={locked}
-              title={locked ? `${d.die} — ${source} cannot reroll this` : `${d.die} — showing ${d.face}`}
-            >
-              <Die3D die={d.die} face={d.face} index={i} armed />
-            </button>
-          )
-        })}
-      </div>
       <div className="bt-tally">
         <span className="bt-chip">
           <strong>{source}</strong>

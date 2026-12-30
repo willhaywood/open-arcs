@@ -46,6 +46,7 @@ import { takeBackHistory } from './multiplayer/take-backs.js'
 import type { TakenBack } from './multiplayer/take-backs.js'
 import type { GameLink, Seen } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
+import { THROW_LIMIT_MS, rolledAt } from './dice-throw.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import { isShown, isTold, moveOf, takenBy } from './move-events.js'
 import type { Move, MoveEvent } from './move-events.js'
@@ -823,7 +824,15 @@ class GameStore {
   private botPace(): number {
     const c = this.result?.continue
     const still = c?.kind === 'ask' && (isOwnAffair(c.actions) || c.actions.some((a) => a.type.startsWith('resources/arrange-')))
-    return still ? 0 : BOT_PACE
+    return still ? 0 : this.diceThrown() ? THROW_LIMIT_MS : BOT_PACE
+  }
+
+  /** Whether the last action rolled dice, still in the air when a bot's next is usually due. */
+  private diceThrown(): boolean {
+    const state = this.result?.state
+    const entry = (state?.journal.length ?? 0) - 1
+    if (state?.lastRoll === undefined || !/^(battle\/(re)?roll|rifles\/roll)\(/.test(state.journal[entry] ?? '')) return false
+    return rolledAt(state.journal, entry, state.lastRoll.dice.length).thrown.length > 0
   }
 
   /**
