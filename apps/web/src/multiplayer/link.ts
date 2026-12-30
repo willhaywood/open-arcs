@@ -28,6 +28,8 @@ const KEY = (gameId: string): string => `${SEAT}${gameId}`
 const OPENED = (gameId: string): string => `arcs:opened:${gameId}`
 /** The last end of a chapter or act that was shown and closed here, as its `placeOf`. */
 const TOLD = (gameId: string): string => `arcs:told:${gameId}`
+/** How much of the game was on screen when it was last looked at here, as its `Seen`. */
+const SEEN = (gameId: string): string => `arcs:seen:${gameId}`
 
 /** Parse `#/g/<gameId>[/s/<seatToken>]`, or `undefined` for an ordinary local game. */
 export function parseLink(hash: string): GameLink | undefined {
@@ -115,6 +117,29 @@ export function keepTold(gameId: string, place: number): void {
     localStorage.setItem(TOLD(gameId), String(place))
   } catch {
     /* no storage: the screens are still listed under the top bar's caption */
+  }
+}
+
+/** How much of a game its player has seen: entries of the journal, and take-backs before then. */
+export interface Seen {
+  readonly entries: number
+  readonly takeBacks: number
+}
+
+export function seenOf(gameId: string): Seen | undefined {
+  try {
+    const kept = /^(\d+)\/(\d+)$/.exec(localStorage.getItem(SEEN(gameId)) ?? '')
+    return kept === null ? undefined : { entries: Number(kept[1]), takeBacks: Number(kept[2]) }
+  } catch {
+    return undefined
+  }
+}
+
+export function keepSeen(gameId: string, { entries, takeBacks }: Seen): void {
+  try {
+    localStorage.setItem(SEEN(gameId), `${entries}/${takeBacks}`)
+  } catch {
+    /* no storage: a replay is offered from the player's own last move instead */
   }
 }
 

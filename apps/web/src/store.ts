@@ -39,15 +39,15 @@ import { useSyncExternalStore } from 'react'
 import { Session } from './multiplayer/session.js'
 import type { RenameOutcome } from './multiplayer/client.js'
 import type { SeatView } from './multiplayer/seat.js'
-import { keepTold, remember, toStartScreen, toldUpTo } from './multiplayer/link.js'
+import { keepSeen, keepTold, remember, seenOf, toStartScreen, toldUpTo } from './multiplayer/link.js'
 import { dismiss } from './multiplayer/notify.js'
 import type { NotifySeat } from './multiplayer/notify.js'
 import { takeBackHistory } from './multiplayer/take-backs.js'
 import type { TakenBack } from './multiplayer/take-backs.js'
-import type { GameLink } from './multiplayer/link.js'
+import type { GameLink, Seen } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
-import { isTold, moveOf, takenBy } from './move-events.js'
+import { isShown, isTold, moveOf, takenBy } from './move-events.js'
 import type { Move, MoveEvent } from './move-events.js'
 import { ScoringWatch, betweenActs, buildGameHistory, chapterFollows, replayPast, scoringOpen } from './chapter-report.js'
 import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
@@ -58,6 +58,8 @@ import { isOwnAffair, isPrivateAsk } from './surfaces.js'
 import type { ActEnd, ChapterReport, GameHistory, GamePast } from './chapter-report.js'
 import { pastScreens, placeOf } from './past-screens.js'
 import type { PastScreen } from './past-screens.js'
+import { beatsAfter, beatsSinceTurn, dwell, toTheirs, withMove } from './replay.js'
+import type { Beat } from './replay.js'
 
 type Listener = () => void
 
@@ -90,7 +92,7 @@ const BOT_PACE = 1500
 /** Milliseconds between two marks of other players' moves that arrive together. */
 export const MARK_GAP = 1200
 
-/** How many of other players' moves wait to be marked. Of more, the last are kept. */
+/** How many of other players' moves wait to be marked. For more, a replay is offered instead. */
 export const MOST_WAITING = 8
 
 /**
@@ -132,6 +134,20 @@ export function stuckExit(result: RuleResult): Action | undefined {
     if (exit !== undefined) return exit
   }
   return undefined
+}
+
+/** Moves made while a joined game's player was away, which they are offered a replay of. */
+export interface Missed {
+  readonly beats: readonly Beat[]
+  /** What they last saw: the game as they looked at it here, a move of their own, or nothing. */
+  readonly since: 'looked' | 'moved' | 'start'
+}
+
+/** A replay that is on: the beat on screen, and whether it goes on to the next by itself. */
+export interface Replay {
+  readonly beats: readonly Beat[]
+  readonly at: number
+  readonly playing: boolean
 }
 
 /** A take-back to announce over the map, keyed so the notice can tell the new from the shown. */
@@ -201,11 +217,11 @@ class GameStore {
   private nextEventId = 1
 
   /**
-   * Other players' moves that are not on the board yet. A few can arrive at once, as when a phone
-   * wakes, and all drawn together none could be read. They also wait while the map cannot be seen,
-   * with the page out of sight or the end of a chapter over it.
+   * Other players' moves that are not on the board yet, and how many entries the journal had before
+   * each. A few can arrive at once, as when a phone wakes, and all drawn together none could be
+   * read. They also wait while the map cannot be seen (`unseen`).
    */
-  private toMark: readonly Move[] = []
+  private toMark: readonly (Move & { readonly after: number })[] = []
   /** Set while a mark has been up for less than `MARK_GAP`. */
   private marking: ReturnType<typeof setTimeout> | null = null
 
@@ -214,26 +230,184 @@ class GameStore {
     this.moveEvents = [...this.moveEvents.slice(-7), { ...move, id: this.nextEventId++, at: performance.now() }]
   }
 
-  /** Mark the next of the moves that wait, if the player can see it. */
-  private markNext(): void {
-    const [move, ...rest] = this.toMark
-    const unseen = this.interlude !== null || (typeof document !== 'undefined' && document.hidden)
-    if (move === undefined || this.marking !== null || unseen) return
-    this.toMark = rest
-    this.mark(move)
-    this.emitMoves()
-    this.marking = setTimeout(() => {
-      this.marking = null
-      this.markNext()
-    }, MARK_GAP)
+  /** The map can be seen again: go on with the moves that wait, or with the replay. */
+  private goOnShowing(): void {
+    this.markNext()
+    if (this.replayTimer === null) this.runReplay()
   }
 
-  /** Take every mark off the board: the position they were made in is not the game any more. */
+  /** Mark the next of the moves that wait, if the player can see it. */
+  private markNext(): void {
+    if (this.unseen() || this.replay !== null) return
+    const [move, ...rest] = this.toMark
+    if (move !== undefined && this.marking === null) {
+      this.toMark = rest
+      this.mark(move)
+      this.emitMoves()
+      this.marking = setTimeout(() => {
+        this.marking = null
+        this.markNext()
+      }, MARK_GAP)
+    }
+    this.noteSeen()
+  }
+
+  /** Whether the map cannot be seen, with the page hidden or the end of a chapter over it. */
+  private unseen(): boolean {
+    return this.interlude !== null || (typeof document !== 'undefined' && document.hidden)
+  }
+
+  /**
+   * Take every mark off the board, and end a replay: the position they were made in is not the game
+   * any more.
+   */
   private clearMarks(): void {
     this.moveEvents = []
     this.toMark = []
     if (this.marking !== null) clearTimeout(this.marking)
     this.marking = null
+    this.missed = null
+    this.replay = null
+    this.holdReplay()
+  }
+
+  // --- replay ---------------------------------------------------------------
+
+  /*
+   * A joined game's player is away for most of it. What the others did meanwhile can be played on
+   * the board, from the journal (`replay.ts`): it is offered when they come back, and asked for at
+   * any time. Presentation only, and only here: the game goes on underneath, and nothing about it
+   * is sent.
+   */
+  missed: Missed | null = null
+  replay: Replay | null = null
+  private replayTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** How much of the joined game this player has seen, here or by making a move of their own. */
+  private seen: Seen | null = null
+
+  /** All that has happened by now is seen, but for what waits to be marked or is on offer. */
+  private noteSeen(): void {
+    if (this.session === null || this.result === null || this.missed !== null) return
+    const entries = this.toMark[0]?.after ?? this.result.state.journal.length
+    const takeBacks = this.takeBackList.length
+    if (this.seen?.entries === entries && this.seen.takeBacks === takeBacks) return
+    this.seen = { entries, takeBacks }
+    keepSeen(this.session.link.gameId, this.seen)
+  }
+
+  /**
+   * Offer what the others did since this player last saw the game, if they did anything. `record`
+   * is its take-backs: what was seen and then taken back is seen as far as the first of them.
+   */
+  private lookForMissed(gameId: string, record: readonly { readonly at: number }[]): void {
+    if (this.result === null || this.options === null) return
+    const { journal } = this.result.state
+    const seat = this.seatFaction()
+    const kept = this.seen ?? seenOf(gameId)
+    const looked = kept === undefined ? 0 : Math.min(kept.entries, ...record.slice(kept.takeBacks).map((t) => t.at))
+    // A move of their own, wherever they made it, was made with what came before it on screen.
+    let moved = journal.length
+    while (moved > 0 && decodeAction(journal[moved - 1]!)['faction'] !== seat) moved--
+    // Somebody who has never been here and holds no seat has missed nothing.
+    if (seat !== null || kept !== undefined) {
+      this.offer(Math.max(looked, moved), moved > looked ? 'moved' : kept === undefined ? 'start' : 'looked')
+    }
+    this.markNext()
+  }
+
+  /** Offer the moves after the journal's first `from` entries, if any is another player's. */
+  private offer(from: number, since: Missed['since']): void {
+    if (this.result === null || this.options === null) return
+    const { journal } = this.result.state
+    const beats = from < journal.length ? beatsAfter(this.options, journal, from, this.registry) : []
+    this.missed = toTheirs(beats, this.seatFaction()).length === 0 ? null : { beats, since }
+    this.emit()
+  }
+
+  /** Leave what was missed unwatched. */
+  dismissMissed(): void {
+    this.missed = null
+    this.emit()
+    this.markNext()
+  }
+
+  /** Whether another player has made a move, for a replay to show. A local game has none. */
+  canReplay(): boolean {
+    if (this.session === null || this.result === null) return false
+    const seat = this.seatFaction()
+    return this.result.state.journal.some((entry) => decodeAction(entry)['faction'] !== seat)
+  }
+
+  replayMissed(): void {
+    if (this.missed !== null) this.playBeats(this.missed.beats)
+  }
+
+  /** Replay the moves since this player's last turn, whether or not they have seen them. */
+  replayTurn(): void {
+    if (this.session === null || this.result === null || this.options === null) return
+    this.playBeats(beatsSinceTurn(this.options, this.result.state.journal, this.seatFaction(), this.registry))
+  }
+
+  private playBeats(beats: readonly Beat[]): void {
+    if (beats.length === 0) return
+    this.missed = null
+    this.showBeat({ beats, at: 0, playing: true })
+  }
+
+  /** The beat before the one on screen, or after it. Whoever steps has it wait for them. */
+  stepReplay(by: 1 | -1): void {
+    const { replay } = this
+    if (replay?.beats[replay.at + by] !== undefined) this.showBeat({ ...replay, at: replay.at + by, playing: false })
+  }
+
+  toggleReplay(): void {
+    if (this.replay === null) return
+    this.replay = { ...this.replay, playing: !this.replay.playing }
+    this.emit()
+    this.runReplay()
+  }
+
+  /** Back to the game as it is now, with all of it seen. */
+  endReplay(): void {
+    this.replay = null
+    this.moveEvents = []
+    this.holdReplay()
+    this.emitMoves()
+    this.markNext()
+  }
+
+  private showBeat(replay: Replay): void {
+    this.replay = replay
+    const { faction, action, lines } = replay.beats[replay.at]!
+    // Its mark stays for as long as the beat does.
+    this.moveEvents = [{ faction, action, lines, id: this.nextEventId++, at: Infinity }]
+    this.emitMoves()
+    this.runReplay()
+  }
+
+  /** Set the next beat to come, if the replay is playing and can be seen. */
+  private runReplay(): void {
+    this.holdReplay()
+    const { replay } = this
+    if (replay === null || !replay.playing || this.unseen()) return
+    this.replayTimer = setTimeout(() => {
+      this.replayTimer = null
+      if (this.unseen()) return
+      if (replay.at + 1 < replay.beats.length) this.showBeat({ ...replay, at: replay.at + 1 })
+      else this.endReplay()
+    }, dwell(replay.beats[replay.at]!))
+  }
+
+  private holdReplay(): void {
+    if (this.replayTimer !== null) clearTimeout(this.replayTimer)
+    this.replayTimer = null
+  }
+
+  /** The seat this client plays in a joined game, or `null` for a spectator. */
+  private seatFaction(): FactionId | null {
+    const view = this.seatView()
+    return view.kind === 'seat' ? view.faction : null
   }
 
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -353,7 +527,7 @@ class GameStore {
     this.clearInterlude()
     this.noteTold()
     this.emit()
-    this.markNext()
+    this.goOnShowing()
     this.scheduleBot(BOT_PACE * 2)
   }
 
@@ -697,6 +871,7 @@ class GameStore {
         if (result.state.isOver) this.openInterlude({ kind: 'gameOver' })
         else if (betweenActs(result.continue)) this.openInterlude({ kind: 'actOver' })
         else this.showMissed(link.gameId)
+        this.lookForMissed(link.gameId, record)
       },
       applyRemote: (action) => {
         if (this.result === null) return
@@ -707,12 +882,9 @@ class GameStore {
         const prev = this.result
         this.result = applyExternal(prev, action, this.registry)
         this.emit()
-        // Not this seat's own, made on another of its player's devices.
         const actor = takenBy(prev, action)
-        if (actor !== undefined && actor !== session.faction) {
-          const move = moveOf(actor, action, prev, this.result)
-          if (isTold(move)) this.toMark = [...this.toMark, move].slice(-MOST_WAITING)
-        }
+        if (actor === session.faction) this.caughtUp()
+        else if (actor !== undefined) this.takeIn(prev, action, moveOf(actor, action, prev, this.result))
         // Screens show for every client; dismissal is local. Bots are off in joined games.
         this.detectInterlude(prev, true)
         this.markNext()
@@ -728,9 +900,43 @@ class GameStore {
     await session.join()
   }
 
+  /**
+   * This player has made a move, here or on another of their devices, so they have seen enough of
+   * what they missed.
+   */
+  private caughtUp(): void {
+    this.toMark = []
+    if (this.replay !== null) this.endReplay()
+    if (this.missed !== null) {
+      this.missed = null
+      this.emit()
+    }
+    this.noteSeen()
+  }
+
+  /** Another player's move has arrived: it waits to be marked, and joins those on offer. */
+  private takeIn(prev: RuleResult, action: Action, move: Move): void {
+    if (this.result === null) return
+    if (this.missed !== null) {
+      this.missed = { ...this.missed, beats: withMove(this.missed.beats, prev, action, this.result) }
+      this.emit()
+    }
+    // Those on offer are marked as well only if they are seen as they are made.
+    const waits = this.unseen() || this.replay !== null
+    if (!isTold(move) || !isShown(move) || (this.missed !== null && waits)) return
+    this.toMark = [...this.toMark, { ...move, after: prev.state.journal.length }]
+    if (this.toMark.length <= MOST_WAITING) return
+    // Too many to mark one after another over a board that has long moved on.
+    const first = this.toMark[0]!.after
+    const from = this.replay === null ? (this.seen?.entries ?? first) : first
+    this.toMark = []
+    if (this.missed === null) this.offer(from, 'looked')
+  }
+
   leaveSession(): void {
     this.session?.leave()
     this.session = null
+    this.seen = null
     this.takeBackList = []
     this.noticeList = []
   }
@@ -757,7 +963,7 @@ class GameStore {
 
   /** The player is at this screen, so nothing needs to tell them that it is their turn. */
   here(): void {
-    this.markNext()
+    this.goOnShowing()
     if (this.session?.here() === true) void dismiss(this.session.link.gameId)
   }
 
@@ -833,8 +1039,7 @@ class GameStore {
     if (this.result === null) return Promise.resolve()
     if (!this.mayAct(action)) return Promise.resolve()
     this.cancelBotStep()
-    // Whoever plays on has seen enough of what they missed.
-    this.toMark = []
+    this.caughtUp()
     /*
      * The first hook. Read the length *before* applying: that is what the server compares against,
      * and it is what makes a double-tap or a stale tab a no-op rather than a duplicated action.
@@ -1098,6 +1303,18 @@ export const store = new GameStore()
  */
 export function useMoves(): number {
   return useSyncExternalStore(store.subscribe, store.getMovesSnapshot, store.getMovesSnapshot)
+}
+
+/** Subscribe to the replay that is on, if one is. */
+export function useReplay(): Replay | null {
+  const replay = (): Replay | null => store.replay
+  return useSyncExternalStore(store.subscribe, replay, replay)
+}
+
+/** Subscribe to what this player is offered a replay of. */
+export function useMissed(): Missed | null {
+  const missed = (): Missed | null => store.missed
+  return useSyncExternalStore(store.subscribe, missed, missed)
 }
 
 /** Subscribe to the interlude — the chapter/game-over screen state, separate from the position. */

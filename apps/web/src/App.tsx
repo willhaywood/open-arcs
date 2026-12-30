@@ -1,5 +1,5 @@
-import { isWaiting } from '@arcs/engine'
-import type { Continue } from '@arcs/engine'
+import { Continue, isWaiting } from '@arcs/engine'
+import type { FactionId, RuleResult } from '@arcs/engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AskModal } from './components/AskModal.js'
@@ -32,6 +32,7 @@ import { PhoneTabs, askedOn } from './components/PhoneTabs.js'
 import type { Tab } from './components/PhoneTabs.js'
 import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
+import { ReplayBar, ReplayOffer } from './components/Replay.js'
 import { SeatBadge } from './components/SeatBadge.js'
 import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
@@ -47,11 +48,25 @@ import { setupLabel } from './setups.js'
 import { pastScreens } from './past-screens.js'
 import { dialogFor, owns } from './surfaces.js'
 import { colorOf } from './theme.js'
-import { store, useGame, useNames } from './store.js'
+import { store, useGame, useInterlude, useMissed, useNames, useReplay } from './store.js'
+
+/** Whose move it is in a position. */
+const turnIn = ({ state, continue: cont }: RuleResult): FactionId | undefined =>
+  cont.kind === 'ask' ? cont.faction : isWaiting(cont) ? undefined : state.current
 
 export function App(): JSX.Element {
-  const result = useGame()
+  const game = useGame()
   const names = useNames()
+  /*
+   * A replay has the board show an earlier position, with nothing asked in it. The end of a chapter
+   * covers the board, and is the game's own, so the game is what is under it.
+   */
+  useInterlude()
+  const running = useReplay()
+  const replay = store.interlude === null ? running : null
+  const beat = replay?.beats[replay.at]
+  const missed = useMissed()
+  const result = beat?.result ?? game
   const seatView = store.seatView()
   const seat = seatView.kind === 'seat' ? seatView.faction : undefined
   /*
@@ -59,10 +74,10 @@ export function App(): JSX.Element {
    * while none of the three changes, because surfaces hold what the player has picked for as long
    * as the ask is the same one.
    */
-  const cont = useMemo(
-    () => (result === null ? null : namedAsk(viewFor(result.continue, seatView, store.botSeats()))),
-    [result, seatView.kind, seat, names],
-  )
+  const cont = useMemo(() => {
+    if (beat !== undefined) return Continue.ask(beat.faction, [])
+    return game === null ? null : namedAsk(viewFor(game.continue, seatView, store.botSeats()))
+  }, [game, beat, seatView.kind, seat, names])
   const fileInput = useRef<HTMLInputElement>(null)
   /*
    * The log drawer. Local state, deliberately: nothing else reads it, and it must not entangle
@@ -94,13 +109,13 @@ export function App(): JSX.Element {
   // Leaving a game closes them, so the next game does not open with the last one's sheet up.
   const inGame = result !== null
   // Read from another tab. Not in a local game, where it is always the turn of somebody here.
-  const yourTurn = result !== null && seatView.kind === 'seat' && canAct(result.continue, seatView)
+  const yourTurn = game !== null && seatView.kind === 'seat' && canAct(game.continue, seatView)
   useEffect(() => {
     document.title = yourTurn ? 'Your turn · Arcs' : 'Arcs'
   }, [yourTurn])
   // Whether what is asked is for somebody here. On one screen a bot's question is not, though
   // `canAct` has it so.
-  const mine = result !== null && canAct(result.continue, seatView) && store.botTurn() === undefined
+  const mine = game !== null && replay === null && canAct(game.continue, seatView) && store.botTurn() === undefined
   const dialog = cont === null ? undefined : dialogFor(cont)
   // The player's own dialog is back with their next question. A rival's stays away until it is
   // over: it changes with every step they take, and none is for this player to answer.
@@ -186,7 +201,7 @@ export function App(): JSX.Element {
     </>
   )
 
-  if (result === null || cont === null) {
+  if (game === null || result === null || cont === null) {
     return (
       <div className="newgame-wrap">
         <NewGame />
@@ -197,23 +212,19 @@ export function App(): JSX.Element {
   }
 
   const { state, continue: engineCont } = result
-  const past = pastScreens(result)
+  const past = pastScreens(game)
   /*
    * `current` is read from the engine's own answer, before the seat filter — it drives the board
    * highlight and the "waiting for" badge, both of which have to keep naming whoever is genuinely
-   * acting. Whose turn it is has never been secret; only their cards are.
+   * acting. Whose turn it is has never been secret; only their cards are. The badge stays with the
+   * game in a replay, as it says whether the table is waiting on this player.
    */
-  const current =
-    engineCont.kind === 'ask'
-      ? engineCont.faction
-      : isWaiting(engineCont)
-        ? undefined
-        : state.current
+  const current = turnIn(result)
   /*
    * Whether the controls work. Separate from what is *drawn* — a watcher sees the dice and the
    * court decisions, grayed and inert, and only the two private surfaces are withheld outright.
    */
-  const acting = canAct(engineCont, seatView)
+  const acting = replay === null && canAct(engineCont, seatView)
   /*
    * What a phone shows under the map: where the question is answered, until the player looks at
    * something else.
@@ -236,7 +247,7 @@ export function App(): JSX.Element {
             setOpen={setPastOpen}
             onPick={(screen) => store.openPast(screen)}
           />
-          <SeatBadge view={seatView} current={current} onRename={(name) => store.rename(name)} />
+          <SeatBadge view={seatView} current={turnIn(game)} onRename={(name) => store.rename(name)} />
           <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
           <HavenSecret state={state} view={seatView} />
@@ -254,7 +265,7 @@ export function App(): JSX.Element {
           <button
             className="ghost"
             onClick={() => store.undo()}
-            disabled={!store.canUndo()}
+            disabled={replay !== null || !store.canUndo()}
             title={store.undoBlocked()}
           >
             Undo
@@ -283,6 +294,16 @@ export function App(): JSX.Element {
             <button className="ghost" onClick={() => setLogOpen((v) => !v)}>
               Log
             </button>
+            {store.canReplay() ? (
+              <button
+                className="ghost"
+                disabled={replay !== null}
+                title={seat === undefined ? 'Replay this round so far' : 'Replay the moves since your last turn'}
+                onClick={() => store.replayTurn()}
+              >
+                Replay
+              </button>
+            ) : null}
             {seatView.kind === 'hotseat' ? (
               <button
                 className="ghost"
@@ -295,7 +316,7 @@ export function App(): JSX.Element {
                 Names
               </button>
             ) : null}
-            {offersUpdate(state, seatView) ? (
+            {offersUpdate(game.state, seatView) ? (
               <button
                 className="ghost"
                 aria-expanded={updateOpen}
@@ -339,8 +360,8 @@ export function App(): JSX.Element {
               onClose={() => setNamesOpen(false)}
             />
           ) : null}
-          {updateOpen && offersUpdate(state, seatView) ? (
-            <UpdateRules result={result} onUpdate={() => store.updateRules()} onClose={() => setUpdateOpen(false)} />
+          {updateOpen && offersUpdate(game.state, seatView) ? (
+            <UpdateRules result={game} onUpdate={() => store.updateRules()} onClose={() => setUpdateOpen(false)} />
           ) : null}
           {gamesOpen ? (
             <div className="games-panel">
@@ -368,14 +389,17 @@ export function App(): JSX.Element {
             {/* On a phone, what a watcher moves the map by and taps to look at a system (`map-touch.ts`). */}
             {acting ? null : <div className="map-glass" />}
             {/* Campaign: a banner over the map as an objective marker moves. Every seat sees it. */}
-            <FateCallout state={state} />
+            <FateCallout key={replay === null ? 'game' : 'replay'} state={state} />
             {/* Joined games: a banner when another seat takes an action back (docs/17 7a). */}
             <TakeBackCallout notices={store.takeBackNotices()} />
           </div>
           {/* What the map asks, in words, between it and the hand. `Board` fills it. */}
-          <Watching canAct={acting}>
-            <div className="hint-slot" ref={setHintSlot} />
-          </Watching>
+          <div className="hint-band">
+            {missed !== null && replay === null ? <ReplayOffer missed={missed} /> : null}
+            <Watching canAct={acting}>
+              <div className="hint-slot" ref={setHintSlot} />
+            </Watching>
+          </div>
           {/*
             * The decision surfaces. Wrapped so a watcher sees them and cannot touch them —
             * `Watching` is `display: contents`, so `.hand-row` and its siblings stay grid items of
@@ -386,7 +410,9 @@ export function App(): JSX.Element {
             * View summary) must work for every seat and for spectators — `canAct` is false for a
             * gameOver continue, so inside `Watching` those buttons would be inert in joined games.
             */}
-          {cont.kind === 'gameOver' ? (
+          {replay !== null ? (
+            <ReplayBar replay={replay} />
+          ) : cont.kind === 'gameOver' ? (
             <AskStrip cont={cont} onNewGame={() => store.reset()} />
           ) : (
             <>

@@ -177,6 +177,10 @@ export function playedCardFlash(action: Action): string | undefined {
   return typeof card === 'string' ? card : undefined
 }
 
+/** Whether a move shows anywhere: marked on the map, or flashed in a panel. */
+export const isShown = (move: Move): boolean =>
+  placeOf(move) !== null || [courtFlashSlot, ambitionFlash, playedCardFlash].some((pick) => pick(move.action) !== undefined)
+
 /** Events still worth drawing, newest last. */
 export function liveEvents(events: readonly MoveEvent[], now: number): MoveEvent[] {
   return events.filter((e) => now - e.at < EVENT_LIFE_MS)

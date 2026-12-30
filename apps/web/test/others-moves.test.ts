@@ -10,7 +10,7 @@ import { applyExternal, decodeAction, startGame } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { isTold, moveOf, takenBy } from '../src/move-events.js'
+import { isShown, isTold, moveOf, takenBy } from '../src/move-events.js'
 import type { Move } from '../src/move-events.js'
 import { pastScreens } from '../src/past-screens.js'
 import { gameRegistry } from '../src/registry.js'
@@ -33,7 +33,7 @@ function movesOf(save: { options: NewGameOptions; journal: string[] }): readonly
   })
 }
 const moves = movesOf(saved('act-two-chapter-one'))
-const isShown = (m: Move): boolean => m.faction !== 'red' && isTold(m)
+const isMarked = (m: Move): boolean => m.faction !== 'red' && isTold(m) && isShown(m)
 
 /** A stretch of the game with `count` moves in it that red is shown: the first, or from `from`. */
 function stretch(
@@ -42,7 +42,7 @@ function stretch(
 ): { from: number; to: number; lines: string[] } {
   const shown: Move[] = []
   let to = from
-  while (shown.length < count) if (isShown(moves[to++]!)) shown.push(moves[to - 1]!)
+  while (shown.length < count) if (isMarked(moves[to++]!)) shown.push(moves[to - 1]!)
   return { from, to, lines: shown.map((m) => m.lines[0]!) }
 }
 
@@ -82,7 +82,7 @@ const catchUp = (): Promise<void> => (store as unknown as { session: { poll(): P
 const marked = (): (string | undefined)[] => store.moveEvents.map((e) => e.lines[0])
 
 describe("other players' moves", () => {
-  it('are marked as they arrive, without the steps the log says nothing of or this player\'s own', async () => {
+  it('are marked as they arrive, but not what shows nowhere, or this player\'s own', async () => {
     const { from, to, lines } = stretch(6)
     const passed = moves.slice(from, to)
     // The stretch has all three kinds in it, or this proves nothing.
@@ -114,10 +114,10 @@ describe("other players' moves", () => {
     expect(marked()).toEqual(lines)
   })
 
-  it('wait while the page is out of sight, and of many the last are kept', async () => {
+  it('wait while the page is out of sight', async () => {
     const page = { hidden: true }
     vi.stubGlobal('document', page)
-    const { from, to, lines } = stretch(MOST_WAITING + 4)
+    const { from, to, lines } = stretch(MOST_WAITING)
     await play(from)
     await open()
     await play(to)
@@ -126,12 +126,13 @@ describe("other players' moves", () => {
     expect(marked()).toEqual([])
     page.hidden = false
     store.here()
-    expect(marked()).toEqual(lines.slice(4, 5))
+    expect(marked()).toEqual(lines.slice(0, 1))
     // Moving the pointer about says the same again, and hurries nothing.
     store.here()
     expect(marked()).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(MARK_GAP * 20)
-    expect(marked()).toEqual(lines.slice(4))
+    expect(marked()).toEqual(lines)
+    expect(store.missed).toBeNull()
   })
 
   it('wait under the end of a chapter, which covers the map', async () => {
@@ -157,7 +158,7 @@ describe("other players' moves", () => {
 
   it('stop at a move of this player\'s own', async () => {
     // Where red is asked, with moves of others just before.
-    const at = moves.findIndex((m, i) => i > 60 && m.faction === 'red' && moves.slice(i - 12, i).filter(isShown).length >= 3 && moves.slice(i - 12, i).every((x) => x.faction !== 'red'))
+    const at = moves.findIndex((m, i) => i > 60 && m.faction === 'red' && moves.slice(i - 12, i).filter(isMarked).length >= 3 && moves.slice(i - 12, i).every((x) => x.faction !== 'red'))
     expect(at).toBeGreaterThan(0)
     await play(at - 12)
     await open()

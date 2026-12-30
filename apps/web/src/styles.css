@@ -2092,6 +2092,9 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   .board-col:has(.board-hint) .hand {
     transform: translate(-50%, 30px);
   }
+  .board-col:has(.replay-offer) .hand {
+    transform: translate(-50%, 30px);
+  }
 }
 /* A raised card comes over the hint, and over its buttons. */
 .hand-row:has(.hand-card:hover) {
@@ -3360,7 +3363,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
  * map's foot, it covered the systems there, some of them to be clicked, and a long one ran under
  * the played cards. Here it has the window's whole width, and the map keeps its size.
  */
-.hint-slot {
+.hint-band {
   grid-area: hand;
   align-self: start;
   justify-self: center;
@@ -3369,6 +3372,11 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   /* Over the fan at rest, where it needs two lines, and under a raised card (`.hand-row`). */
   z-index: 1;
   pointer-events: none;
+  /* The hint, and beside it the offer of a replay when there is one. */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
 }
 .board-hint {
   display: flex;
@@ -3390,6 +3398,116 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   pointer-events: none;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
 }
+/* --- the replay of what a player missed (Replay.tsx): its offer, and the bar it is run from --- */
+.replay-offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+  background: linear-gradient(rgba(14, 17, 24, 0.96), rgba(10, 12, 18, 0.98));
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: auto;
+}
+/* A rival's tray can have all of the row. A raised card is over both, as it comes after this. */
+.board-col:has(.at-tray, .pr-tray) .hint-band:has(.replay-offer) {
+  z-index: 46;
+}
+.replay-offer button,
+.replay-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 5px;
+  background: none;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.replay-offer button:hover,
+.replay-bar button:hover:not(:disabled) {
+  background: rgba(201, 169, 97, 0.14);
+}
+.replay-offer .replay-no {
+  padding-inline: 6px;
+  border-color: transparent;
+}
+/* It has the hand's row, and its height, so that the map keeps its size as one starts and ends. */
+.replay-bar {
+  grid-area: hand;
+  z-index: 45;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 14px;
+  border: 1px solid rgba(201, 169, 97, 0.5);
+  border-radius: 12px;
+  background: linear-gradient(rgba(14, 17, 24, 0.93), rgba(10, 12, 18, 0.97));
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.6);
+}
+.replay-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 104px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.replay-title {
+  color: var(--gold);
+  font-size: 13px;
+}
+.replay-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.replay-count {
+  color: var(--muted);
+}
+.replay-said {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+}
+/* What came with the move, under what it was. */
+.replay-said > :not(:first-child) {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.replay-keys {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.replay-bar button {
+  min-width: 36px;
+  min-height: 34px;
+}
+.replay-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /*
  * The declare hint where an ambition flag could cover it (Board.tsx, `clearOfFlags`): it ends left
  * of the flags, in the middle of the room that leaves. On a phone no flag reaches it.
@@ -9667,9 +9785,10 @@ button.portal-secret:hover {
       "hand"
       "tray"
       "back"
+      "replay"
       "tabs";
     /* A tray gives way where there is not room for all of it, and scrolls. The map never does. */
-    grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) auto auto;
+    grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) repeat(3, auto);
   }
   /* With no tray, the hand and the played cards have the room between them. */
   .board-col[data-tab='hand']:has(.hand):not(:has(.at-tray, .pr-tray)) {
@@ -9779,8 +9898,56 @@ button.portal-secret:hover {
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
+  .hint-band,
   .hint-slot {
     display: contents;
+  }
+  /* Over the tabs, on any of them: the offer in a line, the bar with its buttons underneath. */
+  .replay-offer,
+  .replay-bar {
+    grid-area: replay;
+    /* Over the foot of the fan, as the tabs are. */
+    z-index: 61;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: rgb(10, 12, 18);
+    box-shadow: none;
+  }
+  .replay-offer {
+    padding: 4px 6px 4px 10px;
+  }
+  .replay-offer > span {
+    flex: 1;
+  }
+  .replay-offer button,
+  .replay-bar button {
+    min-height: 40px;
+  }
+  .replay-bar {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 8px 10px;
+  }
+  .replay-head {
+    flex: 1 0 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 12px;
+    width: auto;
+  }
+  .replay-count {
+    margin-left: auto;
+  }
+  /* Room for three lines, so that the buttons stay where they are from one move to the next. */
+  .replay-said {
+    flex: 1 0 100%;
+    height: 56px;
+  }
+  .replay-keys {
+    flex: 1;
+  }
+  .replay-end {
+    margin-left: auto;
   }
   .board-hint {
     grid-area: hint;
@@ -10396,9 +10563,10 @@ button.portal-secret:hover {
       "map hand"
       "map tray"
       "map back"
+      "map replay"
       "map tabs";
     /* The hand gives way first, so that the rows never grow taller than the map beside them. */
-    grid-template-rows: auto max-content minmax(0, 1fr) var(--hand-row, minmax(0, auto)) minmax(0, auto) auto auto;
+    grid-template-rows: auto max-content minmax(0, 1fr) var(--hand-row, minmax(0, auto)) minmax(0, auto) repeat(3, auto);
   }
   .map-view {
     align-self: stretch;

@@ -148,7 +148,8 @@ reason wrong. Polling is perfectly responsive; it is the *cost* that bites, at r
 times the requests. Section 4d has the arithmetic and the one line that decides it.
 
 An entry that arrives this way is applied as it comes, and what another player did is marked on the
-board for a moment (docs/10 section 2ba).
+board for a moment. A player who was away is offered a replay of what they missed, made from the
+journal they have already been sent (docs/10 section 2ba).
 
 **Where to run it**
 

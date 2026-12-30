@@ -114,8 +114,8 @@ describe('seeing the board past a dialog on a phone', () => {
     expect(before).not.toContain('<PhoneTabs')
     const styles = read('../src/styles.css')
     // Both shapes of the phone have the row.
-    expect(styles).toMatch(/"tray"\s*"back"\s*"tabs";/)
-    expect(styles).toMatch(/"map tray"\s*"map back"\s*"map tabs";/)
+    expect(styles).toMatch(/"tray"\s*"back"\s*"replay"\s*"tabs";/)
+    expect(styles).toMatch(/"map tray"\s*"map back"\s*"map replay"\s*"map tabs";/)
   })
 })
 
