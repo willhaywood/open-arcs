@@ -34,8 +34,8 @@ describe('the hint bar', () => {
   })
 
   it("is in the hand's row, and not laid over anything by position", () => {
-    expect(rule('.hint-slot')).toContain('grid-area: hand')
-    for (const selector of ['.hint-slot', '.board-hint']) expect(rule(selector)).not.toMatch(/position: absolute|white-space: nowrap/)
+    expect(rule('.hint-band')).toContain('grid-area: hand')
+    for (const selector of ['.hint-band', '.board-hint']) expect(rule(selector)).not.toMatch(/position: absolute|white-space: nowrap/)
   })
 
   it("keeps its buttons in reach while a card is raised, which has the hand's row over it", () => {
@@ -47,7 +47,7 @@ describe('the hint bar', () => {
 
   it('has a row of its own on a phone, where the fan does not sink for it', () => {
     const phone = styles.slice(phones)
-    expect(phone).toMatch(/\.hint-slot \{\s*display: contents;/)
+    expect(phone).toMatch(/\.hint-band,\s*\.hint-slot \{\s*display: contents;/)
     expect(phone).toMatch(/\.board-hint \{\s*grid-area: hint;/)
     const sinks = styles.slice(0, styles.indexOf('.board-col:has(.board-hint) .hand {'))
     expect(sinks.slice(sinks.lastIndexOf('@media'))).toMatch(/^@media \(min-width: 921px\) and \(min-height: 501px\)/)

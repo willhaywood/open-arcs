@@ -64,7 +64,8 @@ function merged(log: readonly string[], takenBack: readonly TakenBack[]): Row[] 
     placeUpTo(i)
     rows.push({ text: line, className: lineClass(line) })
   })
-  placeUpTo(Number.POSITIVE_INFINITY)
+  // In a replay the log is an earlier one, and has the take-backs up to then.
+  placeUpTo(log.length)
   return rows
 }
 
