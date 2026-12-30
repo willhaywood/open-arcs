@@ -110,8 +110,8 @@ export function NewGame(): JSX.Element {
    * The Blighted Reach campaign, in place of the base game (docs/23).
    *
    * A different game rather than a variant of this one, so it switches off everything below that
-   * belongs to the base game: the setup deck (the campaign's map is rolled, not dealt), the
-   * Leaders & Lore draft (the campaign has fates instead) and the bot seats (it has no bots yet).
+   * belongs to the base game: the setup deck (the campaign's map is rolled, not dealt) and the
+   * Leaders & Lore draft (the campaign has fates instead).
    */
   const [campaign, setCampaign] = useState(false)
   /**
@@ -184,7 +184,14 @@ export function NewGame(): JSX.Element {
 
   /** The options this screen has assembled, shared by the local and multiplayer paths. */
   function chosenOptions(): NewGameOptions | null {
-    if (campaign) return withNames(campaignGame(), names)
+    const played = seats.filter((f) => bots.includes(f))
+    const botSeats = {
+      // Absent rather than empty, so a game without bots has the options it had before them.
+      ...(played.length > 0 ? { bots: played } : {}),
+      // Absent for 'normal', so a game without a chosen level is byte-identical to an old one.
+      ...(played.length > 0 && botLevel !== 'normal' ? { botLevel } : {}),
+    }
+    if (campaign) return withNames({ ...campaignGame(), ...botSeats }, names)
     if (picked === null) return null
     const options: NewGameOptions = {
       board: picked,
@@ -192,10 +199,7 @@ export function NewGame(): JSX.Element {
       seed,
       // Omitted entirely for a base game, so the option's absence is what turns it off.
       ...(leaders ? { leadersAndLore: { expansion, lorePerPlayer } } : {}),
-      // Same: absent rather than empty, so a base game's options are unchanged by this existing.
-      ...(bots.length > 0 ? { bots: seats.filter((f) => bots.includes(f)) } : {}),
-      // Absent for 'normal', so a game without a chosen level is byte-identical to an old one.
-      ...(bots.length > 0 && botLevel !== 'normal' ? { botLevel } : {}),
+      ...botSeats,
     }
     return withNames(options, names)
   }
@@ -304,8 +308,8 @@ export function NewGame(): JSX.Element {
           </div>
           {/*
             The setting, in this project's own words: the campaign booklet's introduction is the
-            publisher's text and is not copied here. What the campaign leaves out stays below it,
-            since a player has no other way to learn there are no bots.
+            publisher's text and is not copied here. What the campaign is made of stays below it,
+            and that its bots play local games alone, which nothing else here says.
           */}
           {campaign ? (
             <em className="ng-mode-note ng-mode-lore">
@@ -317,7 +321,7 @@ export function NewGame(): JSX.Element {
           ) : null}
           {campaign ? (
             <em className="ng-mode-note">
-              All three acts, for two to four players. No bots.
+              All three acts, for two to four players. Bots in local campaigns only.
             </em>
           ) : null}
           {campaign ? (
@@ -553,65 +557,63 @@ export function NewGame(): JSX.Element {
          * orthogonal to leaders and lore — you can want one in a base game — and because a setup
          * option you cannot see is a setup option nobody uses.
          */}
-        {campaign ? null : (
-          <div className="ng-bots">
-            <span className="ng-sub-label">Bot seats</span>
-            <div className="ng-bot-row">
-              {seats.map((f) => {
-                const on = bots.includes(f)
-                return (
-                  <button
-                    key={f}
-                    type="button"
-                    className={`ng-bot${on ? ' on' : ''}`}
-                    disabled={revealed}
-                    style={on ? { borderColor: colorOf(f), color: colorOf(f) } : undefined}
-                    onClick={() => setBots((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
-                  >
-                    {nameOf(f)}
-                  </button>
-                )
-              })}
-            </div>
-            <em className="ng-bot-note">
-              {bots.length === 0
-                ? 'all seats played by hand'
-                : bots.length === players
-                  ? 'every seat is a bot — watch it play'
-                  : `${players - bots.length} played by hand`}
-            </em>
-            {/*
-              * How strongly the bots play. Only drawn once a bot seat exists — a strength for nobody
-              * is noise — and the level names come from the engine's own ladder, so this list cannot
-              * drift from what `botForLevel` actually resolves.
-              */}
-            {bots.length > 0 ? (
-              <div className="ng-bot-level">
-                <span className="ng-sub-label">Strength</span>
-                <div className="ng-bot-row">
-                  {OFFERED_LEVELS.map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      /*
-                       * The level name is also its style hook, so the ramp in the stylesheet is keyed
-                       * by the same string the engine resolves — a level added to `BOT_LEVELS` and
-                       * offered here shows up uncolored rather than mis-colored, which is the
-                       * failure that names itself.
-                       */
-                      className={`ng-bot ng-level ${l}${botLevel === l ? ' on' : ''}`}
-                      aria-pressed={botLevel === l}
-                      disabled={revealed}
-                      onClick={() => setBotLevel(l)}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+        <div className="ng-bots">
+          <span className="ng-sub-label">Bot seats</span>
+          <div className="ng-bot-row">
+            {seats.map((f) => {
+              const on = bots.includes(f)
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  className={`ng-bot${on ? ' on' : ''}`}
+                  disabled={revealed}
+                  style={on ? { borderColor: colorOf(f), color: colorOf(f) } : undefined}
+                  onClick={() => setBots((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
+                >
+                  {nameOf(f)}
+                </button>
+              )
+            })}
           </div>
-        )}
+          <em className="ng-bot-note">
+            {bots.length === 0
+              ? 'all seats played by hand'
+              : bots.length === players
+                ? 'every seat is a bot — watch it play'
+                : `${players - bots.length} played by hand`}
+          </em>
+          {/*
+            * How strongly the bots play. Only drawn once a bot seat exists — a strength for nobody
+            * is noise — and the level names come from the engine's own ladder, so this list cannot
+            * drift from what `botForLevel` actually resolves.
+            */}
+          {bots.length > 0 ? (
+            <div className="ng-bot-level">
+              <span className="ng-sub-label">Strength</span>
+              <div className="ng-bot-row">
+                {OFFERED_LEVELS.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    /*
+                     * The level name is also its style hook, so the ramp in the stylesheet is keyed
+                     * by the same string the engine resolves — a level added to `BOT_LEVELS` and
+                     * offered here shows up uncolored rather than mis-colored, which is the
+                     * failure that names itself.
+                     */
+                    className={`ng-bot ng-level ${l}${botLevel === l ? ' on' : ''}`}
+                    aria-pressed={botLevel === l}
+                    disabled={revealed}
+                    onClick={() => setBotLevel(l)}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
 
         {campaign ? (
           // No card to turn over: the campaign's map is rolled when the game starts.

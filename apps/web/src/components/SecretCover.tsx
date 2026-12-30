@@ -19,9 +19,9 @@ const SECRETS = ['campaign/pathfinder-secret', 'campaign/conspiracy-place', 'cam
  * section 7.4). Online, only their own screen offers the choice (`PRIVATE_ASKS` in `surfaces.ts`).
  * On one screen every player sees it, so first this asks the table to pass the screen to the
  * chooser, and the choice shows once they say they have it. Nothing on the screen names the planet
- * or the color afterwards.
+ * or the color afterwards. With bots in every other seat there is nobody to look away (`alone`).
  */
-export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }): JSX.Element | null {
+export function SecretCover({ cont, view, alone = false }: { cont: Continue; view: SeatView; alone?: boolean }): JSX.Element | null {
   const secret = cont.kind === 'ask' ? cont.actions.find((a) => SECRETS.includes(a.type)) : undefined
   // Whose choice it is, and of what. One player's next secret may follow another's at once.
   const asked = secret === undefined || cont.kind !== 'ask' ? undefined : `${cont.faction} ${secret.type}`
@@ -30,7 +30,7 @@ export function SecretCover({ cont, view }: { cont: Continue; view: SeatView }):
   useEffect(() => {
     if (asked === undefined) setShown(undefined)
   }, [asked])
-  if (secret === undefined || shown === asked || view.kind !== 'hotseat' || cont.kind !== 'ask') return null
+  if (secret === undefined || shown === asked || alone || view.kind !== 'hotseat' || cont.kind !== 'ask') return null
   const chooser = cont.faction
   const pathfinder = secret['pathfinder'] as FactionId
   if (secret.type === 'campaign/conspiracy-place') {

@@ -19,7 +19,6 @@ import {
   NO_ASKS,
   recordRulesVersion,
   startGame,
-  botForLevel,
   stepBot,
   takeBackLock,
   turnKey,
@@ -53,7 +52,8 @@ import { ScoringWatch, betweenActs, buildGameHistory, chapterFollows, replayPast
 import { cleanNames, playerName, showNames, shownNames, withNames } from './names.js'
 import type { PlayerNames } from './names.js'
 import { clearAutosave, readAutosave, saveAutosave } from './persist.js'
-import { gameRegistry } from './registry.js'
+import { botFor, gameRegistry } from './registry.js'
+import { isOwnAffair, isPrivateAsk } from './surfaces.js'
 import type { ActEnd, ChapterReport, GameHistory, GamePast } from './chapter-report.js'
 import { pastScreens, placeOf } from './past-screens.js'
 import type { PastScreen } from './past-screens.js'
@@ -96,6 +96,9 @@ const BOT_PACE = 1500
  * two to four players), so 200 cannot fire on legitimate play.
  */
 export const BOT_TURN_CAP = 200
+
+/** The ways on from something the table reads (`toBeRead`). */
+const TO_READ: readonly string[] = [EVENT_CONTINUE, 'campaign/act-setup']
 
 /**
  * The exits a capped turn takes, in order — each one ends the step it is offered at without
@@ -248,8 +251,18 @@ class GameStore {
 
   /** Whose turn it is, if a bot should take it. */
   botTurn(): FactionId | undefined {
-    if (this.result === null) return undefined
+    if (this.result === null || this.toBeRead()) return undefined
     return botToAct(this.result, this.options?.bots)
+  }
+
+  /**
+   * Whether all that is asked is to go on from something the table reads: an event's stop, or the
+   * screen between two acts. It waits for a person, whoever it is asked of, as a bot would turn the
+   * page before they had read it. With a bot in every seat nobody is reading.
+   */
+  private toBeRead(): boolean {
+    const c = this.result?.continue
+    return c?.kind === 'ask' && c.actions.every((a) => TO_READ.includes(a.type)) && !this.allBots()
   }
 
   /** The seats played by bots, for surfaces that must not treat them as local players. */
@@ -487,7 +500,7 @@ class GameStore {
 
   /** Decide on this thread: the call the Worker makes, on the position already held here. */
   private decideHere(prev: RuleResult, faction: FactionId): void {
-    const out = stepBot(prev, botForLevel(this.options?.botLevel), faction, this.registry, this.botAsked)
+    const out = stepBot(prev, botFor(this.options), faction, this.registry, this.botAsked)
     this.botAsked = out.asked
     this.playBot(prev, faction, out.decision.action, out.result)
   }
@@ -495,17 +508,22 @@ class GameStore {
   /** Put a bot's action on the board: the position, its event, the autosave and the next beat. */
   private playBot(prev: RuleResult, faction: FactionId, action: Action, next: RuleResult): void {
     this.result = next
-    this.botEvents = [
-      ...this.botEvents.slice(-7),
-      {
-        id: this.nextEventId++,
-        faction,
-        action,
-        // The log lines appended by this one action are the event's own narration (bot-events.ts).
-        lines: next.state.log.slice(prev.state.log.length),
-        at: performance.now(),
-      },
-    ]
+    // A secret choice is not told: its action names what only its chooser may know, such as the
+    // planet the Pathfinder's Portal is on.
+    if (!isPrivateAsk([action])) {
+      this.botEvents = [
+        ...this.botEvents.slice(-7),
+        {
+          id: this.nextEventId++,
+          faction,
+          action,
+          // The log lines appended by this one action are the event's own narration
+          // (bot-events.ts).
+          lines: next.state.log.slice(prev.state.log.length),
+          at: performance.now(),
+        },
+      ]
+    }
     this.emitBotUi()
     this.persist()
     // A chapter interlude holds the game: the timer re-arms when it is dismissed.
@@ -586,10 +604,14 @@ class GameStore {
     }, delay)
   }
 
-  /** No wait before a bot sees to its resource slots: nothing on the map moves for it. */
+  /**
+   * No wait before a bot sees to its resource slots, or decides whether to call a Summit: nothing
+   * on the map moves for either.
+   */
   private botPace(): number {
     const c = this.result?.continue
-    return c?.kind === 'ask' && c.actions.some((a) => a.type.startsWith('resources/arrange-')) ? 0 : BOT_PACE
+    const still = c?.kind === 'ask' && (isOwnAffair(c.actions) || c.actions.some((a) => a.type.startsWith('resources/arrange-')))
+    return still ? 0 : BOT_PACE
   }
 
   /**

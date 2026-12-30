@@ -494,5 +494,5 @@ Not done:
 - Each fate's own rules. The card notes are in `docs/act2-digests/`, which stays out of commits.
 - The carried cards' rules: [27](27-act-one-resolutions.md).
 - Act III beyond what section 5 says the chain allows.
-- Campaign bots (docs/23 decision 4).
+- Campaign bots (docs/23 decision 4). Built since: [31](31-campaign-bots.md).
 - Hiding one seat's state from another (section 3.4).

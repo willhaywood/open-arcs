@@ -620,7 +620,14 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
           {head.sub !== undefined ? <span className="es-count">{head.sub}</span> : null}
         </div>
         <div className="da-prompt">
-          <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span> sends the game on
+          {/* A bot's stop waits for whoever is reading it (`store.botTurn`). */}
+          {store.botSeats().includes(cont.faction) && !store.allBots() ? (
+            'Go on when you have read it'
+          ) : (
+            <>
+              <span style={{ color: colorOf(cont.faction) }}>{playerName(cont.faction)}</span> sends the game on
+            </>
+          )}
         </div>
         {/*
          * The engine never stops on the Crises without a roll. If it did, the way on is still

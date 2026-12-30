@@ -100,10 +100,7 @@ export function App(): JSX.Element {
   }, [yourTurn])
   // Whether what is asked is for somebody here. On one screen a bot's question is not, though
   // `canAct` has it so.
-  const mine =
-    result !== null &&
-    canAct(result.continue, seatView) &&
-    !(result.continue.kind === 'ask' && store.botSeats().includes(result.continue.faction))
+  const mine = result !== null && canAct(result.continue, seatView) && store.botTurn() === undefined
   const dialog = cont === null ? undefined : dialogFor(cont)
   // The player's own dialog is back with their next question. A rival's stays away until it is
   // over: it changes with every step they take, and none is for this player to answer.
@@ -243,7 +240,7 @@ export function App(): JSX.Element {
           <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
           <HavenSecret state={state} view={seatView} />
-          <RumorLook state={state} view={seatView} />
+          <RumorLook state={state} view={seatView} bots={store.botSeats()} />
         </div>
         {current !== undefined ? (
           <span className="turn-badge">
@@ -481,7 +478,11 @@ export function App(): JSX.Element {
 
           {/* Campaign: on one screen, the table passes it before the Pathfinder's Portal is hidden, and
               before the Conspirator picks a Conspiracy. */}
-          <SecretCover cont={cont} view={seatView} />
+          <SecretCover
+            cont={cont}
+            view={seatView}
+            alone={state.factions.length - store.botSeats().length === 1}
+          />
 
           {/* The draft is its own screen, over the board it is about to populate. */}
           <DraftScreen state={state} cont={cont} />

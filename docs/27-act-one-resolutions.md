@@ -962,4 +962,4 @@ Each was settled by the project owner on 2026-12-18 as its default.
 - The Pacifist, the Peacekeeper and the Warden: designed in
   [28](28-pacifist-peacekeeper-warden.md).
 - Act III, and the Act II Resolutions, whose cards are Act III's.
-- Campaign bots.
+- Campaign bots. Built since: [31](31-campaign-bots.md).

@@ -55,7 +55,8 @@ All taken by the project owner on 2026-12-01.
 3. **Act I first.** Three chapters, eight fates, then the intermission. Acts II and III are
    decided after. The reference's public build also stops after Act I.
 4. **Humans only.** One screen or the deployed multiplayer. Campaign bots are a later track, so
-   the campaign cannot be played solo until then.
+   the campaign cannot be played solo until then. **Built since** for games on one screen
+   ([31](31-campaign-bots.md)). Online campaigns are still humans only.
 5. **Accept duplication.** Where the alternative is branching base code, the campaign package
    owns a copy of the handler.
 
@@ -89,7 +90,7 @@ All taken by the project owner on 2026-12-01.
 | 4 | Setup runs as actions | Partly: the actions are internal, and the court is dealt inside one |
 | 5 | Decks and board from config | Partly: the board is; the court deck is a constant |
 | 6 | Multi-ask continuation | In place; nothing emits it. Summits ask one player at a time (section 16) |
-| 7 | Bot objective behind an interface | Not done; deferred with campaign bots (decision 4) |
+| 7 | Bot objective behind an interface | In place: a campaign bot adds its fate's worth to a base bot's score ([31](31-campaign-bots.md)) |
 
 Also from docs/04 section 3: `act` is in state; an unknown action fails loudly; the conditional
 asset manifest is not built, and the deploy deletes the campaign art instead.

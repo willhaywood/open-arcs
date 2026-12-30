@@ -28,7 +28,7 @@
  * `actorOf` check refuses it against a tampered client; both are independent of anything here.
  */
 
-import { isPrivateAsk, isPublicAsk, surfaceFor } from '../surfaces.js'
+import { isOwnAffair, isPrivateAsk, isPublicAsk, surfaceFor } from '../surfaces.js'
 import type { Continue, FactionId } from '@arcs/engine'
 
 export type SeatView =
@@ -67,11 +67,12 @@ export function canAct(cont: Continue, view: SeatView): boolean {
  * it at all. Everything else a watcher sees, grayed and inert rather than hidden.
  *
  * On one screen every ask is somebody's at the keyboard, a bot's apart (`bots`): what a bot is
- * asked in private, Farseers' look at a rival's hand, is nobody's there to read.
+ * asked in private, Farseers' look at a rival's hand, is nobody's there to read, and what is its
+ * own affair is nobody's to wait on (`isOwnAffair`).
  */
 export function viewFor(cont: Continue, view: SeatView, bots: readonly FactionId[] = []): Continue {
   if (view.kind === 'hotseat') {
-    const hidden = cont.kind === 'ask' && bots.includes(cont.faction) && isPrivateAsk(cont.actions)
+    const hidden = cont.kind === 'ask' && bots.includes(cont.faction) && (isPrivateAsk(cont.actions) || isOwnAffair(cont.actions))
     return hidden ? { ...cont, actions: [] } : cont
   }
   if (canAct(cont, view)) return cont

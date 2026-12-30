@@ -57,6 +57,7 @@ export { campaignState, edictInForce, isFirstRegent, isRegent, judge, judgeFor, 
 export { ACT_NAME, ACT_TWO_FATES, CHAPTERS_IN_ACT, FATES, FATE_SETS, POLICIES, SET_OF_ACT } from './state.js'
 export { ACT_THREE_FROM, chapterMarkers, lastAct, nextActPlayable } from './next-act.js'
 export { finalRanking } from './campaign-end.js'
+export { campaignBotForLevel } from './ai/bot.js'
 export type {
   Act,
   BlightStrike,
@@ -595,8 +596,8 @@ export interface CampaignSetup {
  * The options of a campaign game.
  *
  * Built here so the three things that make a game a campaign — the full board, the non-player
- * colors and this module at the front of the chain — are never assembled by hand. No bot seats:
- * the campaign is played by humans until it has bots of its own (docs/23 decision 4).
+ * colors and this module at the front of the chain — are never assembled by hand. Bot seats are the
+ * caller's to add, as in the base game, for `campaignBotForLevel` to play (docs/31).
  */
 export function campaignOptions(setup: CampaignSetup): NewGameOptions {
   const fates = setup.fates ?? {}

@@ -578,7 +578,7 @@ fate's setup, objective and each new question.
   in [29](29-kept-fates.md), from the cards and against the reference's live build. Its public
   source has none of them, which an earlier line here took for the reference having none.
 - The "C" fates and Act III.
-- Campaign bots.
+- Campaign bots. Built since: [31](31-campaign-bots.md).
 - The Crisis of the Plot to Kidnap (`kidnapCrisis`, `young-light.ts`) read any attached card as
   The Young Light already attached. With Claims of Nobility or a Liaison attached to the Plot,
   The Young Light was not taken from its holder. Found building B3, and corrected with the kept

@@ -11,14 +11,16 @@
  * position and the turn's question history, and its probes are seeded from the journal's length
  * (`probeFrom`), so the same journal and the same `asked` give the same action on either thread.
  *
- * The bot is named, not sent: a bot is closures, so the Worker builds it from `options.botLevel`.
- * What comes back names the action chosen (`actionKey`). The store finds it among the actions its
- * own position offers and applies that one, so nothing a Worker says reaches the journal unless
- * the engine on this thread offered it.
+ * The bot is named, not sent: a bot is closures, so the Worker builds it from the options
+ * (`botFor`). What comes back names the action chosen (`actionKey`). The store finds it among the
+ * actions its own position offers and applies that one, so nothing a Worker says reaches the
+ * journal unless the engine on this thread offered it.
  */
 
-import { botForLevel, defaultRegistry, replayGame, stepBot } from '@arcs/engine'
+import { replayGame, stepBot } from '@arcs/engine'
 import type { Action, AskedThisTurn, FactionId, NewGameOptions } from '@arcs/engine'
+
+import { botFor, gameRegistry } from './registry.js'
 
 export interface BotRequest {
   readonly options: NewGameOptions
@@ -60,9 +62,9 @@ export function actionKey(action: Action): string {
 export function decide(request: BotRequest): BotReply {
   const { options, journal, faction, asked } = request
   try {
-    const registry = defaultRegistry()
+    const registry = gameRegistry()
     const result = replayGame(options, journal, registry)
-    const step = stepBot(result, botForLevel(options.botLevel), faction, registry, asked)
+    const step = stepBot(result, botFor(options), faction, registry, asked)
     return { action: actionKey(step.decision.action), asked: step.asked }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }

@@ -34,7 +34,7 @@
 
 import { AMBITION_STRENGTH } from '../rules/ambitions.js'
 import { AMBITIONS } from '../state.js'
-import { parseCardId } from '../cards.js'
+import { isSuitCard, parseCardId } from '../cards.js'
 import type { FactionId } from '../ids.js'
 import type { ObservedState } from '../observe.js'
 import type { Ambition } from '../state.js'
@@ -44,6 +44,7 @@ import type { ChapterIntent } from './intent.js'
 function holdsCardFor(hand: readonly string[], ambition: Ambition): boolean {
   const needed = AMBITION_STRENGTH[ambition]
   return hand.some((id) => {
+    if (!isSuitCard(id)) return false // A mode's own card has no strength, and cannot be led.
     const strength = parseCardId(id).strength
     return strength === needed || strength === 7
   })
