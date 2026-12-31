@@ -169,8 +169,8 @@ describe('the fate reader for Act III', () => {
     expect(readInFull('hegemon', 3)).toBe(true)
     expect(fateFaces('hegemon', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
       ['Objective', 'f10/f10-11b.webp'],
-      ['Fate card', 'fate/fate10.webp'],
       ['Setup', 'f10/f10-11a.webp'],
+      ['Fate card', 'fate/fate10.webp'],
       ['Happy Hosts', 'f10/f10-12.webp'],
       ['Song of the Banner', 'f10/f10-04.webp'],
       ['Planting Banners', 'f10/f10-02.webp'],
@@ -188,7 +188,7 @@ describe('the fate reader for Act III', () => {
     expect(inGame).toContain('The last chapter paid 2.')
     // No marker, so nothing of one.
     expect(inGame).not.toContain('to go')
-    expect(inGame).not.toContain('The objective marker moves')
+    expect(inGame).not.toContain('The marker moves')
     const before = read({})
     expect(before).toContain(`• ${ONE}`)
     expect(before).toContain("Scored for Power at each chapter's end, with the declared ambitions.")

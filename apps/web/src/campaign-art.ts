@@ -19,9 +19,11 @@ import {
   FATE,
   FATES,
   FATE_SETS,
+  actDrawnFor,
   governsWithAuthority,
   isBuilt,
   objectiveCard,
+  resolutionCard,
 } from '@arcs/campaign'
 import type { Act, FateActInfo, FateId, Policy } from '@arcs/campaign'
 import { FAITHFUL_CARDS } from '@arcs/engine'
@@ -45,17 +47,24 @@ export function fateCardArt(id: string): string | undefined {
 const two = (n: number): string => String(n).padStart(2, '0')
 
 /**
- * A fate's own three faces for an act: the Fate card, and the two sides of its objective card. That
- * is the first card of the set in the act the fate is drawn for, and one further on in an act it is
- * kept for. With no act given, the act it is drawn for.
+ * A fate's own faces for an act: the Fate card, the two sides of its objective card, and the
+ * Resolution card it resolves as the act ends, which Act III has none of. The objective card is the
+ * first of the set in the act the fate is drawn for, and one further on in an act it is kept for.
+ * With no act given, the act it is drawn for.
  */
-export function fateArt(fate: FateId, act: Act = 1): { card: string; setup: string; objective: string } {
+export function fateArt(
+  fate: FateId,
+  act: Act = 1,
+): { card: string; setup: string; objective: string; resolution: string | undefined } {
   const set = two(FATE[fate].set)
   const card = `f${set}/f${set}-${two(objectiveCard(fate, act))}`
+  const drawn = actDrawnFor(fate)
+  const resolution = resolutionCard(fate, act < drawn ? drawn : act)
   return {
     card: asset(`game-assets/fate/fate${set}.webp`),
     setup: asset(`game-assets/${card}a.webp`),
     objective: asset(`game-assets/${card}b.webp`),
+    resolution: resolution === undefined ? undefined : fateCardArt(resolution),
   }
 }
 
@@ -178,6 +187,13 @@ export function campaignArtFiles(): string[] {
     const card = `f${set}/f${set}-${two(objectiveCard(fate, 3))}`
     return [...(objectiveCard(fate, 3) === 1 ? [`fate/fate${set}.webp`] : []), `${card}a.webp`, `${card}b.webp`]
   })
+  // The fate reader has every act of a fate, with the Resolution card that ends each of the first two.
+  const resolutions = [...FATES, ...ACT_TWO_FATES].flatMap((fate) =>
+    ([1, 2] as const).flatMap((act) => {
+      const id = resolutionCard(fate, act)
+      return id === undefined ? [] : [`f${two(FATE[fate].set)}/${id}.webp`]
+    }),
+  )
   const empire = [
     ...Object.values(COUNCIL_ART),
     ENVOYS_ART,
@@ -187,5 +203,5 @@ export function campaignArtFiles(): string[] {
   ].map((id) => `empire/${id}.webp`)
   // Once each: the Founder's Unions may go into the Court after either act, and its Armistices in
   // either.
-  return [...new Set([...fates, ...actThree, ...empire])]
+  return [...new Set([...fates, ...actThree, ...resolutions, ...empire])]
 }

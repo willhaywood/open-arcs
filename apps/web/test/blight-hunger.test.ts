@@ -245,7 +245,7 @@ describe('the Blight Speaker in Act III, to read', () => {
     const sheet = fateSheet(state, 'red')!
     expect(sheet).toMatchObject({ act: 3, objective: 'Gorge the Blight with Bodies', left: undefined })
     const faces = fateFaces('blight-speaker', sheet)
-    expect(faces.slice(0, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual(['f13/f13-12b.webp', 'fate/fate13.webp', 'f13/f13-12a.webp'])
+    expect(faces.slice(0, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual(['f13/f13-12b.webp', 'f13/f13-12a.webp', 'fate/fate13.webp'])
     expect(faces.map((f) => f.label)).toEqual(expect.arrayContaining(['Blight Hunger', 'Blight Fury']))
     const html = renderToStaticMarkup(createElement(FateReaderBody, { fate: 'blight-speaker', sheet, face: BLIGHT_HUNGER, onFace: noop, onClose: noop }))
     expect(html).toContain('No Rival wins Warlord')

@@ -226,6 +226,11 @@ export interface FateInfo extends FateActInfo {
   readonly actTwo?: number
   /** The same for Act III, further on again. Absent for a "C" fate, which plays its first. */
   readonly actThree?: number
+  /**
+   * The numbers in its set of the Resolution cards it resolves as Acts I and II end. Absent for a
+   * "C" fate, as Act III has none.
+   */
+  readonly resolutions?: Readonly<Partial<Record<Act, number>>>
   /** Act II's, for an "A" fate built for a player who keeps it (docs/29). Absent for any other. */
   readonly kept?: FateActInfo
   /** Act III's, for an "A" or a "B" fate built for a player who keeps it (docs/30). */
@@ -239,6 +244,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 1,
     actTwo: 12,
     actThree: 22,
+    resolutions: { 1: 4, 2: 14 },
     cards: [IMPERIAL_AUTHORITY, DEALMAKERS],
     // What its Act I Resolution card carries into Act II (`steward-cards.ts`). Dealmakers goes to
     // the Court deck too, with the objective failed, while the Steward holds it.
@@ -254,17 +260,6 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
         name: courtCard(id).name,
         when: 'at the end of Act I, with the objective failed',
       })),
-      // And its Act II one, into Act III (`quorum.ts`).
-      ...['f01-15', 'f01-16', 'f01-17'].map((id) => ({
-        id,
-        name: courtCard(id).name,
-        when: 'at the end of Act II, with the objective complete',
-      })),
-      ...['f01-18', 'f01-19', 'f01-20', 'f01-21'].map((id) => ({
-        id,
-        name: courtCard(id).name,
-        when: 'at the end of Act II, with the objective failed',
-      })),
     ],
     advances: ['the Power of each ambition won'],
     when: 'while First Regent',
@@ -272,6 +267,19 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
       objective: 'Expand the Empire',
       cards: [],
       edicts: [{ id: IMPERIAL_QUORUM, name: 'Imperial Quorum' }],
+      // What its Act II Resolution card carries into Act III (`quorum.ts`).
+      toCourt: [
+        ...['f01-15', 'f01-16', 'f01-17'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective complete',
+        })),
+        ...['f01-18', 'f01-19', 'f01-20', 'f01-21'].map((id) => ({
+          id,
+          name: courtCard(id).name,
+          when: 'at the end of Act II, with the objective failed',
+        })),
+      ],
       advances: [
         "1 for each cluster the Empire controls a system in, at each chapter's end while First Regent",
         "1 for each resource in the Imperial Trust, at each chapter's end, whoever is First Regent",
@@ -292,6 +300,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 2,
     actTwo: 12,
     actThree: 25,
+    resolutions: { 1: 3, 2: 23 },
     cards: [PARADE_FLEETS],
     // What its Act I Resolution card carries into Act II (`founder.ts`).
     gained: [{ id: BOOK_OF_LIBERATION, name: 'Book of Liberation', when: 'at the end of Act I, with the objective complete' }],
@@ -351,6 +360,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 3,
     actTwo: 12,
     actThree: 25,
+    resolutions: { 1: 3, 2: 21 },
     cards: [MERCHANT_LEAGUE],
     // What its Act I Resolution card carries into Act II (`magnate.ts`).
     toCourt: [
@@ -380,7 +390,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
         ...['f03-07', 'f03-08', 'f03-09', 'f03-10', 'f03-11'].map((id) => ({
           id,
           name: courtCard(id).name,
-          when: 'at the end of Act II, with the objective failed and its Monopoly had by nobody',
+          when: 'at the end of Act II, with the objective failed while nobody has its Monopoly',
         })),
         ...['f03-23', 'f03-24'].map((id) => ({
           id,
@@ -406,6 +416,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 4,
     actTwo: 12,
     actThree: 23,
+    resolutions: { 1: 4, 2: 15 },
     cards: [GUILD_INVESTIGATORS, GUILD_OVERSEERS],
     // What its Act I Resolution card carries into Act II (`advocate.ts`, `liaisons.ts`). Guild
     // Overseers goes to the Court deck too, whichever the outcome.
@@ -449,6 +460,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 5,
     actTwo: 12,
     actThree: 20,
+    resolutions: { 1: 7, 2: 16 },
     cards: [GOLEM_BEACON, GOLEM_HEARTH, STONE_SPEAKERS],
     laws: [
       { id: 'f05-05', name: 'Golems' },
@@ -491,6 +503,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 6,
     actTwo: 15,
     actThree: 24,
+    resolutions: { 1: 4, 2: 18 },
     cards: [INFORMANTS],
     abilities: [{ id: PARTISAN_SEIZING, name: 'Partisan Seizing' }],
     // What its Act I Resolution card carries into Act II (`partisan.ts`).
@@ -549,6 +562,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 7,
     actTwo: 12,
     actThree: 19,
+    resolutions: { 1: 4, 2: 14 },
     cards: [IMPERIAL_OFFICERS],
     edicts: [{ id: IMPERIAL_FOUNDRIES, name: 'Use Imperial Foundries', until: 'the end of Act I, with the objective failed' }],
     // What its Act I Resolution card carries into Act II (`admiral-cards.ts`). The Court Enforcers
@@ -613,6 +627,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 8,
     actTwo: 20,
     actThree: 29,
+    resolutions: { 1: 15, 2: 24 },
     cards: [FAITHFUL_DISCIPLES],
     abilities: [{ id: SPREADING_THE_FAITH, name: 'Spreading the Faith' }],
     laws: [
@@ -678,6 +693,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 9,
     actTwo: 1,
     actThree: 7,
+    resolutions: { 2: 4 },
     cards: [],
     abilities: [
       { id: UNCOVERING_CLUES, name: 'Uncovering Clues' },
@@ -710,6 +726,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 10,
     actTwo: 1,
     actThree: 11,
+    resolutions: { 2: 5 },
     cards: [SONG_OF_THE_BANNER],
     laws: [{ id: BANNERS_OF_HEGEMONY, name: 'Banners of Hegemony' }],
     abilities: [{ id: PLANTING_BANNERS, name: 'Planting Banners' }],
@@ -733,6 +750,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 11,
     actTwo: 1,
     actThree: 12,
+    resolutions: { 2: 10 },
     cards: [SYCOPHANTS],
     abilities: [
       { id: HAMMER_FRAGMENTS, name: 'Hammer Fragments' },
@@ -764,10 +782,17 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 12,
     actTwo: 1,
     actThree: 8,
+    resolutions: { 2: 4 },
     cards: [PIRATE_HOARD, PIRATE_FLEET],
     // What its Act II Resolution card gives them, or adds to the Court deck, for Act III
     // (`pirate.ts`).
-    gained: [{ id: PIRATE_SMUGGLERS, name: courtCard(PIRATE_SMUGGLERS).name, when: 'at the end of Act II, with the objective complete' }],
+    gained: [
+      {
+        id: PIRATE_SMUGGLERS,
+        name: courtCard(PIRATE_SMUGGLERS).name,
+        when: 'at the end of Act II if the objective is complete, and into the Court deck if not',
+      },
+    ],
     toCourt: ['f12-06', 'f12-07'].map((id) => ({
       id,
       name: courtCard(id).name,
@@ -792,6 +817,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 13,
     actTwo: 1,
     actThree: 12,
+    resolutions: { 2: 3 },
     cards: [SPORE_SHIPS],
     // What its Act II Resolution card gives them and adds to the Court deck for Act III
     // (`blight-hunger.ts`, `blight-cards.ts`).
@@ -822,6 +848,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 14,
     actTwo: 1,
     actThree: 8,
+    resolutions: { 2: 4 },
     cards: [WELL_OF_EMPATHY],
     abilities: [{ id: WITNESSES_ABILITY, name: 'Witnesses' }],
     // What its Act II Resolution card carries into Act III (`itinerant-empaths.ts`).
@@ -849,6 +876,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 15,
     actTwo: 1,
     actThree: 7,
+    resolutions: { 2: 4 },
     cards: [OATH_OF_PEACE, ARSENAL_KEEPERS],
     // What its Act II Resolution card carries into Act III (`peacekeeper.ts`). The failed side
     // carries Arsenal Keepers, which is among their cards already.
@@ -876,6 +904,7 @@ export const FATE: Readonly<Record<FateId, FateInfo>> = {
     set: 16,
     actTwo: 1,
     actThree: 17,
+    resolutions: { 2: 11 },
     cards: [CLAIMS_OF_NOBILITY],
     laws: [
       { id: SEATS_AND_FIEFS, name: 'Seats & Fiefs' },
@@ -1038,6 +1067,14 @@ export function fateInfo(fate: FateId, act: Act): FateActInfo {
 export function objectiveCard(fate: FateId, act: Act): number {
   if (act <= actDrawnFor(fate)) return 1
   return (act === 2 ? FATE[fate].actTwo : FATE[fate].actThree)!
+}
+
+/** The Resolution card a fate resolves as `act` ends, `fNN-xx`, or undefined for an act with none. */
+export function resolutionCard(fate: FateId, act: Act): string | undefined {
+  const { set, resolutions } = FATE[fate]
+  const n = resolutions?.[act]
+  const two = (x: number): string => String(x).padStart(2, '0')
+  return n === undefined ? undefined : `f${two(set)}-${two(n)}`
 }
 
 /** The fate a player plays, or undefined before setup has given them one (or in a base game). */

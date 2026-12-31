@@ -10,6 +10,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { ACT_TWO_FATES, FATES, resolutionCard } from '@arcs/campaign'
 import { describe, expect, it } from 'vitest'
 
 import { GUILD_PRINTING, campaignArtFiles, fateCardArt, isFateCard } from '../src/campaign-art.js'
@@ -152,11 +153,18 @@ describe('campaign art', () => {
       ...['f09/f09-07', 'f10/f10-11', 'f11/f11-12', 'f12/f12-08', 'f13/f13-12', 'f14/f14-08', 'f15/f15-07', 'f16/f16-17'].flatMap(
         (card) => [`${card}a.webp`, `${card}b.webp`],
       ),
+      // And the Resolution card each resolves as Act II ends, which the reader has.
+      ...['f09/f09-04', 'f10/f10-05', 'f11/f11-10', 'f12/f12-04', 'f13/f13-03', 'f14/f14-04', 'f15/f15-04', 'f16/f16-11'].map(
+        (card) => `${card}.webp`,
+      ),
     ])
     // An "A" fate built for a player who keeps it has its Act II objective card and that act's
     // cards too: the Admiral's, below its Act I set, with what its Act II Resolution card brings.
     // Then its Act III law, and its Act III objective card.
-    expect(asked.filter((f) => /^f07\//.test(f)).slice(-10)).toEqual([
+    const resolutions = [...FATES, ...ACT_TWO_FATES].flatMap((fate) => ([1, 2] as const).map((act) => resolutionCard(fate, act)))
+    const besides = asked.filter((f) => !resolutions.some((id) => id !== undefined && f.endsWith(`/${id}.webp`)))
+    expect(asked.length - besides.length).toBe(2 * FATES.length + ACT_TWO_FATES.length)
+    expect(besides.filter((f) => /^f07\//.test(f)).slice(-10)).toEqual([
       'f07/f07-12a.webp',
       'f07/f07-12b.webp',
       'f07/f07-13.webp',
@@ -190,7 +198,7 @@ describe('campaign art', () => {
       'f05/f05-20b.webp',
     ])
     // The Advocate's: what its Act II Resolution card brings, then its Act III lore and law.
-    expect(asked.filter((f) => /^f04\//.test(f)).slice(-11)).toEqual([
+    expect(besides.filter((f) => /^f04\//.test(f)).slice(-11)).toEqual([
       ...['f04-16', 'f04-17', 'f04-18', 'f04-19', 'f04-20', 'f04-21', 'f04-22'].map((id) => `f04/${id}.webp`),
       ...['f04-24', 'f04-25', 'f04-23a', 'f04-23b'].map((id) => `f04/${id}.webp`),
     ])

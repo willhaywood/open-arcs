@@ -136,7 +136,7 @@ describe('the Planet Breaker in Act III, to read', () => {
     const sheet = fateSheet(kept, 'red')!
     expect(sheet).toMatchObject({ act: 3, objective: 'Break the Worlds of the Reach', left: undefined })
     const faces = fateFaces('planet-breaker', sheet)
-    expect(faces.slice(0, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual(['f11/f11-12b.webp', 'fate/fate11.webp', 'f11/f11-12a.webp'])
+    expect(faces.slice(0, 3).map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual(['f11/f11-12b.webp', 'f11/f11-12a.webp', 'fate/fate11.webp'])
     expect(faces.map((f) => f.label)).toContain('Planet Hammer')
     const html = renderToStaticMarkup(createElement(FateReaderBody, { fate: 'planet-breaker', sheet, face: PLANET_HAMMER, onFace: noop, onClose: noop }))
     expect(html).toContain('Every player Outraged, and no Rival first in Warlord')
