@@ -409,6 +409,9 @@ button {
   height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* The table fits its window, and what hangs past the foot is not to scroll it: the strip under a
+     card on its way up did, and where a scroll bar takes up width the table shook. */
+  overflow: clip;
 }
 /*
  * Above every overlay. A full-screen backdrop (the battle window, the enlarged court card) used
@@ -5882,6 +5885,22 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   overflow: visible;
   /* Where this player dragged a dialog of their own to, which the next one still has. */
   transform: none !important;
+}
+/*
+ * The dice tray is as tall as its width makes it, so a box it is in keeps the place of its scroll
+ * bar whether or not it has one. Where the bar takes up width, a tray just too tall for the box had
+ * one come, was narrower and shorter for it, had it go, and so on without end: the page went blank.
+ */
+.da-modal:has(.dice-tray),
+.dialogs:has(> .watching .dice-tray) {
+  scrollbar-gutter: stable;
+}
+/* Safari before 18.2 cannot keep the place, and has the bar there all the time. */
+@supports not (scrollbar-gutter: stable) {
+  .da-modal:has(.dice-tray),
+  .dialogs:has(> .watching .dice-tray) {
+    overflow-y: scroll;
+  }
 }
 /* Half the width of the dialog it was laid out for. */
 .watching .da-head,

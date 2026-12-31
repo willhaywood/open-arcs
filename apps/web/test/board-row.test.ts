@@ -91,6 +91,8 @@ describe('the row of player boards', () => {
   it('hangs the strip that holds the pointer from a raised card alone, so that the page does not scroll', () => {
     expect(rule('.hand-card:hover::after')).toContain('height: 104px')
     expect(styles).not.toMatch(/\.hand-card::after/)
+    // And from a card that has yet to rise it hangs past the window's foot.
+    expect(rule('.app')).toContain('overflow: clip')
   })
 
   it('has solid cards while someone else is deciding: they overlap, and would show through', () => {
