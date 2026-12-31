@@ -7,6 +7,8 @@
  * round starts, exactly like the physical board. Copied cards are shown face down, as they
  * are played in the real game.
  *
+ * Under the slots is the order the players act in (`TurnOrder.tsx`).
+ *
  * In a campaign whose Believer kept their fate, the Doctrine is under the slots, as its card is
  * tucked beside them on the board: which side Faithful cards are played on. A click reads the card.
  * In Act I the Believer's Faithful stack has that place (`FaithfulStack.tsx`).
@@ -27,6 +29,7 @@ import { doctrineArt } from '../campaign-art.js'
 import { ArtZoom } from './ArtZoom.js'
 import { FaithfulStack } from './FaithfulStack.js'
 import { FAITH_COLOR } from './Ideal.js'
+import { TurnOrder } from './TurnOrder.js'
 
 export function PlayedCards({ state }: { state: GameState }): JSX.Element {
   const lead = state.roundPlays.find((p) => p.kind === 'lead')
@@ -45,6 +48,7 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
     <div className="play-rail">
       <Slot label="Surpass, Copy or Pivot" plays={follows} tall zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
       <Slot label="Lead" plays={lead ? [lead] : []} zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
+      <TurnOrder state={state} />
       {doctrine === undefined ? <FaithfulStack state={state} /> : <Doctrine side={doctrine} />}
     </div>
   )
