@@ -7,7 +7,9 @@
  * round starts, exactly like the physical board. Copied cards are shown face down, as they
  * are played in the real game.
  *
- * Under the slots is the order the players act in (`TurnOrder.tsx`).
+ * Under the slots is the order the players act in (`TurnOrder.tsx`). Where the rail lies flat under
+ * the map, on a phone or a tablet held upright, there are no slots: the cards are in one row, each in
+ * its player's place in that order (`rowOf`), with the empty places of those still to play.
  *
  * In a campaign whose Believer kept their fate, the Doctrine is under the slots, as its card is
  * tucked beside them on the board: which side Faithful cards are played on. A click reads the card.
@@ -16,13 +18,15 @@
 
 import { faithInForce } from '@arcs/campaign'
 import { isFaithfulCard } from '@arcs/engine'
-import type { FaithfulSide, GameState, RoundPlay, Suit } from '@arcs/engine'
+import type { FactionId, FaithfulSide, GameState, RoundPlay, Suit } from '@arcs/engine'
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 
 import { liveFlash, playedCardFlash } from '../move-events.js'
 import { playerName } from '../names.js'
 import { store, useMoves } from '../store.js'
 import { colorOf } from '../theme.js'
+import { rowOf, turnOrder } from '../turn-order.js'
 import { CardFace } from './CardFace.js'
 import { asset } from '../assets.js'
 import { doctrineArt } from '../campaign-art.js'
@@ -43,11 +47,14 @@ export function PlayedCards({ state }: { state: GameState }): JSX.Element {
   useMoves()
   const flash = liveFlash(store.moveEvents, performance.now(), playedCardFlash)
   const doctrine = faithInForce(state)?.doctrine
+  const { places, placeOf } = rowOf(state)
+  const acting = turnOrder(state).find((p) => p.turn === 'now')?.who
+  const slot = { zeroedCard, flash, sideOf, placeOf, acting, seized: state.seized }
 
   return (
-    <div className="play-rail">
-      <Slot label="Surpass, Copy or Pivot" plays={follows} tall zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
-      <Slot label="Lead" plays={lead ? [lead] : []} zeroedCard={zeroedCard} flash={flash} sideOf={sideOf} />
+    <div className="play-rail" style={{ '--places': Math.max(1, places) } as CSSProperties}>
+      <Slot label="Surpass, Copy or Pivot" plays={follows} tall {...slot} />
+      <Slot label="Lead" plays={lead ? [lead] : []} {...slot} />
       <TurnOrder state={state} />
       {doctrine === undefined ? <FaithfulStack state={state} /> : <Doctrine side={doctrine} />}
     </div>
@@ -98,6 +105,9 @@ function Slot({
   zeroedCard,
   flash,
   sideOf,
+  placeOf,
+  acting,
+  seized,
 }: {
   label: string
   plays: RoundPlay[]
@@ -105,7 +115,12 @@ function Slot({
   zeroedCard?: string | undefined
   flash?: { value: string; id: number } | undefined
   sideOf: (p: RoundPlay) => Suit | undefined
+  placeOf: (who: FactionId) => number
+  acting: FactionId | undefined
+  seized: FactionId | undefined
 }): JSX.Element {
+  const tip = (p: RoundPlay): string =>
+    `${playerName(p.faction)} — ${p.kind}${p.faction === seized ? ', and seized the initiative' : ''}`
   return (
     <div className={`play-slot${tall ? ' tall' : ''}`}>
       <div className="slot-label">{label}</div>
@@ -122,9 +137,9 @@ function Slot({
               }
               className={`slot-card${p.kind !== 'copy' && isFaithfulCard(p.cardId) ? ' faithful' : ''}${
                 flash?.value === p.cardId ? ' evt-flash' : ''
-              }`}
-              style={{ borderColor: colorOf(p.faction) }}
-              title={`${playerName(p.faction)} — ${p.kind}`}
+              }${p.faction === acting ? ' acting' : ''}`}
+              style={{ borderColor: colorOf(p.faction), '--at': placeOf(p.faction) } as CSSProperties}
+              title={tip(p)}
             >
               {/* Card and token share one rotated frame, so the token sits on the card in
                   its own coordinates — the 0 lands over the printed number. */}

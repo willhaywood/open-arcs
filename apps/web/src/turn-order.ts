@@ -25,7 +25,7 @@ export function seatsFrom(state: GameState, first: FactionId): readonly FactionI
  * Whether the round has ended and the next is still to begin. Its cards stay down until then, and
  * what is asked meanwhile (an Edict, a Summit) is no one's turn.
  */
-const isRoundOver = (state: GameState): boolean => state.lead === undefined && state.roundPlays.length > 0
+export const isRoundOver = (state: GameState): boolean => state.lead === undefined && state.roundPlays.length > 0
 
 /**
  * This round's order, or the next one's once it is over. Empty before the first chapter, where there
@@ -41,6 +41,20 @@ export function turnOrder(state: GameState): readonly Place[] {
     if (!over && state.round > 0 && who === state.current) return { who, turn: 'now' }
     return { who, turn: played ? 'played' : 'next' }
   })
+}
+
+/**
+ * The cards of the round and the players still to play one, where they lie in one row: a place to
+ * each, numbered from the left in the order of play. Once the round is over only its cards have one,
+ * since the order is the next round's by then.
+ */
+export function rowOf(state: GameState): { places: number; placeOf: (who: FactionId) => number } {
+  const played = state.roundPlays.map((play) => play.faction)
+  const order = isRoundOver(state) ? [] : turnOrder(state).map(({ who }) => who)
+  return {
+    places: played.length + order.filter((who) => !played.includes(who)).length,
+    placeOf: (who) => (order.length === 0 ? played : order).indexOf(who),
+  }
 }
 
 export const orderTitle = (state: GameState): string => (isRoundOver(state) ? 'Next round' : 'Turn order')

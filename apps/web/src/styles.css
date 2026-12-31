@@ -1702,6 +1702,19 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   font-weight: 800;
   line-height: 1;
 }
+/* A box of its own only where the played cards lie in a row, and so is the leader's word. */
+.po-seat {
+  display: contents;
+}
+.po-lead {
+  display: none;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
 .po-now {
   margin: 2px;
   outline: 2px solid var(--gold);
@@ -1780,6 +1793,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   line-height: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .faith-tags span {
   padding: 0 5px;
@@ -3912,70 +3926,60 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   }
 }
 /*
- * The flat strip, laid out like the Court's: a row from the left, Lead first and the follows
- * after it in the order played, each slot's label up its left edge, and the cards standing
- * upright. A Faithful card is turned the other way up from the column's, so the half it was
- * played on still reads upright (`turnedOver`).
+ * The flat strip: one row in the order of play. A card has its player's place, standing upright, and
+ * a player still to play has an empty one with their letter (`rowOf`). The slots, their labels and
+ * the order's own box are not drawn. The places shrink together, so none is cut off on a phone. A
+ * Faithful card is turned the other way up from the column's, so the half it was played on still
+ * reads upright (`turnedOver`).
  */
 @media (min-width: 921px) and (max-width: 1150px) and (max-aspect-ratio: 9/8),
   (max-width: 920px) and (max-aspect-ratio: 6/7),
   (max-width: 640px),
   (max-height: 500px) {
   .play-rail {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 10px;
-    --card-w: 68px;
-    --card-h: calc(var(--card-w) * 1039 / 744);
-  }
-  .play-slot:not(.tall) {
-    order: -1;
+    display: grid;
+    grid-template-columns: repeat(var(--places), minmax(0, 68px));
+    justify-content: start;
+    align-items: start;
+    gap: 6px;
   }
   .play-slot,
-  .play-slot.tall,
-  .play-slot.tall:has(~ .stack) {
-    flex: 0 1 auto;
-    max-height: none;
-    min-height: 0;
-    min-width: 0;
+  .slot-cards,
+  .play-order:not(.next),
+  .play-order:not(.next) .po-places {
+    display: contents;
   }
-  /* The order of play stands after the cards, the leader at the top. */
-  .play-order {
-    align-self: stretch;
-    justify-content: center;
-    padding: 0 5px;
-    --place: 16px;
-  }
-  .po-title {
+  .play-rail :is(.slot-label, .slot-empty),
+  .play-order:not(.next) :is(.po-title, .po-then),
+  .play-order:not(.next) .po-seat.down {
     display: none;
   }
-  .po-places {
-    flex-direction: column;
+  .slot-card,
+  .play-order:not(.next) .po-seat {
+    order: var(--at);
   }
-  .po-then {
-    border-width: 4px 3px 0;
-    border-color: var(--gold-dim) transparent;
+  .slot-card,
+  .faith-top,
+  .doctrine,
+  .play-order:not(.next) .po-seat {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 744 / 1039;
+    /* The words on it are sized to it, for a small phone held sideways. */
+    container-type: inline-size;
   }
-  /* The Faithful stack stands upright too, whole, at the end of the row. */
-  .play-slot.stack {
-    order: 1;
-    flex: 0 0 auto;
-    max-height: none;
+  .slot-tag {
+    padding: 1px 3px;
+    font-size: min(8px, 16cqw);
   }
-  .faith-top {
-    height: var(--card-h);
+  .at-text {
+    font-size: min(6.5px, 13cqw);
   }
+  .faith-tags {
+    font-size: min(9px, 17cqw);
+  }
+  .slot-card-rot,
   .faith-top .slot-card-rot {
-    top: 0;
-  }
-  .slot-cards,
-  .play-slot.tall .slot-cards {
-    flex-direction: row;
-    align-self: auto;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  .slot-card-rot {
     top: 0;
     left: 0;
     width: 100%;
@@ -3985,9 +3989,74 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   .slot-card.faithful .cardface {
     rotate: 180deg;
   }
-  .slot-empty {
-    flex: 0 0 var(--card-w);
-    min-height: var(--card-h);
+  .slot-card.acting {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+  .play-order:not(.next) .po-seat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 1px dashed rgba(201, 169, 97, 0.35);
+    border-radius: 5px;
+    background: rgba(10, 12, 17, 0.55);
+    --place: 26px;
+  }
+  .play-order:not(.next) .po-seat.now {
+    border: 2px solid var(--gold);
+    background: rgba(201, 169, 97, 0.12);
+  }
+  .play-order:not(.next) .po-now {
+    margin: 0;
+    outline: none;
+  }
+  .play-order:not(.next) .po-next {
+    opacity: 0.6;
+  }
+  .play-order:not(.next) .po-lead {
+    display: block;
+  }
+  /* The Faithful stack or the Doctrine, whole, at the end of the row behind a line. */
+  .play-rail:has(> :is(.stack, .doctrine)) {
+    grid-template-columns: repeat(var(--places), minmax(0, 68px)) 1px minmax(0, 68px);
+  }
+  .play-rail:has(> :is(.stack, .doctrine))::before {
+    content: '';
+    grid-area: 1 / -3;
+    align-self: stretch;
+    background: var(--gold-dim);
+  }
+  .faith-top,
+  .doctrine {
+    grid-area: 1 / -2;
+  }
+  .doctrine {
+    justify-content: center;
+    padding: 0;
+    letter-spacing: 0.04em;
+  }
+  .doctrine span {
+    font-size: min(8px, 13cqw);
+  }
+  .doctrine b {
+    font-size: min(11px, 18cqw);
+    letter-spacing: 0.02em;
+  }
+  /* The next round's order, between rounds: a line of letters under the cards that are still down. */
+  .play-order.next {
+    grid-area: 2 / 1 / auto / -1;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+    --place: 18px;
+  }
+  .play-order.next .po-title {
+    display: block;
   }
 }
 
@@ -10753,10 +10822,6 @@ button.portal-secret:hover {
   .pb-sow {
     width: 36px;
     height: 36px;
-  }
-  /* Safari gives an empty slot's place no width of its own. */
-  .slot-empty {
-    width: var(--card-w);
   }
   /* A tray on a small phone can leave less of the played cards than says anything. */
   @container rest (max-height: 40px) {
