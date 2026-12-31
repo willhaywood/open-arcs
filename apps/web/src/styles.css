@@ -1653,6 +1653,80 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   min-height: 0;
 }
 /*
+ * The order of play this round (`TurnOrder.tsx`): a token to each player, sized so that four fit the
+ * column, with an arrow between them.
+ */
+.play-order {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 3px 6px;
+  background: rgba(10, 12, 17, 0.72);
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  --place: min(22px, calc((var(--play-col) - 38px) / 4));
+}
+.po-title {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--gold);
+}
+.po-places {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.po-then {
+  border: solid transparent;
+  border-width: 3px 0 3px 4px;
+  border-left-color: var(--gold-dim);
+}
+.po-place {
+  display: grid;
+  place-items: center;
+  width: var(--place);
+  height: var(--place);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: calc(var(--place) * 0.55);
+  font-weight: 800;
+  line-height: 1;
+}
+.po-now {
+  margin: 2px;
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.po-played {
+  opacity: 0.35;
+}
+/* No cards left, and so no turn: a ring where the token would be. */
+.po-out {
+  background: none !important;
+  color: var(--muted) !important;
+  box-shadow: inset 0 0 0 1px currentColor;
+  opacity: 0.6;
+}
+/* On a short window the column is full, and what this takes comes off the played cards. */
+@media (max-height: 820px) {
+  .play-rail {
+    gap: 8px;
+  }
+  .play-order {
+    padding: 1px 3px;
+  }
+  .po-title {
+    display: none;
+  }
+}
+/*
  * Campaign: the Believer's Faithful stack, in Act I. Its top card lies as the played ones do. The
  * played cards come first for the height: on a short window this slot gives way before they are
  * cut off, down to the top band of its card, which has the number and the pips.
@@ -3861,6 +3935,23 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
     max-height: none;
     min-height: 0;
     min-width: 0;
+  }
+  /* The order of play stands after the cards, the leader at the top. */
+  .play-order {
+    align-self: stretch;
+    justify-content: center;
+    padding: 0 5px;
+    --place: 16px;
+  }
+  .po-title {
+    display: none;
+  }
+  .po-places {
+    flex-direction: column;
+  }
+  .po-then {
+    border-width: 4px 3px 0;
+    border-color: var(--gold-dim) transparent;
   }
   /* The Faithful stack stands upright too, whole, at the end of the row. */
   .play-slot.stack {

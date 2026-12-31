@@ -90,6 +90,7 @@ import { FROM, heldBy, heldText } from '../held-pieces.js'
 import type { Pile } from '../held-pieces.js'
 import { store } from '../store.js'
 import { colorOf, figureArt, numberText } from '../theme.js'
+import { seatsFrom } from '../turn-order.js'
 import { CardZoom } from './CardZoom.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
 import { EmpireSheet, STANDING_MARK, standingMeans } from './EmpireSheet.js'
@@ -338,9 +339,9 @@ export function PlayerBoards({
    */
   cont?: Continue | undefined
 }): JSX.Element {
-  // Whoever is acting gets the full board; everyone else keeps their seating order beside it.
+  // Whoever is acting gets the full board, and the rest are beside it in the order they act after.
   const active = state.factions.find((f) => f === current) ?? state.factions[0]!
-  const others = state.factions.filter((f) => f !== active)
+  const others = seatsFrom(state, active).slice(1)
   /*
    * Campaign: the Empire sheet, opened from any board's standing mark. Held here, above the
    * boards, because it is about the table and not about the board that happened to be clicked.
