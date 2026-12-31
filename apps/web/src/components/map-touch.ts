@@ -16,12 +16,21 @@ import type { RefObject } from 'react'
 import { WHOLE_MAP, follow, transformOf } from '../map-view.js'
 import type { Finger, MapView } from '../map-view.js'
 
+/**
+ * A small touch screen wider than it is tall, however tall that is: a foldable phone held open, or
+ * the smallest of tablets on its side. A window of the same size with a mouse is not one, and an
+ * iPad on its side is wider. The style sheet has it word for word, in what is for a phone and in
+ * what is not.
+ */
+export const OPEN_QUERY =
+  '(min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse)'
+
 /** The phone layout, upright or sideways. The style sheet's own query for it. */
-export const PHONE_QUERY = '(max-width: 640px), (max-height: 500px)'
+export const PHONE_QUERY = `(max-width: 640px), (max-height: 500px), ${OPEN_QUERY}`
 
 /**
- * The part of it that has no room for the hand under a tray: every phone held sideways, and the
- * shortest upright. The style sheet's own query for it too.
+ * The part of it that has no room for the hand under a tray: a phone held sideways, unless it is
+ * open, and the shortest upright. The style sheet's own query for it too.
  */
 export const SHORT_QUERY = '(max-width: 640px) and (max-height: 600px), (max-height: 500px)'
 

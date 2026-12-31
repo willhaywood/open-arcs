@@ -1971,8 +1971,10 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 :root {
   --lane: 92px;
 }
-@media (min-width: 641px) and (min-height: 501px) and (max-width: 1150px),
-  (min-width: 641px) and (min-height: 501px) and (max-aspect-ratio: 3/2) {
+@media (min-width: 641px) and (min-height: 501px) and (max-width: 1150px) and
+    (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))),
+  (min-width: 641px) and (min-height: 501px) and (max-aspect-ratio: 3/2) and
+    (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
   :root {
     --lane: 64px;
   }
@@ -2179,7 +2181,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
  * The fan sinks while there is a hint, which has the top of its row. At 920px and below the cards
  * are smaller and rest clear of it already, and a phone's hint has a row of its own.
  */
-@media (min-width: 921px) and (min-height: 501px) {
+@media (min-width: 921px) and (min-height: 501px) and
+  (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
   .board-col:has(.board-hint) .hand {
     transform: translate(-50%, 30px);
   }
@@ -2633,7 +2636,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   flex-direction: column;
   gap: inherit;
 }
-@media (min-width: 641px) and (min-height: 501px) {
+@media (min-width: 641px) and (min-height: 501px) and
+  (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
   .pb-rest {
     min-height: 0;
     overflow: hidden auto;
@@ -3580,7 +3584,8 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
  * them moves with that. So they trade places with the hand's row, whose height the bar has: the map
  * keeps its size as a replay starts and ends.
  */
-@media (min-width: 641px) and (min-height: 501px) {
+@media (min-width: 641px) and (min-height: 501px) and
+  (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
   .replay-bar {
     grid-area: boards;
     position: absolute;
@@ -3723,7 +3728,8 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
  * The declare hint where an ambition flag could cover it (Board.tsx, `clearOfFlags`): it ends left
  * of the flags, in the middle of the room that leaves. On a phone no flag reaches it.
  */
-@media (min-width: 641px) and (min-height: 501px) {
+@media (min-width: 641px) and (min-height: 501px) and
+  (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
   .board-hint.clear-flags {
     margin-right: var(--flags-clear);
   }
@@ -3935,7 +3941,8 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 @media (min-width: 921px) and (max-width: 1150px) and (max-aspect-ratio: 9/8),
   (max-width: 920px) and (max-aspect-ratio: 6/7),
   (max-width: 640px),
-  (max-height: 500px) {
+  (max-height: 500px),
+  (min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse) {
   .play-rail {
     display: grid;
     grid-template-columns: repeat(var(--places), minmax(0, 68px));
@@ -5556,8 +5563,10 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   opacity: 0.6;
 }
 /* In the narrow lane: the first at full height, and the rest beside it in columns of two. */
-@media (min-width: 641px) and (min-height: 501px) and (max-width: 1150px),
-  (min-width: 641px) and (min-height: 501px) and (max-aspect-ratio: 3/2) {
+@media (min-width: 641px) and (min-height: 501px) and (max-width: 1150px) and
+    (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))),
+  (min-width: 641px) and (min-height: 501px) and (max-aspect-ratio: 3/2) and
+    (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
   .amb-standing {
     display: grid;
     grid-auto-flow: column;
@@ -10416,14 +10425,16 @@ button.portal-secret:hover {
 
 /* --- phones ------------------------------------------------------------------
  *
- * Two shapes, one set of rules (docs/10 section 2ca). Upright is 640px wide or less; sideways is
- * 500px tall or less, which no tablet or laptop is. The map has all of the width or all of the
- * height, whatever is being asked. Beside it, or under it, come the hint, what is read
+ * Two shapes, one set of rules (docs/10 section 2ca). Upright is 640px wide or less. Sideways is
+ * 500px tall or less, which no tablet or laptop is, or a foldable phone held open: taller, but at
+ * most 1000px wide and touched (`OPEN_QUERY`, map-touch.ts). The map has all of the width or all of
+ * the height, whatever is being asked. Beside it, or under it, come the hint, what is read
  * (`.board-rest`, which scrolls) and then the hand and its trays, under the thumbs.
  *
  * Last in the file, so that it has the last word over the breakpoints above.
  */
-@media (max-width: 640px), (max-height: 500px) {
+@media (max-width: 640px), (max-height: 500px),
+  (min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse) {
   /* Safari on a phone zooms the page in on a field with smaller text, and leaves it there. */
   input:not([type='checkbox'], [type='radio']),
   textarea,
@@ -10518,6 +10529,10 @@ button.portal-secret:hover {
   .board-col {
     /* The width of the column the hand is in, and of the hand's row in it. */
     --col: 100vw;
+    /* A window nearly as wide as it is tall leaves half its height for the rest, and a short one
+       leaves 318px: the header, a hint of two lines, the played cards, the hand's tops and the tabs. */
+    --map-most: clamp(30dvh, 100dvh - 318px, 50dvh);
+    --map-h: min(100vw * 1776 / 2528, var(--map-most));
     padding: 0;
     gap: 0;
     overflow: hidden;
@@ -10533,12 +10548,21 @@ button.portal-secret:hover {
       "replay"
       "tabs";
     /* A tray gives way where there is not room for all of it, and scrolls. The map never does. */
-    grid-template-rows: repeat(3, max-content) minmax(0, 1fr) var(--hand-row, auto) minmax(0, auto) repeat(3, auto);
+    grid-template-rows:
+      repeat(3, max-content) var(--rest-row, minmax(0, 1fr)) var(--hand-row, auto) minmax(0, auto)
+      repeat(3, auto);
   }
-  /* With no tray, the hand and the played cards halve the room between them, so that a long hint
-     takes no more from one than from the other. A hand that is asked for a card keeps its tops. */
+  /* With no tray, the played cards have their whole height first and the hand has what is left. Where
+     there is more than enough for both, they halve it: 145px is the header, a hint and the tabs. A
+     hand that is asked for a card keeps its tops. */
   .board-col[data-tab='hand']:has(.hand):not(:has(.at-tray, .pr-tray)) {
+    --rest-row: minmax(0, auto);
     --hand-row: minmax(0, 1fr);
+  }
+  .board-col[data-tab='hand']:has(.hand):not(:has(.at-tray, .pr-tray)) .board-rest {
+    /* So that its row can ask how tall the cards are. */
+    container-type: inline-size;
+    min-height: calc((100dvh - 145px - var(--map-h)) / 2);
   }
   .board-col[data-tab='hand']:has(.hand-card.playable):not(:has(.at-tray, .pr-tray)) {
     --hand-row: minmax(56px, 1fr);
@@ -10554,8 +10578,7 @@ button.portal-secret:hover {
     grid-area: map;
     align-self: start;
     width: 100%;
-    /* A window nearly as wide as it is tall leaves half its height for the rest. */
-    max-height: 50dvh;
+    max-height: var(--map-most);
     aspect-ratio: 2528 / 1776;
     overflow: hidden;
     touch-action: none;
@@ -11598,12 +11621,14 @@ button.portal-secret:hover {
 }
 
 /* Sideways: the map on the left with all of the height under the header, and the rest beside it. */
-@media (min-width: 641px) and (max-height: 500px) {
+@media (min-width: 521px) and (max-height: 500px),
+  (min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse) {
   :root {
     --map: min(calc((100dvh - 47px) * 2528 / 1776), calc(100vw - 280px));
   }
   .board-col {
     --col: calc(100vw - var(--map));
+    --map-h: 0px;
     grid-template-columns: var(--map) minmax(0, 1fr);
     grid-template-areas:
       "map hint"
@@ -11615,7 +11640,9 @@ button.portal-secret:hover {
       "map replay"
       "map tabs";
     /* The hand gives way first, so that the rows never grow taller than the map beside them. */
-    grid-template-rows: auto max-content minmax(0, 1fr) var(--hand-row, minmax(0, auto)) minmax(0, auto) repeat(3, auto);
+    grid-template-rows:
+      auto max-content var(--rest-row, minmax(0, 1fr)) var(--hand-row, minmax(0, auto)) minmax(0, auto)
+      repeat(3, auto);
   }
   .map-view {
     align-self: stretch;
@@ -11633,6 +11660,18 @@ button.portal-secret:hover {
   }
   .event-band {
     grid-column: 2;
+  }
+  /* A fate's objective is under its name and progress, as beside them it had a word to a line. */
+  .pb-fband-top {
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+  .pb-fband-obj {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .pb-fband-left {
+    margin-left: auto;
   }
   /* A card being read scrolls on the left, with the rest held beside it. */
   .court-modal-inner,
