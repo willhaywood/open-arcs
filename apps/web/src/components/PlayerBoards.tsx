@@ -6,7 +6,8 @@
  *   - six resource slots, each with its printed key cost, opened by building cities
  *   - the +2 / +3 "to won ambitions" shields the last two cities reveal
  *   - the five-resource outrage strip
- *   - trophies (from destroying others) and captives (from securing and taxing others)
+ *   - trophies (from destroying others) and captives (from securing and taxing others), each a
+ *     count that opens what is in it (`HeldPieces.tsx`)
  *
  * Everything is read straight off engine state — `CITY_SLOT_KEYS` and `slotCapacity` are the
  * same values the rules use, so the board cannot drift from what a raid or a score will do.
@@ -75,6 +76,7 @@ import {
 import type { Standing } from '@arcs/campaign'
 import type { Action, Ambition, Continue, FactionId, GameState, Resource } from '@arcs/engine'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { eatenTokens } from '../blight-hunger.js'
 import { brokenTokens } from '../breaking-worlds.js'
@@ -84,6 +86,8 @@ import { leviedTokens } from '../feudal-courts.js'
 import { golemArt, tokenArt } from '../golems.js'
 import type { GolemFace, TokenArt } from '../golems.js'
 import type { FateSheet } from '../fates.js'
+import { FROM, heldBy, heldText } from '../held-pieces.js'
+import type { Pile } from '../held-pieces.js'
 import { store } from '../store.js'
 import { colorOf, figureArt, numberText } from '../theme.js'
 import { CardZoom } from './CardZoom.js'
@@ -92,6 +96,8 @@ import { EmpireSheet, STANDING_MARK, standingMeans } from './EmpireSheet.js'
 import { FateReader } from './FateReader.js'
 import { FlagshipPanel, flagshipOn, flagshipPicks } from './FlagshipPanel.js'
 import type { FlagshipBoard, FlagshipPicks } from './FlagshipPanel.js'
+import { HeldPanel, useHeld } from './HeldPieces.js'
+import type { OpenHeld } from './HeldPieces.js'
 import { CardPill, LeaderCardReader, cardArt, cardName } from './LeaderCardReader.js'
 import type { DraftKind, OnCard } from './LeaderCardReader.js'
 import { asset } from '../assets.js'
@@ -128,8 +134,6 @@ interface FactionBoard {
    * What Tyrant counts: the pieces in the Captives box, and the resources Green Vault put there.
    */
   captives: number
-  /** Campaign only: how many of the pieces are ships, which Happy Hosts captures. */
-  captiveShips: number
   /** Campaign only: those resources. */
   captiveResources: readonly Resource[]
   /** Court cards this faction has secured and now holds — live abilities, not just score. */
@@ -280,7 +284,6 @@ function read(state: GameState, faction: FactionId): FactionBoard {
     outraged: outragedResources(state, faction),
     trophies: contentsOf(state.figures, Location.trophies(faction)).length,
     captives: metric(state, faction, 'Tyrant'),
-    captiveShips: contentsOf(state.figures, Location.captives(faction)).filter((id) => parseFigureId(id).piece === 'Ship').length,
     captiveResources: captiveTokens(state.resources, faction).map((id) => parseResourceToken(id).resource),
     secured: securedCards(state, faction),
     handSize: contentsOf(state.cards, CardLocation.hand(faction)).length,
@@ -344,6 +347,8 @@ export function PlayerBoards({
    */
   const [empire, setEmpire] = useState(false)
   const onEmpire = (): void => setEmpire(true)
+  // What is behind a count on a board. One at a time, and so held here as well.
+  const held = useHeld()
   // What a board is asked for may be in the part of it that is scrolled out of view.
   const rowRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -357,6 +362,7 @@ export function PlayerBoards({
         state={state}
         board={read(state, active)}
         onEmpire={onEmpire}
+        held={held}
         picks={flagshipPicks(cont, active)}
         sow={sowPicks(cont, active)}
       />
@@ -366,11 +372,13 @@ export function PlayerBoards({
           state={state}
           board={read(state, f)}
           onEmpire={onEmpire}
+          held={held}
           picks={flagshipPicks(cont, f)}
           sow={sowPicks(cont, f)}
         />
       ))}
       {empire ? <EmpireSheet state={state} onClose={() => setEmpire(false)} /> : null}
+      <HeldPanel state={state} held={held} />
     </div>
   )
 }
@@ -421,12 +429,14 @@ function FullBoard({
   state,
   board,
   onEmpire,
+  held,
   picks,
   sow,
 }: {
   state: GameState
   board: FactionBoard
   onEmpire: () => void
+  held: OpenHeld
   picks: FlagshipPicks | undefined
   sow: ReadonlyMap<Resource, Action> | undefined
 }): JSX.Element {
@@ -480,12 +490,7 @@ function FullBoard({
           <div className="pb-outrage" title="Outraged resources cannot be spent in your Prelude">
             <Outrage board={board} sow={sow} />
           </div>
-          <Tally label="Trophies" hint="from destroying others" n={board.trophies} />
-          <Tally label="Captives" hint={captivesHint(board)} n={board.captives} resources={board.captiveResources} />
-          {/* Campaign: shown only once there are any, so a base game's board is as it was. */}
-          {board.favors > 0 ? (
-            <Tally label="Favors" hint="rivals' agents, taken for the Imperial Demand or promised at a Summit" n={board.favors} />
-          ) : null}
+          <Tallies state={state} board={board} held={held} />
         </div>
 
         <Drafted board={board} />
@@ -502,12 +507,14 @@ function MiniBoard({
   state,
   board,
   onEmpire,
+  held,
   picks,
   sow,
 }: {
   state: GameState
   board: FactionBoard
   onEmpire: () => void
+  held: OpenHeld
   picks: FlagshipPicks | undefined
   sow: ReadonlyMap<Resource, Action> | undefined
 }): JSX.Element {
@@ -540,22 +547,7 @@ function MiniBoard({
         </div>
 
         <div className="pb-mini-foot">
-          {/* Spelled out and labelled: "T 0  C 0" ran together and read as "TO CO". */}
-          <span className="pb-mini-tally" title="Trophies — from destroying others">
-            <em>Troph</em>
-            <b>{board.trophies}</b>
-          </span>
-          <span className="pb-mini-tally" title={`Captives — ${captivesHint(board)}`}>
-            <em>Capt</em>
-            <b>{board.captives}</b>
-            <TallyResources resources={board.captiveResources} />
-          </span>
-          {board.favors > 0 ? (
-            <span className="pb-mini-tally" title="Favors — rivals' agents, taken for the Imperial Demand or promised at a Summit">
-              <em>Fav</em>
-              <b>{board.favors}</b>
-            </span>
-          ) : null}
+          <Tallies state={state} board={board} held={held} mini />
           {/* Rivals show outrage only when there is some, or a slot to fill, so a clean board stays
               clean. Grouped, so the icons sit as close as the full board's and not at the tallies'
               spacing. */}
@@ -729,25 +721,83 @@ function Shield({
   )
 }
 
-function Tally({
-  label,
-  hint,
-  n,
-  resources = [],
+/** What a rival's board calls each: "T 0  C 0" ran together and read as "TO CO". */
+const SHORT: Readonly<Record<Pile, string>> = { Trophies: 'Troph', Captives: 'Capt', Favors: 'Fav' }
+
+/** The counts of what a player has taken. Favors are the campaign's, and shown once there are any. */
+function Tallies({
+  state,
+  board,
+  held,
+  mini = false,
 }: {
-  label: string
-  hint: string
-  n: number
-  resources?: readonly Resource[]
+  state: GameState
+  board: FactionBoard
+  held: OpenHeld
+  mini?: boolean
 }): JSX.Element {
+  const counts: readonly (readonly [Pile, number])[] = [
+    ['Trophies', board.trophies],
+    ['Captives', board.captives],
+    ...(board.favors > 0 ? [['Favors', board.favors] as const] : []),
+  ]
   return (
-    <div className="pb-tally" title={`${label} — ${hint}`}>
-      <div className="pb-tally-label">{label}</div>
-      <div className="pb-tally-n">
+    <>
+      {counts.map(([pile, n]) => (
+        <Tally key={pile} state={state} faction={board.faction} pile={pile} n={n} held={held} mini={mini}>
+          {pile === 'Captives' ? <TallyResources resources={board.captiveResources} /> : null}
+        </Tally>
+      ))}
+    </>
+  )
+}
+
+/** One count. With anything in it, a button that opens what: see `useHeld` for how. */
+function Tally({
+  state,
+  faction,
+  pile,
+  n,
+  held,
+  mini,
+  children,
+}: {
+  state: GameState
+  faction: FactionId
+  pile: Pile
+  n: number
+  held: OpenHeld
+  mini: boolean
+  children: ReactNode
+}): JSX.Element {
+  const className = mini ? 'pb-mini-tally' : 'pb-tally'
+  const inside = mini ? (
+    <>
+      <em>{SHORT[pile]}</em>
+      <b>{n}</b>
+      {children}
+    </>
+  ) : (
+    <>
+      <span className="pb-tally-label">{pile}</span>
+      <span className="pb-tally-n">
         {n}
-        <TallyResources resources={resources} />
+        {children}
+      </span>
+    </>
+  )
+  const inPile = heldBy(state, faction, pile)
+  if (inPile === undefined) {
+    return (
+      <div className={className} title={`${pile} — ${FROM[pile]}`}>
+        {inside}
       </div>
-    </div>
+    )
+  }
+  return (
+    <button type="button" className={className} aria-label={heldText(inPile)} {...held.opens(faction, pile)}>
+      {inside}
+    </button>
   )
 }
 
@@ -763,18 +813,6 @@ function TallyResources({ resources }: { resources: readonly Resource[] }): JSX.
       ))}
     </span>
   )
-}
-
-/**
- * Where a player's Captives came from, and what of them are the ships Happy Hosts captured and the
- * resources Green Vault put there.
- */
-function captivesHint({ captiveShips, captiveResources }: FactionBoard): string {
-  const ships = captiveShips === 0 ? '' : `, with ${captiveShips} ship${captiveShips === 1 ? '' : 's'} by Happy Hosts`
-  const from = `from securing and taxing others${ships}`
-  if (captiveResources.length === 0) return from
-  const counts = RESOURCES.filter((r) => captiveResources.includes(r)).map((r) => `${captiveResources.filter((x) => x === r).length} ${r}`)
-  return `${from}, with ${counts.join(' and ')} by Green Vault, which count here and go back to the supply when Tyrant is scored`
 }
 
 /**
